@@ -242,9 +242,14 @@ impl Review {
         below(of, Some(&format!("c{number}")))
     }
 
+    /// Where every review is kept.
+    pub fn place() -> Key {
+        Key::known(REVIEWS.into())
+    }
+
     /// Whether a key belongs to a review.
     pub fn is_review_key(key: &Key) -> bool {
-        key.is_within(&Key::known(REVIEWS.into()))
+        key.is_within(&Self::place())
     }
 
     /// The version of `of` that a stored review is about.

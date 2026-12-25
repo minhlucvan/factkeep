@@ -5,7 +5,9 @@ use std::collections::hash_map::Entry;
 const LONGEST: (usize, usize) = (1_000, 255);
 
 /// Says what is wrong with the paths of a folder, or `None` if every computer can hold them side by side.
-pub(crate) fn problem<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option<String> {
+///
+/// [`Artifact::read`](crate::Artifact::read) asks this. Ask it too before a folder from a disk becomes an artifact.
+pub fn problem<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option<String> {
     // Each name by the folder it is in and how a computer that ignores case reads it.
     let mut names: HashMap<(usize, String), (usize, &str, bool)> = HashMap::new();
     for path in paths {

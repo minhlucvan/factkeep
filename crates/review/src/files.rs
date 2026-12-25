@@ -60,14 +60,17 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
         Bytes::Outside { sha256, size } => (sha256, *size),
     };
     let absent = || Refusal::new(404, format!("the file {sha256} is not in the folder of large files"));
-    let path = folder.ok_or_else(absent)?.join(sha256);
+    let folder = folder.ok_or_else(absent)?;
+    // The folder beside a store keeps its files in smaller folders, named by two digits.
+    let path = [folder.join(sha256), folder.join(&sha256[..2]).join(sha256)];
+    let path = path.iter().find(|path| path.symlink_metadata().is_ok()).ok_or_else(absent)?;
     let changed = || {
         Refusal::new(
             409,
             format!("the bytes under {sha256} have changed: this is not the file the artifact names"),
         )
     };
-    let found = fs::symlink_metadata(&path).map_err(|_| absent())?;
+    let found = fs::symlink_metadata(path).map_err(|_| absent())?;
     // A pipe or a device could keep the app reading for ever.
     if !found.is_file() || found.len() != size {
         return Err(changed());
@@ -79,7 +82,7 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
         ));
     }
     let mut bytes = Vec::new();
-    let file = fs::File::open(&path).map_err(|_| absent())?;
+    let file = fs::File::open(path).map_err(|_| absent())?;
     file.take(size).read_to_end(&mut bytes).map_err(|_| absent())?;
     if to_hex(&Sha256::digest(&bytes)) == *sha256 { Ok(bytes) } else { Err(changed()) }
 }

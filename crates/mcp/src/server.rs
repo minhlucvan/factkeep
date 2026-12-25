@@ -27,7 +27,7 @@ struct Server {
 
 impl Server {
     fn names(&self) -> String {
-        Name::of(self.calls.view).map(|name| format!("`{}`", name.as_str())).collect::<Vec<_>>().join(", ")
+        Name::of(self.calls.writes).map(|name| format!("`{}`", name.as_str())).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -39,7 +39,7 @@ impl ServerHandler for Server {
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
-        Name::of(self.calls.view).find(|tool| tool.as_str() == name).map(Name::tool)
+        Name::of(self.calls.writes).find(|tool| tool.as_str() == name).map(Name::tool)
     }
 
     async fn list_tools(
@@ -47,7 +47,7 @@ impl ServerHandler for Server {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(Name::of(self.calls.view).map(Name::tool).collect()))
+        Ok(ListToolsResult::with_all_items(Name::of(self.calls.writes).map(Name::tool).collect()))
     }
 
     async fn call_tool(
@@ -55,7 +55,7 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let Some(tool) = Name::of(self.calls.view).find(|tool| tool.as_str() == request.name) else {
+        let Some(tool) = Name::of(self.calls.writes).find(|tool| tool.as_str() == request.name) else {
             let read_only =
                 if self.calls.view == factkeep_app::View::Latest { "" } else { "This view is read-only. " };
             let help = format!("there is no tool `{}`. {read_only}Use one of {}", request.name, self.names());

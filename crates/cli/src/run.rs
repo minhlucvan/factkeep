@@ -1,49 +1,64 @@
 //! Finds the store and does what was typed.
 
-use std::path::PathBuf;
-
 use factkeep_app::{
-    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment,
-    system_clock,
+    Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
 };
 use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
+use crate::locate::{Located, locate, named_store, no_store, open};
+use crate::login::login;
+use crate::problem::Problem;
 use crate::review::{Review, review};
-use crate::{Said, show};
+use crate::team::{self, Desktop, files_of};
+use crate::{Said, server, show};
 
 /// Does what was typed. The review app comes back running.
-pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
+pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     let here = std::env::current_dir()
         .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
     let clock = system_clock()?;
     let author = author_from(|name| std::env::var(name).ok())?;
-    let named = named_store(cli.store)?;
-    if let Command::Init { dry } = &cli.command {
-        if cli.as_of.is_some() || cli.public_by.is_some() {
-            return Err(Error::PastView);
+    let typed = cli.store;
+    let named = named_store(typed.as_deref())?;
+    if let Command::Server { command } = cli.command {
+        if typed.is_some() {
+            let problem = "a server keeps its own stores: leave --store out";
+            return Err(Error::Invalid(problem.into()).into());
         }
+        if cli.as_of.is_some() || cli.public_by.is_some() {
+            return Err(Error::PastView.into());
+        }
+        return Ok((server::run(command, clock)?, None));
+    }
+    // What follows until the review writes, or asks about now.
+    let is_past = cli.as_of.is_some() || cli.public_by.is_some();
+    let is_about_now = matches!(
+        cli.command,
+        Command::Init { .. } | Command::Login { .. } | Command::Team(_) | Command::Review { .. }
+    );
+    if is_past && is_about_now {
+        return Err(Error::PastView.into());
+    }
+    if let Command::Init { dry } = &cli.command {
         let store = named.ok_or_else(no_store)?;
         return Ok((show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run), None));
     }
+    if let Command::Login { address, extra, key } = &cli.command {
+        return Ok((login(address, extra.is_some() || key.is_some(), &author)?, None));
+    }
+    if let Command::Team(command) = cli.command {
+        return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
+    }
 
-    let project = Project::find(&here)?;
-    let project_offset = project.as_ref().map_or(0, |project| project.utc_offset);
-    let (store, base): (String, PathBuf) = match (named, &project) {
-        (Some(store), _) => (store, here),
-        (None, Some(project)) => (project.store.clone(), project.folder.clone()),
-        (None, None) => return Err(no_store()),
-    };
-    let (address, named) = (Address::parse(&store, &base)?, store);
-    let store = AnyStore::open(&address, clock.clone())?;
-    let utc_offset = store.utc_offset()?.unwrap_or(project_offset);
+    let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
+    let store = open(&address, typed.as_deref(), &author, clock.clone())?;
+    let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
     if let Command::Review { by, files } = cli.command {
-        if cli.as_of.is_some() || cli.public_by.is_some() {
-            return Err(Error::PastView);
-        }
         let by = by.or(author.person);
+        let files = files.or_else(|| files_of(&address).filter(|folder| folder.is_dir()));
         let (said, app) = review(store, &address, Review { by, files, named, utc_offset })?;
         return Ok((said, Some(app)));
     }
@@ -54,7 +69,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
         // The parser misses this when one stands before the command and one after it.
         (Some(_), Some(_)) => {
             let problem = "--as-of and --public-by ask for two different views: use one of them";
-            return Err(Error::Invalid(problem.into()));
+            return Err(Error::Invalid(problem.into()).into());
         }
     };
     let surfaces = project.and_then(|project| Surfaces::of(&project, &address, utc_offset));
@@ -68,27 +83,15 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
     Ok((execute(&facts, cli.command, utc_offset)?, None))
 }
 
-/// The store on the command line, or else in the environment.
-fn named_store(typed: Option<String>) -> Result<Option<String>, Error> {
-    let Some(store) = std::env::var_os("FACTKEEP_STORE").filter(|store| typed.is_none() && !store.is_empty())
-    else {
-        return Ok(typed);
-    };
-    let store = store.into_string();
-    store.map(Some).map_err(|_| Error::Address("FACTKEEP_STORE is not readable text: set it again".into()))
-}
-
-fn no_store() -> Error {
-    Error::Project(
-        "no store is named: start a project with `factkeep init --store vault://./knowledge`, or pass --store"
-            .into(),
-    )
-}
-
 /// Does one command on an open store. Days are this many minutes ahead of UTC.
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
-        Command::Init { .. } | Command::Review { .. } | Command::Serve { .. } => {
+        Command::Init { .. }
+        | Command::Login { .. }
+        | Command::Team(_)
+        | Command::Review { .. }
+        | Command::Serve { .. }
+        | Command::Server { .. } => {
             return Err(Error::Invalid("this command does not run on open facts".into()));
         }
         Command::Get { keys } => {

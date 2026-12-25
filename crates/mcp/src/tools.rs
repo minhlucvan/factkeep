@@ -6,6 +6,8 @@ use factkeep_app::View;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use serde_json::{Value, json};
 
+use crate::calls::Writes;
+
 /// The tools, in the order an agent needs them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Name {
@@ -20,9 +22,9 @@ pub(crate) enum Name {
 impl Name {
     const ALL: [Self; 6] = [Self::Find, Self::Get, Self::Explain, Self::History, Self::Check, Self::Write];
 
-    /// The tools of a view. A past view has none that writes.
-    pub fn of(view: View) -> impl Iterator<Item = Self> {
-        Self::ALL.into_iter().filter(move |name| *name != Self::Write || view == View::Latest)
+    /// The tools for someone who may write this. A past view has none that writes.
+    pub fn of(writes: Writes) -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().filter(move |name| *name != Self::Write || writes != Writes::Nothing)
     }
 
     pub fn as_str(self) -> &'static str {
@@ -170,7 +172,7 @@ fn change() -> Value {
 }
 
 /// What the server says about itself, once.
-pub(crate) fn instructions(view: View) -> String {
+pub fn instructions(view: View) -> String {
     let what = "Factkeep keeps facts with their evidence, their history and the exact facts they rest on. ";
     let how = match view {
         View::Latest => {

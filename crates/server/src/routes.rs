@@ -1,0 +1,575 @@
+//! What can be asked over HTTP, and the answers as JSON.
+
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use axum::Extension;
+use axum::Router;
+use axum::body::Body;
+use axum::extract::{Path, Request, State};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE};
+use axum::http::{HeaderValue, StatusCode};
+use axum::middleware::from_fn_with_state;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{any, get, post};
+use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Scan, Since};
+use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError};
+use factkeep_team::files::Hash;
+use factkeep_team::shapes::{
+    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge, Push, Role, Who,
+};
+use pollster::block_on;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tokio::io::{AsyncRead, ReadBuf};
+use tokio::sync::{OwnedSemaphorePermit, watch};
+use tokio::time::Instant;
+use tokio_util::io::ReaderStream;
+
+use crate::caller::{Caller, enter};
+use crate::own::Own;
+use crate::refused::Refused;
+use crate::workspace::Workspace;
+use crate::{Server, body, log, mcp, page, web};
+
+/// The longest that a request may wait for news.
+const MOST_WAIT: u64 = 60;
+/// While waiting, look again after this long: a claim may have ended, or another program may have written.
+const LOOK_AGAIN: Duration = Duration::from_secs(15);
+/// While waiting, see this often whether the key is still good.
+const KEY_AGAIN: Duration = Duration::from_secs(1);
+
+type Answered<T> = Result<Json<T>, Refused>;
+
+pub(crate) struct Json<T>(pub T);
+
+impl<T: Serialize> IntoResponse for Json<T> {
+    fn into_response(self) -> Response {
+        match serde_json::to_vec(&self.0) {
+            Ok(bytes) => {
+                ([(CONTENT_TYPE, HeaderValue::from_static("application/json"))], bytes).into_response()
+            }
+            Err(error) => {
+                Refused::broken(&format!("an answer could not be written: {error}")).into_response()
+            }
+        }
+    }
+}
+
+pub(crate) fn router(server: &Arc<Server>) -> Router {
+    // Whatever is added here needs a key. Only what is added below the line does not.
+    let keyed = Router::new()
+        .route("/v1/me", get(me))
+        .route("/v1/store/get", post(store_get))
+        .route("/v1/store/history", post(store_history))
+        .route("/v1/store/scan", post(store_scan))
+        .route("/v1/store/changed", post(store_changed))
+        .route("/v1/store/commit", post(store_commit))
+        .route("/v1/files/{sha}", get(file_get).put(file_put))
+        .route("/v1/team/inbox", post(inbox))
+        .route("/v1/team/claim", post(claim))
+        .route("/v1/team/renew", post(renew))
+        .route("/v1/team/assign", post(assign))
+        .route("/v1/team/push", post(push))
+        .route("/v1/team/ask", post(ask))
+        .route("/v1/team/answer", post(answer))
+        .route("/v1/team/give_up", post(give_up))
+        .route("/v1/team/review", post(review))
+        .route("/v1/team/outbox", post(outbox))
+        .route("/v1/team/task", post(task))
+        .route("/v1/team/board", post(board))
+        .route("/v1/team/changed", post(changed))
+        .route("/v1/{*rest}", any(nothing))
+        .route("/mcp", any(mcp::handle))
+        .layer(from_fn_with_state(Arc::clone(server), enter));
+    Router::new()
+        .merge(keyed)
+        // Everything below this line answers without a key, so it checks for itself.
+        .route("/healthz", get(|| async { Json(json!({"ok": true})) }))
+        .route("/sign-in", post(page::sign_in))
+        .route("/sign-out", post(page::sign_out))
+        .fallback(web::handle)
+        .layer(from_fn_with_state(Arc::clone(server), log::each))
+        .with_state(Arc::clone(server))
+}
+
+async fn nothing() -> Refused {
+    Refused::not_found("there is no such route: see docs/server.md")
+}
+
+async fn me(Extension(caller): Extension<Caller>) -> Json<serde_json::Value> {
+    let key = &caller.key;
+    Json(json!({
+        "workspace": key.workspace, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
+        "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
+    }))
+}
+
+pub(crate) fn few(keys: usize) -> Result<(), Refused> {
+    if keys <= MOST_KEYS {
+        return Ok(());
+    }
+    Err(Refused::invalid(format!(
+        "this names {keys} facts, and {MOST_KEYS} is the most at once: do it in parts"
+    )))
+}
+
+async fn store_get(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Records> {
+    let Get { keys, at } = body::json(request.into_body()).await?;
+    few(keys.len())?;
+    let records = caller.run(&server, move |caller| caller.store().read(&keys, at)).await?;
+    Ok(Json(Records { records }))
+}
+
+async fn store_history(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Histories> {
+    let Get { keys, at } = body::json(request.into_body()).await?;
+    few(keys.len())?;
+    let histories = caller.run(&server, move |caller| caller.store().read_history(&keys, at)).await?;
+    Ok(Json(Histories { histories }))
+}
+
+async fn store_scan(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Keys> {
+    let Scan { scope, page, at } = body::json(request.into_body()).await?;
+    few(page.limit)?;
+    let keys = caller
+        .run(&server, move |caller| Ok(block_on(caller.store().scan(scope.as_ref(), page, at))?))
+        .await?;
+    Ok(Json(Keys { keys }))
+}
+
+/// Refuses a commit that is newer than all of ours. After a restore, whoever follows would wait for it in silence.
+fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
+    if commit.0 > 0 {
+        block_on(caller.store().scan(None, Page { after: None, limit: 1 }, At::Commit(commit)))?;
+    }
+    Ok(())
+}
+
+async fn store_changed(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<factkeep_contract::Changed> {
+    let Since { after, limit } = body::json(request.into_body()).await?;
+    few(limit)?;
+    let look = move |caller: &Caller| {
+        is_here(caller, after)?;
+        caller.store().read_changed(after, limit)
+    };
+    Ok(Json(caller.run(&server, look).await?))
+}
+
+async fn store_commit(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<factkeep_contract::Committed> {
+    let Commit { writes, expected, by } = body::json(request.into_body()).await?;
+    few(writes.len().max(expected.len()))?;
+    Ok(Json(
+        caller.run(&server, move |caller| Ok(block_on(caller.store().commit(writes, expected, by))?)).await?,
+    ))
+}
+
+fn address(sha: &str) -> Result<Hash, Refused> {
+    sha.parse().map_err(|error: factkeep_team::files::InvalidHash| Refused::invalid(error.to_string()))
+}
+
+/// A file on its way out. It keeps its place among the downloads of the key until the end.
+struct Download {
+    file: tokio::fs::File,
+    _place: OwnedSemaphorePermit,
+}
+
+impl AsyncRead for Download {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.get_mut().file).poll_read(cx, buf)
+    }
+}
+
+/// Also answers `HEAD`, for which the body is left out.
+async fn file_get(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    Path(sha): Path<String>,
+) -> Result<Response, Refused> {
+    let sha = address(&sha)?;
+    let place = caller.download()?;
+    let files = Arc::clone(&caller.workspace.files);
+    let found = server.blocking(move |_| Ok(files.get(&sha)?)).await?;
+    let (file, size) = found.ok_or_else(|| Refused::not_found("this file is not here: send it first"))?;
+    let file = tokio::fs::File::from_std(file);
+    let mut response = Response::new(Body::from_stream(ReaderStream::with_capacity(
+        Download { file, _place: place },
+        64 * 1024,
+    )));
+    let headers = response.headers_mut();
+    // Someone else made these bytes. No browser may take them for a page of ours.
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+    headers.insert(CONTENT_DISPOSITION, HeaderValue::from_static("attachment"));
+    headers.insert(CONTENT_LENGTH, size.into());
+    Ok(response)
+}
+
+async fn file_put(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    Path(sha): Path<String>,
+    request: Request,
+) -> Result<Response, Refused> {
+    may_write(&caller.who)?;
+    let sha = address(&sha)?;
+    let files = Arc::clone(&caller.workspace.files);
+    let most = server.most_file;
+    let mut pieces = body::Coming::new(request.into_body(), most)?;
+    let mut coming = server.blocking(move |_| Ok(files.start(most)?)).await?;
+    while let Some(piece) = pieces.next().await? {
+        // A thread is taken for each piece, not for as long as a slow client sends.
+        coming = server
+            .blocking(move |_| {
+                coming.add(&piece)?;
+                Ok(coming)
+            })
+            .await?;
+    }
+    // Sending may take long, and the key may have ended meanwhile.
+    let keep = move |caller: &Caller| Ok(caller.workspace.files.finish(coming, Some(&sha))?);
+    let new = caller.run(&server, keep).await?;
+    let status = if new { StatusCode::CREATED } else { StatusCode::OK };
+    Ok((status, Json(json!({"new": new}))).into_response())
+}
+
+/// The most tasks that one request may ask for.
+const MOST_TASKS: usize = 200;
+
+/// Refuses too many before anyone compares them with each other.
+pub(crate) fn few_tasks(tasks: usize) -> Result<(), factkeep_team::Error> {
+    if tasks <= MOST_TASKS {
+        return Ok(());
+    }
+    let help = format!("this asks for {tasks} tasks, and {MOST_TASKS} is the most at once: ask in parts");
+    Err(factkeep_team::Error::Invalid(help))
+}
+
+pub(crate) fn few_parts(push: &Push) -> Result<(), factkeep_team::Error> {
+    few_tasks(push.next.len())?;
+    let parts = push.artifacts.len() + push.facts.len();
+    if parts <= MOST_KEYS {
+        return Ok(());
+    }
+    let help =
+        format!("this push has {parts} parts, and {MOST_KEYS} is the most: push in parts, without `done`");
+    Err(factkeep_team::Error::Invalid(help))
+}
+
+pub(crate) fn may_write(who: &Who) -> Result<(), Refused> {
+    if who.role >= Role::Work {
+        return Ok(());
+    }
+    let message = "your key may only read: ask for a key that may work";
+    Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", message))
+}
+
+/// Reads the body, does the work on a thread that may block, and answers.
+async fn team<A, T>(
+    server: Arc<Server>,
+    caller: Caller,
+    request: Request,
+    work: impl FnOnce(&Workspace, &Who, A) -> Result<T, factkeep_team::Error> + Send + 'static,
+) -> Answered<T>
+where
+    A: serde::de::DeserializeOwned + Send + 'static,
+    T: Send + 'static,
+{
+    let ask = body::json(request.into_body()).await?;
+    Ok(Json(caller.run(&server, move |caller| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct InboxAsk {
+    wait: u64,
+}
+
+async fn inbox(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Inbox> {
+    let InboxAsk { wait } = body::json(request.into_body()).await?;
+    Ok(Json(inbox_after(&server, &caller, wait).await?))
+}
+
+/// The inbox, as soon as a task is ready or the time is over.
+pub(crate) async fn inbox_after(server: &Arc<Server>, caller: &Caller, wait: u64) -> Result<Inbox, Refused> {
+    in_time(wait)?;
+    let end = Instant::now() + Duration::from_secs(wait);
+    let mut written = caller.workspace.store.news();
+    let mut stop = server.stop.subscribe();
+    if wait > 0 {
+        let place = caller.turn.wait().await?;
+        loop {
+            // Marked before looking, so a commit that comes while we look is seen after it.
+            let commit = *written.borrow_and_update();
+            if caller.offer(server, commit).await? || Instant::now() >= end || *stop.borrow() {
+                break;
+            }
+            something(server, caller, &mut written, &mut stop, end).await?;
+        }
+        drop(place);
+        caller.turn.go_on().await;
+    }
+    caller.run(server, |caller| Ok(block_on(caller.workspace.team.inbox(&caller.who))?)).await
+}
+
+fn in_time(wait: u64) -> Result<(), Refused> {
+    if wait <= MOST_WAIT {
+        return Ok(());
+    }
+    Err(Refused::invalid(format!("`wait` is at most {MOST_WAIT} seconds: then ask again")))
+}
+
+/// Ends when something was written, the server stops, or it is time to look again. Refuses if the key ends.
+async fn something(
+    server: &Arc<Server>,
+    caller: &Caller,
+    written: &mut watch::Receiver<u64>,
+    stop: &mut watch::Receiver<bool>,
+    end: Instant,
+) -> Result<(), Refused> {
+    let again = end.min(Instant::now() + LOOK_AGAIN);
+    loop {
+        tokio::select! {
+            _ = written.changed() => break,
+            _ = stop.changed() => break,
+            () = tokio::time::sleep_until(again) => break,
+            () = tokio::time::sleep(KEY_AGAIN) => caller.check_key(server).await?,
+        }
+    }
+    Ok(())
+}
+
+/// Looks until there is news, the time is over, or the server stops.
+async fn news<T: Send + 'static>(
+    server: &Arc<Server>,
+    caller: &Caller,
+    wait: u64,
+    is_news: impl Fn(&T) -> bool,
+    look: impl Fn(&Workspace, &Who) -> Result<T, factkeep_team::Error> + Clone + Send + 'static,
+) -> Result<T, Refused> {
+    in_time(wait)?;
+    let end = Instant::now() + Duration::from_secs(wait);
+    let mut written = caller.workspace.store.news();
+    let mut stop = server.stop.subscribe();
+    loop {
+        // Marked before looking, so a commit that comes while we look is seen after it.
+        written.borrow_and_update();
+        let look = look.clone();
+        let seen = caller.run(server, move |caller| Ok(look(&caller.workspace, &caller.who)?)).await?;
+        if is_news(&seen) || Instant::now() >= end || *stop.borrow() {
+            return Ok(seen);
+        }
+        let place = caller.turn.wait().await?;
+        something(server, caller, &mut written, &mut stop, end).await?;
+        drop(place);
+        caller.turn.go_on().await;
+        caller.check_key(server).await?;
+    }
+}
+
+/// A claim, and for an agent the approved version that it works as.
+#[derive(Serialize)]
+struct Yours {
+    #[serde(flatten)]
+    claimed: Claimed,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    you: Option<Own>,
+}
+
+async fn claim(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Option<Yours>> {
+    if !caller.named {
+        return Err(Refused::invalid(
+            "a claim needs the name of your program, or another one with the same key could take it: send the header \
+             `X-Factkeep-Instance` with a name that each run chooses once, such as `run-7f3a`",
+        ));
+    }
+    let asks = caller.clone();
+    let claimed = team(server, asks, request, |space, who, ask: ClaimAsk| {
+        let claimed = block_on(space.team.claim(who, &ask))?;
+        Ok(claimed.map(|claimed| Yours { you: Own::of(space, &claimed.task), claimed }))
+    })
+    .await?;
+    if claimed.0.is_some() {
+        caller.took().await;
+    }
+    Ok(claimed)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RenewAsk {
+    held: Held,
+    #[serde(default)]
+    minutes: Option<u32>,
+}
+
+async fn renew(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, RenewAsk { held, minutes }| {
+        block_on(space.team.renew(who, &held, minutes))
+    })
+    .await
+}
+
+async fn assign(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Assign| {
+        few_tasks(ask.tasks.len())?;
+        block_on(space.team.assign(who, &ask))
+    })
+    .await
+}
+
+async fn push(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Push| {
+        few_parts(&ask)?;
+        // The engine would make a proposal of it and say yes. Whoever asks for more must hear no, as everywhere else.
+        let more = |fact: &&Value| fact["set"]["status"].as_str().is_some_and(|status| status != "proposed");
+        if who.role < Role::Approve
+            && let Some(fact) = ask.facts.iter().find(more)
+        {
+            return Err(StoreError::NotAllowed(format!(
+                "your key may only propose, so leave the status of {} out",
+                fact["key"]
+            ))
+            .into());
+        }
+        block_on(space.team.push(who, &ask))
+    })
+    .await
+}
+
+async fn ask(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Ask| block_on(space.team.ask(who, &ask))).await
+}
+
+async fn answer(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Answer| block_on(space.team.answer(who, &ask))).await
+}
+
+async fn give_up(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: GiveUp| block_on(space.team.give_up(who, &ask))).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Nothing {}
+
+async fn review(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, judge: Judge| block_on(space.team.review(who, &judge))).await
+}
+
+async fn outbox(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, Nothing {}| block_on(space.team.outbox(who))).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TaskAsk {
+    task: Key,
+}
+
+async fn task(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, TaskAsk { task }| block_on(space.team.task(who, &task))).await
+}
+
+async fn board(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: BoardAsk| block_on(space.team.board(who, &ask))).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChangedAsk {
+    since: CommitId,
+    #[serde(default = "hundred")]
+    limit: usize,
+    #[serde(default)]
+    wait: u64,
+}
+
+fn hundred() -> usize {
+    100
+}
+
+async fn changed(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Changes> {
+    let ChangedAsk { since, limit, wait } = body::json(request.into_body()).await?;
+    few(limit)?;
+    caller.run(&server, move |caller| is_here(caller, since)).await?;
+    let is_news = |changes: &Changes| !changes.changed.is_empty();
+    let look = move |space: &Workspace, who: &Who| block_on(space.team.changed(who, since, limit));
+    Ok(Json(news(&server, &caller, wait, is_news, look).await?))
+}

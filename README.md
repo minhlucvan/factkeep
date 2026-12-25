@@ -102,6 +102,8 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
 | Read what agents made, and approve or refuse it | [Review](docs/review.md) |
 | Let an AI agent use it | [For agents](docs/for-agents.md) |
+| Run a server for a team | [A server for a team](docs/server.md) |
+| Give tasks to several agents, and accept what they make | [A team of agents](docs/agent-team.md) |
 | Know what does not work or was not tested | [Limits](docs/limits.md) |
 
 ## What it does not do yet

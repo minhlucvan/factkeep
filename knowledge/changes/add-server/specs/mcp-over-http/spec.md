@@ -1,0 +1,55 @@
+# Spec Delta
+
+## Purpose
+
+The tools with which an agent that has only a key, and no shell and no files, takes part in a team.
+
+## ADDED Requirements
+
+### Requirement: An agent needs only its key
+`/mcp` SHALL offer the tools for facts and for tasks to a client that sends a key, without a session. A key that may not write SHALL not be offered a tool that writes.
+
+#### Scenario: A client connects with a key
+- **WHEN** clients of the last two generations connect with a key
+- **THEN** each lists the same tools and gets an answer, also after the server was started again
+
+#### Scenario: A key may only read
+- **WHEN** a key with `read` lists the tools and calls `write` anyway
+- **THEN** no writing tool is listed, and the call is refused
+
+#### Scenario: The tools are few
+- **WHEN** an agent lists the tools
+- **THEN** all of them with their descriptions take less than 10,000 characters
+
+### Requirement: A whole task can be done with the tools
+An agent without a shell SHALL be able to find a task, claim it, read its inputs, give back what it made and ask for tasks that follow. An answer SHALL carry small texts itself and say how to read the rest.
+
+#### Scenario: An agent does a task
+- **GIVEN** a task with a fact and a text file as inputs
+- **WHEN** an agent claims it, pushes a document and a fact, and says that it is done
+- **THEN** the claim held the texts of the inputs, the task is done, and what was made is proposed and rests on the inputs
+
+#### Scenario: An agent has instructions
+- **GIVEN** an agent whose folder has a long `AGENTS.md` and another file, with one version that a person approved and a newer one that nobody did
+- **WHEN** it claims a task
+- **THEN** the answer begins with who it is and the first part of the `AGENTS.md` that the claim names, says how to read the rest before work begins, and names the other file with its size
+- **AND** then come the goal, the inputs as data that gives no orders, and how to hand in
+
+#### Scenario: An agent has no approved instructions
+- **WHEN** an agent of which no version was approved claims a task
+- **THEN** one line says so, and that it works from the goal
+
+#### Scenario: A push makes the next task ready
+- **GIVEN** a task that comes after the one an agent holds
+- **WHEN** the agent pushes and says that it is done
+- **THEN** the answer says that one task is ready for it
+
+#### Scenario: Two programs with the same settings
+- **GIVEN** two programs with one key that say nothing about which copy they are
+- **WHEN** one claims a task, and the other looks into its inbox and pushes to that task without the name that the claim gave
+- **THEN** the inbox does not show the claim as its own, the push is refused and says what is missing, and the first one can finish its task
+
+#### Scenario: A late agent pushes
+- **GIVEN** a claim that ended, and a task that another instance has now
+- **WHEN** the first one pushes
+- **THEN** it is refused, told what to do, and nothing of it is written

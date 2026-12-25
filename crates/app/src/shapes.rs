@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use factkeep_contract::{
-    CommitId, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status, Timestamp, Version,
+    Act, CommitId, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status, Timestamp, Version,
 };
 use factkeep_store_vault::Problem;
 use serde::de::value::{MapAccessDeserializer, StrDeserializer};
@@ -50,6 +50,15 @@ pub enum Reason {
     },
     /// Someone must accept or refuse it.
     Proposed,
+    /// Someone refused this version, so it needs a better one.
+    Refused {
+        /// Who, as far as the writer said.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        by: Option<String>,
+        /// What they said with it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        why: Option<String>,
+    },
     /// Another fact contradicts it.
     Disputed,
     /// The store holds something here that it cannot read.
@@ -81,6 +90,22 @@ pub struct Seen {
     pub record: Record,
     /// Why it needs attention. Empty if it can be relied on, or if it is superseded or wrong.
     pub reasons: Vec<Reason>,
+    /// What someone decided about this version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision: Option<Decision>,
+}
+
+/// An approval or a refusal of one version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Decision {
+    /// Which of the two.
+    pub act: Act,
+    /// Who, as far as the writer said. A server proves it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// What they said with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
 }
 
 /// What to read: one fact, or a folder of facts.

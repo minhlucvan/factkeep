@@ -1,0 +1,24 @@
+# A Factkeep server on Linux with systemd. docs/server.md says how to use it.
+[Unit]
+Description=Factkeep server
+After=network.target
+
+[Service]
+User=factkeep
+ExecStart=/usr/local/bin/factkeep server run /var/lib/factkeep/team --behind-tls-proxy
+Restart=on-failure
+RestartSec=2
+# The server takes at most a minute to finish what runs.
+TimeoutStopSec=75
+# Makes /var/lib/factkeep, the only place where it can write.
+StateDirectory=factkeep
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

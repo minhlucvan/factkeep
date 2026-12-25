@@ -507,7 +507,7 @@ pub async fn refuses_a_name_that_misleads(store: impl Store, _: TestClock) {
     for name in ["", " ", "a ", "\ta", "a\nFactkeep-Person: b", "a\u{1f}b", "a\u{85}b", &long] {
         assert_eq!(
             put_by(&store, 1, None, &agent(name)).await,
-            Err(StoreError::WrongName("agent")),
+            Err(StoreError::WrongName("agent".into())),
             "{name:?}"
         );
     }
