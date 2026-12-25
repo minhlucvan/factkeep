@@ -17,11 +17,12 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 
 ## Later
 
-| Release | Adds |
-| --- | --- |
-| 0.2 App agents | Postgres, Redis, TypeScript SDK, accounts, resolvers |
-| 0.3 Agent teams | Spaces, shares, watches, tasks, messages |
-| 0.4 Review app | People review facts, documents and files |
-| 0.5 Every store and SDK | Python SDK, own drivers in any SDK language |
-| 0.6 Intake | Documents turned into facts, with quotes |
-| 1.0 Stable | A contract that stops moving |
+| Release | Adds | Proven by [journey](Journeys.md) |
+| --- | --- | --- |
+| 0.2 Works and review | Documents, tables, pages, data and files that rest on facts, and a web app where people review them | 3 |
+| 0.3 Agent teams | Private and team spaces, shares, watches, tasks, messages | 4 |
+| 0.4 Apps | Accounts, Postgres, Redis, resolvers, TypeScript and Python SDKs | 7 |
+| 0.5 Intake | Documents turned into facts with checked quotes, processors and plugins | 1, at size |
+| 1.0 Stable | A contract that stops moving | all |
+
+Release 0.1 is proven by journeys 1, 2, 5 and 6. The review app moved from fourth place to second, because the owner wants people to review what agents make early on.

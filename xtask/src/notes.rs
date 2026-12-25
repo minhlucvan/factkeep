@@ -291,7 +291,7 @@ pub fn private_paths(root: &Path) -> io::Result<Vec<Finding>> {
     while let Some(folder) = to_visit.pop() {
         to_visit.extend(folders(&folder)?.into_iter().filter(|inner| {
             !matches!(inner.components().next_back(), Some(Component::Normal(name))
-                if name == ".git" || name == "target" || name == "node_modules")
+                if name == ".git" || name == "target" || name == "node_modules" || name == "worktrees")
         }));
         for file in entries(&folder, fs::FileType::is_file)? {
             let text = String::from_utf8_lossy(&fs::read(&file)?).into_owned();
