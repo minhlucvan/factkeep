@@ -1,12 +1,12 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{Change, Error, Facts, Reason, Search, Seen, Source, View, first_moment, moment};
-use factkeep_contract::{Author, Key, Timestamp, Version};
+use factkeep_app::{Change, Error, Facts, Reason, Search, Seen, Source, View};
+use factkeep_contract::{Author, Key, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::shown::{
     Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, short_problem, unsaid,
@@ -250,8 +250,8 @@ impl Calls {
     }
 
     fn write(&self, Write { changes, dry_run }: Write, client: Option<String>) -> Result<String, Error> {
-        let changes = changes.into_iter().map(|one| change(one, self.utc_offset));
-        let changes = changes.collect::<Result<Vec<Change>, Error>>()?;
+        let changes = changes.into_iter().map(nested).collect::<Result<Vec<Value>, Error>>()?;
+        let changes = Change::batch(&json!(changes).to_string(), self.utc_offset)?;
         let mut author = self.author.clone();
         author.agent = author.agent.or_else(|| client.filter(|name| Author::fits(name)));
         let written = block_on(self.facts.at(View::Latest)?.by(author).apply(&changes, dry_run))?;
@@ -284,8 +284,8 @@ impl Calls {
     }
 }
 
-/// Turns the flat change an agent writes into the app's own, with days and links read.
-fn change(given: Value, utc_offset: i32) -> Result<Change, Error> {
+/// Turns the flat change an agent writes into the form of a batch, which [`Change::batch`] reads.
+fn nested(given: Value) -> Result<Value, Error> {
     let Value::Object(mut set) = given else {
         return Err(Error::Invalid(
             "a change is an object, such as {\"key\": \"team/price\", \"saw\": 1, \"value\": 20}".into(),
@@ -301,19 +301,6 @@ fn change(given: Value, utc_offset: i32) -> Result<Change, Error> {
             FIELDS.join("`, `")
         )));
     }
-    let on = |field: &mut Value, read: fn(&str, i32) -> Result<Timestamp, Error>| -> Result<(), Error> {
-        if let Some(text) = field.as_str() {
-            *field = json!(read(text, utc_offset).map_err(|error| wrong(error.to_string()))?);
-        }
-        Ok(())
-    };
-    for name in ["public_at", "due"] {
-        set.get_mut(name).map_or(Ok(()), |date| on(date, moment))?;
-    }
-    if let Some(Value::Object(valid)) = set.get_mut("valid") {
-        valid.get_mut("from").map_or(Ok(()), |date| on(date, first_moment))?;
-        valid.get_mut("until").map_or(Ok(()), |date| on(date, moment))?;
-    }
     if let Some(Value::Array(links)) = set.get_mut("rests_on") {
         for link in links {
             if let Some(text) = link.as_str() {
@@ -322,7 +309,5 @@ fn change(given: Value, utc_offset: i32) -> Result<Change, Error> {
             }
         }
     }
-    let whole =
-        Map::from_iter([("key".into(), key), ("saw".into(), saw), ("set".into(), Value::Object(set))]);
-    serde_json::from_value(Value::Object(whole)).map_err(|error| wrong(error.to_string()))
+    Ok(json!({"key": key, "saw": saw, "set": set}))
 }

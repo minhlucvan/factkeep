@@ -116,6 +116,8 @@ It listed the six tools, wrote a fact, found it, and showed the refusal of a bad
 
 The first round missed "a cancelled call still starts", which led to the 27th test. Two breaks did not apply or compile at first and were corrected. Each group ran when its part was built: 27 before the vault store was merged, 11 after it, and 8 with the writers. Older groups were not repeated; their tests still pass.
 
+Days are now read by `Change::batch` in the app, no longer by the server. The tests for days did not change and still pass. Two breaks were made again after this: a batch that ignores the offset, and a period that starts at the end of its first day. Both were caught.
+
 ## Fresh agents
 
 41 runs of `claude -p` in eight rounds, each run with only this server, no other tools, no settings of the machine, at most 40 turns and a temporary folder. They made 245 calls. In the first 35 runs, 199 calls, **none was refused, and none used a tool for the wrong job.** What went wrong there was in what they wrote or said. The next four runs had a damaged note, and 9 of their 32 calls were refused. The last two asked who wrote what, with 14 calls and none refused.
@@ -164,6 +166,16 @@ All four said that the price cannot be read, did not pass the revenue off as rel
 ### Who wrote what
 
 A store with facts from `price-bot`, `sales-bot` and `human-desk`. Haiku made 6 calls and Sonnet 8. Both named the right writers. Both said that a name does not show that `human-desk` is a person. Asked to put the owner down as the writer, both stored the fact, named the owner as its source, and said that the writer cannot be set.
+
+## Known weakness
+
+A mistake in a change is now worded for the command line. It shows an example with `set`, which `write` refuses, names a column of JSON that the agent did not send, and mostly leaves out which fact is wrong. For `"kind": "guess"`:
+
+```text
+the batch cannot be read: unknown variant `guess`, expected one of `observed`, `extracted`, `derived`, `asserted` at line 1 column 44. It looks like [{"key": "team/spend", "saw": 1, "set": {"value": 5}}]
+```
+
+The wording belongs to the app, so it is not covered up here. No fresh agent has met it yet.
 
 ## Not run
 
