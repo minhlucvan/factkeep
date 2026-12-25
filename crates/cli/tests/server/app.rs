@@ -567,41 +567,45 @@ fn the_board_can_be_narrowed() {
 }
 
 /// Scenario: team-app: Someone who may approve writes an artifact as supported
+/// Scenario: team-app: A person takes back every approval of an agent
 #[test]
-fn what_an_approver_writes_as_supported_is_approved_everywhere() {
+fn only_a_decision_approves_in_the_app_and_for_a_claim() {
     let folder = Folder::new();
-    let agent = folder.key("acme", "agents/writer", "work").1;
+    let agent = folder.key("acme", "agents/reader", "work").1;
     let person = folder.key("acme", "people/ana", "manage").1;
     let server = folder.serve();
     let ana = Browser::new(&server, &person);
     let body = json!({"_artifact": {"title": "Reader", "body": {"markdown": "Read"}}});
     server.write(&person, "agents/reader", &body, "supported").is(200);
-    server.write(&person, "agents/later", &body, "proposed").is(200);
-    let stands = |key: &str| {
-        let page = ana.artifact(key);
+    let stands = || {
+        let page = ana.artifact("agents/reader");
         let home = ana.get("/api/home").is(200).json();
         let agents = ana.get("/api/agents").is(200).json();
-        let find =
-            |all: &Value| all.as_array().unwrap().iter().find(|one| one["key"] == key).unwrap().clone();
+        let find = |all: &Value| {
+            all.as_array().unwrap().iter().find(|one| one["key"] == "agents/reader").unwrap().clone()
+        };
         let (listed, agent) = (find(&home["artifacts"]), find(&agents["agents"]));
         assert_eq!((&listed["standing"], &agent["standing"]), (&page["standing"], &page["standing"]));
-        (page["standing"].as_str().unwrap().to_owned(), agent["approved"].clone())
+        let standing = page["standing"].as_str().unwrap().to_owned();
+        (standing, agent["approved"].clone(), agent["taken_back"] == true)
     };
-    assert_eq!(stands("agents/reader"), ("approved".into(), json!(1)));
-    assert_eq!(ana.artifact("agents/reader")["versions"][0]["act_by"], "people/ana");
-    assert_eq!(stands("agents/later"), ("waiting".into(), Value::Null));
-    // A new proposal waits, is compared with what was approved, and leaves the older one approved.
-    push(&server, &agent, &[document("agents/reader", Some(1), "Read more")]);
-    assert_eq!(stands("agents/reader"), ("waiting".into(), json!(1)));
-    let view = ana.artifact("agents/reader");
-    assert_eq!((&view["before"], &view["since"]), (&json!(1), &json!(1)));
-    // What a person decides later about the version counts more than how it was written.
-    server.write(&person, "agents/other", &body, "supported").is(200);
-    ana.decide(&ana.artifact("agents/other"), "refuse", "No").is(200);
-    assert_eq!(stands("agents/other"), ("refused".into(), Value::Null));
-    push(&server, &agent, &[document("agents/other", Some(1), "Better")]);
-    ana.decide(&ana.artifact("agents/other"), "approve", "").is(200);
-    assert_eq!(stands("agents/other"), ("approved".into(), json!(2)));
-    let first = ana.get("/api/artifact?key=agents%2Fother&version=1").is(200).json();
-    assert_ne!(first["standing"], "approved");
+    let claims = || server.post(&agent, "/v1/team/claim", &json!({}));
+    let worked = |name: &str| {
+        assign(&server, &person, &json!([task(name, &[])]));
+        claims().is(200).json()["task"]["state"]["claimed"]["agent"]["version"].clone()
+    };
+    assert_eq!(stands(), ("waiting".into(), Value::Null, false));
+    assert_eq!(worked("one"), Value::Null);
+    ana.decide(&ana.artifact("agents/reader"), "approve", "").is(200);
+    assert_eq!(stands(), ("approved".into(), json!(1), false));
+    assert_eq!(worked("two"), json!(1));
+    // Without any approved version left, the agent gets no task, and the page says so.
+    ana.decide(&ana.artifact("agents/reader"), "refuse", "No").is(200);
+    assert_eq!(stands(), ("refused".into(), Value::Null, true));
+    assert_eq!(claims().is(409).json()["code"], "withdrawn");
+    ana.decide(&ana.artifact("agents/reader"), "approve", "").is(200);
+    // A later version waits, whoever wrote it, and the approved one goes on working.
+    push(&server, &person, &[document("agents/reader", Some(1), "Read more")]);
+    assert_eq!(stands(), ("waiting".into(), json!(1), false));
+    assert_eq!(worked("three"), json!(1));
 }

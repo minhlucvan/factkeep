@@ -2,7 +2,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
-use factkeep_contract::{Fact, Key, Record, Review, Status, Version};
+use factkeep_contract::{Fact, Key, Record, Review, Version};
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
@@ -49,8 +49,8 @@ pub struct Seal {
 pub enum Trust {
     /// By a seal. Agents can write anything into the store, also under the name of a person.
     Seal(Seal),
-    /// By the author. Only for a store that proves the name on each commit, lets no agent write a review or a
-    /// `supported` fact, and never changes a stored version.
+    /// By the author. Only for a store that proves the name on each commit, lets no agent write a review, and never
+    /// changes a stored version.
     Author,
 }
 
@@ -79,21 +79,6 @@ impl Trust {
             Self::Author => {
                 Review::read(&stored.fact)?.ok()?;
                 (stored.by.person.is_some() && stored.by.agent.is_none()).then(String::new)
-            }
-        }
-    }
-
-    /// Whether writing this version was itself an approval, by a person who may give one.
-    ///
-    /// Without a proved author, anybody can write `supported`, and then it says nothing.
-    pub fn accepts(&self, record: &Record) -> bool {
-        match self {
-            Self::Seal(_) => false,
-            // The store takes `supported` only from who may approve, and no agent may.
-            Self::Author => {
-                record.fact.status == Status::Supported
-                    && record.by.person.is_some()
-                    && record.by.agent.is_none()
             }
         }
     }

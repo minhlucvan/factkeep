@@ -10,7 +10,8 @@ use factkeep_contract::{
     Unreadable, Value, Version,
 };
 use factkeep_core::{
-    Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, blocks, find, left_out, problems, review, weight,
+    Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, blocks, find, left_out,
+    problems, review, weight,
 };
 use serde_json::json;
 
@@ -113,7 +114,8 @@ impl<S: Store> Desk<S> {
         }))
     }
 
-    /// Where each artifact below a scope stands, and its newest approved version.
+    /// Where each artifact below a scope stands, its newest approved version, and whether a person took back every
+    /// approval.
     pub async fn standings(&self, scope: &Key) -> Result<Vec<Value>, Answer> {
         let found = async {
             let keys = self.keys(Some(scope)).await?;
@@ -130,17 +132,20 @@ impl<S: Store> Desk<S> {
     fn standing(&self, key: &Key, reviewed: &Reviewed) -> Option<Value> {
         let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
         let stand = self.stand(newest, reviewed);
-        // The last decision about a version counts.
-        let decided: BTreeMap<Version, Act> =
-            self.decided(reviewed).into_iter().map(|(version, act, _)| (version, act)).collect();
-        let good = |record: &&Record| decided.get(&record.version) == Some(&Act::Approve);
+        // The same function that a claim asks, so that both name the same version.
+        let artifacts: Vec<Record> =
+            reviewed.versions.iter().filter(|one| Artifact::read(&one.fact).is_some()).cloned().collect();
+        let found =
+            approval(&artifacts, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed));
+        let approved = if let Approval::Version(version) = found { Some(version) } else { None };
         Some(json!({
             "key": key,
             "title": title(&newest.fact),
             "version": newest.version,
             "recorded_at": newest.recorded_at,
             "standing": standing_name(stand.standing),
-            "approved": reviewed.versions.iter().rev().find(good).map(|record| record.version),
+            "approved": approved,
+            "taken_back": found == Approval::TakenBack,
         }))
     }
 
@@ -249,7 +254,7 @@ impl<S: Store> Desk<S> {
         let earlier = |version: &Version| *version < record.version;
         let since = since
             .filter(earlier)
-            .or_else(|| decided.iter().map(|(version, ..)| *version).filter(earlier).max())
+            .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
             .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
         view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
@@ -494,8 +499,8 @@ impl<S: Store> Desk<S> {
         Ok((Value::Object(found), under(record, &contents)))
     }
 
-    /// The versions that a person really decided on and who it was, the last word about each version last.
-    pub(crate) fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
+    /// The versions that a person really decided on, oldest first, and who it was.
+    fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
         let decided = |decision: &Record| {
             let first = reviewed.versions.first()?;
             let act = Review::read(&decision.fact)?.ok()?.act;
@@ -505,12 +510,7 @@ impl<S: Store> Desk<S> {
                 self.room.trust.by(decision),
             ))
         };
-        let accepted = reviewed.versions.iter().filter(|record| self.room.trust.accepts(record));
-        let mut all: Vec<_> =
-            accepted.map(|record| (record.version, Act::Approve, record.by.person.clone())).collect();
-        // A decision about a version comes after the version itself, so the last one for each version counts.
-        all.extend(reviewed.decisions.iter().filter_map(decided));
-        all
+        reviewed.decisions.iter().filter_map(decided).collect()
     }
 
     /// One fact with all its versions. There is always at least one.

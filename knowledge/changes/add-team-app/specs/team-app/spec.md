@@ -63,7 +63,7 @@ A key that may approve SHALL answer a question, reopen and drop a task, and make
 - **THEN** all four are made or none, and the last waits for the three
 
 ### Requirement: Artifacts are reviewed in the app
-The app SHALL show artifacts as the review app does, with the task, the agent's version and the inputs that made each version. A decision or comment SHALL carry the name on the person's key. A version that a person with a key that may approve wrote as `supported` SHALL count as approved, until a person decides otherwise about that version.
+The app SHALL show artifacts as the review app does, with the task, the agent's version and the inputs that made each version. A decision or comment SHALL carry the name on the person's key.
 
 #### Scenario: A person approves on the server
 - **WHEN** a person with a key that may approve accepts a version
@@ -71,7 +71,7 @@ The app SHALL show artifacts as the review app does, with the task, the agent's 
 
 #### Scenario: Someone who may approve writes an artifact as supported
 - **WHEN** a person with a key that may approve writes a version as `supported`
-- **THEN** the artifact, the lists and the agents all name that version as approved, and a later version still waits
+- **THEN** it waits like any other, until a person decides on that exact version
 
 #### Scenario: An agent tries to approve
 - **WHEN** a key of an agent, or one that may only read or work, sends a decision, a comment or a fact that looks like one
@@ -96,6 +96,10 @@ The app SHALL show each agent with its approved version, the version that waits,
 - **GIVEN** an agent with an approved version and a newer one
 - **WHEN** a person opens the agents
 - **THEN** both versions are named, and one press compares them
+
+#### Scenario: A person takes back every approval of an agent
+- **WHEN** no version of an agent is approved any more, though one was
+- **THEN** the page says that the agent gets no task, and a claim by that agent is refused
 
 #### Scenario: A person makes a key
 - **WHEN** a person who may manage makes a key for an agent

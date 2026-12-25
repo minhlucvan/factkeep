@@ -61,7 +61,7 @@ Open the address of the server and sign in with your key. The app has four pages
 - **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.
 - **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
-- **Writing a version as `supported` approves it**, if your key may approve. A decision you or someone else makes later about that version counts more.
+- **Only a decision approves a version.** What you write yourself waits too, also as `supported`, until you or someone else approves it here.
 - **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.
 - **You stay signed in for seven days**, or until the server starts again. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.

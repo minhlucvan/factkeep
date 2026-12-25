@@ -985,7 +985,6 @@ function decisionCard(view) {
   const card = h("section", { class: "card decide", "aria-label": "Decision", tabindex: "-1" });
   const about = decision && decision.version === view.version
     ? h("p", { class: "soft small" }, `By ${decision.by}, `, when(decision.recorded_at))
-    : standing === "approved" ? h("p", { class: "soft small" }, `Written as approved by ${view.versions.find(({ version }) => version === view.version)?.act_by}`)
     : decision && h("p", { class: "soft small" }, `Version ${decision.version} was ${decision.act === "approve" ? "approved" : "refused"}, `, when(decision.recorded_at));
   add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : standingName(standing)), about]);
   const alerts = warnings(view);

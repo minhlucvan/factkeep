@@ -584,7 +584,7 @@ function agentCard(agent, keys, view) {
   const { version, approved, standing } = agent;
   const newer = version && approved && approved !== version;
   const what = !version ? "It has no description of itself." : [
-    approved ? [link(address(agent.key, approved === version ? null : approved), `Version ${approved}`), " is approved."] : "No version is approved.",
+    approved ? [link(address(agent.key, approved === version ? null : approved), `Version ${approved}`), " is approved."] : agent.taken_back ? "A person took back every approved version, so it gets no task until one is approved." : "No version is approved.",
     approved !== version && [" ", link(address(agent.key), `Version ${version}`), standing === "refused" ? " was refused." : " waits for a person."],
     newer && [" ", link(`/w/${agent.key}?since=${approved}&side=1`, "Compare them")],
   ];

@@ -1,6 +1,6 @@
 # Verification
 
-Not finished: one contradiction is open. Here a version that a person wrote as `supported` counts as approved. The permanent spec `agent-tasks` and the task engine say that only a decision about one exact version approves. The lead decides which holds.
+The page has no place to write or upload an agent or an artifact, so "Save and approve" is not there.
 
 ## Red
 
@@ -48,9 +48,9 @@ A second look, after the lead used the app:
 
 With the hardened task engine merged, the board had 10,012 tasks, could be narrowed by agent and by asker with a count for each name, and answered in 6 ms after the first time.
 
-## Approved means one thing
+## Only a decision approves
 
-Before the change `what_an_approver_writes_as_supported_is_approved_everywhere` failed with `left: ("waiting", Number(1))`, `right: ("approved", Number(1))`.
+The app counted a version that a person wrote as `supported` as approved. `only_a_decision_approves_in_the_app_and_for_a_claim` failed with `left: ("approved", Number(1), false)`, `right: ("waiting", Null, false)`. Now the page of the agents asks the same function as a claim, and the test compares the two.
 
 ## Not checked
 
