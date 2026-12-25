@@ -413,12 +413,14 @@ fn a_long_list_in_a_task_is_refused_at_once() {
         |field: &str, list: Vec<Value>| json!({"name": "a", "title": "A", "goal": "Do it", field: list});
     let inputs = (0..100_000).map(|number| json!({"key": format!("a/t{number}")})).collect();
     for task in [task("after", many(100_000)), task("locks", many(100_000)), task("inputs", inputs)] {
-        let asks = json!({"tasks": [task]});
-        let start = Instant::now();
-        let refused = server.post(&key, "/v1/team/assign", &asks);
-        let took = start.elapsed();
-        refused.refused(400, "invalid");
-        // Most of this is the time to send and read some megabytes, in a program that is not optimised.
-        assert!(took < Duration::from_millis(1_000), "{took:?}");
+        let time = |asks: Value| {
+            let start = Instant::now();
+            server.post(&key, "/v1/team/assign", &asks).refused(400, "invalid");
+            start.elapsed()
+        };
+        // Sending and reading some megabytes takes as long as the computer is busy. This one ends right after that.
+        let only_read = time(json!({"tasks": [task], "unknown": 1}));
+        let took = time(json!({"tasks": [task]}));
+        assert!(took < only_read + Duration::from_millis(1_000), "{took:?}, and {only_read:?} to read it");
     }
 }
