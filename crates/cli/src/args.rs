@@ -174,7 +174,7 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[arg(long, required = true)]
         mcp: bool,
     },
-    /// Rewrite the generated lists inside the notes of a vault
+    /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
     Build {
         #[command(flatten)]

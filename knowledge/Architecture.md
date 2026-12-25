@@ -20,7 +20,7 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Part | Where | Now |
 | --- | --- | --- |
 | Contract | `crates/contract` | built |
-| Core | `crates/core` | staleness, past views and review built |
+| Core | `crates/core` | staleness, past views, review and files built |
 | Conformance | `crates/conformance` | built |
 | Memory store | `crates/store-memory` | built |
 | Repository checks | `xtask` | built |
@@ -43,6 +43,7 @@ A planned crate gets its folder in the change that needs it, not before.
 - **One store contract, four calls.** Reading, reading history, listing and committing. All stores are equal: if one cannot do something, it is not in the contract. See [[D-one-store-contract]].
 - **The core does no input or output.** Dates, files and models arrive as arguments. This makes the same answer possible over every store and in every language.
 - **History is only added to.** See [[D-commits-add-versions]].
+- **A file made from facts is never a source of them.** The core decides every byte, `crates/app/src/output.rs` writes safely, and nothing reads them back. See [[D-files-are-a-surface]].
 - **An account is a wall, not a filter.** See [[D-accounts-stay-separate]].
 - **Everything stored is a fact.** A new thing is a marked value, `_name`, and never a new table or a new call. Our own keys are below `sys/`. A name we do not know is refused on writing, and never stops reading. See [[D-everything-is-a-fact]].
 - **The links are the pipeline.** Nothing else says in which order things are made. See [[D-links-are-the-pipeline]].

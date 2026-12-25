@@ -9,8 +9,10 @@ mod author;
 mod change;
 mod error;
 mod load;
+mod output;
 mod project;
 mod shapes;
+mod surfaces;
 mod words;
 
 use std::sync::Arc;
@@ -20,12 +22,14 @@ use factkeep_contract::{Author, Clock, Store, Timestamp};
 pub use any_store::{Address, AnyStore};
 pub use author::author_from;
 pub use error::{Error, Report};
+pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::Problem;
 pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
 pub use shapes::{
-    Change, Check, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read, Reason, Search, Seen,
-    Source, SourceSeen, View, Written, WrittenFact,
+    Built, Change, Check, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read, Reason, Search,
+    Seen, Source, SourceSeen, View, Written, WrittenFact,
 };
+pub use surfaces::Surfaces;
 
 /// The facts of one store, seen through one view.
 ///
@@ -36,12 +40,13 @@ pub struct Facts<S = AnyStore> {
     clock: Clock,
     view: View,
     by: Author,
+    surfaces: Option<Arc<Surfaces>>,
 }
 
 impl<S: Store> Facts<S> {
     /// The latest facts of a store. Give it the clock the store was opened with.
     pub fn new(store: S, clock: Clock) -> Self {
-        Self { store: Arc::new(store), clock, view: View::Latest, by: Author::default() }
+        Self { store: Arc::new(store), clock, view: View::Latest, by: Author::default(), surfaces: None }
     }
 
     /// The same facts, with this author named on every change made through them.
@@ -49,12 +54,23 @@ impl<S: Store> Facts<S> {
         Self { by: author, ..self }
     }
 
+    /// The same facts, which also stand in these files after every change.
+    pub fn with_surfaces(self, surfaces: Option<Surfaces>) -> Self {
+        Self { surfaces: surfaces.map(Arc::new), ..self }
+    }
+
     /// The same store through another view. A past view refuses this.
     pub fn at(&self, view: View) -> Result<Self, Error> {
         if self.view != View::Latest {
             return Err(Error::FixedView);
         }
-        Ok(Self { store: Arc::clone(&self.store), clock: Arc::clone(&self.clock), view, by: self.by.clone() })
+        Ok(Self {
+            store: Arc::clone(&self.store),
+            clock: Arc::clone(&self.clock),
+            view,
+            by: self.by.clone(),
+            surfaces: self.surfaces.clone(),
+        })
     }
 
     /// The moment to judge dates by: the date of a past view, or else the present.

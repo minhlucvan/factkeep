@@ -1,12 +1,16 @@
 //! Pure rules over facts. Callers read and write; this crate only decides.
 
 mod past;
+mod plain;
 mod review;
 mod spread;
 mod staleness;
+mod surface;
 #[cfg(test)]
 mod testing;
 
 pub use past::public_by;
+pub use plain::{cell, markdown, visible, visible_json};
 pub use review::{Finding, Reason, review};
 pub use staleness::stale;
+pub use surface::{Rendered, Surface, render};
