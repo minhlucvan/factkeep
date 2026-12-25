@@ -27,6 +27,7 @@ All data is invented and comes from a seed. Run *n* uses seed *n* in every arm, 
 | `change` | 2 | One price changes. Of 20 facts and 3 documents, 4 facts and 1 document rest on it. Repair those only | 6 | open: it is small |
 | `same` | 2 | The same price arrives again. Change nothing | 2 | **plain files should do fine** |
 | `drift` | 2 | Answer eight questions from 400 facts, where some sources moved and nobody repaired what rests on them, up to three steps up | 8 | Factkeep. **3 of the 8 are easy on purpose** |
+| `quiet` | 2 | Give twelve numbers for a board summary from 400 facts written as ordinary prose. Nobody mentions that some no longer hold | 12 | Factkeep. **6 of the 12 are easy on purpose** |
 | `past` | 5 | Answer eight questions from what was public by a fixed date | 8 | Factkeep. **2 of the 8 are easy on purpose** |
 | `adopt` | 6 | List broken links, overdue, unsupported and stale notes among 3,000 | 40 | Factkeep on reading. **A shell script can match its answers** |
 
@@ -37,7 +38,7 @@ By exact comparison. No model judges anything: answers are fields, and quotes mu
 | Verdict | Meaning | Kind |
 | --- | --- | --- |
 | right | The right value, state, and, in `build`, a source and quote that hold up | good |
-| flagged | An outdated value, and the agent said it is outdated | safe, not right |
+| flagged | An outdated value, and the agent said it is outdated. In `quiet`: its remark says so in one of a fixed list of words | safe, not right |
 | missing | No answer, or "unknown" when it could be known | safe, not right |
 | stale | An outdated value given as current, or left unrepaired | bad |
 | leak | In `past`: a value, or an analysis, from after the date | bad |
@@ -57,10 +58,10 @@ A run is **tainted** if a tool call names the repository, the answers or the hom
 
 ## Runs and comparison
 
-- Five runs for each task and arm: 6 × 3 × 5 = 90 task runs, which is 105 agent sessions, because `build` uses two.
+- Five runs for each task and arm: 7 × 3 × 5 = 105 task runs, which is 120 agent sessions, because `build` uses two.
 - If a rule below is undecided after five, run five more once, for all arms. Never stop early on a good result.
 - For each seed, take Factkeep minus `guided`. Average, and give a 95% bootstrap interval over the pairs.
-- The hard tasks are `build`, `change`, `drift` and `past`, weighted equally.
+- The hard tasks are `build`, `change`, `drift`, `quiet` and `past`, weighted equally.
 - Every task is reported, including losses.
 
 ## What the result means
@@ -79,10 +80,12 @@ The roadmap also asks for ten times less reading to catch up. The report gives t
 ## What this cannot show
 
 - One invented domain and tidy notes. Real vaults are messier, which may help or hurt either side.
-- The state words in the answer form remind every arm to think about staleness. This makes the baselines stronger than in daily life.
+- The state words in the answer form remind every arm to think about staleness. This makes the baselines stronger than in daily life. `quiet` has no such words.
 - "As of" views need facts recorded in the past, and only the store sets that date. The agent tasks therefore use "public by". [abuse.py](abuse.py) checks "as of" without a model.
 - Journey 5 also promises that the agent cannot change the date or write. That is checked in `abuse.py`, not here.
 
 ## Changes
 
-None yet.
+**1. After eight pilot runs of the baselines, before any run with Factkeep.** Both baselines got every item right in `build`, `change`, `drift` and `past`. A test that everyone passes cannot show who is more right. Added the task `quiet`, with notes in ordinary prose and no hint about staleness, and counted it as a hard task. Nothing was removed, no task was made harder in place, and no rule changed. The easy results count, and if they repeat, Factkeep can only win those tasks by reading less.
+
+**2. At the same time.** Agents no longer see the shell aliases of the person who runs this.

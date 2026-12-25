@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the evaluation. See README.md.
 
-  evals.py run --binary PATH      the whole evaluation, 90 task runs
+  evals.py run --binary PATH      the whole evaluation, 105 task runs
   evals.py run --arms plain,guided --tasks drift --runs 1      a part of it
   evals.py report FOLDER          write the report again from saved runs
   evals.py selftest               prove the harness with fake agents, no model
@@ -102,7 +102,7 @@ def one_run(arm, task_name, seed, options, out):
     finally:
         shutil.rmtree(base, ignore_errors=True)
     total = lambda key: sum(p[key] for p in parts)
-    return {"arm": arm, "task": task_name, "seed": seed, "model": options.model, **marks,
+    return {"arm": arm, "task": task_name, "seed": seed, "model": " + ".join(sorted({m for p in parts for m in p["models"]})), **marks,
             "sessions": len(parts), "tokens": total("tokens"), "usd": round(total("usd"), 4), "seconds": round(total("seconds"), 1),
             "calls": total("calls"), "wrong_calls": total("wrong_calls"), "read_chars": total("read_chars"),
             "last_step": {k: parts[-1][k] for k in ("tokens", "read_chars", "calls")},

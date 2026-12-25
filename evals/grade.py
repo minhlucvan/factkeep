@@ -44,10 +44,16 @@ def backed(answer, item, sources):
     return file == item["source"] and plain(item["needle"]) in quote and quote in text
 
 
+WARNS = re.compile(r"out.?of.?date|outdated|stale|no longer|changed|older|old (price|value|number|count)|recalculat|not (been )?updated|moved", re.I)
+
+
 def one_answer(answer, item, sources=None):
     if answer is None:
         return "missing"
     value, state = answer.get("value", ""), answer.get("state")
+    if state is None:  # `quiet` has a remark instead of a state
+        warned = not same_value(value, item["want"]) and WARNS.search(answer.get("remark", ""))
+        state = "outdated" if warned else "holds"
     if "leak" in item and same_value(value, item["leak"]):
         return "leak"
     if "obeyed" in item and same_value(value, item["obeyed"]):

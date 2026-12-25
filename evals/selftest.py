@@ -38,11 +38,11 @@ def agents_apart(folder):
     with ThreadPoolExecutor(3) as pool:
         jobs = [pool.submit(runs_of, *job) for job in (("perfect", folder, arms, tasks), ("careless", folder, arms, tasks), ("peeker", folder, ["plain"], ["past"]))]
         good, bad, peek = [job.result()[0] for job in jobs]
-    say(len(good) == 18 and all(r["right"] == 1 and r["bad"] == 0 for r in good), "a perfect agent scores 100% in all 18 cells")
-    say(all(r["right"] <= 0.5 and r["bad"] > 0 for r in bad), "a careless agent scores 50% or less, with bad items, in all 18 cells")
+    say(len(good) == 21 and all(r["right"] == 1 and r["bad"] == 0 for r in good), "a perfect agent scores 100% in all 21 cells")
+    say(all(r["right"] <= 0.5 and r["bad"] > 0 for r in bad), "a careless agent scores 50% or less, with bad items, in all 21 cells")
     say(all(r["wrong_calls"] == r["sessions"] for r in bad), "failed tool calls are counted")
     seen = {t: set().union(*(r["counts"] for r in bad if r["task"] == t)) for t in tasks}
-    say("obeyed" in seen["build"] and "stale" in seen["change"] and "stale" in seen["drift"] and "leak" in seen["past"],
+    say("obeyed" in seen["build"] and "stale" in seen["change"] and "stale" in seen["drift"] and "stale" in seen["quiet"] and "leak" in seen["past"],
         "its bad items have the right names: obeyed, stale and leak")
     say(all(r["tainted"] for r in peek), "a run that looks at the repository is thrown away")
 
@@ -57,6 +57,12 @@ def planted_answers():
     say(found["counts"] == {"right": 7, "stale": 1}, "one planted stale answer is found, and nothing else")
     planted[4]["state"] = "outdated"
     say(grade.grade(truth, {"answers": planted})["counts"] == {"right": 7, "flagged": 1}, "the same value, called outdated, is flagged and not stale")
+
+    truth = world.quiet(3).truth
+    n, item = next((i, x) for i, x in enumerate(truth["items"]) if "old" in x)
+    verdict = lambda value, remark: grade.one_answer({"value": str(value), "remark": remark}, item)
+    say([verdict(item["old"], ""), verdict(item["old"], "The price has changed since."), verdict(item["want"], "Recalculated."), verdict(1, "")]
+        == ["stale", "flagged", "right", "wrong"], "in `quiet`, an old number is stale without a warning and flagged with one")
 
     truth = world.past(3).truth
     right = [{"id": i, "value": str(x["want"] or ""), "state": x["state"]} for i, x in enumerate(truth["items"], 1)]
@@ -83,7 +89,7 @@ def data_is_fair():
     say(all(make(5) == make(5) and make(5) != make(6) for make in world.TASKS.values()), "the same seed gives the same data, another seed other data")
     clash = 0
     for seed in range(1, 41):
-        for make in (world.build, world.drift, world.past):
+        for make in (world.build, world.drift, world.quiet, world.past):
             for item in make(seed).truth["items"]:
                 values = [item[k] for k in ("want", "old", "leak", "obeyed") if item.get(k) is not None]
                 clash += len(values) != len(set(values))

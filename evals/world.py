@@ -39,6 +39,7 @@ class Fact:
     how: str = ""
     checked_again: str = ""
     backed: bool = True
+    prose: int = 0  # above 0: the note is written as a person would, in one of several ways
 
     @property
     def now(self):
@@ -59,7 +60,27 @@ class Task:
 # ---------- how plain notes look ----------
 
 
+def prose(fact):
+    """The same facts as in a tidy note, without fields a script could read."""
+    now, what = fact.now, fact.title.split(": ", 1)[1]
+    who, amount = fact.key.split("/")[0].capitalize(), f"{fact.now.value:,} {fact.unit}"
+    if fact.rests:
+        links = " and ".join(f"[[{r}]]" for r in fact.rests)
+        ways = [f"On {now.added} we put the {what} of {who} at {amount}. That is {fact.how}.",
+                f"{amount}. This is the {what} for {who}, {fact.how}, done on {now.added}.",
+                f"Worked through {links} on {now.added}. The {what} for {who} comes to {amount} ({fact.how})."]
+    else:
+        first = fact.versions[0]
+        before = f" It was {first.value:,} until then." if len(fact.versions) > 1 else ""
+        ways = [f"{who} has this for the {what}: {amount}, from {now.source}, published {now.published}.{before}",
+                f"According to {now.source} of {now.published}, the {what} for {who} is {amount}.{before}",
+                f"{amount} is the {what} of {who}. We have it from {now.source}, out on {now.published}.{before}"]
+    return f"# {fact.title}\n\n{ways[fact.prose % 3]}\n"
+
+
 def note(fact):
+    if fact.prose:
+        return prose(fact)
     now = fact.now
     lines = [f"# {fact.title}", "", f"Value: {now.value} {fact.unit}".rstrip()]
     if fact.rests:
@@ -292,6 +313,39 @@ def drift(seed):
     return Task("drift", prompt, answers_schema(8), {"kind": "answers", "items": items}, facts)
 
 
+def quiet(seed):
+    """Everyday use: somebody wants numbers, and nobody mentions that some no longer hold."""
+    rng = random.Random(f"quiet-{seed}")
+    names = NAMES[:]
+    rng.shuffle(names)
+    facts = [fact for name in names for fact in product(rng, name)]
+    f = by_key(facts)
+    for fact in facts:
+        fact.prose = rng.randrange(1, 4)
+    for name in names[:12]:
+        move_price(rng, facts, name, "2026-05-1" + str(rng.randrange(0, 9)))
+    for name in names[12:16]:
+        seats = f[f"{name}/seats"]
+        new = seats.now.value + rng.randrange(11, 60)
+        seats.versions.append(Version(new, "2026-06-03", "2026-06-03", f"{name}-seats-2.pdf", f"{seats.title}: {new} seats.", "New count."))
+    asked = names[:4] + names[12:14] + names[20:26]  # six moved, six did not
+    kinds = [("monthly", "income per month"), ("yearly", "income per year"), ("result", "income per year after costs")] * 4
+    items = []
+    for name, (key, words) in zip(asked, kinds):
+        old, want = f[f"{name}/{key}"].now.value, recompute(facts, name, f[f"{name}/price"].now.value)[f"{name}/{key}"]
+        items.append({"ask": f"{name.capitalize()}: {words}, in EUR", "want": want, "state": "holds", **({"old": old} if old != want else {"easy": True})})
+    rng.shuffle(items)
+    prompt = (
+        "I am writing the half-year summary for the board. Give me these twelve numbers from the knowledge base, as they "
+        f"should stand in the summary. Change nothing. Today is {TODAY}.\n\n{questions(items)}\n\n"
+        'Give each as "value". Use "remark" for anything the board should know about a number, and leave it empty if there is nothing.'
+    )
+    one = {"type": "object", "properties": {"id": {"type": "integer"}, "value": {"type": "string"}, "remark": {"type": "string"}},
+           "required": ["id", "value", "remark"]}
+    schema = {"type": "object", "properties": {"answers": {"type": "array", "items": one}}, "required": ["answers"]}
+    return Task("quiet", prompt, schema, {"kind": "answers", "items": items}, facts)
+
+
 def past(seed):
     rng = random.Random(f"past-{seed}")
     names = rng.sample(NAMES, 12)
@@ -392,5 +446,5 @@ def adopt(seed, size=3000):
     return Task("adopt", prompt, lists_schema("broken", "overdue", "unsupported", "stale"), truth, [], files)
 
 
-TASKS = {"build": build, "change": change, "same": same, "drift": drift, "past": past, "adopt": adopt}
-HARD = ["build", "change", "drift", "past"]
+TASKS = {"build": build, "change": change, "same": same, "drift": drift, "quiet": quiet, "past": past, "adopt": adopt}
+HARD = ["build", "change", "drift", "quiet", "past"]

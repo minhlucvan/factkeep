@@ -43,6 +43,7 @@ def environment(bin_dir, extra=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+    env["ZDOTDIR"] = str(bin_dir)  # no aliases from the shell of whoever runs this
     return {**env, **(extra or {})}
 
 
@@ -77,6 +78,7 @@ def measure(events, folder):
     done = list(calls.values())
     return {
         "output": result.get("structured_output"),
+        "models": sorted(result.get("modelUsage") or {}),
         "ended": result.get("subtype", "no result"),
         "failed": bool(result.get("is_error", True)),
         "says": str(result.get("result", ""))[:300],
