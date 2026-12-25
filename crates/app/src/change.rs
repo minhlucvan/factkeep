@@ -299,6 +299,10 @@ fn merged(change: &Change, now: Option<&Fact>, links: Option<Vec<Dependency>>) -
                 change.key
             )));
         }
+        if fact.value != *value {
+            // Nobody has said when this one became public, and the date of the old one would show it too early.
+            fact.public_at = None;
+        }
         fact.value = value.clone();
     }
     if let Some(text) = &set.text {

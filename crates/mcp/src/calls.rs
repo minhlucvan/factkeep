@@ -1,17 +1,17 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{Change, Error, Facts, Reason, Search, Seen, Source, View};
+use factkeep_app::{Change, Error, Facts, Place, Reason, Search, Seen, View};
 use factkeep_contract::{Author, Key, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
 use crate::shown::{
     Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, short_problem, unsaid,
 };
-use crate::tools::{FIELDS, Name, named};
+use crate::tools::{ALSO, FIELDS, Name, named};
 
 /// How many rows a search shows unless asked otherwise.
 const ROWS: usize = 20;
@@ -32,6 +32,7 @@ pub(crate) struct Calls {
 struct Find {
     #[serde(default)]
     words: String,
+    #[serde(default, deserialize_with = "scope")]
     scope: Option<Key>,
     by: Option<String>,
     limit: Option<usize>,
@@ -62,6 +63,7 @@ struct History {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Check {
+    #[serde(default, deserialize_with = "scope")]
     scope: Option<Key>,
     after: Option<Key>,
 }
@@ -72,6 +74,12 @@ struct Write {
     changes: Vec<Value>,
     #[serde(default)]
     dry_run: bool,
+}
+
+/// Reads a scope, with or without a slash at the end.
+fn scope<'de, D: Deserializer<'de>>(input: D) -> Result<Option<Key>, D::Error> {
+    let place = String::deserialize(input)?.parse::<Place>().map_err(D::Error::custom)?;
+    Ok(Some(place.into_key()))
 }
 
 /// Reads the input of a tool. `null` counts as left out.
@@ -305,19 +313,11 @@ fn nested(given: Value) -> Result<Value, Error> {
     let name = key.as_str().unwrap_or("a change without a key").to_owned();
     let wrong = |problem: String| Error::Invalid(format!("`{name}`: {problem}"));
     let saw = set.remove("saw").unwrap_or(Value::Null);
-    if let Some(unknown) = set.keys().find(|field| !FIELDS.contains(&field.as_str())) {
+    if let Some(unknown) = set.keys().find(|field| !FIELDS.iter().chain(&ALSO).any(|name| name == field)) {
         return Err(wrong(format!(
             "a change has no `{unknown}`. It has `key`, `saw` (the version you read) and `{}`",
             FIELDS.join("`, `")
         )));
-    }
-    if let Some(Value::Array(links)) = set.get_mut("rests_on") {
-        for link in links {
-            if let Some(text) = link.as_str() {
-                let source: Source = text.parse().map_err(|error: Error| wrong(error.to_string()))?;
-                *link = json!({"key": source.key, "version": source.version});
-            }
-        }
     }
     Ok(json!({"key": key, "saw": saw, "set": set}))
 }

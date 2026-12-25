@@ -99,7 +99,7 @@ impl Index {
     /// Adds hashes that a file may have.
     fn add(&mut self, path: &str, hashes: &str) {
         let known = self.files.entry(path.to_owned()).or_default();
-        for hash in hashes.split(' ').filter(|hash| is_hash(hash)) {
+        for hash in hashes.split(' ') {
             if !known.split(' ').any(|known| known == hash) {
                 *known = format!("{known} {hash}").trim_start().to_owned();
             }
@@ -431,6 +431,21 @@ mod tests {
     fn group(files: &[(&str, &str)]) -> Group<'static> {
         let files = files.iter().map(|&(path, content)| (path.to_owned(), content.to_owned())).collect();
         Group { path: "out", files, newest: None, owns: Box::new(|path| path.starts_with("out/")) }
+    }
+
+    /// Scenario: file-surface: Two branches are merged
+    #[test]
+    fn a_conflict_leaves_every_hash_and_nothing_else() {
+        let [one, two, three] = ["1", "2", "3"].map(|text| hash(text.as_bytes()));
+        let torn = format!(
+            "{{\n  \"format\": 1,\n  \"made_by\": \"Factkeep\",\n  \"files\": {{\n<<<<<<< ours\n    \"a\": \"{one}\",\n\
+             =======\n    \"a\": \"{two}\",\n>>>>>>> theirs\n    \"b\": \"{three} {one}\"\n  }}\n}}\n"
+        );
+        let expected = [("a", format!("{one} {two}")), ("b", format!("{three} {one}"))];
+        assert_eq!(
+            Index::salvage(&torn).files,
+            expected.map(|(path, hashes)| (path.to_owned(), hashes)).into()
+        );
     }
 
     /// Scenario: file-surface: A run is stopped halfway

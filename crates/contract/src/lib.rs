@@ -7,6 +7,7 @@ mod author;
 mod fact;
 mod key;
 mod store;
+mod task;
 mod time;
 
 pub use author::{Author, MAX_NAME};
@@ -15,4 +16,5 @@ pub use key::{InvalidKey, Key};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
 pub use store::{At, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write};
+pub use task::{Claim, Input, Lock, State, Task};
 pub use time::{Clock, InvalidTime, Timestamp};

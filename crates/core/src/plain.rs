@@ -79,11 +79,17 @@ fn code(word: &str) -> String {
 /// One cell of a CSV file, on one line. A spreadsheet shows it as text, never as a formula.
 pub fn cell(text: &str) -> String {
     let line = visible(&text.split_whitespace().collect::<Vec<_>>().join(" "));
-    let line = if line.starts_with(['=', '+', '-', '@', '＝', '＋', '－', '＠']) {
-        format!("'{line}")
-    } else {
-        line
-    };
+    // Where a comma stands in numbers, a spreadsheet splits at `;` and does not heed our quotes.
+    let mut starts = true;
+    let mut safe = String::with_capacity(line.len() + 1);
+    for letter in line.chars() {
+        if starts && matches!(letter, '=' | '+' | '-' | '@' | '＝' | '＋' | '－' | '＠') {
+            safe.push('\'');
+        }
+        starts = letter == ';' || (starts && letter == ' ');
+        safe.push(letter);
+    }
+    let line = safe;
     if line.contains([',', '"', ';']) { format!("\"{}\"", line.replace('"', "\"\"")) } else { line }
 }
 
@@ -128,6 +134,8 @@ mod tests {
             ("a, \"b\"", "\"a, \"\"b\"\"\""),
             ("a\nb", "a b"),
             ("a=b", "a=b"),
+            ("x;=1+1;y", "\"x;'=1+1;y\""),
+            ("x; @A;b", "\"x; '@A;b\""),
         ] {
             assert_eq!(cell(text), shown);
         }

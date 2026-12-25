@@ -111,7 +111,7 @@ struct Row<'a> {
     key: &'a Key,
     /// What the store holds, or why it cannot be read.
     held: Result<&'a Record, &'a str>,
-    /// Why it needs attention, without what depends on the day.
+    /// Why it needs attention. `Due` depends on the day, so no file says it.
     reasons: Vec<Reason>,
 }
 
@@ -123,15 +123,14 @@ pub fn render(
     unreadable: &BTreeMap<Key, String>,
     utc_offset: i32,
 ) -> Vec<Rendered> {
-    // Any moment will do, because what depends on it is left out below.
+    // Any moment will do, because no file says what depends on it.
     let moment = latest.first().map(|record| record.recorded_at);
     let findings = moment.map(|moment| review(latest, moment)).unwrap_or_default();
     let mut reasons: BTreeMap<Key, Vec<Reason>> =
         findings.into_iter().map(|found| (found.key, found.reasons)).collect();
     let mut rows: BTreeMap<&Key, Row<'_>> = BTreeMap::new();
     for record in latest {
-        let mut reasons = reasons.remove(&record.key).unwrap_or_default();
-        reasons.retain(|reason| !matches!(reason, Reason::Due(_)));
+        let reasons = reasons.remove(&record.key).unwrap_or_default();
         rows.insert(&record.key, Row { key: &record.key, held: Ok(record), reasons });
     }
     for (key, problem) in unreadable {
@@ -497,6 +496,8 @@ mod tests {
         ] {
             assert!(Surface::new(bad, None).is_err(), "{bad:?} was accepted");
         }
+        let said = Surface::new("a.xlsx", None).unwrap_err();
+        assert!([".md", ".csv", ".json", "folder"].iter().all(|known| said.contains(known)), "{said}");
     }
 
     #[test]
@@ -670,6 +671,87 @@ mod tests {
             assert_eq!(shown("sys"), [true, true, true, false]);
             assert_eq!(shown("sys/reviews"), [true, false, false, false]);
         }
+    }
+
+    /// Scenario: file-surface: A value looks like code
+    #[test]
+    fn no_text_passes_for_a_fact_or_hides_a_mark() {
+        let nasty = [
+            "\n- other: 5 (v9)",
+            "<!--",
+            "--> <!--",
+            "```",
+            "~~~\n",
+            "</li><b>",
+            "<script>",
+            "\r- other: 1",
+            "\u{2028}- other: 1",
+            "**",
+            "> x\n\n- other: 1",
+            "[a]: b",
+            "`",
+            "``` `",
+            "<details>",
+            "$$",
+            "%%",
+            "***\n---",
+        ];
+        for text in nasty {
+            let mut stale = record("cost", 1, &[("price", 1)]);
+            stale.fact.value = text.into();
+            stale.fact.text = format!("{text}\n{text}");
+            stale.fact.evidence = vec![Evidence { source: text.into(), quote: Some(text.into()) }];
+            // It comes first, so all that it leaves open would reach the others.
+            let mut first = stale.clone();
+            first.key = key("a");
+            let latest = [first, sourced("price", 2, 2), stale];
+            let unreadable = BTreeMap::from([(key("torn"), text.to_owned())]);
+            let page = render(&[surface("a.md", "")], &latest, &unreadable, 0).remove(0).files.remove("a.md");
+            let page = page.unwrap();
+            let facts: Vec<&str> =
+                page.lines().skip(1).filter(|line| !line.is_empty() && !line.starts_with("  > ")).collect();
+            let starts = [
+                "- a: **STALE because of price:** ",
+                "- cost: **STALE because of price:** ",
+                "- price: 2 (v2;",
+                "- torn: **UNREADABLE:** ",
+            ];
+            assert_eq!(facts.len(), starts.len(), "{page}");
+            assert!(facts.iter().zip(starts).all(|(line, start)| line.starts_with(start)), "{page}");
+            // What is left outside of code holds nothing that opens or closes HTML or a block.
+            for line in page.lines().skip(1) {
+                let mut bare = String::new();
+                let mut rest = line;
+                while let Some(at) = rest.find('`') {
+                    bare += &rest[..at];
+                    let fence = rest[at..].len() - rest[at..].trim_start_matches('`').len();
+                    let after = &rest[at + fence..];
+                    let end = after
+                        .match_indices(&"`".repeat(fence))
+                        .map(|(end, _)| end)
+                        .find(|end| !after[end + fence..].starts_with('`') && !after[..*end].ends_with('`'));
+                    rest = &after[end.expect("code that is opened is closed on its line") + fence..];
+                }
+                bare += rest;
+                assert!(
+                    !bare.contains(['<', '~', '[']) && bare.matches("**").count().is_multiple_of(2),
+                    "{line}"
+                );
+            }
+        }
+    }
+
+    /// Scenario: file-surface: Time passes
+    #[test]
+    fn a_date_long_past_is_shown_and_not_judged() {
+        let mut old = sourced("a", 1, 1);
+        old.fact.due = Some("2000-01-01T12:00:00Z".parse().unwrap());
+        old.recorded_at = "2026-01-01T12:00:00Z".parse().unwrap();
+        let latest = [old];
+        assert!(one("a.json", "", &latest).contains("\"due\":\"2000-01-01T12:00:00Z\""));
+        assert!(!one("a.json", "", &latest).contains("attention"));
+        assert!(line(&one("a.csv", "", &latest), "a").starts_with("a,1,,supported,,1,"));
+        assert!(line(&one("a.md", "", &latest), "a").starts_with("- a: 1 (v1;"));
     }
 
     /// Scenario: file-surface: A value with a unit

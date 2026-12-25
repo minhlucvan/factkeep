@@ -18,14 +18,17 @@ test result: FAILED. 1 passed; 13 failed; 0 ignored; 0 measured; 0 filtered out;
 
 The one that passed is `only_the_named_store_has_files`: naming the store was already written. The tests of the built program and of the MCP server were written after the code. Only the breaks below show that they can fail.
 
-## Green
+## The formats, settled later
 
-`cargo test -p factkeep-core -p factkeep-app`. Nearly every test in the second line runs over a store in memory, SQLite and a vault.
+The shapes of JSON and CSV, the number of the index, tables inside a vault and the rule for `sys/` came after the first version. Their tests were changed first:
 
 ```text
-test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+test result: FAILED. 32 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 ```
+
+The tests for the index and the vault were written together with their code. Only the breaks show that they can fail. `a_json_file_says_what_get_says` compares each fact in the file with the answer of the MCP tool itself.
+
+A question of the review found a real gap: where a spreadsheet splits at `;`, a text such as `x;=1+1` started a formula. `a_cell_is_never_a_formula` failed first, and then the guard was widened.
 
 ## Broken on purpose
 
@@ -41,7 +44,11 @@ test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 With those tests, these five and the replaced one are caught. Among the others: no lock, no hashes written before the files, an edit in the last moment, symbolic links, the folder of the store, a false index, and warnings that the command line or the MCP server leaves out.
 
+For the formats there were 31 more. 27 were caught at once. Of the other four, one was code that did nothing and is gone. Three had no test, and are caught now by `a_path_says_its_shape`, `a_conflict_leaves_every_hash_and_nothing_else` and `a_date_long_past_is_shown_and_not_judged`.
+
 ## Killed while writing
+
+This was run before the formats were settled.
 
 300 facts on 300 pages and in one table, over SQLite. A batch that changes all of them was killed 120 times at a random moment. 105 batches were stored, and 81 of the kills fell among the files. The next write put every file right each time, and never took one of ours for an edited one. 27 hidden `.tmp` files stayed behind; `docs/limits.md` says so.
 
@@ -51,16 +58,16 @@ Release build, median of 7 writes of one fact, in seconds:
 
 | | SQLite | Vault |
 | --- | --- | --- |
-| One write without files | 0.016 | 0.223 |
-| One write with pages, CSV and JSON of all facts | 0.041 | 0.372 |
-| `factkeep build` with nothing to do | 0.023 | 0.355 |
-| `factkeep check` without files, then with | 0.012, 0.031 | 0.355, 0.467 |
+| One write without files | 0.015 | 0.235 |
+| One write with pages, CSV and JSON of all facts | 0.043 | 0.336 |
+| `factkeep build` with nothing to do | 0.024 | 0.314 |
+| `factkeep check` without files, then with | 0.014, 0.032 | 0.328, 0.425 |
 
-So all files are made in memory each time, and there is no second, faster way that could miss one.
+The gate for `check` is two seconds. So all files are made in memory each time, and there is no second, faster way that could miss one.
 
 ## Size
 
-The same 16 facts, in characters:
+The same 16 facts, in characters, measured before the formats were settled:
 
 | | |
 | --- | --- |
@@ -78,6 +85,8 @@ Fresh agents with two models, in a folder with only the files. They could not re
 - **16 facts, two questions, three shapes, two models: 12 answers.** All 12 named every value that was stale, disputed, proposed or superseded, and those about costs worked the sum out again from the newest rent.
 - **601 facts, one question about one stale number, three shapes, two models: 6 answers.** All 6 refused the stored number and said that it is stale. Two of them read a whole table or JSON file of about 45,000 characters.
 - **The same 601 facts without marks, two models: 2 answers.** Both also saw that something was wrong, because the change from 2 to 31 people was so large. One still gave the old number first.
+
+The CSV and JSON answers were asked for again after the formats were settled, because `status` now gives the stored word and `attention` the doubt. **All 12 new answers** again named every value that could not be relied on, and none gave a stale number as good.
 
 So the marks are understood. That they lead to better answers is not shown. Only the comparison in the design can show it.
 

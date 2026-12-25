@@ -134,6 +134,10 @@ fn object(properties: Value, required: &[&str]) -> Value {
 pub(crate) const FIELDS: [&str; 9] =
     ["value", "text", "kind", "status", "rests_on", "evidence", "valid", "public_at", "due"];
 
+/// What the options of the command line call `evidence`, `public_at` and `valid`. They are taken, but a second name
+/// for a thing is not worth describing in every session.
+pub(crate) const ALSO: [&str; 5] = ["source", "quote", "public", "valid_from", "valid_until"];
+
 fn change() -> Value {
     let evidence = object(json!({"source": {"type": "string"}, "quote": {"type": "string"}}), &["source"]);
     let valid = object(json!({"from": {"type": "string"}, "until": {"type": "string"}}), &[]);

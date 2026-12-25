@@ -1,0 +1,12 @@
+{
+  "name": "factkeep",
+  "description": "The package for Claude Code, from the repository of the program",
+  "owner": { "name": "Factkeep contributors" },
+  "plugins": [
+    {
+      "name": "factkeep",
+      "source": "./packages/claude-code",
+      "description": "Facts with their sources and history: a skill and an MCP server"
+    }
+  ]
+}

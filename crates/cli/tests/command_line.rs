@@ -583,6 +583,39 @@ fn programs_that_write_at_once_leave_complete_files() {
     }
 }
 
+/// Scenario: file-surface: Two programs write at once
+#[test]
+fn whoever_makes_the_files_last_shows_every_fact() {
+    for store in ["sqlite://facts.db", "vault://./notes"] {
+        let folder = with_files(store);
+        let here = folder.path();
+        json(here, &["add", "price/a", "--value", "1", "--kind", "asserted"]);
+        let lock = fs::File::options().write(true).open(here.join(".factkeep.lock")).unwrap();
+        lock.lock().unwrap();
+        // Both facts are stored while neither program can make files. Then they do so in any order.
+        let writers = ["price/b", "price/c"].map(|key| {
+            let mut add = command(here, &["add", key, "--value", "1", "--kind", "asserted"]);
+            let writer = add.stdout(Stdio::null()).spawn().unwrap();
+            while code(&run(here, &["get", key])) != 0 {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            writer
+        });
+        assert!(!fs::read_to_string(here.join("out/all.csv")).unwrap().contains("price/b"));
+        lock.unlock().unwrap();
+        for mut writer in writers {
+            assert!(writer.wait().unwrap().success());
+        }
+        let table = fs::read_to_string(here.join("out/all.csv")).unwrap();
+        assert!(
+            ["price/a,", "price/b,", "price/c,"].iter().all(|key| table.contains(key)),
+            "{store}: {table}"
+        );
+        assert_eq!(code(&run(here, &["check"])), 1, "only because the facts are proposed");
+        assert_eq!(out(&run(here, &["build"])), "every list and file is up to date\n");
+    }
+}
+
 /// Scenario: file-surface: Another store is asked
 #[test]
 fn a_store_named_by_hand_makes_no_files() {
@@ -629,4 +662,189 @@ fn commands_name_a_file_that_was_edited() {
     );
     // A past view has no files, so it says nothing of them.
     assert_eq!(code(&run(here, &["check", "--as-of", "2020-01-01"])), 0);
+}
+
+/// A store that holds a fact with a due date for each key.
+fn holding(keys: &[&str]) -> TempDir {
+    let folder = folder();
+    json(folder.path(), &["init", "--store", "sqlite://facts.db"]);
+    if keys.is_empty() {
+        return folder;
+    }
+    let set = json!({"value": 1, "kind": "asserted", "due": "2020-01-01"});
+    let batch: Vec<Value> = keys.iter().map(|key| json!({"key": key, "set": set})).collect();
+    fs::write(folder.path().join("batch.json"), json!(batch).to_string()).unwrap();
+    json(folder.path(), &["apply", "batch.json"]);
+    folder
+}
+
+/// Scenario: asking: Everything is wanted
+#[test]
+fn get_without_a_key_gives_everything() {
+    let folder = holding(&["b", "a/c"]);
+    let all = json(folder.path(), &["get"]);
+    let typed = json(folder.path(), &["get", "a/c", "b"]);
+    assert_eq!(typed.as_object().unwrap().keys().collect::<Vec<_>>(), ["facts", "missing"]);
+    assert_eq!(all, json!({"facts": typed["facts"], "missing": [], "total": 2}));
+    assert_eq!(keys(&all["facts"]), ["a/c", "b"]);
+    assert!(out(&run(folder.path(), &["get"])).ends_with("\n\n2 facts\n"));
+    assert!(!out(&run(folder.path(), &["get", "b"])).contains("1 fact"));
+    assert_eq!(json(folder.path(), &["get", "--as-of", "2020-01-01"])["facts"], json!([]));
+    assert_eq!(json(holding(&[]).path(), &["get"]), json!({"facts": [], "missing": [], "total": 0}));
+    assert_eq!(out(&run(holding(&[]).path(), &["get"])), "no facts found\n");
+}
+
+/// Scenario: asking: A folder of keys is wanted
+#[test]
+fn a_slash_means_everything_below() {
+    let folder = holding(&["birch/price", "birch/seats", "birchwood"]);
+    let here = folder.path();
+    let two = ["birch/price", "birch/seats"];
+    assert_eq!(keys(&json(here, &["get", "birch/"])["facts"]), two);
+    assert_eq!(keys(&json(here, &["find", "--scope", "birch/"])["facts"]), two);
+    assert_eq!(keys(&json(here, &["due", "birch/"])["findings"]), two);
+    let check = run(here, &["check", "birch/", "--json"]);
+    assert_eq!(keys(&serde_json::from_slice::<Value>(&check.stdout).unwrap()["findings"]), two);
+    for wrong in ["/", "birch//", "/birch/", "Birch/"] {
+        for args in [["get", wrong], ["check", wrong]] {
+            let output = run(here, &args);
+            assert!(
+                code(&output) == 2 && err(&output).contains("is not a key"),
+                "{args:?}: {}",
+                err(&output)
+            );
+        }
+    }
+    for one in ["explain", "history"] {
+        assert_eq!(code(&run(here, &[one, "birch/"])), 2, "{one} takes one fact");
+    }
+}
+
+/// Scenario: asking: A folder overlaps with a key
+#[test]
+fn a_folder_and_a_key_give_each_fact_once() {
+    let folder = holding(&["a/b", "a/c", "ab", "d"]);
+    let here = folder.path();
+    let some = json(here, &["get", "d", "a/c", "a/", "a/x", "no/"]);
+    assert_eq!(keys(&some["facts"]), ["d", "a/c", "a/b"]);
+    assert_eq!((&some["missing"], &some["total"]), (&json!(["a/x", "no/"]), &json!(3)));
+    let text = out(&run(here, &["get", "a/", "no/"]));
+    assert!(text.contains("no/  not in this view"), "{text}");
+    // A key after its folder is not missing, and `ab` is not below `a`.
+    let some = json(here, &["get", "a/", "a/b", "ab/"]);
+    assert_eq!((keys(&some["facts"]), &some["missing"]), (vec!["a/b", "a/c", "ab"], &json!([])));
+    let some = json(here, &["get", "a/", "d"]);
+    assert_eq!(keys(&some["facts"]), ["a/b", "a/c", "d"]);
+    let nothing = run(here, &["get", "no/", "--json"]);
+    let error: Value = serde_json::from_slice(&nothing.stderr).unwrap();
+    assert_eq!((code(&nothing), &error["code"]), (2, &json!("not_found")));
+}
+
+/// Scenario: asking: A folder holds too many facts
+#[test]
+fn a_large_folder_is_never_cut_off() {
+    let names: Vec<String> = (10..61).map(|number| format!("many/n{number}")).collect();
+    let folder = holding(&names.iter().map(String::as_str).collect::<Vec<_>>());
+    let here = folder.path();
+    for (args, command) in
+        [(&["get", "many/"][..], "factkeep find --scope many"), (&["get"], "factkeep find`")]
+    {
+        let refused = run(here, args);
+        assert!(code(&refused) == 2 && out(&refused).is_empty());
+        assert!(err(&refused).contains(command) && err(&refused).contains("51"), "{}", err(&refused));
+    }
+    let listed = json(here, &["find", "--scope", "many"]);
+    assert_eq!((&listed["total"], &listed["next"]), (&json!(51), &json!("many/n59")));
+    // Keys that someone typed out are not a surprise.
+    let typed: Vec<&str> = ["get"].into_iter().chain(names.iter().map(String::as_str)).collect();
+    assert_eq!(json(here, &typed)["facts"].as_array().unwrap().len(), 51);
+}
+
+/// Scenario: asking: A folder holds a fact that cannot be read
+#[test]
+fn a_folder_names_what_it_cannot_read() {
+    let folder = vault_with_bad_notes();
+    let here = folder.path();
+    let all = json(here, &["get"]);
+    assert_eq!((keys(&all["facts"]), keys(&all["unreadable"])), (vec!["good"], vec!["bad", "worse"]));
+    assert!(out(&run(here, &["get"])).contains("bad.md"));
+    for args in [&["get", "bad"][..], &["get", "good", "bad"], &["get", "bad", "good/"]] {
+        let refused = run(here, args);
+        assert!(code(&refused) == 2 && err(&refused).contains("bad.md"), "{args:?}: {}", err(&refused));
+    }
+}
+
+fn help_json(folder: &Path, args: &[&str]) -> Value {
+    let output = run(folder, args);
+    assert_eq!((code(&output), err(&output)), (0, String::new()));
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+/// Scenario: command-line: The help is asked for in JSON
+#[test]
+fn help_is_json_too() {
+    let here = folder();
+    for (args, plain) in [
+        (&["--help", "--json"][..], &["--help"][..]),
+        (&["add", "--help", "--json"], &["add", "--help"]),
+        (&["--json", "help", "add"], &["help", "add"]),
+    ] {
+        let text = out(&run(here.path(), plain));
+        assert_eq!(help_json(here.path(), args), json!({"help": text}), "{args:?}");
+    }
+    assert_eq!(
+        help_json(here.path(), &["--version", "--json"]),
+        json!({"version": env!("CARGO_PKG_VERSION")})
+    );
+}
+
+/// Scenario: command-line: An agent follows the help
+#[cfg(unix)]
+#[test]
+fn every_example_in_the_help_works() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    let help = out(&run(here, &["--help"]));
+    let examples: Vec<&str> =
+        help.lines().map(str::trim_start).filter(|line| line.starts_with("factkeep ")).collect();
+    assert!(examples.len() >= 8, "{help}");
+    // The page shows reading first, but there is nothing to read before the first write.
+    let (writes, reads): (Vec<&str>, Vec<&str>) = examples
+        .into_iter()
+        .partition(|line| ["add", "set", "apply"].contains(&line.split(' ').nth(1).unwrap()));
+    json(here, &["init", "--store", "vault://./knowledge"]);
+    let program = env!("CARGO_BIN_EXE_factkeep");
+    let folder_of = Path::new(program).parent().unwrap().display().to_string();
+    let batch = help.split_once("batch.json:\n").unwrap().1.split_once("\n\n").unwrap().0;
+    fs::write(here.join("batch.json"), batch).unwrap();
+    for line in writes.into_iter().chain(reads) {
+        let mut shell = Command::new("sh");
+        shell.args(["-c", line]).current_dir(here);
+        for name in ["AUTHOR", "COMMITTER"] {
+            shell
+                .env(format!("GIT_{name}_NAME"), "Test")
+                .env(format!("GIT_{name}_EMAIL"), "test@example.com");
+        }
+        shell.env("PATH", format!("{folder_of}:{}", std::env::var("PATH").unwrap()));
+        let output = shell.output().unwrap();
+        let fine = code(&output) == 0 || (code(&output) == 1 && line.starts_with("factkeep check"));
+        assert!(fine, "{line}: {}", err(&output));
+    }
+}
+
+/// Scenario: command-line: An agent reads the help once
+#[test]
+fn the_help_is_short_and_whole() {
+    let here = folder();
+    let help = out(&run(here.path(), &["--help"]));
+    assert!(help.chars().count() < 3_000, "{} characters", help.chars().count());
+    assert!(help.lines().all(|line| line.chars().count() <= 120), "{help}");
+    let add = out(&run(here.path(), &["add", "--help"]));
+    for list in add.split("[possible values: ").skip(1) {
+        for word in list.split(']').next().unwrap().split(", ") {
+            assert!(help.contains(word), "the help has no `{word}`");
+        }
+    }
+    assert_eq!(out(&run(here.path(), &["help"])), help);
 }

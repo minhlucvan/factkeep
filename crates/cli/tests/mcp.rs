@@ -1143,3 +1143,29 @@ fn a_json_file_says_what_get_says() {
         assert_eq!(*fact, same);
     }
 }
+
+/// Scenario: mcp-server: An agent brings words from the command line
+#[test]
+fn the_words_of_the_command_line_work_here_too() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    client.write(json!([
+        {"key": "birch/price", "value": 9, "kind": "extracted", "source": "a.md", "quote": "9 EUR",
+         "public": "2026-03-01", "valid_from": "2026-03-01", "valid_until": "2026-04-01"},
+        {"key": "birchwood", "value": 1, "kind": "asserted"}
+    ]));
+    let fact = &client.ok("get", json!({"keys": ["birch/price"]}))["facts"][0];
+    assert_eq!(fact["evidence"], json!([{"source": "a.md", "quote": "9 EUR"}]));
+    assert_eq!(fact["public_at"], "2026-03-01T23:59:59.999Z");
+    assert_eq!(fact["valid"]["from"], "2026-03-01T00:00:00Z");
+    let found = client.ok("find", json!({"scope": "birch/"}));
+    assert_eq!(
+        (found["facts"].as_array().unwrap().len(), &found["facts"][0]["key"]),
+        (1, &json!("birch/price"))
+    );
+    let checked = client.ok("check", json!({"scope": "birch/"})).to_string();
+    assert!(checked.contains("birch/price") && !checked.contains("birchwood"), "{checked}");
+    let twice = json!({"key": "x", "value": 1, "kind": "asserted", "source": "a", "evidence": []});
+    let refused = client.no("write", json!({"changes": [twice]}));
+    assert!(refused.json["message"].as_str().unwrap().contains("`evidence`"));
+}
