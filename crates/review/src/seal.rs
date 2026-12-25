@@ -14,6 +14,14 @@ pub enum SealError {
         "other users can read the seal key {0:?}, so they could forge an approval: run `chmod 600` on it"
     )]
     Shared(PathBuf),
+    /// Someone else could have put it there, or could replace it.
+    #[error("{0:?} is a link, or not a plain file, so it may not be your key: choose another file")]
+    NotPlain(PathBuf),
+    /// Others can write in the folder.
+    #[error(
+        "other users can write in {0:?}, so they could replace the seal key: run `chmod go-w` on it, or choose another folder"
+    )]
+    Open(PathBuf),
     /// The file holds something else.
     #[error(
         "{0:?} is not a seal key: it must hold 64 hex digits. Choose another file, or move it away to get a new key"
@@ -27,26 +35,37 @@ pub enum SealError {
 /// Marks what the person did, so that a record an agent wrote cannot pass for it.
 ///
 /// A right seal means that someone who could read the key wrote the record. It does not prove that a human did.
-pub struct Seal(Hmac<Sha256>);
+pub struct Seal {
+    key: Hmac<Sha256>,
+    /// The store that the reviews are in. An approval copied to another store does not count there.
+    store: String,
+}
 
 impl Seal {
     /// Reads the key, or makes one that only this user can read.
-    pub fn open(path: &Path) -> Result<Self, SealError> {
+    pub fn open(path: &Path, store: String) -> Result<Self, SealError> {
         let failed = |error| SealError::File(path.to_owned(), error);
-        let text = match fs::read_to_string(path) {
-            Ok(text) => {
-                if shared(path).map_err(failed)? {
+        let text = match fs::symlink_metadata(path) {
+            Ok(found) => {
+                if !found.is_file() {
+                    return Err(SealError::NotPlain(path.to_owned()));
+                }
+                if others_may(&found, 0o077) {
                     return Err(SealError::Shared(path.to_owned()));
                 }
-                text
+                String::from_utf8(fs::read(path).map_err(failed)?).unwrap_or_default()
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => create(path).map_err(failed)?,
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => String::new(),
             Err(error) => return Err(failed(error)),
         };
+        let folder = path.parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        if others_may(&fs::metadata(folder).map_err(failed)?, 0o022) {
+            return Err(SealError::Open(folder.to_owned()));
+        }
         let key = from_hex(text.trim()).filter(|key| key.len() == 32);
         let key = key.ok_or_else(|| SealError::NotAKey(path.to_owned()))?;
-        Hmac::new_from_slice(&key).map(Self).map_err(|_| SealError::NotAKey(path.to_owned()))
+        let key = Hmac::new_from_slice(&key).map_err(|_| SealError::NotAKey(path.to_owned()))?;
+        Ok(Self { key, store })
     }
 
     /// Seals a review that is about to become `version` of `key`. `about` is the exact record it rests on.
@@ -67,9 +86,10 @@ impl Seal {
     }
 
     fn over(&self, key: &Key, version: Version, fact: &Fact, about: &Record) -> Hmac<Sha256> {
-        let mut mac = self.0.clone();
+        let mut mac = self.key.clone();
         // A JSON list keeps the parts apart, so that no two records give the same text.
-        let parts = ("factkeep seal 1", key, version, fact, &about.key, about.version, &about.fact);
+        let parts =
+            ("factkeep seal 1", &self.store, key, version, fact, &about.key, about.version, &about.fact);
         let text = serde_json::to_vec(&parts).unwrap_or_else(|_| unreachable!("records are always JSON"));
         mac.update(&text);
         mac
@@ -90,15 +110,15 @@ fn create(path: &Path) -> io::Result<String> {
 }
 
 #[cfg(unix)]
-fn shared(path: &Path) -> io::Result<bool> {
+fn others_may(found: &fs::Metadata, rights: u32) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
-    Ok(fs::metadata(path)?.permissions().mode() & 0o077 != 0)
+    found.permissions().mode() & rights != 0
 }
 
 /// Windows keeps a user's own settings folder private, and has no such mode to check.
 #[cfg(not(unix))]
-fn shared(_: &Path) -> io::Result<bool> {
-    Ok(false)
+fn others_may(_: &fs::Metadata, _: u32) -> bool {
+    false
 }
 
 /// 32 random bytes as hex.

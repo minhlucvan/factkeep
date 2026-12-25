@@ -1,15 +1,17 @@
 //! What the person does. Each act is one commit, for exactly the version they saw.
 
+use std::collections::BTreeSet;
+
 use factkeep_contract::{
     Act, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError, Value,
     Version, Write,
 };
-use factkeep_core::{Standing, blocks, find};
+use factkeep_core::{Standing, find};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::desk::{Desk, Ground, Refusal, Reviewed, comment, unmoved};
-use crate::view::{at_version, read};
+use crate::view::{at_version, read, shown_blocks};
 
 /// How often to try again when an agent wrote at the same moment.
 const TRIES: usize = 5;
@@ -144,8 +146,15 @@ impl<S: Store> Desk<S> {
             let Dependency { key: of, version } = source.ok_or_else(not_a_comment)?;
             let reviewed = self.one(of).await?;
             let record = at_version(&reviewed.versions, *version)?;
-            // The words the person saw, whatever an agent wrote on top of them.
-            let mut fact = first.fact.clone();
+            let (mut fact, review) = if self.sealed(first, &reviewed.versions) {
+                // The words the person wrote, whatever an agent wrote on top of them.
+                (first.fact.clone(), review)
+            } else {
+                // The seal says that the person wrote this, so none of an agent's words may be under it.
+                let mut fact = about(record);
+                fact.text = "Settled. The app did not write this comment.".into();
+                (fact, Review { act: Act::Comment, at: None, by: self.by.clone(), seal: None })
+            };
             fact.status = Status::Superseded;
             self.seal.close(&key, next(Some(last.version)), &mut fact, review, record);
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
@@ -160,7 +169,7 @@ impl<S: Store> Desk<S> {
     async fn comment_on(&self, record: &Record, said: &Said) -> Result<Write, Refusal> {
         if let Some(at) = &said.at {
             let work = read(&record.fact).map_err(|problem| Refusal::new(400, problem))?;
-            if find(&work.body, &blocks(&work.body), at).is_none() {
+            if shown_blocks(&work.body).is_none_or(|blocks| find(&work.body, &blocks, at).is_none()) {
                 return Err(Refusal::new(
                     400,
                     "this place is not in that version, or could be more than one. Comment on the whole work instead",
@@ -168,8 +177,10 @@ impl<S: Store> Desk<S> {
             }
         }
         let taken = self.keys(Some(&Review::scope(&record.key))).await?;
-        let last = taken.iter().filter_map(|key| comment(&record.key, key)).max().unwrap_or_default();
-        let key = Review::comment_key(&record.key, last.saturating_add(1));
+        let taken: BTreeSet<u64> = taken.iter().filter_map(|key| comment(&record.key, key)).collect();
+        // The first free number, not the one after the last: an agent could take the last there is.
+        let free = (1..).find(|number| !taken.contains(number)).unwrap_or_default();
+        let key = Review::comment_key(&record.key, free);
         let mut fact = about(record);
         fact.text = said.words.trim().to_owned();
         let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
@@ -182,8 +193,9 @@ impl<S: Store> Desk<S> {
             let on_this = history
                 .first()
                 .is_some_and(|first| Review::version_of(first, &record.key) == Some(record.version));
-            let last = history.last().filter(|last| last.fact.status == Status::Proposed);
-            on_this && last.is_some_and(|last| self.sealed(last, &reviewed.versions))
+            on_this
+                && history.first().is_some_and(|first| self.sealed(first, &reviewed.versions))
+                && self.is_open(history, &reviewed.versions)
         }))
     }
 }

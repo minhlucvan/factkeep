@@ -4,7 +4,7 @@ use factkeep_contract::{Body, Value};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
 use super::Chart;
-use super::chart::chart;
+use super::chart::{MOST_CHARTS, chart};
 
 /// One paragraph, heading, list item, table or chart. Its text is plain: nothing in it is markup.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +81,9 @@ pub enum Style {
     Link(String),
 }
 
+/// The longest heading that names the tables below it, in bytes.
+const LONGEST_NAME: usize = 500;
+
 /// Reads a body into blocks. A page and a file have none.
 pub fn blocks(body: &Body) -> Vec<Block> {
     let grid = |columns, rows| {
@@ -151,6 +154,7 @@ struct Reader {
     heading: Option<String>,
     rows: Vec<Vec<String>>,
     chart: bool,
+    charts: usize,
 }
 
 enum Inside {
@@ -225,7 +229,8 @@ impl Reader {
                 self.close();
             }
             TagEnd::Heading(level) => {
-                self.heading = Some(self.text.clone());
+                // Every table below repeats it, so a very long one is no name for a table.
+                self.heading = Some(self.text.clone()).filter(|text| text.len() <= LONGEST_NAME);
                 self.push(Shape::Heading(level as u8));
             }
             TagEnd::CodeBlock => {
@@ -274,7 +279,16 @@ impl Reader {
             Shape::Table(grid) => Some((index, grid)),
             _ => None,
         });
-        let shape = match self.chart.then(|| chart(&self.text, table)) {
+        self.charts += usize::from(self.chart);
+        let few = self.charts <= MOST_CHARTS;
+        let read = || {
+            if few {
+                chart(&self.text, table)
+            } else {
+                Err(format!("a document can have {MOST_CHARTS} charts"))
+            }
+        };
+        let shape = match self.chart.then(read) {
             Some(Ok(chart)) => {
                 self.text.clear();
                 Shape::Chart(chart)

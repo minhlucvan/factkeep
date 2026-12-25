@@ -42,7 +42,6 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "sha2",
             "similar",
             "thiserror",
-            "tiny_http",
         ],
     ),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),

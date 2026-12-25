@@ -32,12 +32,23 @@ fn each_start_has_its_own_secret_on_this_computer_only() {
 
 #[test]
 fn stopping_the_app_frees_its_port_and_a_taken_port_is_explained() {
-    let stopped = desk();
-    let port = stopped.port;
-    drop(stopped);
-    let taken = TcpListener::bind(("127.0.0.1", port)).expect("the port is still taken");
+    // A test that runs beside this one can take the free port first, so try a few.
+    let free = || {
+        let stopped = desk();
+        let port = stopped.port;
+        drop(stopped);
+        TcpListener::bind(("127.0.0.1", port)).ok()
+    };
+    let taken = (0..10).find_map(|_| free()).expect("the port is still taken");
+    let port = taken.local_addr().unwrap().port();
     let folder = tempfile::tempdir().unwrap();
-    let options = Options { port, by: "Mai".into(), seal_key: folder.path().join("seal"), files: None };
+    let options = Options {
+        port,
+        by: "Mai".into(),
+        store: "test".into(),
+        seal_key: folder.path().join("seal"),
+        files: None,
+    };
     let problem = start(MemoryStore::new(clock()).into(), options).err().unwrap();
     assert!(matches!(problem, StartError::Listen(..)) && problem.to_string().contains("another port"));
     drop(taken);
@@ -288,7 +299,8 @@ fn a_shared_seal_key_is_refused() {
     let path = desk.folder.path().join("seal");
     assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
     let try_again = || {
-        let options = Options { port: 0, by: "Mai".into(), seal_key: path.clone(), files: None };
+        let options =
+            Options { port: 0, by: "Mai".into(), store: "test".into(), seal_key: path.clone(), files: None };
         start(MemoryStore::new(clock()).into(), options).err()
     };
     assert!(try_again().is_none());

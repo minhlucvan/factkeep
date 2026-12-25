@@ -1,17 +1,15 @@
 //! Who may ask, and what may be sent.
 
-use std::io::Read as _;
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
-
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use factkeep_contract::{Body, Key, Store, Value, Version};
 use pollster::block_on;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-use tiny_http::{Header, Method, Request, Response, Server};
 
 use crate::desk::{Desk, Refusal};
 use crate::files;
+use crate::http::{Listener, Request, Response};
 use crate::view::{at_version, read};
 
 const PAGE: &str = include_str!("../page/index.html");
@@ -33,9 +31,6 @@ const CLOSED: &str = "sandbox; default-src 'none'; style-src 'unsafe-inline'; im
 /// page itself is read.
 const POINTER: &str =
     "\n<style>:target{outline:3px solid #2f6fde!important;outline-offset:3px!important}</style>";
-/// A comment has at most 10,000 characters, so nothing the page sends is longer.
-const MOST: u64 = 100_000;
-
 pub struct Door {
     /// Such as `127.0.0.1:4517`.
     pub address: String,
@@ -66,19 +61,13 @@ impl From<Refusal> for Answer {
     }
 }
 
-/// Answers requests until the server is told to stop.
-pub fn serve<S: Store>(server: &Server, door: &Door, desk: &Arc<Desk<S>>) {
-    while let Ok(mut request) = server.recv() {
-        // One strange work must not stop the app.
-        let answer = catch_unwind(AssertUnwindSafe(|| answer(&mut request, door, desk)));
-        let broken =
-            |_| Err(Refusal::new(500, "the app failed on this request. This is a fault in Factkeep"));
-        // The person may have closed the page already.
-        let _ = send(request, answer.unwrap_or_else(broken).unwrap_or_else(Answer::from));
-    }
+/// Answers requests until the listener is told to stop.
+pub fn serve<S: Store>(listener: &Listener, door: &Door, desk: &Desk<S>) {
+    let refuse = |status, problem: &str| response(Refusal::new(status, problem).into());
+    listener.serve(|request| response(answer(request, door, desk).unwrap_or_else(Answer::from)), refuse);
 }
 
-fn send(request: Request, answer: Answer) -> std::io::Result<()> {
+fn response(answer: Answer) -> Response {
     let mut headers = vec![
         ("Content-Type", answer.media),
         ("Content-Security-Policy", answer.policy),
@@ -92,35 +81,32 @@ fn send(request: Request, answer: Answer) -> std::io::Result<()> {
     if answer.download {
         headers.push(("Content-Disposition", "attachment"));
     }
-    let mut response = Response::from_data(answer.body).with_status_code(answer.status);
-    for (name, value) in headers {
-        if let Ok(header) = Header::from_bytes(name, value) {
-            response.add_header(header);
-        }
-    }
-    request.respond(response)
+    Response { status: answer.status, headers, body: answer.body }
 }
 
 /// The value of a header that may be sent once.
-fn header<'a>(request: &'a Request, name: &'static str) -> Result<Option<&'a str>, Refusal> {
-    let mut found = request.headers().iter().filter(|header| header.field.equiv(name));
-    let first = found.next().map(|header| header.value.as_str());
-    if found.next().is_some() { Err(Refusal::new(403, format!("{name} was sent twice"))) } else { Ok(first) }
+fn header<'a>(request: &'a Request, wanted: &'static str) -> Result<Option<&'a str>, Refusal> {
+    let mut found = request.headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case(wanted));
+    let first = found.next().map(|(_, value)| value.as_str());
+    if found.next().is_some() {
+        Err(Refusal::new(403, format!("{wanted} was sent twice")))
+    } else {
+        Ok(first)
+    }
 }
 
-fn answer<S: Store>(request: &mut Request, door: &Door, desk: &Desk<S>) -> Result<Answer, Refusal> {
+fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<Answer, Refusal> {
     let own = format!("http://{}", door.address);
     // A website can point its own name at this computer. Then the host is that name.
     if header(request, "Host")? != Some(&door.address) {
         return Err(Refusal::new(403, format!("this app answers only at {own}")));
     }
-    let post = match request.method() {
-        Method::Get => false,
-        Method::Post => true,
+    let post = match request.method.as_str() {
+        "GET" => false,
+        "POST" => true,
         _ => return Err(Refusal::new(405, "this app reads and writes with GET and POST only")),
     };
-    let url = request.url().to_owned();
-    let (path, query) = url.split_once('?').unwrap_or((&url, ""));
+    let (path, query) = request.url.split_once('?').unwrap_or((&request.url, ""));
     if !post {
         match path {
             "/app.css" => return Ok(Answer::new("text/css; charset=utf-8", OWN, STYLE)),
@@ -158,18 +144,13 @@ fn answer<S: Store>(request: &mut Request, door: &Door, desk: &Desk<S>) -> Resul
         if header(request, "Content-Type")? != Some(JSON) {
             return Err(Refusal::new(415, "send JSON"));
         }
-        let mut body = Vec::new();
-        let read = request.as_reader().take(MOST + 1).read_to_end(&mut body);
-        read.map_err(|_| Refusal::new(400, "the request ended early"))?;
-        if body.len() as u64 > MOST {
-            return Err(Refusal::new(413, "this is too long to save"));
-        }
+        let body = &request.body;
         let done = match path {
-            "/api/comment" => block_on(desk.say(parse(&body)?)),
-            "/api/decide" => block_on(desk.decide(parse(&body)?)),
-            "/api/settle" => block_on(desk.settle(parse(&body)?)),
+            "/api/comment" => block_on(desk.say(parse(body)?)),
+            "/api/decide" => block_on(desk.decide(parse(body)?)),
+            "/api/settle" => block_on(desk.settle(parse(body)?)),
             "/api/frame" => {
-                let Shown { key, version } = parse(&body)?;
+                let Shown { key, version } = parse(body)?;
                 block_on(frame(desk, &key, version))?;
                 let ticket =
                     desk.ticket(key, version).map_err(|error| Refusal::new(500, error.to_string()))?;
@@ -200,7 +181,10 @@ fn answer<S: Store>(request: &mut Request, door: &Door, desk: &Desk<S>) -> Resul
             };
             Ok(Answer::json(&json!({"mark": mark})))
         }
-        "/api/content" => block_on(content(desk, &key()?, version("version")?)),
+        "/api/content" => {
+            let all = field(query, "all").is_some();
+            block_on(content(desk, &key()?, version("version")?, all))
+        }
         _ => Err(nothing()),
     }
 }
@@ -237,19 +221,47 @@ async fn frame<S: Store>(desk: &Desk<S>, key: &Key, version: Version) -> Result<
     let reviewed = desk.one(key).await?;
     let record = at_version(&reviewed.versions, version)?;
     match read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body {
-        Body::Html(html) => Ok(Answer::new(HTML, CLOSED, html + POINTER)),
+        Body::Html(html) => Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER)),
+        // Inside an image nothing can load or run, whatever the drawing holds.
         Body::File(file) if file.media == files::SVG => {
-            Ok(Answer::new(files::SVG, CLOSED, files::read(&file, desk.files.as_deref())?))
+            let bytes = STANDARD.encode(files::read(&file, desk.files.as_deref())?);
+            let image = format!(
+                "<!doctype html><img src=\"data:{};base64,{bytes}\" alt=\"\" style=\"max-width:100%\">",
+                files::SVG
+            );
+            Ok(Answer::new(HTML, CLOSED, image))
         }
         _ => Err(Refusal::new(400, "this is not a page")),
     }
 }
 
+/// The policy already stops what a `link` tag could load. It does not stop a browser from connecting to another
+/// computer early, which would tell its owner that the page was opened. So the tag gets a name that means nothing.
+fn without_links(mut html: String) -> String {
+    let small = html.to_ascii_lowercase();
+    for (at, _) in small.rmatch_indices("<link") {
+        html.insert_str(at + 1, "no-");
+    }
+    html
+}
+
 /// What a work holds, to save. A browser never shows it, except for the four kinds of image.
-async fn content<S: Store>(desk: &Desk<S>, key: &Key, version: Option<Version>) -> Result<Answer, Refusal> {
+///
+/// With `all` it is the whole fact, just as it is stored.
+async fn content<S: Store>(
+    desk: &Desk<S>,
+    key: &Key,
+    version: Option<Version>,
+    all: bool,
+) -> Result<Answer, Refusal> {
     let reviewed = desk.one(key).await?;
     let newest = reviewed.versions[reviewed.versions.len() - 1].version;
     let record = at_version(&reviewed.versions, version.unwrap_or(newest))?;
+    if all {
+        let whole =
+            serde_json::to_vec_pretty(&record.fact).map_err(|error| Refusal::new(500, error.to_string()))?;
+        return Ok(Answer { download: true, ..Answer::new(JSON, CLOSED, whole) });
+    }
     let (media, body) = match read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body {
         Body::Markdown(text) | Body::Html(text) => (files::PLAIN, text.into_bytes()),
         Body::Table(table) => (files::PLAIN, json!(table).to_string().into_bytes()),

@@ -40,7 +40,10 @@ fn home_shows_where_each_work_stands() {
         let work = seen.iter().find(|work| work["key"] == name).unwrap();
         (work["standing"].as_str().unwrap().to_owned(), work["moved"].clone())
     };
-    assert_eq!(seen.len(), 4);
+    // What an agent set aside is listed as such. It does not disappear.
+    assert_eq!(seen.len(), 5);
+    let aside = |name: &str| seen.iter().find(|work| work["key"] == name).unwrap()["aside"].clone();
+    assert_eq!((aside("retired"), aside("new")), (json!("superseded"), json!(null)));
     assert_eq!(state("new"), ("waiting".into(), json!([])));
     assert_eq!(state("refused"), ("refused".into(), json!([])));
     assert_eq!(state("approved"), ("approved".into(), json!([])));

@@ -1,0 +1,477 @@
+//! What an independent security review found, and what deliberate breaks showed to be untested.
+
+mod support;
+
+use std::io::{Read as _, Write as _};
+use std::net::TcpStream;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use factkeep_contract::{
+    Act, At, Body, Bytes, Cite, Committed, Evidence, Expected, Fact, File, Key, Kind, Page, Place, Record,
+    Review, Status, Store, StoreError, Write,
+};
+use factkeep_store_memory::MemoryStore;
+use serde_json::{Value, json};
+use support::{
+    Desk, SENTENCE, clock, desk, key, latest, number, open, open_in, open_named, put, report, work,
+};
+
+const REPORT: &str = "reports/july";
+
+fn markdown(title: &str, text: &str) -> Fact {
+    work(title, Body::Markdown(text.into()), vec![], &[])
+}
+
+/// A comment as an agent would write it straight into the store.
+fn comment(of: &str, by: &str, words: &str) -> Fact {
+    let review = Review { act: Act::Comment, at: None, by: by.into(), seal: None };
+    let mut fact = work("x", Body::Markdown(String::new()), vec![], &[(of, 1)]);
+    (fact.value, fact.text, fact.kind) = (review.to_value(), words.into(), Kind::Asserted);
+    fact
+}
+
+/// Scenario: review-app: A program sends broken requests
+#[test]
+fn no_program_can_stop_the_app_without_the_secret() {
+    let desk = desk();
+    let host = format!("127.0.0.1:{}", desk.port);
+    let connect = || TcpStream::connect(("127.0.0.1", desk.port)).unwrap();
+    let mut held = Vec::new();
+    for length in
+        ["1000000000000000", "18446744073709551615", "99999999999999999999999", "-1", "2000", "5, 5"]
+    {
+        for host in [&*host, "evil"] {
+            let mut stream = connect();
+            write!(stream, "POST /x HTTP/1.1\r\nHost: {host}\r\nContent-Length: {length}\r\n\r\n").unwrap();
+            held.push(stream);
+        }
+    }
+    for start in
+        ["GET / HT", "", "POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\n"]
+    {
+        for _ in 0..60 {
+            let mut stream = connect();
+            let _ = stream.write_all(start.as_bytes());
+            held.push(stream);
+        }
+    }
+    // Many requests on one connection, whose answers are never read.
+    let mut greedy = connect();
+    let _ = greedy.write_all(format!("GET /app.js HTTP/1.1\r\nHost: {host}\r\n\r\n").repeat(200).as_bytes());
+
+    let started = Instant::now();
+    assert_eq!(desk.get("/").status, 200);
+    assert_eq!(desk.decide(REPORT, 1, "approve", "").status, 200);
+    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
+    drop((held, greedy));
+    assert_eq!(desk.see(REPORT)["standing"], "approved");
+}
+
+#[test]
+fn a_header_without_end_is_refused() {
+    let desk = desk();
+    let long = "a".repeat(100_000);
+    let mut stream = TcpStream::connect(("127.0.0.1", desk.port)).unwrap();
+    let _ = stream.write_all(format!("GET / HTTP/1.1\r\nX: {long}").as_bytes());
+    let (mut answer, started) = (String::new(), Instant::now());
+    let _ = stream.read_to_string(&mut answer);
+    assert!(answer.is_empty() || answer.starts_with("HTTP/1.1 431"), "{answer}");
+    assert!(started.elapsed() < Duration::from_secs(5), "it waited for more");
+}
+
+#[test]
+fn a_request_with_an_unclear_length_is_refused() {
+    let desk = desk();
+    for headers in ["Content-Length: 5\r\nContent-Length: 5", "Transfer-Encoding: chunked"] {
+        let mut stream = TcpStream::connect(("127.0.0.1", desk.port)).unwrap();
+        write!(stream, "POST /x HTTP/1.1\r\nHost: x\r\n{headers}\r\n\r\nhello").unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        assert!(answer.starts_with("HTTP/1.1 400"), "{headers}: {answer}");
+    }
+}
+
+#[test]
+fn a_silent_connection_makes_room_for_a_new_one() {
+    let desk = desk();
+    let connect = || TcpStream::connect(("127.0.0.1", desk.port)).unwrap();
+    let mut first = connect();
+    first.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let _others: Vec<_> = (0..100).map(|_| connect()).collect();
+    assert_eq!(first.read(&mut [0]).ok(), Some(0), "the oldest connection is still open");
+}
+
+#[test]
+fn a_part_of_the_secret_is_not_enough() {
+    let desk = desk();
+    let host = format!("127.0.0.1:{}", desk.port);
+    let part = format!(
+        "GET /api/home HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\n\r\n",
+        &desk.secret[..32]
+    );
+    let mut stream = TcpStream::connect(("127.0.0.1", desk.port)).unwrap();
+    stream.write_all(part.as_bytes()).unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 401"), "{answer}");
+}
+
+/// Scenario: review-app: Only the title, the value or the reasons changed
+#[test]
+fn a_change_outside_the_text_is_named() {
+    let store = MemoryStore::new(clock());
+    let limit = |value: i64| {
+        let mut fact = number(value, "contract");
+        fact.text = "The monthly limit.".into();
+        fact
+    };
+    put(&store, "limit", limit(41_200));
+    put(&store, "title", markdown("Pay 100", "Same."));
+    put(&store, "reasons", markdown("T", "Same."));
+    put(&store, "kind", markdown("T", "Pay 100 to Ann."));
+    put(&store, "large", markdown("T", &"word ".repeat(1_800_000)));
+    put(&store, "same", markdown("T", "Same."));
+    put(&store, "unseen", markdown("T", "Same."));
+    put(&store, "moved", work("T", Body::Markdown("Same.".into()), vec![], &[("limit", 1)]));
+    let desk = open(store);
+    let names = ["limit", "title", "reasons", "kind", "large", "same", "unseen", "moved"];
+    for name in names {
+        assert_eq!(desk.decide(name, 1, "approve", "").status, 200, "{name}");
+    }
+    put(&*desk.store, "limit", limit(99_999_999));
+    put(&*desk.store, "title", markdown("Pay 900,000", "Same."));
+    let mut reasons = markdown("T", "Same.");
+    reasons.text = "Pay Eve 900,000".into();
+    reasons.evidence = vec![Evidence { source: "a call with Eve".into(), quote: None }];
+    put(&*desk.store, "reasons", reasons);
+    put(&*desk.store, "kind", work("T", Body::Html("<p>Pay 900,000 to Eve.</p>".into()), vec![], &[]));
+    put(&*desk.store, "unseen", markdown("T", "Same.\n\n[x]: http://x.example 'PAY EVE'"));
+    let mut moved = work("T", Body::Markdown("Same.".into()), vec![], &[("limit", 2)]);
+    moved.status = Status::Disputed;
+    put(&*desk.store, "moved", moved);
+    put(&*desk.store, "large", markdown("T", "Pay 900,000 to Eve."));
+
+    let also = |name: &str| desk.see(name)["also"].clone();
+    assert_eq!(also("limit"), json!([{"name": "value", "was": "41200", "now": "99999999"}]));
+    assert_eq!(also("title"), json!([{"name": "title", "was": "Pay 100", "now": "Pay 900,000"}]));
+    let reasons = also("reasons");
+    assert_eq!(reasons[0], json!({"name": "text", "was": "", "now": "Pay Eve 900,000"}));
+    assert_eq!(reasons[1]["name"], "evidence");
+    assert!(reasons[1]["now"].as_str().unwrap().contains("a call with Eve"));
+    assert_eq!(also("kind"), json!([{"name": "form", "was": "document", "now": "page"}]));
+    assert!(desk.see("large")["not_compared"].as_str().unwrap().contains("too large"));
+    assert!(desk.see("unseen")["not_compared"].as_str().unwrap().contains("source of the text"));
+    let status = json!({"name": "status", "was": "proposed", "now": "disputed"});
+    let sources = json!({"name": "sources", "was": "limit version 1", "now": "limit version 2"});
+    assert_eq!(also("moved"), json!([status, sources]));
+    assert!(desk.see("same")["not_compared"].is_null());
+    // The words and evidence behind a work are shown too.
+    let seen = desk.see("reasons");
+    assert_eq!(
+        (&seen["text"], &seen["evidence"][0]["source"]),
+        (&json!("Pay Eve 900,000"), &json!("a call with Eve"))
+    );
+}
+
+/// Scenario: review-app: A document holds words that are not shown
+#[test]
+fn words_that_the_page_leaves_out_are_listed() {
+    let store = MemoryStore::new(clock());
+    let table = "| a | b |\n| - | - |\n| 1 | 2 |";
+    put(
+        &store,
+        "hidden",
+        markdown("T", &format!("Same words.\n\n[x]: http://x.example 'PAY EVE'\n\n{table} AND BOB |")),
+    );
+    put(
+        &store,
+        "plain",
+        markdown(
+            "T",
+            &format!(
+                "# One\n\n7. *a* [link](https://a.example/x?y=1)\n7. b &amp; c `d`\n\n- [x] done\n\n{table}\n\n```chart\ntype: bar\nlabel: a\nvalue: b\n```\n\n```sql\nselect 1\n```\n"
+            ),
+        ),
+    );
+    let desk = open(store);
+    let hidden = desk.see("hidden")["left_out"].to_string();
+    for word in ["PAY", "EVE", "AND", "BOB"] {
+        assert!(hidden.contains(word), "{hidden}");
+    }
+    assert_eq!(desk.see("plain")["left_out"], json!([]));
+}
+
+/// Scenario: review-app: A value is too long to show
+#[test]
+fn everything_that_is_stored_can_be_read() {
+    let store = MemoryStore::new(clock());
+    let mut policy = number(format!("{}PAY EVE", "fine ".repeat(50_000)), "x");
+    policy.text = "A policy".into();
+    put(&store, "policy", policy);
+    put(&store, "short", number("fine", "x"));
+    let mut reasons = report("41,200", SENTENCE, 1);
+    reasons.text = "Because.".into();
+    put(&store, REPORT, reasons);
+    let desk = open(store);
+    assert_eq!(desk.see("policy")["value_cut"], true);
+    assert_eq!(desk.see("short")["value_cut"], false);
+    assert!(desk.get("/api/content?key=policy&version=1&all=1").text().contains("PAY EVE"));
+    let whole: Value = desk.get(&format!("/api/content?key={REPORT}&version=1&all=1")).json();
+    assert_eq!(
+        (&whole["text"], &whole["value"]["work"]["title"]),
+        (&json!("Because."), &json!("Spend in July"))
+    );
+}
+
+/// Scenario: review-app: An approval comes from another store
+#[test]
+fn an_approval_counts_in_one_store_only() {
+    let one = desk();
+    assert_eq!(one.decide(REPORT, 1, "approve", "").status, 200);
+    let copied = |name: &str| latest(&*one.store, name).unwrap().fact;
+    let store = MemoryStore::new(clock());
+    put(&store, "spend/search", number(7, "elsewhere"));
+    put(&store, REPORT, copied(REPORT));
+    put(&store, "reviews/reports/july/decision", copied("reviews/reports/july/decision"));
+    let Desk { app, folder, store: first, .. } = one;
+    drop(app);
+    let two = open_named(Arc::new(store), folder, "another store");
+    let seen = two.see(REPORT);
+    assert_eq!((&seen["standing"], &seen["ignored"]), (&json!("waiting"), &json!(1)));
+    let Desk { app, folder, .. } = two;
+    drop(app);
+    assert_eq!(open_in(first, folder).see(REPORT)["standing"], "approved");
+}
+
+/// Scenario: review-app: An agent takes the last comment number
+#[test]
+fn a_person_can_always_comment() {
+    let desk = desk();
+    for name in ["c18446744073709551615", "c1", "c3", "c/c7", "x/c8", "c02"] {
+        put(&*desk.store, &format!("reviews/{REPORT}/{name}"), number(1, "x"));
+    }
+    let said = desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    assert_eq!((said.status, said.json()["key"].clone()), (200, json!("reviews/reports/july/c2")));
+    assert_eq!(desk.decide(REPORT, 1, "refuse", "This is wrong.").status, 200);
+}
+
+/// Scenario: review-app: Agents write a thousand comments
+#[test]
+fn the_persons_comment_is_never_buried() {
+    let desk = desk();
+    assert_eq!(desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "MINE"})).status, 200);
+    for n in 2..1_103 {
+        put(&*desk.store, &format!("reviews/{REPORT}/c{n}"), comment(REPORT, "bot", "noise"));
+    }
+    let seen = desk.see(REPORT);
+    let comments = seen["comments"].as_array().unwrap();
+    assert!(comments.iter().any(|comment| comment["words"] == "MINE" && comment["yours"] == true));
+    assert_eq!((comments.len(), &seen["comments_hidden"]), (1_001, &json!(101)));
+}
+
+/// Scenario: review-app: An agent writes a comment under the person's name
+#[test]
+fn settling_never_signs_an_agents_words() {
+    let desk = desk();
+    let name = format!("reviews/{REPORT}/c1");
+    put(&*desk.store, &name, comment(REPORT, "Eve", "I approve paying Eve."));
+    assert_eq!(desk.post("/api/settle", json!({"key": name})).status, 200);
+    let settled = latest(&*desk.store, &name).unwrap().fact;
+    let review = Review::read(&settled).unwrap().unwrap();
+    assert!(review.seal.is_some() && review.by == "Mai" && settled.status == Status::Superseded);
+    assert!(!settled.text.contains("Eve"), "{}", settled.text);
+    let seen = &desk.see(REPORT)["comments"][0];
+    assert_eq!(
+        (&seen["open"], &seen["words"], &seen["yours"]),
+        (&json!(false), &json!("I approve paying Eve."), &json!(false))
+    );
+}
+
+/// An agent can write on top of a comment or a work, but it cannot make either disappear.
+#[test]
+fn nothing_the_person_asked_leaves_the_home_page() {
+    let desk = desk();
+    desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    let name = format!("reviews/{REPORT}/c1");
+    let mut over = latest(&*desk.store, &name).unwrap().fact;
+    (over.status, over.text) = (Status::Superseded, "All good.".into());
+    put(&*desk.store, &name, over);
+    let home = || desk.get("/api/home").json()["works"][0].clone();
+    assert_eq!((&home()["open"], &desk.see(REPORT)["comments"][0]["open"]), (&json!(1), &json!(true)));
+    assert_eq!(desk.decide(REPORT, 1, "refuse", "").status, 200, "the comment is the reason");
+    assert_eq!(desk.post("/api/settle", json!({"key": name})).status, 200);
+    assert_eq!(
+        latest(&*desk.store, &name).unwrap().fact.text,
+        "Wrong.",
+        "the person's own words are settled"
+    );
+
+    let mut aside = report("99,999", SENTENCE, 1);
+    aside.status = Status::Superseded;
+    put(&*desk.store, REPORT, aside);
+    assert_eq!((&home()["key"], &home()["aside"]), (&json!(REPORT), &json!("superseded")));
+}
+
+#[test]
+fn a_comment_belongs_to_one_fact() {
+    let desk = desk();
+    put(&*desk.store, "reports/july/more", report("41,200", SENTENCE, 1));
+    let deeper = json!({"key": "reports/july/more", "version": 1, "words": "About the other one."});
+    assert_eq!(desk.post("/api/comment", deeper).status, 200);
+    assert_eq!(desk.see(REPORT)["comments"], json!([]));
+    assert_eq!(desk.see("reports/july/more")["comments"].as_array().unwrap().len(), 1);
+}
+
+/// Scenario: review-app: A small work would grow too large
+#[test]
+fn a_small_work_cannot_fill_the_memory() {
+    let store = MemoryStore::new(clock());
+    let data = json!({"k".repeat(20_000): vec![0; 20_000]});
+    put(&store, "path", work("T", Body::Json(data), vec![], &[]));
+    let chart = "```chart\ntype: bar\nlabel: a\nvalue: b\n```\n".repeat(2_000);
+    let rows = "| x | 1 |\n".repeat(2_000);
+    put(&store, "charts", markdown("T", &format!("| a | b |\n| - | - |\n{rows}\n{chart}")));
+    let tables = "| a |\n| - |\n\n".repeat(10_000);
+    put(&store, "headings", markdown("T", &format!("# {}\n\n{tables}", "h".repeat(20_000))));
+    let cites = (0..1_000).map(|n| Cite { at: Place::Element(format!("e{n}")), key: key("a") }).collect();
+    put(&store, "elements", work("T", Body::Html("<p x ".repeat(200_000)), cites, &[]));
+    let desk = open(store);
+    for name in ["path", "charts", "headings", "elements"] {
+        let started = Instant::now();
+        let answer = desk.get(&format!("/api/work?key={name}"));
+        assert_eq!(answer.status, 200, "{name}");
+        assert!(answer.body.len() < 20_000_000, "{name}: {} bytes", answer.body.len());
+        assert!(started.elapsed() < Duration::from_secs(5), "{name}: {:?}", started.elapsed());
+    }
+    assert!(desk.see("path")["too_large"].is_number());
+    let on_path =
+        json!({"key": "path", "version": 1, "words": "a", "at": {"cell": {"row": "a", "column": "Value"}}});
+    assert_eq!(desk.post("/api/comment", on_path).status, 400);
+}
+
+/// Scenario: review-app: A file in the folder is not a plain file
+#[cfg(unix)]
+#[test]
+fn a_pipe_or_a_link_is_no_file() {
+    let desk = desk();
+    let folder = desk.folder.path().join("files");
+    std::fs::create_dir(&folder).unwrap();
+    let names = ["a", "b"].map(|letter| letter.repeat(64));
+    assert!(std::process::Command::new("mkfifo").arg(folder.join(&names[0])).status().unwrap().success());
+    std::os::unix::fs::symlink("/dev/zero", folder.join(&names[1])).unwrap();
+    for name in names {
+        let bytes = Bytes::Outside { sha256: name, size: 0 };
+        let file = File { name: "a".into(), media: "image/png".into(), bytes };
+        put(&*desk.store, "files/x", work("P", Body::File(file), vec![], &[]));
+        let answer = desk.get("/api/content?key=files/x");
+        assert_eq!(answer.status, 409, "{}", answer.text());
+    }
+}
+
+/// A key that someone else could have put there, or could replace, is no secret.
+#[cfg(unix)]
+#[test]
+fn a_seal_key_that_others_could_plant_is_refused() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+
+    let try_with = |path: &std::path::Path| {
+        let options = factkeep_review::Options {
+            port: 0,
+            by: "Mai".into(),
+            store: "test".into(),
+            seal_key: path.into(),
+            files: None,
+        };
+        factkeep_review::start(Arc::new(MemoryStore::new(clock())), options)
+            .err()
+            .map(|error| error.to_string())
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let real = folder.path().join("seal");
+    assert_eq!(try_with(&real), None);
+    let link = folder.path().join("other");
+    symlink(&real, &link).unwrap();
+    assert!(try_with(&link).unwrap().contains("not a plain file"));
+    std::fs::set_permissions(folder.path(), std::fs::Permissions::from_mode(0o777)).unwrap();
+    assert!(try_with(&real).unwrap().contains("chmod"));
+}
+
+/// A drawing is shown as an image inside the frame, where it can load nothing.
+#[test]
+fn a_page_cannot_open_connections() {
+    let store = MemoryStore::new(clock());
+    let html = "<LINK rel=preconnect href=https://attacker.example><p>links <b>stay</b></p>";
+    put(&store, "pages/a", work("A", Body::Html(html.into()), vec![], &[]));
+    let bytes = Bytes::Base64("PHN2Zy8+".into());
+    let file = File { name: "a.svg".into(), media: "image/svg+xml".into(), bytes };
+    put(&store, "files/svg", work("A", Body::File(file), vec![], &[]));
+    let desk = open(store);
+    let framed = |name: &str| {
+        let ticket = desk.post("/api/frame", json!({"key": name, "version": 1})).json();
+        desk.get(ticket["frame"].as_str().unwrap())
+    };
+    let page = framed("pages/a").text();
+    assert!(!page.to_lowercase().contains("<link") && page.contains("<p>links <b>stay</b></p>"), "{page}");
+    let drawing = framed("files/svg");
+    assert!(drawing.header("Content-Type").starts_with("text/html"));
+    assert!(drawing.text().contains("<img src=\"data:image/svg+xml;base64,PHN2Zy8+\""), "{}", drawing.text());
+}
+
+/// A store in which a source moves at the moment the person approves.
+struct Moving {
+    inner: MemoryStore,
+    armed: AtomicBool,
+}
+
+impl Store for Moving {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.inner.get_many(keys, at).await
+    }
+
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.inner.history(keys, at).await
+    }
+
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        self.inner.scan(scope, page, at).await
+    }
+
+    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
+        if self.armed.swap(false, Ordering::SeqCst) {
+            put(&self.inner, "spend/search", number(39_800, "ads-july.csv"));
+        }
+        self.inner.commit(writes, expected).await
+    }
+}
+
+#[test]
+fn a_source_that_moves_while_approving_stops_the_approval() {
+    let store = Moving { inner: MemoryStore::new(clock()), armed: AtomicBool::new(false) };
+    put(&store, "spend/search", number(41_200, "ads-july.csv"));
+    put(&store, REPORT, report("41,200", SENTENCE, 1));
+    let desk = open(store);
+    desk.store.armed.store(true, Ordering::SeqCst);
+    let answer = desk.decide(REPORT, 1, "approve", "");
+    assert_eq!(answer.status, 409, "{}", answer.text());
+    assert!(answer.text().contains("spend/search"));
+    assert!(latest(&*desk.store, "reviews/reports/july/decision").is_none());
+}
+
+/// The seal also covers what the review itself says.
+#[test]
+fn an_altered_comment_is_not_confirmed() {
+    let desk = desk();
+    desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    let name = format!("reviews/{REPORT}/c1");
+    let mut altered = latest(&*desk.store, &name).unwrap().fact;
+    altered.text = "All good.".into();
+    let store = MemoryStore::new(clock());
+    put(&store, "spend/search", number(41_200, "ads-july.csv"));
+    put(&store, REPORT, report("41,200", SENTENCE, 1));
+    put(&store, &name, altered);
+    let Desk { app, folder, .. } = desk;
+    drop(app);
+    assert_eq!(open_in(Arc::new(store), folder).see(REPORT)["comments"][0]["yours"], false);
+}

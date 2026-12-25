@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Read as _;
 use std::path::Path;
 
 use base64::Engine as _;
@@ -22,6 +23,8 @@ pub enum Show {
 
 const IMAGES: &[&str] = &["image/png", "image/jpeg", "image/gif", "image/webp"];
 pub const SVG: &str = "image/svg+xml";
+/// The largest file that is read at once.
+const LARGEST: u64 = 200 << 20;
 /// Bytes that a browser never tries to show.
 pub const PLAIN: &str = "application/octet-stream";
 
@@ -64,9 +67,19 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
             format!("the bytes under {sha256} have changed: this is not the file the work names"),
         )
     };
-    if fs::metadata(&path).map_err(|_| absent())?.len() != size {
+    let found = fs::symlink_metadata(&path).map_err(|_| absent())?;
+    // A pipe or a device could keep the app reading for ever.
+    if !found.is_file() || found.len() != size {
         return Err(changed());
     }
-    let bytes = fs::read(&path).map_err(|_| absent())?;
+    if size > LARGEST {
+        return Err(Refusal::new(
+            413,
+            format!("the file {sha256} is too large to open here: open it in its folder"),
+        ));
+    }
+    let mut bytes = Vec::new();
+    let file = fs::File::open(&path).map_err(|_| absent())?;
+    file.take(size).read_to_end(&mut bytes).map_err(|_| absent())?;
     if to_hex(&Sha256::digest(&bytes)) == *sha256 { Ok(bytes) } else { Err(changed()) }
 }

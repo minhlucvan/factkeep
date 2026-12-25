@@ -131,8 +131,19 @@ pub fn open<S: Store + 'static>(store: S) -> Desk<S> {
 }
 
 pub fn open_in<S: Store + 'static>(store: Arc<S>, folder: tempfile::TempDir) -> Desk<S> {
+    open_named(store, folder, "test")
+}
+
+/// `name` tells one store from another.
+pub fn open_named<S: Store + 'static>(store: Arc<S>, folder: tempfile::TempDir, name: &str) -> Desk<S> {
     let files = Some(folder.path().join("files"));
-    let options = Options { port: 0, by: "Mai".into(), seal_key: folder.path().join("seal"), files };
+    let options = Options {
+        port: 0,
+        by: "Mai".into(),
+        store: name.into(),
+        seal_key: folder.path().join("seal"),
+        files,
+    };
     let app = start(Arc::clone(&store), options).unwrap();
     let (address, secret) = app.link().split_once("/#open=").unwrap();
     let port = address.rsplit(':').next().unwrap().parse().unwrap();

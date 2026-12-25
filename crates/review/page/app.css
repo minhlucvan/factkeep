@@ -101,6 +101,7 @@ aside { position: sticky; top: 4.2rem; display: grid; gap: 1rem; max-height: cal
 .alert { padding: .45rem .65rem; border-radius: 6px; background: var(--warn-soft); font-size: 14px; overflow-wrap: anywhere; }
 .alert.bad { background: var(--bad-soft); }
 .alert + .alert { margin-top: .4rem; }
+.sheet > .alert { margin: 1rem 0; }
 .alerts { margin: .6rem 0; }
 
 /* Text */
@@ -186,6 +187,17 @@ dd { min-width: 0; overflow-wrap: anywhere; }
 .keys { color: var(--soft); font-size: 13px; padding: 0 1rem; }
 kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line); border-radius: 4px; background: var(--sheet); }
 .dock { display: none; }
+.also, .behind { margin: 0 0 1.25rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+.also h2, .behind h2 { margin: 0 0 .4rem; font-size: 14px; }
+.also dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .9rem; margin: 0; }
+.also dt { color: var(--soft); }
+.also dt::first-letter { text-transform: uppercase; }
+.also dd { margin: 0; overflow-wrap: anywhere; max-height: 9rem; overflow-y: auto; }
+.also del { color: var(--soft); }
+.also ins { background: var(--good-soft); text-decoration: none; }
+.behind, .all { margin-top: 1.25rem; }
+.all summary { color: var(--soft); font-size: 14px; cursor: pointer; }
+.stored { max-height: 28rem; overflow: auto; padding: .75rem; background: var(--rise); border-radius: 6px; font: 12px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
   main { padding: .75rem .75rem 5.5rem; }

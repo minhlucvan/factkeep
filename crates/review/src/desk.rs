@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use factkeep_contract::{At, Expected, Key, Page, Record, Review, Store, StoreError, Timestamp, Version};
+use factkeep_contract::{
+    At, Expected, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Version,
+};
 use factkeep_core::{Finding, Reason, Stand, review, standing};
 
 use crate::seal::{Seal, secret};
@@ -39,7 +41,7 @@ pub struct Desk<S> {
 }
 
 /// How many facts to read at once.
-const PAGE: usize = 500;
+pub const PAGE: usize = 500;
 /// How many frames stay open. The oldest closes first.
 const TICKETS: usize = 64;
 
@@ -122,6 +124,16 @@ impl<S: Store> Desk<S> {
             versions.iter().find(|record| record.version == version)
         });
         about.is_some_and(|about| self.seal.holds(stored, about))
+    }
+
+    /// Whether a comment still asks for something. Only the person can settle what the person asked.
+    pub fn is_open(&self, history: &[Record], versions: &[Record]) -> bool {
+        let settled = |record: &&Record| record.fact.status != Status::Proposed;
+        if history.first().is_some_and(|first| self.sealed(first, versions)) {
+            !history.iter().filter(settled).any(|record| self.sealed(record, versions))
+        } else {
+            !history.last().as_ref().is_some_and(settled)
+        }
     }
 
     pub fn stand<'a>(&self, record: &Record, reviewed: &'a Reviewed) -> Stand<'a> {

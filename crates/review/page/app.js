@@ -14,9 +14,12 @@ const $ = (id) => document.getElementById(id);
 
 // ---- Making elements ----
 
-/** Characters that turn the reading direction around can make `txt.exe` look like `exe.txt`. Show them instead. */
-const TURNS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-const plain = (text) => String(text).replace(TURNS, "\uFFFD");
+/** Characters that turn the reading direction around can make `txt.exe` look like `exe.txt`, and some have no shape at
+    all. Show each as a mark. The two that join letters stay, because some languages and emoji need them. */
+const TURNS = /[\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF]|\uDB40[\uDC00-\uDFFF]/g;
+const plain = (text) => String(text).replace(TURNS, (found) => "\uFFFD".repeat(found.length));
+/** The beginning of a long text, with a sign that there is more. */
+const start = (text, most) => text.length > most ? `${text.slice(0, most)}…` : text;
 
 function h(tag, props, ...children) {
   const element = document.createElement(tag);
@@ -175,12 +178,13 @@ async function pulse() {
 function drawHome(view) {
   header();
   view.works.sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
-  const waits = (work) => work.standing === "waiting" && !work.moved.length;
-  const good = (work) => work.standing === "approved" && !work.moved.length;
+  const waits = (work) => !work.aside && work.standing === "waiting" && !work.moved.length;
+  const good = (work) => !work.aside && work.standing === "approved" && !work.moved.length;
   const groups = [
     ["Waiting for you", view.works.filter(waits), "Nothing waits for you."],
-    ["Waiting for an agent", view.works.filter((work) => !waits(work) && !good(work)), null],
+    ["Waiting for an agent", view.works.filter((work) => !work.aside && !waits(work) && !good(work)), null],
     ["Approved", view.works.filter(good), null],
+    ["Set aside by an agent", view.works.filter((work) => work.aside), null],
   ];
   const lists = h("div");
   const draw = (wanted) => {
@@ -215,6 +219,7 @@ function workRow(work) {
   return h("li", {}, h("a", { href: address(work.key), onclick: follow },
     h("bdi", { class: "name" }, work.title || work.key), h("span", { class: `state ${name}` }, label),
     h("span", { class: "about" }, key(work.key), h("span", {}, `${work.kind}, version ${work.version}`), when(work.recorded_at),
+      work.aside && h("span", {}, `marked ${work.aside}`),
       work.open > 0 && h("span", {}, many(work.open, "open comment")),
       stale && h("span", { class: "warn" }, many(work.moved.length, "source"), " moved"),
       work.weak.length > 0 && h("span", { class: "warn" }, "rests on a wrong or disputed fact"),
@@ -222,7 +227,7 @@ function workRow(work) {
 }
 
 const factRow = (fact) => h("li", {}, h("a", { href: address(fact.key), onclick: follow },
-  h("bdi", { class: "name" }, key(fact.key)), h("bdi", {}, fact.value.slice(0, 60)),
+  h("bdi", { class: "name" }, key(fact.key)), h("bdi", {}, start(fact.value, 60)),
   h("span", { class: "about" }, h("span", {}, fact.reasons.join("; ")))));
 
 // ---- Long lists ----
@@ -269,14 +274,53 @@ function drawWork(view) {
       view.cites?.some((cite) => cite.spot && !cite.spot.element) && h("span", {}, h("span", { class: "sample" }, "Underlined"), " places have a source")),
     old && h("p", { class: "changes" }, h("span", {}, `You are reading an old version.`), go(view.key, null, `Open version ${view.latest}`)),
     changeBar(view, sheet),
+    alsoChanged(view),
     view.value !== undefined && h("p", { class: "value" }, view.value),
-    view.evidence?.length > 0 && evidence(view.evidence),
+    view.value_cut && h("p", { class: "alert" }, "This is only the beginning of the value. Read all of it under “Everything that is stored”."),
+    view.kind === "fact" && view.evidence.length > 0 && evidence(view.evidence, Infinity),
   ]);
   body(sheet, view);
+  add(sheet, [leftOut(view), behind(view), stored(view)]);
   sheet.append(h("p", { class: "unseen" }, "End of the work."));
   const side = h("aside", { "aria-label": "Review" });
   $("main").replaceChildren(h("div", { class: "work-page" }, sheet, side), dock(view));
   drawSide();
+}
+
+/** What changed besides the text. It stands above the work, because the text gives no sign of it. */
+function alsoChanged(view) {
+  if (view.since === null) return null;
+  const row = ({ name, was, now }) => [h("dt", {}, name), h("dd", {}, was && h("del", {}, h("bdi", {}, was)), was && " ", now ? h("ins", {}, h("bdi", {}, now)) : " nothing now")];
+  return [
+    view.not_compared && h("p", { class: "alert bad" }, `${sentence(view.not_compared)} Read all of it before you decide.`),
+    view.also?.length > 0 && h("section", { class: "also", "aria-label": "Also changed" }, h("h2", {}, `Also changed since version ${view.since}`), h("dl", {}, view.also.map(row))),
+  ];
+}
+
+const leftOut = (view) => view.left_out?.length > 0 && h("p", { class: "alert bad" },
+  "The source of this document holds words that are not shown above: ", h("bdi", {}, view.left_out.join(" ")), view.left_out.length >= 50 ? " and maybe more." : ".");
+
+/** The words and the evidence that the agent gave with a work. An approval covers them too. */
+function behind(view) {
+  if (view.kind === "fact" || !(view.text || view.evidence.length)) return null;
+  return h("section", { class: "behind", "aria-label": "What the agent added" }, h("h2", {}, "What the agent added"),
+    view.text && h("p", { class: "words" }, view.text), view.evidence.length > 0 && evidence(view.evidence, Infinity));
+}
+
+/** The whole fact as it is stored, for whoever wants to see what the page leaves out or draws in its own way. */
+function stored(view) {
+  const text = h("pre", { class: "stored", tabindex: "0", "aria-label": "The stored fact" });
+  const box = h("details", { class: "all", ontoggle: async () => {
+    if (!box.open || text.hasChildNodes()) return;
+    try {
+      const whole = await (await ask(`${contentOf(view)}&all=1`, null, true)).text();
+      add(text, [start(whole, 200000)]);
+      if (whole.length > 200000) text.before(h("p", { class: "alert" }, "This is only the beginning. Download it to read the rest."));
+    } catch (error) {
+      news(error.message);
+    }
+  } }, h("summary", {}, "Everything that is stored"), text, save(view, `${view.key.replaceAll("/", "-")}-version-${view.version}.json`, "&all=1"));
+  return box;
 }
 
 function changeBar(view, sheet) {
@@ -287,7 +331,10 @@ function changeBar(view, sheet) {
   const about = act ? `, which you ${act === "approve" ? "approved" : "refused"}` : "";
   const compared = `version ${view.since}${about}`;
   if (view.kind === "file") return h("p", { class: "changes" }, h("span", {}, "Files are not compared. "), go(view.key, view.since, `Open version ${view.since}`));
-  if (!changed.length) return h("p", { class: "changes" }, h("span", {}, `No words or numbers changed since ${compared}.`));
+  if (!changed.length) {
+    const none = view.not_compared ? `This version comes after ${compared}.` : view.also.length ? `The text is the same as in ${compared}.` : `Nothing changed since ${compared}.`;
+    return h("p", { class: "changes" }, h("span", {}, none));
+  }
   const count = page ? page.total : changed.reduce((sum, block) => sum + changesIn(block), 0);
   const toggle = h("button", { type: "button", class: "plain", "aria-pressed": String(state.hideChanges), onclick: () => {
     state.hideChanges = sheet.classList.toggle("hide-changes");
@@ -309,7 +356,7 @@ function body(sheet, view) {
   }
   if (view.file) return drawFile(sheet, view);
   if (view.frame) return drawFrame(sheet, view);
-  const cites = placesByBlock(view.cites, (cite) => ({ cite, moved: view.sources[cite.key]?.moved }));
+  const cites = placesByBlock(view.cites, (cite) => ({ cite, moved: sourceFor(cite.key)?.moved }));
   const said = placesByBlock(view.comments.filter((comment) => comment.open), (comment) => ({ comment }));
   const holder = h("div");
   sheet.append(holder);
@@ -437,6 +484,7 @@ function drawTable(element, block, cites, said) {
   const reach = grow(rowsBody, rows, make);
   if (block.gone_rows?.length) table.append(h("tbody", {}, block.gone_rows.slice(0, 200).map((row) => h("tr", { class: "is-gone" }, row.map((text) => h("td", {}, text))))));
   element.append(h("div", { class: "scroll" }, table));
+  if (block.gone_rows?.length > 200) element.append(h("p", { class: "soft small" }, `${block.gone_rows.length - 200} more rows are gone.`));
   if (rows.length > 150) element.append(h("p", { class: "soft small" }, `${rows.length.toLocaleString("en-GB")} rows`));
   if (block.gone_columns?.length) element.append(h("p", { class: "soft small cell-was" }, `Columns that are gone: ${block.gone_columns.join(", ")}`));
   return reach;
@@ -457,7 +505,7 @@ function drawChart(element, block) {
   };
   const amounts = block.points.map((_, index) => table.rows[index][table.columns.indexOf(block.value)]);
   const values = block.points.map(([, value]) => value);
-  const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
+  const [low, high] = values.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)], [0, 0]);
   const span = high - low || 1;
   const caption = h("figcaption", {}, `${block.value} by ${block.label}, from the table above`);
   if (!block.line) {
@@ -471,6 +519,7 @@ function drawChart(element, block) {
       amount.style.left = `calc(${share(Math.max(value, 0) - low)} + .45rem)`;
       return [h("span", { class: "label" }, label), h("button", { type: "button", onclick: () => show(index), "aria-label": `${plain(label)}: ${plain(amounts[index])}` }, bar, amount)];
     }));
+    if (values.length > 200) caption.append(`. The first 200 of ${values.length} rows are drawn`);
     element.append(h("figure", {}, bars, caption));
     return;
   }
@@ -538,15 +587,17 @@ function drawFile(sheet, view) {
   sheet.append(save(view, file.name));
 }
 
-async function content(view) {
-  const url = URL.createObjectURL(await ask(`/api/content?${new URLSearchParams({ key: view.key, version: view.version })}`, null, true));
+const contentOf = (view) => `/api/content?${new URLSearchParams({ key: view.key, version: view.version })}`;
+
+async function content(view, more = "") {
+  const url = URL.createObjectURL(await ask(contentOf(view) + more, null, true));
   urls.push(url);
   return url;
 }
 
-const save = (view, name) => h("p", {}, button("Download", async () => {
+const save = (view, name, more = "") => h("p", {}, button("Download", async () => {
   try {
-    h("a", { href: await content(view), download: plain(name).replace(/[/\\]/g, "_") }).click();
+    h("a", { href: await content(view, more), download: plain(name).replace(/[/\\]/g, "_") }).click();
   } catch (error) {
     news(error.message);
   }
@@ -582,9 +633,11 @@ function unpick(focus) {
   if (focus) element?.focus();
 }
 
+/** A key may be a name that every object has, such as `constructor`. */
+const sourceFor = (name) => Object.hasOwn(state.view.sources, name) ? state.view.sources[name] : undefined;
 const sourceOf = (at) => {
   const cite = (state.view.cites ?? []).find((cite) => samePlace(cite.at, at));
-  return cite && state.view.sources[cite.key];
+  return cite && sourceFor(cite.key);
 };
 
 /** Scrolls to a spot, drawing what is before it first. */
@@ -716,6 +769,7 @@ function warnings(view) {
     view.weak.length > 0 && h("p", { class: "alert" }, "It rests on a fact that is wrong or disputed: ", list(view.weak.map((name) => go(name)))),
     view.ignored > 0 && h("p", { class: "alert bad" }, `${many(view.ignored, "decision was", "decisions were")} written without your seal and ${view.ignored === 1 ? "does" : "do"} not count.`),
     view.problems?.slice(0, 5).map((problem) => h("p", { class: "alert" }, sentence(problem))),
+    view.cites_hidden > 0 && h("p", { class: "alert" }, `${many(view.cites_hidden, "more place")} with a source ${view.cites_hidden === 1 ? "is" : "are"} not shown.`),
     view.problems?.length > 5 && h("p", { class: "alert" }, `${view.problems.length - 5} more citations are broken.`),
   ].flat().filter(Boolean);
 }
@@ -792,18 +846,18 @@ function sourceDetails(source) {
   if (source.missing) return h("p", { class: "alert bad" }, "Its source is missing: ", key(source.key), ` version ${source.version}.`);
   const newer = source.latest !== source.version;
   return [
-    source.moved && h("p", { class: "alert" }, newer ? [`The source moved to version ${source.latest}, `, when(source.latest_recorded_at), ". It is now ", h("strong", {}, h("bdi", {}, source.latest_value.slice(0, 200))), "."] : "Something under this source moved, so it may be wrong."),
+    source.moved && h("p", { class: "alert" }, newer ? [`The source moved to version ${source.latest}, `, when(source.latest_recorded_at), ". It is now ", h("strong", {}, h("bdi", {}, start(source.latest_value, 200))), "."] : "Something under this source moved, so it may be wrong."),
     ["wrong", "superseded", "disputed"].includes(source.status) && h("p", { class: "alert bad" }, `The source is marked ${source.status}.`),
-    h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, source.value.slice(0, 400))),
+    h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
       row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)),
       source.public_at && row("Public", when(source.public_at)), row("Known by", { observed: "reading a live system", extracted: "quoting a document", derived: "working it out from other facts", asserted: "someone's word" }[source.kind]),
-      source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))))),
+      source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))), source.rests_on.length > 8 && ` and ${source.rests_on.length - 8} more`)),
     source.evidence?.length > 0 && evidence(source.evidence),
-    source.text && h("p", { class: "words small" }, source.text.slice(0, 600)),
+    source.text && h("p", { class: "words small" }, start(source.text, 600)),
   ];
 }
 
-const evidence = (items) => h("div", {}, items.slice(0, 5).map((item) => h("p", { class: "quoted" }, item.quote && [h("bdi", {}, `“${item.quote}”`), h("br")], h("bdi", { class: "small" }, item.source))));
+const evidence = (items, most = 5) => h("div", {}, items.slice(0, most).map((item) => h("p", { class: "quoted" }, item.quote && [h("bdi", {}, `“${item.quote}”`), h("br")], h("bdi", { class: "small" }, item.source))), items.length > most && h("p", { class: "soft small" }, `and ${items.length - most} more: open the source to see them`));
 
 function commentsCard(view) {
   const open_ = view.comments.filter((comment) => comment.open);
@@ -811,6 +865,7 @@ function commentsCard(view) {
   const card = h("section", { class: "card", "aria-label": "Comments", tabindex: "-1" }, h("h2", {}, open_.length ? many(open_.length, "open comment") : "Comments"));
   if (open_.length) card.append(h("ul", { class: "list" }, open_.map((comment) => commentRow(comment, view))));
   else card.append(h("p", { class: "soft small" }, "None open. Press a number or a cell, or select words, to comment on them."));
+  if (view.comments_hidden) card.append(h("p", { class: "alert" }, `${many(view.comments_hidden, "older comment")} that you did not write ${view.comments_hidden === 1 ? "is" : "are"} not shown.`));
   if (done.length) card.append(h("details", {}, h("summary", { class: "soft small" }, `${done.length} settled`), h("ul", { class: "list" }, done.map((comment) => commentRow(comment, view)))));
   card.append(h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: commentOnWhole }, "Comment on the whole work")));
   return card;
@@ -826,9 +881,9 @@ function commentRow(comment, view) {
   const where = at && (comment.spot ? h("button", { type: "button", class: "plain", onclick: () => show(comment) }, label(at)) : label(at));
   const changed = at?.cell && now !== null && then !== null && now !== then;
   return h("li", { class: comment.open ? null : "done" },
-    h("p", { class: "top" }, h("span", {}, comment.yours ? comment.by : `${comment.by}, not confirmed`), h("span", {}, `version ${comment.version}, `, when(comment.recorded_at))),
-    at && h("p", { class: "small" }, where, changed && [": then ", h("bdi", {}, then), ", now ", h("strong", {}, h("bdi", {}, now))]),
-    at && !at.cell && then && h("p", { class: "quoted" }, h("bdi", {}, then.slice(0, 300))),
+    h("p", { class: "top" }, h("span", {}, !comment.yours && h("strong", { class: "warn" }, "Not confirmed: "), h("bdi", {}, start(comment.by, 60))), h("span", {}, `version ${comment.version}, `, when(comment.recorded_at))),
+    at && h("p", { class: "small" }, where, changed && [": then ", h("bdi", {}, start(then, 200)), ", now ", h("strong", {}, h("bdi", {}, start(now, 200)))]),
+    at && !at.cell && then && h("p", { class: "quoted" }, h("bdi", {}, start(then, 300))),
     comment.lost && h("p", { class: "small soft" }, "This place is no longer in the work. ", comment.version !== view.version && go(view.key, comment.version, `Open version ${comment.version}`)),
     h("p", { class: "words" }, comment.words),
     comment.open && h("p", { class: "row" }, h("button", { type: "button", class: "plain small", onclick: async () => {
@@ -842,7 +897,7 @@ function sourcesCard(view) {
   const row = (source) => {
     const cite = view.cites?.find((cite) => cite.key === source.key && cite.spot);
     return h("li", {}, h("p", { class: "top" }, cite ? h("button", { type: "button", class: "plain", onclick: () => show(cite) }, key(source.key)) : go(source.key, source.moved && !source.missing ? source.version : null),
-      source.missing ? h("span", { class: "state moved" }, "missing") : h("bdi", {}, source.value.slice(0, 60))),
+      source.missing ? h("span", { class: "state moved" }, "missing") : h("bdi", {}, start(source.value, 60))),
       source.moved && !source.missing && h("p", { class: "state moved" }, source.latest === source.version ? "Something under it moved" : `Moved to version ${source.latest}`));
   };
   return h("section", { class: "card", "aria-label": "Sources" }, h("h2", {}, many(sources.length, "source")), h("ul", { class: "list compact" }, sources.slice(0, 100).map(row)), sources.length > 100 && h("p", { class: "soft small" }, "The first 100 are shown."));

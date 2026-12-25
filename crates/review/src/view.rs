@@ -3,17 +3,18 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io::{self, Write};
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Body, Cite, Fact, Key, Place, Record, Review, Status, Store, Value, Version, Work,
+    Act, At, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, Value, Version, Work,
 };
 use factkeep_core::{
-    Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, blocks, find, problems, review,
+    Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, blocks, find, left_out, problems, review, weight,
 };
 use serde_json::json;
 
 use crate::change::{Line, cells, lines, words_soon};
-use crate::desk::{Desk, Ground, Refusal, Reviewed, mark, now};
+use crate::desk::{Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now};
 use crate::files::{self, Show};
 
 /// Above this many bytes a work is offered as a download.
@@ -24,25 +25,34 @@ const MANY: usize = 1_000;
 const FACTS: usize = 200;
 /// How much of a value is shown beside a number.
 const SHORT: usize = 2_000;
+/// How long the places of agents' comments are looked for.
+const SOON: Duration = Duration::from_secs(1);
 
 impl<S: Store> Desk<S> {
     pub async fn home(&self) -> Result<Value, Refusal> {
         let all = self.latest(&self.keys(None).await?).await?;
         let findings = review(&all, now());
         let ground: BTreeMap<_, _> = findings.iter().map(|finding| (&finding.key, finding)).collect();
-        let retired = |record: &Record| matches!(record.fact.status, Status::Wrong | Status::Superseded);
         let (reviews, facts): (Vec<_>, Vec<_>) =
             all.iter().partition(|record| Review::is_review_key(&record.key));
         let (works, facts): (Vec<_>, Vec<_>) =
             facts.into_iter().partition(|record| Work::read(&record.fact).is_some());
-        let works: Vec<_> = works.into_iter().filter(|record| !retired(record)).collect();
         let keys: Vec<Key> = works.iter().map(|record| record.key.clone()).collect();
         let reviewed = self.reviewed(&keys).await?;
 
-        let mut open: HashMap<Key, usize> = HashMap::new();
-        for comment in reviews.iter().filter(|record| record.fact.status == Status::Proposed) {
-            if let Some(about) = comment.fact.rests_on.first() {
-                *open.entry(about.key.clone()).or_default() += 1;
+        // Comments are counted as the page of the work counts them, whatever an agent wrote on top of one.
+        let mut open: HashMap<&Key, usize> = HashMap::new();
+        let place: HashMap<&Key, &Reviewed> = keys.iter().zip(&reviewed).collect();
+        let about = |record: &Record| {
+            let source =
+                record.fact.rests_on.iter().find(|source| comment(&source.key, &record.key).is_some())?;
+            place.get_key_value(&source.key).map(|(key, reviewed)| (record.key.clone(), (*key, *reviewed)))
+        };
+        let (names, works_of): (Vec<Key>, Vec<_>) = reviews.iter().filter_map(|record| about(record)).unzip();
+        for (keys, works) in names.chunks(PAGE).zip(works_of.chunks(PAGE)) {
+            let histories = self.store.history(keys, At::Latest).await?;
+            for (history, (key, reviewed)) in histories.iter().zip(works) {
+                *open.entry(key).or_default() += usize::from(self.is_open(history, &reviewed.versions));
             }
         }
         let works = works.iter().zip(&reviewed).map(|(record, reviewed)| {
@@ -59,6 +69,7 @@ impl<S: Store> Desk<S> {
                 "ignored": stand.ignored,
                 "moved": under.moved,
                 "weak": under.weak,
+                "aside": matches!(record.fact.status, Status::Wrong | Status::Superseded).then_some(record.fact.status),
                 "open": open.get(&record.key).copied().unwrap_or_default(),
             })
         });
@@ -135,10 +146,14 @@ impl<S: Store> Desk<S> {
             "versions": versions,
             "sources": self.sources(record, &underneath).await?,
         });
+        view["evidence"] = json!(record.fact.evidence);
         if key_is_plain(record) {
-            view["value"] = json!(short(&record.fact.value));
-            view["evidence"] = json!(record.fact.evidence);
+            let value = short(&record.fact.value);
+            view["value_cut"] = json!(value.ends_with('…'));
+            view["value"] = json!(value);
             view["public_at"] = json!(record.fact.public_at);
+        } else {
+            view["text"] = json!(record.fact.text);
         }
         let earlier = |version: &Version| *version < record.version;
         let since = since
@@ -148,6 +163,9 @@ impl<S: Store> Desk<S> {
         view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
         let comments = self.comments(key).await?;
+        if let Some(old) = old {
+            view["also"] = Value::Array(also(old, record));
+        }
         self.content(&mut view, record, old, &reviewed.versions, &comments);
         Ok(view)
     }
@@ -174,19 +192,43 @@ impl<S: Store> Desk<S> {
             }
             Ok(work) => Some(work),
         };
-        if let Some(work) = body {
-            let new = blocks(&work.body);
-            let old_work = old
-                .filter(|old| self::size(&old.fact.value) <= TOO_LARGE)
-                .and_then(|old| read(&old.fact).ok());
+        let shown = body.and_then(|work| {
+            let blocks = shown_blocks(&work.body);
+            if blocks.is_none() {
+                view["too_large"] = json!(size);
+            }
+            Some((work, blocks?))
+        });
+        if let Some((work, new)) = shown {
+            let old_work = old.and_then(small);
+            if let (Some(old), None) = (old, &old_work) {
+                let version = old.version.0;
+                view["not_compared"] = json!(format!(
+                    "version {version} is too large, or cannot be read, so the two were not compared"
+                ));
+            }
+            let unseen = |work: &Work, blocks: &[Block]| match &work.body {
+                Body::Markdown(text) => left_out(text, blocks),
+                _ => Vec::new(),
+            };
+            let left_out = unseen(&work, &new);
+            if let Some((old, before)) = &old_work
+                && old.body != work.body
+                && matches!(work.body, Body::Markdown(_))
+                && (*before == new || unseen(old, before) != left_out)
+            {
+                view["not_compared"] =
+                    json!("the source of the text also changed in a way that this page cannot mark");
+            }
+            view["left_out"] = json!(left_out);
             view["blocks"] = match &old_work {
-                Some(old) => compared(&blocks(&old.body), &new),
+                Some((_, old)) => compared(old, &new),
                 None => new.iter().enumerate().map(|(n, block)| block_json(n, block)).collect(),
             };
             match &work.body {
                 Body::Html(html) => {
                     view["frame"] = json!(true);
-                    if let Some(Work { body: Body::Html(old), .. }) = &old_work {
+                    if let Some((Work { body: Body::Html(old), .. }, _)) = &old_work {
                         view["source"] = source_changes(old, html);
                     }
                 }
@@ -200,30 +242,40 @@ impl<S: Store> Desk<S> {
                 }
                 _ => {}
             }
+            // Each look at an element reads the whole page.
+            let many = if matches!(work.body, Body::Html(_)) { MANY / 5 } else { MANY };
             let found: Vec<_> = work
                 .cites
                 .iter()
-                .take(MANY)
+                .take(many)
                 .map(|Cite { at, key }| {
                     let spot = find(&work.body, &new, at).map(|found| spot_json(&new, &found.spot));
                     json!({"key": key, "at": at, "spot": spot})
                 })
                 .collect();
             view["cites"] = json!(found);
-            view["cites_total"] = json!(work.cites.len());
-            let few = Work { cites: work.cites.iter().take(MANY).cloned().collect(), ..work.clone() };
+            view["cites_hidden"] = json!(work.cites.len().saturating_sub(many));
+            let few = Work { cites: work.cites.iter().take(many).cloned().collect(), ..work.clone() };
             let found: Vec<_> = problems(&record.fact, &few, &new).iter().map(ToString::to_string).collect();
             view["problems"] = json!(found);
             placed.add(record.version, work, new);
         }
-        let skipped = comments.len().saturating_sub(MANY);
-        let shown: Vec<_> = comments
-            .iter()
-            .skip(skipped)
-            .filter_map(|history| self.comment(history, record, versions, &mut placed))
-            .collect();
-        view["comments"] = json!(shown);
+        // Agents can write as many comments as they like. Those of the person are always shown.
+        let yours = |history: &[Record]| history.first().is_some_and(|first| self.sealed(first, versions));
+        let mut skipped = comments.iter().filter(|history| !yours(history)).count().saturating_sub(MANY);
         view["comments_hidden"] = json!(skipped);
+        let started = Instant::now();
+        let mut shown = Vec::new();
+        for history in comments {
+            let yours = yours(history);
+            if !yours && skipped > 0 {
+                skipped -= 1;
+                continue;
+            }
+            let placed = (yours || started.elapsed() < SOON).then_some(&mut placed);
+            shown.extend(self.comment(history, record, versions, yours, placed));
+        }
+        view["comments"] = json!(shown);
     }
 
     /// A comment as it was first written. Only the person can settle what the person asked.
@@ -232,18 +284,12 @@ impl<S: Store> Desk<S> {
         history: &[Record],
         shown: &Record,
         versions: &[Record],
-        placed: &mut Placed,
+        yours: bool,
+        placed: Option<&mut Placed>,
     ) -> Option<Value> {
-        let (first, last) = (history.first()?, history.last()?);
+        let first = history.first()?;
         let review = Review::read(&first.fact)?.ok().filter(|review| review.act == Act::Comment)?;
         let version = Review::version_of(first, &shown.key)?;
-        let yours = self.sealed(first, versions);
-        let settled = |record: &&Record| record.fact.status != Status::Proposed;
-        let open = if yours {
-            !history.iter().filter(settled).any(|record| self.sealed(record, versions))
-        } else {
-            !settled(&last)
-        };
         let mut comment = json!({
             "key": first.key,
             "by": review.by,
@@ -251,10 +297,10 @@ impl<S: Store> Desk<S> {
             "words": first.fact.text,
             "version": version,
             "recorded_at": first.recorded_at,
-            "open": open,
+            "open": self.is_open(history, versions),
             "at": review.at,
         });
-        if let Some(at) = &review.at {
+        if let (Some(at), Some(placed)) = (&review.at, placed) {
             let now = placed.find(shown, at);
             let then = versions
                 .iter()
@@ -273,7 +319,7 @@ impl<S: Store> Desk<S> {
     async fn sources(&self, record: &Record, underneath: &[Record]) -> Result<Value, Refusal> {
         let keys: Vec<Key> =
             record.fact.rests_on.iter().take(MANY).map(|source| source.key.clone()).collect();
-        let histories = self.store.history(&keys, factkeep_contract::At::Latest).await?;
+        let histories = self.store.history(&keys, At::Latest).await?;
         let stale = factkeep_core::stale(underneath);
         let mut found = serde_json::Map::new();
         for (source, history) in record.fact.rests_on.iter().zip(&histories) {
@@ -346,12 +392,7 @@ impl Placed {
     }
 
     fn find(&mut self, record: &Record, at: &Place) -> Option<(Value, String)> {
-        let read = || {
-            let work = read(&record.fact).ok().filter(|_| size(&record.fact.value) <= TOO_LARGE)?;
-            let blocks = blocks(&work.body);
-            Some((work, blocks))
-        };
-        let (work, blocks) = self.0.entry(record.version).or_insert_with(read).as_ref()?;
+        let (work, blocks) = self.0.entry(record.version).or_insert_with(|| small(record)).as_ref()?;
         let found = find(&work.body, blocks, at)?;
         Some((spot_json(blocks, &found.spot), found.text))
     }
@@ -363,6 +404,75 @@ pub fn read(fact: &Fact) -> Result<Work, String> {
         Some(work) => work.map_err(|error| error.to_string()),
         None => Ok(Work { title: String::new(), body: Body::Markdown(fact.text.clone()), cites: Vec::new() }),
     }
+}
+
+/// The blocks of a body, unless they would be too large to show.
+pub fn shown_blocks(body: &Body) -> Option<Vec<Block>> {
+    (weight(body) <= 4 * TOO_LARGE).then(|| blocks(body))
+}
+
+/// A work that can be read and is not too large to show.
+fn small(record: &Record) -> Option<(Work, Vec<Block>)> {
+    let work = read(&record.fact).ok().filter(|_| size(&record.fact.value) <= TOO_LARGE)?;
+    let blocks = shown_blocks(&work.body)?;
+    Some((work, blocks))
+}
+
+/// What differs between two versions besides the text, which the page marks where it stands.
+fn also(old: &Record, new: &Record) -> Vec<Value> {
+    let mut found = Vec::new();
+    let mut compare = |name: &str, was: String, now: String, differ: bool| {
+        if differ {
+            found.push(json!({"name": name, "was": cut(&was), "now": cut(&now)}));
+        }
+    };
+    let (was, now) = (&old.fact, &new.fact);
+    match (Work::read(was), Work::read(now)) {
+        (Some(Ok(was)), Some(Ok(now))) => {
+            compare("title", was.title.clone(), now.title.clone(), was.title != now.title);
+            let list = |one: &Work, other: &Work| {
+                let only = one.cites.iter().filter(|cite| !other.cites.contains(cite));
+                only.map(|cite| format!("{} at {}", cite.key, json!(cite.at))).collect::<Vec<_>>().join("; ")
+            };
+            // A corrected number moves its own citation. That is only news when the sources differ.
+            let keys = |work: &Work| work.cites.iter().map(|cite| cite.key.clone()).collect::<Vec<_>>();
+            compare("cited places", list(&was, &now), list(&now, &was), keys(&was) != keys(&now));
+        }
+        (None, None) => compare("value", full(&was.value), full(&now.value), was.value != now.value),
+        _ => {}
+    }
+    compare("form", kind(was).into(), kind(now).into(), kind(was) != kind(now));
+    if !key_is_plain(new) || !key_is_plain(old) {
+        compare("text", was.text.clone(), now.text.clone(), was.text != now.text);
+    }
+    let name = |value: Value| value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+    compare("known by", name(json!(was.kind)), name(json!(now.kind)), was.kind != now.kind);
+    compare("status", name(json!(was.status)), name(json!(now.status)), was.status != now.status);
+    let only = |one: &Fact, other: &Fact| {
+        let only = one.rests_on.iter().filter(|source| !other.rests_on.contains(source));
+        only.map(|source| format!("{} version {}", source.key, source.version.0))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    compare("sources", only(was, now), only(now, was), was.rests_on != now.rests_on);
+    let evidence = |fact: &Fact| {
+        let one = |item: &Evidence| match &item.quote {
+            Some(quote) => format!("{}: “{quote}”", item.source),
+            None => item.source.clone(),
+        };
+        fact.evidence.iter().map(one).collect::<Vec<_>>().join("; ")
+    };
+    compare("evidence", evidence(was), evidence(now), was.evidence != now.evidence);
+    let date = |value: Value| if value.is_null() { String::new() } else { name(value) };
+    compare("true during", date(json!(was.valid)), date(json!(now.valid)), was.valid != now.valid);
+    compare(
+        "public date",
+        date(json!(was.public_at)),
+        date(json!(now.public_at)),
+        was.public_at != now.public_at,
+    );
+    compare("due", date(json!(was.due)), date(json!(now.due)), was.due != now.due);
+    found
 }
 
 fn key_is_plain(record: &Record) -> bool {
@@ -422,10 +532,11 @@ fn shown_value(fact: &Fact) -> String {
 }
 
 fn short(value: &Value) -> String {
-    match value {
-        Value::String(text) => cut(text),
-        other => cut(&other.to_string()),
-    }
+    cut(&full(value))
+}
+
+fn full(value: &Value) -> String {
+    value.as_str().map_or_else(|| value.to_string(), str::to_owned)
 }
 
 fn cut(text: &str) -> String {

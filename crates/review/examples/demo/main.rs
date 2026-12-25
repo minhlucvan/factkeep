@@ -28,8 +28,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let folder: PathBuf = std::env::temp_dir().join(format!("factkeep-demo-{}", std::process::id()));
     let options = Options {
-        port: std::env::var("PORT").ok().and_then(|port| port.parse().ok()).unwrap_or(4517),
+        port: std::env::var("PORT").ok().and_then(|port| port.parse().ok()).unwrap_or_default(),
         by: "Mai".into(),
+        store: "demo".into(),
         seal_key: folder.join("seal"),
         files: Some(folder.join("files")),
     };

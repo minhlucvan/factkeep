@@ -7,33 +7,34 @@ mod act;
 mod change;
 mod desk;
 mod files;
+mod http;
 mod seal;
 mod server;
 mod view;
 
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use factkeep_contract::Store;
-use tiny_http::Server;
 
 use desk::{Desk, Refusal};
+use http::Listener;
 use seal::Seal;
 pub use seal::SealError;
 use server::Door;
 
-/// How many requests are answered at once. One person's page asks for a few.
-const THREADS: usize = 4;
-
 /// How to start the app.
 #[derive(Clone, Debug)]
 pub struct Options {
-    /// Where to listen on this computer. 0 takes any free port, but then the address of a work changes each time.
+    /// Where to listen on this computer. Use 0, which takes a free port that no other program can know beforehand.
+    /// A program that had a fixed port before the app did can keep a hold on that address in the browser.
     pub port: u16,
     /// The person's name, shown beside what they write.
     pub by: String,
+    /// A name for this store that never changes and that no other store has. An approval counts only in its own store.
+    pub store: String,
     /// The file with the key that seals decisions. It is made if it does not exist. Keep it outside the store.
     pub seal_key: PathBuf,
     /// The folder of large files, each named by its SHA-256, if there is one.
@@ -57,8 +58,8 @@ pub enum StartError {
 /// The running app. It stops when this is dropped.
 pub struct App {
     link: String,
-    server: Arc<Server>,
-    threads: Vec<JoinHandle<()>>,
+    listener: Arc<Listener>,
+    thread: Option<JoinHandle<()>>,
 }
 
 impl App {
@@ -69,20 +70,15 @@ impl App {
 
     /// Goes on until the program is stopped.
     pub fn wait(mut self) {
-        for thread in self.threads.drain(..) {
-            // A thread that failed has said so itself.
-            let _ = thread.join();
-        }
+        // If the thread failed, it has said so itself.
+        self.thread.take().into_iter().for_each(|thread| drop(thread.join()));
     }
 }
 
 impl Drop for App {
     fn drop(&mut self) {
-        // Each call wakes one waiting thread, which then ends.
-        for _ in &self.threads {
-            self.server.unblock();
-        }
-        for thread in self.threads.drain(..) {
+        if let Some(thread) = self.thread.take() {
+            self.listener.stop();
             let _ = thread.join();
         }
     }
@@ -90,18 +86,16 @@ impl Drop for App {
 
 /// Starts the app on this computer only, and returns at once.
 pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App, StartError> {
-    let Options { port, by, seal_key, files } = options;
-    let seal = Seal::open(&seal_key)?;
+    let Options { port, by, store: name, seal_key, files } = options;
+    let seal = Seal::open(&seal_key, name)?;
     let secret = seal::secret().map_err(StartError::Random)?;
-    let listen = |problem: String| StartError::Listen(port, problem);
-    let server = Server::http((Ipv4Addr::LOCALHOST, port)).map_err(|error| listen(error.to_string()))?;
-    let address = server.server_addr().to_ip().ok_or_else(|| listen("it has no address".into()))?.to_string();
+    let listen = |error: std::io::Error| StartError::Listen(port, error.to_string());
+    let listener = Listener::new(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).map_err(listen)?;
+    let address = listener.address().map_err(listen)?.to_string();
     let link = format!("http://{address}/#open={secret}");
-    let (server, door) = (Arc::new(server), Arc::new(Door { address, secret }));
-    let desk = Arc::new(Desk { store, seal, by, files, tickets: Mutex::default() });
-    let threads = (0..THREADS).map(|_| {
-        let (server, door, desk) = (Arc::clone(&server), Arc::clone(&door), Arc::clone(&desk));
-        std::thread::spawn(move || server::serve(&server, &door, &desk))
-    });
-    Ok(App { link, threads: threads.collect(), server })
+    let (listener, door) = (Arc::new(listener), Door { address, secret });
+    let desk = Desk { store, seal, by, files, tickets: Mutex::default() };
+    let serving = Arc::clone(&listener);
+    let thread = std::thread::spawn(move || server::serve(&serving, &door, &desk));
+    Ok(App { link, listener, thread: Some(thread) })
 }

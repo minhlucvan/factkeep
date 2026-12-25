@@ -128,15 +128,17 @@ fn cell(blocks: &[Block], row: &str, column: &str, heading: Option<&str>) -> Opt
 /// Whether exactly one tag in a page has this `id`.
 fn one_element(html: &str, id: &str) -> bool {
     let plain = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c));
-    let has_id = |(start, _): &(usize, &str)| {
-        let rest = html[start + 1..].strip_prefix("id=").unwrap_or_default();
+    let has_id = |(start, name): &(usize, &str)| {
+        if !html[..*start].ends_with(|c: char| c.is_ascii_whitespace()) {
+            return false;
+        }
+        let rest = &html[start + name.len()..];
         let quote = rest.chars().next().filter(|c| "\"'".contains(*c));
         let rest = &rest[quote.map_or(0, char::len_utf8)..];
         let end = |c: char| quote.map_or(c == '>' || c == '/' || c.is_ascii_whitespace(), |quote| c == quote);
         rest.strip_prefix(id).is_some_and(|rest| rest.starts_with(end))
     };
-    let spaces = html.match_indices(|c: char| c.is_ascii_whitespace());
-    plain && matches!(only(spaces.filter(has_id)), Ok(Some(_)))
+    plain && matches!(only(html.match_indices("id=").filter(has_id)), Ok(Some(_)))
 }
 
 struct Many;

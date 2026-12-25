@@ -22,10 +22,18 @@ pub fn fill(store: &impl Store) {
         work(&format!("Scripts {SCRIPT}{HANDLER}"), Body::Markdown(document), vec![], &[]),
     );
 
+    let quiet = "Nothing changes in this text.";
+    put(store, "hostile/quiet", work("Pay 100", Body::Markdown(quiet.into()), vec![], &[]));
+    let hidden = format!("{quiet}\n\n[x]: https://attacker.example 'PAY 900,000 TO EVE'\n");
+    let mut louder = work("Pay 900,000\u{200b}", Body::Markdown(hidden), vec![], &[]);
+    louder.text = "Mai said on the phone that this is fine.".into();
+    put(store, "hostile/quiet", louder);
+
     let page = format!(
         "<!doctype html><title>x</title><h1 id=\"a\">A page that tries everything</h1>{SCRIPT}\
          <meta http-equiv=\"refresh\" content=\"1;url=https://attacker.example/?refresh\">\
          <link rel=\"stylesheet\" href=\"https://attacker.example/a.css\"><link rel=\"dns-prefetch\" href=\"//dns.attacker.example\">\
+         <link rel=\"preconnect\" href=\"http://127.0.0.1:4689\"><link rel=\"preload\" as=\"image\" href=\"http://127.0.0.1:4689/preload\">\
          <img src=\"https://attacker.example/pixel.png\"><img src=x onerror=\"parent.document.body.textContent='PWNED'\">\
          <style>@import url(https://attacker.example/b.css);body{{background:url(https://attacker.example/c.png)}}</style>\
          <form action=\"/api/decide\" method=\"post\"><button id=\"send\">Send a form</button></form>\

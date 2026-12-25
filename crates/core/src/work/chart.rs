@@ -15,6 +15,11 @@ pub struct Chart {
     pub points: Vec<(String, f64)>,
 }
 
+/// More points than this are no picture any more.
+pub(super) const MOST_POINTS: usize = 2_000;
+/// How many charts one document can have. Each repeats a table, so a short text could grow without end.
+pub(super) const MOST_CHARTS: usize = 50;
+
 /// Reads a chart block, such as `type: bar`, `label: Channel` and `value: Spend`, one on each line.
 pub(super) fn chart(text: &str, above: Option<(usize, &Grid)>) -> Result<Chart, String> {
     let field = |name: &str| {
@@ -36,6 +41,12 @@ pub(super) fn chart(text: &str, above: Option<(usize, &Grid)>) -> Result<Chart, 
         let found = grid.columns.iter().position(|column| column == name);
         found.ok_or(format!("the table above has no column named `{name}`"))
     };
+    if grid.rows.len() > MOST_POINTS {
+        return Err(format!(
+            "a chart can show {MOST_POINTS} rows, and the table above has {}",
+            grid.rows.len()
+        ));
+    }
     let (labels, values) = (column(&label)?, column(&value)?);
     let point = |row: &Vec<String>| {
         let shown = &row[values];
