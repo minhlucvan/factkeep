@@ -147,6 +147,20 @@ pub fn missing_runs(text: &str) -> Vec<&'static str> {
     ["Red", "Green", "Not run"].into_iter().filter(is_empty).collect()
 }
 
+/// The new specs of a change that do not say what they are for. Archiving would leave a placeholder there.
+pub fn without_purpose(root: &Path, change: &Path) -> io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for file in files(&change.join("specs"), "md")? {
+        let is_new = !root.join("knowledge/specs").join(relative(&change.join("specs"), &file)).exists();
+        let purpose = fs::read_to_string(&file)?;
+        let purpose = section(&purpose, "Purpose");
+        if is_new && (purpose.is_empty() || purpose.starts_with("<!--")) {
+            found.push(relative(root, &file));
+        }
+    }
+    Ok(found)
+}
+
 fn documents(root: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found = entries(root, fs::FileType::is_file)?;
     found.retain(|file| file.extension().is_some_and(|extension| extension == "md"));
@@ -349,6 +363,23 @@ mod tests {
         assert_eq!(missing_runs("").len(), 3);
         let text = "# V\n\n## Red\n\nfailed\n\n## Green\n\n<!-- later -->\n\n## Not run\n\nNothing\n";
         assert_eq!(missing_runs(text), ["Green"]);
+    }
+
+    #[test]
+    fn a_new_spec_must_say_what_it_is_for() {
+        let root = std::env::temp_dir().join(format!("factkeep-purpose-{}", std::process::id()));
+        let change = root.join("knowledge/changes/a");
+        let write = |file: PathBuf, text: &str| {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        write(root.join("knowledge/specs/old/spec.md"), "# Old\n");
+        write(change.join("specs/old/spec.md"), "# Old\n");
+        write(change.join("specs/good/spec.md"), "# Good\n\n## Purpose\n\nA reason.\n");
+        write(change.join("specs/bad/spec.md"), "# Bad\n\n## ADDED Requirements\n");
+        let found = without_purpose(&root, &change).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, ["knowledge/changes/a/specs/bad/spec.md"]);
     }
 
     #[test]
