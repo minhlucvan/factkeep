@@ -384,7 +384,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 
 | Command | What it does |
 | --- | --- |
-| `factkeep inbox` | Shows the tasks that you hold and those you can claim. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
+| `factkeep inbox` | Shows the tasks that you hold and those you can claim. If you may approve, it first shows the questions and the artifacts that wait for you, each with the command that settles it. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
 | `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left |
@@ -393,7 +393,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
 | `factkeep assign` | Gives tasks to others |
-| `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval |
+| `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person accepted |
 | `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people |
@@ -410,7 +410,7 @@ You can also set `FACTKEEP_STORE` and `FACTKEEP_KEY` and never log in. A key goe
 
 ### One task
 
-On a store without a server, say who you are with `FACTKEEP_AGENT` or `FACTKEEP_PERSON`. This planner asks for two tasks, and the second waits for the first:
+On a store without a server, say who you are with `FACTKEEP_AGENT` or `FACTKEEP_PERSON`. If both are set, you are the agent. This planner asks for two tasks, and the second waits for the first:
 
 ```sh
 export FACTKEEP_AGENT=planner
@@ -467,9 +467,12 @@ The folder holds:
 | `outputs/` | Your results. The path is the key: `outputs/reports/weekly.md` becomes `reports/weekly`. A folder that ends in `.folder` is one result |
 | `facts.json` | You make it, if you found facts. It is a batch as for [apply](#apply) |
 | `next.json` | You make it, if more is to do. It is a list as for `assign` |
+| `scratch/` | You make it, for what you keep to yourself. It is never sent |
 
 - **A push is all or nothing.** It sends only what is new or changed. You can also change an artifact in `inputs/`.
-- **If someone else was first,** nothing is sent. Their version is then beside yours, such as `weekly.version-4.md`. Put both together in your file, move theirs away, and push again.
+- **A file in the wrong place stops the push,** so that no work is lost. The message names it and the place where it belongs. Names at the top that start with a dot are left alone.
+- **`push --done` needs a result.** If there is none, say why with `--note`.
+- **If someone else was first,** nothing is sent. Their version is then beside yours, such as `weekly.version-4.md`. Put both together in your file, move theirs into `scratch/`, and push again.
 - **If you stop in the middle,** type the same command again. `pull` in the folder brings what is missing, and a push whose answer was lost is not made twice.
 - **A link in `outputs/` is refused,** and no file of yours is overwritten or deleted.
 - Without a folder, name the claim: `factkeep give-up 'No time' --claim TASK@VERSION`, as `claim` shows it. `renew`, `ask` and `assign` take it too.

@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
     Artifact, Body, Bytes, Dependency, File, FileRef, Key, Record, State, Task, Version, path_problem,
 };
@@ -14,6 +15,20 @@ use crate::files::Hash;
 use crate::names;
 use crate::shapes::{Held, Made, NewTask, Push};
 
+/// The folder for what an agent keeps for itself. A push never looks into it.
+pub(super) const SCRATCH: &str = "scratch";
+/// How many files a message names.
+const MOST_NAMED: usize = 10;
+
+/// A file that a push would not send, although someone may think so.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+pub struct Stray {
+    /// Where it is.
+    pub path: String,
+    /// Where it belongs if it is a result.
+    pub instead: String,
+}
+
 /// What of a folder is not sent yet.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Changes {
@@ -25,8 +40,8 @@ pub struct Changes {
     pub facts: usize,
     /// How many tasks in `next.json` were not sent.
     pub next: usize,
-    /// Files that stay here, because a push does not send such files.
-    pub not_sent: Vec<String>,
+    /// Files that a push does not send. As long as there is one, a push is refused.
+    pub not_sent: Vec<Stray>,
     /// Versions of others that someone must look at first.
     pub asides: Vec<Aside>,
 }
@@ -39,8 +54,6 @@ pub struct Sent {
     pub written: Vec<Dependency>,
     /// The tasks that were made.
     pub tasks: Vec<Key>,
-    /// Files that stay here, because a push does not send such files.
-    pub not_sent: Vec<String>,
     /// Whether the task is finished.
     pub finished: bool,
 }
@@ -56,7 +69,7 @@ pub(super) struct Found {
 struct Look {
     new: Vec<Found>,
     changed: Vec<Found>,
-    not_sent: Vec<String>,
+    not_sent: Vec<Stray>,
     facts: Vec<(Hash, Value)>,
     next: Vec<(Hash, NewTask)>,
 }
@@ -95,11 +108,12 @@ impl Workspace {
             ));
         }
         let before = self.recover(desk)?;
+        let task = if self.list.finished { None } else { self.still_open(desk)? };
         let look = self.look()?;
+        refuse_strays(&look.not_sent)?;
         let mut sent = Sent {
             written: before.clone().unwrap_or_default(),
             tasks: Vec::new(),
-            not_sent: look.not_sent.clone(),
             finished: self.list.finished,
         };
         if self.list.finished && !look.is_empty() {
@@ -119,6 +133,13 @@ impl Workspace {
         if self.list.finished || only_words && (note.is_empty() || before.is_some()) {
             self.disk.save(&self.list)?;
             return Ok(sent);
+        }
+        let has_result = task.is_some_and(|task| !task.outputs.is_empty() || task.asked > 0);
+        if look.is_empty() && !has_result && note.trim().is_empty() {
+            return Err(Stopped::Folder(
+                "the task has no result yet: write one into `outputs/`, or say with --note why there is none"
+                    .into(),
+            ));
         }
         self.refuse_moved(desk, &look)?;
         let (push, sending) = self.pack(desk, &look, done, note)?;
@@ -140,6 +161,28 @@ impl Workspace {
         sent.tasks = pushed.tasks;
         sent.finished = done;
         Ok(sent)
+    }
+
+    /// The task as it is now. It stops if the task waits for a person or for someone to claim it again.
+    fn still_open(&self, desk: &dyn Desk) -> Result<Option<Task>, Stopped> {
+        let newest = desk.records(&[(self.list.held.task.clone(), None)])?.pop().flatten();
+        let Some(task) = newest.and_then(|record| Task::read(&record.fact)) else { return Ok(None) };
+        let why = match &task.state {
+            State::Waiting(question) => format!(
+                "the task waits for a person: {question}. Nothing was sent, and your files stay here. When \
+                 `factkeep inbox` shows the task as ready, run `factkeep pull` here and push again"
+            ),
+            State::Open => "nobody holds the task now, so nothing was sent, and your files stay here: run \
+                            `factkeep pull` here and push again"
+                .into(),
+            _ => return Ok(Some(task)),
+        };
+        Err(Stopped::Desk(Box::new(Refusal {
+            code: "lost".into(),
+            message: why,
+            current: None,
+            store: None,
+        })))
     }
 
     /// Finds out what became of a push whose answer never came, and gives what it wrote.
@@ -226,7 +269,7 @@ impl Workspace {
                 continue;
             };
             if entry.kind == Is::Fact {
-                look.not_sent.push(entry.path.clone());
+                look.not_sent.push(Stray { path: entry.path.clone(), instead: "facts.json".into() });
                 continue;
             }
             if let Some(other) = outputs.iter().find(|found| found.key == entry.key) {
@@ -243,9 +286,14 @@ impl Workspace {
             let known: Vec<_> = self.list.inputs.iter().map(|entry| &entry.path).collect();
             let asides = self.list.asides.iter().map(|aside| &aside.path);
             let known: Vec<_> = known.into_iter().chain(asides).collect();
-            let files = self.disk.files("inputs")?.into_iter().map(|path| format!("inputs/{path}"));
-            look.not_sent.extend(files.filter(|path| !known.iter().any(|known| is_in(path, known))));
+            for path in self.disk.files("inputs")? {
+                let whole = format!("inputs/{path}");
+                if !litter(&path) && !known.iter().any(|known| is_in(&whole, known)) {
+                    look.not_sent.push(Stray { path: whole, instead: format!("outputs/{path}") });
+                }
+            }
         }
+        self.strays(&mut look.not_sent)?;
         for found in outputs {
             match self.list.outputs.iter().find(|entry| entry.path == found.path) {
                 Some(entry) if same(&found.files, &entry.files) => {}
@@ -259,12 +307,42 @@ impl Workspace {
         Ok(look)
     }
 
+    /// Finds what lies beside the places of a task. Names with a dot in front are those of tools.
+    fn strays(&self, not_sent: &mut Vec<Stray>) -> Result<(), Stopped> {
+        let ours =
+            [self.list.task.path.as_str(), "facts.json", "next.json", "inputs", "outputs", "agent", SCRATCH];
+        for name in self.disk.names("")? {
+            if name.starts_with('.') || litter(&name) || ours.contains(&&*name) {
+                continue;
+            }
+            let is_folder = self.disk.at(&name)?.is_some_and(|is| is.is_dir());
+            let files = if is_folder {
+                self.disk.files(&name)?.into_iter().map(|path| format!("{name}/{path}")).collect()
+            } else {
+                vec![name]
+            };
+            let files = files.into_iter().filter(|path| !litter(path));
+            not_sent.extend(files.map(|path| Stray { instead: format!("outputs/{path}"), path }));
+        }
+        if let Some(agent) = &self.list.agent {
+            let known: BTreeSet<_> = agent.files.iter().map(|file| &file.path).collect();
+            let files = if self.disk.at("agent")?.is_some() { self.disk.files("agent")? } else { Vec::new() };
+            for path in files.into_iter().filter(|path| !litter(path)) {
+                let whole = format!("agent/{path}");
+                if !known.contains(&whole) {
+                    not_sent.push(Stray { path: whole, instead: format!("outputs/{path}") });
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Finds every artifact in `outputs/`.
     fn outputs(
         &self,
         folder: &str,
         found: &mut Vec<Found>,
-        not_sent: &mut Vec<String>,
+        not_sent: &mut Vec<Stray>,
     ) -> Result<(), Stopped> {
         if self.disk.at(folder)?.is_none() {
             return Ok(());
@@ -276,7 +354,8 @@ impl Workspace {
                 continue;
             }
             if name.starts_with('.') {
-                not_sent.push(path);
+                let instead = format!("{folder}/{}", name.trim_start_matches('.'));
+                not_sent.push(Stray { path, instead });
                 continue;
             }
             let (kind, bare) = match name.strip_suffix(names::FOLDER) {
@@ -292,10 +371,8 @@ impl Workspace {
             let key = names::key_of(&key).map_err(|problem| {
                 Stopped::Folder(format!("`{path}` cannot be sent under its name: {problem}. Rename the file"))
             })?;
-            let Some(files) = now(&self.disk, &path, kind)? else {
-                not_sent.push(path);
-                continue;
-            };
+            // An empty folder holds no work.
+            let Some(files) = now(&self.disk, &path, kind)? else { continue };
             if let Some(other) = found.iter().find(|other| other.key == key) {
                 return Err(Stopped::Folder(format!(
                     "`{}` and `{path}` would both be `{key}`: rename one",
@@ -508,6 +585,24 @@ fn same(now: &[OnDisk], before: &[OnDisk]) -> bool {
     let of =
         |files: &[OnDisk]| files.iter().map(|file| (file.path.clone(), file.sha256)).collect::<BTreeSet<_>>();
     of(now) == of(before)
+}
+
+fn refuse_strays(strays: &[Stray]) -> Result<(), Stopped> {
+    if strays.is_empty() {
+        return Ok(());
+    }
+    let named = strays.iter().take(MOST_NAMED);
+    let named: Vec<_> =
+        named.map(|Stray { path, instead }| format!("`{path}` belongs in `{instead}`")).collect();
+    let more = match strays.len().saturating_sub(MOST_NAMED) {
+        0 => String::new(),
+        more => format!(", and {more} more"),
+    };
+    Err(Stopped::Folder(format!(
+        "nothing was sent, because these files would stay here: {}{more}. Move each one there if it is a result, and \
+         else into `{SCRATCH}/`, which is never sent",
+        named.join(", ")
+    )))
 }
 
 /// What desktops leave in every folder.

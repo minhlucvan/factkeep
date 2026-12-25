@@ -86,7 +86,7 @@ FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permiss
 cd ..
 ```
 
-**Or play the agent yourself,** to see what it does. The path below `outputs` is the key of the result:
+**Or play the agent yourself,** to see what it does. The path below `outputs` is the key of the result. Notes that nobody else needs go into `scratch`, which is never sent:
 
 ```sh
 cd hosting
@@ -104,10 +104,10 @@ The task belongs to the agent for 30 minutes. For a longer one, use `pull --minu
 
 ## 4. Accept what was made
 
-What an agent makes is `proposed`. It counts only when a person has read it:
+What an agent makes is `proposed`. It counts only when a person has read it. Your inbox shows the reports that wait for you, and the command to accept each. Read the report first:
 
 ```sh
-factkeep find --status proposed
+factkeep inbox
 factkeep get reports/hosting
 factkeep artifact get reports/hosting
 ```
@@ -119,6 +119,8 @@ If the numbers and the words hold, accept it. `--saw` is the version that you re
 ```sh
 factkeep set reports/hosting --saw 1 --status supported
 ```
+
+Your inbox shows documents and questions, but not single facts such as a price. `factkeep find --status proposed` lists those too.
 
 An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
 
@@ -169,10 +171,10 @@ FACTKEEP_KEY=$RESEARCHER_KEY factkeep ask "There are two bills for May. Which on
 cd ..
 ```
 
-Your `outbox` shows the question and the version of the task. Answer with that version:
+Your inbox shows the question, and the command to answer it. `--saw` is the version of the task:
 
 ```sh
-factkeep outbox
+factkeep inbox
 factkeep answer sys/tasks/power-2027-2c5ec3bc5818 "The later one, 90 EUR." --saw 3
 ```
 

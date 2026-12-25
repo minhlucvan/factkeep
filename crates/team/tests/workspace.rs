@@ -386,7 +386,13 @@ fn an_agent_gives_back_its_work() {
     let changes = Workspace::open(root).unwrap().changes().unwrap();
     assert_eq!(changes.changed, ["inputs/web/site.folder"]);
     assert_eq!(changes.new, ["outputs/charts/spend.png", "outputs/deck.folder", "outputs/reports/weekly.md"]);
-    assert_eq!(changes.not_sent, ["inputs/notes.txt"]);
+    let [stray] = &changes.not_sent[..] else { panic!("{:?}", changes.not_sent) };
+    assert_eq!((&*stray.path, &*stray.instead), ("inputs/notes.txt", "outputs/notes.txt"));
+    let error = push(&office, root).unwrap_err();
+    assert!(error.code() == "folder" && error.to_string().contains("`outputs/notes.txt`"), "{error}");
+    assert_eq!(office.pushes.get(), 0);
+    fs::create_dir(root.join("scratch")).unwrap();
+    fs::rename(root.join("inputs/notes.txt"), root.join("scratch/notes.txt")).unwrap();
     let written = push(&office, root).unwrap();
     for one in ["reports/weekly 1", "charts/spend 1", "deck 1", "web/site 2", "team/week 1"] {
         assert!(written.iter().any(|written| written == one), "{one} is not in {written:?}");
@@ -464,7 +470,8 @@ fn someone_else_was_first() {
     assert!(error.code() == "conflict" && error.to_string().contains("draft.version-3.md"), "{error}");
     assert_eq!(office.pushes.get(), 0);
     fs::remove_file(root.join(paths[0])).unwrap();
-    fs::rename(root.join(paths[1]), root.join("theirs.md")).unwrap();
+    put(root, "scratch/week.md", "Mine\n");
+    fs::rename(root.join(paths[1]), root.join("scratch/theirs.md")).unwrap();
     assert_eq!(push(&office, root).unwrap(), ["reports/draft 4", "reports/weekly 2"]);
     assert_eq!(office.body("reports/draft"), json!({"markdown": "# Mine\n"}));
 }

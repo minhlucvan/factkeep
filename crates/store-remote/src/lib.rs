@@ -54,11 +54,22 @@ impl RemoteStore {
         at: At,
         ask: impl Fn(&Get) -> Result<Vec<T>, Box<Refusal>>,
     ) -> Result<Vec<T>, StoreError> {
-        let at = if keys.len() > MOST_KEYS { self.one_moment(at)? } else { at };
+        let mut at = if keys.len() > MOST_KEYS { self.one_moment(at)? } else { at };
         let mut all = Vec::with_capacity(keys.len());
         // Without keys it still asks once, because the point in the past may be unknown.
-        for part in keys.chunks(MOST_KEYS).chain(keys.is_empty().then_some(keys)) {
-            let found = ask(&Get { keys: part.to_vec(), at }).map_err(store_error)?;
+        let mut parts: Vec<&[Key]> = keys.chunks(MOST_KEYS).chain(keys.is_empty().then_some(keys)).collect();
+        parts.reverse();
+        while let Some(part) = parts.pop() {
+            let found = match ask(&Get { keys: part.to_vec(), at }) {
+                // Nothing is collected yet if the moment was not fixed before, so all parts are from one.
+                Err(refusal) if refusal.code == "too_large" && part.len() > 1 => {
+                    at = self.one_moment(at)?;
+                    let (first, second) = part.split_at(part.len() / 2);
+                    parts.extend([second, first]);
+                    continue;
+                }
+                found => found.map_err(store_error)?,
+            };
             if found.len() != part.len() {
                 return Err(StoreError::Backend(format!(
                     "{} gave {} answers for {} keys: is it a Factkeep server of this version?",
