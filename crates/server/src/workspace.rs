@@ -199,18 +199,13 @@ impl Guarded {
 
     fn check(&self, Write { key, fact }: &Write) -> Result<(), StoreError> {
         let refuse = |problem: String| Err(StoreError::NotAllowed(problem));
-        let within = |place: &str| {
-            key.as_str().strip_prefix(place).is_some_and(|rest| matches!(rest.as_bytes(), [] | [b'/', ..]))
-        };
+        let within = |place: &str| is_within(key.as_str(), place);
         if self.who.role == Role::Read {
             return refuse("your key may only read: ask for a key that may work".into());
         }
         let may_review = self.reviews && self.who.role >= Role::Approve && within("sys/reviews");
         if within("sys") && !may_review {
-            return refuse(format!(
-                "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the \
-                 server for reviews"
-            ));
+            return refuse(not_yours(key.as_str()));
         }
         if self.who.role == Role::Work && fact.status != Status::Proposed {
             return refuse(format!(
@@ -220,6 +215,18 @@ impl Guarded {
         }
         missing(&self.files, key, &fact.value).map_or(Ok(()), |problem| Err(StoreError::NotAllowed(problem)))
     }
+}
+
+pub(crate) fn is_within(key: &str, place: &str) -> bool {
+    key.strip_prefix(place).is_some_and(|rest| matches!(rest.as_bytes(), [] | [b'/', ..]))
+}
+
+/// What to do instead of writing below `sys`.
+pub(crate) fn not_yours(key: &str) -> String {
+    format!(
+        "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
+         for reviews"
+    )
 }
 
 /// How many bytes something has as JSON.

@@ -84,11 +84,7 @@ impl Refused {
 
 impl From<factkeep_app::Error> for Refused {
     fn from(error: factkeep_app::Error) -> Self {
-        let mut report = error.report();
-        // A place of our own is refused here before the store of the caller sees it. Both must say the same.
-        if matches!(error, factkeep_app::Error::Store(StoreError::ReservedKey(_))) {
-            report.code = "forbidden";
-        }
+        let report = error.report();
         Self::reported(report.code, &report)
     }
 }
