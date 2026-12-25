@@ -137,8 +137,11 @@ impl Server {
         self.ask(method, path, &[("Authorization", &format!("Bearer {key}"))], body)
     }
 
+    /// Speaks as a program that has a name.
     pub fn post(&self, key: &str, path: &str, body: &Value) -> Answer {
-        self.with(key, "POST", path, body.to_string().as_bytes())
+        let key = format!("Bearer {key}");
+        let headers = [("Authorization", &*key), ("X-Factkeep-Instance", "run-1")];
+        self.ask("POST", path, &headers, body.to_string().as_bytes())
     }
 
     /// Writes one new fact and gives the answer.

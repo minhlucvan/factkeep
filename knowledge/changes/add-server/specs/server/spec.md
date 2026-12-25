@@ -40,7 +40,7 @@ The server SHALL put the name of the key on every commit. With `read`, nothing c
 
 #### Scenario: An agent tries to accept
 - **WHEN** a key with `work` writes an accepted fact by the store route, by the MCP tool and by a push
-- **THEN** each is refused or stored as proposed
+- **THEN** each is refused, and a push without a status is stored as proposed
 
 #### Scenario: Someone writes under another name
 - **WHEN** a commit names another agent or person as its author
@@ -49,6 +49,14 @@ The server SHALL put the name of the key on every commit. With `read`, nothing c
 #### Scenario: Someone goes around the tasks
 - **WHEN** a key with any role commits a fact at `sys` or below it, such as a task, a lock or a review
 - **THEN** it is refused
+
+#### Scenario: A program without a name claims
+- **WHEN** a program claims a task over plain HTTP and gives no name for itself
+- **THEN** it is refused and told which header to send, since another program with the same key could take its claim
+
+#### Scenario: Someone writes what a task has locked
+- **WHEN** a claimed task has locked a fact, and a program with any key writes that fact with a plain commit
+- **THEN** the server refuses it and names the task, and takes it once the task has ended
 
 #### Scenario: A key for an agent is made too strong
 - **WHEN** someone makes a key for `agents/x` with the role `approve`

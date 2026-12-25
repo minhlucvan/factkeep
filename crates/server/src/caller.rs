@@ -250,7 +250,8 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         },
     };
     let instance = said(INSTANCE)?;
-    let named = instance.is_some();
+    // A person in a browser is one, however many pages are open.
+    let named = instance.is_some() || signed_in;
     let who = Who {
         name: line.name.clone(),
         role: line.role,
