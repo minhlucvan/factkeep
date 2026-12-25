@@ -8,7 +8,7 @@ A team of agents works on the server, and a person can only follow it with comma
 
 - The server shows a web app to whoever signed in: a board, each task, artifacts, agents and what changed.
 - What waits for a person comes first. A key that may approve answers, reopens, drops, approves, refuses and makes tasks. A key that may manage also makes and ends keys. Other keys only look.
-- Artifacts open in the page of the [review app](../../specs/review-app/spec.md), which now shows two versions side by side.
+- Artifacts open in the page of the [[specs/review-app/spec|review app]], which now shows two versions side by side.
 - A decision made through the server counts because the server knows whose key wrote it. It needs no seal.
 - The review app on a person's own computer stays. Both use the same code for artifacts.
 
@@ -21,7 +21,6 @@ A team of agents works on the server, and a person can only follow it with comma
 ### Modified Capabilities
 
 - `review-app`: two versions side by side
-- `asking`: lists leave out what Factkeep itself wrote below `sys/`, and keep what a person put there
 
 ## Impact
 

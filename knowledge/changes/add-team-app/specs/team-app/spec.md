@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+What people see and do in the browser with the tasks, artifacts, agents and keys of a workspace on a server.
+
 ## ADDED Requirements
 
 ### Requirement: The page belongs to one person and one workspace
