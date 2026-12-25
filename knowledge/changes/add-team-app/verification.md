@@ -78,6 +78,23 @@ With the engine, the server and the command line merged (`63d52af`), `cargo xtas
 
 Safari, Firefox, a real phone, a screen reader, Linux and Windows.
 
+## Under load
+
+A release build on a computer with 10 cores, while other work ran on it (load average 1.5 to 3.6). Three programs asked for the same page five times each, and another person read the board all the time. Times are medians.
+
+| Asked for | Before | After | Board meanwhile |
+| --- | --- | --- | --- |
+| A chain, from the middle of 3,000 tasks in a row | 9 ms | 6 ms | 4 ms |
+| A chain, from a task that 3,000 wait for | 4 ms | 3 ms | 2 ms |
+| A chain, 500 followers that each wait for 10 others too | 61 ms, 2 MB, 5,501 tasks | 7 ms, 0.7 MB, 701 tasks | 3 ms |
+| The same with 100 others each, asked by one program | 998 ms, 17 MB, 50,501 tasks | 43 ms, 4 MB, 701 tasks | 15 ms |
+| Activity | 26 ms | 18 ms | 5 ms |
+| Agents: 500, with 2,000 tasks in work | not tried | 112 ms | 47 ms |
+
+Only the tasks beside a chain had no limit. Now 200 are read, and the page says how many more there are: in the browser it named 701 tasks "and 49,800 more". Red before the change: `a_chain_names_only_a_part_of_what_stands_beside_it`, `left: (203, 202, Null)`, `right: (203, 202, Number(0))`.
+
+The other rows changed only by chance. The list above and below a task was already cut at about 500 each. There the page says that a part is left out, but not how many, because the engine does not count them.
+
 ## Decisions go through the team
 
 Everything that a person does with an artifact is now written by the team: deciding, commenting, refusing with an open comment, and settling. The page's own checks run before it, and name what must not have moved until it is written. The server no longer has a door for the page to `sys/reviews`.

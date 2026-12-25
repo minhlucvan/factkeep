@@ -172,6 +172,33 @@ fn a_chain_has_all_its_arrows() {
     assert_eq!(arrows.len(), 4);
 }
 
+/// Scenario: team-app: Very many tasks stand beside a chain
+#[test]
+fn a_chain_names_only_a_part_of_what_stands_beside_it() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let first = assign(&server, &person, &json!([task("first", &[])])).remove(0);
+    let mut others = Vec::new();
+    for part in 0..3 {
+        let new: Vec<Value> = (0..100).map(|n| task(&format!("o{part}-{n}"), &[])).collect();
+        others.push(assign(&server, &person, &json!(new)));
+    }
+    let follow = |name: &str, others: &[String]| {
+        let after: Vec<&str> = [&first].into_iter().chain(others).map(String::as_str).collect();
+        assign(&server, &person, &json!([task(name, &after)]));
+        ana.post("/api/chain", &json!({"task": first})).is(200).json()
+    };
+    let count = |chain: &Value, of: &str| chain[of].as_array().unwrap().len();
+    follow("one", &others[0]);
+    let chain = follow("two", &others[1]);
+    // The first, its two followers, and 200 others: all of them are there.
+    assert_eq!((count(&chain, "lines"), count(&chain, "arrows"), &chain["more"]), (203, 202, &json!(0)));
+    let chain = follow("three", &others[2]);
+    assert_eq!((count(&chain, "lines"), count(&chain, "arrows"), &chain["more"]), (204, 203, &json!(100)));
+}
+
 /// Scenario: team-app: A person approves on the server
 #[test]
 fn an_approval_has_the_name_of_the_key() {

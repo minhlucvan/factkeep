@@ -428,8 +428,9 @@ function chainPicture(view) {
   const here = view.story.line.key;
   const lines = [...view.lines];
   const cut = view.story.cut && h("p", { class: "soft small" }, "The chain is very long. A part of it is left out.");
+  const more = view.more > 0 && h("p", { class: "soft small" }, `and ${view.more.toLocaleString("en-GB")} more that the tasks after this one also wait for.`);
   const named = (line) => h("li", {}, taskLink(line.key, line.title), " ", stage(line.key === here ? view.story.line.stage : stageOf(line)));
-  if (lines.length > MOST_DRAWN) return [h("p", { class: "soft small" }, `${lines.length} tasks are too many for a picture.`), h("ul", { class: "plain-list long" }, lines.map(named)), cut];
+  if (lines.length > MOST_DRAWN) return [h("p", { class: "soft small" }, `${lines.length} tasks are too many for a picture.`), h("ul", { class: "plain-list long" }, lines.map(named)), more, cut];
 
   // Each task stands one step after the last one that it follows. A circle cannot be stored, but a loop here must end.
   const step = new Map(lines.map((line) => [line.key, 0]));

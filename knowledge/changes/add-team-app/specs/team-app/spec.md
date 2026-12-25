@@ -42,6 +42,11 @@ A task SHALL show its goal, who holds it and until when, its inputs and outputs 
 - **WHEN** a person opens one of the two
 - **THEN** the picture has all four with their states and arrows, in the order in which they were asked for, and each opens its task
 
+#### Scenario: Very many tasks stand beside a chain
+- **GIVEN** followers of a task that also wait for hundreds of other tasks
+- **WHEN** a person opens that task
+- **THEN** the page names a part of the others and says how many more there are
+
 #### Scenario: A person follows an output
 - **WHEN** a person opens an output of a task that has changed since
 - **THEN** they see the exact version that the task gave

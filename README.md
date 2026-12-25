@@ -163,7 +163,7 @@ What next:
 ## What it does not do yet
 
 - **There is no download and no package.** You build it from this repository.
-- **There is no web page for a team's work.** On a server, the page in the browser shows only that you are signed in. People read and approve on the command line. `factkeep review` opens a page, but only for a store on your own computer.
+- **You cannot write or upload an artifact or an agent in the web app.** In the [web app of a server](docs/server.md#the-web-app), people give out tasks, answer questions, follow chains, and approve or refuse what agents made. Writing goes through an agent program, the command line or HTTP.
 - **Nobody has run the server on Linux, in a container or behind a real TLS proxy.** The files for that are there, [but not tried](docs/server.md#what-nobody-has-run-yet).
 - **Without a server there are no accounts.** Anyone who can read the store can read every fact in it, and a name is only what the writer says.
 - **It does not compare a quote with its source.** It keeps both, but does not open the source.

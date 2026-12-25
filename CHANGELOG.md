@@ -32,6 +32,6 @@ The first release, 0.1.0.
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
-- The page of the server in the browser shows only that you are signed in. People approve on the command line.
+- In the web app of the server, people cannot write or upload an artifact or an agent. It was tried in one browser on macOS, and not on a real phone or with a screen reader.
 - The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.

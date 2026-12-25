@@ -25,6 +25,8 @@ const PAGE: usize = 1_000;
 /// How many tasks in work are looked at, and how many are named for each agent.
 const MOST_WORKS: usize = 2_000;
 const WORKS_SHOWN: usize = 20;
+/// How many tasks beside a chain are read. A picture is only drawn of fewer.
+const MOST_BESIDE: usize = 200;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,6 +40,8 @@ struct Chain {
     story: Story,
     lines: Vec<Line>,
     arrows: Vec<Arrow>,
+    /// How many tasks that a follower also waits for were left out.
+    more: usize,
 }
 
 /// One task that comes before another.
@@ -58,7 +62,9 @@ pub(crate) fn chain(caller: &Caller, ChainAsk { task }: ChainAsk) -> Result<Valu
     // What a follower also waits for is no ancestor of this task. Without it the follower would seem ready.
     let others: BTreeSet<&Key> =
         story.below.iter().filter_map(|line| tasks.get(&line.key)).flat_map(|task| &task.after).collect();
-    let others: Vec<Key> = others.into_iter().filter(|key| !lines.contains_key(key)).cloned().collect();
+    let mut others: Vec<Key> = others.into_iter().filter(|key| !lines.contains_key(key)).cloned().collect();
+    let more = others.len().saturating_sub(MOST_BESIDE);
+    others.truncate(MOST_BESIDE);
     for key in &others {
         // It is there: nobody can wait for a task that is not.
         lines.insert(key.clone(), block_on(team.task(who, key))?.line.line);
@@ -75,7 +81,7 @@ pub(crate) fn chain(caller: &Caller, ChainAsk { task }: ChainAsk) -> Result<Valu
     // In the order in which they were asked for.
     let mut lines: Vec<Line> = lines.into_values().collect();
     lines.sort_by_key(|line| tasks.get(&line.key).map(|task| (task.asked_at, task.number)));
-    Ok(json!(Chain { story, lines, arrows }))
+    Ok(json!(Chain { story, lines, arrows, more }))
 }
 
 fn by_key(line: &Line) -> (Key, Line) {
