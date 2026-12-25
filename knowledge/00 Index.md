@@ -2,28 +2,40 @@
 
 Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) for the order, [Glossary](Glossary.md) for the words and [METHOD](METHOD.md) for how notes work.
 
+The proposed foundation for others to build on: [Foundation](Foundation.md).
+
 What we are building and how we know it works: [Vision](Vision.md), [Journeys](Journeys.md), [Quality](Quality.md) and [Team](Team.md).
 
 <!-- auto:start -->
 
 ## Claims
 
+- [[C-knoverge-is-closest]]: Knoverge is the closest project we know (sourced)
+- [[C-knowstrata-is-free]]: The name knowstrata was free on 25 December 2026 (sourced)
 - [[C-name-is-free]]: The name factkeep is free on crates.io, npm and PyPI (sourced)
 - [[C-openspec-works-through-a-link]]: OpenSpec 2.4.2 works when its folder is a link (measured)
 
 ## Decisions
 
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
+- [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (proposed)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
+- [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (proposed)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
+- [[D-links-are-the-pipeline]]: The links between facts are the pipeline (proposed)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
+- [[D-plugin-standard]]: One plugin standard, with three shapes of answer (proposed)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
+- [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (proposed)
+- [[D-small-core-many-outside]]: A small core, and most contributions outside it (proposed)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
+- [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
+- [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons
@@ -34,9 +46,13 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Questions
 
-- [[Q-name]]: Is Factkeep the final name? (open)
+- [[Q-connectors-are-folders]]: Can a connector be only a program that fills a folder? (open)
+- [[Q-first-plugin-kind]]: Should the first plugin kind be a processor, not a selector? (open)
+- [[Q-licence-before-contributors]]: Are the licence and the terms for contributors settled? (open)
+- [[Q-name]]: Is Factkeep the final name? (answered)
 - [[Q-own-project]]: Should this be its own project, or help an existing one? (open)
 - [[Q-replace-or-wrap]]: Should the command line replace the first vault's current tool? (open)
+- [[Q-smaller-roadmap]]: Should databases, accounts, S3 and SDKs wait for a user who needs them? (open)
 
 ## Specs
 
