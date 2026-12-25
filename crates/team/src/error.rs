@@ -1,0 +1,121 @@
+use factkeep_contract::{Key, StoreError, Timestamp, Version};
+use serde::Serialize;
+
+use crate::shapes::Role;
+
+/// Why something was refused.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum Error {
+    /// The key does not allow this.
+    #[error("your key may {}, and {what} needs {}: ask a person who may", .has.may(), .needs.may())]
+    Forbidden {
+        /// What was asked.
+        what: &'static str,
+        /// What it needs.
+        needs: Role,
+        /// What the key allows.
+        has: Role,
+    },
+    /// There is no such task, fact or artifact.
+    #[error("there is nothing at `{0}`: check the key")]
+    NotFound(Key),
+    /// Someone else holds the task that was named.
+    #[error("`{task}` is claimed by {by} until {until}: claim another one, or wait")]
+    Taken {
+        /// The task.
+        task: Key,
+        /// Who holds it, with its instance.
+        by: String,
+        /// When the claim ends.
+        until: Timestamp,
+    },
+    /// The task that was named cannot be claimed now.
+    #[error("`{task}` cannot be claimed: {why}")]
+    NotReady {
+        /// The task.
+        task: Key,
+        /// What it waits for, and what to do.
+        why: String,
+    },
+    /// The claim is not yours any more. Nothing was written.
+    #[error(
+        "you no longer hold `{task}`: {why}. Nothing was written. Keep your files and claim the task again"
+    )]
+    Lost {
+        /// The task.
+        task: Key,
+        /// What happened.
+        why: String,
+    },
+    /// Something moved since it was read. Nothing was written.
+    #[error("{}: nothing was written. Read the newest versions, put your changes on them, and push again", moved(.0))]
+    Conflict(Vec<Moved>),
+    /// The request makes no sense.
+    #[error("{0}")]
+    Invalid(String),
+    /// Others wrote at the same moment, again and again.
+    #[error("too many others wrote at the same moment: try again")]
+    Busy,
+    /// A change to a fact was refused.
+    #[error(transparent)]
+    Facts(#[from] factkeep_app::Error),
+    /// The store refused or failed.
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    /// This part does not exist yet.
+    #[error("not built yet")]
+    NotBuilt,
+}
+
+/// A fact or artifact that is not at the version its author saw.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Moved {
+    /// The fact or artifact.
+    pub key: Key,
+    /// The version its author saw, or nothing if it was meant to be new.
+    pub saw: Option<Version>,
+    /// The version it has now.
+    pub now: Option<Version>,
+}
+
+fn moved(all: &[Moved]) -> String {
+    let at = |version: Option<Version>| version.map_or("missing".into(), |version| version.0.to_string());
+    let one = |moved: &Moved| format!("`{}` is at {}, not {}", moved.key, at(moved.now), at(moved.saw));
+    all.iter().map(one).collect::<Vec<_>>().join(", ")
+}
+
+/// An error as data. This is the JSON a caller gets.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Report {
+    /// A word that does not change between releases.
+    pub code: &'static str,
+    /// What is wrong and what to do next.
+    pub message: String,
+    /// What moved, if something did.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub moved: Vec<Moved>,
+}
+
+impl Error {
+    /// The error as data.
+    pub fn report(&self) -> Report {
+        let moved = if let Self::Conflict(moved) = self { moved.clone() } else { Vec::new() };
+        Report { code: self.code(), message: self.to_string(), moved }
+    }
+
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Forbidden { .. } => "forbidden",
+            Self::NotFound(_) => "not_found",
+            Self::Taken { .. } => "taken",
+            Self::NotReady { .. } => "not_ready",
+            Self::Lost { .. } => "lost",
+            Self::Conflict(_) => "conflict",
+            Self::Invalid(_) => "invalid",
+            Self::Busy => "busy",
+            Self::Facts(error) => error.report().code,
+            Self::Store(error) => factkeep_app::Error::from(error.clone()).report().code,
+            Self::NotBuilt => "not_built",
+        }
+    }
+}

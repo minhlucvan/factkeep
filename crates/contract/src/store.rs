@@ -75,6 +75,15 @@ pub struct Committed {
     pub versions: Vec<Version>,
 }
 
+/// What changed after a commit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Changed {
+    /// The newest version of each fact that changed, the oldest change first.
+    pub records: Vec<Record>,
+    /// Ask again from here. If it is the commit that was asked from, nothing has changed since.
+    pub upto: CommitId,
+}
+
 /// Which part of a listing to return.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -183,4 +192,17 @@ pub trait Store: Send + Sync {
         expected: Vec<Expected>,
         by: Author,
     ) -> impl Future<Output = Result<Committed, StoreError>> + Send;
+
+    /// Reads the newest version of each fact that changed after a commit, in the order of the commits. Commit 0
+    /// gives every fact.
+    ///
+    /// It ends only between two commits, so it may give a few more than `limit`. A fact that cannot be read is left
+    /// out. A store need not write this: it follows from the other calls. One that can answer faster should.
+    fn changed(
+        &self,
+        after: CommitId,
+        limit: usize,
+    ) -> impl Future<Output = Result<Changed, StoreError>> + Send {
+        crate::changed::from_the_other_calls(self, after, limit)
+    }
 }
