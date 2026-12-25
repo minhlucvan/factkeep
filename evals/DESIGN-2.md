@@ -178,4 +178,4 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 - **The fix helps agents** if H is "mended" and Factkeep has at least 10 points more of the four tidied numbers right than `guided`, with the interval above zero. If it is "mended" without that, the report says that the fault is gone and no advantage was shown.
 - H still cannot support the claim "better answers".
 
-`careless_edit` must pass on that build before H starts, and the check is not changed for it. The commit of the build is entered here when it is known.
+`careless_edit` must pass on that build before H starts, and the check is not changed for it. The build is cb23a63 on `add-past-views`. There `careless_edit` passes, unchanged, and on 089c7e0 it still fails. All cases start on cb23a63, unless a later fault forces a newer build between two cases.
