@@ -53,41 +53,45 @@ fn news_ends_a_wait() {
     server.post(&agent, "/v1/team/inbox", &json!({"wait": 61})).refused(400, "invalid");
 }
 
-/// As many programs as the scenario says, or as this computer allows: each holds an open connection here and there.
-fn programs() -> usize {
-    const WANTED: usize = 1_000;
-    #[cfg(unix)]
-    {
-        use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
-        let files = WANTED as u64 + 300;
-        let now = getrlimit(Resource::Nofile);
-        if now.current.is_some_and(|open| open < files) {
-            let more = now.maximum.map_or(files, |most| most.min(files));
-            let _ = setrlimit(Resource::Nofile, Rlimit { current: Some(more), maximum: now.maximum });
-        }
-        let open = getrlimit(Resource::Nofile).current.unwrap_or(files);
-        // The server needs two files for each, and has the same limit.
-        let maximum = getrlimit(Resource::Nofile).maximum.unwrap_or(u64::MAX);
-        let most = open.saturating_sub(300).min(maximum.saturating_sub(300) / 2);
-        usize::try_from(most).unwrap().min(WANTED)
-    }
-    #[cfg(not(unix))]
-    WANTED
+/// How many programs the scenario names, and how many files are open beside their connections.
+const PROGRAMS: usize = 1_000;
+const BESIDE: usize = 300;
+
+/// Starts one test again with room for as many open files as it needs, or as this computer allows.
+#[cfg(unix)]
+fn again_with_more_files(test: &str) {
+    let script = r#"ulimit -n "$1" 2>/dev/null || ulimit -n "$(ulimit -Hn)"
+        FILES=$(ulimit -n) exec "$0" --exact "$2" --nocapture"#;
+    let files = (PROGRAMS * 2 + BESIDE).to_string();
+    let this = std::env::current_exe().unwrap();
+    let ran = std::process::Command::new("sh").args(["-c", script]).arg(this).args([&*files, test]).status();
+    assert!(ran.unwrap().success(), "what went wrong is above");
 }
 
 /// Scenario: server: One key has a thousand instances
 #[test]
 fn a_thousand_programs_wait_with_one_key() {
+    // The server opens two files for each program.
+    #[cfg(unix)]
+    let programs = {
+        let Ok(files) = std::env::var("FILES") else {
+            return again_with_more_files("team::a_thousand_programs_wait_with_one_key");
+        };
+        let files = files.parse().unwrap_or(usize::MAX);
+        PROGRAMS.min(files.saturating_sub(BESIDE) / 2)
+    };
+    #[cfg(not(unix))]
+    let programs = PROGRAMS;
+    if programs < PROGRAMS {
+        // This goes past the test runner, which hides what a passing test prints.
+        let said =
+            format!("this computer allows {programs} programs and not {PROGRAMS}: too few open files\n");
+        std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes()).unwrap();
+    }
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let programs = programs();
-    if programs < 1_000 {
-        // This goes past the test runner, which hides what a passing test prints.
-        let said = format!("this computer allows {programs} programs and not 1000: too few open files\n");
-        std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes()).unwrap();
-    }
     let done = std::sync::atomic::AtomicUsize::new(0);
     let woken = std::sync::atomic::AtomicUsize::new(0);
     let order = std::sync::atomic::Ordering::SeqCst;

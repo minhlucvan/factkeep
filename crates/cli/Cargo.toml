@@ -27,7 +27,3 @@ pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-
-[target."cfg(unix)".dev-dependencies]
-# Lets a test open as many connections as its scenario needs.
-rustix.workspace = true

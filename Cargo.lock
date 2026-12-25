@@ -380,7 +380,6 @@ dependencies = [
  "factkeep-store-remote",
  "factkeep-team",
  "pollster",
- "rustix",
  "serde",
  "serde_json",
  "tempfile",
