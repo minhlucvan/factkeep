@@ -2,7 +2,7 @@
 
 An agent writes a report from your facts. You read it in your browser, follow each number to its source, and approve it or send it back. This page shows how, from nothing to your first decision.
 
-You need the `factkeep` program. The [README](../README.md#try-it) says how to build it.
+You need the `factkeep` program. The [README](../README.md#get-the-program) says how to build it.
 
 ## Make something to review
 
