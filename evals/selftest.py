@@ -106,7 +106,7 @@ def rules_decide():
     say("does NOT" in word(base, made("factkeep", 0.62)), "a small gain is not")
     say("does NOT" in word(base, made("factkeep", 0.9, stale=1)), "a gain with more stale answers is not")
     say("at a price" in word(base, made("factkeep", 0.8, tokens=200)), "a gain that costs twice the tokens is help at a price")
-    say("No decision" in word(base, made("factkeep", 0.8)[:-1]), "too few runs give no decision")
+    say("No decision" in word(base, [r for r in made("factkeep", 0.8) if r["seed"] != 1]), "too few runs give no decision")
 
 
 def abuse_apart():

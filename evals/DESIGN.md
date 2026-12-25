@@ -61,7 +61,7 @@ A run is **tainted** if a tool call names the repository, the answers or the hom
 - **Ten runs for each task and arm**, seeds 201 to 210: 7 × 3 × 10 = 210 task runs, which is 240 agent sessions, because `build` uses two. The number is fixed. No run is added or left out after looking at results.
 - All arms run in the same session, in mixed order, so that a slow hour or a new model version hits all alike.
 - **Before that, the baselines alone:** ten runs each, seeds 101 to 110, 140 task runs. They show how hard each task is and how much results vary. They are never compared with Factkeep, and no task or rule changes because of the scores. Only a proven fault of the harness may be fixed, and then every run it touched is repeated.
-- There is no limit on turns, because `claude` offers none. Each agent stops at 1 USD or 15 minutes. Three agents run at a time.
+- There is no limit on turns, because `claude` offers none. Each agent stops at 1 USD or 15 minutes. At most three agents run at a time.
 - For each seed, take Factkeep minus `guided`. Average, and give a 95% bootstrap interval over the pairs.
 - The hard tasks are `build`, `change`, `drift`, `quiet` and `past`, weighted equally.
 - Every task is reported, including losses.
