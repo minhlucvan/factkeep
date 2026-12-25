@@ -8,7 +8,7 @@ Before the server had the routes, `cargo test -p factkeep --test server app::` f
 
 ## Broken on purpose
 
-Each line was changed alone, and the tests ran again. Of 13 changes, 8 were noticed at first. Four tests were made stricter and one was added, and now all 13 are noticed:
+Each line was changed alone, and the tests ran again. Of 13 changes, 8 were noticed at first. Two tests were made stricter and two were added, and now all 13 are noticed:
 
 | Change | Test that fails |
 | --- | --- |
