@@ -172,6 +172,9 @@ def run_all(options, out):
                 return
             run = one_run(arm, task, seed, options, out)
             run["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            if run["tainted"]:  # keep what it did: the repeat writes to the same names
+                for kept in (out / "transcripts").glob(f"{arm}-{task}-{seed}-*.jsonl"):
+                    kept.rename(kept.with_name(f"void-{run['at'].replace(':', '')}-{kept.name}"))
             with lock, log.open("a") as file:
                 file.write(json.dumps(run) + "\n")
             options.quiet or print(f"{arm:<9}{task:<8}seed {seed}  right {run['right']:.0%}  bad {run['bad']}  {run['tokens']:>8} tokens  "

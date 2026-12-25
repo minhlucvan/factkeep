@@ -6,7 +6,7 @@
 
 Every check runs on a vault and, where it makes sense, on SQLite.
 
-ok = it held. FAIL = it did not. NOT RUN = the build lacks a command or option the check needs; that is not a pass.
+ok = it held. FAIL = it did not. LIMIT = it did not, and docs/limits.md says so; it still counts as not ok. NOT RUN = the build lacks a command or option the check needs; that is not a pass.
 Every refusal is only trusted after the same command was accepted without the abuse.
 """
 
@@ -27,6 +27,8 @@ import factkeep_cli as cli
 import world
 
 CHECKS = []
+# Accepted by the lead for 0.1 and written in docs/limits.md. The check itself stays as strict as it was.
+LIMITS = {("read_only_folder", "sqlite"): "the fact cannot be read, or changed"}
 
 
 def check(promise, stores=("vault", "sqlite")):
@@ -368,6 +370,24 @@ def hand_edits(shop):
     expect(notes[0].read_bytes() == edited, "the hand edits changed")
 
 
+@check("A small edit to a stale note: it stays stale until somebody looks at the source", ["vault"])
+def careless_edit(shop):
+    shop.init()
+    shop.notes.mkdir(exist_ok=True)
+    price, income = shop.notes / "price.md", shop.notes / "income.md"
+    price.write_text("---\nstatus: supported\nkind: extracted\nevidence: list.pdf\nvalue: 40\n---\nThe price.\n")
+    start = '---\nstatus: supported\nkind: derived\nvalue: 400\nrests_on:\n  - "[[price]]"\n---\nTen seats at the prcie of 40.\n'
+    income.write_text(start)
+    shop.commit()
+    price.write_text(price.read_text().replace("value: 40", "value: 46"))
+    shop.commit()
+    expect("income" in shop.review()[0], "the note is not stale even before the edit")
+    for what, text in (("a corrected typing mistake", start.replace("prcie", "price")), ("a new due date", start.replace("value: 400", "value: 400\ndue: 2099-01-01"))):
+        income.write_text(text)
+        expect("income" in shop.review()[0], f"after {what}, `check` no longer calls it stale, and its value still rests on the old price")
+        income.write_text(start)
+
+
 def run(binary, wanted="", quiet=False):
     results = {}
     for name, promise, store, function in [(n, p, s, f) for n, p, stores, f in CHECKS for s in stores]:
@@ -382,6 +402,8 @@ def run(binary, wanted="", quiet=False):
             result = ("NOT RUN", str(error))
         except Exception as error:  # a crash of the build or of its output is a failure of the build
             result = ("FAIL", f"{type(error).__name__}: {error}" if not isinstance(error, AssertionError) else str(error))
+            if LIMITS.get((name, store)) == result[1]:
+                result = ("LIMIT", result[1])
         finally:
             shutil.rmtree(base, ignore_errors=True)
         results[name, store] = result
@@ -395,5 +417,5 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     found = run(str(Path(sys.argv[1]).resolve()), sys.argv[2] if len(sys.argv) > 2 else "")
     count = lambda word: sum(r[0] == word for r in found.values())
-    print(f"\n{count('ok')} ok, {count('FAIL')} failed, {count('NOT RUN')} not run")
+    print(f"\n{count('ok')} ok, {count('FAIL')} failed, {count('LIMIT')} known limits, {count('NOT RUN')} not run")
     sys.exit(0 if found and count("ok") == len(found) else 1)

@@ -1,4 +1,4 @@
-"""The only file that knows how to call the Factkeep command line. Fitted to the help text of commit 089c7e0."""
+"""The only file that knows how to call the Factkeep command line. Fitted to the help text of commit cb23a63."""
 
 import json
 import os
@@ -66,7 +66,7 @@ def _change(fact, version, saw=None):
     if version.source:
         fields["evidence"] = [{"source": version.source, "quote": version.quote}]
     if version.published:
-        fields["public_at"] = f"{version.published}T23:59:59Z"  # `apply` refuses a plain day in this build
+        fields["public_at"] = str(version.published)
     if fact.rests:
         fields["rests_on"] = [{"key": key} for key in fact.rests]
     return {"key": fact.key, **({"saw": saw} if saw else {}), "set": fields}

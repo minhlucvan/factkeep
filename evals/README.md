@@ -34,11 +34,13 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `grade.py` | The verdicts, by exact comparison |
 | `agents.py` | How an agent is started, shut in and measured |
 | `report.py` | The report and the decision rules |
-| `factkeep_cli.py` | The only place that knows the command line. Fitted to commit 089c7e0 |
+| `factkeep_cli.py` | The only place that knows the command line. Fitted to commit cb23a63 |
 | `abuse.py` | The abuse list |
 | `selftest.py`, `fake_claude.py`, `toy_factkeep.py` | The proof that all this can tell good from bad. The toy is not Factkeep |
 | `pilots/` | What trial runs taught us. Not results |
 | `baselines/` | Ten runs of each baseline without Factkeep, and what they mean |
+| `counted/` | The first evaluation with Factkeep, and what it means |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
+| `DESIGN-2.md` | The second evaluation: harder cases, rules first, not run yet |
 
 Agents work in a temporary folder. Their shell has no network and cannot read this repository; `wall` tests that. A run that still names the repository or the home folder is thrown away.
