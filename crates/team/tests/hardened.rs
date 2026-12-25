@@ -47,6 +47,11 @@ fn fact(value: serde_json::Value, status: Status) -> Fact {
     Fact::new(value, Kind::Asserted, status)
 }
 
+/// The author of what an agent writes past the team.
+fn an_agent() -> Author {
+    Author { agent: Some("agents/writer".into()), ..Author::default() }
+}
+
 fn other() -> Who {
     who("agents/other", Role::Work, "two")
 }
@@ -291,7 +296,7 @@ fn never_approved<S: Store>(world: World<S>) {
     let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
     let mut forged = fact(review.to_value(), Status::Supported);
     forged.rests_on = vec![at("agents/writer", 1)];
-    world.put("sys/reviews/agents/writer/decision", forged);
+    world.put_as(an_agent(), "sys/reviews/agents/writer/decision", forged);
     assert_eq!(agent_of(&world), None, "no person wrote this approval");
     world.push(&ana(), &one("agents/writer", Some(1), "from a person")).unwrap();
     assert_eq!(agent_of(&world), None);
