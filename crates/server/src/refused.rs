@@ -61,7 +61,9 @@ impl Refused {
         let status = match code {
             "forbidden" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
-            "conflict" | "exists" | "lost" | "taken" | "not_ready" => StatusCode::CONFLICT,
+            "conflict" | "exists" | "lost" | "taken" | "not_ready" | "locked" | "withdrawn" => {
+                StatusCode::CONFLICT
+            }
             "busy" => StatusCode::SERVICE_UNAVAILABLE,
             "not_built" => StatusCode::NOT_IMPLEMENTED,
             "storage" | "address" | "project" => {

@@ -18,7 +18,7 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, 
 use factkeep_contract::{At, CommitId, Key, Page, Store};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Push, Role, Who,
+    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge, Push, Role, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -75,6 +75,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/ask", post(ask))
         .route("/v1/team/answer", post(answer))
         .route("/v1/team/give_up", post(give_up))
+        .route("/v1/team/review", post(review))
         .route("/v1/team/outbox", post(outbox))
         .route("/v1/team/task", post(task))
         .route("/v1/team/board", post(board))
@@ -478,6 +479,14 @@ async fn give_up(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Nothing {}
+
+async fn review(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, judge: Judge| block_on(space.team.review(who, &judge))).await
+}
 
 async fn outbox(
     State(server): State<Arc<Server>>,

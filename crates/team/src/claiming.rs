@@ -1,22 +1,29 @@
 //! Who holds a task: claiming, renewing, asking a person and giving up.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
-    At, Claim, Dependency, Expected, Input, Key, Lock, Record, State, Status, Store, Task, Timestamp,
-    Version, Write,
+    Artifact, At, Claim, Dependency, Expected, Input, Key, Lock, Record, Review, State, Store, StoreError,
+    Task, Timestamp, Version, Write,
 };
-use factkeep_core::{Turn, inputs, turn};
+use factkeep_core::{Approval, LONGEST_CLAIM, Turn, approval, inputs, turn};
 
-use crate::index::lock_key;
+use crate::asking::{LONGEST_TEXT, is_agent, too_long};
+use crate::index::{by_a_person, cannot_be_read, lock_key};
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Held, Line, Role, Who};
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
 const MINUTES: u32 = 30;
-const MOST_MINUTES: u32 = 240;
 /// How many of the oldest tasks one round tries, before it looks again.
 const CHOICES: usize = 50;
+
+/// The approved version of an agent, and what must not have moved so that it still is.
+#[derive(Default)]
+pub(crate) struct WorkingAs {
+    pub version: Option<Dependency>,
+    expected: Vec<Expected>,
+}
 
 /// A task that the caller holds, with what must not have moved.
 pub(crate) struct Holding {
@@ -51,27 +58,38 @@ impl<S: Store> Team<S> {
     pub async fn claim(&self, who: &Who, ask: &ClaimAsk) -> Result<Option<Claimed>, Error> {
         self.may_work(who, "claiming a task")?;
         let minutes = minutes(ask.minutes)?;
-        let agent = self.approved(&who.name).await?;
-        if let Some(task) = &ask.task {
-            for _ in 0..ROUNDS {
-                if let Some(claimed) = self.claim_one(who, task, minutes, agent.as_ref()).await? {
-                    return Ok(Some(claimed));
+        // What the index says is ready, and the store does not: without this, one bad task could use up all rounds.
+        let mut refused = HashSet::new();
+        for _ in 0..ROUNDS {
+            let agent = self.working_as(who).await?;
+            if let Some(task) = &ask.task {
+                match self.claim_one(who, task, minutes, &agent).await? {
+                    Some(claimed) => return Ok(Some(claimed)),
+                    None => continue,
                 }
             }
-            return Err(Error::Busy);
-        }
-        for _ in 0..ROUNDS {
-            self.refresh().await?;
             let now = self.now();
-            let oldest: Vec<Key> = self.index().ready(&who.name, now).take(CHOICES).cloned().collect();
+            let oldest: Vec<Key> = {
+                let index = self.index();
+                let ready = index.ready(&who.name, now).filter(|key| !refused.contains(*key));
+                ready.take(CHOICES).cloned().collect()
+            };
             if oldest.is_empty() {
                 return Ok(None);
             }
-            for task in &oldest {
-                match self.claim_one(who, task, minutes, agent.as_ref()).await {
+            for task in oldest {
+                match self.claim_one(who, &task, minutes, &agent).await {
                     Ok(Some(claimed)) => return Ok(Some(claimed)),
                     // Someone was faster. The next one may still be free.
-                    Ok(None) | Err(Error::Taken { .. } | Error::NotReady { .. }) => {}
+                    Ok(None) => {}
+                    Err(
+                        Error::Taken { .. }
+                        | Error::NotReady { .. }
+                        | Error::NotFound(_)
+                        | Error::Store(StoreError::Unreadable(_)),
+                    ) => {
+                        refused.insert(task);
+                    }
                     Err(error) => return Err(error),
                 }
             }
@@ -85,7 +103,7 @@ impl<S: Store> Team<S> {
         who: &Who,
         key: &Key,
         minutes: u32,
-        agent: Option<&Dependency>,
+        agent: &WorkingAs,
     ) -> Result<Option<Claimed>, Error> {
         let (version, mut task) = self.read_task(key).await?;
         let not_ready = |why: String| Error::NotReady { task: key.clone(), why };
@@ -94,7 +112,11 @@ impl<S: Store> Team<S> {
         }
         let lock_keys: Vec<Key> = task.locks.iter().map(lock_key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
-        let known = self.newest(wanted.cloned().collect()).await?;
+        let (known, unreadable) = self.readable(wanted.cloned().collect()).await?;
+        if let Some(bad) = unreadable.first() {
+            let why = cannot_be_read(&bad.key, &bad.problem);
+            return Err(not_ready(format!("{why}. A person must repair it, or drop the task")));
+        }
         let before: BTreeMap<&Key, Task> =
             task.after.iter().filter_map(|key| Some((key, Task::read(&known.get(key)?.fact)?))).collect();
         let locks: Vec<Option<Lock>> =
@@ -131,7 +153,7 @@ impl<S: Store> Team<S> {
         task.state = State::Claimed(Claim {
             by: who.name.to_string(),
             instance: who.instance.clone(),
-            agent: agent.cloned(),
+            agent: agent.version.clone(),
             until,
         });
         let mut writes = vec![Write { key: key.clone(), fact: task.fact() }];
@@ -141,6 +163,7 @@ impl<S: Store> Team<S> {
                 .push(Expected { version: known.get(&lock).map(|record| record.version), key: lock.clone() });
             writes.push(Write { key: lock, fact: Lock { task: Some(key.clone()), until }.fact() });
         }
+        expected.extend(agent.expected.iter().cloned());
         let done = self.commit(who, writes, expected).await?;
         Ok(done.map(|done| Claimed { held: Held { task: key.clone(), claim: done.versions[0] }, task }))
     }
@@ -202,9 +225,9 @@ impl<S: Store> Team<S> {
                 let moved = Moved { key: answer.task.clone(), saw: Some(answer.saw), now: Some(version) };
                 return Err(Error::Conflict(vec![moved]));
             }
-            let known = self
-                .newest(task.after.iter().cloned().chain(task.locks.iter().map(lock_key)).collect())
-                .await?;
+            let wanted = task.after.iter().cloned().chain(task.locks.iter().map(lock_key));
+            let inputs = task.inputs.iter().map(|input| input.key.clone());
+            let (known, unreadable) = self.readable(wanted.chain(inputs).collect()).await?;
             let before: BTreeMap<Key, State> = task
                 .after
                 .iter()
@@ -218,8 +241,14 @@ impl<S: Store> Team<S> {
                         answer.task
                     )));
                 }
-                Turn::Person(why) => why,
                 _ if answer.drop => String::new(),
+                Turn::Ready | Turn::Blocked(_) if let Some(bad) = unreadable.first() => {
+                    let why = cannot_be_read(&bad.key, &bad.problem);
+                    return Err(Error::Invalid(format!(
+                        "{why}. Repair it, and the task goes on, or drop the task"
+                    )));
+                }
+                Turn::Person(why) => why,
                 _ => {
                     return Err(Error::Invalid(format!(
                         "`{}` does not wait for a person: you can only drop it",
@@ -238,7 +267,8 @@ impl<S: Store> Team<S> {
                     .retain(|key| before.get(key).is_some_and(|state| !matches!(state, State::Dropped(_))));
                 let last = [task.note.as_str(), why.as_str()].into_iter().filter(|words| !words.is_empty());
                 let answered = format!("{} answered: {text}", who.name);
-                task.note = last.map(str::to_owned).chain([answered]).collect::<Vec<_>>().join("\n\n");
+                let note = last.map(str::to_owned).chain([answered]).collect::<Vec<_>>().join("\n\n");
+                task.note = the_end(note);
             }
             let mine = |record: &Record| {
                 Lock::read(&record.fact).is_some_and(|lock| lock.task.as_ref() == Some(&answer.task))
@@ -274,6 +304,9 @@ impl<S: Store> Team<S> {
             State::Done => return lost("it is finished".into()),
             State::Dropped(why) => return lost(format!("it was dropped: {why}")),
         }
+        if let Turn::Person(why) = turn(&held.task, &task.state, task.tries, [], [], self.now()) {
+            return lost(format!("the claim ended, and {why}, so a person must answer first"));
+        }
         let known = self.newest(task.locks.iter().map(lock_key).collect()).await?;
         let mut locks = Vec::new();
         for key in &task.locks {
@@ -303,14 +336,37 @@ impl<S: Store> Team<S> {
         Ok(done.map(|done| done.versions[0]))
     }
 
-    /// The newest version of this agent that a person accepted. An agent without one has no version.
-    pub(crate) async fn approved(&self, name: &Key) -> Result<Option<Dependency>, Error> {
-        let versions = self.store().history(std::slice::from_ref(name), At::Latest).await?;
-        let accepted = |record: &Record| {
-            record.fact.status == Status::Supported && record.fact.value.get("_artifact").is_some()
+    /// The newest version of this agent that a person approved. One that was never approved works without a version,
+    /// and one whose approvals were all taken back does not work.
+    pub(crate) async fn working_as(&self, who: &Who) -> Result<WorkingAs, Error> {
+        self.refresh().await?;
+        if !is_agent(who) {
+            return Ok(WorkingAs::default());
+        }
+        let (name, decision) = (&who.name, Review::decision_key(&who.name));
+        let ((newest, decided), known) = self.index().agent(name);
+        let approval = match known {
+            Some(approval) => approval,
+            None => {
+                let histories = self.store().history(&[name.clone(), decision.clone()], At::Latest).await?;
+                let [versions, decisions] = histories.as_slice() else { return Ok(WorkingAs::default()) };
+                let artifact = |record: &&Record| Artifact::read(&record.fact).is_some();
+                let versions: Vec<Record> = versions.iter().filter(artifact).cloned().collect();
+                let approval = approval(&versions, decisions, by_a_person);
+                self.index().learn(name.clone(), (newest, decided), approval);
+                approval
+            }
         };
-        let newest = versions.into_iter().flatten().rev().find(accepted);
-        Ok(newest.map(|record| Dependency { key: record.key, version: record.version }))
+        let version = match approval {
+            Approval::Never => None,
+            Approval::Version(version) => Some(Dependency { key: name.clone(), version }),
+            Approval::TakenBack => return Err(Error::Withdrawn(name.clone())),
+        };
+        let expected = vec![
+            Expected { key: name.clone(), version: newest },
+            Expected { key: decision, version: decided },
+        ];
+        Ok(WorkingAs { version, expected })
     }
 }
 
@@ -324,9 +380,9 @@ fn holder(claim: &Claim) -> String {
 
 fn minutes(asked: Option<u32>) -> Result<u32, Error> {
     match asked.unwrap_or(MINUTES) {
-        minutes @ 1..=MOST_MINUTES => Ok(minutes),
+        minutes @ 1..=LONGEST_CLAIM => Ok(minutes),
         wrong => {
-            Err(Error::Invalid(format!("a claim cannot last {wrong} minutes: ask for 1 to {MOST_MINUTES}")))
+            Err(Error::Invalid(format!("a claim cannot last {wrong} minutes: ask for 1 to {LONGEST_CLAIM}")))
         }
     }
 }
@@ -339,8 +395,15 @@ fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
 fn needed(text: &str, what: &str) -> Result<String, Error> {
     match text.trim() {
         "" => Err(Error::Invalid(format!("{what} is empty: say what the next one must know"))),
-        text => Ok(text.to_owned()),
+        text => too_long(text, what).map(|()| text.to_owned()),
     }
+}
+
+/// Each answer adds to the note. The versions hold all of it, so the task keeps only the end.
+fn the_end(note: String) -> String {
+    let most = 2 * LONGEST_TEXT;
+    let all = note.chars().count();
+    if all <= most { note } else { format!("…{}", note.chars().skip(all - most).collect::<String>()) }
 }
 
 /// The versions that an output rests on: what the claim fixed, but not what the same task changes.

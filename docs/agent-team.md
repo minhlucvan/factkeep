@@ -104,30 +104,30 @@ The task belongs to the agent for 30 minutes. For a longer one, use `pull --minu
 
 ## 4. Accept what was made
 
-What an agent makes is `proposed`. It counts only when a person has read it:
+What an agent makes is `proposed`. It counts only when a person has read it. `inbox` shows a person first what waits for them:
 
 ```sh
-factkeep find --status proposed
+factkeep inbox
 factkeep get reports/hosting
 factkeep artifact get reports/hosting
 ```
 
 The second command shows what the report rests on: version 1 of `price/hosting`, the input of the task. When the price changes, the report is stale, and nobody has to remember it. The third writes the report into the file `hosting.md`, so that you can read it.
 
-If the numbers and the words hold, accept it. `--saw` is the version that you read. If someone changed it meanwhile, yours is refused:
+If the numbers and the words hold, approve it. `--saw` is the version that you read, and only that one is approved. If someone changes the report later, the new version waits for you again:
 
 ```sh
-factkeep set reports/hosting --saw 1 --status supported
+factkeep approve reports/hosting --saw 1
 ```
 
 An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
 
 <!-- ends with 2 -->
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep set reports/hosting --saw 2 --status supported
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep approve reports/hosting --saw 1
 ```
 
-If a result is wrong, do not accept it. Ask for a new task that says what is wrong, with the result as an input.
+If a result is wrong, refuse it and say why: `factkeep refuse reports/hosting 'The price is without tax.' --saw 1`. Then ask for a new task that says what is wrong, with the result as an input. You can also refuse what you approved before.
 
 ## 5. One task after another
 
@@ -149,12 +149,12 @@ factkeep outbox
 ```
 
 - **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
-- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you accept them.
+- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you approve them.
 - **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
 - **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
 
-**Accept from the first result to the last.** Accepting makes a new version. So when you accept `price/power`, a report that was built on it is shown as stale, although the value is the same. Look at it once more. Then accept it on the newest versions, such as `factkeep set reports/office --saw 1 --status supported --rests-on price/power --rests-on price/rent --rests-on price/phones`.
+**Approve in any order.** An approval changes no version, so nothing that rests on the result becomes stale. If you correct a result instead, such as with `factkeep set price/power --saw 1 --value 90`, a report that was built on it is shown as stale.
 
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
 
@@ -196,13 +196,14 @@ An agent does better work with its own instructions. They are a folder with the 
 ```sh
 mkdir researcher
 echo 'Name the source of every number. If two sources differ, ask a person.' > researcher/AGENTS.md
-factkeep artifact put agents/researcher researcher --title Researcher
+factkeep artifact put agents/researcher researcher --title Researcher --approve
 ```
 
-- **What you put there yourself counts at once.** What an agent puts there is a proposal.
-- **The newest version that a person accepted is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
-- **To change it,** change the files and put them again, with `--saw 1` for the version that you changed.
-- **An agent can propose better instructions for itself.** They count only when a person has accepted them.
+- **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
+- **The newest approved version is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
+- **To change it,** change the files and put them again, with `--saw 1` for the version that you changed, and `--approve`.
+- **An agent can propose better instructions for itself.** They count only when a person has approved them.
+- **If you refuse every version that you approved,** the agent gets no task until you approve another one.
 
 ## Agents without a shell
 

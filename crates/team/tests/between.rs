@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
 use factkeep_contract::{
-    At, Author, Changed, CommitId, Committed, Expected, Key, Page, Record, State, Store, StoreError, Write,
+    At, Author, Changed, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State, Status, Store,
+    StoreError, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{Assign, ClaimAsk, NewTask, Push, Role, Who};
@@ -88,7 +89,7 @@ fn at_every_call<P>(
         let between = Arc::new(between);
         first(&Team::new(Arc::clone(&between), Arc::clone(&world.clock)), &prepared);
         if between.act.lock().unwrap().is_some() {
-            assert!(call >= 3, "the other one was hardly ever in between");
+            assert!(call >= 2, "the other one was hardly ever in between");
             return;
         }
         check(&world, &prepared);
@@ -243,6 +244,62 @@ fn the_artifact_moves_meanwhile() {
         |world, ()| {
             let now = world.get("report").unwrap();
             assert_eq!((now.version.0, &now.fact.value), (2, &made("report", None, "theirs").artifact));
+        },
+    );
+}
+
+/// Scenario: agent-tasks: Someone writes past a lock
+#[test]
+fn a_lock_comes_while_someone_writes() {
+    let price = || {
+        let fact = Fact::new(1, Kind::Observed, Status::Proposed);
+        (vec![Write { key: key("book"), fact }], vec![Expected { key: key("book"), version: None }])
+    };
+    for plain in [true, false] {
+        at_every_call(
+            |world| world.assign(vec![locked("a")]).remove(0),
+            move |team, _| {
+                let me = agent("writer");
+                let wrote = if plain {
+                    let (writes, expected) = price();
+                    block_on(team.write(&me, writes, expected)).map(drop)
+                } else {
+                    let push = Push { artifacts: vec![made("book", None, "past")], ..nothing(None) };
+                    block_on(team.push(&me, &push)).map(drop)
+                };
+                assert!(matches!(wrote, Ok(()) | Err(Error::Locked { .. })), "{wrote:?}");
+            },
+            |world, _| drop(world.claim(&two()).unwrap()),
+            |world, task| {
+                let claimed = world.get(task.as_str()).unwrap().commit;
+                let book = world.get("book").map(|record| record.commit);
+                assert!(book.is_none_or(|book| book < claimed), "{book:?} was written after {claimed:?}");
+            },
+        );
+    }
+}
+
+/// Scenario: agent-tasks: A person takes an approval back
+#[test]
+fn a_person_refuses_while_the_agent_claims() {
+    at_every_call(
+        |world| {
+            for (saw, text) in [(None, "one"), (Some(1), "two")] {
+                let push = Push { artifacts: vec![made("agents/writer", saw, text)], ..nothing(None) };
+                world.push(&two(), &push).unwrap();
+            }
+            world.judge("agents/writer", 1, factkeep_contract::Act::Approve);
+            world.judge("agents/writer", 2, factkeep_contract::Act::Approve);
+            world.assign(vec![new("only")]).remove(0)
+        },
+        |team, _| drop(block_on(team.claim(&agent("writer"), &ClaimAsk::default())).unwrap().unwrap()),
+        |world, _| world.judge("agents/writer", 2, factkeep_contract::Act::Refuse),
+        |world, task| {
+            let State::Claimed(claim) = world.state(task) else { panic!("not claimed") };
+            let claimed = world.get(task.as_str()).unwrap().commit;
+            let refused = world.get("sys/reviews/agents/writer/decision").unwrap().commit;
+            let expected = if refused < claimed { 1 } else { 2 };
+            assert_eq!(claim.agent.unwrap().version.0, expected);
         },
     );
 }

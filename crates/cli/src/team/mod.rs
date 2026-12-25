@@ -7,8 +7,8 @@ mod show;
 use std::path::{Path, PathBuf};
 
 use factkeep_app::{Address, Error, Source, visible};
-use factkeep_contract::{Author, Clock, Key};
-use factkeep_team::shapes::{Answer, Ask, Assign, ClaimAsk, GiveUp, Held, NewTask, Push};
+use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
+use factkeep_team::shapes::{Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push};
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
 
@@ -248,6 +248,8 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let line = desktop.office()?.0.answer(&Answer { task, saw, text, drop })?;
             Said::new(show::line(&line), json!(line))
         }
+        TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
+        TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
         TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
@@ -257,22 +259,74 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let office = desktop.office()?.0;
             saved(&office, office.record(&key, version)?, into)?
         }
-        TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title } } => {
+        TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title, approve } } => {
             let office = desktop.office()?.0;
+            if approve {
+                office.may_approve()?;
+            }
             let before = saw.map(|saw| office.record(&key, Some(saw))).transpose()?;
             let made = workspace::made(&office, key, &path, title, before.as_ref())?;
-            let push = Push {
-                held: None,
-                artifacts: vec![made],
-                facts: vec![],
-                done: false,
-                note: String::new(),
-                next: vec![],
-            };
-            let pushed = office.push(&push)?;
-            Said::new(show::written(&pushed.written), json!({"written": pushed.written}))
+            put(&office, made, approve)?
         }
     })
+}
+
+fn decided(
+    desktop: &Desktop,
+    key: Key,
+    saw: Option<Version>,
+    act: Act,
+    text: String,
+) -> Result<Said, Problem> {
+    let office = desktop.office()?.0;
+    let Some(saw) = saw else {
+        let newest = office.record(&key, None)?;
+        let read = if Artifact::read(&newest.fact).is_some() { "artifact get" } else { "get" };
+        let act = if act == Act::Approve { format!("approve {key}") } else { format!("refuse {key} WHY") };
+        return Err(Error::Invalid(format!(
+            "say which version you read. The newest is {}: read it with `factkeep {read} {key}`, then run \
+             `factkeep {act} --saw {}`",
+            newest.version.0, newest.version.0
+        ))
+        .into());
+    };
+    let word = if act == Act::Approve { "approved" } else { "refused" };
+    let decision = office.review(&Judge { key: key.clone(), saw, act, text, at: None })?;
+    let shown = format!("{key}  version {}  {word}\n", saw.0);
+    Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
+}
+
+fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
+    let push = Push {
+        held: None,
+        artifacts: vec![made],
+        facts: vec![],
+        done: false,
+        note: String::new(),
+        next: vec![],
+    };
+    let written = office.push(&push)?.written;
+    let mut shown = show::written(&written);
+    let mut json = json!({"written": written});
+    if approve {
+        let mut decisions = Vec::new();
+        for Dependency { key, version } in &written {
+            let judge =
+                Judge { key: key.clone(), saw: *version, act: Act::Approve, text: String::new(), at: None };
+            let decision = office.review(&judge).map_err(|refusal| {
+                let mut problem = Problem::from(refusal);
+                problem.message += &format!(
+                    ". Version {} of `{key}` is written, but not approved: run `factkeep approve {key} --saw {}`",
+                    version.0, version.0
+                );
+                problem
+            })?;
+            decisions.push(decision);
+            shown += &format!("{key}  version {}  approved\n", version.0);
+        }
+        json["decisions"] = json!(decisions);
+    }
+    Ok(Said::new(shown, json))
 }
 
 fn saved(office: &Office, record: factkeep_contract::Record, into: Option<PathBuf>) -> Result<Said, Problem> {

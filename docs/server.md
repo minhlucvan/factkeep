@@ -167,7 +167,7 @@ A key opens one workspace, under one name and with one role. No request can say 
 | --- | --- |
 | `read` | Read facts, files and tasks |
 | `work` | Also send files, write proposals, and ask for, claim and finish tasks |
-| `approve` | Also accept facts, and answer for tasks that wait |
+| `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | The same as `approve` for now |
 
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person accepts it.
@@ -272,7 +272,7 @@ Keep this key now: nobody can see it again. Its id is ...
 | `GET /v1/me` | Your workspace, name and role, and when your key ends |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
-| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `outbox`, `task`, `board`, `changed` | The tasks. The shapes are in `crates/team/src/shapes.rs`. `inbox` and `changed` take `wait`, up to 60 seconds, and then answer as soon as there is news |
+| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `task`, `board`, `changed` | The tasks. The shapes are in `crates/team/src/shapes.rs`. `inbox` and `changed` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:

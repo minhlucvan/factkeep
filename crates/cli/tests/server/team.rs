@@ -420,3 +420,29 @@ fn a_kill_in_a_push_leaves_all_of_it_or_nothing() {
         assert_eq!((count(0), count(1)), (wanted, wanted), "{task} is {stage}");
     }
 }
+
+/// Scenario: agent-tasks: A person takes an approval back
+#[test]
+fn a_decision_and_a_lock_are_kept_by_the_server() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let other = folder.key("acme", "agents/other", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let mut locked = task("may");
+    locked["locks"] = json!(["may"]);
+    assign(&server, &person, &[locked]);
+    assign(&server, &person, &[task("june")]);
+    let push = |key: &str, what: Value| server.post(key, "/v1/team/push", &json!({"artifacts": [what]}));
+    push(&person, document("agents/writer", "Short words.")).is(200);
+
+    let judge = |act: &str, text: &str| json!({"key": "agents/writer", "saw": 1, "act": act, "text": text});
+    server.post(&agent, "/v1/team/review", &judge("approve", "")).refused(403, "forbidden");
+    let decision = server.post(&person, "/v1/team/review", &judge("approve", "")).is(200).json();
+    assert_eq!(decision["version"], 1);
+    server.post(&agent, "/v1/team/claim", &json!({"minutes": 30})).is(200);
+    push(&other, document("may", "Mine.")).refused(409, "locked");
+
+    server.post(&person, "/v1/team/review", &judge("refuse", "It invents numbers.")).is(200);
+    server.post(&agent, "/v1/team/claim", &json!({"minutes": 30})).refused(409, "withdrawn");
+}

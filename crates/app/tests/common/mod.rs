@@ -15,14 +15,16 @@ use serde_json::Value;
 
 /// A store in memory with a clock that the test moves.
 pub struct World {
-    pub facts: Facts<MemoryStore>,
+    pub facts: Facts<Arc<MemoryStore>>,
+    store: Arc<MemoryStore>,
     time: Arc<AtomicI64>,
 }
 
 impl World {
     pub fn new() -> Self {
         let (time, clock) = clock();
-        Self { facts: Facts::new(MemoryStore::new(Arc::clone(&clock)), clock), time }
+        let store = Arc::new(MemoryStore::new(Arc::clone(&clock)));
+        Self { facts: Facts::new(Arc::clone(&store), clock), store, time }
     }
 
     /// Moves the clock to noon of a day in 2026, such as `03-01`.
@@ -39,15 +41,22 @@ impl World {
         block_on(self.facts.set(key(name), Version(saw), given(fields), false)).unwrap()
     }
 
+    /// Writes a fact past the app, as the team does with its tasks.
+    pub fn put(&self, name: &str, fact: Fact) {
+        let expected = vec![Expected { key: key(name), version: None }];
+        let write = Write { key: key(name), fact };
+        block_on(self.store.commit(vec![write], expected, Author::default())).unwrap();
+    }
+
     pub fn seen(&self, name: &str) -> Seen {
         get(&self.facts, name).unwrap()
     }
 
-    pub fn as_of(&self, day: &str) -> Facts<MemoryStore> {
+    pub fn as_of(&self, day: &str) -> Facts<Arc<MemoryStore>> {
         self.facts.at(View::AsOf(noon(day))).unwrap()
     }
 
-    pub fn public_by(&self, day: &str) -> Facts<MemoryStore> {
+    pub fn public_by(&self, day: &str) -> Facts<Arc<MemoryStore>> {
         self.facts.at(View::PublicBy(noon(day))).unwrap()
     }
 

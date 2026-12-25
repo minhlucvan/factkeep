@@ -40,4 +40,4 @@ Nothing is added to 0.1 for this beyond the writer. Old entries can be given the
 
 ## What would reverse it
 
-A useful adapter cannot work through the four calls of a store, or tracking costs more than it saves people.
+A useful adapter cannot work through the calls of a store, or tracking costs more than it saves people.

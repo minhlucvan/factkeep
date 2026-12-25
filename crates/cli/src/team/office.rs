@@ -5,15 +5,15 @@ use std::time::{Duration, Instant};
 
 use factkeep_app::{Address, AnyStore, Error};
 use factkeep_contract::wire::Refusal;
-use factkeep_contract::{At, Author, Clock, Key, Record, Status, Store, Version};
+use factkeep_contract::{At, Author, Clock, Dependency, Key, Record, Review, Store, Version};
 use factkeep_store_remote::{Client, RemoteStore};
-use factkeep_team::Team;
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Outbox, Push, Pushed, Role,
-    Who,
+    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge, Line, Outbox, Push, Pushed,
+    Role, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
+use factkeep_team::{Team, approved_version};
 use pollster::block_on;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -201,25 +201,43 @@ impl Office {
         })
     }
 
-    /// The newest version of an agent that a person accepted.
+    /// Refuses who may not approve, before anything is sent or written.
+    pub fn may_approve(&self) -> Result<(), Problem> {
+        let Who { role: has, .. } = self.inbox(None)?.you;
+        if has < Role::Approve {
+            let what = "approving a version";
+            return Err(refused(&factkeep_team::Error::Forbidden { what, needs: Role::Approve, has }).into());
+        }
+        Ok(())
+    }
+
+    /// Approves or refuses one version.
+    pub fn review(&self, judge: &Judge) -> Answered<Dependency> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.review(who, judge)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => Self::ask_there(client, "review", judge),
+        }
+    }
+
+    /// The newest version of an agent that a person approved.
     pub fn agent(&self, name: &str) -> Result<Record, Problem> {
         let name = name.strip_prefix("agents/").unwrap_or(name);
         let key = Key::parse(&format!("agents/{name}")).map_err(|error| Error::Invalid(error.to_string()))?;
-        let versions =
-            block_on(self.store.history(std::slice::from_ref(&key), At::Latest)).map_err(Error::from)?;
-        let versions = versions.into_iter().flatten().collect::<Vec<_>>();
-        let any = !versions.is_empty();
-        let accepted = |record: &Record| {
-            record.fact.status == Status::Supported && record.fact.value.get("_artifact").is_some()
-        };
-        versions.into_iter().rev().find(accepted).ok_or_else(|| {
-            let why = if any {
-                format!(
-                    "a person has not accepted any version of `{key}` yet: ask one to, or look at a proposal with \
-                     `factkeep artifact get {key}`"
-                )
-            } else {
-                format!("there is no agent `{key}`: search with `factkeep find --scope agents`")
+        let both = [key.clone(), Review::decision_key(&key)];
+        let mut histories = block_on(self.store.history(&both, At::Latest)).map_err(Error::from)?;
+        let decisions = histories.pop().unwrap_or_default();
+        let versions = histories.pop().unwrap_or_default();
+        let approved = approved_version(&versions, &decisions);
+        let newest = versions.last().map(|record| record.version.0);
+        versions.into_iter().find(|record| Some(record.version) == approved).ok_or_else(|| {
+            let why = match newest {
+                Some(newest) => format!(
+                    "no version of `{key}` is approved: read it with `factkeep artifact get {key}`, and ask a \
+                     person to run `factkeep approve {key} --saw {newest}`"
+                ),
+                None => format!("there is no agent `{key}`: search with `factkeep find --scope agents`"),
             };
             Problem::new("not_found", why)
         })

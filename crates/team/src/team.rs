@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use factkeep_app::Facts;
 use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Record, Store, StoreError, Task, Timestamp,
-    Version, Write,
+    Unreadable, Version, Write,
 };
 use serde_json::Value;
 
@@ -13,8 +13,7 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, is_below};
 use crate::shapes::{
-    Board, BoardAsk, BoardLine, ChangedFact, Changes, Inbox, Line, Outbox, Role, Stage, Step, Story, Waits,
-    Who,
+    Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
 };
 
 /// How often something is planned again because others wrote at the same moment. Each time, one of them got on.
@@ -39,6 +38,9 @@ pub struct Team<S> {
     clock: Clock,
     files: Files,
     index: Mutex<Index>,
+    /// How many asked for the news, and up to which of them were answered. Whoever reads holds the lock.
+    wanted: AtomicU64,
+    reading: tokio::sync::Mutex<u64>,
     /// Counts the requests, so that two in one moment get different keys.
     requests: AtomicU64,
 }
@@ -51,6 +53,8 @@ impl<S: Store> Team<S> {
             clock,
             files: Arc::new(|_, _| Ok(())),
             index: Mutex::default(),
+            wanted: AtomicU64::new(0),
+            reading: tokio::sync::Mutex::new(0),
             requests: AtomicU64::new(0),
         }
     }
@@ -63,13 +67,23 @@ impl<S: Store> Team<S> {
         Self { files: Arc::new(files), ..self }
     }
 
+    /// Reads everything there is, so that the first question does not have to wait for it. Call it when a workspace
+    /// opens. Nothing is wrong without it.
+    pub async fn catch_up(&self) -> Result<(), Error> {
+        self.refresh().await
+    }
+
     /// What this caller holds, and what it can claim now. Needs the role `read`.
     pub async fn inbox(&self, who: &Who) -> Result<Inbox, Error> {
         self.may(who, Role::Read, "looking at an inbox")?;
-        let agent = self.approved(&who.name).await?;
+        let agent = match self.working_as(who).await {
+            Ok(agent) => agent.version,
+            Err(Error::Withdrawn(_)) => None,
+            Err(error) => return Err(error),
+        };
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
-        let line = |key: &Key| index.line(key, now).map(|(_, line)| line);
+        let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
         let (mut ready, mut ready_total) = (Vec::new(), 0);
         if role(who) >= Role::Work {
@@ -80,20 +94,28 @@ impl<S: Store> Team<S> {
                 }
             }
         }
-        let waits = (role(who) >= Role::Approve).then(|| {
-            let mut waits = Waits::default();
-            for key in index.waiting(now) {
-                waits.questions_total += 1;
-                if waits.questions.len() < SHOWN {
-                    waits.questions.extend(line(key));
+        let person = (role(who) >= Role::Approve).then(|| {
+            let mut person = ForPerson::default();
+            for key in index.questions(now) {
+                person.questions_total += 1;
+                if person.questions.len() < SHOWN {
+                    person.questions.extend(line(key));
                 }
             }
-            waits.approvals = index.proposed(None);
-            waits.approvals_total = waits.approvals.len();
-            waits.approvals.truncate(SHOWN);
-            waits
+            for (at, _, artifact) in index.undecided() {
+                let (shown, total) = if artifact {
+                    (&mut person.artifacts, &mut person.artifacts_total)
+                } else {
+                    (&mut person.facts, &mut person.facts_total)
+                };
+                *total += 1;
+                if shown.len() < SHOWN {
+                    shown.push(at);
+                }
+            }
+            person
         });
-        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, waits })
+        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person })
     }
 
     /// What this caller asked for, and what it made that waits for approval. Needs `read`.
@@ -102,9 +124,13 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         let (asked_total, asked) = index.asked(who.name.as_str());
-        let asked =
-            asked.take(ASKED_SHOWN).filter_map(|key| index.line(key, now)).map(|(_, line)| line).collect();
-        Ok(Outbox { asked, asked_total, waits_for_approval: index.proposed(Some(who.name.as_str())) })
+        let asked = asked.take(ASKED_SHOWN).filter_map(|key| index.line(key, now)).map(|shown| shown.line);
+        let mine = index.undecided().filter(|(_, by, artifact)| *artifact && *by == Some(who.name.as_str()));
+        Ok(Outbox {
+            asked: asked.collect(),
+            asked_total,
+            waits_for_approval: mine.map(|(at, ..)| at).collect(),
+        })
     }
 
     /// One task with its versions, and its whole chain up and down. Needs `read`.
@@ -127,20 +153,13 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         let missing = || Error::NotFound(key.clone());
-        let (stage, line) = index.line(key, now).ok_or_else(missing)?;
+        let line = index.line(key, now).ok_or_else(missing)?;
         let task = versions.into_iter().next_back().ok_or_else(missing)?.1;
         let lines = |keys: Vec<Key>| -> Vec<Line> {
-            keys.iter().filter_map(|key| index.line(key, now)).map(|(_, line)| line).collect()
+            keys.iter().filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
         };
         let ((above, cut_above), (below, cut_below)) = (index.above(key), index.below(key));
-        Ok(Story {
-            line: BoardLine { stage, line },
-            task,
-            steps,
-            above: lines(above),
-            below: lines(below),
-            cut: cut_above || cut_below,
-        })
+        Ok(Story { line, task, steps, above: lines(above), below: lines(below), cut: cut_above || cut_below })
     }
 
     /// Every task by how far it is, in pages. Needs `read`.
@@ -156,10 +175,11 @@ impl<S: Store> Team<S> {
         let all = [Stage::Ready, Stage::Blocked, Stage::Claimed, Stage::Waiting, Stage::Done, Stage::Dropped];
         let mut counts: BTreeMap<Stage, usize> = all.map(|stage| (stage, 0)).into();
         let (mut keys, mut total, mut more) = (Vec::new(), 0, false);
-        for (key, agent, stage) in index.stages(now) {
+        for (key, entry, stage) in index.stages(now) {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
-                || ask.agent.as_ref().is_some_and(|wanted| Some(wanted) != agent)
+                || ask.agent.as_ref().is_some_and(|wanted| Some(wanted) != entry.agent.as_ref())
+                || ask.asked_by.as_ref().is_some_and(|wanted| *wanted != entry.asked_by)
             {
                 continue;
             }
@@ -171,8 +191,16 @@ impl<S: Store> Team<S> {
             }
         }
         let next = keys.last().filter(|_| more).map(|&key| key.clone());
-        let line = |key: &Key| index.line(key, now).map(|(stage, line)| BoardLine { stage, line });
-        Ok(Board { counts, lines: keys.into_iter().filter_map(line).collect(), total, next })
+        let (agents, askers) = if ask.names { index.names() } else { Default::default() };
+        Ok(Board {
+            counts,
+            lines: keys.into_iter().filter_map(|key| index.line(key, now)).collect(),
+            total,
+            next,
+            upto: index.upto,
+            agents,
+            askers,
+        })
     }
 
     /// What changed after a commit, oldest change first, about `limit` at once and at most 1,000. Needs `read`.
@@ -182,7 +210,7 @@ impl<S: Store> Team<S> {
         self.may(who, Role::Read, "watching")?;
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
-        let more = news.records.len() >= limit;
+        let more = news.records.len() + news.unreadable.len() >= limit;
         let shown = news.records.into_iter().filter(|record| !is_below(&record.key, Lock::SCOPE));
         let changed = shown.map(|record| ChangedFact {
             key: record.key,
@@ -192,7 +220,7 @@ impl<S: Store> Team<S> {
             at: record.recorded_at,
             by: record.by,
         });
-        Ok(Changes { changed: changed.collect(), upto: news.upto, more })
+        Ok(Changes { changed: changed.collect(), unreadable: news.unreadable, upto: news.upto, more })
     }
 
     pub(crate) fn may_work(&self, who: &Who, what: &'static str) -> Result<(), Error> {
@@ -239,14 +267,24 @@ impl<S: Store> Team<S> {
         self.index.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Takes in what anyone wrote since the last time, also from another program.
+    /// Takes in what anyone wrote since the last time, also from another program. Those who ask at the same moment
+    /// share one reading.
     pub(crate) async fn refresh(&self) -> Result<(), Error> {
+        let mine = self.wanted.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut answered = self.reading.lock().await;
+        if *answered >= mine {
+            return Ok(());
+        }
+        // Whoever asked before this moment is served by this reading, because it starts after they asked.
+        let all = self.wanted.load(Ordering::SeqCst);
         loop {
             let from = self.index().upto;
             let news = self.store.changed(from, PART).await?;
-            let last = news.records.len() < PART;
-            self.index().follow(news);
-            if last {
+            let upto = news.upto;
+            // A store may give fewer than it was asked for, so only a commit that stays the same is the last.
+            self.index().follow(from, news);
+            if upto == from {
+                *answered = all;
                 return Ok(());
             }
         }
@@ -259,6 +297,26 @@ impl<S: Store> Team<S> {
         Ok(found.into_iter().flatten().map(|record| (record.key.clone(), record)).collect())
     }
 
+    /// The same, without those that nobody can read, which are named.
+    pub(crate) async fn readable(
+        &self,
+        mut keys: BTreeSet<Key>,
+    ) -> Result<(BTreeMap<Key, Record>, Vec<Unreadable>), Error> {
+        let mut unreadable = Vec::new();
+        loop {
+            match self.newest(keys.clone()).await {
+                Err(Error::Store(StoreError::Unreadable(bad)))
+                    if bad.iter().any(|one| keys.contains(&one.key)) =>
+                {
+                    self.index().damaged(&bad);
+                    keys.retain(|key| !bad.iter().any(|one| one.key == *key));
+                    unreadable.extend(bad);
+                }
+                found => return Ok((found?, unreadable)),
+            }
+        }
+    }
+
     pub(crate) async fn read_task(&self, key: &Key) -> Result<(Version, Task), Error> {
         let found = self.newest([key.clone()].into()).await?.remove(key);
         let task = found.filter(|record| is_below(&record.key, Task::SCOPE));
@@ -268,8 +326,8 @@ impl<S: Store> Team<S> {
 
     pub(crate) async fn line(&self, key: &Key) -> Result<Line, Error> {
         self.refresh().await?;
-        let line = self.index().line(key, self.now()).map(|(_, line)| line);
-        line.ok_or_else(|| Error::NotFound(key.clone()))
+        let line = self.index().line(key, self.now());
+        line.map(|shown| shown.line).ok_or_else(|| Error::NotFound(key.clone()))
     }
 
     /// Writes all of it, or gives `None` if something moved since it was read.
@@ -287,11 +345,11 @@ impl<S: Store> Team<S> {
 }
 
 /// What a caller may do. An agent never gets more than `work`, whatever its key says.
-fn role(who: &Who) -> Role {
+pub(crate) fn role(who: &Who) -> Role {
     if is_agent(who) { who.role.min(Role::Work) } else { who.role }
 }
 
-fn author(who: &Who) -> Author {
+pub(crate) fn author(who: &Who) -> Author {
     let (name, session) = (Some(who.name.to_string()), Some(who.instance.clone()));
     let (agent, person) = if is_agent(who) { (name, None) } else { (None, name) };
     Author { agent, person, model: who.model.clone(), session }

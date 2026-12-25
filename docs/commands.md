@@ -392,11 +392,13 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep ask` | Asks a person. The task then waits for the answer |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
+| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest. It makes no new version. Only for a person |
+| `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
-| `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person accepted |
+| `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
-| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people |
+| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
 
 ### login
 
@@ -463,7 +465,7 @@ The folder holds:
 | --- | --- |
 | `TASK.md` | The task in words, and how to give it back |
 | `inputs/` | Each input at the version of the claim. An artifact is a file or a folder, and a fact is a `.fact.json` |
-| `agent/` | The files of the agent that you are, if a person accepted one |
+| `agent/` | The files of the agent that you are, if a person approved one |
 | `outputs/` | Your results. The path is the key: `outputs/reports/weekly.md` becomes `reports/weekly`. A folder that ends in `.folder` is one result |
 | `facts.json` | You make it, if you found facts. It is a batch as for [apply](#apply) |
 | `next.json` | You make it, if more is to do. It is a list as for `assign` |
@@ -702,6 +704,8 @@ The message can change between releases. The code does not. `current` is there w
 | `disk` | A file could not be read or written | Look at its rights and the free space, then type the same command again |
 | `lost` | Your claim is over | Keep your files, and run `factkeep pull` in the folder |
 | `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |
+| `locked` | A task that someone works on has a lock on this key. Nothing was written | Wait until that task is finished |
+| `withdrawn` | A person took back every approved version of this agent, so it gets no task | Ask a person to approve a better version |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 
 ## Who wrote it

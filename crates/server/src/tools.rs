@@ -300,8 +300,12 @@ pub(crate) async fn call(
                     Some(held) => held.open(caller).map(|(held, who)| (Some(held), who))?,
                     None => (None, who.clone()),
                 };
-                let Assigned { tasks, held } = block_on(space.team.assign(&who, &assign(tasks, held)?))?;
+                let Assigned { tasks, existed, held } =
+                    block_on(space.team.assign(&who, &assign(tasks, held)?))?;
                 let mut shown = json!({"tasks": tasks});
+                if !existed.is_empty() {
+                    shown["existed"] = json!(existed);
+                }
                 if let Some(held) = held {
                     shown["held"] = held_shown(caller, &who, &held);
                 }
