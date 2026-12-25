@@ -33,14 +33,7 @@ impl RemoteStore {
         if at != At::Latest {
             return Ok(at);
         }
-        let mut after = CommitId(0);
-        loop {
-            let Changed { upto, .. } = self.changed_part(after, MOST_KEYS)?;
-            if upto == after {
-                return Ok(At::Commit(after));
-            }
-            after = upto;
-        }
+        Ok(At::Commit(self.changed_part(CommitId(0), 1)?.last))
     }
 
     fn changed_part(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {

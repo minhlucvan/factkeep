@@ -97,6 +97,13 @@ a_decision_is_shown_with_its_version_from_its_date_on: left "First.", right "Sec
 team::a_decision_and_a_lock_are_kept_by_the_server: `check` over MCP said that nothing needs attention
 ```
 
+With the field `last` of the changes, first taken from the end of each part:
+
+```text
+team::the_first_part_of_the_changes_names_the_end: left 15, right 25
+the_moment_of_a_large_question_is_found_while_others_write: it follows the writers without an end
+```
+
 The tests for `locked` and `withdrawn` were green at once. The engine already refused both, and the breaks below show that the tests notice it.
 
 ## Broken on purpose
@@ -267,7 +274,8 @@ Totals: 18 passed, 0 failed (18 items)
 verify passed
 
 836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored. After the merge of the changed task engine and the newest server, with `approve` and `refuse`: 907 passed, 0 failed, 68 ignored, `verify passed`. With decisions that can be seen: 909 passed, 0 failed, 68 ignored
-Totals: 18 passed, 0 failed (18 items), `verify passed`. The run before it stopped at `works_beside_a_person` in `crates/store-vault`, which this change does not touch. Alone, that test failed in 2 of 40 runs: when a person commits at the same moment, a new note can stay half added in Git.
+Totals: 18 passed, 0 failed (18 items), `verify passed`. The run before it stopped at `works_beside_a_person` in `crates/store-vault`, which this change does not touch. Alone, that test failed in 2 of 40 runs: when a person commits at the same moment, a new note can stay half added in Git. With the archived task engine, the newest server and `last`: 916 passed, 0 failed, 68 ignored
+Totals: 18 passed, 0 failed (18 items), `verify passed`.
 ```
 
 ## Not run

@@ -201,7 +201,7 @@ fn every_part_of_a_large_question_asks_about_one_moment() {
     let address = small(move |asked| {
         let ask: Value = serde_json::from_slice(&asked.body).unwrap();
         let answer = if asked.line.contains("/changed") {
-            json!({"records": [], "unreadable": [], "upto": 7})
+            json!({"records": [], "unreadable": [], "upto": 7, "last": 7})
         } else {
             kept.lock().unwrap().push(ask["at"].clone());
             json!({"records": vec![Value::Null; ask["keys"].as_array().unwrap().len()]})
@@ -225,9 +225,11 @@ fn what_cannot_be_read_is_named_once_over_all_parts() {
     let address = small(move |asked| {
         let ask: Value = serde_json::from_slice(&asked.body).unwrap();
         let answer = match ask["after"].as_u64().unwrap() {
-            0 => json!({"records": [record("a")], "unreadable": [bad("bad"), bad("mended")], "upto": 5}),
-            5 => json!({"records": [record("mended")], "unreadable": [bad("bad")], "upto": 7}),
-            _ => json!({"records": [], "unreadable": [bad("bad")], "upto": 7}),
+            0 => {
+                json!({"records": [record("a")], "unreadable": [bad("bad"), bad("mended")], "upto": 5, "last": 7})
+            }
+            5 => json!({"records": [record("mended")], "unreadable": [bad("bad")], "upto": 7, "last": 7}),
+            _ => json!({"records": [], "unreadable": [bad("bad")], "upto": 7, "last": 7}),
         };
         ("200 OK".into(), serde_json::to_vec(&answer).unwrap())
     });
@@ -239,6 +241,25 @@ fn what_cannot_be_read_is_named_once_over_all_parts() {
     assert_eq!(unreadable, ["bad"], "once, and not what was mended meanwhile");
 }
 
+/// Scenario: remote-store: Others write while many facts are read
+#[test]
+fn the_moment_of_a_large_question_is_found_while_others_write() {
+    let address = small(move |asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let answer = if let Some(after) = ask["after"].as_u64() {
+            assert!(after < 50, "it follows the writers without an end");
+            json!({"records": [], "unreadable": [], "upto": after + 1, "last": after + 7})
+        } else {
+            assert_eq!(ask["at"], json!({"commit": 7}));
+            json!({"records": vec![Value::Null; ask["keys"].as_array().unwrap().len()]})
+        };
+        ("200 OK".into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let keys: Vec<Key> = (0..2_500).map(|number| key(&format!("many/{number}"))).collect();
+    assert_eq!(block_on(store.get_many(&keys, At::Latest)).unwrap().len(), 2_500);
+}
+
 /// Scenario: remote-store: An answer would be too large
 #[test]
 fn an_answer_that_is_too_large_is_asked_for_in_parts() {
@@ -248,7 +269,7 @@ fn an_answer_that_is_too_large_is_asked_for_in_parts() {
     let address = small(move |asked| {
         let ask: Value = serde_json::from_slice(&asked.body).unwrap();
         let (status, answer) = if asked.line.contains("/changed") {
-            ("200 OK", json!({"records": [], "unreadable": [], "upto": 7}))
+            ("200 OK", json!({"records": [], "unreadable": [], "upto": 7, "last": 7}))
         } else {
             let keys = ask["keys"].as_array().unwrap();
             if keys.len() > 3 || keys.contains(&json!("huge")) {
