@@ -47,6 +47,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Questions
 
+- [[Q-agents-around-the-clock]]: Should work on tasks come before schemas and plugins? (open)
 - [[Q-connectors-are-folders]]: Can a connector be only a program that fills a folder? (open)
 - [[Q-first-plugin-kind]]: Should the first plugin kind be a processor, not a selector? (open)
 - [[Q-licence-before-contributors]]: Are the licence and the terms for contributors settled? (answered)
