@@ -28,6 +28,23 @@ const MAY_USE: &[(&str, &[&str])] = &[
         ],
     ),
     ("factkeep", &["clap", "factkeep-app", "factkeep-contract", "pollster", "serde_json"]),
+    (
+        "factkeep-review",
+        &[
+            "base64",
+            "factkeep-contract",
+            "factkeep-core",
+            "getrandom",
+            "hmac",
+            "pollster",
+            "serde",
+            "serde_json",
+            "sha2",
+            "similar",
+            "thiserror",
+            "tiny_http",
+        ],
+    ),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
     ("xtask", &["serde_json"]),
 ];
@@ -40,6 +57,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ("factkeep-store-vault", &["factkeep-conformance", "tempfile"]),
     ("factkeep-app", &["pollster", "tempfile"]),
     ("factkeep", &["tempfile"]),
+    ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
 ];
 
 const PURE: &[&str] = &["crates/contract/src", "crates/core/src"];

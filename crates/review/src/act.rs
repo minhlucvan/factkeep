@@ -1,0 +1,217 @@
+//! What the person does. Each act is one commit, for exactly the version they saw.
+
+use factkeep_contract::{
+    Act, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError, Value,
+    Version, Write,
+};
+use factkeep_core::{Standing, blocks, find};
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::desk::{Desk, Ground, Refusal, Reviewed, comment, unmoved};
+use crate::view::{at_version, read};
+
+/// How often to try again when an agent wrote at the same moment.
+const TRIES: usize = 5;
+const MOST_WORDS: usize = 10_000;
+
+#[derive(Deserialize)]
+pub struct Said {
+    key: Key,
+    version: Version,
+    #[serde(default)]
+    words: String,
+    #[serde(default)]
+    at: Option<Place>,
+}
+
+#[derive(Deserialize)]
+pub struct Decided {
+    act: Act,
+    #[serde(flatten)]
+    said: Said,
+}
+
+#[derive(Deserialize)]
+pub struct Settled {
+    key: Key,
+}
+
+impl<S: Store> Desk<S> {
+    pub async fn say(&self, said: Said) -> Result<Value, Refusal> {
+        words(&said.words)?;
+        for _ in 0..TRIES {
+            let reviewed = self.one(&said.key).await?;
+            let write = self.comment_on(at_version(&reviewed.versions, said.version)?, &said).await?;
+            let key = write.key.clone();
+            match self.store.commit(vec![write], vec![Expected { key: key.clone(), version: None }]).await {
+                Err(StoreError::Conflict { .. }) => {}
+                done => return done.map(|_| json!({"key": key})).map_err(Refusal::from),
+            }
+        }
+        Err(busy())
+    }
+
+    pub async fn decide(&self, Decided { act, said }: Decided) -> Result<Value, Refusal> {
+        if act == Act::Comment {
+            return Err(Refusal::new(400, "a decision is `approve` or `refuse`"));
+        }
+        let spoken = !said.words.trim().is_empty();
+        if spoken {
+            words(&said.words)?;
+        }
+        for _ in 0..TRIES {
+            let reviewed = self.one(&said.key).await?;
+            let record = at_version(&reviewed.versions, said.version)?;
+            let newest = &reviewed.versions[reviewed.versions.len() - 1];
+            if newest.version != record.version {
+                let newest = newest.version.0;
+                return Err(Refusal::new(
+                    409,
+                    format!("version {newest} arrived while you were reading. Look at it, then decide"),
+                ));
+            }
+            let asked = match act {
+                Act::Approve => Standing::Approved,
+                _ => Standing::Refused,
+            };
+            if !spoken && self.stand(record, &reviewed).standing == asked {
+                return Ok(json!({}));
+            }
+            if act == Act::Refuse && !spoken && !self.has_open_comment(record, &reviewed).await? {
+                return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
+            }
+
+            let mut expected = vec![Expected { key: record.key.clone(), version: Some(record.version) }];
+            if act == Act::Approve {
+                let underneath = self.underneath(std::slice::from_ref(record)).await?;
+                let moved = Ground::under(record, &underneath).moved;
+                if !moved.is_empty() {
+                    let moved = moved.iter().map(Key::as_str).collect::<Vec<_>>().join(", ");
+                    let problem = format!(
+                        "this work no longer holds, because these facts moved: {moved}. Refuse it, so that an agent brings it up to date"
+                    );
+                    return Err(Refusal::new(409, problem));
+                }
+                expected.extend(unmoved(&underneath).filter(|source| source.key != record.key));
+            }
+
+            let mut writes = Vec::new();
+            if spoken {
+                writes.push(self.comment_on(record, &said).await?);
+            }
+            let key = Review::decision_key(&record.key);
+            let last = reviewed.decisions.last().map(|decision| decision.version);
+            let mut fact = about(record);
+            fact.status = if act == Act::Refuse { Status::Disputed } else { Status::Supported };
+            if act == Act::Refuse {
+                let scope = Review::scope(&record.key);
+                fact.text = format!("Refused. The open comments below `{scope}` say what is wrong.");
+            }
+            let review = Review { act, at: None, by: self.by.clone(), seal: None };
+            self.seal.close(&key, next(last), &mut fact, review, record);
+            expected
+                .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
+            expected.push(Expected { key: key.clone(), version: last });
+            writes.push(Write { key, fact });
+            match self.store.commit(writes, expected).await {
+                // Something moved between reading and writing. Look again: the reason may be one the person must see.
+                Err(StoreError::Conflict { .. }) => {}
+                done => return done.map(|_| json!({})).map_err(Refusal::from),
+            }
+        }
+        Err(busy())
+    }
+
+    pub async fn settle(&self, Settled { key }: Settled) -> Result<Value, Refusal> {
+        for _ in 0..TRIES {
+            let history = self
+                .store
+                .history(std::slice::from_ref(&key), factkeep_contract::At::Latest)
+                .await?
+                .remove(0);
+            let not_a_comment = || Refusal::new(400, format!("`{key}` is not a comment"));
+            if !Review::is_review_key(&key) {
+                return Err(not_a_comment());
+            }
+            let (Some(first), Some(last)) = (history.first(), history.last()) else {
+                return Err(Refusal::new(404, format!("there is no comment named `{key}`")));
+            };
+            let review =
+                Review::read(&first.fact).and_then(Result::ok).filter(|review| review.act == Act::Comment);
+            let review = review.ok_or_else(not_a_comment)?;
+            let source = first.fact.rests_on.iter().find(|source| comment(&source.key, &key).is_some());
+            let Dependency { key: of, version } = source.ok_or_else(not_a_comment)?;
+            let reviewed = self.one(of).await?;
+            let record = at_version(&reviewed.versions, *version)?;
+            // The words the person saw, whatever an agent wrote on top of them.
+            let mut fact = first.fact.clone();
+            fact.status = Status::Superseded;
+            self.seal.close(&key, next(Some(last.version)), &mut fact, review, record);
+            let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
+            match self.store.commit(vec![Write { key: key.clone(), fact }], expected).await {
+                Err(StoreError::Conflict { .. }) => {}
+                done => return done.map(|_| json!({})).map_err(Refusal::from),
+            }
+        }
+        Err(busy())
+    }
+
+    async fn comment_on(&self, record: &Record, said: &Said) -> Result<Write, Refusal> {
+        if let Some(at) = &said.at {
+            let work = read(&record.fact).map_err(|problem| Refusal::new(400, problem))?;
+            if find(&work.body, &blocks(&work.body), at).is_none() {
+                return Err(Refusal::new(
+                    400,
+                    "this place is not in that version, or could be more than one. Comment on the whole work instead",
+                ));
+            }
+        }
+        let taken = self.keys(Some(&Review::scope(&record.key))).await?;
+        let last = taken.iter().filter_map(|key| comment(&record.key, key)).max().unwrap_or_default();
+        let key = Review::comment_key(&record.key, last.saturating_add(1));
+        let mut fact = about(record);
+        fact.text = said.words.trim().to_owned();
+        let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
+        self.seal.close(&key, next(None), &mut fact, review, record);
+        Ok(Write { key, fact })
+    }
+
+    async fn has_open_comment(&self, record: &Record, reviewed: &Reviewed) -> Result<bool, StoreError> {
+        Ok(self.comments(&record.key).await?.iter().any(|history| {
+            let on_this = history
+                .first()
+                .is_some_and(|first| Review::version_of(first, &record.key) == Some(record.version));
+            let last = history.last().filter(|last| last.fact.status == Status::Proposed);
+            on_this && last.is_some_and(|last| self.sealed(last, &reviewed.versions))
+        }))
+    }
+}
+
+/// A fact that a person states about one exact version. It is open until its status says otherwise.
+fn about(record: &Record) -> Fact {
+    let mut fact = Fact::new(Value::Null, Kind::Asserted, Status::Proposed);
+    fact.rests_on = vec![Dependency { key: record.key.clone(), version: record.version }];
+    fact
+}
+
+fn next(last: Option<Version>) -> Version {
+    Version(last.map_or(0, |last| last.0) + 1)
+}
+
+fn words(words: &str) -> Result<(), Refusal> {
+    if words.trim().is_empty() {
+        Err(Refusal::new(400, "a comment needs words"))
+    } else if words.chars().count() > MOST_WORDS {
+        Err(Refusal::new(400, format!("a comment can have at most {MOST_WORDS} characters")))
+    } else {
+        Ok(())
+    }
+}
+
+fn busy() -> Refusal {
+    Refusal::new(
+        409,
+        "agents are writing to this work right now, so nothing was saved. Try again in a moment",
+    )
+}

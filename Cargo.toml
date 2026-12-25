@@ -10,22 +10,29 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 factkeep-app = { path = "crates/app" }
 factkeep-conformance = { path = "crates/conformance" }
 factkeep-contract = { path = "crates/contract" }
 factkeep-core = { path = "crates/core" }
+factkeep-review = { path = "crates/review" }
 factkeep-store-memory = { path = "crates/store-memory" }
 factkeep-store-sqlite = { path = "crates/store-sqlite" }
 factkeep-store-vault = { path = "crates/store-vault" }
+getrandom = "0.4"
+hmac = "0.13"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 pollster = "0.4"
 pulldown-cmark = { version = "0.13", default-features = false }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
+similar = "3"
 tempfile = "3"
 thiserror = "2"
+tiny_http = "0.12"
 toml = "1"
 
 [workspace.lints.rust]
