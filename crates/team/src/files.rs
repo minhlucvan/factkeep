@@ -94,6 +94,34 @@ impl Hash {
     }
 }
 
+/// Passes bytes on, and gives their hash at the end.
+pub(crate) struct Hashing<'a> {
+    into: &'a mut dyn io::Write,
+    hasher: Sha256,
+}
+
+impl<'a> Hashing<'a> {
+    pub fn new(into: &'a mut dyn io::Write) -> Self {
+        Self { into, hasher: Sha256::new() }
+    }
+
+    pub fn finish(self) -> Hash {
+        Hash(self.hasher.finalize().into())
+    }
+}
+
+impl io::Write for Hashing<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let count = self.into.write(bytes)?;
+        self.hasher.update(&bytes[..count]);
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.into.flush()
+    }
+}
+
 impl Files {
     /// Uses this folder, and makes it if there is none. What a program that was killed left half written goes after
     /// a day.

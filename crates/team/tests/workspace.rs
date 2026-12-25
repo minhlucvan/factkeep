@@ -1,0 +1,671 @@
+//! A task as a folder: what comes, what goes back, and what nobody may lose.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Read;
+use std::path::Path;
+use std::sync::Arc;
+
+use factkeep_contract::wire::Refusal;
+use factkeep_contract::{
+    At, Author, Claim, Expected, Fact, Input, Key, Kind, Record, State, Status, Store, Task, Timestamp,
+    Version, Write,
+};
+use factkeep_store_memory::MemoryStore;
+use factkeep_team::files::Hash;
+use factkeep_team::shapes::{Claimed, Held, Push, Pushed};
+use factkeep_team::workspace::{Desk, Stopped, Workspace};
+use pollster::block_on;
+use serde_json::{Value, json};
+
+/// A small place with tasks. It does what the engine promises about a push, and it can fail on demand.
+struct Office {
+    store: MemoryStore,
+    files: RefCell<BTreeMap<Hash, Vec<u8>>>,
+    /// Ends the program after the commit, before the answer.
+    dies_after_commit: Cell<bool>,
+    /// Gives this many files and then half of one.
+    gives: Cell<usize>,
+    /// Gives other bytes than those asked for.
+    lies: Cell<bool>,
+    /// What someone else writes just before the next push arrives.
+    in_between: RefCell<Option<(Key, Value)>>,
+    pushes: Cell<usize>,
+}
+
+fn key(text: &str) -> Key {
+    Key::parse(text).unwrap()
+}
+
+fn refusal(code: &str) -> Refusal {
+    Refusal { code: code.into(), message: format!("refused: {code}"), store: None }
+}
+
+const TASK: &str = "sys/tasks/1";
+
+impl Office {
+    fn new() -> Self {
+        let now = Timestamp::from_millis(0).unwrap();
+        Self {
+            store: MemoryStore::new(Arc::new(move || now)),
+            files: RefCell::default(),
+            dies_after_commit: Cell::new(false),
+            gives: Cell::new(usize::MAX),
+            lies: Cell::new(false),
+            in_between: RefCell::default(),
+            pushes: Cell::new(0),
+        }
+    }
+
+    fn write(&self, name: &str, value: Value) -> Version {
+        let write = Write { key: key(name), fact: Fact::new(value, Kind::Observed, Status::Proposed) };
+        let saw = self.newest(name).map(|record| record.version);
+        let expected = vec![Expected { key: key(name), version: saw }];
+        block_on(self.store.commit(vec![write], expected, Author::default())).unwrap().versions[0]
+    }
+
+    fn newest(&self, name: &str) -> Option<Record> {
+        self.records(&[(key(name), None)]).unwrap().remove(0)
+    }
+
+    fn version(&self, name: &str) -> u64 {
+        self.newest(name).map_or(0, |record| record.version.0)
+    }
+
+    fn body(&self, name: &str) -> Value {
+        self.newest(name).unwrap().fact.value["_artifact"]["body"].clone()
+    }
+
+    fn keep(&self, bytes: &[u8]) -> Value {
+        let hash = Hash::of(bytes);
+        self.files.borrow_mut().insert(hash, bytes.to_vec());
+        json!({"outside": {"sha256": hash, "size": bytes.len()}})
+    }
+
+    fn task(&self) -> Task {
+        serde_json::from_value(self.newest(TASK).unwrap().fact.value["_task"].clone()).unwrap()
+    }
+
+    fn set_task(&self, task: &Task) -> Held {
+        Held { task: key(TASK), claim: self.write(TASK, json!({"_task": task})) }
+    }
+
+    /// Claims a task with these inputs at their newest versions.
+    fn claim(&self, inputs: &[&str]) -> Claimed {
+        let input = |name: &&str| Input {
+            key: key(name),
+            version: Some(self.newest(name).unwrap().version),
+            newest: true,
+        };
+        let claim = Claim {
+            by: "agents/writer".into(),
+            instance: "run-1".into(),
+            agent: None,
+            until: Timestamp::from_millis(1).unwrap(),
+        };
+        let task = Task {
+            title: "Write the weekly report".into(),
+            goal: "Say what the spend was.".into(),
+            agent: None,
+            asked_by: "people/ana".into(),
+            asked_at: Timestamp::from_millis(0).unwrap(),
+            parent: None,
+            depth: 0,
+            after: vec![],
+            inputs: inputs.iter().map(input).collect(),
+            locks: vec![],
+            tries: 1,
+            asked: 0,
+            state: State::Claimed(claim),
+            outputs: vec![],
+            note: String::new(),
+        };
+        Claimed { held: self.set_task(&task), task }
+    }
+
+    /// The task as it is now, for the instance that still holds it.
+    fn again(&self) -> Claimed {
+        let claim = self.newest(TASK).unwrap().version;
+        Claimed { held: Held { task: key(TASK), claim }, task: self.task() }
+    }
+}
+
+impl Desk for Office {
+    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Refusal> {
+        let keys: Vec<_> = wanted.iter().map(|(key, _)| key.clone()).collect();
+        let histories = block_on(self.store.history(&keys, At::Latest)).unwrap();
+        let pick = |((_, version), all): (&(Key, Option<Version>), Vec<Record>)| match version {
+            Some(version) => all.into_iter().find(|record| record.version == *version),
+            None => all.into_iter().last(),
+        };
+        Ok(wanted.iter().zip(histories).map(pick).collect())
+    }
+
+    fn has(&self, file: &Hash) -> Result<bool, Refusal> {
+        Ok(self.files.borrow().contains_key(file))
+    }
+
+    fn send(&self, file: &Hash, size: u64, from: &mut dyn Read) -> Result<(), Refusal> {
+        let mut bytes = Vec::new();
+        from.read_to_end(&mut bytes).unwrap();
+        assert_eq!((Hash::of(&bytes), bytes.len() as u64), (*file, size));
+        self.files.borrow_mut().insert(*file, bytes);
+        Ok(())
+    }
+
+    fn fetch(&self, file: &Hash, into: &mut dyn std::io::Write) -> Result<(), Refusal> {
+        let bytes = self.files.borrow().get(file).cloned().ok_or_else(|| refusal("not_found"))?;
+        if self.gives.get() == 0 {
+            into.write_all(&bytes[..bytes.len() / 2]).unwrap();
+            return Err(refusal("network"));
+        }
+        self.gives.set(self.gives.get() - 1);
+        let bytes = if self.lies.get() { bytes.iter().map(|byte| byte ^ 1).collect() } else { bytes };
+        into.write_all(&bytes).map_err(|_| refusal("network"))
+    }
+
+    fn push(&self, push: &Push) -> Result<Pushed, Refusal> {
+        self.pushes.set(self.pushes.get() + 1);
+        if let Some((key, value)) = self.in_between.take() {
+            self.write(key.as_str(), value);
+        }
+        let held = push.held.clone().unwrap();
+        let mut task = self.task();
+        let before = task.outputs.len();
+        if self.newest(TASK).unwrap().version != held.claim || !matches!(task.state, State::Claimed(_)) {
+            return Err(refusal("lost"));
+        }
+        let mut writes = Vec::new();
+        let mut expected = vec![Expected { key: held.task.clone(), version: Some(held.claim) }];
+        for made in &push.artifacts {
+            let fact = Fact::new(made.artifact.clone(), Kind::Observed, Status::Proposed);
+            writes.push(Write { key: made.key.clone(), fact });
+            expected.push(Expected { key: made.key.clone(), version: made.saw });
+            let version = Version(made.saw.map_or(1, |saw| saw.0 + 1));
+            task.outputs.push(factkeep_contract::Dependency { key: made.key.clone(), version });
+        }
+        for change in &push.facts {
+            let name = key(change["key"].as_str().unwrap());
+            let fact = Fact::new(change["set"]["value"].clone(), Kind::Observed, Status::Proposed);
+            writes.push(Write { key: name.clone(), fact });
+            expected.push(Expected { key: name.clone(), version: None });
+            task.outputs.push(factkeep_contract::Dependency { key: name, version: Version(1) });
+        }
+        task.asked += push.next.len() as u32;
+        task.note.clone_from(&push.note);
+        if push.done {
+            task.state = State::Done;
+        }
+        writes.push(Write {
+            key: held.task.clone(),
+            fact: Fact::new(json!({"_task": task}), Kind::Observed, Status::Proposed),
+        });
+        block_on(self.store.commit(writes, expected, Author::default())).map_err(|_| refusal("conflict"))?;
+        if self.dies_after_commit.replace(false) {
+            return Err(refusal("network"));
+        }
+        let claim = Version(held.claim.0 + 1);
+        let held = (!push.done).then_some(Held { claim, ..held });
+        Ok(Pushed { written: task.outputs.split_off(before), tasks: vec![], held })
+    }
+}
+
+fn artifact(title: &str, body: Value) -> Value {
+    json!({"_artifact": {"title": title, "body": body}})
+}
+
+/// An office with a document, a table, a folder and a plain fact, and a claimed task that uses them all.
+fn office() -> (Office, Claimed) {
+    let office = Office::new();
+    let mut draft = artifact("The draft", json!({"markdown": "# Draft\n"}));
+    draft["_artifact"]["cites"] = json!([{"at": {"element": "x"}, "key": "team/spend"}]);
+    office.write("reports/draft", draft);
+    office.write("reports/draft", artifact("The draft", json!({"markdown": "# Second draft\n"})));
+    office.write(
+        "data/spend",
+        artifact("Spend", json!({"table": {"columns": ["day", "eur"], "rows": [["mon", 5]]}})),
+    );
+    let page = json!({"path": "index.html", "media": "text/html", "bytes": office.keep(b"<p>hi</p>")});
+    let style = json!({"path": "css/site.css", "media": "text/css", "bytes": office.keep(b"p {}")});
+    office.write("web/site", artifact("Site", json!({"folder": {"files": [style, page]}})));
+    office.write("team/spend", json!(5));
+    let claimed = office.claim(&["reports/draft", "data/spend", "web/site", "team/spend"]);
+    (office, claimed)
+}
+
+fn pull(office: &Office, claimed: &Claimed, root: &Path) -> Result<(), Stopped> {
+    Workspace::pull(office, root, claimed).map(|_| ())
+}
+
+fn push(office: &Office, root: &Path) -> Result<Vec<String>, Stopped> {
+    let sent = Workspace::open(root)?.push(office, false, "")?;
+    Ok(sent.written.iter().map(|one| format!("{} {}", one.key, one.version.0)).collect())
+}
+
+fn read(root: &Path, path: &str) -> String {
+    fs::read_to_string(root.join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
+}
+
+fn put(root: &Path, path: &str, text: &str) {
+    let path = root.join(path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+/// Scenario: agent-workspace: An agent gets a task
+#[test]
+fn an_agent_gets_a_task() {
+    let (office, mut claimed) = office();
+    let files = json!([{"path": "AGENT.md", "media": "text/markdown", "bytes": office.keep(b"Be brief.")}]);
+    let version = office.write("agents/writer", artifact("Writer", json!({"folder": {"files": files}})));
+    // The newest version of an input is not the one of the claim.
+    office.write("reports/draft", artifact("The draft", json!({"markdown": "# Third\n"})));
+    if let State::Claimed(claim) = &mut claimed.task.state {
+        claim.agent = Some(factkeep_contract::Dependency { key: key("agents/writer"), version });
+    }
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path().join("weekly");
+    let (_, pulled) = Workspace::pull(&office, &root, &claimed).unwrap();
+    assert!(pulled.left.is_empty());
+    assert_eq!(read(&root, "inputs/reports/draft.md"), "# Second draft\n");
+    assert_eq!(read(&root, "inputs/data/spend.csv"), "day,eur\nmon,5\n");
+    assert_eq!(read(&root, "inputs/web/site.folder/css/site.css"), "p {}");
+    assert_eq!(read(&root, "agent/AGENT.md"), "Be brief.");
+    assert!(read(&root, "inputs/team/spend.fact.json").contains("\"value\": 5"));
+    let task = read(&root, "TASK.md");
+    for part in [
+        "Write the weekly report",
+        "Say what the spend was.",
+        "people/ana",
+        "inputs/reports/draft.md",
+        "outputs/",
+        "factkeep push",
+    ] {
+        assert!(task.contains(part), "{part} is not in {task}");
+    }
+    assert!(root.join("outputs").is_dir());
+    let list: Value = serde_json::from_str(&read(&root, ".factkeep.task.json")).unwrap();
+    assert_eq!(list["inputs"][0]["version"], 2);
+    assert_eq!(list["inputs"][0]["files"][0]["sha256"], json!(Hash::of(b"# Second draft\n")));
+}
+
+/// Scenario: agent-workspace: A pull stops in the middle
+#[test]
+fn a_pull_goes_on_where_it_stopped() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    office.gives.set(1);
+    assert_eq!(pull(&office, &claimed, root).unwrap_err().code(), "network");
+    // Nothing half written has a name, and the folder cannot be pushed yet.
+    assert!(!root.join("inputs/web/site.folder/index.html").exists());
+    assert_eq!(push(&office, root).unwrap_err().code(), "folder");
+    put(root, "inputs/reports/draft.md", "# Mine\n");
+    office.gives.set(1);
+    let (workspace, pulled) = Workspace::pull(&office, root, &claimed).unwrap();
+    assert_eq!(workspace.held(), &claimed.held);
+    assert_eq!(pulled.left, ["inputs/reports/draft.md"]);
+    assert_eq!(read(root, "inputs/reports/draft.md"), "# Mine\n");
+    assert_eq!(read(root, "inputs/web/site.folder/index.html"), "<p>hi</p>");
+}
+
+/// Scenario: agent-workspace: A pull stops in the middle
+#[test]
+fn a_new_claim_replaces_only_what_the_agent_left_alone() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "inputs/reports/draft.md", "# Mine\n");
+    office.write("reports/draft", artifact("The draft", json!({"markdown": "# Third\n"})));
+    office.write("data/spend", artifact("Spend", json!({"markdown": "Now in words"})));
+    let page = json!({"path": "new.html", "media": "text/html", "bytes": office.keep(b"new")});
+    office.write("web/site", artifact("Site", json!({"folder": {"files": [page]}})));
+    let claimed = office.claim(&["reports/draft", "data/spend", "web/site"]);
+    // It stops first, and goes on.
+    office.gives.set(0);
+    pull(&office, &claimed, root).unwrap_err();
+    office.gives.set(9);
+    pull(&office, &claimed, root).unwrap();
+    assert_eq!(read(root, "inputs/reports/draft.md"), "# Mine\n");
+    assert_eq!(read(root, "inputs/data/spend.md"), "Now in words");
+    assert!(!root.join("inputs/data/spend.csv").exists());
+    assert_eq!(read(root, "inputs/web/site.folder/new.html"), "new");
+    assert!(!root.join("inputs/web/site.folder/index.html").exists());
+    // The agent's draft rests on the second version, so the third is a conflict.
+    assert_eq!(push(&office, root).unwrap_err().code(), "conflict");
+    assert_eq!(read(root, "inputs/reports/draft.version-3.md"), "# Third\n");
+}
+
+#[test]
+fn a_folder_with_something_else_is_left_alone() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    put(place.path(), "mine.txt", "mine");
+    assert_eq!(pull(&office, &claimed, place.path()).unwrap_err().code(), "folder");
+    assert_eq!(
+        fs::read_dir(place.path())
+            .unwrap()
+            .flatten()
+            .filter(|one| one.file_name() != ".factkeep.lock")
+            .count(),
+        1
+    );
+}
+
+/// Scenario: agent-workspace: An agent gives back its work
+#[test]
+fn an_agent_gives_back_its_work() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "outputs/reports/weekly.md", "# The week\nFive euros.\n");
+    put(root, "outputs/charts/spend.png", "\u{1}png");
+    put(root, "outputs/deck.folder/a/slide.html", "<p>1</p>");
+    put(root, "inputs/web/site.folder/css/site.css", "p { color: red }");
+    fs::remove_file(root.join("inputs/web/site.folder/index.html")).unwrap();
+    put(root, "inputs/notes.txt", "a note of the agent");
+    put(root, "facts.json", r#"[{"key": "team/week", "set": {"value": 5}}]"#);
+    let changes = Workspace::open(root).unwrap().changes().unwrap();
+    assert_eq!(changes.changed, ["inputs/web/site.folder"]);
+    assert_eq!(changes.new, ["outputs/charts/spend.png", "outputs/deck.folder", "outputs/reports/weekly.md"]);
+    assert_eq!(changes.not_sent, ["inputs/notes.txt"]);
+    let written = push(&office, root).unwrap();
+    for one in ["reports/weekly 1", "charts/spend 1", "deck 1", "web/site 2", "team/week 1"] {
+        assert!(written.iter().any(|written| written == one), "{one} is not in {written:?}");
+    }
+    assert_eq!(written.len(), 5);
+    assert_eq!(office.body("reports/weekly"), json!({"markdown": "# The week\nFive euros.\n"}));
+    let value = office.newest("reports/weekly").unwrap().fact.value;
+    assert_eq!(value["_artifact"]["title"], "The week");
+    assert_eq!(office.body("charts/spend")["file"]["media"], "image/png");
+    let site = office.body("web/site");
+    assert_eq!(site["folder"]["files"].as_array().unwrap().len(), 1);
+    assert_eq!(site["folder"]["files"][0]["path"], "css/site.css");
+    // Nothing is left to send.
+    assert!(push(&office, root).unwrap().is_empty());
+    assert_eq!(office.pushes.get(), 1);
+    // One more change is one more version, and one more fact is one more fact.
+    put(root, "outputs/reports/weekly.md", "# The week\nSix euros.\n");
+    put(
+        root,
+        "facts.json",
+        r#"[{"key": "team/week", "set": {"value": 5}}, {"key": "team/month", "set": {"value": 20}}]"#,
+    );
+    let written = push(&office, root).unwrap();
+    assert!(written.contains(&"reports/weekly 2".into()) && written.contains(&"team/month 1".into()));
+    Workspace::open(root).unwrap().push(&office, true, "All done").unwrap();
+    assert_eq!((office.task().state, &*office.task().note), (State::Done, "All done"));
+    assert!(push(&office, root).unwrap().is_empty());
+    put(root, "outputs/late.md", "late");
+    assert_eq!(push(&office, root).unwrap_err().code(), "folder");
+}
+
+#[test]
+fn a_changed_input_keeps_its_title_and_what_it_cites() {
+    let office = Office::new();
+    let mut draft = artifact("A title by hand", json!({"markdown": "# Draft\n"}));
+    draft["_artifact"]["cites"] = json!([{"at": {"element": "x"}, "key": "team/spend"}]);
+    office.write("reports/draft", draft);
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &office.claim(&["reports/draft"]), root).unwrap();
+    // An agent may also write its version among the outputs.
+    put(root, "outputs/reports/draft.md", "# Better\n");
+    assert_eq!(push(&office, root).unwrap(), ["reports/draft 2"]);
+    let value = office.newest("reports/draft").unwrap().fact.value;
+    assert_eq!(value["_artifact"]["title"], "A title by hand");
+    assert_eq!(value["_artifact"]["cites"][0]["key"], "team/spend");
+    put(root, "inputs/reports/draft.md", "# Which one?\n");
+    let error = push(&office, root).unwrap_err().to_string();
+    assert!(
+        error.contains("inputs/reports/draft.md") && error.contains("outputs/reports/draft.md"),
+        "{error}"
+    );
+}
+
+/// Scenario: agent-workspace: Someone else was first
+#[test]
+fn someone_else_was_first() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "inputs/reports/draft.md", "# Mine\n");
+    put(root, "outputs/reports/weekly.md", "# My week\n");
+    office.write("reports/draft", artifact("The draft", json!({"markdown": "# Theirs\n"})));
+    office.write("reports/weekly", artifact("Week", json!({"markdown": "# Their week\n"})));
+    let Err(Stopped::Moved(asides)) = push(&office, root) else { panic!("it was not refused") };
+    let paths: Vec<_> = asides.iter().map(|aside| &*aside.path).collect();
+    assert_eq!(paths, ["inputs/reports/draft.version-3.md", "outputs/reports/weekly.version-1.md"]);
+    assert_eq!(read(root, paths[0]), "# Theirs\n");
+    assert_eq!(read(root, paths[1]), "# Their week\n");
+    assert_eq!(read(root, "inputs/reports/draft.md"), "# Mine\n");
+    assert_eq!((office.version("reports/draft"), office.version("reports/weekly")), (3, 1));
+    // Pushing again is no way round it.
+    let error = push(&office, root).unwrap_err();
+    assert!(error.code() == "conflict" && error.to_string().contains("draft.version-3.md"), "{error}");
+    assert_eq!(office.pushes.get(), 0);
+    fs::remove_file(root.join(paths[0])).unwrap();
+    fs::rename(root.join(paths[1]), root.join("theirs.md")).unwrap();
+    assert_eq!(push(&office, root).unwrap(), ["reports/draft 4", "reports/weekly 2"]);
+    assert_eq!(office.body("reports/draft"), json!({"markdown": "# Mine\n"}));
+}
+
+/// Scenario: agent-workspace: Someone else was first
+#[test]
+fn someone_else_was_first_at_the_last_moment() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "inputs/web/site.folder/css/site.css", "mine");
+    let page = json!({"path": "theirs.html", "media": "text/html", "bytes": office.keep(b"theirs")});
+    *office.in_between.borrow_mut() =
+        Some((key("web/site"), artifact("Site", json!({"folder": {"files": [page]}}))));
+    assert_eq!(push(&office, root).unwrap_err().code(), "conflict");
+    assert_eq!(read(root, "inputs/web/site.version-2.folder/theirs.html"), "theirs");
+    assert_eq!(push(&office, root).unwrap_err().code(), "conflict");
+    fs::remove_dir_all(root.join("inputs/web/site.version-2.folder")).unwrap();
+    assert_eq!(push(&office, root).unwrap(), ["web/site 3"]);
+}
+
+/// Scenario: agent-workspace: A push stops after the commit
+#[test]
+fn a_push_that_never_heard_the_answer() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "outputs/reports/weekly.md", "# One\n");
+    put(root, "facts.json", r#"[{"key": "team/week", "set": {"value": 5}}]"#);
+    office.dies_after_commit.set(true);
+    assert_eq!(push(&office, root).unwrap_err().code(), "network");
+    // The agent goes on before it tries again.
+    put(root, "outputs/more.md", "more");
+    assert_eq!(push(&office, root).unwrap(), ["reports/weekly 1", "team/week 1", "more 1"]);
+    assert_eq!((office.version("reports/weekly"), office.version("team/week")), (1, 1));
+    // The same with only a fact, and with the end of the task.
+    put(root, "facts.json", r#"[{"key": "team/month", "set": {"value": 20}}]"#);
+    office.dies_after_commit.set(true);
+    push(&office, root).unwrap_err();
+    push(&office, root).unwrap();
+    assert_eq!(office.version("team/month"), 1);
+    office.dies_after_commit.set(true);
+    let done = |note| Workspace::open(root).unwrap().push(&office, true, note);
+    done("over").unwrap_err();
+    done("over").unwrap();
+    assert_eq!((office.pushes.get(), office.task().state), (4, State::Done));
+}
+
+/// Scenario: agent-workspace: A push stops after the commit
+#[test]
+fn a_push_that_never_arrived_is_sent_again() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "outputs/week.md", "mine");
+    // Another instance took the task over, so the push is refused.
+    let mut other = office.task();
+    if let State::Claimed(claim) = &mut other.state {
+        claim.instance = "run-2".into();
+    }
+    other.note = "I took it over".into();
+    office.set_task(&other);
+    assert_eq!(push(&office, root).unwrap_err().code(), "lost");
+    assert_eq!(push(&office, root).unwrap_err().code(), "lost");
+    assert_eq!(office.version("week"), 0);
+    // It is claimed here once more, and the work was not forgotten.
+    let mut mine = office.task();
+    if let State::Claimed(claim) = &mut mine.state {
+        claim.instance = "run-1".into();
+    }
+    office.set_task(&mine);
+    pull(&office, &office.again(), root).unwrap();
+    assert_eq!(push(&office, root).unwrap(), ["week 1"]);
+}
+
+/// Scenario: agent-workspace: Two pushes at once
+#[test]
+fn only_one_program_uses_a_folder() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    let (mut first, _) = Workspace::pull(&office, root, &claimed).unwrap();
+    put(root, "outputs/week.md", "mine");
+    let error = push(&office, root).unwrap_err();
+    assert!(error.code() == "folder" && error.to_string().contains("another"), "{error}");
+    first.push(&office, false, "").unwrap();
+    drop(first);
+    assert!(push(&office, root).unwrap().is_empty());
+    assert_eq!(office.version("week"), 1);
+}
+
+/// Scenario: agent-workspace: A name that leads outside
+#[test]
+fn a_name_that_leads_outside() {
+    for paths in
+        [["ok.txt", "../../escape.txt"], ["ok.txt", "nul.txt"], ["ok.txt", "OK.txt"], ["ok.txt", "/tmp/x"]]
+    {
+        let office = Office::new();
+        let bytes = office.keep(b"x");
+        let files = paths.map(|path| json!({"path": path, "media": "text/plain", "bytes": bytes}));
+        office.write("web/bad", artifact("Bad", json!({"folder": {"files": files}})));
+        let place = tempfile::tempdir().unwrap();
+        let root = place.path().join("a/b");
+        fs::create_dir_all(&root).unwrap();
+        let error = pull(&office, &office.claim(&["web/bad"]), &root).unwrap_err().to_string();
+        assert!(error.contains("web/bad") && error.contains(paths[1]), "{error}");
+        assert!(!root.join("inputs").exists() && !place.path().join("escape.txt").exists());
+    }
+}
+
+/// Scenario: agent-workspace: Wrong bytes
+#[test]
+fn wrong_bytes_get_no_name() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    office.lies.set(true);
+    let error = pull(&office, &claimed, place.path()).unwrap_err();
+    assert!(error.to_string().contains("SHA-256"), "{error}");
+    assert!(!place.path().join("inputs/web/site.folder/css/site.css").exists());
+    office.lies.set(false);
+    pull(&office, &claimed, place.path()).unwrap();
+}
+
+/// Scenario: agent-workspace: A link among the outputs
+#[cfg(unix)]
+#[test]
+fn a_link_is_never_followed() {
+    use std::os::unix::fs::symlink;
+    let outside = tempfile::tempdir().unwrap();
+    put(outside.path(), "secret.md", "secret");
+    // Among the outputs, in a folder that is one artifact, as a folder, and in place of an input.
+    for path in
+        ["outputs/x.md", "outputs/a.folder/x.md", "outputs/deep", "inputs/reports/draft.md", "outputs"]
+    {
+        let (office, claimed) = office();
+        let place = tempfile::tempdir().unwrap();
+        let root = place.path();
+        pull(&office, &claimed, root).unwrap();
+        let link = root.join(path);
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        fs::remove_file(&link).or_else(|_| fs::remove_dir(&link)).ok();
+        symlink(
+            if path.ends_with(".md") { outside.path().join("secret.md") } else { outside.path().into() },
+            &link,
+        )
+        .unwrap();
+        let error = push(&office, root).unwrap_err();
+        assert!(error.code() == "folder" && error.to_string().contains(path), "{path}: {error}");
+        assert_eq!(office.pushes.get(), 0);
+    }
+    // A pull does not write through one.
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    office.gives.set(0);
+    pull(&office, &claimed, place.path()).unwrap_err();
+    fs::remove_dir_all(place.path().join("inputs/web")).ok();
+    symlink(outside.path(), place.path().join("inputs/web")).unwrap();
+    office.gives.set(9);
+    assert_eq!(pull(&office, &claimed, place.path()).unwrap_err().code(), "folder");
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1);
+}
+
+/// Scenario: agent-workspace: The disk is full
+#[test]
+fn a_disk_that_takes_no_more() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    office.gives.set(1);
+    pull(&office, &claimed, place.path()).unwrap_err();
+    let folder = place.path().join("inputs/web/site.folder");
+    let names: Vec<_> = fs::read_dir(&folder).unwrap().flatten().map(|one| one.file_name()).collect();
+    assert_eq!(names, ["css"], "a part of a file stands under its name");
+    office.gives.set(9);
+    pull(&office, &claimed, place.path()).unwrap();
+    assert_eq!(read(&folder, "index.html"), "<p>hi</p>");
+}
+
+#[test]
+fn names_that_cannot_be_keys_are_named() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "outputs/.DS_Store", "x");
+    assert!(push(&office, root).unwrap().is_empty());
+    put(root, "outputs/My Report.md", "x");
+    let error = push(&office, root).unwrap_err().to_string();
+    assert!(error.contains("outputs/My Report.md") && error.contains("a-z"), "{error}");
+    fs::rename(root.join("outputs/My Report.md"), root.join("outputs/a.md")).unwrap();
+    put(root, "outputs/a.csv", "x\n");
+    let error = push(&office, root).unwrap_err().to_string();
+    assert!(error.contains("outputs/a.md") && error.contains("outputs/a.csv"), "{error}");
+}
+
+/// Two keys whose files would have one name both get one.
+#[test]
+fn inputs_never_share_a_file() {
+    let office = Office::new();
+    let file =
+        |name: &str, text: &[u8]| json!({"file": {"name": name, "media": "x/y", "bytes": office.keep(text)}});
+    office.write("a", artifact("1", json!({"markdown": "one"})));
+    office.write("a.md", artifact("2", file("plain", b"two")));
+    office.write("b", artifact("3", file("plain", b"three")));
+    office.write("b/c", artifact("4", json!({"markdown": "four"})));
+    office.write("con", artifact("5", json!({"markdown": "five"})));
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &office.claim(&["a", "a.md", "b", "b/c", "con"]), root).unwrap();
+    let mut found = Vec::new();
+    for path in ["inputs/a.md", "inputs/a.md_", "inputs/b", "inputs/b_/c.md", "inputs/_con_.md"] {
+        found.push(read(root, path));
+    }
+    assert_eq!(found, ["one", "two", "three", "four", "five"]);
+    put(root, "inputs/b_/c.md", "new");
+    assert_eq!(push(&office, root).unwrap(), ["b/c 2"]);
+}
