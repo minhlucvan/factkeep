@@ -3,6 +3,27 @@
 "use strict";
 
 const SECRET = "factkeep-secret";
+/** What is different when a server for a team holds this page. Its own script changes these before the page opens. */
+const host = {
+  headers: (secret) => ({ Authorization: `Bearer ${secret}` }),
+  away: "The app has stopped. Start `factkeep review` again and open the new link.",
+  /** Whether this person may comment and decide. */
+  decides: true,
+  /** Whether the store proves who wrote what. */
+  proved: false,
+  who: () => "you",
+  /** Finds another page than an artifact and the list of all: how to ask for it, and how to draw it. */
+  place: () => null,
+  /** What stands in the header after the way home. */
+  nav: () => [],
+  /** More cards beside an artifact. */
+  cards: () => [],
+  signedOut: () => {},
+  start: () => {
+    setInterval(pulse, 3000);
+    enter().then(() => open(true));
+  },
+};
 const state = { view: null, mark: null, place: null, refusing: false, hideChanges: false, stopped: false, turn: 0 };
 /** Words typed and not sent, kept while the page is drawn again. */
 const drafts = new Map();
@@ -74,17 +95,18 @@ function follow(event) {
 // ---- Asking the app ----
 
 async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "") {
-  const headers = { Authorization: `Bearer ${secret}` };
+  const headers = host.headers(secret);
   if (body) headers["Content-Type"] = "application/json";
   let answer;
   try {
     answer = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
   } catch {
-    throw new Error("The app has stopped. Start `factkeep review` again and open the new link.");
+    throw new Error(host.away);
   }
   if (answer.ok) return raw ? answer.blob() : answer.json();
-  const { problem } = await answer.json().catch(() => ({ problem: `the app answered ${answer.status}` }));
-  throw Object.assign(new Error(problem), { status: answer.status });
+  if (answer.status === 401) host.signedOut();
+  const { problem, message } = await answer.json().catch(() => ({ problem: `the app answered ${answer.status}` }));
+  throw Object.assign(new Error(problem ?? message), { status: answer.status });
 }
 
 /** Runs what the person asked for, then shows the result or the reason it failed. */
@@ -128,18 +150,23 @@ async function open(fresh, focus = () => fresh ? $("main") : null) {
   const turn = ++state.turn;
   const name = location.pathname.startsWith("/w/") ? location.pathname.slice(3) : null;
   const asked = new URLSearchParams(location.search);
+  const place = host.place(location.pathname, asked);
   if (fresh) Object.assign(state, { place: null, refusing: false, hideChanges: false });
   try {
     const query = new URLSearchParams({ key: name ?? "" });
     if (asked.has("v")) query.set("version", asked.get("v"));
     if (asked.has("since")) query.set("since", asked.get("since"));
-    const view = await ask(name ? `/api/artifact?${query}` : "/api/home");
+    const view = await (place ? place.ask() : ask(name ? `/api/artifact?${query}` : "/api/home"));
+    // Two versions side by side need the whole of the older one.
+    const old = name && asked.has("side") && view.since ? await ask(`/api/artifact?${new URLSearchParams({ key: name, version: view.since })}`) : null;
     if (turn !== state.turn) return;
     $("news").hidden = true;
-    Object.assign(state, { view, mark: view.mark, stopped: false });
+    Object.assign(state, { view, mark: view.mark ?? null, stopped: false });
     urls.forEach((url) => URL.revokeObjectURL(url));
     urls = [];
-    if (name) drawArtifact(view);
+    state.old = old;
+    if (place) place.draw(view);
+    else if (name) drawArtifact(view);
     else drawHome(view);
     if (fresh) scrollTo(0, 0);
     focus()?.focus({ preventScroll: true });
@@ -156,7 +183,7 @@ const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?
 function header(name) {
   document.title = name ? `${plain(name)} · Factkeep` : "Factkeep";
   const home = h("a", { class: "home", href: "/", onclick: follow }, "Factkeep");
-  $("top").replaceChildren(home, name ? h("span", { class: "where" }, h("bdi", {}, name)) : "");
+  $("top").replaceChildren(home, ...host.nav(), name ? h("span", { class: "where" }, h("bdi", {}, name)) : "");
 }
 
 /** Asks whether anything changed, and offers it. The text never changes under the reader. */
@@ -353,13 +380,13 @@ function changeBar(view, sheet) {
   const page = view.source ?? null;
   const changed = page ? page.lines : (view.blocks ?? []).filter((block) => block.change);
   if (!view.since || view.unreadable || view.too_large) return null;
-  const act = view.versions.find((version) => version.version === view.since)?.act;
-  const about = act ? `, which you ${act === "approve" ? "approved" : "refused"}` : "";
+  const { act, act_by } = view.versions.find((version) => version.version === view.since) ?? {};
+  const about = act ? `, which ${host.who(act_by)} ${act === "approve" ? "approved" : "refused"}` : "";
   const compared = `version ${view.since}${about}`;
   if (view.kind === "file") return h("p", { class: "changes" }, h("span", {}, "Files are not compared. "), go(view.key, view.since, `Open version ${view.since}`));
   if (!changed.length) {
     const none = view.not_compared ? `This version comes after ${compared}.` : view.also.length ? `The text is the same as in ${compared}.` : `Nothing changed since ${compared}.`;
-    return h("p", { class: "changes" }, h("span", {}, none));
+    return h("p", { class: "changes" }, h("span", {}, none), sideLink(view));
   }
   const count = page ? page.total : changed.reduce((sum, block) => sum + changesIn(block), 0);
   const toggle = h("button", { type: "button", class: "plain", "aria-pressed": String(state.hideChanges), onclick: () => {
@@ -368,7 +395,16 @@ function changeBar(view, sheet) {
     toggle.setAttribute("aria-pressed", String(state.hideChanges));
   } }, state.hideChanges ? "Show changes" : "Hide changes");
   return h("p", { class: "changes" }, h("span", {}, h("strong", {}, many(count, page ? "changed line" : view.kind === "folder" ? "changed file" : "change")), ` since ${compared}`),
-    !page && h("button", { type: "button", class: "plain", onclick: () => nextChange() }, "Next change"), !page && toggle);
+    !page && h("button", { type: "button", class: "plain", onclick: () => nextChange() }, "Next change"), !page && !state.old && toggle, sideLink(view));
+}
+
+/** Puts both versions beside each other, or goes back to one with its changes marked. */
+function sideLink(view) {
+  const query = new URLSearchParams(location.search);
+  if (state.old) query.delete("side");
+  else query.set("side", "1");
+  query.set("since", view.since);
+  return h("a", { href: `${location.pathname}?${query}`, onclick: follow }, state.old ? "One below the other" : "Side by side");
 }
 
 /** A changed file has another hash and mostly another size. That is one change. */
@@ -382,6 +418,7 @@ function body(sheet, view) {
     const size = `${(view.too_large / 1048576).toFixed(1)} MB`;
     return sheet.append(h("p", {}, `This artifact is ${size}, which is too large to show here.`), save(view, "artifact.txt"));
   }
+  if (state.old && sideBySide(sheet, view, state.old)) return;
   if (view.file) return drawFile(sheet, view);
   if (view.frame) return drawFrame(sheet, view);
   const cites = placesByBlock(view.cites, (cite) => ({ cite, moved: sourceFor(cite.key)?.moved }));
@@ -391,6 +428,55 @@ function body(sheet, view) {
   drawn.reach = grow(holder, view.blocks, (block) => drawBlock(block, cites.get(block.n) ?? [], said.get(block.n) ?? []));
   if (!view.blocks.length && view.kind !== "fact") holder.append(h("p", { class: "empty" }, "This artifact is empty."));
   if (view.kind === "folder") sheet.append(h("section", { id: "opened", "aria-label": "The open file", tabindex: "-1", hidden: true }));
+}
+
+// ---- Two versions side by side ----
+
+/** Draws the older version on one side. Each part stands beside the one that took its place. */
+function sideBySide(sheet, view, old) {
+  if (old.unreadable || old.too_large) {
+    sheet.append(h("p", { class: "alert bad" }, `Version ${old.version} cannot be shown beside this one: ${old.unreadable ?? "it is too large"}.`));
+    return false;
+  }
+  const both = h("div", { class: "beside" });
+  const pair = (left, right, change) => h("div", { class: `pair${change ? "" : " alike"}` }, h("div", { class: "before", "data-name": `Version ${old.version}` }, left), h("div", { class: "after", "data-name": `Version ${view.version}` }, right));
+  both.append(h("div", { class: "pair names" }, h("h2", {}, `Version ${old.version}`), h("h2", {}, `Version ${view.version}`)));
+  sheet.append(both);
+  if (view.file || view.frame || old.file || old.frame) {
+    // The page keeps the frame that was drawn last, which is the one that citations point into.
+    const [left, right] = [h("div"), h("div")];
+    both.append(pair(left, right, true));
+    whole(left, old);
+    whole(right, view);
+    return true;
+  }
+  const cites = placesByBlock(view.cites, (cite) => ({ cite, moved: sourceFor(cite.key)?.moved }));
+  const said = placesByBlock(view.comments.filter((comment) => comment.open), (comment) => ({ comment }));
+  // The older version has its own changes marked, against the one before it. Here they mean nothing.
+  const clean = ({ change, was, ins, cells, new_rows, gone_rows, new_columns, gone_columns, reordered, drawn_before, other_table, ...block }) => block;
+  const before = old.blocks.filter((block) => block.change !== "gone").map(clean);
+  let next = 0;
+  const pairs = view.blocks.map((block) => ({ block, was: block.change === "new" ? null : before[next++] }));
+  if (next !== before.length) {
+    both.remove();
+    sheet.append(h("p", { class: "alert" }, "These two versions cannot be put side by side, because too much moved. The changes are marked below."));
+    return false;
+  }
+  const words = ({ block, was }) => {
+    if (!was) return null;
+    if (!block.was) return drawBlock(was, [], [], before);
+    const text = inline(block.was.text, block.was.del.map(([start, end]) => ({ start, end, kind: "mark" })));
+    return h("div", { class: `block ${was.shape}${was.shape === "heading" ? ` level-${Math.min(was.level, 3)}` : ""}` }, h("div", { class: "text" }, text));
+  };
+  drawn.reach = grow(both, pairs, (both_) => pair(words(both_), both_.block.change === "gone" ? null : drawBlock({ ...both_.block, was: undefined }, cites.get(both_.block.n) ?? [], said.get(both_.block.n) ?? []), both_.block.change));
+  if (view.kind === "folder") sheet.append(h("section", { id: "opened", "aria-label": "The open file", tabindex: "-1", hidden: true }));
+  return true;
+}
+
+function whole(side, view) {
+  if (view.file) return drawFile(side, view);
+  if (view.frame) return drawFrame(side, { ...view, source: null });
+  grow(side, view.blocks.filter((block) => block.change !== "gone"), (block) => drawBlock({ ...block, change: undefined, was: undefined, ins: undefined }, [], [], view.blocks));
 }
 
 // ---- Files of a folder ----
@@ -403,7 +489,7 @@ async function openFile(path, row) {
   const table = view.blocks[0];
   const head = [
     h("h2", {}, h("bdi", {}, path)),
-    h("p", { class: "changes" }, button("Comment on this file", () => {
+    h("p", { class: "changes" }, host.decides && button("Comment on this file", () => {
       pick(cellPlace(table, row, 0), path, reveal({ block: table.n, row, column: 0 }));
       focusWords();
     }), button("Close", () => { place.hidden = true; reveal({ block: table.n, row, column: 0 })?.focus({ preventScroll: true }); })),
@@ -794,7 +880,7 @@ function passage(text, start, end) {
 function selected() {
   $("pick")?.remove();
   const selection = getSelection();
-  if (selection.isCollapsed || !selection.rangeCount || !drawn.blocks.size) return;
+  if (!host.decides || selection.isCollapsed || !selection.rangeCount || !drawn.blocks.size) return;
   const range = selection.getRangeAt(0);
   const known = [...drawn.blocks.values()].find((known) => known.text?.contains(range.startContainer));
   if (!known) return;
@@ -835,11 +921,11 @@ function drawSide() {
   const { view, place } = state;
   const side = document.querySelector("aside");
   if (!side || !view?.key) return;
-  side.replaceChildren(...[place && placeCard(view, place), decisionCard(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()].filter(Boolean));
+  side.replaceChildren(...[place && placeCard(view, place), decisionCard(view), ...host.cards(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()].filter(Boolean));
 }
 
 const help = () => h("p", { class: "keys" }, h("kbd", {}, "Tab"), " next number, ", h("kbd", {}, "j"), " ", h("kbd", {}, "k"), " next or last paragraph, ",
-  h("kbd", {}, "Enter"), " open, ", h("kbd", {}, "c"), " comment, ", h("kbd", {}, "n"), " next change, ", h("kbd", {}, "Esc"), " close");
+  h("kbd", {}, "Enter"), " open, ", host.decides && [h("kbd", {}, "c"), " comment, "], h("kbd", {}, "n"), " next change, ", h("kbd", {}, "Esc"), " close");
 
 function words(label, id) {
   const slot = `${state.view.key} ${id}`;
@@ -875,6 +961,7 @@ function warnings(view) {
 /** What a writer said about itself. It proves nothing, so it is never drawn like a decision. */
 const claims = (wrote) => list(wrote.map(([what, name]) => h("span", {}, `${what} `, h("bdi", {}, start(name, 60)))));
 
+const says = () => host.proved ? "By " : "Says it is by ";
 const list = (items) => items.flatMap((item, index) => (index ? [", ", item] : [item]));
 
 function decisionCard(view) {
@@ -887,7 +974,7 @@ function decisionCard(view) {
   add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : STATES[standing]), about]);
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
-  if (old || view.unreadable || view.gone) return card;
+  if (old || view.unreadable || view.gone || !host.decides) return card;
   if (state.refusing) {
     const said = words("What is wrong?", "refusal");
     add(card, [said.box, h("div", { class: "row" }, button(`Refuse version ${view.version}`, () => decide("refuse", said), { class: "button main" }), button("Cancel", () => { state.refusing = false; drawSide(); }))]);
@@ -912,7 +999,7 @@ function refuse() {
 
 /** On a phone the decision stays in reach at the foot of the page. */
 function dock(view) {
-  if (view.version !== view.latest || view.unreadable || view.gone) return "";
+  if (view.version !== view.latest || view.unreadable || view.gone || !host.decides) return "";
   const stale = view.unchecked || view.moved.length > 0;
   return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
     h("div", { class: "row" }, view.standing !== "refused" && button("Refuse", refuse),
@@ -940,7 +1027,7 @@ function placeCard(view, place) {
     h("div", { class: "head" }, h("p", { class: "soft small" }, label(place.at)), h("button", { type: "button", class: "plain", onclick: () => unpick(true) }, "Close")),
     place.shown && h("p", { class: "shown" }, h("bdi", {}, place.shown)),
     source ? sourceDetails(source) : place.at && h("p", { class: "soft small" }, cited(place.at) ? "Its source is not among the first 1,000, so it is not shown here. Read “Everything that is stored”." : "The agent gave no source for this place."),
-    said.box, h("div", { class: "row" }, button("Comment", send, { class: "button main" }), latest && view.standing !== "refused" && button("Refuse with this comment", () => decide("refuse", said, place.at))));
+    host.decides && said.box, host.decides && h("div", { class: "row" }, button("Comment", send, { class: "button main" }), latest && view.standing !== "refused" && button("Refuse with this comment", () => decide("refuse", said, place.at))));
 }
 
 function sourceDetails(source) {
@@ -953,7 +1040,7 @@ function sourceDetails(source) {
     source.moved && !source.gone && h("p", { class: "alert" }, newer ? [`The source moved to version ${source.latest}, `, when(source.latest_recorded_at), ". It is now ", h("strong", {}, h("bdi", {}, start(source.latest_value, 200))), "."] : "Something under this source moved, so it may be wrong."),
     ["wrong", "superseded", "disputed"].includes(source.status) && h("p", { class: "alert bad" }, `The source is marked ${source.status}.`),
     h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
-      row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)), source.wrote.length > 0 && row("Says it is by", claims(source.wrote)),
+      row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)), source.wrote.length > 0 && row(host.proved ? "By" : "Says it is by", claims(source.wrote)),
       row("Status", source.terms.status), row("Known by", KNOWN[source.terms.kind] ?? source.terms.kind), source.terms.valid && row("True", during(source.terms.valid)),
       source.terms.public_at && row("Public", when(source.terms.public_at)), source.terms.due && row("Look again", "by ", when(source.terms.due)),
       source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))), source.rests_on.length > 8 && ` and ${source.rests_on.length - 8} more`)),
@@ -969,10 +1056,10 @@ function commentsCard(view) {
   const done = view.comments.filter((comment) => !comment.open);
   const card = h("section", { class: "card", "aria-label": "Comments", tabindex: "-1" }, h("h2", {}, open_.length ? many(open_.length, "open comment") : "Comments"));
   if (open_.length) card.append(h("ul", { class: "list" }, open_.map((comment) => commentRow(comment, view))));
-  else card.append(h("p", { class: "soft small" }, "None open. Press a number or a cell, or select words, to comment on them."));
+  else card.append(h("p", { class: "soft small" }, host.decides ? "None open. Press a number or a cell, or select words, to comment on them." : "None open."));
   if (view.comments_hidden) card.append(h("p", { class: "alert" }, `${many(view.comments_hidden, "older comment")} that you did not write ${view.comments_hidden === 1 ? "is" : "are"} not shown.`));
   if (done.length) card.append(h("details", {}, h("summary", { class: "soft small" }, `${done.length} settled`), h("ul", { class: "list" }, done.map((comment) => commentRow(comment, view)))));
-  card.append(h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: commentOnWhole }, "Comment on the whole artifact")));
+  if (host.decides) card.append(h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: commentOnWhole }, "Comment on the whole artifact")));
   return card;
 }
 
@@ -987,12 +1074,12 @@ function commentRow(comment, view) {
   const changed = at?.cell && now !== null && then !== null && now !== then;
   return h("li", { class: comment.open ? null : "done" },
     h("p", { class: "top" }, h("span", {}, !comment.yours && h("strong", { class: "warn" }, "Not confirmed: "), h("bdi", {}, start(comment.by, 60))), h("span", {}, `version ${comment.version}, `, when(comment.recorded_at))),
-    !comment.yours && comment.wrote.length > 0 && h("p", { class: "soft small" }, "Says it is by ", claims(comment.wrote)),
+    !comment.yours && comment.wrote.length > 0 && h("p", { class: "soft small" }, says(), claims(comment.wrote)),
     at && h("p", { class: "small" }, where, changed && [": then ", h("bdi", {}, start(then, 200)), ", now ", h("strong", {}, h("bdi", {}, start(now, 200)))]),
     at && !at.cell && then && h("p", { class: "quoted" }, h("bdi", {}, start(then, 300))),
     comment.lost && h("p", { class: "small soft" }, "This place is no longer in the artifact. ", comment.version !== view.version && go(view.key, comment.version, `Open version ${comment.version}`)),
     h("p", { class: "words" }, comment.words),
-    comment.open && h("p", { class: "row" }, h("button", { type: "button", class: "plain small", onclick: async () => {
+    comment.open && host.decides && h("p", { class: "row" }, h("button", { type: "button", class: "plain small", onclick: async () => {
       if (await act("/api/settle", { key: comment.key }, "The comment is settled.")) open(false, () => side("Comments"));
     } }, "Settle")));
 }
@@ -1013,11 +1100,11 @@ function versionsCard(view) {
   const row = (version) => {
     const here = version.version === view.version;
     const name = `Version ${version.version}`;
-    const wrote = version.wrote.length > 0 && h("p", { class: "soft small" }, "Says it is by ", claims(version.wrote));
+    const wrote = version.wrote.length > 0 && h("p", { class: "soft small" }, says(), claims(version.wrote));
     return h("li", {}, h("p", { class: "top" }, here ? h("strong", {}, name) : go(view.key, version.version === view.latest ? null : version.version, name), when(version.recorded_at)),
-      wrote, version.act && h("p", { class: `state ${version.act === "approve" ? "approved" : "refused"}` }, version.act === "approve" ? "Approved" : "Refused"));
+      wrote, version.version < view.version && h("a", { class: "small", href: `/w/${view.key}?${new URLSearchParams({ ...(view.version === view.latest ? {} : { v: view.version }), since: version.version, side: 1 })}`, onclick: follow, "aria-label": `Compare version ${version.version} with version ${view.version}` }, "Compare"), version.act && h("p", { class: `state ${version.act === "approve" ? "approved" : "refused"}` }, `${version.act === "approve" ? "Approved" : "Refused"}${host.proved ? ` by ${version.act_by}` : ""}`));
   };
-  const claimed = view.versions.some((version) => version.wrote.length) && h("p", { class: "soft small" }, "Each writer says for itself who it is. Such a name approves nothing.");
+  const claimed = !host.proved && view.versions.some((version) => version.wrote.length) && h("p", { class: "soft small" }, "Each writer says for itself who it is. Such a name approves nothing.");
   return h("section", { class: "card", "aria-label": "Versions" }, h("h2", {}, many(view.versions.length, "version")), h("ol", { class: "list" }, view.versions.slice(0, 50).map(row)), claimed, view.versions.length > 50 && h("p", { class: "soft small" }, "The newest 50 are shown."));
 }
 
@@ -1040,7 +1127,7 @@ function onKey(event) {
   } else if (event.key === "Enter" && document.activeElement === here && here) {
     const known = [...drawn.blocks.values()].find((known) => known.element === here);
     if (known?.text) pick(passage(known.block.text, 0, known.block.text.length), known.block.text, here);
-  } else if (event.key === "c") {
+  } else if (event.key === "c" && host.decides) {
     event.preventDefault();
     if (state.place) focusWords();
     else commentOnWhole();
@@ -1054,5 +1141,5 @@ document.addEventListener("pointerup", () => setTimeout(selected));
 document.addEventListener("keyup", (event) => { if (event.shiftKey || event.key === "Shift") selected(); });
 addEventListener("popstate", () => open(true));
 addEventListener("hashchange", () => enter().then(() => open(true)));
-setInterval(pulse, 3000);
-enter().then(() => open(true));
+// By then every script of the page has run.
+addEventListener("DOMContentLoaded", () => host.start());

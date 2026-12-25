@@ -132,7 +132,8 @@ impl<S: Store> Desk<S> {
         let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
         let stand = self.stand(newest, reviewed);
         // The last decision about a version counts.
-        let decided: BTreeMap<Version, Act> = self.decided(reviewed).into_iter().collect();
+        let decided: BTreeMap<Version, Act> =
+            self.decided(reviewed).into_iter().map(|(version, act, _)| (version, act)).collect();
         let good = |record: &&Record| match decided.get(&record.version) {
             Some(act) => *act == Act::Approve,
             None => record.fact.status == Status::Supported,
@@ -205,9 +206,14 @@ impl<S: Store> Desk<S> {
             .iter()
             .rev()
             .map(|record| {
-                let act =
-                    decided.iter().rev().find(|(version, _)| *version == record.version).map(|(_, act)| act);
-                json!({"version": record.version, "recorded_at": record.recorded_at, "act": act, "wrote": wrote(record)})
+                let act = decided.iter().rev().find(|(version, ..)| *version == record.version);
+                json!({
+                    "version": record.version,
+                    "recorded_at": record.recorded_at,
+                    "act": act.map(|(_, act, _)| act),
+                    "act_by": act.map(|(.., by)| by),
+                    "wrote": wrote(record),
+                })
             })
             .collect();
         let mut view = json!({
@@ -247,7 +253,7 @@ impl<S: Store> Desk<S> {
         let earlier = |version: &Version| *version < record.version;
         let since = since
             .filter(earlier)
-            .or_else(|| decided.iter().rev().map(|(version, _)| *version).find(earlier))
+            .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
             .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
         view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
@@ -492,13 +498,16 @@ impl<S: Store> Desk<S> {
         Ok((Value::Object(found), under(record, &contents)))
     }
 
-    /// The versions the person really decided on, oldest first.
-    fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act)> {
+    /// The versions that a person really decided on, oldest first, and who it was.
+    fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
         let decided = |decision: &Record| {
             let first = reviewed.versions.first()?;
             let act = Review::read(&decision.fact)?.ok()?.act;
-            self.decided_by_person(decision, reviewed)
-                .then_some((Review::version_of(decision, &first.key)?, act))
+            self.decided_by_person(decision, reviewed).then_some((
+                Review::version_of(decision, &first.key)?,
+                act,
+                self.room.trust.by(decision),
+            ))
         };
         reviewed.decisions.iter().filter_map(decided).collect()
     }
