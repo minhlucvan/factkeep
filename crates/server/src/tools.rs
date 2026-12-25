@@ -82,6 +82,13 @@ fn tool(name: &'static str) -> Tool {
     let held = json!({"type": "object", "description": "The `held` that `claim` or your last call gave",
         "properties": {"task": {"type": "string"}, "claim": {"type": "integer"}, "by": {"type": "string"}},
         "required": ["task", "claim"]});
+    // The fields that every fact needs. Whatever else `write` takes is described there.
+    let fact = json!({"type": "object", "properties": {
+        "key": {"type": "string"},
+        "value": {},
+        "text": {"type": "string", "description": "What it is, with the unit"},
+        "kind": {"enum": ["observed", "extracted", "derived", "asserted"]},
+    }, "required": ["key"]});
     let (description, input, required): (&str, Value, &[&str]) = match name {
         "inbox" => (
             "See the tasks you can claim now.",
@@ -121,8 +128,10 @@ fn tool(name: &'static str) -> Tool {
                     "html": {"type": "string"},
                     "json": {},
                 }, "required": ["key", "title"]}},
-                "facts": {"type": "array", "items": {"type": "object"}, "description":
-                    "What you found for the task, as the `changes` of `write`. Give it here, not there: the next task gets it"},
+                "facts": {"type": "array", "items": fact, "description":
+                    "What you found for the task, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \
+                     \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. It takes all that `write` takes. Give it here, \
+                     not there: the next task gets it"},
                 "done": {"type": "boolean"},
                 "note": {"type": "string", "description": "What you did, and what is left"},
             }),

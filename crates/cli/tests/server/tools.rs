@@ -96,3 +96,31 @@ fn the_tools_are_short() {
     let said = server.rpc(&key, "initialize", &hello).json()["result"]["instructions"].to_string();
     assert!(said.len() < 1_000, "{} characters", said.len());
 }
+
+/// Agents guess what a fact looks like if nobody shows it, and each wrong guess costs them a call.
+#[test]
+fn the_example_of_a_fact_works() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let tools = server.rpc(&agent, "tools/list", &json!({})).json()["result"]["tools"].clone();
+    let push = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "push").unwrap();
+    let facts = &push["inputSchema"]["properties"]["facts"];
+    assert_eq!(
+        facts["items"]["properties"]["kind"]["enum"],
+        json!(["observed", "extracted", "derived", "asserted"])
+    );
+    let told = facts["description"].as_str().unwrap();
+    let example = &told[told.find('{').expect("no example")..=told.rfind('}').unwrap()];
+    let example: serde_json::Value = serde_json::from_str(example).unwrap();
+
+    let on = example["rests_on"][0].as_str().unwrap();
+    server.write(&person, on, &json!(20), "supported").is(200);
+    let task = json!({"tasks": [{"name": "one", "title": "One", "goal": "Do it"}]});
+    server.post(&person, "/v1/team/assign", &task).is(200);
+    let held = server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+    server
+        .tool(&agent, "push", &json!({"held": held, "facts": [example], "note": "x", "done": true}))
+        .unwrap();
+}

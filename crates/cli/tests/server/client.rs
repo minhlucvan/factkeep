@@ -299,9 +299,13 @@ impl Counter {
         self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
+    pub fn now(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     pub fn reach(&self, many: usize) {
         let start = Instant::now();
-        while self.0.load(std::sync::atomic::Ordering::SeqCst) < many {
+        while self.now() < many {
             assert!(start.elapsed() < WAIT, "the work does not go on");
             thread::sleep(Duration::from_millis(1));
         }
