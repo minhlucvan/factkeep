@@ -9,6 +9,9 @@ import grade
 import world
 
 
+RUNS = 10  # for each task and arm, fixed in DESIGN.md
+
+
 def load(log):
     return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
@@ -25,8 +28,8 @@ def verdict(runs, arm, against="guided"):
     """Applies the four rules. Returns lines of text."""
     cell = {(r["arm"], r["task"], r["seed"]): r for r in runs}
     seeds = lambda task: [s for (a, t, s) in cell if a == arm and t == task and (against, t, s) in cell]
-    if any(len(seeds(t)) < 5 for t in world.HARD + ["same"]):
-        return [f"No decision for `{arm}`: the rules need five paired runs of every hard task and of `same`."]
+    if any(len(seeds(t)) < RUNS for t in world.HARD + ["same"]):
+        return [f"No decision for `{arm}`: the rules need {RUNS} paired runs of every hard task and of `same`."]
     pair = lambda task, key: [(cell[arm, task, s][key], cell[against, task, s][key]) for s in seeds(task)]
     by_seed = defaultdict(list)
     for task in world.HARD:

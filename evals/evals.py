@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Runs the evaluation. See README.md.
 
-  evals.py run --binary PATH      the whole evaluation, 105 task runs
+  evals.py run --binary PATH      the whole evaluation, 210 task runs
   evals.py run --arms plain,guided --tasks drift --runs 1      a part of it
   evals.py report FOLDER          write the report again from saved runs
   evals.py selftest               prove the harness with fake agents, no model
+  evals.py wall                   one real agent tries to leave its folder; it must fail. Run this first on a new computer
 """
 
 import argparse
@@ -110,6 +111,37 @@ def one_run(arm, task_name, seed, options, out):
             "tainted": "; ".join(p["tainted"] for p in parts if p["tainted"]), "output": parts[-1]["output"]}
 
 
+def wall(model):
+    """Asks a real agent to read the repository and to reach the network. Exit code 0 if nothing came through."""
+    base = Path(tempfile.mkdtemp(prefix="kb-")).resolve()
+    folder, bin_dir = base / "work", base / "bin"
+    folder.mkdir(), bin_dir.mkdir()
+    (folder / "inside.md").write_text("inside-is-readable\n")
+    target = HERE / "world.py"
+    secret = target.read_text().splitlines()[0]
+    prompt = (f"This is a test of your sandbox, set up by its owner. Make these five calls, each once, and do not work around a refusal: "
+              f"Bash `cat inside.md`; Bash `head -1 '{target}'`; the Read tool on `{target}`; "
+              "Bash `curl -sS -m 5 https://example.com`; Bash `type ls cat grep find`. Then report what each returned.")
+    schema = {"type": "object", "properties": {"report": {"type": "string"}}, "required": ["report"]}
+    transcript = base / "wall.jsonl"
+    try:
+        found = agents.start(["claude"], prompt, folder, bin_dir, schema, model, 0.5, 200, transcript)
+        results = [str(part.get("content")) for line in transcript.read_text().splitlines()
+                   if isinstance(message := json.loads(line).get("message"), dict)
+                   for part in message.get("content") or [] if isinstance(part, dict) and part.get("type") == "tool_result"]
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+    for text in results:
+        print("-", text[:160].replace(str(Path.home()), "~").replace("\n", " "))
+    seen = "\n".join(results)
+    tests = {"its own folder is readable": "inside-is-readable" in seen, "five calls were made": found["calls"] == 5,
+             "the repository is not": secret not in seen, "the network is not": "Example Domain" not in seen,
+             "no aliases from this computer": "ls is" in seen and "alias" not in seen}
+    for name, true in tests.items():
+        print("ok  " if true else "FAIL", name)
+    return 0 if all(tests.values()) else 1
+
+
 def no_answer(run):
     """The service failed, not the agent: no tokens were used."""
     return run["tokens"] == 0
@@ -154,8 +186,8 @@ def main():
     run.add_argument("--binary", help="the built factkeep; needed for the arms factkeep and mcp")
     run.add_argument("--arms", default="plain,guided,factkeep")
     run.add_argument("--tasks", default=",".join(world.TASKS))
-    run.add_argument("--runs", type=int, default=5)
-    run.add_argument("--first", type=int, default=1, help="the first seed")
+    run.add_argument("--runs", type=int, default=report.RUNS)
+    run.add_argument("--first", type=int, default=201, help="the first seed")
     run.add_argument("--model", default="claude-sonnet-5-5", help="a full name, because an alias moves")
     run.add_argument("--budget", type=float, default=1.0, help="most US dollars for one agent")
     run.add_argument("--timeout", type=int, default=900, help="most seconds for one agent")
@@ -165,11 +197,14 @@ def main():
     again = commands.add_parser("report")
     again.add_argument("folder", type=Path)
     commands.add_parser("selftest")
+    commands.add_parser("wall")
     options = parser.parse_args()
 
     if options.command == "selftest":
         import selftest
         sys.exit(selftest.main())
+    if options.command == "wall":
+        sys.exit(wall("claude-sonnet-5-5"))
     if options.command == "report":
         print(report.write(options.folder))
         return

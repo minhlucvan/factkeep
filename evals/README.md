@@ -8,13 +8,19 @@ Prove the harness, with fake agents and no model (about 30 seconds):
 python3 evals/evals.py selftest
 ```
 
+Prove with one real agent that agents cannot leave their folder. Do this once on every computer:
+
+```bash
+python3 evals/evals.py wall
+```
+
 Abuse a build, no model (about 30 seconds). Do this first: it is free.
 
 ```bash
 python3 evals/abuse.py target/release/factkeep
 ```
 
-Run the evaluation. This calls a model 120 times:
+Run the evaluation. This calls a model 240 times and takes about 25 minutes:
 
 ```bash
 python3 evals/evals.py run --binary target/release/factkeep
@@ -33,4 +39,4 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `selftest.py`, `fake_claude.py`, `toy_factkeep.py` | The proof that all this can tell good from bad. The toy is not Factkeep |
 | `pilots/` | What trial runs taught us. Not results |
 
-Agents work in a temporary folder. Their shell is told to run without network and without reading this repository. No run has tested that wall, so every tool call is also searched, and a run that names the repository or the home folder is thrown away.
+Agents work in a temporary folder. Their shell has no network and cannot read this repository; `wall` tests that. A run that still names the repository or the home folder is thrown away.

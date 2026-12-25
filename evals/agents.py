@@ -2,7 +2,9 @@
 
 import json
 import os
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -25,7 +27,7 @@ def settings():
 
 
 def command(claude, model, schema, budget, mcp=None):
-    args = [*claude, "-p", "--model", model, "--effort", "medium", "--output-format", "stream-json", "--verbose",
+    args = [shutil.which(claude[0]) or claude[0], *claude[1:], "-p", "--model", model, "--effort", "medium", "--output-format", "stream-json", "--verbose",
             "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome",
             "--permission-mode", "dontAsk", "--max-budget-usd", str(budget), "--settings", settings(),
             "--json-schema", json.dumps(schema), "--tools", ",".join(TOOLS)]
@@ -39,11 +41,13 @@ def command(claude, model, schema, budget, mcp=None):
 
 
 def environment(bin_dir, extra=None):
-    """Without the variables of a session that may have started us."""
+    """Without the variables of a session that may have started us, and without anyone's own shell set-up.
+
+    With zsh, the agent's shell loads ~/.zshrc, and an alias for `ls` there once hid all notes from an agent."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
-    env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+    env["PATH"] = os.pathsep.join([str(bin_dir), str(Path(sys.executable).parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+    env["SHELL"] = "/bin/bash"
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-    env["ZDOTDIR"] = str(bin_dir)  # no aliases from the shell of whoever runs this
     return {**env, **(extra or {})}
 
 
@@ -62,7 +66,8 @@ def tainted(calls, folder):
 def measure(events, folder):
     calls, result = {}, {}
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        message = event.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
         for part in content if isinstance(content, list) else []:
             if part.get("type") == "tool_use" and part["name"] != "StructuredOutput":
                 calls[part["id"]] = {"tool": part["name"], "input": part["input"]}

@@ -99,14 +99,14 @@ def data_is_fair():
 def rules_decide():
     def made(arm, right, stale=0, tokens=100, read=100):
         return [{"arm": arm, "task": t, "seed": s, "right": 1 if t == "same" else right + s / 100, "counts": {"stale": stale},
-                 "tokens": tokens, "read_chars": read} for t in world.TASKS for s in range(1, 6)]
+                 "tokens": tokens, "read_chars": read} for t in world.TASKS for s in range(1, report.RUNS + 1)]
     word = lambda *runs: report.verdict([r for part in runs for r in part], "factkeep")[0]
     base = made("guided", 0.6)
     say(word(base, made("factkeep", 0.8)) == "**`factkeep` helps.**", "a clear gain is called help")
     say("does NOT" in word(base, made("factkeep", 0.62)), "a small gain is not")
     say("does NOT" in word(base, made("factkeep", 0.9, stale=1)), "a gain with more stale answers is not")
     say("at a price" in word(base, made("factkeep", 0.8, tokens=200)), "a gain that costs twice the tokens is help at a price")
-    say("No decision" in word(base, made("factkeep", 0.8)[:20]), "too few runs give no decision")
+    say("No decision" in word(base, made("factkeep", 0.8)[:-1]), "too few runs give no decision")
 
 
 def abuse_apart():

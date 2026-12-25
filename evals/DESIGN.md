@@ -58,8 +58,10 @@ A run is **tainted** if a tool call names the repository, the answers or the hom
 
 ## Runs and comparison
 
-- Five runs for each task and arm: 7 × 3 × 5 = 105 task runs, which is 120 agent sessions, because `build` uses two.
-- If a rule below is undecided after five, run five more once, for all arms. Never stop early on a good result.
+- **Ten runs for each task and arm**, seeds 201 to 210: 7 × 3 × 10 = 210 task runs, which is 240 agent sessions, because `build` uses two. The number is fixed. No run is added or left out after looking at results.
+- All arms run in the same session, in mixed order, so that a slow hour or a new model version hits all alike.
+- **Before that, the baselines alone:** ten runs each, seeds 101 to 110, 140 task runs. They show how hard each task is and how much results vary. They are never compared with Factkeep, and no task or rule changes because of the scores. Only a proven fault of the harness may be fixed, and then every run it touched is repeated.
+- There is no limit on turns, because `claude` offers none. Each agent stops at 1 USD or 15 minutes. Three agents run at a time.
 - For each seed, take Factkeep minus `guided`. Average, and give a 95% bootstrap interval over the pairs.
 - The hard tasks are `build`, `change`, `drift`, `quiet` and `past`, weighted equally.
 - Every task is reported, including losses.
@@ -91,3 +93,7 @@ The roadmap also asks for ten times less reading to catch up. The report gives t
 **2. After one pilot run of `quiet` per baseline, both all right.** The transcripts showed a flaw: everything a number rested on stood in one folder, so one command showed it all. In `quiet`, prices are now shared by several products and kept elsewhere, as in a real vault. The two pilot runs of the old form are void. This new form has had no pilot. The baselines will not be made to fail by further changes: whatever this gives, counts.
 
 **3. At the same time as 1.** Agents no longer see the shell aliases of the person who runs this.
+
+**4. After six more pilot runs, before any run with Factkeep.** The owner lifted the limit on spending, so the number of runs went from "five, and five more if undecided" to ten. A fixed number is also stricter than looking after five.
+
+**5. At the same time: a fault of the harness.** The fix in 3 did not work. The agent's shell still had an alias for `ls` that printed nothing, and one agent concluded that a vault of 3,000 notes was empty. Agents now get plain bash and a short, fixed list of program folders. `evals.py wall` checks this with a real agent, and also that the repository and the network are out of reach. All runs before this are void.
