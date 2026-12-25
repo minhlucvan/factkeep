@@ -56,9 +56,18 @@ With the hardened task engine merged, the board had 10,012 tasks, could be narro
 
 The app counted a version that a person wrote as `supported` as approved. `only_a_decision_approves_in_the_app_and_for_a_claim` failed with `left: ("approved", Number(1), false)`, `right: ("waiting", Null, false)`. Now the page of the agents asks the same function as a claim, and the test compares the two.
 
-## Checked only by hand, in a browser
+## A walk through the page
 
-No test runs the script of the page. So these scenarios can break without a red test: "There are 10,000 tasks", "A person follows an output", "An approved artifact was stored as a proposal", "An artifact warns about itself", "The server was away", "The server started again" and "A phone and a keyboard". The phone was the browser at a width of 375 pixels.
+No test of the repository runs the script of the page. So a script walked through it in the browser of the desktop app: 28 steps with a person who may manage, one who may only read, a second person and two agents, on a server with an invented workspace. It presses, types and reads as a person does, and takes about four seconds. The walk is not part of the repository, so `cargo xtask verify` does not notice a fault of the page.
+
+It found two faults that nobody had seen, and both are fixed:
+
+- Pressing a box in the picture of a chain led to `/t/[object SVGAnimatedString]`: "never: the join". The address of a link in a drawing is an object and not a text.
+- After the server was away for a moment, a page could miss a change for good: "never: caught up". The page took a change as seen before it had drawn it. Now it does so afterwards, and asks again when it could not.
+
+Then 53 lines of the page were broken, one at a time, with an unbroken walk after each. At first six went unnoticed: the place of the joining task in the form, the choice of an agent, the choice of an asker, the new state after a refused answer, the word that the server is away, and going on after it. The steps for them were made stricter, and all 53 were noticed.
+
+"There are 10,000 tasks" and "The server started again" were looked at by hand. In the walk, the server only refused the cookie. The phone was a frame 375 pixels wide.
 
 ## Not checked
 

@@ -99,7 +99,8 @@ const go = (name, version, ...children) =>
 function follow(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
   event.preventDefault();
-  history.pushState(null, "", event.currentTarget.href);
+  // The `href` of a link in a drawing is an object, so this reads what was written.
+  history.pushState(null, "", event.currentTarget.getAttribute("href"));
   open(true);
 }
 

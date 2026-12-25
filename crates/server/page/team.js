@@ -156,9 +156,10 @@ async function watch() {
         live.away = false;
         $("news").hidden = true;
       }
-      pause = 1000;
-      live.at = upto;
       if (found.length) await changed(found);
+      // Only now. If the page could not ask for what is new, the same change must come again.
+      live.at = upto;
+      pause = 1000;
       // Many agents write all the time. One drawing for each second is enough.
       if (found.length && !more) await sleep(1000);
     } catch (error) {
@@ -189,7 +190,8 @@ async function changed(found) {
   try {
     await place.fresh?.(found);
   } catch (error) {
-    if (!error.status) throw error;
+    // A refusal stays one. After any other failure the change is still to be shown.
+    if (!error.status || error.status >= 500) throw error;
   }
 }
 
@@ -197,7 +199,10 @@ async function changed(found) {
 function later(found) {
   if (live.late) return;
   live.late = true;
-  setTimeout(() => { live.late = false; changed(found); }, 2000);
+  setTimeout(() => {
+    live.late = false;
+    changed(found).catch((error) => error.away || error.status ? later(found) : console.error(error));
+  }, 2000);
 }
 
 // ---- Board ----
