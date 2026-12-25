@@ -28,6 +28,8 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 # Without `float_roundtrip`, some fractions come back wrong in the last digit.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# The same hash names files and requests.
+sha2 = "0.11"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["rt", "sync"] }

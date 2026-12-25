@@ -62,9 +62,6 @@ pub enum Error {
     /// The store refused or failed.
     #[error(transparent)]
     Store(#[from] StoreError),
-    /// This part does not exist yet.
-    #[error("not built yet")]
-    NotBuilt,
 }
 
 /// A fact or artifact that is not at the version its author saw.
@@ -115,7 +112,6 @@ impl Error {
             Self::Busy => "busy",
             Self::Facts(error) => error.report().code,
             Self::Store(error) => factkeep_app::Error::from(error.clone()).report().code,
-            Self::NotBuilt => "not_built",
         }
     }
 }

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard};
 
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp,
-    Version, Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError,
+    Timestamp, Version, Write,
 };
 
 /// Keeps every version until it is dropped.
@@ -91,6 +91,22 @@ impl Store for MemoryStore {
             .map(|(key, _)| key.clone())
             .take(page.limit)
             .collect())
+    }
+
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        let history = self.lock()?;
+        let last = CommitId(history.last());
+        if last <= after {
+            return Ok(Changed { records: Vec::new(), upto: after });
+        }
+        let newest = history.records.values().filter_map(|versions| versions.last());
+        let mut found: Vec<&Record> = newest.filter(|record| record.commit > after).collect();
+        found.sort_by_key(|record| record.commit);
+        let end = limit.checked_sub(1).and_then(|index| found.get(index)).map(|record| record.commit);
+        let fits = |record: &&&Record| end.is_none_or(|end| record.commit <= end);
+        let records: Vec<Record> = found.iter().take_while(fits).copied().cloned().collect();
+        let upto = if records.len() < found.len() { end.unwrap_or(last) } else { last };
+        Ok(Changed { records, upto })
     }
 
     async fn commit(
