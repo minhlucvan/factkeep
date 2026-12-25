@@ -209,10 +209,3 @@ The server SHALL take the same names in a change, and the same scopes, as the co
 #### Scenario: An agent brings words from the command line
 - **WHEN** an agent writes with `source`, `quote` and `public`, and then finds and checks with a scope that ends with a slash
 - **THEN** the fact is stored with its evidence and public date, and both answers are about that folder
-
-### Requirement: An agent is told about reserved names
-The `write` tool SHALL refuse a name of Factkeep's own that this version does not know, with and without `dry_run`, and say what to do instead.
-
-#### Scenario: An agent writes a reserved name
-- **WHEN** an agent writes a value with the single name `_later`, or a key `sys/later/a`
-- **THEN** it is refused as invalid with that advice, and nothing is written
