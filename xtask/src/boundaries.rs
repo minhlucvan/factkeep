@@ -46,7 +46,16 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ),
     (
         "factkeep-team",
-        &["factkeep-app", "factkeep-contract", "factkeep-core", "serde", "serde_json", "sha2", "thiserror"],
+        &[
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "serde",
+            "serde_json",
+            "sha2",
+            "thiserror",
+            "tokio",
+        ],
     ),
     (
         "factkeep-review",
@@ -85,6 +94,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
             "factkeep-store-memory",
             "factkeep-store-sqlite",
             "factkeep-store-vault",
+            "rusqlite",
             "tempfile",
         ],
     ),

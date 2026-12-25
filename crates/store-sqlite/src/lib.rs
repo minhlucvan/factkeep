@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use factkeep_contract::{
     At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError,
-    Timestamp, Version, Write,
+    Timestamp, Unreadable, Version, Write,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
@@ -106,7 +106,10 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
 }
 
 fn record(key: &Key, (version, commit, recorded_at, author, fact): Stored) -> Result<Record, StoreError> {
-    let wrong = |error: serde_json::Error| damaged(&format!("`{key}`: {error}"));
+    let wrong = |error: serde_json::Error| {
+        let problem = format!("the file is damaged: {error}: restore it from a backup");
+        StoreError::Unreadable(vec![Unreadable { key: key.clone(), problem }])
+    };
     Ok(Record {
         key: key.clone(),
         version: Version(count(version)?),
@@ -174,19 +177,31 @@ fn damaged(what: &str) -> StoreError {
     StoreError::Backend(format!("the file is damaged: {what}: restore it from a backup"))
 }
 
+/// Collects every result, or names every fact that cannot be read.
+fn all_or_unreadable<T>(found: impl Iterator<Item = Result<T, StoreError>>) -> Result<Vec<T>, StoreError> {
+    let (mut all, mut unreadable) = (Vec::new(), Vec::new());
+    for one in found {
+        match one {
+            Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
+            one => all.push(one?),
+        }
+    }
+    if unreadable.is_empty() { Ok(all) } else { Err(StoreError::Unreadable(unreadable)) }
+}
+
 impl Store for SqliteStore {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
         let mut connection = self.lock();
         let view = begin(&mut connection, TransactionBehavior::Deferred)?;
         let at = resolve(&view, at)?;
-        keys.iter().map(|key| version_at(&view, key, at)).collect()
+        all_or_unreadable(keys.iter().map(|key| version_at(&view, key, at)))
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
         let mut connection = self.lock();
         let view = begin(&mut connection, TransactionBehavior::Deferred)?;
         let at = resolve(&view, at)?;
-        keys.iter().map(|key| versions_up_to(&view, key, at)).collect()
+        all_or_unreadable(keys.iter().map(|key| versions_up_to(&view, key, at)))
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
@@ -211,25 +226,29 @@ impl Store for SqliteStore {
         let mut connection = self.lock();
         let view = begin(&mut connection, TransactionBehavior::Deferred)?;
         let last = CommitId(count(last_commit(&view)?.map_or(0, |(id, _)| id))?);
-        let mut records: Vec<Record> = Vec::new();
+        let (mut records, mut unreadable) = (Vec::new(), Vec::new());
         if last <= after {
-            return Ok(Changed { records, upto: after });
+            return Ok(Changed { records, unreadable, upto: after });
         }
         let first = first_row_after(&view, after)?;
         let mut query = view.prepare_cached(NEWEST_FROM_ROW).map_err(backend)?;
         let mut rows = query.query([first]).map_err(backend)?;
+        let mut before = after;
         while let Some(row) = rows.next().map_err(backend)? {
             let key: String = row.get(5).map_err(backend)?;
             let key = Key::parse(&key).map_err(|error| damaged(&error.to_string()))?;
-            let record = record(&key, stored(row).map_err(backend)?)?;
-            if let Some(before) = records.last().filter(|before| before.commit != record.commit)
-                && records.len() >= limit
-            {
-                return Ok(Changed { upto: before.commit, records });
+            let stored = stored(row).map_err(backend)?;
+            let commit = CommitId(count(stored.1)?);
+            if commit != before && records.len() + unreadable.len() >= limit.max(1) {
+                return Ok(Changed { records, unreadable, upto: before });
             }
-            records.push(record);
+            before = commit;
+            match record(&key, stored) {
+                Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
+                record => records.push(record?),
+            }
         }
-        Ok(Changed { records, upto: last })
+        Ok(Changed { records, unreadable, upto: last })
     }
 
     async fn commit(

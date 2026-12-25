@@ -365,11 +365,13 @@ dependencies = [
  "factkeep-store-memory",
  "factkeep-store-sqlite",
  "factkeep-store-vault",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

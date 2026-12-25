@@ -8,8 +8,10 @@ mod claiming;
 mod error;
 mod index;
 mod pushing;
+mod reviewing;
 pub mod shapes;
 mod team;
+mod writing;
 
 pub use error::{Error, Moved, Report};
 pub use team::Team;

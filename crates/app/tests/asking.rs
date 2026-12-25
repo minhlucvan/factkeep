@@ -278,7 +278,13 @@ fn questions_and_changes_can_move_between_threads() {
 fn what_factkeep_keeps_for_itself_stays_out_of_the_way() {
     let world = World::new();
     let due = json!({"value": 1, "kind": "asserted", "due": "2026-01-02T00:00:00Z"});
-    world.add("sys/tasks/a", due.clone());
+    let mut task = factkeep_contract::Fact::new(
+        1,
+        factkeep_contract::Kind::Asserted,
+        factkeep_contract::Status::Supported,
+    );
+    task.due = Some("2026-01-02T00:00:00Z".parse().unwrap());
+    world.put("sys/tasks/a", task);
     let mut above = due;
     above["rests_on"] = json!([{"key": "sys/tasks/a"}]);
     world.add("spend", above);

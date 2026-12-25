@@ -81,6 +81,8 @@ pub struct Committed {
 pub struct Changed {
     /// The newest version of each fact that changed, the oldest change first.
     pub records: Vec<Record>,
+    /// The facts that changed and cannot be read. A store that cannot tell when they changed names them each time.
+    pub unreadable: Vec<Unreadable>,
     /// Ask again from here. If it is the commit that was asked from, nothing has changed since.
     pub upto: CommitId,
 }
@@ -166,7 +168,7 @@ pub enum StoreError {
 }
 
 /// A fact that is in the store but cannot be read.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unreadable {
     /// The fact.
     pub key: Key,

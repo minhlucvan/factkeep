@@ -18,7 +18,7 @@ The core knows six things. Everything else is made from them.
 | --- | --- | --- |
 | Fact | A value with versions, evidence, status and what it rests on | built |
 | Rests on | The link from one fact to the exact version of another | built |
-| Store | A place that keeps facts, behind four calls | built: memory, vault, SQLite |
+| Store | A place that keeps facts, behind five calls | built: memory, vault, SQLite |
 | Schema | The shape that facts in a scope should have | planned |
 | Projection | A scope of facts and a shape, which together give a surface | planned for 0.1 |
 | Plugin | A separate program that gives us files, proposals or scores | planned |

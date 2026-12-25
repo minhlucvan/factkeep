@@ -512,3 +512,20 @@ fn a_file_that_holds_a_reserved_name_still_works() {
     assert_eq!(refused, StoreError::ReservedKey(key("sys/notes/a")));
     put(&store, "later", 3, Some(1));
 }
+
+/// A damaged disk can break one row and leave the rest.
+#[test]
+fn a_damaged_row_is_named() {
+    let (_folder, path) = folder();
+    let store = open(&path);
+    put(&store, "bad", 1, None);
+    put(&store, "good", 1, None);
+    let tool = Connection::open(&path).unwrap();
+    let mut names = tool.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").unwrap();
+    let triggers: Vec<String> = names.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
+    for name in triggers {
+        tool.execute_batch(&format!("DROP TRIGGER {name}")).unwrap();
+    }
+    tool.execute("UPDATE versions SET fact = '{bad' WHERE key = 'bad'", []).unwrap();
+    block_on(factkeep_conformance::names_what_cannot_be_read(store));
+}

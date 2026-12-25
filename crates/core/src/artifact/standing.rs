@@ -1,4 +1,6 @@
-use factkeep_contract::{Act, Record, Review, Version};
+use std::collections::BTreeMap;
+
+use factkeep_contract::{Act, CommitId, Record, Review, Status, Version};
 
 /// Where a fact stands with the person who reviews it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,10 +56,51 @@ pub fn standing<'a>(
     Stand { standing, decision: Some(decision), ignored }
 }
 
+/// Which version of something a person has approved, such as the agent that works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Approval {
+    /// No version was ever approved.
+    Never,
+    /// The newest version whose approval still counts.
+    Version(Version),
+    /// Some were approved, and a person took back all of them.
+    TakenBack,
+}
+
+/// Finds the newest approved version, given every version and every decision, oldest first.
+///
+/// The last decision about a version counts. An approval also ends if a later version with the same value is `wrong`
+/// or `superseded`. `trusted` is as in [`standing`].
+pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Record) -> bool) -> Approval {
+    let mut last: BTreeMap<Version, (Act, CommitId)> = BTreeMap::new();
+    let mut ever = false;
+    let Some(key) = versions.first().map(|record| &record.key) else { return Approval::Never };
+    for decision in decisions.iter().filter(|decision| trusted(decision)) {
+        let act = Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act);
+        if let (Some(act @ (Act::Approve | Act::Refuse)), Some(version)) =
+            (act, Review::version_of(decision, key))
+        {
+            ever |= act == Act::Approve;
+            last.insert(version, (act, decision.commit));
+        }
+    }
+    let holds = |record: &&Record| {
+        let Some((Act::Approve, decided)) = last.get(&record.version) else { return false };
+        !versions.iter().any(|later| {
+            later.commit > *decided
+                && matches!(later.fact.status, Status::Wrong | Status::Superseded)
+                && later.fact.value == record.fact.value
+        })
+    };
+    match versions.iter().rev().find(holds) {
+        Some(record) => Approval::Version(record.version),
+        None if ever => Approval::TakenBack,
+        None => Approval::Never,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::Status;
-
     use super::*;
     use crate::testing::{decision, key, record, time};
     use crate::{Reason, review, stale};
@@ -103,6 +146,47 @@ mod tests {
         assert_eq!(stand.decision, Some(&decisions[1]));
         let none = standing(&record("report", 1, &[]), &decisions, |_| false);
         assert_eq!((none.standing, none.decision, none.ignored), (Standing::Waiting(None), None, 4));
+    }
+
+    #[test]
+    fn the_newest_approval_that_still_counts() {
+        let at = |mut record: Record, commit| {
+            record.commit = CommitId(commit);
+            record
+        };
+        let version = |number, commit| {
+            let mut record = at(record("a", number, &[]), commit);
+            record.fact.value = format!("text {}", number.min(2)).into();
+            record
+        };
+        let mut wrong = version(3, 9);
+        wrong.fact.status = Status::Wrong;
+        let two = [version(1, 1), version(2, 2)];
+        let three = [version(1, 1), version(2, 2), wrong];
+        let said = |all: &[(u64, Act, u64)]| -> Vec<Record> {
+            let one = |(n, (about, act, commit)): (usize, &(u64, Act, u64))| {
+                at(decision("a", n as u64 + 1, *act, *about), *commit)
+            };
+            all.iter().enumerate().map(one).collect()
+        };
+        let (yes, no) = (Act::Approve, Act::Refuse);
+        let is = |number| Approval::Version(Version(number));
+        for (versions, decisions, expected) in [
+            (&two[..], said(&[]), Approval::Never),
+            (&two, said(&[(2, no, 3)]), Approval::Never),
+            (&two, said(&[(1, yes, 3)]), is(1)),
+            (&two, said(&[(2, yes, 3), (1, yes, 4)]), is(2)),
+            (&two, said(&[(1, yes, 3), (2, yes, 4), (2, no, 5)]), is(1)),
+            (&two, said(&[(1, yes, 3), (1, no, 4)]), Approval::TakenBack),
+            (&two, said(&[(1, yes, 3), (1, Act::Comment, 4)]), is(1)),
+            (&three, said(&[(1, yes, 3), (2, yes, 4)]), is(1)),
+            (&three, said(&[(2, yes, 4)]), Approval::TakenBack),
+            (&three, said(&[(2, yes, 10)]), is(2)),
+        ] {
+            assert_eq!(approval(versions, &decisions, |_| true), expected, "{decisions:?}");
+            assert_eq!(approval(versions, &decisions, |_| false), Approval::Never);
+        }
+        assert_eq!(approval(&[], &said(&[(1, yes, 3)]), |_| true), Approval::Never);
     }
 
     #[test]

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     At, Dependency, Expected, Fact, Key, Period, Record, Status, Store, StoreError, Version, Write,
-    check_move,
+    belongs_to_tasks, check_move,
 };
 
 use crate::load::Wanted;
@@ -51,7 +51,7 @@ impl<S: Store> Facts<S> {
     pub async fn prepare(&self, changes: &[Change], as_proposals: bool) -> Result<Prepared, Error> {
         self.writable()?;
         let Plan { writes, expected, facts } = self.plan(changes, as_proposals).await?;
-        writes.iter().try_for_each(Write::check)?;
+        allowed(&writes)?;
         Ok(Prepared { writes, expected, facts })
     }
 
@@ -199,7 +199,7 @@ impl<S: Store> Facts<S> {
     async fn finish(&self, plan: Plan, dry_run: bool) -> Result<Written, Error> {
         let Plan { writes, expected, mut facts } = plan;
         // The store checks this too, but a dry run never reaches the store.
-        writes.iter().try_for_each(Write::check)?;
+        allowed(&writes)?;
         self.by.check()?;
         if dry_run {
             return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });
@@ -217,6 +217,16 @@ impl<S: Store> Facts<S> {
         let warnings = self.after_write().await;
         Ok(Written { commit: Some(done.commit), recorded_at: Some(done.recorded_at), facts, warnings })
     }
+}
+
+/// Refuses what a store would refuse, and what only a team may change.
+fn allowed(writes: &[Write]) -> Result<(), Error> {
+    if let Some(Write { key, .. }) = writes.iter().find(|write| belongs_to_tasks(&write.key)) {
+        return Err(Error::Invalid(format!(
+            "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
+        )));
+    }
+    Ok(writes.iter().try_for_each(Write::check)?)
 }
 
 /// A batch that is ready to be written.
