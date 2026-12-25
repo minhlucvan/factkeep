@@ -23,8 +23,19 @@ pub fn factkeep(args: &[&str]) -> Command {
     command
 }
 
+/// Runs a command that must end by itself. One that goes on is a failure and not a wait without end.
 pub fn run(args: &[&str]) -> Output {
-    factkeep(args).output().unwrap()
+    let mut child = factkeep(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let end = Instant::now() + Duration::from_secs(60);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > end {
+            child.kill().unwrap();
+            let output = child.wait_with_output().unwrap();
+            panic!("{args:?} did not end: {}", String::from_utf8_lossy(&output.stderr));
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    child.wait_with_output().unwrap()
 }
 
 /// What a command printed. It must have worked.

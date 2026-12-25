@@ -431,6 +431,7 @@ fn shown(space: &Workspace, record: &Record, most: usize) -> Value {
     }
     let (mut left, mut looks) = (most, LOOKS);
     let files: Vec<Value> = parts(&record.fact.value)
+        .unwrap_or_default()
         .iter()
         .map(|part| {
             let mut shown = json!({"file": part.name, "size": part.size});
@@ -479,7 +480,7 @@ fn content(value: &Value) -> (Option<&str>, Content<'_>) {
         Content::Text("html", text)
     } else if let Some(data) = body.get("json").or_else(|| body.get("table")) {
         Content::Data(data)
-    } else if parts(value).is_empty() {
+    } else if parts(value).unwrap_or_default().is_empty() {
         Content::Data(body)
     } else {
         Content::Files
@@ -524,7 +525,7 @@ fn read(space: &Workspace, ReadInput { key, version, file, from }: ReadInput) ->
         }
         return Ok(shown);
     };
-    let files = parts(&record.fact.value);
+    let files = parts(&record.fact.value).map_err(Refused::invalid)?;
     let part = files.iter().find(|part| part.name == name).ok_or_else(|| {
         let names: Vec<&str> = files.iter().map(|part| part.name.as_str()).collect();
         Refused::not_found(format!("`{key}` has no file `{name}`. It has: {}", names.join(", ")))
