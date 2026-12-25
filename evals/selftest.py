@@ -118,9 +118,9 @@ def rules_decide():
 
 def abuse_apart():
     good = abuse.run(TOY, quiet=True)
-    cannot = ("hand_edits", "unreadable_note")  # the toy keeps no facts in notes
+    cannot = ("hand_edits", "unreadable_note", "careless_edit")  # the toy keeps no facts in notes
     failed = [name for (name, _), (word, _) in good.items() if word != "ok" and name not in cannot]
-    say(not failed, f"a sound toy passes the abuse list, apart from {' and '.join(cannot)}, which it cannot run {failed or ''}")
+    say(not failed, f"a sound toy passes the abuse list, apart from {', '.join(cannot)}, which it cannot run {failed or ''}")
     faults = {"race": "two_writers", "torn": "killed", "any-key": "odd_names", "loose-dates": "wrong_dates", "clock": "clock_set_back",
               "leak": "public_by", "echo": "same_again", "shallow": "stale_travels", "touches": "adopt_vault"}
 

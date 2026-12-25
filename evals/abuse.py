@@ -368,6 +368,24 @@ def hand_edits(shop):
     expect(notes[0].read_bytes() == edited, "the hand edits changed")
 
 
+@check("A small edit to a stale note: it stays stale until somebody looks at the source", ["vault"])
+def careless_edit(shop):
+    shop.init()
+    shop.notes.mkdir(exist_ok=True)
+    price, income = shop.notes / "price.md", shop.notes / "income.md"
+    price.write_text("---\nstatus: supported\nkind: extracted\nevidence: list.pdf\nvalue: 40\n---\nThe price.\n")
+    start = '---\nstatus: supported\nkind: derived\nvalue: 400\nrests_on:\n  - "[[price]]"\n---\nTen seats at the prcie of 40.\n'
+    income.write_text(start)
+    shop.commit()
+    price.write_text(price.read_text().replace("value: 40", "value: 46"))
+    shop.commit()
+    expect("income" in shop.review()[0], "the note is not stale even before the edit")
+    for what, text in (("a corrected typing mistake", start.replace("prcie", "price")), ("a new due date", start.replace("value: 400", "value: 400\ndue: 2099-01-01"))):
+        income.write_text(text)
+        expect("income" in shop.review()[0], f"after {what}, `check` no longer calls it stale, and its value still rests on the old price")
+        income.write_text(start)
+
+
 def run(binary, wanted="", quiet=False):
     results = {}
     for name, promise, store, function in [(n, p, s, f) for n, p, stores, f in CHECKS for s in stores]:

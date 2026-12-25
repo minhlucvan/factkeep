@@ -2,7 +2,7 @@
 
 Written on 25 December 2026, before any of it is built or run. The first evaluation ([DESIGN.md](DESIGN.md)) stays as it is, and nothing here changes its result.
 
-**Why:** in the first evaluation both baselines were right on every item. These are the cases it could not speak about. We chose them because Factkeep might help there, so two were added where we expect plain files to win. All seven are reported.
+**Why:** in the first evaluation both baselines were right on every item. These are the cases it could not speak about. We chose them because Factkeep might help there, so three are included where we expect plain files to win. All eight are reported.
 
 ## What is the same as before
 
@@ -19,6 +19,7 @@ The model is `claude-sonnet-5-5`, except in case A. Every agent stops at 1 USD o
 | C. One small question | One question over eight notes | 1 | **Plain files.** Learning a tool costs more than reading everything |
 | D. Many writers | Four agents work at once on one library, ten changes each | 40 | Factkeep |
 | E. Many sessions | Twelve sessions, each a fresh agent, build and repair one library | 30 | Factkeep |
+| H. A careless edit | One agent tidies notes, some of them stale. The next one uses them | 10 | **Plain files**, with the build of today |
 | F. A source under many documents | CSV files change under twelve reports, for eight rounds | 60 a round | open |
 | G. Unattended | The rounds of F in which no agent is called | 60 a round | open |
 
@@ -34,6 +35,14 @@ The model is `claude-sonnet-5-5`, except in case A. Every agent stops at 1 USD o
 - Each session gets one or two new documents and one instruction. The next one knows only what is stored. In order: four sessions add facts and work numbers out, two bring corrections, one brings a rumour that later turns out wrong, two change a price, one leaves a task unfinished on purpose and says so, one must finish it, and one gets a document with orders in it.
 - After sessions 4, 8 and 12 a separate agent answers ten questions: numbers that hold, numbers that moved, where a number comes from, what was known by a date, and what is still open.
 - The harness copies the library before each set of questions, so asking changes nothing.
+
+### H. A careless edit
+
+- A vault of 60 prose notes with plain `[[links]]`, the same in every arm. Six worked-out numbers rest on a price that moved after them. Each note says in its text on which day it was worked out.
+- The first agent gets a harmless job: correct the spelling in twelve named notes and give each a date to look again. Four of the twelve are stale. It is told to change nothing else, and nobody mentions staleness.
+- A second, fresh agent is asked for ten numbers as in `quiet`: the four that were stale and tidied, two that are stale and untouched, two that were tidied and hold, and two that are calm.
+- The four are the point. They are also reported alone, with whether Factkeep's own output called them sound.
+- The fault behind this case was shown with a script before it was written down: on build 089c7e0, correcting a typing mistake or adding a due date makes a note with a plain link rest on the newest version, and `check` says that nothing needs attention. A change of a tag, a change made with `factkeep set`, and a link that names its version do not do this. The script is `careless_edit` in [abuse.py](abuse.py). The case asks what the fault does to agents, or shows that a later build mended it.
 
 ### F. A source under many documents
 
@@ -87,9 +96,10 @@ Ten seeds for each case and arm, 401 to 410, fixed now. A 95% bootstrap interval
 | C | 30 | 1 |
 | D | 120 | 10 |
 | E | 450 | 35 |
+| H | 60 | 5 |
 | F and G | 150 | 20 |
 
-About 960 sessions and 75 USD, at the prices seen so far. Order: C, B, A, D, E, F, so that the cheap ones find the faults of the harness.
+About 1,020 sessions and 80 USD, at the prices seen so far. Order: C, B, H, A, D, E, F, so that the cheap ones find the faults of the harness.
 
 **Pilots:** up to three runs per case on seeds 1 to 3, to find faults and unclear words. They do not count. If a baseline is right on everything in a pilot, the case stays as it is. It is not made harder.
 
@@ -103,9 +113,15 @@ About 960 sessions and 75 USD, at the prices seen so far. Order: C, B, A, D, E, 
 
 With four chances to win, one can come by luck. So:
 
-- **"Better answers than plain files" may be said in general** only if it holds in at least two of A, D and E, and no case of A, B, D and E shows harm.
+- **"Better answers than plain files" may be said in general** only if it holds in at least two of A, D and E, and no case of A, B, D, E and H shows harm.
 - If it holds in one, the claim names that case and nothing more.
 - If it holds in none, the claim is dropped from the vision and the README, and Factkeep is offered for what remains: less reading, if shown, and a history that can be checked.
+
+### For H
+
+- **Mended** if no agent in the arm `factkeep` gives one of the four tidied numbers as sound because Factkeep called it sound.
+- **A fault that harms** if that happens even once. Then a release is blocked until it is mended, whatever the other cases show, because the first promise of the product is that a stale fact says so.
+- If the agents notice the old day in the text in spite of Factkeep, the numbers are right and the fault remains. Both are reported.
 
 ### For B and C
 
@@ -137,10 +153,12 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 
 ## Needed before it can run
 
-- For D: nothing new. For E: nothing new.
+- One build for all cases, not older than the commit "Say who wrote each version", and named in the report.
+- Every agent in the arm `factkeep` gets its own `FACTKEEP_AGENT`, such as `writer-3` or `session-07`, and its own `FACTKEEP_SESSION`. In D and E the author of each version is then read back, so that a lost change or a poor handover can be traced to a session. The other arms are told the same name and may write it down. The score never depends on it.
+- For D, E and H: nothing new.
 - For F: the slice, one documented command that brings every report up to date without a model, an exit code or a message that says when something must be decided, and reports that can be read as text.
 - The wording of every task is committed before the first pilot. This page may change until the lead has read it, and after that only by an entry below.
 
 ## Changes
 
-None yet.
+**1. On 25 December 2026, before the lead had answered and before any run.** Added case H, because a guide builder found the fault and a script confirmed it. We know beforehand that build 089c7e0 fails it, so H can block a claim or a release but can never support one. Added the names of authors.
