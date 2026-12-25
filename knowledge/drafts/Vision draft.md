@@ -10,7 +10,9 @@ Agents now write many of the notes, reports and numbers around a project, and it
 
 Knowstrata is an open-source knowledge base that AI agents build and people control. Each fact keeps its source and its history, each document rests on exact versions of facts, and when a source changes, everything above it says so.
 
-It is a small program and not a server. It works over any store. Agents use it through a command line and MCP. People review in a browser. Others extend it with programs of their own, in any language.
+**Plain files are not what we replace. They are what we give.** Any set of facts can be written out as Markdown, CSV or JSON, and each value stands beside its status, its version and a mark if it no longer holds. Agents, people and programs read them with the tools they have.
+
+It is a small program and not a server. It works over any store. Agents write through a command line and MCP. People review in a browser. Others extend it with programs of their own, in any language.
 
 ## What good looks like
 
@@ -22,7 +24,7 @@ It is a small program and not a server. It works over any store. Agents use it t
 
 ## What we have not shown
 
-The first evaluation found no better answers and no less reading than plain files, with one capable model and up to 3,000 linked notes. We claim no benefit that we have not measured. If the second evaluation and the first outside users show none either, we make the project smaller.
+The first evaluation found no better answers and no less reading than plain files, with one capable model and up to 3,000 linked notes. Nobody has measured yet whether files made by us help. We claim no benefit that we have not measured. If the second evaluation and the first outside users show none either, we make the project smaller.
 
 ## What it is not
 

@@ -2,22 +2,23 @@
 
 **Proposed on 25 December 2026. The owner has chosen the name and nothing else on this page yet.** Each part is a decision note with the status `proposed`, or a question.
 
-**In short:** everything we store is a fact, the links between facts are the pipeline, and other people build outside the core. That is small enough for one owner, and open enough for many contributors.
+**In short:** everything we store is a fact, the links between facts are the pipeline, plain files are what we give to readers, and other people build outside the core. That is small enough for one owner, and open enough for many contributors.
 
 ```mermaid
 flowchart LR
   files["Folders and documents"] -->|track, extract| ledger
   agents["Agents and people"] <-->|propose, claim, approve| ledger
-  ledger["The ledger: facts that rest on exact versions"] -->|render| surfaces["Reports, review app, exports"]
+  ledger["The ledger: facts that rest on exact versions"] -->|project| surfaces["Plain files, reports, review app"]
   plugins["Plugins"] -.->|files, proposals, scores| ledger
   ledger --- stores["Any store"]
 ```
 
 | Question | Answer | Note |
 | --- | --- | --- |
-| What are the concepts? | Five: fact, rests on, store, schema, plugin | [[D-everything-is-a-fact]] |
+| What are the concepts? | Six: fact, rests on, store, schema, projection, plugin | [[D-everything-is-a-fact]] |
 | What kinds of information are there? | People's values, our own marked values, and words. JSON Schema describes the first | [[D-schemas-are-json-schema]] |
 | How does a source become a report? | By following the links. `refresh` repeats rules, and people and agents judge | [[D-links-are-the-pipeline]] |
+| How do readers get it? | As plain files. A projection takes facts and a shape, and each file says what not to trust. A report with a template is one kind | [[D-files-are-a-surface]] |
 | How do others extend it? | Programs with three shapes of answer, and one shared test | [[D-plugin-standard]] |
 | How do agents work together? | Proposals, comments, and tasks that one agent claims | [[D-agents-share-the-ledger]] |
 | Which standard do we join? | The Open Knowledge Format, for notes | [[D-speak-open-knowledge-format]] |
@@ -40,6 +41,7 @@ flowchart LR
 | --- | --- | --- |
 | The whole project | Three people outside use the loop for two weeks, and keep it | Shrink to `check` for vaults, or help another project |
 | Links are the pipeline | One changed cell, one command, a correct report | Leave the two ends to other tools |
+| Files are a surface | Agents that read our files give fewer outdated answers after a source has changed than agents that keep files by hand | Keep them as a convenience, and claim nothing |
 | Schemas | A wrong unit is refused, and old facts are listed | Keep formulas and `check` only |
 | Plugins | A stranger writes one in an hour | Make the example better, not the protocol bigger |
 | Tasks | Two agents, one claim, one killed agent | Use the issue tracker people have |

@@ -34,6 +34,7 @@ A schema is itself a fact, below `sys/schemas/`, and applies to one scope:
 - **`shape` is JSON Schema 2020-12, and only a part of it:** `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `minimum`, `maximum`, `pattern`, `title` and `description`. Another word is refused by name. No link to another file or address.
 - **No schema means that every value is accepted,** as today.
 - **A unit needs no new word.** `const` says it, as above.
+- **It can give a table its columns.** Until a scope has a schema, a CSV file keeps an object as JSON text in one cell. New columns come only at the end.
 - **Who owns it:** whoever may write the scope. The nearest schema above a fact counts, and only that one.
 
 ## How it changes without breaking what is stored

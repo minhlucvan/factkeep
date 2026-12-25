@@ -10,7 +10,7 @@ title: Read and write the Open Knowledge Format
 
 ## Decision
 
-The vault store learns to read and write notes in the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF), as a ready set of settings. Our own words stay. This is not part of 0.1.
+We read notes in the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF) with a ready set of settings for the vault store. We write them as one more shape of a projection, named `okf`, so that every store can give them. Our own words stay. This is not part of 0.1.
 
 | OKF 0.3 | Ours | Today |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ A `verified` line is only what a file says. It never becomes an approval here.
 
 ## Cost
 
-Four gaps to close in `crates/store-vault`, one way to write `type`, and tests with the example folders of OKF. No change to the contract. The format is below 1.0 and may still break, so we name the version we support.
+Four gaps to close in `crates/store-vault`, one shape beside Markdown, CSV and JSON, and tests with the example folders of OKF. No change to the contract. The format is below 1.0 and may still break, so we name the version we support.
 
 ## Why
 

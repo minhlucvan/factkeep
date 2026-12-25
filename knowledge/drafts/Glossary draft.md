@@ -36,7 +36,9 @@ One word for each thing, in code, specs and talk.
 | **Work** | Something made from facts: a document, table, page or file | artifact, output |
 | **Insight** | A fact that someone worked out from others. A word for talk, not a type | finding |
 | **Schema** | The shape that the values in a scope should have | type, model |
-| **Surface** | Any way to show or use facts: a report, the review app, an export, an index | projection, view |
+| **Projection** | A scope of facts and a shape, which together give a surface. A report with a template is one kind | view, query |
+| **Shape** | How a projection writes facts: Markdown, CSV, JSON or a template | format, layout |
+| **Surface** | What a projection gives, or any other place where facts are shown, such as the review app | output, frontend |
 | **Refresh** | To repeat every step that needs no judgement | sync, run |
 | **Task** | Something to do about some facts, that one agent claims | job, ticket |
 | **Mark** | The single name that starts with `_` and says that a value is ours, such as `_work` | tag |

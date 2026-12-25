@@ -21,6 +21,7 @@ A plugin never touches the core, the contract crate or a store. An app starts it
 
 - **Everything stored is a fact.** A new thing is a marked value, `_name`, and never a new table or a new call. Our own keys are below `sys/`. A name we do not know is refused on writing, and never stops reading. See [[D-everything-is-a-fact]].
 - **The links are the pipeline.** Nothing else says in which order things are made. See [[D-links-are-the-pipeline]].
+- **Files are given, not kept.** A projection writes files from stored versions, and the same versions give the same bytes. A file is never read back as a fact without a proposal. See [[D-files-are-a-surface]].
 - **Proposals come in, decisions stay.** Whatever a plugin or an agent gives is `proposed` until a rule repeats it or a person accepts it. A sign-in must come before we can enforce this against a hostile agent.
 
 ## New parts
@@ -29,6 +30,7 @@ A plugin never touches the core, the contract crate or a store. An app starts it
 | --- | --- | --- |
 | Review app | `crates/review` | being built |
 | Tracked files, formulas, refresh | `crates/core`, `crates/app` | being built |
+| Projections | `crates/core` for the shapes, `crates/app` for the writing | proposed for 0.1 |
 | Schemas | `crates/contract` for the shape, `crates/core` for the rule | proposed |
 | Starting and checking plugins | `crates/app` | proposed |
 | Suite for plugins | the command `plugin test`, over the same checks | proposed |

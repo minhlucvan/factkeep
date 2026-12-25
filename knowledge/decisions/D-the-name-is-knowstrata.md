@@ -12,7 +12,7 @@ title: The name is Knowstrata
 
 The project, the command and the packages are called Knowstrata. The lead applies the name everywhere before release 0.1. Nothing is published under Factkeep.
 
-One sentence for the front page: an open-source knowledge base that AI agents build and people control. Each fact keeps its source and its history, each document rests on exact versions of facts, and when a source changes, everything above it says so.
+One sentence for the front page: an open-source knowledge base that AI agents build and people control. Each fact keeps its source and its history, each document rests on exact versions of facts, and when a source changes, everything above it says so. Agents, people and programs can read all of it as plain files.
 
 ## Why
 
@@ -25,7 +25,7 @@ One sentence for the front page: an open-source knowledge base that AI agents bu
 
 - Many companies own the word "Strata" alone. Nobody has checked the official trademark registers. Do that before a large launch.
 - Never use the product name as a mark inside stored data. Our own values start with `_`, and our own keys are below `sys/`.
-- We may not say that agents answer better or read less with it. The first evaluation found neither.
+- We may not say that agents answer better or read less with it. The first evaluation found neither, and nobody has measured agents that read files made by us.
 
 ## What would reverse it
 
