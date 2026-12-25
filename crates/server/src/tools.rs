@@ -509,6 +509,9 @@ fn file_text(space: &Workspace, part: &Part) -> Result<String, String> {
     let hash = part.sha256.parse().map_err(|_| "its SHA-256 is wrong")?;
     let failed = "it cannot be read now: try again";
     let (mut file, size) = space.files.get(&hash).map_err(|_| failed)?.ok_or("it is not here")?;
+    if size != part.size {
+        return Err(format!("it has {size} bytes here, and not the {} that its document says", part.size));
+    }
     if size > FILE {
         return Err("it is too large to show here".into());
     }

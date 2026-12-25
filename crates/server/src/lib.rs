@@ -5,6 +5,7 @@
 
 mod body;
 mod caller;
+mod door;
 mod files;
 mod folder;
 mod keys;

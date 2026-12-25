@@ -15,6 +15,7 @@ use pollster::block_on;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::Server;
+use crate::door::Guest;
 use crate::keys::KeyLine;
 use crate::refused::Refused;
 use crate::workspace::{Guarded, Workspace};
@@ -236,6 +237,9 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         }
     };
     let line = line.ok_or_else(Refused::no_key)?;
+    if let Some(guest) = request.extensions.get::<Guest>() {
+        guest.is_known();
+    }
     if signed_in && !matches!(request.method, Method::GET | Method::HEAD) {
         check_origin(headers, server.secure)?;
     }

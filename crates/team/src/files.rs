@@ -230,8 +230,13 @@ impl Files {
         Ok(new)
     }
 
-    /// Opens a file, with its size. `None` means that it is not here.
+    /// Opens a file, with its size. `None` means that it is not here. A link is not here, wherever it leads.
+    ///
+    /// This does not hash the bytes again. Whoever gets them knows the hash and checks it.
     pub fn get(&self, sha256: &Hash) -> Result<Option<(File, u64)>, FilesError> {
+        if self.size(sha256).is_none() {
+            return Ok(None);
+        }
         let file = match File::open(self.place(sha256)) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -259,7 +264,10 @@ impl Files {
     }
 
     fn size(&self, sha256: &Hash) -> Option<u64> {
-        fs::metadata(self.place(sha256)).ok().filter(fs::Metadata::is_file).map(|found| found.len())
+        let place = self.place(sha256);
+        let around = fs::symlink_metadata(place.parent()?).ok()?;
+        let found = fs::symlink_metadata(&place).ok()?;
+        (around.is_dir() && found.is_file()).then_some(found.len())
     }
 
     /// Two digits make a folder, so that no folder gets too many files.

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::client::{Answer, Folder, HELLO};
+use crate::client::{Answer, Folder, HELLO, Server};
 
 /// Scenario: server: Two teams use one server
 #[test]
@@ -319,4 +319,72 @@ fn a_document_shows_only_its_first_files() {
     let shown = read["files"].as_array().unwrap();
     let texts = shown.iter().filter(|file| file["text"].is_string()).count();
     assert_eq!((shown.len(), texts), (50, 20), "{read}");
+}
+
+/// Scenario: server: Clients without a key take every place
+#[cfg(unix)]
+#[test]
+fn clients_without_a_key_keep_nobody_out() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = Server::small(&folder.path);
+    let quick = |ask: &dyn Fn()| {
+        let start = Instant::now();
+        ask();
+        assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+    };
+    thread::scope(|scope| {
+        // Whoever has shown a good key keeps their place, however long they wait.
+        let wait = scope.spawn(|| server.post(&agent, "/v1/team/inbox", &json!({"wait": 50})).is(200).json());
+        thread::sleep(Duration::from_millis(500));
+        let mut half = Vec::new();
+        for _ in 0..3 {
+            for _ in 0..40 {
+                let mut stream = server.connect();
+                let _ = stream.write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\n");
+                half.push(stream);
+            }
+            quick(&|| drop(server.ask("GET", "/healthz", &[], b"").is(200)));
+            quick(&|| drop(server.with(&person, "GET", "/v1/me", b"").is(200)));
+        }
+        assert!(!wait.is_finished());
+        let task = json!({"tasks": [{"name": "one", "title": "One", "goal": "Do it"}]});
+        server.post(&person, "/v1/team/assign", &task).is(200);
+        assert_eq!(wait.join().unwrap()["ready_total"], 1);
+    });
+}
+
+/// Scenario: server: A client is slow
+#[test]
+fn a_new_client_must_say_soon_what_it_wants() {
+    let folder = Folder::new();
+    let server = folder.serve();
+    let start = Instant::now();
+    let mut stream = server.connect();
+    stream.write_all(b"GET /healthz HTTP/1.1\r\n").unwrap();
+    let mut rest = Vec::new();
+    let _ = stream.read_to_end(&mut rest);
+    assert!((4..8).contains(&start.elapsed().as_secs()), "{:?}", start.elapsed());
+}
+
+/// Scenario: server: A request is cheap to send and dear to answer
+#[test]
+fn a_long_list_in_a_task_is_refused_at_once() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let many = |number: usize| (0..number).map(|number| json!(format!("t{number}"))).collect::<Vec<_>>();
+    let task =
+        |field: &str, list: Vec<Value>| json!({"name": "a", "title": "A", "goal": "Do it", field: list});
+    let inputs = (0..100_000).map(|number| json!({"key": format!("a/t{number}")})).collect();
+    for task in [task("after", many(100_000)), task("locks", many(100_000)), task("inputs", inputs)] {
+        let asks = json!({"tasks": [task]});
+        let start = Instant::now();
+        let refused = server.post(&key, "/v1/team/assign", &asks);
+        let took = start.elapsed();
+        refused.refused(400, "invalid");
+        // Most of this is the time to send and read some megabytes, in a program that is not optimised.
+        assert!(took < Duration::from_millis(1_000), "{took:?}");
+    }
 }

@@ -73,6 +73,10 @@ The server SHALL keep a file only if its bytes have the hash in its address, and
 - **WHEN** the bytes have another hash, stop too early, or are more than the limit
 - **THEN** it is refused, and nothing of it is kept
 
+#### Scenario: Something else lies in the place of a file
+- **WHEN** someone who can write to the folder puts a link in the place of a file
+- **THEN** the server does not send what the link names, and a backup stops and says where the link is
+
 #### Scenario: The address is no hash
 - **WHEN** an address holds a path, dots, capital letters or a wrong length
 - **THEN** it is refused, and no file outside the workspace is touched
@@ -83,6 +87,10 @@ The server SHALL limit the size of a request, the time it may take, and how many
 #### Scenario: A client is slow
 - **WHEN** many clients open connections and send a header or a body one byte at a time
 - **THEN** they are cut off after a limit, and other requests are answered meanwhile
+
+#### Scenario: Clients without a key take every place
+- **WHEN** clients that never finish a header take every place, again and again
+- **THEN** a new client gets in at once, because the one that has waited longest without a good key is closed, and a client that showed a good key keeps its place
 
 #### Scenario: A request is cheap to send and dear to answer
 - **WHEN** a request asks for far too many tasks, or for more than an answer can carry
