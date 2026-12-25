@@ -57,7 +57,7 @@ fn main() -> ExitCode {
     };
     match result {
         Ok((said, app)) => {
-            let text = if json { show::json(&said.json) } else { said.text };
+            let text = if json && !said.json.is_null() { show::json(&said.json) } else { said.text };
             let code = print(&text, ExitCode::from(u8::from(said.found_problems)));
             // The review app goes on after its link was shown.
             app.into_iter().for_each(App::wait);

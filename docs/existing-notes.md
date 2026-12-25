@@ -323,7 +323,7 @@ hosting  version 4  written
 
 ## Links as sources
 
-In `total.md`, the field `based_on` holds links. A link has no version, so Factkeep uses the version that the source had when the citing fact last changed. The price has changed since then, so the total is stale:
+In `total.md`, the field `based_on` holds links. A link has no version, so Factkeep uses the version that the source had when the link was added, or when the value of the note last changed. The price has changed since then, so the total is stale:
 
 ```sh
 factkeep explain total
@@ -345,7 +345,7 @@ Rests on:
     attention: supported, but with no evidence
 ```
 
-**Be careful with links.** Any change to the value, text or another part of the fact makes a new version, and that version rests on the newest sources. If you only correct a spelling mistake in `total.md`, the total stops being stale, although nobody worked it out again. An exact version such as `hosting@4` does not have this problem. When Factkeep writes sources, it writes exact versions:
+**The warning stays until somebody works the value out again.** If you only correct a spelling mistake in `total.md`, or change its status or a date, the total is still stale. A new `amount` clears it. If you looked at the new price and the amount is still right, say so with `factkeep link total hosting`, or write the version in the note: `hosting@4`. When Factkeep writes sources, it writes exact versions:
 
 ```sh
 factkeep set total --saw 1 --value 918 --rests-on hosting --rests-on rent

@@ -8,7 +8,7 @@ A fact layer for AI agents. It keeps each fact with its evidence, its history an
 
 Use it if AI agents write notes, reports or numbers for you, and you need to know which of them are still true. A price is copied into five pages, then the price changes. Factkeep tells you which facts were built on the old price.
 
-You use it from the command line. So do your agents. The facts live in one of two places that you choose:
+You use it from the command line. Your agents use it from there too, or through its [MCP server](docs/for-agents.md#mcp-server). The facts live in one of two places that you choose:
 
 - **A vault:** a folder of Markdown notes in a Git repository. People can read and edit the notes as before.
 - **SQLite:** one file. It needs nothing else.
@@ -106,7 +106,6 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 ## What it does not do yet
 
 - There is no download and no package. You build it from this repository.
-- There is no MCP server yet. It is being built.
 - It has no accounts. Anyone who can read the store can read every fact in it. Use one store for each customer.
 - It keeps a source and its quote, but it does not open the source to compare them.
 - It does not change a stale fact by itself, and it never calls an AI model.

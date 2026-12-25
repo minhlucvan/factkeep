@@ -11,7 +11,8 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
-- **No MCP server.** It is being built.
+- **No approval in a status.** An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does.
+- **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
 - **No command to copy a store** from a vault to SQLite or back.
 
 ## Vaults
@@ -24,7 +25,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - Nothing can be written during a merge or a rebase, or when no branch is checked out. Reading still works.
 - **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.
 - **Dates come from Git.** The recorded date is the date of the commit, and a person can set that to anything. If one commit has a date in the future, all commits after it get at least that date. Do not use `--as-of` on a vault as proof against someone who can change the repository.
-- **A small edit can hide a stale fact.** If a note names its sources as links, such as `[[hosting]]`, any change to its text or value makes it rest on the newest versions. Exact versions, such as `hosting@2`, do not have this problem.
+- **A new value clears the warning of a note with links.** If a note names its sources as links, such as `[[hosting]]`, Factkeep takes a new value as worked out from the newest versions. It cannot know whether you really looked at them. Other edits keep the warning.
 - If the program is killed in the middle of a write, the changed note can stay without a commit, and a file such as `.factkeep-123-0.tmp` can stay beside it. No recorded fact is lost. Look at `git status`: commit or undo the note, and delete the file.
 - `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
 - If you rename a file, its key changes and its history starts again, unless the note has a `key` field.

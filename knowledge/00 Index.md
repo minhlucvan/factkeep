@@ -18,6 +18,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
+- [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
@@ -43,12 +44,13 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 18 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 19 scenarios
 - [[specs/command-line/spec|command-line]]: 19 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 38 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 7 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 29 scenarios
-- [[specs/vault-store/spec|vault-store]]: 39 scenarios
+- [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
 

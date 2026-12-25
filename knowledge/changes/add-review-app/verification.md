@@ -90,9 +90,9 @@ test a_name_that_no_store_takes_is_refused_at_the_start ... FAILED
 == lint
 == checks
 == tests
-389 tests passed, 0 failed, 6 ignored; of these the review crate has 62 and the core 55
+439 tests passed, 0 failed, 6 ignored; of these the review crate has 62 and the core 55
 == specs
-Totals: 11 passed, 0 failed (11 items)
+Totals: 12 passed, 0 failed (12 items)
 verify passed
 ```
 

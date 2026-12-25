@@ -16,6 +16,7 @@ factkeep-app = { path = "crates/app" }
 factkeep-conformance = { path = "crates/conformance" }
 factkeep-contract = { path = "crates/contract" }
 factkeep-core = { path = "crates/core" }
+factkeep-mcp = { path = "crates/mcp" }
 factkeep-review = { path = "crates/review" }
 factkeep-store-memory = { path = "crates/store-memory" }
 factkeep-store-sqlite = { path = "crates/store-sqlite" }
@@ -25,6 +26,8 @@ hmac = "0.13"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 pollster = "0.4"
 pulldown-cmark = { version = "0.13", default-features = false }
+# The official MCP SDK. Without its defaults it needs neither `chrono` nor the macros.
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 # Without `float_roundtrip`, some fractions come back wrong in the last digit.
@@ -33,6 +36,7 @@ sha2 = "0.11"
 similar = "3"
 tempfile = "3"
 thiserror = "2"
+tokio = { version = "1", default-features = false, features = ["rt", "sync"] }
 toml = "1"
 
 [workspace.lints.rust]

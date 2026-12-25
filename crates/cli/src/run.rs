@@ -7,7 +7,7 @@ use factkeep_app::{
 };
 use factkeep_review::App;
 use pollster::block_on;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
 use crate::review::{Review, review};
@@ -56,7 +56,13 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
             return Err(Error::Invalid(problem.into()));
         }
     };
-    let facts = Facts::new(store, clock).by(author).at(view)?;
+    let facts = Facts::new(store, clock).by(author.clone());
+    if let Command::Serve { .. } = cli.command {
+        factkeep_mcp::serve(&facts, view, utc_offset, author)?;
+        // Standard output belongs to the protocol, so nothing is left to say.
+        return Ok((Said::new(String::new(), Value::Null), None));
+    }
+    let facts = facts.at(view)?;
     Ok((execute(&facts, cli.command, utc_offset)?, None))
 }
 
@@ -80,7 +86,7 @@ fn no_store() -> Error {
 /// Does one command on an open store. Days are this many minutes ahead of UTC.
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
-        Command::Init { .. } | Command::Review { .. } => {
+        Command::Init { .. } | Command::Review { .. } | Command::Serve { .. } => {
             return Err(Error::Invalid("this command does not run on open facts".into()));
         }
         Command::Get { keys } => {

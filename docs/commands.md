@@ -58,6 +58,7 @@ END
 | `factkeep due` | Lists facts whose date to look again has come | no |
 | `factkeep check` | Lists everything that needs attention | no |
 | `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
+| `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 
 These options work with every command:
 
@@ -347,6 +348,10 @@ factkeep review --by Mai
 - `--files` is the folder of files that are too large for the store. Each file in it is named by its SHA-256.
 - It is refused when its output is not a terminal, because the link lets whoever has it decide in your name.
 - It does not work with a past date or with `memory://`.
+
+### serve
+
+`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
 
 ## Dates
 
