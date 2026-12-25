@@ -2,6 +2,8 @@
 
 Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) for the order, [Glossary](Glossary.md) for the words and [METHOD](METHOD.md) for how notes work.
 
+What we are building and how we know it works: [Vision](Vision.md), [Journeys](Journeys.md), [Quality](Quality.md) and [Team](Team.md).
+
 <!-- auto:start -->
 
 ## Claims
