@@ -278,8 +278,10 @@ fn questions_and_changes_can_move_between_threads() {
 fn what_factkeep_keeps_for_itself_stays_out_of_the_way() {
     let world = World::new();
     let due = json!({"value": 1, "kind": "asserted", "due": "2026-01-02T00:00:00Z"});
-    world.add("spend", due.clone());
-    world.add("sys/tasks/a", due);
+    world.add("sys/tasks/a", due.clone());
+    let mut above = due;
+    above["rests_on"] = json!([{"key": "sys/tasks/a"}]);
+    world.add("spend", above);
     world.on("02-01");
     let names = |findings: Vec<factkeep_app::Finding>| -> Vec<String> {
         findings.into_iter().map(|finding| finding.key.to_string()).collect()

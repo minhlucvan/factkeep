@@ -6,7 +6,7 @@ mod common;
 use std::path::Path;
 use std::process::{Child, Command};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use common::{after, ana, block_on, done, key, made, new, who};
 use factkeep_contract::{At, Clock, Dependency, State, Store, Task, Timestamp, Version};
@@ -27,12 +27,13 @@ fn open(folder: &Path, minutes_ahead: i64) -> (Arc<SqliteStore>, Team<SqliteStor
     (Arc::clone(&store), Team::new(store, clock))
 }
 
-fn start(folder: &Path, number: usize, minutes_ahead: i64) -> Child {
+fn start(folder: &Path, number: usize, minutes_ahead: i64, stops: bool) -> Child {
     Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "one_program", "--ignored", "--quiet"])
         .env("TEAM_FOLDER", folder)
         .env("TEAM_INSTANCE", format!("{minutes_ahead}-{number}"))
         .env("TEAM_AHEAD", minutes_ahead.to_string())
+        .env("TEAM_STOPS", stops.to_string())
         .stdout(std::process::Stdio::null())
         .spawn()
         .unwrap()
@@ -46,6 +47,7 @@ fn one_program() {
     let ahead = std::env::var("TEAM_AHEAD").unwrap().parse().unwrap();
     let (store, team) = open(Path::new(&folder), ahead);
     let me = who("agents/worker", Role::Work, &std::env::var("TEAM_INSTANCE").unwrap());
+    let stops = std::env::var("TEAM_STOPS").unwrap() == "true";
     let mut quiet = 0;
     while quiet < 20 {
         let Some(claimed) = block_on(team.claim(&me, &ClaimAsk::default())).unwrap() else {
@@ -54,6 +56,9 @@ fn one_program() {
             continue;
         };
         quiet = 0;
+        if stops {
+            std::thread::sleep(Duration::from_secs(120));
+        }
         loop {
             let count = block_on(store.get_many(&[key("count")], At::Latest)).unwrap().remove(0).unwrap();
             let next = count.fact.value.as_u64().unwrap() + 1;
@@ -90,18 +95,18 @@ fn nothing_is_lost_or_done_twice() {
         found.into_iter().map(|record| Task::read(&record.unwrap().fact).unwrap()).collect()
     };
 
-    let mut programs: Vec<Child> = (0..PROGRAMS).map(|number| start(folder.path(), number, 0)).collect();
-    let mut killed = programs.split_off(PROGRAMS / 2);
-    // Each is killed while it holds a task, or this would prove nothing.
-    for (number, child) in killed.iter_mut().enumerate() {
-        let instance = format!("0-{}", number + PROGRAMS / 2);
-        let holds = |task: &Task| matches!(&task.state, State::Claimed(claim) if claim.instance == instance);
-        for _ in 0..10_000 {
-            if read().iter().any(holds) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(1));
-        }
+    // Two are killed while they hold a task for certain, and two at any moment.
+    let mut stuck: Vec<Child> = (0..2).map(|number| start(folder.path(), number, 0, true)).collect();
+    let held = || read().iter().filter(|task| matches!(task.state, State::Claimed(_))).count();
+    let waited = Instant::now();
+    while held() < stuck.len() {
+        assert!(waited.elapsed() < Duration::from_secs(60), "the programs never claimed a task");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let programs: Vec<Child> = (2..PROGRAMS).map(|number| start(folder.path(), number, 0, false)).collect();
+    let mut unlucky: Vec<Child> = (6..8).map(|number| start(folder.path(), number, 0, false)).collect();
+    std::thread::sleep(Duration::from_millis(150));
+    for child in stuck.iter_mut().chain(&mut unlucky) {
         child.kill().unwrap();
         child.wait().unwrap();
     }
@@ -109,10 +114,11 @@ fn nothing_is_lost_or_done_twice() {
         assert!(child.wait().unwrap().success());
     }
     let left = read().iter().filter(|task| task.state != State::Done).count();
-    println!("{left} of {} tasks were left by the {} that were killed", tasks.len(), killed.len());
+    println!("{left} of {} tasks were left after four programs were killed", tasks.len());
+    assert!(left >= 2, "what the killed ones held is still held");
 
     // Half an hour later, the claims of the dead have ended.
-    for mut child in (0..PROGRAMS).map(|number| start(folder.path(), number, 31)).collect::<Vec<_>>() {
+    for mut child in (0..PROGRAMS).map(|number| start(folder.path(), number, 31, false)).collect::<Vec<_>>() {
         assert!(child.wait().unwrap().success());
     }
     let all = read();
