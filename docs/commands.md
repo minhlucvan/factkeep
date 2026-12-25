@@ -59,6 +59,7 @@ END
 | `factkeep check` | Lists everything that needs attention | no |
 | `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
+| `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
 These options work with every command:
 
@@ -372,6 +373,23 @@ factkeep review --by Mai
 
 `factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
 
+## Run a server
+
+[A server for a team](server.md) explains how to use these. They keep their own stores, so `--store` and the options for the past are refused.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep server init` | Makes the folder of a new server |
+| `factkeep server run` | Runs until you stop it. `--listen` names the address and port, `127.0.0.1:4600` if you give none. `--max-file` is the largest file to take, in MB. `--behind-tls-proxy` lets other computers in through a proxy |
+| `factkeep server backup` | Copies everything to a new folder, also while the server runs |
+| `factkeep server workspace` | Has one command, `factkeep server workspace add`, which makes a workspace |
+| `factkeep server key` | Has the three commands below |
+| `factkeep server key add` | Makes a key and prints it once. `--workspace`, `--name` and `--role` say what it opens, for whom and how far, and `--days` when it ends |
+| `factkeep server key list` | Lists the keys by their id, without the keys themselves |
+| `factkeep server key end` | Ends a key at once |
+
+`--dir` names the folder of the server. Without it, it is the folder you are in.
+
 ## Dates
 
 A date is a day or a moment:
@@ -564,6 +582,7 @@ The message can change between releases. The code does not. `current` is there w
 | `address` | The address names no store | Correct the address, or run `init` |
 | `project` | `.factkeep.toml` is missing, wrong or already there | Read the message |
 | `not_a_vault` | `build` was used, but there are no notes and no files to make | Use a vault, or name a `[[surface]]` |
+| `forbidden` | Your key does not allow this. Only a [server](server.md) says so | Ask for another key, or leave the status out so that a person can accept it |
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 

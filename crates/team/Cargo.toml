@@ -11,6 +11,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+factkeep-app.workspace = true
 factkeep-contract.workspace = true
+factkeep-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+factkeep-conformance.workspace = true
+factkeep-store-memory.workspace = true
+factkeep-store-sqlite.workspace = true
+factkeep-store-vault.workspace = true
+tempfile.workspace = true

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
 use crate::review::{Review, review};
-use crate::{Said, show};
+use crate::{Said, server, show};
 
 /// Does what was typed. The review app comes back running.
 pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
@@ -21,6 +21,16 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
     let clock = system_clock()?;
     let author = author_from(|name| std::env::var(name).ok())?;
     let named = named_store(cli.store)?;
+    if let Command::Server { command } = cli.command {
+        if named.is_some() && std::env::var_os("FACTKEEP_STORE").is_none() {
+            let problem = "a server keeps its own stores: leave --store out";
+            return Err(Error::Invalid(problem.into()));
+        }
+        if cli.as_of.is_some() || cli.public_by.is_some() {
+            return Err(Error::PastView);
+        }
+        return Ok((server::run(command, clock)?, None));
+    }
     if let Command::Init { dry } = &cli.command {
         if cli.as_of.is_some() || cli.public_by.is_some() {
             return Err(Error::PastView);
@@ -88,7 +98,7 @@ fn no_store() -> Error {
 /// Does one command on an open store. Days are this many minutes ahead of UTC.
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
-        Command::Init { .. } | Command::Review { .. } | Command::Serve { .. } => {
+        Command::Init { .. } | Command::Review { .. } | Command::Serve { .. } | Command::Server { .. } => {
             return Err(Error::Invalid("this command does not run on open facts".into()));
         }
         Command::Get { keys } => {

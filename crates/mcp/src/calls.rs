@@ -1,7 +1,7 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{Change, Error, Facts, Place, Reason, Search, Seen, View};
-use factkeep_contract::{Author, Key, Version};
+use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View};
+use factkeep_contract::{Author, Key, Store, StoreError, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
 use serde::de::{DeserializeOwned, Error as _};
@@ -18,10 +18,26 @@ const ROWS: usize = 20;
 /// How many old versions one answer shows.
 const VERSIONS: usize = 10;
 
+/// Finds what is wrong with the notes under the facts and with the files made from them, if there are any.
+pub(crate) type Problems = Box<dyn Fn() -> Result<Vec<Problem>, Error> + Send + Sync>;
+
+/// What the caller may write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Writes {
+    /// Nothing.
+    Nothing,
+    /// Only proposals. A change that says no status becomes one.
+    Proposals,
+    /// Everything.
+    All,
+}
+
 /// The facts of one view, which never changes.
-pub(crate) struct Calls {
-    facts: Facts,
+pub(crate) struct Calls<S = AnyStore> {
+    facts: Facts<S>,
     pub view: View,
+    pub writes: Writes,
+    problems: Problems,
     utc_offset: i32,
     /// Who writes, as far as the environment says.
     author: Author,
@@ -88,10 +104,18 @@ fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Error> {
     serde_json::from_value(Value::Object(given)).map_err(|error| Error::Invalid(error.to_string()))
 }
 
-impl Calls {
+impl<S: Store> Calls<S> {
     /// Takes facts that are already fixed to this view.
-    pub fn new(facts: Facts, view: View, utc_offset: i32, author: Author) -> Self {
-        Self { facts, view, utc_offset, author }
+    pub fn new(
+        facts: Facts<S>,
+        view: View,
+        writes: Writes,
+        utc_offset: i32,
+        author: Author,
+        problems: Problems,
+    ) -> Self {
+        let writes = if view == View::Latest { writes } else { Writes::Nothing };
+        Self { facts, view, writes, problems, utc_offset, author }
     }
 
     /// Answers with JSON, also when it refuses. The client is the name that the caller gave itself.
@@ -240,10 +264,7 @@ impl Calls {
 
         let problems = match after {
             Some(_) => Vec::new(),
-            None => {
-                let check = block_on(self.facts.check(search.scope.as_ref()))?;
-                check.problems.into_iter().flatten().chain(check.files).collect()
-            }
+            None => (self.problems)()?,
         };
         let all_problems = problems.len();
         let problems = fit(problems.into_iter().map(short_problem).collect());
@@ -268,7 +289,10 @@ impl Calls {
     }
 
     fn write(&self, Write { changes, dry_run }: Write, client: Option<String>) -> Result<String, Error> {
-        let changes = changes.into_iter().map(nested).collect::<Result<Vec<Value>, Error>>()?;
+        let changes = changes
+            .into_iter()
+            .map(|change| nested(change, self.writes))
+            .collect::<Result<Vec<Value>, Error>>()?;
         let changes = Change::batch(&json!(changes).to_string(), self.utc_offset)?;
         let mut author = self.author.clone();
         author.agent = author.agent.or_else(|| client.filter(|name| Author::fits(name)));
@@ -303,7 +327,7 @@ impl Calls {
 }
 
 /// Turns the flat change an agent writes into the form of a batch, which [`Change::batch`] reads.
-fn nested(given: Value) -> Result<Value, Error> {
+pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
     let Value::Object(mut set) = given else {
         return Err(Error::Invalid(
             "a change is an object, such as {\"key\": \"team/price\", \"saw\": 1, \"value\": 20}".into(),
@@ -318,6 +342,14 @@ fn nested(given: Value) -> Result<Value, Error> {
             "a change has no `{unknown}`. It has `key`, `saw` (the version you read) and `{}`",
             FIELDS.join("`, `")
         )));
+    }
+    if writes == Writes::Proposals {
+        // Without this, a change to an accepted fact would leave it accepted.
+        let status = set.entry("status").or_insert_with(|| "proposed".into());
+        if status != "proposed" {
+            let refusal = format!("your key may only propose, so leave the status of `{name}` out");
+            return Err(StoreError::NotAllowed(refusal).into());
+        }
     }
     Ok(json!({"key": key, "saw": saw, "set": set}))
 }

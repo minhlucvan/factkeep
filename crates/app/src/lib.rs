@@ -21,6 +21,7 @@ use factkeep_contract::{Author, Clock, Store, Timestamp};
 
 pub use any_store::{Address, AnyStore};
 pub use author::author_from;
+pub use change::Prepared;
 pub use error::{Error, Report};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::Problem;

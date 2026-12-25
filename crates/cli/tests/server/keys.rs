@@ -1,0 +1,221 @@
+use serde_json::{Value, json};
+
+use crate::client::{Folder, commit, contains, everything, run, said};
+
+/// Scenario: server: A key is not good
+#[test]
+fn every_bad_key_gets_the_same_refusal() {
+    let folder = Folder::new();
+    let (id, ended) = folder.key("acme", "people/ana", "manage");
+    said(&["server", "key", "end", &id, "--dir", folder.text()]);
+    let server = folder.serve();
+    let unknown = format!("fk_{}", "0".repeat(64));
+    let mut answers = Vec::new();
+    for path in ["/v1/me", "/v1/nothing/here", "/mcp"] {
+        answers.push(server.ask("GET", path, &[], b"").is(401));
+        for key in [&ended, &unknown, "", "x y"] {
+            answers.push(server.with(key, "GET", path, b"").is(401));
+        }
+        for header in [format!("Basic {ended}"), ended.clone()] {
+            answers.push(server.ask("GET", path, &[("Authorization", &header)], b"").is(401));
+        }
+    }
+    for answer in &answers {
+        assert_eq!(answer.text(), answers[0].text());
+        assert_eq!(answer.header("www-authenticate"), Some("Bearer"));
+    }
+}
+
+/// No test can wait a day, so this sets the end in the file.
+#[test]
+fn a_key_ends_by_itself() {
+    let folder = Folder::new();
+    let args = ["--workspace", "acme", "--name", "people/ana", "--role", "read", "--days", "1"];
+    let secret = said(&[&["server", "key", "add", "--dir", folder.text()], &args[..]].concat());
+    let secret = secret.lines().next().unwrap();
+    let server = folder.serve();
+    let me = server.with(secret, "GET", "/v1/me", b"").is(200).json();
+    assert!(me["ends_at"].is_string(), "{me}");
+    let sqlite = |sql: &str| {
+        let done = std::process::Command::new("sqlite3").arg(folder.path.join("keys.db")).arg(sql).status();
+        done.is_ok_and(|status| status.success())
+    };
+    if !sqlite("UPDATE keys SET ends_at = 1000") {
+        eprintln!("skipped: there is no sqlite3 here");
+        return;
+    }
+    server.with(secret, "GET", "/v1/me", b"").refused(401, "no_key");
+    assert!(said(&["server", "key", "list", "--dir", folder.text()]).contains("ended 1970"));
+}
+
+/// Scenario: server: Someone reads the folder
+#[test]
+fn a_key_is_nowhere_but_with_its_owner() {
+    let folder = Folder::new();
+    let (id, secret) = folder.key("acme", "people/ana", "approve");
+    let server = folder.serve();
+    server.with(&secret, "GET", "/v1/me", b"").is(200);
+    server.write(&secret, "team/spend", &json!(1), "supported").is(200);
+    let cookie = server.ask("POST", "/sign-in", &origin(&server.address), format!("key={secret}").as_bytes());
+    let cookie = cookie.is(303).header("set-cookie").unwrap().split([';', '=']).nth(1).unwrap().to_owned();
+    // Without its start, it would still be a key.
+    let bare = &secret[3..];
+    for (path, bytes) in everything(&folder.path) {
+        assert!(!contains(&bytes, bare) && !contains(&bytes, &cookie), "{}", path.display());
+    }
+    let log = server.log.lock().unwrap().join("\n");
+    assert!(!log.contains(bare) && !log.contains(&cookie) && log.contains("acme people/ana"), "{log}");
+
+    let list = said(&["server", "key", "list", "--dir", folder.text()]);
+    assert!(list.contains(&id) && list.contains("people/ana") && list.contains("approve"), "{list}");
+    let json = said(&["server", "key", "list", "--dir", folder.text(), "--json"]);
+    assert!(!list.contains(bare) && !json.contains(bare) && !json.contains("hash"), "{json}");
+    #[cfg(unix)]
+    {
+        let mode = std::os::unix::fs::PermissionsExt::mode(&folder.path.metadata().unwrap().permissions());
+        assert_eq!(mode & 0o077, 0, "others can look into the folder");
+    }
+}
+
+pub fn origin(address: &str) -> [(&'static str, &'static str); 1] {
+    [("Origin", Box::leak(format!("http://{address}").into_boxed_str()))]
+}
+
+/// Scenario: server: An agent tries to accept
+#[test]
+fn an_agent_only_proposes() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    for status in ["supported", "stale", "disputed", "superseded", "wrong"] {
+        server.write(&agent, "team/spend", &json!(1), status).refused(403, "forbidden");
+    }
+    server.write(&agent, "team/spend", &json!(1), "proposed").is(200);
+    // One accepted fact among proposals is refused with them.
+    let mut two = commit("team/one", &json!(1), "proposed");
+    two["writes"]
+        .as_array_mut()
+        .unwrap()
+        .push(commit("team/two", &json!(2), "supported")["writes"][0].clone());
+    two["expected"].as_array_mut().unwrap().push(json!({"key": "team/two", "version": null}));
+    server.post(&agent, "/v1/store/commit", &two).refused(403, "forbidden");
+
+    // A person accepts it, and the agent changes the value without a word about the status.
+    let change = |value: i64, status: &str| {
+        let mut change = commit("team/spend", &json!(value), status);
+        change["expected"][0]["version"] = json!(1);
+        change
+    };
+    server.post(&person, "/v1/store/commit", &change(1, "supported")).is(200);
+    let write = json!({"changes": [{"key": "team/spend", "saw": 2, "value": 5}]});
+    server.tool(&agent, "write", &write).unwrap();
+    let changes =
+        json!({"changes": [{"key": "team/pace", "value": 5, "kind": "observed", "status": "supported"}]});
+    for dry_run in [false, true] {
+        let mut changes = changes.clone();
+        changes["dry_run"] = json!(dry_run);
+        assert_eq!(server.tool(&agent, "write", &changes).unwrap_err()["code"], "forbidden");
+    }
+    let keys = json!({"keys": ["team/spend", "team/pace", "team/one", "team/two"]});
+    let found = server.post(&person, "/v1/store/get", &keys).json();
+    assert_eq!(found["records"][0]["fact"]["status"], "proposed", "{found}");
+    assert_eq!(found["records"][0]["fact"]["value"], 5, "{found}");
+    assert_eq!(found["records"].as_array().unwrap()[1..], [Value::Null, Value::Null, Value::Null]);
+    server.tool(&person, "write", &changes).unwrap();
+}
+
+/// Scenario: server: Someone writes under another name
+#[test]
+fn the_key_says_who_wrote() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let mut forged = commit("team/a", &json!(1), "proposed");
+    forged["by"] =
+        json!({"agent": "agents/other", "person": "people/boss", "model": "m-1", "session": "s-1"});
+    server.post(&agent, "/v1/store/commit", &forged).is(200);
+    forged["writes"][0]["key"] = json!("team/b");
+    forged["expected"][0]["key"] = json!("team/b");
+    forged["by"] = json!({"agent": "agents/other"});
+    let headers = [("Authorization", format!("Bearer {person}"))];
+    let headers = [
+        (headers[0].0, headers[0].1.as_str()),
+        ("X-Factkeep-Instance", "run-7"),
+        ("X-Factkeep-Model", "m-2"),
+        ("X-Factkeep-Name", "people/boss"),
+    ];
+    server.ask("POST", "/v1/store/commit", &headers, forged.to_string().as_bytes()).is(200);
+    let fact = json!({"changes": [{"key": "team/c", "value": 1, "kind": "observed"}]});
+    server.tool(&agent, "write", &fact).unwrap();
+
+    let found = server.post(&agent, "/v1/store/get", &json!({"keys": ["team/a", "team/b", "team/c"]})).json();
+    let by = |index: usize| found["records"][index]["by"].clone();
+    assert_eq!(by(0), json!({"agent": "agents/writer", "model": "m-1", "session": "s-1"}));
+    assert_eq!(by(1), json!({"person": "people/ana", "model": "m-2", "session": "run-7"}));
+    assert_eq!(by(2)["agent"], "agents/writer");
+    let bad = [("Authorization", headers[0].1), ("X-Factkeep-Instance", "a\tb")];
+    server.ask("GET", "/v1/me", &bad, b"").refused(400, "invalid");
+}
+
+/// Scenario: server: Someone goes around the tasks
+#[test]
+fn tasks_and_locks_are_not_written_as_facts() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let owner = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    for key in ["sys/tasks/one", "sys/locks/team/spend"] {
+        for who in [&agent, &owner] {
+            server.write(who, key, &json!(1), "proposed").refused(403, "forbidden");
+            let write = json!({"changes": [{"key": key, "value": 1, "kind": "observed"}]});
+            assert_eq!(server.tool(who, "write", &write).unwrap_err()["code"], "forbidden");
+        }
+    }
+    server.write(&agent, "sys/reviews/one", &json!(1), "proposed").refused(403, "forbidden");
+}
+
+#[test]
+fn a_reader_writes_nothing() {
+    let folder = Folder::new();
+    let reader = folder.key("acme", "people/guest", "read").1;
+    let server = folder.serve();
+    server.write(&reader, "team/spend", &json!(1), "proposed").refused(403, "forbidden");
+    let nothing = json!({"writes": [], "expected": []});
+    server.post(&reader, "/v1/store/commit", &nothing).refused(403, "forbidden");
+    let (bytes, sha) = crate::client::HELLO;
+    server.with(&reader, "PUT", &format!("/v1/files/{sha}"), bytes).refused(403, "forbidden");
+    server.with(&reader, "GET", &format!("/v1/files/{sha}"), b"").refused(404, "not_found");
+    assert_eq!(
+        server.post(&reader, "/v1/store/scan", &json!({"page": {"limit": 9}})).json()["keys"],
+        json!([])
+    );
+}
+
+/// Scenario: server: A key for an agent is made too strong
+#[test]
+fn an_agent_gets_no_strong_key() {
+    let folder = Folder::new();
+    let add = |workspace: &str, name: &str, role: &str, more: &[&str]| {
+        let args = ["--workspace", workspace, "--name", name, "--role", role, "--dir", folder.text()];
+        let output = run(&[&["server", "key", "add"], &args[..], more].concat());
+        assert_eq!(output.status.code(), Some(2), "{name} {role}");
+        String::from_utf8(output.stderr).unwrap()
+    };
+    for role in ["approve", "manage"] {
+        assert!(add("acme", "agents/x", role, &[]).contains("never accepts its own work"));
+    }
+    assert!(add("acme", "robots/x", "work", &[]).contains("agents/researcher or people/ana"));
+    assert!(add("acme", "agents", "work", &[]).contains("agents/researcher or people/ana"));
+    assert!(add("other", "agents/x", "work", &[]).contains("there are: acme, beta"));
+    assert!(add("../acme", "agents/x", "work", &[]).contains("no workspace"));
+    assert!(add("acme", "agents/x", "work", &["--days", "0"]).contains("1 to 3650"));
+    assert!(said(&["server", "key", "list", "--dir", folder.text()]).contains("There are no keys"));
+    for name in ["", "../x", "a/b", "A", "-a", ".", "a b", &"a".repeat(61)] {
+        let output = run(&["server", "workspace", "add", "--dir", folder.text(), "--", name]);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+    }
+    assert!(!run(&["server", "workspace", "add", "acme", "--dir", folder.text()]).status.success());
+    assert!(!run(&["server", "init", folder.text()]).status.success(), "the folder is not empty");
+}

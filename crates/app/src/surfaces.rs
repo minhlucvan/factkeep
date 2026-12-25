@@ -62,7 +62,7 @@ impl<S: Store> Facts<S> {
     }
 
     /// Says which files do not show what the store holds.
-    pub(crate) async fn behind(&self) -> Result<Vec<Problem>, Error> {
+    pub async fn behind(&self) -> Result<Vec<Problem>, Error> {
         let Outcome { changed, behind, left } = self.bring_files(true).await?;
         let late = changed.first().map(|first| {
             let more = if changed.len() > 1 {

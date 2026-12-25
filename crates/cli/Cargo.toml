@@ -20,6 +20,7 @@ factkeep-app.workspace = true
 factkeep-contract.workspace = true
 factkeep-mcp.workspace = true
 factkeep-review.workspace = true
+factkeep-server.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 

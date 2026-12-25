@@ -1,0 +1,350 @@
+//! Who holds a task: claiming, renewing, asking a person and giving up.
+
+use std::collections::BTreeMap;
+
+use factkeep_contract::{
+    At, Claim, Dependency, Expected, Input, Key, Lock, Record, State, Status, Store, Task, Timestamp,
+    Version, Write,
+};
+use factkeep_core::{Turn, inputs, turn};
+
+use crate::index::lock_key;
+use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Held, Line, Role, Who};
+use crate::team::{ROUNDS, Team};
+use crate::{Error, Moved};
+
+const MINUTES: u32 = 30;
+const MOST_MINUTES: u32 = 240;
+/// How many of the oldest tasks one round tries, before it looks again.
+const CHOICES: usize = 50;
+
+/// A task that the caller holds, with what must not have moved.
+pub(crate) struct Holding {
+    pub key: Key,
+    pub version: Version,
+    pub task: Task,
+    /// The facts of its locks, with their versions.
+    pub locks: Vec<(Key, Version)>,
+}
+
+impl Holding {
+    /// The claim and its locks must still be there when something is written.
+    pub fn expected(&self) -> Vec<Expected> {
+        let locks =
+            self.locks.iter().map(|(key, version)| Expected { key: key.clone(), version: Some(*version) });
+        std::iter::once(Expected { key: self.key.clone(), version: Some(self.version) })
+            .chain(locks)
+            .collect()
+    }
+
+    /// Writes that give the locks back, or hold them for longer.
+    pub fn locks(&self, task: Option<&Key>, until: Timestamp) -> impl Iterator<Item = Write> {
+        let lock = Lock { task: task.cloned(), until };
+        self.locks.iter().map(move |(key, _)| Write { key: key.clone(), fact: lock.fact() })
+    }
+}
+
+impl<S: Store> Team<S> {
+    /// Claims the task that is named, or the oldest that is ready. `None` if no task is ready. Needs `work`.
+    ///
+    /// An instance that names a task it already holds gets the same claim again.
+    pub async fn claim(&self, who: &Who, ask: &ClaimAsk) -> Result<Option<Claimed>, Error> {
+        self.may_work(who, "claiming a task")?;
+        let minutes = minutes(ask.minutes)?;
+        let agent = self.approved(&who.name).await?;
+        if let Some(task) = &ask.task {
+            for _ in 0..ROUNDS {
+                if let Some(claimed) = self.claim_one(who, task, minutes, agent.as_ref()).await? {
+                    return Ok(Some(claimed));
+                }
+            }
+            return Err(Error::Busy);
+        }
+        for _ in 0..ROUNDS {
+            self.refresh().await?;
+            let now = self.now();
+            let oldest: Vec<Key> = self.index().ready(&who.name, now).take(CHOICES).cloned().collect();
+            if oldest.is_empty() {
+                return Ok(None);
+            }
+            for task in &oldest {
+                match self.claim_one(who, task, minutes, agent.as_ref()).await {
+                    Ok(Some(claimed)) => return Ok(Some(claimed)),
+                    // Someone was faster. The next one may still be free.
+                    Ok(None) | Err(Error::Taken { .. } | Error::NotReady { .. }) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// Claims one task, or says why not. `None` means that someone wrote at the same moment.
+    async fn claim_one(
+        &self,
+        who: &Who,
+        key: &Key,
+        minutes: u32,
+        agent: Option<&Dependency>,
+    ) -> Result<Option<Claimed>, Error> {
+        let (version, mut task) = self.read_task(key).await?;
+        let not_ready = |why: String| Error::NotReady { task: key.clone(), why };
+        if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
+            return Err(not_ready(format!("it is for `{other}`: claim another one")));
+        }
+        let lock_keys: Vec<Key> = task.locks.iter().map(lock_key).collect();
+        let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
+        let known = self.newest(wanted.cloned().collect()).await?;
+        let before: BTreeMap<&Key, Task> =
+            task.after.iter().filter_map(|key| Some((key, Task::read(&known.get(key)?.fact)?))).collect();
+        let locks: Vec<Option<Lock>> =
+            lock_keys.iter().map(|key| Lock::read(&known.get(key)?.fact)).collect();
+        let now = self.now();
+        let states = task.after.iter().map(|key| (key, before.get(key).map(|task| &task.state)));
+        match (turn(key, &task.state, task.tries, states, locks.iter().map(Option::as_ref), now), &task.state)
+        {
+            (Turn::Ready, _) => {}
+            (Turn::Held, State::Claimed(claim)) if is_mine(claim, who) => {
+                return Ok(Some(Claimed { held: Held { task: key.clone(), claim: version }, task }));
+            }
+            (Turn::Held, State::Claimed(claim)) => {
+                return Err(Error::Taken { task: key.clone(), by: holder(claim), until: claim.until });
+            }
+            (Turn::Blocked(first), _) => {
+                let first: Vec<_> = first.iter().take(5).map(|key| format!("`{key}`")).collect();
+                return Err(not_ready(format!("it waits for {}: claim another one", first.join(", "))));
+            }
+            (Turn::Person(why), _) => return Err(not_ready(format!("{why}. A person must answer first"))),
+            (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
+        }
+
+        let given: Vec<Dependency> = task
+            .after
+            .iter()
+            .filter_map(|key| before.get(key))
+            .flat_map(|task| task.outputs.clone())
+            .collect();
+        let newest = known.values().map(|record| (record.key.clone(), record.version)).collect();
+        task.inputs = inputs(&task.inputs, &given, &newest);
+        task.tries += 1;
+        let until = later(now, minutes)?;
+        task.state = State::Claimed(Claim {
+            by: who.name.to_string(),
+            instance: who.instance.clone(),
+            agent: agent.cloned(),
+            until,
+        });
+        let mut writes = vec![Write { key: key.clone(), fact: task.fact() }];
+        let mut expected = vec![Expected { key: key.clone(), version: Some(version) }];
+        for lock in lock_keys {
+            expected
+                .push(Expected { version: known.get(&lock).map(|record| record.version), key: lock.clone() });
+            writes.push(Write { key: lock, fact: Lock { task: Some(key.clone()), until }.fact() });
+        }
+        let done = self.commit(who, writes, expected).await?;
+        Ok(done.map(|done| Claimed { held: Held { task: key.clone(), claim: done.versions[0] }, task }))
+    }
+
+    /// Holds a task for longer, counted from now: 1 to 240 minutes, and 30 if none are given. Needs `work`.
+    pub async fn renew(&self, who: &Who, held: &Held, minutes_more: Option<u32>) -> Result<Claimed, Error> {
+        self.may_work(who, "renewing a claim")?;
+        let minutes = minutes(minutes_more)?;
+        for _ in 0..ROUNDS {
+            let mut holding = self.held(who, held).await?;
+            let until = later(self.now(), minutes)?;
+            if let State::Claimed(claim) = &mut holding.task.state {
+                claim.until = until;
+            }
+            if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
+                let held = Held { task: holding.key, claim: version };
+                return Ok(Claimed { held, task: holding.task });
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// Ends a claim with a question for a person. Needs `work`.
+    pub async fn ask(&self, who: &Who, ask: &Ask) -> Result<Line, Error> {
+        self.may_work(who, "asking about a task")?;
+        let question = needed(&ask.question, "the question")?;
+        self.end(who, &ask.held, |task| task.state = State::Waiting(question.clone())).await
+    }
+
+    /// Ends a claim without a result. Needs `work`.
+    pub async fn give_up(&self, who: &Who, give_up: &GiveUp) -> Result<Line, Error> {
+        self.may_work(who, "giving a task back")?;
+        let note = needed(&give_up.note, "the note")?;
+        let change = |task: &mut Task| {
+            task.state = if give_up.drop { State::Dropped(note.clone()) } else { State::Open };
+            task.note.clone_from(&note);
+        };
+        self.end(who, &give_up.held, change).await
+    }
+
+    async fn end(&self, who: &Who, held: &Held, change: impl Fn(&mut Task) + Send) -> Result<Line, Error> {
+        for _ in 0..ROUNDS {
+            let mut holding = self.held(who, held).await?;
+            change(&mut holding.task);
+            if self.write_held(who, &holding, None).await?.is_some() {
+                return self.line(&holding.key).await;
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// Answers for a task that waits, or drops any task that is not finished. Needs `approve`.
+    pub async fn answer(&self, who: &Who, answer: &Answer) -> Result<Line, Error> {
+        self.may(who, Role::Approve, "answering for a task")?;
+        let text = needed(&answer.text, "the answer")?;
+        for _ in 0..ROUNDS {
+            let (version, mut task) = self.read_task(&answer.task).await?;
+            if version != answer.saw {
+                let moved = Moved { key: answer.task.clone(), saw: Some(answer.saw), now: Some(version) };
+                return Err(Error::Conflict(vec![moved]));
+            }
+            let known = self
+                .newest(task.after.iter().cloned().chain(task.locks.iter().map(lock_key)).collect())
+                .await?;
+            let before: BTreeMap<Key, State> = task
+                .after
+                .iter()
+                .filter_map(|key| Some((key.clone(), Task::read(&known.get(key)?.fact)?.state)))
+                .collect();
+            let states = task.after.iter().map(|key| (key, before.get(key)));
+            let why = match turn(&answer.task, &task.state, task.tries, states, [], self.now()) {
+                Turn::Over => {
+                    return Err(Error::Invalid(format!(
+                        "`{}` is over: ask for a new task instead",
+                        answer.task
+                    )));
+                }
+                Turn::Person(why) => why,
+                _ if answer.drop => String::new(),
+                _ => {
+                    return Err(Error::Invalid(format!(
+                        "`{}` does not wait for a person: you can only drop it",
+                        answer.task
+                    )));
+                }
+            };
+            if answer.drop {
+                task.state = State::Dropped(text.clone());
+                task.note.clone_from(&text);
+            } else {
+                task.state = State::Open;
+                task.tries = 0;
+                // The person lets it go on without what was dropped.
+                task.after
+                    .retain(|key| before.get(key).is_some_and(|state| !matches!(state, State::Dropped(_))));
+                let last = [task.note.as_str(), why.as_str()].into_iter().filter(|words| !words.is_empty());
+                let answered = format!("{} answered: {text}", who.name);
+                task.note = last.map(str::to_owned).chain([answered]).collect::<Vec<_>>().join("\n\n");
+            }
+            let mine = |record: &Record| {
+                Lock::read(&record.fact).is_some_and(|lock| lock.task.as_ref() == Some(&answer.task))
+            };
+            let locks =
+                task.locks.iter().map(lock_key).filter_map(|key| known.get(&key)).filter(|lock| mine(lock));
+            let locks = locks.map(|record| (record.key.clone(), record.version)).collect();
+            let holding = Holding { key: answer.task.clone(), version, task, locks };
+            if self.write_held(who, &holding, None).await?.is_some() {
+                return self.line(&answer.task).await;
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// Reads a task that the caller says it holds, and refuses if it does not.
+    pub(crate) async fn held(&self, who: &Who, held: &Held) -> Result<Holding, Error> {
+        let (version, task) = self.read_task(&held.task).await?;
+        let lost = |why: String| Err(Error::Lost { task: held.task.clone(), why });
+        match &task.state {
+            State::Claimed(claim) if is_mine(claim, who) && version == held.claim => {}
+            State::Claimed(claim) if is_mine(claim, who) => {
+                return lost(format!(
+                    "your claim has a newer number, {}, and only that one counts",
+                    version.0
+                ));
+            }
+            State::Claimed(claim) => {
+                return lost(format!("{} claimed it until {}", holder(claim), claim.until));
+            }
+            State::Open => return lost("it was given back".into()),
+            State::Waiting(_) => return lost("it waits for a person".into()),
+            State::Done => return lost("it is finished".into()),
+            State::Dropped(why) => return lost(format!("it was dropped: {why}")),
+        }
+        let known = self.newest(task.locks.iter().map(lock_key).collect()).await?;
+        let mut locks = Vec::new();
+        for key in &task.locks {
+            let lock = known.get(&lock_key(key));
+            match lock.filter(|record| {
+                Lock::read(&record.fact).is_some_and(|lock| lock.task.as_ref() == Some(&held.task))
+            }) {
+                Some(record) => locks.push((record.key.clone(), record.version)),
+                None => return lost(format!("the claim ended, and another task has locked `{key}` since")),
+            }
+        }
+        Ok(Holding { key: held.task.clone(), version, task, locks })
+    }
+
+    /// Writes a task and its locks. Without `until`, the locks are free again. `None` means that something moved.
+    async fn write_held(
+        &self,
+        who: &Who,
+        holding: &Holding,
+        until: Option<Timestamp>,
+    ) -> Result<Option<Version>, Error> {
+        let mut writes = vec![Write { key: holding.key.clone(), fact: holding.task.fact() }];
+        writes.extend(
+            holding.locks(until.is_some().then_some(&holding.key), until.unwrap_or_else(|| self.now())),
+        );
+        let done = self.commit(who, writes, holding.expected()).await?;
+        Ok(done.map(|done| done.versions[0]))
+    }
+
+    /// The newest version of this agent that a person accepted. An agent without one has no version.
+    pub(crate) async fn approved(&self, name: &Key) -> Result<Option<Dependency>, Error> {
+        let versions = self.store().history(std::slice::from_ref(name), At::Latest).await?;
+        let accepted = |record: &Record| {
+            record.fact.status == Status::Supported && record.fact.value.get("_artifact").is_some()
+        };
+        let newest = versions.into_iter().flatten().rev().find(accepted);
+        Ok(newest.map(|record| Dependency { key: record.key, version: record.version }))
+    }
+}
+
+fn is_mine(claim: &Claim, who: &Who) -> bool {
+    claim.by == who.name.as_str() && claim.instance == who.instance
+}
+
+fn holder(claim: &Claim) -> String {
+    format!("{} ({})", claim.by, claim.instance)
+}
+
+fn minutes(asked: Option<u32>) -> Result<u32, Error> {
+    match asked.unwrap_or(MINUTES) {
+        minutes @ 1..=MOST_MINUTES => Ok(minutes),
+        wrong => {
+            Err(Error::Invalid(format!("a claim cannot last {wrong} minutes: ask for 1 to {MOST_MINUTES}")))
+        }
+    }
+}
+
+fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
+    Timestamp::from_millis(now.as_millis() + i64::from(minutes) * 60_000)
+        .map_err(|error| Error::Invalid(error.to_string()))
+}
+
+fn needed(text: &str, what: &str) -> Result<String, Error> {
+    match text.trim() {
+        "" => Err(Error::Invalid(format!("{what} is empty: say what the next one must know"))),
+        text => Ok(text.to_owned()),
+    }
+}
+
+/// The versions that an output rests on: what the claim fixed, but not what the same task changes.
+pub(crate) fn sources(inputs: &[Input], changed: impl Fn(&Key) -> bool) -> Vec<Dependency> {
+    let used = inputs.iter().filter(|input| !changed(&input.key));
+    used.filter_map(|input| Some(Dependency { key: input.key.clone(), version: input.version? })).collect()
+}

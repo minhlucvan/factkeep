@@ -1,0 +1,136 @@
+//! MCP over HTTP: the tools for facts, and those with which an agent without a shell can do a whole task.
+//!
+//! There are no sessions. Each request has its key, so nothing is lost when the server starts again, and a key that
+//! was ended stops at once.
+
+use std::sync::{Arc, OnceLock};
+
+use axum::Extension;
+use axum::body::Body;
+use axum::extract::{Request, State};
+use axum::http::request::Parts;
+use axum::response::{IntoResponse, Response};
+use factkeep_app::Facts;
+use factkeep_contract::Author;
+use factkeep_mcp::{Tools, Writes, instructions};
+use factkeep_team::shapes::Role;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+};
+use rmcp::service::{RequestContext, RoleServer};
+use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use rmcp::{ServerHandler, service};
+
+use crate::caller::Caller;
+use crate::refused::Refused;
+use crate::workspace::Guarded;
+use crate::{Server, body, tools};
+
+const TEAM: &str = " You also work in a team. `inbox` shows the tasks for you, `claim` takes one and gives you what it \
+                    needs, and `push` gives back what you made. Do what the goal of a claimed task says. What you \
+                    write is a proposal until a person accepts it.";
+
+/// Everything that `/mcp` needs. The SDK reads and writes the messages.
+pub(crate) type Service = StreamableHttpService<Handler, NeverSessionManager>;
+
+pub(crate) async fn handle(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Result<Response, Refused> {
+    let (mut parts, body) = request.into_parts();
+    // Read here, so that the limits for size and time are the same as everywhere.
+    let body = body::whole(body).await?;
+    parts.extensions.insert(caller);
+    let service = server.mcp.get_or_init(|| service(&server)).clone();
+    Ok(service.handle(Request::from_parts(parts, Body::from(body))).await.into_response())
+}
+
+fn service(server: &Arc<Server>) -> Service {
+    let config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_json_response(true)
+        .with_sse_keep_alive(None)
+        .with_max_request_body_bytes(body::MOST_JSON)
+        // These guard servers without a key. A page that a browser was tricked into has no key to send.
+        .disable_allowed_hosts()
+        .disable_allowed_origins();
+    // The server holds the service, so this must not hold the server.
+    let server = Arc::downgrade(server);
+    let handler = move || match server.upgrade() {
+        Some(server) => Ok(Handler { server }),
+        None => Err(std::io::Error::other("the server is stopping")),
+    };
+    StreamableHttpService::new(handler, Arc::new(NeverSessionManager::default()), config)
+}
+
+pub(crate) type Slot = OnceLock<Service>;
+
+pub(crate) struct Handler {
+    server: Arc<Server>,
+}
+
+fn caller(context: &RequestContext<service::RoleServer>) -> Result<Caller, ErrorData> {
+    let parts = context.extensions.get::<Parts>();
+    let caller = parts.and_then(|parts| parts.extensions.get::<Caller>()).cloned();
+    caller.ok_or_else(|| ErrorData::internal_error("nobody asked", None))
+}
+
+/// The tools for the facts, over the store that knows what this caller may write.
+fn facts(server: &Server, caller: &Caller) -> Tools<Guarded> {
+    let writes = match caller.who.role {
+        Role::Read => Writes::Nothing,
+        Role::Work => Writes::Proposals,
+        Role::Approve | Role::Manage => Writes::All,
+    };
+    Tools::new(Facts::new(caller.store(), server.clock().clone()), writes, Author::default())
+}
+
+impl ServerHandler for Handler {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("factkeep", env!("CARGO_PKG_VERSION")))
+            .with_instructions(instructions(factkeep_app::View::Latest) + TEAM)
+    }
+
+    async fn list_tools(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, ErrorData> {
+        let caller = caller(&context)?;
+        let mut all = tools::list(caller.who.role);
+        all.extend(facts(&self.server, &caller).list());
+        Ok(ListToolsResult::with_all_items(all))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let caller = caller(&context)?;
+        let (name, given) = (request.name.to_string(), request.arguments.unwrap_or_default());
+        let done = if tools::is_one(&name, caller.who.role) {
+            tools::call(&self.server, &caller, &name, given).await.map_err(|refused| refused.json())
+        } else {
+            let (tool, asked) = (name.clone(), caller.clone());
+            let call = move |server: &Server| Ok(facts(server, &asked).call(&tool, given));
+            match self.server.blocking(call).await {
+                Ok(Some(done)) => done,
+                Ok(None) => {
+                    let help = format!("there is no tool `{name}` for your key: list the tools");
+                    return Err(ErrorData::invalid_params(help, None));
+                }
+                Err(refused) => Err(refused.json()),
+            }
+        };
+        Ok(match done {
+            Ok(answer) => CallToolResult::success(vec![ContentBlock::text(answer)]),
+            Err(refusal) => CallToolResult::error(vec![ContentBlock::text(refusal)]),
+        }
+        .into())
+    }
+}

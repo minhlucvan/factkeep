@@ -7,6 +7,7 @@ mod review;
 mod spread;
 mod staleness;
 mod surface;
+mod tasks;
 #[cfg(test)]
 mod testing;
 
@@ -19,3 +20,4 @@ pub use plain::{cell, markdown, visible, visible_json};
 pub use review::{Finding, Reason, review};
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};
+pub use tasks::{Brake, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, inputs, turn};

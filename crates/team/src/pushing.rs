@@ -1,0 +1,212 @@
+//! Giving back what was made, in one commit or not at all.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use factkeep_app::{Change, Fields, Source};
+use factkeep_contract::{
+    Dependency, Evidence, Expected, Key, Kind, Record, State, Status, Store, Version, Write,
+};
+use serde_json::Value;
+
+use crate::asking::{count, is_agent};
+use crate::claiming::{Holding, sources};
+use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
+use crate::team::{ROUNDS, Team, is_ours};
+use crate::{Error, Moved};
+
+impl<S: Store> Team<S> {
+    /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
+    /// anyone with less than `approve` writes is proposed.
+    pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
+        self.may_work(who, "pushing")?;
+        let facts = self.check(push)?;
+        for _ in 0..ROUNDS {
+            if let Some(pushed) = self.try_push(who, push, &facts).await? {
+                return Ok(pushed);
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// Checks what can be checked without the store, and reads the facts.
+    fn check(&self, push: &Push) -> Result<Vec<Change>, Error> {
+        let wrong = |what: String| Err(Error::Invalid(what));
+        let empty = push.artifacts.is_empty() && push.facts.is_empty() && push.next.is_empty();
+        if empty && !push.done {
+            return wrong(
+                "the push is empty: give artifacts, facts or tasks, or say that the task is done".into(),
+            );
+        }
+        if push.done && push.held.is_none() {
+            return wrong("nothing can be done without a task: name the claim, or leave out `done`".into());
+        }
+        let facts = if push.facts.is_empty() {
+            Vec::new()
+        } else {
+            Change::batch(&Value::from(push.facts.clone()).to_string(), 0)?
+        };
+        let mut keys = BTreeSet::new();
+        for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
+            if is_ours(key) {
+                return wrong(format!(
+                    "`{key}` is below `sys/`, which changes only through tasks: use another key"
+                ));
+            }
+            if !keys.insert(key) {
+                return wrong(format!("`{key}` is in the push twice: keep one"));
+            }
+        }
+        for Made { key, artifact, .. } in &push.artifacts {
+            if marked(artifact) != Some("_artifact") {
+                return wrong(format!(
+                    "`{key}` is not an artifact: its value must be {{\"_artifact\": {{…}}}}"
+                ));
+            }
+            self.files(key, artifact).map_err(|problem| {
+                Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
+            })?;
+        }
+        for change in &facts {
+            if let Some(name) = change.set.value.as_ref().and_then(marked) {
+                return wrong(format!(
+                    "`{}` holds `{name}`, which is not a plain fact: push it as what it is",
+                    change.key
+                ));
+            }
+        }
+        Ok(facts)
+    }
+
+    /// `None` means that something moved while this was planned.
+    async fn try_push(&self, who: &Who, push: &Push, facts: &[Change]) -> Result<Option<Pushed>, Error> {
+        let mut holding = match &push.held {
+            Some(held) => Some(self.held(who, held).await?),
+            None => None,
+        };
+        let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
+        let seen: BTreeMap<&Key, Option<Version>> =
+            seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
+        let known = self.newest(seen.keys().map(|&key| key.clone()).collect()).await?;
+        let mut moved = Vec::new();
+        for (key, saw) in &seen {
+            let now = known.get(key).map(|record| record.version);
+            if now != *saw {
+                moved.push(Moved { key: (*key).clone(), saw: *saw, now });
+            }
+        }
+        if !moved.is_empty() {
+            return Err(Error::Conflict(moved));
+        }
+
+        let own = |key: &Key| seen.contains_key(key);
+        let mut same = Vec::new();
+        let mut changes = Vec::new();
+        for made in &push.artifacts {
+            let change = change(who, made, holding.as_ref(), known.get(&made.key), own);
+            match known.get(&made.key).filter(|record| repeats(&change, record)) {
+                Some(record) => same.push(Dependency { key: record.key.clone(), version: record.version }),
+                None => changes.push(change),
+            }
+        }
+        changes.extend(facts.iter().cloned());
+        let (mut writes, mut expected, mut written) = (Vec::new(), Vec::new(), Vec::new());
+        if !changes.is_empty() {
+            let as_proposals = who.role < Role::Approve || is_agent(who);
+            let prepared = match self.facts().prepare(&changes, as_proposals).await {
+                Err(factkeep_app::Error::Conflict { .. } | factkeep_app::Error::Exists(_)) => {
+                    return Ok(None);
+                }
+                prepared => prepared?,
+            };
+            writes = prepared.writes;
+            expected = prepared.expected;
+            written = prepared
+                .facts
+                .into_iter()
+                .map(|fact| Dependency { key: fact.key, version: fact.version })
+                .collect();
+        }
+        expected.extend(same.iter().map(|one| Expected { key: one.key.clone(), version: Some(one.version) }));
+        written.extend(same);
+        let place = |one: &Dependency| {
+            let artifact = push.artifacts.iter().position(|made| made.key == one.key);
+            let fact = facts.iter().position(|change| change.key == one.key);
+            artifact.unwrap_or_else(|| push.artifacts.len() + fact.unwrap_or_default())
+        };
+        written.sort_by_key(place);
+
+        let parent = holding.as_ref().map(|holding| (&holding.key, &holding.task));
+        let making = self.make(who, &push.next, parent).await?;
+        let new_tasks = making.writes.len();
+        writes.extend(making.writes);
+        expected.extend(making.expected);
+        if let Some(holding) = &mut holding {
+            let task = &mut holding.task;
+            task.asked += count(new_tasks);
+            task.outputs.retain(|old| !written.iter().any(|new| new.key == old.key));
+            task.outputs.extend(written.iter().cloned());
+            if !push.note.trim().is_empty() {
+                push.note.trim().clone_into(&mut task.note);
+            }
+            if push.done {
+                task.state = State::Done;
+                writes.extend(holding.locks(None, self.now()));
+            }
+            // An artifact that a task locks can also be one of its outputs, but the facts of the locks never are.
+            expected.extend(holding.expected());
+            writes.push(Write { key: holding.key.clone(), fact: holding.task.fact() });
+        }
+        let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
+        let held = holding.filter(|_| !push.done).map(|holding| Held {
+            task: holding.key,
+            claim: done.versions.last().copied().unwrap_or(holding.version),
+        });
+        Ok(Some(Pushed { written, tasks: making.keys, held }))
+    }
+}
+
+/// The change that an artifact makes. It rests on the inputs of its task, and names the task.
+fn change(
+    who: &Who,
+    made: &Made,
+    holding: Option<&Holding>,
+    before: Option<&Record>,
+    pushed: impl Fn(&Key) -> bool,
+) -> Change {
+    let rests_on = match holding {
+        Some(holding) => {
+            let own = |key: &Key| pushed(key) || holding.task.outputs.iter().any(|output| output.key == *key);
+            sources(&holding.task.inputs, own)
+        }
+        None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),
+    };
+    let task = holding.map(|holding| Evidence { source: holding.key.to_string(), quote: None });
+    let kind = if is_agent(who) || !rests_on.is_empty() { Kind::Derived } else { Kind::Asserted };
+    let source = |link: Dependency| Source { key: link.key, version: Some(link.version) };
+    let set = Fields {
+        value: Some(made.artifact.clone()),
+        kind: Some(kind),
+        status: Some(Status::Supported),
+        rests_on: Some(rests_on.into_iter().map(source).collect()),
+        evidence: Some(task.into_iter().collect()),
+        ..Fields::default()
+    };
+    Change { key: made.key.clone(), saw: made.saw, set }
+}
+
+/// Whether the store already holds this, so that an accepted artifact stays accepted.
+fn repeats(change: &Change, record: &Record) -> bool {
+    let sources = change.set.rests_on.iter().flatten();
+    change.set.value.as_ref() == Some(&record.fact.value)
+        && sources.map(|source| (&source.key, source.version)).eq(record
+            .fact
+            .rests_on
+            .iter()
+            .map(|link| (&link.key, Some(link.version))))
+}
+
+/// The single name of a value that is ours, such as `_artifact`.
+fn marked(value: &Value) -> Option<&str> {
+    let fields = value.as_object().filter(|fields| fields.len() == 1)?;
+    fields.keys().next().map(String::as_str).filter(|name| name.starts_with('_'))
+}

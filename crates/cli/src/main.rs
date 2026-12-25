@@ -3,6 +3,7 @@
 mod args;
 mod review;
 mod run;
+mod server;
 mod show;
 #[cfg(test)]
 mod tests;

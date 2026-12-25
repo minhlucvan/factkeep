@@ -1,0 +1,55 @@
+use std::collections::BTreeMap;
+
+use crate::{At, Changed, CommitId, Key, Page, Record, Store, StoreError};
+
+const PAGE: usize = 1_000;
+const READINGS: usize = 10;
+
+/// Finds what changed with the calls that every store has. It reads every fact, so it suits small stores.
+///
+/// Versions only grow. So if two readings in a row are equal, the store held all of it at the moment between them,
+/// and no older change can appear later.
+pub(crate) async fn from_the_other_calls<S: Store + ?Sized>(
+    store: &S,
+    after: CommitId,
+    limit: usize,
+) -> Result<Changed, StoreError> {
+    let mut before = everything(store).await?;
+    for _ in 1..READINGS {
+        let now = everything(store).await?;
+        if now == before {
+            return Ok(part(now.into_values(), after, limit));
+        }
+        before = now;
+    }
+    Err(StoreError::Backend("the store kept changing while it was read: try again".into()))
+}
+
+fn part(all: impl Iterator<Item = Record>, after: CommitId, limit: usize) -> Changed {
+    let mut records: Vec<Record> = all.filter(|record| record.commit > after).collect();
+    records.sort_by(|a, b| (a.commit, &a.key).cmp(&(b.commit, &b.key)));
+    if let Some(last) = limit.checked_sub(1).and_then(|last| records.get(last)).map(|record| record.commit) {
+        records.retain(|record| record.commit <= last);
+    }
+    let upto = records.last().map_or(after, |record| record.commit);
+    Changed { records, upto }
+}
+
+async fn everything<S: Store + ?Sized>(store: &S) -> Result<BTreeMap<Key, Record>, StoreError> {
+    let mut all = BTreeMap::new();
+    let mut last: Option<Key> = None;
+    loop {
+        let mut keys = store.scan(None, Page { after: last.clone(), limit: PAGE }, At::Latest).await?;
+        let Some(end) = keys.last() else { return Ok(all) };
+        last = Some(end.clone());
+        let found = loop {
+            match store.get_many(&keys, At::Latest).await {
+                Err(StoreError::Unreadable(bad)) if !bad.is_empty() => {
+                    keys.retain(|key| !bad.iter().any(|bad| bad.key == *key));
+                }
+                found => break found?,
+            }
+        };
+        all.extend(found.into_iter().flatten().map(|record| (record.key.clone(), record)));
+    }
+}
