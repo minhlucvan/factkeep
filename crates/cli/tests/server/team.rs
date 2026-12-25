@@ -340,6 +340,35 @@ fn a_push_says_what_is_ready_now() {
     assert_eq!(push(claim(), true)["ready"], 0);
 }
 
+/// Two copies wait. Each task wakes one of them, also when the second comes soon after the first was taken.
+///
+/// Scenario: server: One key has a thousand instances
+#[test]
+fn each_new_task_wakes_someone_at_once() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let (woken, wakes) = std::sync::mpsc::channel();
+    thread::scope(|scope| {
+        for _ in 0..2 {
+            let woken = woken.clone();
+            let (server, agent) = (&server, &agent);
+            scope.spawn(move || {
+                let inbox = server.tool(agent, "inbox", &json!({"wait": 40})).unwrap();
+                woken.send(inbox["ready"].as_array().unwrap().len()).unwrap();
+            });
+        }
+        thread::sleep(Duration::from_secs(1));
+        for name in ["one", "two"] {
+            assign(&server, &person, &[task(name)]);
+            let ready = wakes.recv_timeout(Duration::from_secs(8));
+            assert_eq!(ready, Ok(1), "nobody woke for task {name}");
+            assert!(server.tool(&agent, "claim", &json!({})).unwrap()["held"].is_object());
+        }
+    });
+}
+
 /// Scenario: mcp-over-http: Two programs with the same settings
 #[test]
 fn programs_with_the_same_settings_are_kept_apart() {

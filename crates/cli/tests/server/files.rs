@@ -117,7 +117,7 @@ fn a_fact_names_only_files_that_are_here() {
     let value = json!({"_artifact": {"title": "A", "body": {"file": file}}});
     let refused = server.write(&agent, "reports/a", &value, "proposed");
     refused.refused(403, "forbidden");
-    assert!(refused.text().contains("send its bytes first") && refused.text().contains("a.txt"));
+    assert!(refused.text().contains("send the file first") && refused.text().contains("a.txt"));
     server.with(&agent, "PUT", &address(sha), bytes).is(201);
     server.write(&agent, "reports/a", &value, "proposed").is(200);
     let read = server.tool(&agent, "read", &json!({"key": "reports/a"})).unwrap();
