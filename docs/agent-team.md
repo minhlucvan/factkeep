@@ -35,7 +35,7 @@ A key says who you are and what you may do. [Keys](server.md#keys) explains the 
 echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
 ```
 
-From now on, every command in this terminal works on the server, and you are Ana. The login stays on this computer, so you do it once.
+From now on, every command in this terminal works on the server, and you are Ana. The login stays in `~/.config/factkeep` on this computer, so you do it once. If you cannot write there, set `XDG_CONFIG_HOME` to another folder.
 
 An agent on another computer logs in there in the same way, with its own key. On this page one computer plays everyone. So the commands of an agent begin with its key, which goes before the login: `FACTKEEP_KEY=$RESEARCHER_KEY factkeep inbox`.
 
@@ -149,9 +149,12 @@ factkeep outbox
 ```
 
 - **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
-- **`outbox`** shows where each task stands. The summary waits until the other three are done.
+- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you accept them.
+- **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
 - **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
+
+**Accept from the first result to the last.** Accepting makes a new version. So when you accept `price/power`, a report that was built on it is shown as stale, although the value is the same. Look at it once more. Then accept it on the newest versions, such as `factkeep set reports/office --saw 1 --status supported --rests-on price/power --rests-on price/rent --rests-on price/phones`.
 
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
 
@@ -196,6 +199,7 @@ echo 'Name the source of every number. If two sources differ, ask a person.' > r
 factkeep artifact put agents/researcher researcher --title Researcher
 ```
 
+- **What you put there yourself counts at once.** What an agent puts there is a proposal.
 - **The newest version that a person accepted is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
 - **To change it,** change the files and put them again, with `--saw 1` for the version that you changed.
 - **An agent can propose better instructions for itself.** They count only when a person has accepted them.
