@@ -54,6 +54,10 @@ The server SHALL put the name of the key on every commit. With `read`, nothing c
 - **WHEN** a program claims a task over plain HTTP and gives no name for itself
 - **THEN** it is refused and told which header to send, since another program with the same key could take its claim
 
+#### Scenario: A program of someone else works as an agent
+- **WHEN** a program claims a task over plain HTTP with the key of an agent that has an approved version
+- **THEN** the answer names that version and each of its files with hash and size, and the program can get them
+
 #### Scenario: Someone writes what a task has locked
 - **WHEN** a claimed task has locked a fact, and a program with any key writes that fact with a plain commit
 - **THEN** the server refuses it and names the task, and takes it once the task has ended

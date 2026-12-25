@@ -13,6 +13,7 @@ mod keys;
 mod line;
 mod log;
 mod mcp;
+mod own;
 mod page;
 mod refused;
 mod routes;
