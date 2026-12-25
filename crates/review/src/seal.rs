@@ -45,6 +45,53 @@ pub struct Seal {
     store: String,
 }
 
+/// How the app knows which decisions and comments are really a person's.
+pub enum Trust {
+    /// By a seal. Agents can write anything into the store, also under the name of a person.
+    Seal(Seal),
+    /// By the author. Only for a store that proves the name on each commit, lets no agent write a review, and never
+    /// changes a stored version.
+    Author,
+}
+
+impl Trust {
+    /// Finishes a review that is about to become `version` of `key`. See [`Seal::close`].
+    pub fn close(
+        &self,
+        key: &Key,
+        version: Version,
+        fact: &mut Fact,
+        review: Review,
+        about: &Record,
+        under: &str,
+    ) {
+        match self {
+            Self::Seal(seal) => seal.close(key, version, fact, review, about, under),
+            Self::Author => fact.value = Review { seal: None, ..review }.to_value(),
+        }
+    }
+
+    /// Whether a person wrote this review. See [`Seal::holds`]. What an author proves cannot change in place, so then
+    /// there is no `under` to compare.
+    pub fn holds(&self, stored: &Record, about: &Record) -> Option<String> {
+        match self {
+            Self::Seal(seal) => seal.holds(stored, about),
+            Self::Author => {
+                Review::read(&stored.fact)?.ok()?;
+                (stored.by.person.is_some() && stored.by.agent.is_none()).then(String::new)
+            }
+        }
+    }
+
+    /// The name of whoever wrote a review. The text of a review can name anyone, so a proved name comes first.
+    pub fn by(&self, stored: &Record) -> Option<String> {
+        match self {
+            Self::Seal(_) => Review::read(&stored.fact)?.ok().map(|review| review.by),
+            Self::Author => stored.by.person.clone().or_else(|| stored.by.agent.clone()),
+        }
+    }
+}
+
 impl Seal {
     /// Reads the key, or makes one that only this user can read.
     pub fn open(path: &Path, store: String) -> Result<Self, SealError> {

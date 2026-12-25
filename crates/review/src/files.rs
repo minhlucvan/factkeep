@@ -1,6 +1,6 @@
 use std::fs;
-use std::io::Read as _;
-use std::path::Path;
+use std::io::{self, Read as _};
+use std::path::PathBuf;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -48,38 +48,75 @@ pub fn size(file: &File) -> u64 {
     }
 }
 
-/// Reads the bytes of a file. The record's hash is the only thing that names a file on disk, and
-/// [`factkeep_contract::Artifact::read`] has checked that it is a hash.
-pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
-    let (sha256, size) = match &file.bytes {
-        Bytes::Base64(text) => {
-            return STANDARD
-                .decode(text)
-                .map_err(|_| Refusal::new(400, "the bytes in this fact are not base64"));
+/// Reads the bytes under a SHA-256, which is always 64 lower case hex digits. The number is the size they should have.
+/// `None` means that they are not there, and [`io::ErrorKind::InvalidData`] that something else is.
+pub type ReadFile = Box<dyn Fn(&str, u64) -> io::Result<Option<Vec<u8>>> + Send + Sync>;
+
+/// Where the large files are. Their bytes are checked here, whoever keeps them.
+pub struct Files {
+    read: ReadFile,
+    /// The beginning of the address that has a file by its hash, if there is one.
+    link: Option<&'static str>,
+}
+
+impl Files {
+    /// Files that someone else keeps, and that a browser can also fetch at `link` and the hash.
+    pub fn kept(read: ReadFile, link: &'static str) -> Self {
+        Self { read, link: Some(link) }
+    }
+
+    /// Files in one folder, each named by its hash.
+    pub(crate) fn folder(folder: Option<PathBuf>) -> Self {
+        let read = move |sha256: &str, size: u64| {
+            let Some(path) = folder.as_ref().map(|folder| folder.join(sha256)) else { return Ok(None) };
+            let Ok(found) = fs::symlink_metadata(&path) else { return Ok(None) };
+            // A pipe or a device could keep the app reading for ever.
+            if !found.is_file() || found.len() != size {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            let mut bytes = Vec::new();
+            fs::File::open(&path)?.take(size).read_to_end(&mut bytes)?;
+            Ok(Some(bytes))
+        };
+        Self { read: Box::new(read), link: None }
+    }
+
+    /// Where a browser can fetch this file itself.
+    pub(crate) fn elsewhere(&self, file: &File) -> Option<String> {
+        let Bytes::Outside { sha256, .. } = &file.bytes else { return None };
+        self.link.map(|link| format!("{link}{sha256}"))
+    }
+
+    /// Reads the bytes of a file. The record's hash is the only thing that names a file on disk, and
+    /// [`factkeep_contract::Artifact::read`] has checked that it is a hash.
+    pub(crate) fn read(&self, file: &File) -> Result<Vec<u8>, Refusal> {
+        let (sha256, size) = match &file.bytes {
+            Bytes::Base64(text) => {
+                return STANDARD
+                    .decode(text)
+                    .map_err(|_| Refusal::new(400, "the bytes in this fact are not base64"));
+            }
+            Bytes::Outside { sha256, size } => (sha256, *size),
+        };
+        let absent = || Refusal::new(404, format!("the file {sha256} is not in the folder of large files"));
+        let changed = || {
+            Refusal::new(
+                409,
+                format!("the bytes under {sha256} have changed: this is not the file the artifact names"),
+            )
+        };
+        if size > LARGEST {
+            return Err(Refusal::new(
+                413,
+                format!("the file {sha256} is too large to open here: open it in its folder"),
+            ));
         }
-        Bytes::Outside { sha256, size } => (sha256, *size),
-    };
-    let absent = || Refusal::new(404, format!("the file {sha256} is not in the folder of large files"));
-    let path = folder.ok_or_else(absent)?.join(sha256);
-    let changed = || {
-        Refusal::new(
-            409,
-            format!("the bytes under {sha256} have changed: this is not the file the artifact names"),
-        )
-    };
-    let found = fs::symlink_metadata(&path).map_err(|_| absent())?;
-    // A pipe or a device could keep the app reading for ever.
-    if !found.is_file() || found.len() != size {
-        return Err(changed());
+        let bytes = match (self.read)(sha256, size) {
+            Ok(found) => found.ok_or_else(absent)?,
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => return Err(changed()),
+            Err(_) => return Err(absent()),
+        };
+        let right = bytes.len() as u64 == size && to_hex(&Sha256::digest(&bytes)) == *sha256;
+        if right { Ok(bytes) } else { Err(changed()) }
     }
-    if size > LARGEST {
-        return Err(Refusal::new(
-            413,
-            format!("the file {sha256} is too large to open here: open it in its folder"),
-        ));
-    }
-    let mut bytes = Vec::new();
-    let file = fs::File::open(&path).map_err(|_| absent())?;
-    file.take(size).read_to_end(&mut bytes).map_err(|_| absent())?;
-    if to_hex(&Sha256::digest(&bytes)) == *sha256 { Ok(bytes) } else { Err(changed()) }
 }

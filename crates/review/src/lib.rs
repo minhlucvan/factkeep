@@ -1,9 +1,13 @@
-//! A small web app on the person's own computer, over any store. They see what agents made, follow any number to
-//! its source, comment, and approve or refuse.
+//! A web app over any store, where a person sees what agents made, follows any number to its source, comments, and
+//! approves or refuses.
+//!
+//! [`start`] runs it on the person's own computer. Another server can hold the same pages: it makes a [`Desk`] for each
+//! person and sends on what [`Desk::answer`] gives.
 //!
 //! Everything in the store may have been written by a hostile agent, so the app treats all of it as text.
 
 mod act;
+mod api;
 mod change;
 mod desk;
 mod files;
@@ -15,15 +19,18 @@ mod view;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use factkeep_contract::{Author, MAX_NAME, Store};
 
-use desk::{Desk, Refusal};
+pub use api::{Answer, Asked};
+use desk::Refusal;
+pub use desk::{Desk, Room};
+pub use files::{Files, ReadFile};
 use http::Listener;
-use seal::Seal;
 pub use seal::SealError;
+use seal::{Seal, Trust};
 use server::Door;
 
 /// How to start the app.
@@ -105,7 +112,8 @@ pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App,
     let address = listener.address().map_err(listen)?.to_string();
     let link = format!("http://{address}/#open={secret}");
     let (listener, door) = (Arc::new(listener), Door { address, secret });
-    let desk = Desk { store, seal, by, utc_offset, files, tickets: Mutex::default() };
+    let room = Room::new(Trust::Seal(seal), utc_offset, Files::folder(files));
+    let desk = Desk::new(store, by, Arc::new(room));
     let serving = Arc::clone(&listener);
     let thread = std::thread::spawn(move || server::serve(&serving, &door, &desk));
     Ok(App { link, listener, thread: Some(thread) })

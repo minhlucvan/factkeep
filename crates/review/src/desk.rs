@@ -3,16 +3,17 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use factkeep_contract::{
     Act, At, Expected, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable, Version,
+    is_kept,
 };
 use factkeep_core::{Finding, Reason, Stand, review, standing};
 
-use crate::seal::{Seal, digest, secret};
+use crate::files::Files;
+use crate::seal::{Trust, digest, secret};
 
 /// A request that cannot be answered, in words for the person.
 #[derive(Debug)]
@@ -31,20 +32,39 @@ impl From<StoreError> for Refusal {
     fn from(error: StoreError) -> Self {
         let status = match error {
             StoreError::Unreadable(_) | StoreError::NotRecorded(_) => 409,
+            StoreError::NotAllowed(_) => 403,
             _ => 500,
         };
         Self::new(status, error.to_string())
     }
 }
 
-pub struct Desk<S> {
-    pub store: Arc<S>,
-    pub seal: Seal,
-    pub by: String,
+/// What everyone who looks at one store shares.
+pub struct Room {
+    pub(crate) trust: Trust,
     /// In minutes. The page shows every date in it, so that a day is the same day everywhere.
-    pub utc_offset: i32,
-    pub files: Option<PathBuf>,
-    pub tickets: Mutex<VecDeque<(String, Framed)>>,
+    pub(crate) utc_offset: i32,
+    pub(crate) files: Files,
+    tickets: Mutex<VecDeque<(String, Framed)>>,
+}
+
+impl Room {
+    pub(crate) fn new(trust: Trust, utc_offset: i32, files: Files) -> Self {
+        Self { trust, utc_offset, files, tickets: Mutex::default() }
+    }
+
+    /// A room for a store where the author of a commit is proved: only a person can write below `sys/reviews`, under
+    /// their own name, and a stored version never changes. Anywhere else, an agent could approve its own work.
+    pub fn with_proved_authors(files: Files) -> Self {
+        Self::new(Trust::Author, 0, files)
+    }
+}
+
+/// One person at the store of a room.
+pub struct Desk<S> {
+    pub(crate) store: Arc<S>,
+    pub(crate) by: String,
+    pub(crate) room: Arc<Room>,
 }
 
 /// What an open frame shows: a version of a fact, and for a folder the path of the file.
@@ -52,8 +72,8 @@ pub type Framed = (Key, Version, Option<String>);
 
 /// How many facts to read at once.
 pub const PAGE: usize = 500;
-/// How many frames stay open. The oldest closes first.
-const TICKETS: usize = 64;
+/// How many frames stay open for everyone in a room. The oldest closes first.
+const TICKETS: usize = 1_000;
 
 /// The facts that the store holds and cannot read, each with what is wrong and what to do. Whoever reads around them
 /// must say so.
@@ -83,12 +103,21 @@ pub fn shown(record: &Record, under: &str) -> String {
 }
 
 impl<S: Store> Desk<S> {
-    pub async fn latest(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Record>, StoreError> {
+    /// What this person sees and does. The store must already know what they may write.
+    pub fn new(store: Arc<S>, by: String, room: Arc<Room>) -> Self {
+        Self { store, by, room }
+    }
+
+    pub(crate) async fn latest(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Record>, StoreError> {
         Ok(self.read(keys, false, bad).await?.into_iter().flatten().collect())
     }
 
     /// Every version of each fact, in the order asked.
-    pub async fn histories(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Vec<Record>>, StoreError> {
+    pub(crate) async fn histories(
+        &self,
+        keys: &[Key],
+        bad: &mut Bad,
+    ) -> Result<Vec<Vec<Record>>, StoreError> {
         self.read(keys, true, bad).await
     }
 
@@ -124,7 +153,7 @@ impl<S: Store> Desk<S> {
         Ok(found)
     }
 
-    pub async fn keys(&self, scope: Option<&Key>) -> Result<Vec<Key>, StoreError> {
+    pub(crate) async fn keys(&self, scope: Option<&Key>) -> Result<Vec<Key>, StoreError> {
         let mut found: Vec<Key> = Vec::new();
         loop {
             let page = Page { after: found.last().cloned(), limit: PAGE };
@@ -132,13 +161,19 @@ impl<S: Store> Desk<S> {
             let last = keys.len() < PAGE;
             found.extend(keys);
             if last {
+                // Tasks and locks have a page of their own.
+                found.retain(|key| scope.is_some() || !is_kept(key) || Review::is_review_key(key));
                 return Ok(found);
             }
         }
     }
 
     /// The latest record of everything under these records, however deep. A fact that is missing is left out.
-    pub async fn underneath(&self, records: &[Record], bad: &mut Bad) -> Result<Vec<Record>, StoreError> {
+    pub(crate) async fn underneath(
+        &self,
+        records: &[Record],
+        bad: &mut Bad,
+    ) -> Result<Vec<Record>, StoreError> {
         let mut seen: BTreeSet<Key> = records.iter().map(|record| record.key.clone()).collect();
         let mut found: Vec<Record> = Vec::new();
         let mut next = sources(records, &mut seen);
@@ -150,7 +185,7 @@ impl<S: Store> Desk<S> {
         Ok(found)
     }
 
-    pub async fn reviewed(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Reviewed>, StoreError> {
+    pub(crate) async fn reviewed(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Reviewed>, StoreError> {
         let decisions: Vec<Key> = keys.iter().map(Review::decision_key).collect();
         let versions = self.histories(keys, bad).await?;
         let decided = self.histories(&decisions, bad).await?;
@@ -189,7 +224,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// The content of everything that these records rest on directly, at the versions they used.
-    pub async fn contents(&self, records: &[Record], bad: &mut Bad) -> Result<Contents, StoreError> {
+    pub(crate) async fn contents(&self, records: &[Record], bad: &mut Bad) -> Result<Contents, StoreError> {
         let mut wanted: BTreeMap<Key, BTreeSet<Version>> = BTreeMap::new();
         for source in records.iter().flat_map(|record| &record.fact.rests_on) {
             wanted.entry(source.key.clone()).or_default().insert(source.version);
@@ -207,7 +242,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// Refuses if someone removed the fact. Its history can still be read, so that is easy to miss.
-    pub async fn present(&self, key: &Key) -> Result<(), Refusal> {
+    pub(crate) async fn present(&self, key: &Key) -> Result<(), Refusal> {
         let found = self.store.get_many(std::slice::from_ref(key), At::Latest).await?;
         if found.iter().any(Option::is_some) {
             return Ok(());
@@ -216,7 +251,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// Every comment on a fact, each with its history, in the order they were made.
-    pub async fn comments(&self, of: &Key, bad: &mut Bad) -> Result<Vec<Vec<Record>>, StoreError> {
+    pub(crate) async fn comments(&self, of: &Key, bad: &mut Bad) -> Result<Vec<Vec<Record>>, StoreError> {
         let mut keys: Vec<_> = self
             .keys(Some(&Review::scope(of)))
             .await?
@@ -229,19 +264,19 @@ impl<S: Store> Desk<S> {
     }
 
     /// Whether the app itself wrote a review, and what it is about has not been altered since.
-    pub fn sealed(&self, stored: &Record, versions: &[Record]) -> bool {
+    pub(crate) fn sealed(&self, stored: &Record, versions: &[Record]) -> bool {
         self.sealed_with(stored, versions).is_some()
     }
 
     fn sealed_with(&self, stored: &Record, versions: &[Record]) -> Option<(Version, String)> {
         let version = Review::version_of(stored, &versions.first()?.key)?;
         let about = versions.iter().find(|record| record.version == version)?;
-        Some((version, self.seal.holds(stored, about)?))
+        Some((version, self.room.trust.holds(stored, about)?))
     }
 
     /// Whether a decision is the person's, and still about what they saw. An approval also covers what is under the
     /// artifact, so it ends when someone changes that in place. A refusal stands, whatever the sources say.
-    pub fn decided_by_person(&self, decision: &Record, reviewed: &Reviewed) -> bool {
+    pub(crate) fn decided_by_person(&self, decision: &Record, reviewed: &Reviewed) -> bool {
         self.sealed_with(decision, &reviewed.versions).is_some_and(|(version, then)| {
             let now = reviewed.under.get(&version);
             // What cannot be read cannot be compared. The page says then that nobody can check the artifact.
@@ -250,7 +285,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// Whether a comment still asks for something. Only the person can settle what the person asked.
-    pub fn is_open(&self, history: &[Record], versions: &[Record]) -> bool {
+    pub(crate) fn is_open(&self, history: &[Record], versions: &[Record]) -> bool {
         let settled = |record: &&Record| record.fact.status != Status::Proposed;
         if history.first().is_some_and(|first| self.sealed(first, versions)) {
             !history.iter().filter(settled).any(|record| self.sealed(record, versions))
@@ -259,12 +294,12 @@ impl<S: Store> Desk<S> {
         }
     }
 
-    pub fn stand<'a>(&self, record: &Record, reviewed: &'a Reviewed) -> Stand<'a> {
+    pub(crate) fn stand<'a>(&self, record: &Record, reviewed: &'a Reviewed) -> Stand<'a> {
         standing(record, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed))
     }
 
     /// Changes when anything a person sees about this fact may have changed.
-    pub async fn mark(&self, of: &Key) -> Result<String, StoreError> {
+    pub(crate) async fn mark(&self, of: &Key) -> Result<String, StoreError> {
         let mut bad = Bad::new();
         let mut all = self.latest(std::slice::from_ref(of), &mut bad).await?;
         all.extend(self.underneath(&all, &mut bad).await?);
@@ -273,16 +308,16 @@ impl<S: Store> Desk<S> {
     }
 
     /// Changes when anything in the store has changed.
-    pub async fn pulse(&self) -> Result<String, StoreError> {
+    pub(crate) async fn pulse(&self) -> Result<String, StoreError> {
         let mut bad = Bad::new();
         let all = self.latest(&self.keys(None).await?, &mut bad).await?;
         Ok(mark(&all, &bad))
     }
 
     /// Makes an address for a frame. A frame cannot send the secret, so the address is random and opens one version.
-    pub fn ticket(&self, framed: Framed) -> io::Result<String> {
+    pub(crate) fn ticket(&self, framed: Framed) -> io::Result<String> {
         let ticket = secret()?;
-        let mut tickets = self.tickets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut tickets = self.room.tickets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if tickets.len() == TICKETS {
             tickets.pop_front();
         }
@@ -290,8 +325,8 @@ impl<S: Store> Desk<S> {
         Ok(ticket)
     }
 
-    pub fn framed(&self, ticket: &str) -> Option<Framed> {
-        let tickets = self.tickets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    pub(crate) fn framed(&self, ticket: &str) -> Option<Framed> {
+        let tickets = self.room.tickets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         tickets.iter().find(|(open, _)| open == ticket).map(|(_, framed)| framed.clone())
     }
 }

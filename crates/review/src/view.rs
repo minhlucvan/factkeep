@@ -31,7 +31,7 @@ const SHORT: usize = 2_000;
 const SOON: Duration = Duration::from_secs(1);
 
 impl<S: Store> Desk<S> {
-    pub async fn home(&self) -> Result<Value, Refusal> {
+    pub(crate) async fn home(&self) -> Result<Value, Refusal> {
         let mut bad = Bad::new();
         let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let mark = mark(&all, &bad);
@@ -103,7 +103,7 @@ impl<S: Store> Desk<S> {
         Ok(json!({
             "mark": mark,
             "by": self.by,
-            "utc_offset": self.utc_offset,
+            "utc_offset": self.room.utc_offset,
             "artifacts": artifacts,
             "facts": facts,
             "facts_total": listed.len(),
@@ -134,7 +134,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// One version of a fact with everything a person needs to judge it.
-    pub async fn artifact(
+    pub(crate) async fn artifact(
         &self,
         key: &Key,
         version: Option<Version>,
@@ -160,7 +160,7 @@ impl<S: Store> Desk<S> {
             json!({
                 "act": Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act),
                 "version": Review::version_of(decision, key),
-                "by": said_by(decision),
+                "by": self.room.trust.by(decision),
                 "recorded_at": decision.recorded_at,
                 "words": decision.fact.text,
             })
@@ -179,7 +179,7 @@ impl<S: Store> Desk<S> {
             "key": key,
             "mark": seen_at,
             "by": self.by,
-            "utc_offset": self.utc_offset,
+            "utc_offset": self.room.utc_offset,
             "unchecked": unchecked,
             "gone": gone,
             "title": title(&record.fact),
@@ -374,7 +374,7 @@ impl<S: Store> Desk<S> {
         let version = Review::version_of(first, &shown.key)?;
         let mut comment = json!({
             "key": first.key,
-            "by": review.by,
+            "by": self.room.trust.by(first),
             "yours": yours,
             "words": first.fact.text,
             "version": version,
@@ -469,7 +469,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// One fact with all its versions. There is always at least one.
-    pub async fn one(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
+    pub(crate) async fn one(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
         if Review::is_review_key(key) {
             return Err(Refusal::new(400, "this is a review: open the artifact it is about"));
         }
@@ -646,10 +646,6 @@ fn standing_name(standing: Standing) -> &'static str {
 
 fn before(standing: Standing) -> Option<Version> {
     if let Standing::Waiting(before) = standing { before } else { None }
-}
-
-fn said_by(record: &Record) -> Option<String> {
-    Review::read(&record.fact)?.ok().map(|review| review.by)
 }
 
 /// What the writer of a version said about itself, each name with what it is. Anyone can claim any name.

@@ -47,7 +47,7 @@ impl<S: Store> Desk<S> {
         Author { person: Some(self.by.clone()), ..Author::default() }
     }
 
-    pub async fn say(&self, said: Said) -> Result<Value, Refusal> {
+    pub(crate) async fn say(&self, said: Said) -> Result<Value, Refusal> {
         words(&said.words)?;
         for _ in 0..TRIES {
             let reviewed = self.one(&said.key, &mut Bad::new()).await?;
@@ -68,7 +68,7 @@ impl<S: Store> Desk<S> {
         Err(busy())
     }
 
-    pub async fn decide(&self, Decided { act, said }: Decided) -> Result<Value, Refusal> {
+    pub(crate) async fn decide(&self, Decided { act, said }: Decided) -> Result<Value, Refusal> {
         if act == Act::Comment {
             return Err(Refusal::new(400, "a decision is `approve` or `refuse`"));
         }
@@ -133,7 +133,7 @@ impl<S: Store> Desk<S> {
             }
             let review = Review { act, at: None, by: self.by.clone(), seal: None };
             let under = if act == Act::Approve { under.as_str() } else { "" };
-            self.seal.close(&key, next(last), &mut fact, review, record, under);
+            self.room.trust.close(&key, next(last), &mut fact, review, record, under);
             expected
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
@@ -147,7 +147,7 @@ impl<S: Store> Desk<S> {
         Err(busy())
     }
 
-    pub async fn settle(&self, Settled { key }: Settled) -> Result<Value, Refusal> {
+    pub(crate) async fn settle(&self, Settled { key }: Settled) -> Result<Value, Refusal> {
         for _ in 0..TRIES {
             let history = self
                 .store
@@ -180,7 +180,7 @@ impl<S: Store> Desk<S> {
                 (fact, Review { act: Act::Comment, at: None, by: self.by.clone(), seal: None })
             };
             fact.status = Status::Superseded;
-            self.seal.close(&key, next(Some(last.version)), &mut fact, review, record, "");
+            self.room.trust.close(&key, next(Some(last.version)), &mut fact, review, record, "");
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
             match self.store.commit(vec![Write { key: key.clone(), fact }], expected, self.person()).await {
                 Err(StoreError::Conflict { .. }) => {}
@@ -221,7 +221,7 @@ impl<S: Store> Desk<S> {
         let mut fact = about(record);
         fact.text = said.words.trim().to_owned();
         let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
-        self.seal.close(&key, next(None), &mut fact, review, record, "");
+        self.room.trust.close(&key, next(None), &mut fact, review, record, "");
         Ok(Write { key, fact })
     }
 
