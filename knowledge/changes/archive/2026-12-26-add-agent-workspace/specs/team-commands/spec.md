@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What an agent types, from its key to its outbox.
+What an agent types to take part in a team, from its first login to the work it hands in.
 
 ## ADDED Requirements
 
