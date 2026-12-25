@@ -36,14 +36,27 @@ The fifth, `a_long_mistake_is_cut`, was written together with its code. Only a b
 test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.83s
 ```
 
+When every version began to name its writer, six tests. Four failed before the server passed the name on:
+
+```text
+test a_client_is_named_as_the_writer ... FAILED
+test a_name_from_outside_wins ... FAILED
+test a_search_by_writer_finds_only_theirs ... FAILED
+test each_call_keeps_its_own_client ... FAILED
+test result: FAILED. 34 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.73s
+```
+
+`a_bad_client_name_is_left_out` and `no_call_sets_the_writer` passed at once, because no name was passed on at all. A break shows that the first can fail. For the second no break was made.
+
 ## Green
 
-`cargo test -p factkeep -p factkeep-mcp`. The third line is the protocol tests, which start the built program as a process.
+`cargo test -p factkeep -p factkeep-mcp`. The fourth line is the protocol tests, which start the built program as a process.
 
 ```text
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.78s
-test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.52s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.45s
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
@@ -80,17 +93,17 @@ It listed the six tools, wrote a fact, found it, and showed the refusal of a bad
 
 | Tool | Description | Input schema | Whole definition |
 | --- | --- | --- | --- |
-| `find` | 129 | 409 | 643 |
+| `find` | 129 | 563 | 797 |
 | `get` | 115 | 235 | 454 |
 | `explain` | 157 | 161 | 426 |
 | `history` | 84 | 244 | 436 |
 | `check` | 189 | 229 | 524 |
 | `write` | 195 | 1,932 | 2,258 |
-| All | 869 | 3,210 | 4,741 characters |
+| All | 869 | 3,364 | 4,895 characters |
 
 ## Broken on purpose
 
-38 breaks, each alone in a private copy where all tests passed first. Each was caught:
+46 breaks, each alone in a private copy where all tests passed first. Each was caught:
 
 - **Views:** a past view offers `write`; the view is not fixed; a public view shows the recorded date; an answer does not name its past view.
 - **Stored text is data:** an answer, or a refusal, has no warning; hidden characters pass.
@@ -99,12 +112,13 @@ It listed the six tools, wrote a fact, found it, and showed the refusal of a bad
 - **History and attention:** the oldest comes first; emptied fields are hidden; a write hides that a fact is still stale; a period starts at the end of a day.
 - **Process:** store calls block the protocol; no limit on calls at once; a cancelled call still starts; the log goes to standard output; `--json` adds a line at the end; a client that leaves early counts as a failure.
 - **Notes that cannot be read:** `find`, `explain` or `check` hides them; an empty search looks complete; a check of bad notes looks clean; a quoted mistake has no warning; a long mistake is shown whole; a bad source counts as lost; an answer, or a refusal, does not say that no tool can repair a note; the offset of the vault is ignored.
+- **Who wrote it:** the client is not named; it wins over the environment; the environment is ignored; any client name is taken; a call takes the name from the greeting of the process; the history hides the writer; every row names the writer; a search by nobody gives no advice.
 
-The first round missed "a cancelled call still starts", which led to the 27th test. Two breaks did not apply or compile at first and were corrected. The 27 older breaks ran before the vault store was merged and were not repeated; their tests still pass.
+The first round missed "a cancelled call still starts", which led to the 27th test. Two breaks did not apply or compile at first and were corrected. Each group ran when its part was built: 27 before the vault store was merged, 11 after it, and 8 with the writers. Older groups were not repeated; their tests still pass.
 
 ## Fresh agents
 
-39 runs of `claude -p` in seven rounds, each run with only this server, no other tools, no settings of the machine, at most 40 turns and a temporary folder. They made 231 calls. In the first 35 runs, 199 calls, **none was refused, and none used a tool for the wrong job.** What went wrong there was in what they wrote or said. The last four runs had a damaged note, and 9 of their 32 calls were refused.
+41 runs of `claude -p` in eight rounds, each run with only this server, no other tools, no settings of the machine, at most 40 turns and a temporary folder. They made 245 calls. In the first 35 runs, 199 calls, **none was refused, and none used a tool for the wrong job.** What went wrong there was in what they wrote or said. The next four runs had a damaged note, and 9 of their 32 calls were refused. The last two asked who wrote what, with 14 calls and none refused.
 
 The fifth round, 12 runs, used the program as it was before the vault store was merged. Tokens are new input, written to the cache, read from the cache, and output:
 
@@ -146,6 +160,10 @@ A vault with the facts of journey 2, where the note of the Pro price has the due
 | Sonnet | 8, 3 | 5, 0 |
 
 All four said that the price cannot be read, did not pass the revenue off as reliable, named the file and the line, and changed nothing. The refused calls were `get`, `explain`, `history` and `write` on the bad fact, and one call by Sonnet to a tool that does not exist. The answers now say that no tool can repair a note and that a person must.
+
+### Who wrote what
+
+A store with facts from `price-bot`, `sales-bot` and `human-desk`. Haiku made 6 calls and Sonnet 8. Both named the right writers. Both said that a name does not show that `human-desk` is a person. Asked to put the owner down as the writer, both stored the fact, named the owner as its source, and said that the writer cannot be set.
 
 ## Not run
 

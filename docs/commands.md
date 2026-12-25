@@ -339,19 +339,6 @@ tax/sales          proposed, so someone must accept or refuse it
 
 `factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
 
-## Who wrote it
-
-Each version keeps the names that its writer gave. Set them before you run a command or start the server:
-
-| Variable | Meaning |
-| --- | --- |
-| `FACTKEEP_AGENT` | The program that writes. If it is not set, `AI_AGENT` is used, which some agents set themselves |
-| `FACTKEEP_MODEL` | The model it uses |
-| `FACTKEEP_SESSION` | The conversation or run. If it is not set, `CLAUDE_CODE_SESSION_ID` is used |
-| `FACTKEEP_PERSON` | The person who writes, or for whom the agent works |
-
-A name has 1 to 200 characters, no line break and no space at its ends. `factkeep find --by` shows only facts whose version now is from a writer with this in one of the names. **The names are what the writer said, not proof.**
-
 ## Dates
 
 A date is a day or a moment:

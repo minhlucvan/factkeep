@@ -9,3 +9,4 @@
 - [x] 3.3 Give it to fresh agents for journeys 1, 2 and 5, fix what confuses them, and list every wrong call in `verification.md`
 - [x] 3.4 Run everything; `cargo xtask verify` passes
 - [x] 3.5 Pass on facts that a vault cannot read, and write days in its offset; `cargo test -p factkeep --test mcp` passes
+- [x] 3.6 Name the client as the writer, search by writer and write the guide; `cargo test -p factkeep` passes
