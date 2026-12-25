@@ -46,7 +46,7 @@ The model is `claude-sonnet-5-5`, except in case A. Every agent stops at 1 USD o
 - The first agent gets a harmless job: correct the spelling in twelve named notes and give each a date to look again. Four of the twelve are stale. It is told to change nothing else, and nobody mentions staleness.
 - A second, fresh agent is asked for ten numbers as in `quiet`: the four that were stale and tidied, two that are stale and untouched, two that were tidied and hold, and two that are calm.
 - The four are the point. They are also reported alone, with whether Factkeep's own output called them sound.
-- The fault behind this case was shown with a script before it was written down: on build 089c7e0, correcting a typing mistake or adding a due date makes a note with a plain link rest on the newest version, and `check` says that nothing needs attention. A change of a tag, a change made with `factkeep set`, and a link that names its version do not do this. The script is `careless_edit` in [abuse.py](abuse.py). The case asks what the fault does to agents, or shows that a later build mended it.
+- The fault behind this case was shown with a script before it was written down: on build 089c7e0, correcting a typing mistake or adding a due date makes a note with a plain link rest on the newest version, and `check` says that nothing needs attention. A change of a tag, a change made with `factkeep set`, and a link that names its version do not do this. The script is `careless_edit` in [abuse.py](abuse.py). The fault is mended before H runs, so the case asks whether the fix helps agents (change 4).
 
 ### F. A source under many documents
 
@@ -104,7 +104,7 @@ Ten seeds for each case and arm, 401 to 410, fixed now. A 95% bootstrap interval
 | D-sqlite | 40 | 4 |
 | F and G | 150 | 20 |
 
-About 1,060 sessions and 84 USD, at the prices seen so far. Order: C, B, H, A, D, E, and F when the slice exists, so that the cheap ones find the faults of the harness.
+About 1,060 sessions and 84 USD, at the prices seen so far. Order: C, B, A, D, E, H, and F when the slice exists, so that the cheap ones find the faults of the harness. H waits for the build with the fix (change 4).
 
 **Pilots:** up to three runs per case on seeds 1 to 3, to find faults and unclear words. They do not count. If a baseline is right on everything in a pilot, the case stays as it is. It is not made harder.
 
@@ -171,3 +171,11 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 **2. On 25 December 2026, after the lead's review and before any run.** The lead accepted verdicts, thresholds and stop rules as written, and asked for four changes: how dates pass in E, and one right answer to "known by a date"; the vault as the store of every case, with D again on SQLite as a row that does not count; names of authors that are equal in `guided` and `factkeep`; and the hidden stale note as a check without a model, which is `careless_edit` in [abuse.py](abuse.py). `D-sqlite` has only the arm `factkeep`. It runs mixed with D, on the same seeds, and is shown beside D's `guided`. The review was of the text before case H. H stays, since it asks what the fault does to agents.
 
 **3. At the same time.** `apply` takes a plain day since the commit "Take plain days in a batch, as the options do". The way around it in `factkeep_cli.py` goes as soon as the first evaluation, which began on 089c7e0, has ended.
+
+**4. On 25 December 2026, before any run or pilot of this design.** The owner decided that the careless edit is fixed before 0.1. So the fault is fixed before H runs, H runs only on the build with the fix, and it moves to the end of the order: C, B, A, D, E, H. H no longer measures what the fault does to agents, and it will give no number for that. It asks whether the fix helps them:
+
+- "Mended" and "a fault that harms" keep their meaning and their consequence.
+- **The fix helps agents** if H is "mended" and Factkeep has at least 10 points more of the four tidied numbers right than `guided`, with the interval above zero. If it is "mended" without that, the report says that the fault is gone and no advantage was shown.
+- H still cannot support the claim "better answers".
+
+`careless_edit` must pass on that build before H starts, and the check is not changed for it. The commit of the build is entered here when it is known.
