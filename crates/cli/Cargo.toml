@@ -21,8 +21,9 @@ factkeep-contract.workspace = true
 factkeep-mcp.workspace = true
 factkeep-server.workspace = true
 factkeep-review.workspace = true
+factkeep-store-remote.workspace = true
+factkeep-team.workspace = true
 pollster.workspace = true
+serde.workspace = true
 serde_json.workspace = true
-
-[dev-dependencies]
 tempfile.workspace = true

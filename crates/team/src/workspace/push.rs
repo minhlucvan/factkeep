@@ -5,6 +5,7 @@ use factkeep_contract::{
 };
 use serde_json::Value;
 
+use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
@@ -45,11 +46,11 @@ pub struct Sent {
 }
 
 /// An artifact as it lies in the folder now.
-struct Found {
-    path: String,
-    kind: Is,
-    key: Key,
-    files: Vec<OnDisk>,
+pub(super) struct Found {
+    pub path: String,
+    pub kind: Is,
+    pub key: Key,
+    pub files: Vec<OnDisk>,
 }
 
 struct Look {
@@ -219,7 +220,8 @@ impl Workspace {
         let mut outputs = Vec::new();
         self.outputs("outputs", &mut outputs, &mut look.not_sent)?;
         for entry in &self.list.inputs {
-            let Some(files) = self.now(&entry.path, entry.kind)?.filter(|files| !same(files, &entry.files))
+            let Some(files) =
+                now(&self.disk, &entry.path, entry.kind)?.filter(|files| !same(files, &entry.files))
             else {
                 continue;
             };
@@ -257,34 +259,6 @@ impl Workspace {
         Ok(look)
     }
 
-    /// The files of an artifact as they are, or `None` if none is there.
-    fn now(&self, path: &str, kind: Is) -> Result<Option<Vec<OnDisk>>, Stopped> {
-        let paths = if kind != Is::Folder {
-            vec![path.to_owned()]
-        } else {
-            match self.disk.at(path)? {
-                None => return Ok(None),
-                Some(is) if is.is_dir() => {}
-                Some(_) => {
-                    return Err(Stopped::Folder(format!("`{path}` must be a folder: rename the file")));
-                }
-            }
-            let inner = self.disk.files(path)?;
-            let inner: Vec<_> = inner.into_iter().filter(|inner| !litter(inner)).collect();
-            if let Some(problem) = path_problem(inner.iter().map(|inner| &**inner)) {
-                return Err(Stopped::Folder(format!("`{path}`: {problem}")));
-            }
-            inner.into_iter().map(|inner| format!("{path}/{inner}")).collect()
-        };
-        let mut files = Vec::new();
-        for path in paths {
-            if let Some(kept) = self.disk.hash(&path, LARGEST)? {
-                files.push(OnDisk { path, sha256: kept.sha256, size: kept.size, was: None });
-            }
-        }
-        Ok((!files.is_empty()).then_some(files))
-    }
-
     /// Finds every artifact in `outputs/`.
     fn outputs(
         &self,
@@ -318,7 +292,7 @@ impl Workspace {
             let key = names::key_of(&key).map_err(|problem| {
                 Stopped::Folder(format!("`{path}` cannot be sent under its name: {problem}. Rename the file"))
             })?;
-            let Some(files) = self.now(&path, kind)? else {
+            let Some(files) = now(&self.disk, &path, kind)? else {
                 not_sent.push(path);
                 continue;
             };
@@ -422,19 +396,12 @@ impl Workspace {
             let saw = self.saw(&found.key);
             let all = self.list.inputs.iter().chain(&self.list.outputs);
             let old = all.filter(|entry| entry.key == found.key).max_by_key(|entry| entry.version);
-            let body = self.body(found)?;
+            let body = body(&self.disk, found)?;
             let named = old.map(|old| old.title.clone()).filter(|title| !title.is_empty());
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
             let title = named.or_else(|| heading(&body)).unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
-            let outside: BTreeSet<_> = outside(&body).into_iter().collect();
-            for from in &found.files {
-                let file = &from.sha256;
-                if outside.contains(&*file.to_string()) && !desk.has(file)? {
-                    let mut open = self.disk.file(&from.path)?.ok_or_else(|| changing(&from.path))?;
-                    desk.send(file, from.size, &mut open)?;
-                }
-            }
+            send(desk, &self.disk, found, &body)?;
             let artifact = Artifact { title: title.clone(), body, cites: cites.clone() };
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });
             let version = Version(saw.map_or(1, |saw| saw.0 + 1));
@@ -453,29 +420,70 @@ impl Workspace {
         };
         Ok((push, Sending { entries, told, done }))
     }
+}
 
-    fn body(&self, found: &Found) -> Result<Body, Stopped> {
-        if found.kind == Is::Folder {
-            let inner = |file: &OnDisk| {
-                let path = file.path[found.path.len() + 1..].to_owned();
-                (path, FileRef { sha256: file.sha256.to_string(), size: file.size })
-            };
-            return Ok(Body::Folder(found.files.iter().map(inner).collect()));
-        }
-        let file = &found.files[0];
-        if can_be_readable(file.size) {
-            let bytes = self.disk.read(&file.path)?.ok_or_else(|| changing(&file.path))?;
-            if Hash::of(&bytes) != file.sha256 {
-                return Err(changing(&file.path));
-            }
-            if let Some(body) = readable(&file.path, &bytes) {
-                return Ok(body);
+/// The files of an artifact as they are, or `None` if none is there.
+pub(super) fn now(disk: &Disk, path: &str, kind: Is) -> Result<Option<Vec<OnDisk>>, Stopped> {
+    let paths = if kind != Is::Folder {
+        vec![path.to_owned()]
+    } else {
+        match disk.at(path)? {
+            None => return Ok(None),
+            Some(is) if is.is_dir() => {}
+            Some(_) => {
+                return Err(Stopped::Folder(format!("`{path}` must be a folder: rename the file")));
             }
         }
-        let name = file.path.rsplit('/').next().unwrap_or_default().to_owned();
-        let bytes = Bytes::Outside { sha256: file.sha256.to_string(), size: file.size };
-        Ok(Body::File(File { media: media(&name).into(), name, bytes }))
+        let inner = disk.files(path)?;
+        let inner: Vec<_> = inner.into_iter().filter(|inner| !litter(inner)).collect();
+        if let Some(problem) = path_problem(inner.iter().map(|inner| &**inner)) {
+            return Err(Stopped::Folder(format!("`{path}`: {problem}")));
+        }
+        inner.into_iter().map(|inner| format!("{path}/{inner}")).collect()
+    };
+    let mut files = Vec::new();
+    for path in paths {
+        if let Some(kept) = disk.hash(&path, LARGEST)? {
+            files.push(OnDisk { path, sha256: kept.sha256, size: kept.size, was: None });
+        }
     }
+    Ok((!files.is_empty()).then_some(files))
+}
+
+pub(super) fn body(disk: &Disk, found: &Found) -> Result<Body, Stopped> {
+    if found.kind == Is::Folder {
+        let inner = |file: &OnDisk| {
+            let path = file.path[found.path.len() + 1..].to_owned();
+            (path, FileRef { sha256: file.sha256.to_string(), size: file.size })
+        };
+        return Ok(Body::Folder(found.files.iter().map(inner).collect()));
+    }
+    let file = &found.files[0];
+    if can_be_readable(file.size) {
+        let bytes = disk.read(&file.path)?.ok_or_else(|| changing(&file.path))?;
+        if Hash::of(&bytes) != file.sha256 {
+            return Err(changing(&file.path));
+        }
+        if let Some(body) = readable(&file.path, &bytes) {
+            return Ok(body);
+        }
+    }
+    let name = file.path.rsplit('/').next().unwrap_or_default().to_owned();
+    let bytes = Bytes::Outside { sha256: file.sha256.to_string(), size: file.size };
+    Ok(Body::File(File { media: media(&name).into(), name, bytes }))
+}
+
+/// Sends the files of an artifact that are not there yet.
+pub(super) fn send(desk: &dyn Desk, disk: &Disk, found: &Found, body: &Body) -> Result<(), Stopped> {
+    let outside: BTreeSet<_> = outside(body).into_iter().collect();
+    for from in &found.files {
+        let file = &from.sha256;
+        if outside.contains(&*file.to_string()) && !desk.has(file)? {
+            let mut open = disk.file(&from.path)?.ok_or_else(|| changing(&from.path))?;
+            desk.send(file, from.size, &mut open)?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether the second version of a task is what a push from the first one makes, and not what a longer claim, a

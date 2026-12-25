@@ -60,7 +60,10 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
         Bytes::Outside { sha256, size } => (sha256, *size),
     };
     let absent = || Refusal::new(404, format!("the file {sha256} is not in the folder of large files"));
-    let path = folder.ok_or_else(absent)?.join(sha256);
+    let folder = folder.ok_or_else(absent)?;
+    // The folder beside a store keeps its files in smaller folders, named by two digits.
+    let path = [folder.join(sha256), folder.join(&sha256[..2]).join(sha256)];
+    let path = path.iter().find(|path| path.symlink_metadata().is_ok()).ok_or_else(absent)?;
     let changed = || {
         Refusal::new(
             409,

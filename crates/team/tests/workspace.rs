@@ -10,13 +10,14 @@ use std::sync::Arc;
 
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    At, Author, Claim, Expected, Fact, Input, Key, Kind, Record, State, Status, Store, Task, Timestamp,
-    Version, Write,
+    At, Author, Claim, Clock, Expected, Fact, Input, Key, Kind, Record, State, Status, Store, Task,
+    Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
+use factkeep_team::Team;
 use factkeep_team::files::Hash;
-use factkeep_team::shapes::{Claimed, Held, Push, Pushed};
-use factkeep_team::workspace::{Desk, Stopped, Workspace};
+use factkeep_team::shapes::{ClaimAsk, Claimed, Held, Push, Pushed, Role, Who};
+use factkeep_team::workspace::{Desk, From, Stopped, Workspace};
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -41,6 +42,10 @@ fn key(text: &str) -> Key {
 
 fn refusal(code: &str) -> Box<Refusal> {
     Box::new(Refusal { code: code.into(), message: format!("refused: {code}"), current: None, store: None })
+}
+
+fn from() -> From {
+    From { store: "sqlite://team.db".into(), instance: "run-1".into() }
 }
 
 const TASK: &str = "sys/tasks/1";
@@ -238,7 +243,7 @@ fn office() -> (Office, Claimed) {
 }
 
 fn pull(office: &Office, claimed: &Claimed, root: &Path) -> Result<(), Stopped> {
-    Workspace::pull(office, root, claimed).map(|_| ())
+    Workspace::pull(office, root, claimed, &from()).map(|_| ())
 }
 
 fn push(office: &Office, root: &Path) -> Result<Vec<String>, Stopped> {
@@ -269,7 +274,7 @@ fn an_agent_gets_a_task() {
     }
     let place = tempfile::tempdir().unwrap();
     let root = place.path().join("weekly");
-    let (_, pulled) = Workspace::pull(&office, &root, &claimed).unwrap();
+    let (_, pulled) = Workspace::pull(&office, &root, &claimed, &from()).unwrap();
     assert!(pulled.left.is_empty());
     assert_eq!(read(&root, "inputs/reports/draft.md"), "# Second draft\n");
     assert_eq!(read(&root, "inputs/data/spend.csv"), "day,eur\nmon,5\n");
@@ -306,7 +311,7 @@ fn a_pull_goes_on_where_it_stopped() {
     assert_eq!(push(&office, root).unwrap_err().code(), "folder");
     put(root, "inputs/reports/draft.md", "# Mine\n");
     office.gives.set(1);
-    let (workspace, pulled) = Workspace::pull(&office, root, &claimed).unwrap();
+    let (workspace, pulled) = Workspace::pull(&office, root, &claimed, &from()).unwrap();
     assert_eq!(workspace.held(), &claimed.held);
     assert_eq!(pulled.left, ["inputs/reports/draft.md"]);
     assert_eq!(read(root, "inputs/reports/draft.md"), "# Mine\n");
@@ -537,7 +542,7 @@ fn only_one_program_uses_a_folder() {
     let (office, claimed) = office();
     let place = tempfile::tempdir().unwrap();
     let root = place.path();
-    let (mut first, _) = Workspace::pull(&office, root, &claimed).unwrap();
+    let (mut first, _) = Workspace::pull(&office, root, &claimed, &from()).unwrap();
     put(root, "outputs/week.md", "mine");
     let error = push(&office, root).unwrap_err();
     assert!(error.code() == "folder" && error.to_string().contains("another"), "{error}");
@@ -685,6 +690,80 @@ fn two_names_that_only_some_computers_tell_apart() {
         Err(error) => {
             assert!(error.to_string().contains("one name"), "{error}");
             assert_eq!(push(&office, root).unwrap_err().code(), "folder");
+        }
+    }
+}
+
+/// The real engine behind a desk. The first answer to a push gets lost after the commit.
+struct Engine {
+    team: Team<MemoryStore>,
+    store: Arc<MemoryStore>,
+    who: Who,
+    loses: Cell<bool>,
+}
+
+impl Desk for Engine {
+    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Box<Refusal>> {
+        let one = |(key, version): &(Key, Option<Version>)| {
+            let all = block_on(self.store.history(std::slice::from_ref(key), At::Latest)).unwrap().remove(0);
+            match version {
+                Some(version) => all.into_iter().find(|record| record.version == *version),
+                None => all.into_iter().next_back(),
+            }
+        };
+        Ok(wanted.iter().map(one).collect())
+    }
+    fn has(&self, _: &Hash) -> Result<bool, Box<Refusal>> {
+        Ok(true)
+    }
+    fn send(&self, _: &Hash, _: u64, _: &mut dyn Read) -> Result<(), Box<Refusal>> {
+        Ok(())
+    }
+    fn fetch(&self, _: &Hash, _: &mut dyn std::io::Write) -> Result<(), Box<Refusal>> {
+        Err(refusal("not_found"))
+    }
+    fn push(&self, push: &Push) -> Result<Pushed, Box<Refusal>> {
+        let pushed =
+            block_on(self.team.push(&self.who, push)).map_err(|error| refusal(error.report().code))?;
+        if self.loses.replace(false) { Err(refusal("network")) } else { Ok(pushed) }
+    }
+}
+
+/// Scenario: agent-workspace: A push stops after the commit
+///
+/// The other tests use a small office. This one asks whether the engine numbers its tasks as `recover` believes.
+#[test]
+fn a_lost_answer_of_the_real_engine_is_found_again() {
+    for done in [false, true] {
+        let now: Clock = Arc::new(|| Timestamp::from_millis(0).unwrap());
+        let store = Arc::new(MemoryStore::new(Arc::clone(&now)));
+        let team = Team::new(Arc::clone(&store), now);
+        let who = Who { name: key("agents/writer"), role: Role::Work, instance: "run-1".into(), model: None };
+        let engine = Engine { team, store, who, loses: Cell::new(true) };
+        let tasks = json!({"tasks": [{"name": "report", "title": "Report", "goal": "Write it."}]});
+        block_on(engine.team.assign(&engine.who, &serde_json::from_value(tasks).unwrap())).unwrap();
+        let claimed = block_on(engine.team.claim(&engine.who, &ClaimAsk::default())).unwrap().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("work");
+        let (mut work, _) = Workspace::pull(&engine, &root, &claimed, &from()).unwrap();
+        fs::write(root.join("outputs/weekly.md"), "# Week 1\n").unwrap();
+        fs::write(
+            root.join("facts.json"),
+            r#"[{"key": "team/spend", "set": {"value": 5, "kind": "asserted"}}]"#,
+        )
+        .unwrap();
+        assert_eq!(work.push(&engine, done, "").unwrap_err().code(), "network");
+        let sent = work.push(&engine, done, "").unwrap();
+        assert_eq!((sent.written.len(), sent.finished), (2, done), "{sent:?}");
+        for name in ["weekly", "team/spend"] {
+            assert_eq!(
+                engine.records(&[(key(name), None)]).unwrap()[0].as_ref().unwrap().version,
+                Version(1)
+            );
+        }
+        if !done {
+            fs::write(root.join("outputs/weekly.md"), "# Week 2\n").unwrap();
+            assert_eq!(work.push(&engine, true, "").unwrap().written[0].version, Version(2));
         }
     }
 }

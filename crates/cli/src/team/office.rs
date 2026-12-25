@@ -1,0 +1,298 @@
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use factkeep_app::{Address, AnyStore, Error};
+use factkeep_contract::wire::Refusal;
+use factkeep_contract::{At, Author, Clock, Key, Record, Status, Store, Version};
+use factkeep_store_remote::{Client, RemoteStore};
+use factkeep_team::Team;
+use factkeep_team::files::{Files, Hash};
+use factkeep_team::shapes::{
+    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Outbox, Push, Pushed, Role,
+    Who,
+};
+use factkeep_team::workspace::{Desk, LARGEST};
+use pollster::block_on;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::json;
+
+use crate::locate;
+use crate::problem::Problem;
+
+/// The longest that a server is asked to wait at once.
+const WAIT: u64 = 50;
+
+/// Where the tasks are. Here and on a server the same is asked and answered.
+pub struct Office {
+    store: Arc<AnyStore>,
+    side: Side,
+}
+
+enum Side {
+    Here { team: Team<AnyStore>, files: PathBuf, who: Who },
+    There(Client),
+}
+
+type Answered<T> = Result<T, Box<Refusal>>;
+
+fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
+    let report = error.report();
+    refusal(report.code, report.message)
+}
+
+fn refusal(code: &str, message: String) -> Box<Refusal> {
+    Box::new(Refusal { code: code.into(), message, current: None, store: None })
+}
+
+/// The folder of the files that are too large for a store on this computer. It may not be there yet.
+pub fn files_of(address: &Address) -> Option<PathBuf> {
+    match address {
+        Address::Memory | Address::Remote(_) => None,
+        Address::Sqlite(file) => {
+            let mut name = file.file_name()?.to_owned();
+            name.push(".files");
+            Some(file.with_file_name(name))
+        }
+        // The dot keeps it out of the notes.
+        Address::Vault(folder) => Some(folder.join(".factkeep").join("files")),
+    }
+}
+
+/// Who works on a store without a server. It is what the caller says, as with the author of a fact.
+fn who(author: &Author, instance: &str) -> Result<Who, Problem> {
+    let (place, name, role) = match (&author.agent, &author.person) {
+        (Some(agent), _) => ("agents", agent, Role::Work),
+        (None, Some(person)) => ("people", person, Role::Approve),
+        (None, None) => {
+            return Err(Error::Invalid(
+                "a store without a server does not know who you are: set FACTKEEP_AGENT to the name of an agent, \
+                 such as researcher, or FACTKEEP_PERSON to your own name"
+                    .into(),
+            )
+            .into());
+        }
+    };
+    let letters =
+        |c: char| if c.is_ascii_alphanumeric() || "._/".contains(c) { c.to_ascii_lowercase() } else { '-' };
+    let plain: String = name.chars().map(letters).collect();
+    let plain = plain.strip_prefix(&format!("{place}/")).unwrap_or(&plain).trim_matches('-').to_owned();
+    let name = Key::parse(&format!("{place}/{plain}")).map_err(|_| {
+        Error::Invalid(format!(
+            "`{name}` cannot be the name of a worker: use letters from a to z, digits and `-`"
+        ))
+    })?;
+    Ok(Who { name, role, instance: instance.to_owned(), model: author.model.clone() })
+}
+
+impl Office {
+    /// Opens the place at an address, as this running copy.
+    pub fn open(
+        address: &Address,
+        typed: Option<&str>,
+        author: &Author,
+        instance: &str,
+        clock: Clock,
+    ) -> Result<Self, Problem> {
+        if let Address::Remote(server) = address {
+            let client = locate::client(server, typed, author, instance)?;
+            let store = Arc::new(AnyStore::Remote(RemoteStore::new(client.clone())));
+            return Ok(Self { store, side: Side::There(client) });
+        }
+        let Some(files) = files_of(address) else {
+            let problem = "`memory://` forgets every task when the command ends: use a server, `vault://` or `sqlite://`";
+            return Err(Error::Address(problem.into()).into());
+        };
+        let who = who(author, instance)?;
+        let store = Arc::new(AnyStore::open(address, clock.clone())?);
+        let seen = Files::seen(&files);
+        let team = Team::new(Arc::clone(&store), clock).with_files(move |_, value| seen.check(value));
+        Ok(Self { store, side: Side::Here { team, files, who } })
+    }
+
+    fn ask_there<Q: Serialize, A: DeserializeOwned>(client: &Client, what: &str, ask: &Q) -> Answered<A> {
+        client.tell(&format!("/v1/team/{what}"), ask)
+    }
+
+    /// Looks into the inbox, and waits for a task that is ready if it shall: for ever, or this many seconds.
+    pub fn inbox(&self, wait: Option<Option<u64>>) -> Answered<Inbox> {
+        let start = Instant::now();
+        loop {
+            let left = match wait {
+                None => 0,
+                Some(None) => WAIT,
+                Some(Some(most)) => most.saturating_sub(start.elapsed().as_secs()).min(WAIT),
+            };
+            let inbox: Inbox = match &self.side {
+                Side::Here { team, who, .. } => block_on(team.inbox(who)).map_err(|error| refused(&error))?,
+                Side::There(client) => client.ask("/v1/team/inbox", &json!({"wait": left}))?,
+            };
+            if left == 0 || !inbox.ready.is_empty() {
+                return Ok(inbox);
+            }
+            if matches!(self.side, Side::Here { .. }) {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }
+    }
+
+    pub fn outbox(&self) -> Answered<Outbox> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.outbox(who)).map_err(|error| refused(&error)),
+            Side::There(client) => client.ask("/v1/team/outbox", &json!({})),
+        }
+    }
+
+    pub fn claim(&self, ask: &ClaimAsk) -> Answered<Option<Claimed>> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.claim(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "claim", ask),
+        }
+    }
+
+    pub fn renew(&self, held: &Held, minutes: Option<u32>) -> Answered<Claimed> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.renew(who, held, minutes)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => {
+                Self::ask_there(client, "renew", &json!({"held": held, "minutes": minutes}))
+            }
+        }
+    }
+
+    pub fn assign(&self, ask: &Assign) -> Answered<Assigned> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.assign(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "assign", ask),
+        }
+    }
+
+    pub fn ask(&self, ask: &Ask) -> Answered<Line> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.ask(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "ask", ask),
+        }
+    }
+
+    pub fn answer(&self, ask: &Answer) -> Answered<Line> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.answer(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "answer", ask),
+        }
+    }
+
+    pub fn give_up(&self, ask: &GiveUp) -> Answered<Line> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.give_up(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "give_up", ask),
+        }
+    }
+
+    /// One version of a fact or artifact, or the newest.
+    pub fn record(&self, key: &Key, version: Option<Version>) -> Result<Record, Problem> {
+        let found = self.records(&[(key.clone(), version)])?.pop().flatten();
+        let which = version.map(|version| format!("version {} of ", version.0)).unwrap_or_default();
+        found.ok_or_else(|| {
+            Problem::new("not_found", format!("there is no {which}`{key}`: search with `factkeep find`"))
+        })
+    }
+
+    /// The newest version of an agent that a person accepted.
+    pub fn agent(&self, name: &str) -> Result<Record, Problem> {
+        let name = name.strip_prefix("agents/").unwrap_or(name);
+        let key = Key::parse(&format!("agents/{name}")).map_err(|error| Error::Invalid(error.to_string()))?;
+        let versions =
+            block_on(self.store.history(std::slice::from_ref(&key), At::Latest)).map_err(Error::from)?;
+        let versions = versions.into_iter().flatten().collect::<Vec<_>>();
+        let any = !versions.is_empty();
+        let accepted = |record: &Record| {
+            record.fact.status == Status::Supported && record.fact.value.get("_artifact").is_some()
+        };
+        versions.into_iter().rev().find(accepted).ok_or_else(|| {
+            let why = if any {
+                format!(
+                    "a person has not accepted any version of `{key}` yet: ask one to, or look at a proposal with \
+                     `factkeep artifact get {key}`"
+                )
+            } else {
+                format!("there is no agent `{key}`: search with `factkeep find --scope agents`")
+            };
+            Problem::new("not_found", why)
+        })
+    }
+}
+
+/// The files of this store, to add one.
+fn open(files: &Path) -> Answered<Files> {
+    Files::open(files).map_err(|error| refusal("disk", error.to_string()))
+}
+
+impl Desk for Office {
+    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Answered<Vec<Option<Record>>> {
+        let failed = |error| {
+            let report = Error::Store(error).report();
+            refusal(report.code, report.message)
+        };
+        let keys: Vec<Key> = wanted.iter().map(|(key, _)| key.clone()).collect();
+        let mut found = block_on(self.store.get_many(&keys, At::Latest)).map_err(failed)?;
+        // Most inputs are at their newest version, so the whole history is seldom needed.
+        let is_other = |record: &Option<Record>, version: Option<Version>| {
+            version.is_some_and(|version| record.as_ref().is_some_and(|record| record.version != version))
+        };
+        let older: Vec<usize> =
+            (0..wanted.len()).filter(|&index| is_other(&found[index], wanted[index].1)).collect();
+        if older.is_empty() {
+            return Ok(found);
+        }
+        let keys: Vec<Key> = older.iter().map(|&index| wanted[index].0.clone()).collect();
+        let histories = block_on(self.store.history(&keys, At::Latest)).map_err(failed)?;
+        for (index, history) in older.into_iter().zip(histories) {
+            found[index] = history.into_iter().find(|record| Some(record.version) == wanted[index].1);
+        }
+        Ok(found)
+    }
+
+    fn has(&self, file: &Hash) -> Answered<bool> {
+        match &self.side {
+            Side::Here { files, .. } => Ok(Files::seen(files).has(file)),
+            Side::There(client) => client.has_file(&file.to_string()),
+        }
+    }
+
+    fn send(&self, file: &Hash, size: u64, from: &mut dyn Read) -> Answered<()> {
+        match &self.side {
+            Side::Here { files, .. } => {
+                let kept = open(files)?.put(from, Some(file), LARGEST);
+                kept.map(|_| ()).map_err(|error| refusal("disk", error.to_string()))
+            }
+            Side::There(client) => client.send_file(&file.to_string(), size, from),
+        }
+    }
+
+    fn fetch(&self, file: &Hash, into: &mut dyn Write) -> Answered<()> {
+        match &self.side {
+            Side::Here { files, .. } => {
+                let bad = |error: String| refusal("disk", error);
+                let found = Files::seen(files).get(file).map_err(|error| bad(error.to_string()))?;
+                let (mut open, _) = found.ok_or_else(|| {
+                    refusal(
+                        "not_found",
+                        format!("the file {file} is not in {}: copy it there", files.display()),
+                    )
+                })?;
+                std::io::copy(&mut open, into).map(|_| ()).map_err(|error| bad(error.to_string()))
+            }
+            Side::There(client) => client.fetch_file(&file.to_string(), into),
+        }
+    }
+
+    fn push(&self, push: &Push) -> Answered<Pushed> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.push(who, push)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "push", push),
+        }
+    }
+}

@@ -24,7 +24,7 @@ pub struct Trouble {
 #[derive(Debug)]
 pub(super) struct Disk {
     root: PathBuf,
-    _lock: File,
+    _lock: Option<File>,
 }
 
 pub(super) fn trouble(path: &str) -> impl Fn(io::Error) -> Stopped + '_ {
@@ -72,12 +72,17 @@ impl Disk {
         }
         let lock = File::options().create(true).append(true).open(lock).map_err(trouble(&shown))?;
         match lock.try_lock() {
-            Ok(()) => Ok(Self { root: root.to_owned(), _lock: lock }),
+            Ok(()) => Ok(Self { root: root.to_owned(), _lock: Some(lock) }),
             Err(TryLockError::WouldBlock) => Err(Stopped::Folder(format!(
                 "another program pulls or pushes in `{shown}` now: wait until it has ended"
             ))),
             Err(TryLockError::Error(error)) => Err(trouble(&shown)(error)),
         }
+    }
+
+    /// A folder that others may use too: only to read, or to write what gets its name at once.
+    pub fn unlocked(root: &Path) -> Self {
+        Self { root: root.to_owned(), _lock: None }
     }
 
     pub fn root(&self) -> &Path {

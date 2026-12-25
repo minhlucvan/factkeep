@@ -11,12 +11,15 @@ use factkeep_contract::{Author, Evidence, InvalidKey, Key, Kind, Period, Status,
 use factkeep_server::Role;
 use serde_json::Value;
 
+use crate::team::TeamCommand;
+
 /// Facts with evidence, history and freshness, for people and agents.
 #[derive(Debug, Parser)]
 #[command(name = "factkeep", version, max_term_width = 100)]
 #[command(override_help = include_str!("help.txt"))]
 pub struct Cli {
-    /// The store: vault://FOLDER or sqlite://FILE. Else FACTKEEP_STORE, else the nearest .factkeep.toml
+    /// vault://FOLDER, sqlite://FILE or https://SERVER. Else FACTKEEP_STORE, else the nearest .factkeep.toml, else the
+    /// server of your last login
     #[arg(long, global = true, help_heading = "For every command", value_name = "ADDRESS")]
     pub store: Option<String>,
     /// Print one JSON document. Errors are JSON on standard error
@@ -285,6 +288,22 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[command(subcommand)]
         command: ServerCommand,
     },
+    /// Keep the key to a server. Every command then works in any folder
+    #[command(after_help = "\
+Example: factkeep login https://facts.example.com < key.txt
+The key comes from FACTKEEP_KEY, or else from standard input. It is kept in a file that only you can read.")]
+    Login {
+        /// The address that you got with the key
+        #[arg(value_name = "ADDRESS")]
+        address: String,
+        // A key that is typed here is refused with the reason, and never repeated.
+        #[arg(hide = true)]
+        extra: Option<String>,
+        #[arg(long, hide = true)]
+        key: Option<String>,
+    },
+    #[command(flatten)]
+    Team(TeamCommand),
     /// Rewrite the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
     Build {
@@ -476,7 +495,7 @@ fn scope(text: &str) -> Result<Key, InvalidKey> {
     text.parse().map(Place::into_key)
 }
 
-fn version(text: &str) -> Result<Version, std::num::ParseIntError> {
+pub fn version(text: &str) -> Result<Version, std::num::ParseIntError> {
     text.parse().map(Version)
 }
 

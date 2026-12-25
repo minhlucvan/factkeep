@@ -8,7 +8,7 @@ use factkeep_app::{Address, AnyStore, Error};
 use factkeep_review::{App, Options, StartError, start};
 use serde_json::json;
 
-use crate::Said;
+use crate::{Said, settings};
 
 /// What the person typed, or what stands in for it.
 pub struct Review {
@@ -31,6 +31,11 @@ pub fn review(store: AnyStore, address: &Address, asked: Review) -> Result<(Said
                 "`memory://` forgets everything when the command ends: use `vault://` or `sqlite://`";
             return Err(Error::Address(problem.into()));
         }
+        Address::Remote(server) => {
+            return Err(Error::Address(format!(
+                "a server has its own page for this: open {server} in your browser"
+            )));
+        }
         Address::Sqlite(place) | Address::Vault(place) => place,
     };
     if let Some(folder) = files.as_ref().filter(|folder| !folder.is_dir()) {
@@ -43,7 +48,7 @@ pub fn review(store: AnyStore, address: &Address, asked: Review) -> Result<(Said
              only at a terminal. Ask the person to run `factkeep review` there",
         ));
     }
-    let seal_key = settings()?.join("seal");
+    let seal_key = settings::folder()?.join("seal");
     let options = Options { port: 0, by: by.clone(), store: name(place)?, utc_offset, seal_key, files };
     let app =
         start(Arc::new(store), options).map_err(|error: StartError| Error::Invalid(error.to_string()))?;
@@ -68,18 +73,4 @@ fn name(place: &Path) -> Result<String, Error> {
         .map_err(|error| Error::Address(format!("{} cannot be used: {error}", place.display())))?;
     // Not `display`, which could give two places one name.
     Ok(format!("{place:?}"))
-}
-
-/// The person's own folder for Factkeep, which is in no store and no repository.
-fn settings() -> Result<PathBuf, Error> {
-    let folder = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|folder| folder.is_absolute());
-    let found = if cfg!(windows) {
-        folder("APPDATA")
-    } else {
-        folder("XDG_CONFIG_HOME").or_else(|| Some(folder("HOME")?.join(".config")))
-    };
-    let missing = if cfg!(windows) { "APPDATA" } else { "HOME" };
-    found.map(|folder| folder.join("factkeep")).ok_or_else(|| {
-        Error::Invalid(format!("there is no place for your seal key: set {missing} to your folder"))
-    })
 }

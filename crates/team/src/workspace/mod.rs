@@ -4,6 +4,7 @@ mod disk;
 mod list;
 mod pull;
 mod push;
+mod single;
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -12,9 +13,10 @@ use factkeep_contract::wire::Refusal;
 use factkeep_contract::{Key, Record, Version};
 
 pub use disk::Trouble;
-pub use list::List;
+pub use list::{From, List};
 pub use pull::Pulled;
 pub use push::{Changes, Sent};
+pub use single::{made, save};
 
 use crate::files::Hash;
 use crate::shapes::{Held, Push, Pushed};
@@ -91,7 +93,7 @@ impl Stopped {
     }
 }
 
-impl From<Box<Refusal>> for Stopped {
+impl std::convert::From<Box<Refusal>> for Stopped {
     fn from(refusal: Box<Refusal>) -> Self {
         Self::Desk(refusal)
     }
@@ -112,6 +114,17 @@ impl Workspace {
             Stopped::Folder(format!("`{}` holds no task: go to the folder that `pull` made", root.display()))
         })?;
         Ok(Self { disk, list })
+    }
+
+    /// The folder of a task that holds this one, if there is one, and where its task came from. It asks for no
+    /// lock, so it also answers while another program works there.
+    pub fn around(folder: &Path) -> Result<Option<(PathBuf, List)>, Stopped> {
+        for folder in folder.ancestors() {
+            if let Some(list) = disk::Disk::unlocked(folder).list()? {
+                return Ok(Some((folder.to_owned(), list)));
+            }
+        }
+        Ok(None)
     }
 
     /// Where it is.

@@ -20,6 +20,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-contract",
             "factkeep-core",
             "factkeep-store-memory",
+            "factkeep-store-remote",
             "factkeep-store-sqlite",
             "factkeep-store-vault",
             "serde",
@@ -41,8 +42,12 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-mcp",
             "factkeep-review",
             "factkeep-server",
+            "factkeep-store-remote",
+            "factkeep-team",
             "pollster",
+            "serde",
             "serde_json",
+            "tempfile",
         ],
     ),
     // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
@@ -117,7 +122,6 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
         &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
     ),
     ("factkeep-app", &["pollster", "tempfile"]),
-    ("factkeep", &["tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
     (
         "factkeep-team",

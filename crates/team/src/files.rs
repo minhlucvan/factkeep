@@ -7,8 +7,11 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 
+use factkeep_contract::{Artifact, Fact, Kind, Status};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use crate::artifact::outside;
 
 /// The SHA-256 of some bytes. As text it is 64 lower case hex digits, and nothing else can become one, so it is
 /// safe as the name of a file.
@@ -138,6 +141,11 @@ impl Files {
         Ok(Self { folder: folder.to_owned() })
     }
 
+    /// The files in this folder, which may not be there yet: then there are none. To add one, use [`Files::open`].
+    pub fn seen(folder: &Path) -> Self {
+        Self { folder: folder.to_owned() }
+    }
+
     /// Stores a file of at most `limit` bytes. If its hash was announced, other bytes are refused.
     ///
     /// The bytes go to the disk before the file gets its name, so a file with a name is whole.
@@ -178,6 +186,18 @@ impl Files {
     /// Whether this file is here.
     pub fn has(&self, sha256: &Hash) -> bool {
         self.size(sha256).is_some()
+    }
+
+    /// What is wrong if an artifact names a file that is not here.
+    pub fn check(&self, value: &serde_json::Value) -> Result<(), String> {
+        let fact = Fact::new(value.clone(), Kind::Asserted, Status::Proposed);
+        let Some(artifact) = Artifact::read(&fact) else { return Ok(()) };
+        let artifact = artifact.map_err(|error| error.to_string())?;
+        let here = |sha256: &str| sha256.parse().is_ok_and(|sha256| self.has(&sha256));
+        match outside(&artifact.body).into_iter().find(|sha256| !here(sha256)) {
+            Some(sha256) => Err(format!("the file {sha256} is not here")),
+            None => Ok(()),
+        }
     }
 
     fn size(&self, sha256: &Hash) -> Option<u64> {

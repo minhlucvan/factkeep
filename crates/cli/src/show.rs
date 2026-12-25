@@ -6,11 +6,12 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use factkeep_app::{Check, Explanation, Finding, Found, Moved, Read, Reason, Report, Seen, Written};
+use factkeep_app::{Check, Explanation, Finding, Found, Moved, Read, Reason, Seen, Written};
 use factkeep_contract::{Fact, Key, Record};
 use serde_json::{Value, json};
 
 use crate::Said;
+use crate::problem::Problem;
 
 const SHORT: usize = 60;
 
@@ -28,7 +29,7 @@ pub fn json(value: &Value) -> String {
     text
 }
 
-pub fn failure(report: &Report) -> String {
+pub fn failure(report: &Problem) -> String {
     let mut text = format!("error: {}\n", safe(&report.message).replace("\\u{a}", "\n"));
     if let Some(current) = &report.current {
         text += "\nThe fact as it is now:\n";
@@ -43,7 +44,7 @@ fn obeyed(letter: char) -> bool {
         || matches!(letter, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
-fn safe(text: &str) -> String {
+pub fn safe(text: &str) -> String {
     let mut out = String::new();
     for letter in text.chars() {
         if obeyed(letter) {

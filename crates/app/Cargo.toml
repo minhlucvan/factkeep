@@ -14,6 +14,7 @@ workspace = true
 factkeep-contract.workspace = true
 factkeep-core.workspace = true
 factkeep-store-memory.workspace = true
+factkeep-store-remote.workspace = true
 factkeep-store-sqlite.workspace = true
 factkeep-store-vault.workspace = true
 serde.workspace = true

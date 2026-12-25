@@ -6,7 +6,7 @@ use factkeep_contract::{Artifact, Dependency, Record, State, Task};
 
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
-use super::{Desk, LARGEST, List, Stopped, Workspace};
+use super::{Desk, From, LARGEST, List, Stopped, Workspace};
 use crate::artifact::{Laid, Source, lay};
 use crate::files::Hash;
 use crate::names;
@@ -27,7 +27,12 @@ type Sources = BTreeMap<String, Source>;
 impl Workspace {
     /// Brings a claimed task into a folder. In a folder that has the task already, it brings what is missing and
     /// what a new claim changed.
-    pub fn pull(desk: &dyn Desk, root: &Path, claimed: &Claimed) -> Result<(Self, Pulled), Stopped> {
+    pub fn pull(
+        desk: &dyn Desk,
+        root: &Path,
+        claimed: &Claimed,
+        from: &From,
+    ) -> Result<(Self, Pulled), Stopped> {
         fs::create_dir_all(root).map_err(|error| {
             Stopped::Folder(format!("the folder `{}` cannot be made: {error}", root.display()))
         })?;
@@ -53,18 +58,18 @@ impl Workspace {
                 let mut workspace = Self { disk, list };
                 workspace.recover(desk)?;
                 let Self { disk, list: before } = workspace;
-                let (list, sources) = plan(desk, claimed)?;
+                let (list, sources) = plan(desk, claimed, from)?;
                 let list = join(&disk, before, list, &mut left)?;
                 return bring(desk, disk, list, sources, left);
             }
-            None => plan(desk, claimed)?,
+            None => plan(desk, claimed, from)?,
         };
         bring(desk, disk, list, sources, left)
     }
 }
 
 /// The list of a new folder, without touching the disk.
-fn plan(desk: &dyn Desk, claimed: &Claimed) -> Result<(List, Sources), Stopped> {
+fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Sources), Stopped> {
     let task = &claimed.task;
     let agent = if let State::Claimed(claim) = &task.state { claim.agent.as_ref() } else { None };
     let mut wanted: Vec<_> = task.inputs.iter().map(|input| (input.key.clone(), input.version)).collect();
@@ -102,6 +107,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed) -> Result<(List, Sources), Stopped> 
     sources.insert(file.path.clone(), Source::Here(text));
     let list = List {
         held: claimed.held.clone(),
+        from: from.clone(),
         whole: false,
         finished: false,
         task: file,

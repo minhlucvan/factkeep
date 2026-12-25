@@ -13,6 +13,8 @@ use crate::shapes::Held;
 pub struct List {
     /// The claim.
     pub held: Held,
+    /// Where the task came from.
+    pub from: From,
     /// Whether everything was brought. Until then nothing can be pushed.
     pub whole: bool,
     /// Whether the task was finished from here.
@@ -43,6 +45,16 @@ pub struct List {
     /// A push without an answer so far.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sending: Option<Sending>,
+}
+
+/// Where a task came from, and which running copy holds it. Whoever works in the folder goes on as that copy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct From {
+    /// The address of the store or the server.
+    pub store: String,
+    /// The running copy that claimed the task.
+    pub instance: String,
 }
 
 /// A file of this folder.
