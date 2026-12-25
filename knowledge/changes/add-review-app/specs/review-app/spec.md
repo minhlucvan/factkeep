@@ -143,6 +143,10 @@ The app SHALL seal each decision and comment it writes. It MUST ignore a decisio
 - **WHEN** an agent writes an approval, with no seal or an invented one
 - **THEN** the work still waits, and the app says that one decision was not confirmed
 
+#### Scenario: An agent gives the person's name as the writer of an approval
+- **WHEN** an agent writes an approval and a comment, and names the person as their writer
+- **THEN** the work still waits, and neither is shown as the person's
+
 #### Scenario: An old approval is copied
 - **GIVEN** a work that was approved and then refused at the same version
 - **WHEN** an agent writes the old approval again, with its seal
@@ -164,6 +168,21 @@ The app SHALL seal each decision and comment it writes. It MUST ignore a decisio
 #### Scenario: The seal key can be read by others
 - **WHEN** the key file can be read by other users of the computer
 - **THEN** the app refuses to start and says how to fix it
+
+### Requirement: Who wrote a version is shown as a claim
+The app SHALL show who wrote each version, source and unconfirmed comment, as what the writer said about itself. It MUST write the person's name on what they do in the app.
+
+#### Scenario: A person looks at who wrote a version
+- **WHEN** versions were written by an agent and by a person
+- **THEN** each version shows the names its own writer gave, and a source shows the writer of the version that was used
+
+#### Scenario: The person writes through the app
+- **WHEN** a person refuses, comments or settles
+- **THEN** the store has their name as the person, and no agent, model or session
+
+#### Scenario: The person's name cannot be a name
+- **WHEN** the app starts with a name that no store takes
+- **THEN** it refuses to start and says what a name may be
 
 ### Requirement: Stored text cannot act
 The app SHALL send stored text only as data. An agent-made page SHALL be sent with rules that forbid scripts, forms, network and contact with the app.

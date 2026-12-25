@@ -927,11 +927,11 @@ function versionsCard(view) {
   const row = (version) => {
     const here = version.version === view.version;
     const name = `Version ${version.version}`;
-    const wrote = version.wrote.length > 0 && h("p", { class: "soft small" }, claims(version.wrote));
+    const wrote = version.wrote.length > 0 && h("p", { class: "soft small" }, "Says it is by ", claims(version.wrote));
     return h("li", {}, h("p", { class: "top" }, here ? h("strong", {}, name) : go(view.key, version.version === view.latest ? null : version.version, name), when(version.recorded_at)),
-      version.act && h("p", { class: `state ${version.act === "approve" ? "approved" : "refused"}` }, version.act === "approve" ? "Approved" : "Refused"), wrote);
+      wrote, version.act && h("p", { class: `state ${version.act === "approve" ? "approved" : "refused"}` }, version.act === "approve" ? "Approved" : "Refused"));
   };
-  const claimed = view.versions.some((version) => version.wrote.length) && h("p", { class: "soft small" }, "The names are what each writer said about itself. They approve nothing.");
+  const claimed = view.versions.some((version) => version.wrote.length) && h("p", { class: "soft small" }, "Each writer says for itself who it is. Such a name approves nothing.");
   return h("section", { class: "card", "aria-label": "Versions" }, h("h2", {}, many(view.versions.length, "version")), h("ol", { class: "list" }, view.versions.slice(0, 50).map(row)), claimed, view.versions.length > 50 && h("p", { class: "soft small" }, "The newest 50 are shown."));
 }
 

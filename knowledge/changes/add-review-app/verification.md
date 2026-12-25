@@ -69,7 +69,17 @@ test days_are_those_of_the_store ... FAILED
 test a_removed_fact_is_not_shown_as_present ... FAILED
 ```
 
-The last one was found by the trial over a real vault. The memory store cannot remove a fact, so no test had shown it.
+After writers were merged in:
+
+```text
+test what_the_person_does_carries_their_name ... FAILED
+test every_version_says_who_wrote_it ... FAILED
+test a_name_that_no_store_takes_is_refused_at_the_start ... FAILED
+```
+
+`a_name_never_counts_as_approval` passed at once, because the seal already decides. The break "a name counts as a seal" shows that it can fail.
+
+`a_removed_fact_is_not_shown_as_present` was found by the trial over a real vault. The memory store cannot remove a fact, so no test had shown it.
 
 ## Green
 
@@ -80,7 +90,7 @@ The last one was found by the trial over a real vault. The memory store cannot r
 == lint
 == checks
 == tests
-366 tests passed, 0 failed, 6 ignored; of these the review crate has 58 and the core 55
+389 tests passed, 0 failed, 6 ignored; of these the review crate has 62 and the core 55
 == specs
 Totals: 11 passed, 0 failed (11 items)
 verify passed
@@ -98,6 +108,8 @@ Not every break was run again after the last tests were added. Those tests only 
 
 After the merge, 10 more, all caught: one bad fact closes all; unchecked only one level up; approve around a bad source; decide around a bad decision; bad decision not marked on the first page; removed fact taken as present; removed source not said; removal not heard by an open page; bad facts not listed; the store's days ignored.
 
+With writers, 6 more, all caught: a name counts as a seal; the app writes no name; any name taken at the start; writer of a version or a comment not sent; writer of the latest version shown for the one that was used.
+
 ## Over the real stores
 
 A program outside the repository opened the app over a vault in Git and over an SQLite file, with the facts and the second actor of the example.
@@ -109,6 +121,7 @@ A program outside the repository opened the app over a vault in Git and over an 
 | A note gets a date that is no date, with a script in it | Named with file, line and fix. The script is text. Three works "cannot be checked", the rest are listed |
 | The note is mended while the page is open | The page offers the new state |
 | A note gets an unknown status | The fact is gone from the store, and the app says so |
+| An agent approves with plain Git, in a vault whose Git name is the person's | The work still waits: "1 decision was written without your seal and does not count" |
 | Dates in a browser at +07:00 | The vault, set to +07:00, shows 22:35. SQLite, at UTC, shows 15:35 |
 
 ## In the browser

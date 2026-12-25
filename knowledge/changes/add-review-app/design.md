@@ -67,6 +67,7 @@ An approval covers the whole fact, so the page must not hide a part of it.
 | Someone who can | Can they forge an approval? |
 | --- | --- |
 | Write facts through the command line, MCP or an SDK | No. The app shows the record as "not confirmed" and ignores it |
+| Give the person's name as the writer, or commit to a vault with Git under that name | No. A name is a claim. It is shown with "Says it is by", apart from decisions, and the app never reads it to decide anything |
 | Edit the store's files, but not read the seal key | No. They also cannot change a work after it was approved: the seal covers its content |
 | Copy an old, real approval | No. The seal covers the store, the work, its version, and the position of the decision in its history |
 | Run programs as the same person, with no sandbox | **Yes.** They can read the key file, read the app's memory, or press the button in a browser |
@@ -116,7 +117,7 @@ app.wait();
 | Option | Suggested value |
 | --- | --- |
 | `port` | 0, a free port. A fixed port keeps the address of a work the same, but see "Who may ask". That choice is the owner's |
-| `by` | The person's name, shown beside their comments |
+| `by` | The person's name, shown beside their comments and written as the person on each of their commits. It must pass `Author::fits` |
 | `store` | A name that never changes and that no other store has, such as a random one kept beside the seal key. If it changes, every earlier approval stops counting |
 | `utc_offset` | Minutes ahead of UTC: `store.utc_offset()?`, or else that of the project |
 | `seal_key` | A file in the user's own settings folder. Never inside the store or the repository |

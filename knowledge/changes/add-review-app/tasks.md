@@ -30,3 +30,4 @@ The owner approved building without a further stop.
 
 - [x] 5.1 Show what cannot be read, what was removed, and the store's days; `cargo test -p factkeep-review`
 - [x] 5.2 Run journey 3 over a vault and an SQLite file, and break a note by hand
+- [x] 5.3 Show who wrote each version as a claim, and write the person's name; `cargo test -p factkeep-review`
