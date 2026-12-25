@@ -2,7 +2,7 @@
 id: D-sources-in-surfaces-out
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: Any source comes in as tracked facts, and any surface is made from them
 ---
 
@@ -53,7 +53,7 @@ Then, each when the one before is used: S3 and RSS connectors, spreadsheets and 
 
 ## Why
 
-- The owner asked on 25 December 2026 for any data source to be tracked, calculated, rendered and reviewed, by programs, rules, formulas, agents and people.
+- The owner asked on 25 December 2026 for any data source to be tracked, calculated, rendered and reviewed, by programs, rules, formulas, agents and people, and agreed to this plan and its first slice the same day.
 - The parts exist: versions, stale facts and evidence are built, and works with citations are being built. What is missing is the two ends and the calculation between them.
 - Plain files gave every right answer in our baseline runs of up to 3,000 notes. A source that changes under many documents is a harder case, and may be where this is worth using. That is a guess until it is measured.
 
