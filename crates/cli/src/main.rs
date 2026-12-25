@@ -12,6 +12,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use factkeep_app::Report;
+use serde_json::json;
 
 use crate::args::Cli;
 
@@ -41,7 +42,14 @@ fn main() -> ExitCode {
             json = cli.json;
             run::run(cli).map_err(|error| error.report())
         }
-        Err(help) if !help.use_stderr() => return print(&help.render().to_string(), ExitCode::SUCCESS),
+        Err(help) if !help.use_stderr() => {
+            let text = help.render().to_string();
+            let data = match help.kind() {
+                clap::error::ErrorKind::DisplayVersion => json!({"version": env!("CARGO_PKG_VERSION")}),
+                _ => json!({"help": text}),
+            };
+            return print(&if json { show::json(&data) } else { text }, ExitCode::SUCCESS);
+        }
         Err(wrong) if json => {
             let message = wrong.render().to_string();
             let message = message.trim().trim_start_matches("error: ").to_owned();
@@ -59,7 +67,7 @@ fn main() -> ExitCode {
             print(&text, ExitCode::from(u8::from(said.found_problems)))
         }
         Err(report) => {
-            let text = if json { show::json(&serde_json::json!(report)) } else { show::failure(&report) };
+            let text = if json { show::json(&json!(report)) } else { show::failure(&report) };
             let _ = std::io::stderr().lock().write_all(text.as_bytes());
             ExitCode::from(2)
         }

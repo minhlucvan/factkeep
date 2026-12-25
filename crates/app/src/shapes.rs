@@ -1,10 +1,16 @@
 //! What goes in and what comes out. The JSON of the command line and of the MCP server is these types.
 
+use std::fmt;
+use std::marker::PhantomData;
 use std::str::FromStr;
 
-use factkeep_contract::{CommitId, Evidence, Fact, Key, Kind, Period, Record, Status, Timestamp, Version};
+use factkeep_contract::{
+    CommitId, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status, Timestamp, Version,
+};
 use factkeep_store_vault::Problem;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::de::value::{MapAccessDeserializer, StrDeserializer};
+use serde::de::{MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::{Error, first_moment, moment};
@@ -75,6 +81,68 @@ pub struct Seen {
     pub record: Record,
     /// Why it needs attention. Empty if it can be relied on, or if it is superseded or wrong.
     pub reasons: Vec<Reason>,
+}
+
+/// What to read: one fact, or a folder of facts.
+///
+/// As text: `team/spend`, or `team/` for `team` and everything below it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// The fact with this key.
+    One(Key),
+    /// The fact with this key, and every fact below it.
+    Folder(Key),
+}
+
+impl Place {
+    /// The key, without the slash. A scope means the same with it and without it.
+    pub fn into_key(self) -> Key {
+        match self {
+            Self::One(key) | Self::Folder(key) => key,
+        }
+    }
+}
+
+impl FromStr for Place {
+    type Err = InvalidKey;
+
+    fn from_str(text: &str) -> Result<Self, InvalidKey> {
+        match text.strip_suffix('/').map(Key::parse) {
+            Some(Ok(key)) => Ok(Self::Folder(key)),
+            // The error then shows what was typed.
+            _ => Key::parse(text).map(Self::One),
+        }
+    }
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::One(key) => write!(f, "{key}"),
+            Self::Folder(key) => write!(f, "{key}/"),
+        }
+    }
+}
+
+impl Serialize for Place {
+    fn serialize<S: Serializer>(&self, output: S) -> Result<S::Ok, S::Error> {
+        output.collect_str(self)
+    }
+}
+
+/// The facts that were asked for by their place.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Read {
+    /// Each fact once, in the order of the places, and in key order within a folder.
+    pub facts: Vec<Seen>,
+    /// The places without a fact.
+    pub missing: Vec<Place>,
+    /// How many facts these are, if a folder or everything was asked for. Agents miscount long lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<usize>,
+    /// The facts in the folders that cannot be read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Finding>,
 }
 
 /// What to look for. Every part that is given must fit.
@@ -182,15 +250,43 @@ impl Check {
 
 /// A fact to rest on. Without a version, it means the version at the moment of writing.
 ///
-/// As text: `team/spend` or `team/spend@3`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// As text, also in JSON: `team/spend` or `team/spend@3`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
     /// The fact to rest on.
     pub key: Key,
     /// The version that was used.
-    #[serde(default)]
     pub version: Option<Version>,
+}
+
+impl<'de> Deserialize<'de> for Source {
+    fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Parts {
+            key: Key,
+            #[serde(default)]
+            version: Option<Version>,
+        }
+        struct TextOrParts;
+        impl<'de> Visitor<'de> for TextOrParts {
+            type Value = Source;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a key such as \"team/spend\" or \"team/spend@3\"")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Source, E> {
+                text.parse().map_err(E::custom)
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Source, A::Error> {
+                let Parts { key, version } = Parts::deserialize(MapAccessDeserializer::new(map))?;
+                Ok(Source { key, version })
+            }
+        }
+        input.deserialize_any(TextOrParts)
+    }
 }
 
 impl FromStr for Source {
@@ -290,7 +386,7 @@ struct TypedFields {
     text: Option<String>,
     kind: Option<Kind>,
     status: Option<Status>,
-    rests_on: Option<Vec<Source>>,
+    rests_on: Option<OneOrMore<Source>>,
     evidence: Option<Vec<Evidence>>,
     #[serde(deserialize_with = "given")]
     valid: Option<Option<TypedPeriod>>,
@@ -298,6 +394,66 @@ struct TypedFields {
     public_at: Option<Option<String>>,
     #[serde(deserialize_with = "given")]
     due: Option<Option<String>>,
+    // What the options of the command line call `evidence`, `public_at` and `valid`.
+    source: Option<OneOrMore<String>>,
+    quote: Option<String>,
+    #[serde(deserialize_with = "given")]
+    public: Option<Option<String>>,
+    valid_from: Option<String>,
+    valid_until: Option<String>,
+}
+
+/// A list, or one text that stands for a list of one.
+struct OneOrMore<T>(Vec<T>);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for OneOrMore<T> {
+    fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
+        struct TextOrList<T>(PhantomData<T>);
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for TextOrList<T> {
+            type Value = Vec<T>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a text or a list")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Vec<T>, E> {
+                T::deserialize(StrDeserializer::new(text)).map(|one| vec![one])
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut list: A) -> Result<Vec<T>, A::Error> {
+                let mut all = Vec::new();
+                while let Some(one) = list.next_element()? {
+                    all.push(one);
+                }
+                Ok(all)
+            }
+        }
+        input.deserialize_any(TextOrList(PhantomData)).map(Self)
+    }
+}
+
+/// Evidence from its two names. Only one source can have the quote.
+fn evidence(
+    evidence: Option<Vec<Evidence>>,
+    source: Option<OneOrMore<String>>,
+    mut quote: Option<String>,
+) -> Result<Option<Vec<Evidence>>, Error> {
+    if evidence.is_some() && source.is_some() {
+        return Err(twice("source", "evidence"));
+    }
+    if quote.is_some() && source.as_ref().is_none_or(|source| source.0.len() != 1) {
+        return Err(Error::Invalid(
+            "a `quote` needs exactly one `source` beside it: for more, write `evidence`, such as \
+             [{\"source\": \"a.md\", \"quote\": \"exact words\"}]"
+                .into(),
+        ));
+    }
+    let from = |source| Evidence { source, quote: quote.take() };
+    Ok(evidence.or(source.map(|source| source.0.into_iter().map(from).collect())))
+}
+
+fn twice(one: &str, other: &str) -> Error {
+    Error::Invalid(format!("`{one}` and `{other}` say the same thing: give one of them"))
 }
 
 #[derive(Default, Deserialize)]
@@ -309,7 +465,19 @@ struct TypedPeriod {
 
 impl TypedChange {
     fn read(self, utc_offset: i32) -> Result<Change, Error> {
-        let TypedFields { value, text, kind, status, rests_on, evidence, valid, public_at, due } = self.set;
+        let TypedFields { value, text, kind, status, due, .. } = self.set;
+        let TypedFields { rests_on, source, quote, valid, valid_from, valid_until, .. } = self.set;
+        let evidence = evidence(self.set.evidence, source, quote)?;
+        let public_at = match (self.set.public_at, self.set.public) {
+            (Some(_), Some(_)) => return Err(twice("public", "public_at")),
+            (long, short) => long.or(short),
+        };
+        let valid = match (valid, &valid_from, &valid_until) {
+            (valid, None, None) => valid,
+            (Some(_), Some(_), _) => return Err(twice("valid_from", "valid")),
+            (Some(_), ..) => return Err(twice("valid_until", "valid")),
+            (None, ..) => Some(Some(TypedPeriod { from: valid_from, until: valid_until })),
+        };
         let end = |date: Option<String>| date.map(|date| moment(&date, utc_offset)).transpose();
         let start = |date: Option<String>| date.map(|date| first_moment(&date, utc_offset)).transpose();
         let period = |valid: TypedPeriod| -> Result<Period, Error> {
@@ -320,7 +488,7 @@ impl TypedChange {
             text,
             kind,
             status,
-            rests_on,
+            rests_on: rests_on.map(|sources| sources.0),
             evidence,
             valid: valid.map(|valid| valid.map(period).transpose()).transpose()?,
             public_at: public_at.map(end).transpose()?,
