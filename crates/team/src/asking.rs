@@ -196,9 +196,15 @@ impl<S: Store> Team<S> {
         match brake(depth, asked, more) {
             None => {}
             Some(Brake::Depth) => {
+                let own = if who.chosen {
+                    ""
+                } else {
+                    ". Or, if this is work of its own: a program that sends the name of its run, over HTTP as \
+                     `X-Factkeep-Instance`, is counted alone"
+                };
                 return Err(Error::Invalid(format!(
                     "tasks have asked for each other {MOST_DEPTH} deep: a person must decide whether this goes on. \
-                 Ask one with a question about your task"
+                 Ask one with a question about your task{own}"
                 )));
             }
             Some(Brake::Number) => return Err(too_many(asked, more)),

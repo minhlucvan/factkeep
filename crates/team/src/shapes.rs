@@ -54,8 +54,9 @@ pub struct Who {
 }
 
 /// A claim that someone holds. Whatever changes a claimed task names it, so a late instance changes nothing.
+///
+/// More fields than these do no harm: who asks is known without them, and a refusal would cost finished work.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Held {
     /// The task.
     pub task: Key,

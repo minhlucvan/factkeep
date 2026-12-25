@@ -340,6 +340,109 @@ fn a_push_says_what_is_ready_now() {
     assert_eq!(push(claim(), true)["ready"], 0);
 }
 
+/// Whoever hears `lost` throws finished work away, so a slip in `held` must never say it.
+///
+/// Scenario: mcp-over-http: An agent changes what it holds
+#[test]
+fn a_slip_in_what_is_held_loses_nothing() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    for run in [Some("run-1"), None] {
+        assign(&server, &person, &[task("one"), task("two"), task("three")]);
+        let call = |name: &str, given: Value| server.tool_as(&agent, run, name, &given);
+        let claim = || call("claim", json!({})).unwrap()["held"].clone();
+        let with = |held: &Value, name: &str, value: Value| {
+            let mut held = held.clone();
+            held[name] = value;
+            held
+        };
+        // What is needed is there, so the rest does no harm. A model writes JSON as text, or a number as text.
+        let mut held = with(&claim(), "status", json!("mine"));
+        if run.is_some() {
+            held["by"] = json!("agents/writer");
+        }
+        let renewed = call("hold", json!({"held": held, "do": "renew"})).unwrap()["held"].clone();
+        let next = json!({"tasks": [{"name": "more", "title": "More", "goal": "Do it"}], "held": renewed.to_string()});
+        let held = call("assign", next).unwrap()["held"].clone();
+        let held = with(&held, "claim", json!(held["claim"].to_string()));
+        let push = |held: &Value| call("push", json!({"held": held, "note": "x", "done": true}));
+        // What is needed is wrong or missing. The answer names it and shows the whole shape.
+        let mut wrong = vec![
+            ("claim", with(&held, "claim", Value::Null)),
+            ("claim", with(&held, "claim", json!("soon"))),
+            ("claim", with(&held, "claim", json!(1))),
+            ("task", with(&held, "task", Value::Null)),
+            ("task", with(&held, "task", json!("Not a key"))),
+            ("held", json!("the task one")),
+            ("held", json!([1])),
+            ("held", Value::Null),
+        ];
+        if run.is_none() {
+            wrong.push(("by", with(&held, "by", json!("agents/writer"))));
+            wrong.push(("by", with(&held, "by", Value::Null)));
+        }
+        for (field, held) in wrong {
+            for (name, more) in [
+                ("push", json!({"note": "x", "done": true})),
+                ("hold", json!({"do": "renew"})),
+                ("hold", json!({"do": "ask", "text": "Which?"})),
+                ("hold", json!({"do": "give_up", "text": "x"})),
+                ("assign", json!({"tasks": [{"name": "a", "title": "A", "goal": "Do it"}]})),
+            ] {
+                if name == "assign" && held.is_null() {
+                    continue;
+                }
+                let refused = call(name, with(&more, "held", held.clone())).unwrap_err();
+                let said = refused["message"].as_str().unwrap();
+                assert_eq!(refused["code"], "invalid", "{name} {held}: {refused}");
+                let named = said.contains(&format!("`{field}`")) || said.contains(&format!("`held.{field}`"));
+                assert!(
+                    named && said.contains("\"task\":") && said.contains("\"claim\":"),
+                    "{name} {held}: {said}"
+                );
+            }
+        }
+        push(&held).unwrap();
+        // This one is really gone.
+        assert_eq!(push(&held).unwrap_err()["code"], "lost");
+        for what in ["ask", "give_up"] {
+            let held = json!(with(&claim(), "for", json!("agents/writer")).to_string());
+            call("hold", json!({"held": held, "do": what, "text": "Which?"})).unwrap();
+        }
+    }
+    // A program over plain HTTP may send back more than it needs too.
+    assign(&server, &person, &[task("four")]);
+    let mut held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    held["by"] = json!("agents/writer");
+    server.post(&agent, "/v1/team/push", &json!({"held": held, "note": "x", "done": true})).is(200);
+}
+
+/// Its tasks get a new name with each claim, so only the name on the key shows that they follow from each other.
+///
+/// Scenario: mcp-over-http: An agent gives itself task after task
+#[test]
+fn an_agent_without_a_name_is_stopped_too() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let ask = |run: Option<&str>, number: u32| {
+        let one = json!({"name": format!("t{number}"), "title": "Next", "goal": "Do it"});
+        server.tool_as(&agent, run, "assign", &json!({"tasks": [one]}))
+    };
+    for number in 0..=10 {
+        ask(None, number).unwrap_or_else(|refused| panic!("{number}: {refused}"));
+        let held = server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+        server.tool(&agent, "push", &json!({"held": held, "note": "x", "done": true})).unwrap();
+    }
+    let refused = ask(None, 11).expect_err("nothing stops it");
+    let said = refused["message"].as_str().unwrap();
+    assert!(said.contains("10 deep") && said.contains("`X-Factkeep-Instance`"), "{said}");
+    // A program that says which run it is starts work of its own.
+    ask(Some("run-1"), 12).unwrap();
+}
+
 /// Two copies wait. Each task wakes one of them, also when the second comes soon after the first was taken.
 ///
 /// Scenario: server: One key has a thousand instances
@@ -385,7 +488,7 @@ fn programs_with_the_same_settings_are_kept_apart() {
     let mut forgot = first.clone();
     forgot.as_object_mut().unwrap().remove("by");
     let refused = push(&forgot).unwrap_err();
-    assert!(refused["message"].as_str().unwrap().contains("`by`"), "{refused}");
+    assert!(refused["message"].as_str().unwrap().contains("`held.by`"), "{refused}");
     assert!(!refused.to_string().contains(first["by"].as_str().unwrap()), "it must not give the name away");
     let mut mixed = first.clone();
     mixed["by"] = second["by"].clone();

@@ -39,6 +39,17 @@ An agent without a shell SHALL be able to find a task, claim it, read its inputs
 - **WHEN** an agent of which no version was approved claims a task
 - **THEN** one line says so, and that it works from the goal
 
+#### Scenario: An agent changes what it holds
+- **WHEN** an agent sends back the `held` of its claim as text, or with a field too many
+- **THEN** the call works as if nothing had been changed
+- **WHEN** the task, the number of the claim or the name that the claim gave is missing or wrong
+- **THEN** the refusal has the code `invalid`, names that field and shows the whole shape, and never says that the claim is lost
+
+#### Scenario: An agent gives itself task after task
+- **GIVEN** an agent whose program sends no `X-Factkeep-Instance`
+- **WHEN** it finishes a task, asks for a new one without naming a claim, takes that one, and so on
+- **THEN** it is stopped where tasks are 10 deep, and the refusal says that a program with work of its own can send that header
+
 #### Scenario: A push makes the next task ready
 - **GIVEN** a task that comes after the one an agent holds
 - **WHEN** the agent pushes and says that it is done
