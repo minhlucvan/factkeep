@@ -9,11 +9,11 @@ The skill in [`packages/claude-code/skills`](../packages/claude-code/skills/fact
 For Claude Code there is a package, which Claude Code calls a plugin. It holds the same skill and the [MCP server](#mcp-server). Install `factkeep` itself first. Then go to your project and name the folder where you have a copy of this repository:
 
 ```sh
-claude plugin marketplace add ../factkeep --scope project
-claude plugin install factkeep@factkeep --scope project
+claude plugin marketplace add ../factkeep --scope local
+claude plugin install factkeep@factkeep --scope local
 ```
 
-Both commands write to `.claude/settings.json` in your project. The project needs a `.factkeep.toml`, which `factkeep init` makes, or the server does not start.
+Both commands write to `.claude/settings.local.json` in your project. Do not share that file: it holds the path on your computer. The project needs a `.factkeep.toml`, which `factkeep init` makes, or the server does not start.
 
 ## The short version
 

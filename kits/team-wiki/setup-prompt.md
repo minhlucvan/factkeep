@@ -31,19 +31,19 @@ Open three or four notes of different kinds. A note is a fact if its `status` ha
 
 ## 3. Teach the program our words
 
-Write a new file `factkeep.toml` here, like this one. Our words are on the left in `[status]` and `[kind]`, and on the right in `[fields]`. Leave out every line that our notes do not need.
+Write a new file `factkeep.toml` here, like this one. Mind the direction: our words are on the left in `[status]` and `[kind]`, but on the **right** in `[fields]`. Leave out every line that our notes do not need.
 
 ```toml
 utc_offset = "+00:00"
 
-[status]
+[status]                  # our word = its meaning
 confirmed = "supported"
 draft = "proposed"
 
-[kind]
+[kind]                    # our word = its meaning
 price = "extracted"
 
-[fields]
+[fields]                  # the program's name = our field
 value = "amount"
 evidence = "link"
 due = "review_on"
@@ -65,7 +65,7 @@ factkeep check
 
 `check` ends with 1 when it finds something. That is normal here. Compare the facts with the notes that you opened. If a value, a status or a source is not what the note says, correct `factkeep.toml`, not the note.
 
-If we have no `status` at all, add up to ten facts that matter most, each as a new note, with the file it comes from and its exact words. Do not give a status: we accept them.
+If we have no `status` at all, add up to ten facts that matter most, each as a new note, with the file it comes from and its exact words. Do not give a status: we accept them. Each `add` is committed at once, so `git status` does not show it.
 
 `factkeep add facts/NAME --value VALUE --kind extracted --source FILE.md --quote 'EXACT WORDS'`
 

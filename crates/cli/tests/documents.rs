@@ -27,8 +27,8 @@ const NOT_RUN: &[(&str, &str)] = &[
     ("pnpm install\n", "it downloads tools for work on this repository"),
     ("cargo xtask verify\n", "it runs this test"),
     (
-        "claude plugin marketplace add ../factkeep --scope project\n\
-         claude plugin install factkeep@factkeep --scope project\n",
+        "claude plugin marketplace add ../factkeep --scope local\n\
+         claude plugin install factkeep@factkeep --scope local\n",
         "it needs Claude Code",
     ),
 ];
