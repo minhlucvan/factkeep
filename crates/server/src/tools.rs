@@ -73,7 +73,8 @@ fn tool(name: &'static str) -> Tool {
             &["key"],
         ),
         "push" => (
-            "Give back what you made for a task, all together or not at all. With `done` the task ends.",
+            "Give back what you made for a task, all together or not at all. With `done` the task ends, and \
+             `ready` counts those you can claim now.",
             json!({
                 "held": held,
                 "documents": {"type": "array", "items": {"type": "object", "properties": {
@@ -228,7 +229,16 @@ pub(crate) async fn call(
             "read" => read(space, input(given)?)?,
             "push" => {
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
-                json!(block_on(space.team.push(who, &push(input(given)?, writes)?))?)
+                let pushed = block_on(space.team.push(who, &push(input(given)?, writes)?))?;
+                let mut shown = json!({"written": pushed.written});
+                if let Some(held) = pushed.held {
+                    shown["held"] = json!(held);
+                } else if let Ok(inbox) = block_on(space.team.inbox(who)) {
+                    // Agents stop here unless they hear that their push made the next task ready. The push is
+                    // written, so an inbox that fails must not look like a push that failed.
+                    shown["ready"] = json!(inbox.ready_total);
+                }
+                shown
             }
             "assign" => json!(block_on(space.team.assign(who, &assign(input(given)?)?))?),
             _ => {

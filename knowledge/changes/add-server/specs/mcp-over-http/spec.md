@@ -29,6 +29,11 @@ An agent without a shell SHALL be able to find a task, claim it, read its inputs
 - **WHEN** an agent claims it, pushes a document and a fact, and says that it is done
 - **THEN** the claim held the texts of the inputs, the task is done, and what was made is proposed and rests on the inputs
 
+#### Scenario: A push makes the next task ready
+- **GIVEN** a task that comes after the one an agent holds
+- **WHEN** the agent pushes and says that it is done
+- **THEN** the answer says that one task is ready for it
+
 #### Scenario: A late agent pushes
 - **GIVEN** a claim that ended, and a task that another instance has now
 - **WHEN** the first one pushes

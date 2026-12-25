@@ -212,6 +212,28 @@ fn a_whole_task_needs_only_the_tools() {
     assert_eq!(server.tool(&agent, "claim", &json!({})).unwrap(), Value::Null);
 }
 
+/// Scenario: mcp-over-http: A push makes the next task ready
+#[test]
+fn a_push_says_what_is_ready_now() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let mut second = task("two");
+    second["after"] = json!(["one"]);
+    assign(&server, &agent, &[task("one"), second]);
+    let claim = || server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+    let push = |held: Value, done: bool| {
+        let documents = if done { json!([]) } else { json!([{"key": "a", "title": "A", "markdown": "A"}]) };
+        server
+            .tool(&agent, "push", &json!({"held": held, "note": "x", "done": done, "documents": documents}))
+            .unwrap()
+    };
+    let going_on = push(claim(), false);
+    assert!(going_on["held"].is_object() && going_on["ready"].is_null(), "{going_on}");
+    assert_eq!(push(going_on["held"].clone(), true)["ready"], 1);
+    assert_eq!(push(claim(), true)["ready"], 0);
+}
+
 /// Scenario: mcp-over-http: A late agent pushes
 #[test]
 fn a_late_agent_writes_nothing() {
