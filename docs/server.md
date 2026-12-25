@@ -153,11 +153,16 @@ sudo systemctl reload caddy
 curl https://facts.example.com/healthz
 ```
 
-Agents then use `https://facts.example.com/mcp`. Caddy needs no other setting. Another proxy works too, if it does this:
+Agents then use `https://facts.example.com/mcp`. Caddy needs no other setting for this.
+
+**Caddy does not limit how many connections one address may open.** It has no such setting without a plugin. The server cannot do it either, because behind a proxy every client has the address of the proxy. If anyone on the internet can reach your server, set such a limit in the firewall of the computer or of your provider. If only your team needs it, let the firewall pass only your own network or VPN. Caddy must still be able to get its certificate.
+
+Another proxy works too, if it does this:
 
 - **It passes on `Host`** as it came. Without it, nobody can sign in with a browser.
 - **It waits** at least 90 seconds for an answer, because a request can wait a minute for news.
 - **It takes large files**, up to the 100 MB that the server takes.
+- **It keeps the headers `Authorization` and `Cookie` out of its log**, because they hold keys. Caddy does this by itself.
 
 Give `--behind-tls-proxy` only if there is such a proxy. It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
 
