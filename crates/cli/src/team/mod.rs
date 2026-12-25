@@ -291,7 +291,8 @@ fn decided(
         .into());
     };
     let word = if act == Act::Approve { "approved" } else { "refused" };
-    let decision = office.review(&Judge { key: key.clone(), saw, act, text, at: None })?;
+    let decision =
+        office.review(&Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() })?;
     let shown = format!("{key}  version {}  {word}\n", saw.0);
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }
@@ -311,8 +312,14 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
     if approve {
         let mut decisions = Vec::new();
         for Dependency { key, version } in &written {
-            let judge =
-                Judge { key: key.clone(), saw: *version, act: Act::Approve, text: String::new(), at: None };
+            let judge = Judge {
+                key: key.clone(),
+                saw: *version,
+                act: Act::Approve,
+                text: String::new(),
+                at: None,
+                unmoved: Vec::new(),
+            };
             let decision = office.review(&judge).map_err(|refusal| {
                 let mut problem = Problem::from(refusal);
                 problem.message += &format!(

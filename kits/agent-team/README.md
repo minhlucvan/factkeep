@@ -41,13 +41,13 @@ ONCE=1 ./loop.sh "$PWD/writer.sh"
 ```
 
 ```text
-Report on June
-  is in .../work/loop-..., with 1 new file. Read TASK.md there first.
-report-on-june  version 1  written
-The task is finished.
 Report on May
   is in .../work/loop-..., with 1 new file. Read TASK.md there first.
 report-on-may  version 1  written
+The task is finished.
+Report on June
+  is in .../work/loop-..., with 1 new file. Read TASK.md there first.
+report-on-june  version 1  written
 The task is finished.
 Compare the months
   is in .../work/loop-..., with 3 new files. Read TASK.md there first.

@@ -5,7 +5,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Lock, Page, Record, Store, StoreError,
+    Write,
 };
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
@@ -233,10 +234,14 @@ impl Store for Guarded {
     async fn commit(
         &self,
         writes: Vec<Write>,
-        expected: Vec<Expected>,
+        mut expected: Vec<Expected>,
         by: Author,
     ) -> Result<Committed, StoreError> {
         writes.iter().try_for_each(|write| self.check(&write.key))?;
+        // Our own programs send what they saw of the locks. The team looks at each lock itself and trusts no caller.
+        let is_lock =
+            |key: &Key| key.as_str().strip_prefix(Lock::SCOPE).is_some_and(|of| of.starts_with('/'));
+        expected.retain(|one| !is_lock(&one.key));
         // The key proves the name. The rest is what the program says.
         let mut who = self.who.clone();
         who.model = by.model.or(who.model);

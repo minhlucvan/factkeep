@@ -27,6 +27,10 @@ pub enum At {
 /// How many lists and objects a value may hold inside each other.
 pub const MAX_NESTING: usize = 64;
 
+/// The longest key that a store writes, in characters. Our own names below `sys/` may add 100, because they hold the
+/// key of something else.
+pub const MAX_KEY: usize = 500;
+
 /// One fact to add a version of.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +44,10 @@ pub struct Write {
 impl Write {
     /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
     pub fn check(&self) -> Result<(), StoreError> {
+        let length = self.key.as_str().len();
+        if length > MAX_KEY + if reserved::is_ours(&self.key) { 100 } else { 0 } {
+            return Err(StoreError::LongKey { start: self.key.as_str().chars().take(60).collect(), length });
+        }
         if !fits(&self.fact.value, MAX_NESTING) {
             return Err(StoreError::TooDeep(self.key.clone()));
         }
@@ -123,6 +131,16 @@ pub enum StoreError {
     /// One batch writes the same key twice.
     #[error("`{0}` is written twice in one commit: keep one write per key")]
     DuplicateWrite(Key),
+    /// The key is too long to write. One that a store holds already can still be read.
+    #[error(
+        "the key `{start}…` has {length} characters, and at most {MAX_KEY} are allowed: use a shorter one"
+    )]
+    LongKey {
+        /// How it starts.
+        start: String,
+        /// How many characters it has.
+        length: usize,
+    },
     /// A value has too many lists and objects inside each other.
     #[error("the value of `{0}` is nested more than {MAX_NESTING} levels deep: split it into several facts")]
     TooDeep(Key),

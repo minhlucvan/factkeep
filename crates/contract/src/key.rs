@@ -26,7 +26,9 @@ impl Key {
         if text.split('/').all(segment_ok) {
             Ok(Self(text.to_owned()))
         } else {
-            Err(InvalidKey(text.to_owned()))
+            // It can be any text, also one of many megabytes.
+            let start: String = text.chars().take(100).collect();
+            Err(InvalidKey(if start.len() < text.len() { format!("{start}…") } else { start }))
         }
     }
 
@@ -70,6 +72,11 @@ impl From<Key> for String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_text_does_not_come_back_whole() {
+        assert!(Key::parse(&"Ä".repeat(100_000)).unwrap_err().to_string().len() < 1_000);
+    }
 
     /// Scenario: store: A malformed key is refused
     #[test]

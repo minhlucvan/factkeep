@@ -43,6 +43,7 @@ macro_rules! store_tests {
             returns_a_history_as_of_a_commit
             returns_everything_an_author_wrote
             returns_numbers_exactly
+            refuses_a_key_that_is_too_long
             refuses_a_value_that_is_too_deep
             accepts_a_value_as_deep_as_allowed
             refuses_a_value_with_an_unknown_name_of_ours

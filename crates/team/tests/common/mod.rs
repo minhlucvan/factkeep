@@ -166,7 +166,7 @@ impl<S: Store> World<S> {
     /// Says something about one version, as a person who may approve.
     pub fn judge(&self, name: &str, saw: u64, act: Act) {
         let text = if act == Act::Approve { String::new() } else { "Not yet".into() };
-        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None };
+        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None, unmoved: Vec::new() };
         block_on(self.team.review(&ana(), &judge)).unwrap();
     }
 
@@ -182,12 +182,14 @@ impl<S: Store> World<S> {
 
     /// Writes a fact past the team, as another program would.
     pub fn put(&self, name: &str, fact: Fact) -> Version {
+        self.put_as(factkeep_contract::Author::default(), name, fact)
+    }
+
+    pub fn put_as(&self, by: factkeep_contract::Author, name: &str, fact: Fact) -> Version {
         let saw = self.get(name).map(|record| record.version);
         let write = factkeep_contract::Write { key: key(name), fact };
         let expected = factkeep_contract::Expected { key: key(name), version: saw };
-        block_on(self.store.commit(vec![write], vec![expected], factkeep_contract::Author::default()))
-            .unwrap()
-            .versions[0]
+        block_on(self.store.commit(vec![write], vec![expected], by)).unwrap().versions[0]
     }
 
     pub fn task(&self, task: &Key) -> Task {

@@ -15,6 +15,9 @@ use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
+/// How many facts and artifacts one push holds.
+const MOST_CHANGES: usize = 1_000;
+
 impl<S: Store> Team<S> {
     /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
     /// anyone with less than `approve` writes is proposed.
@@ -37,6 +40,12 @@ impl<S: Store> Team<S> {
             return wrong(
                 "the push is empty: give artifacts, facts or tasks, or say that the task is done".into(),
             );
+        }
+        let changes = push.artifacts.len() + push.facts.len();
+        if changes > MOST_CHANGES {
+            return wrong(format!(
+                "a push has at most {MOST_CHANGES} facts and artifacts, and this one has {changes}: make several"
+            ));
         }
         if push.done && push.held.is_none() {
             return wrong("nothing can be done without a task: name the claim, or leave out `done`".into());
@@ -135,12 +144,9 @@ impl<S: Store> Team<S> {
         }
         expected.extend(same.iter().map(|one| Expected { key: one.key.clone(), version: Some(one.version) }));
         written.extend(same);
-        let place = |one: &Dependency| {
-            let artifact = push.artifacts.iter().position(|made| made.key == one.key);
-            let fact = facts.iter().position(|change| change.key == one.key);
-            artifact.unwrap_or_else(|| push.artifacts.len() + fact.unwrap_or_default())
-        };
-        written.sort_by_key(place);
+        let asked = push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key));
+        let place: BTreeMap<&Key, usize> = asked.zip(0..).collect();
+        written.sort_by_key(|one| place.get(&one.key));
 
         let parent = holding.as_ref().map(|holding| (&holding.key, &holding.task));
         let written_keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
@@ -156,6 +162,12 @@ impl<S: Store> Team<S> {
             task.outputs.extend(written.iter().cloned());
             if !push.note.trim().is_empty() {
                 push.note.trim().clone_into(&mut task.note);
+            }
+            if push.done && task.outputs.is_empty() && task.asked == 0 && push.note.trim().is_empty() {
+                return Err(Error::Invalid(
+                    "the task would end with nothing: give a result, or say in the note why there is none"
+                        .into(),
+                ));
             }
             if push.done {
                 task.state = State::Done;

@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
-    Artifact, At, Claim, Dependency, Expected, Input, Key, Lock, Record, Review, State, Store, StoreError,
-    Task, Timestamp, Version, Write,
+    Artifact, At, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State, Store,
+    StoreError, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{Approval, LONGEST_CLAIM, Turn, approval, inputs, turn};
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
-use crate::index::{by_a_person, cannot_be_read, lock_key};
+use crate::index::{by_a_person, cannot_be_read, is_lately};
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Held, Line, Role, Who};
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
@@ -110,7 +110,7 @@ impl<S: Store> Team<S> {
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));
         }
-        let lock_keys: Vec<Key> = task.locks.iter().map(lock_key).collect();
+        let lock_keys: Vec<Key> = task.locks.iter().map(Lock::key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
         let (known, unreadable) = self.readable(wanted.cloned().collect()).await?;
         if let Some(bad) = unreadable.first() {
@@ -156,6 +156,7 @@ impl<S: Store> Team<S> {
             agent: agent.version.clone(),
             until,
         });
+        remember(&mut task, now);
         let mut writes = vec![Write { key: key.clone(), fact: task.fact() }];
         let mut expected = vec![Expected { key: key.clone(), version: Some(version) }];
         for lock in lock_keys {
@@ -178,6 +179,7 @@ impl<S: Store> Team<S> {
             if let State::Claimed(claim) = &mut holding.task.state {
                 claim.until = until;
             }
+            remember(&mut holding.task, self.now());
             if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
                 let held = Held { task: holding.key, claim: version };
                 return Ok(Claimed { held, task: holding.task });
@@ -225,7 +227,7 @@ impl<S: Store> Team<S> {
                 let moved = Moved { key: answer.task.clone(), saw: Some(answer.saw), now: Some(version) };
                 return Err(Error::Conflict(vec![moved]));
             }
-            let wanted = task.after.iter().cloned().chain(task.locks.iter().map(lock_key));
+            let wanted = task.after.iter().cloned().chain(task.locks.iter().map(Lock::key));
             let inputs = task.inputs.iter().map(|input| input.key.clone());
             let (known, unreadable) = self.readable(wanted.chain(inputs).collect()).await?;
             let before: BTreeMap<Key, State> = task
@@ -233,6 +235,13 @@ impl<S: Store> Team<S> {
                 .iter()
                 .filter_map(|key| Some((key.clone(), Task::read(&known.get(key)?.fact)?.state)))
                 .collect();
+            let over = matches!(task.state, State::Done | State::Dropped(_));
+            if let Some(bad) = unreadable.first().filter(|_| !over && !answer.drop) {
+                let why = cannot_be_read(&bad.key, &bad.problem);
+                return Err(Error::Invalid(format!(
+                    "{why}. Repair it, and the task goes on, or drop the task"
+                )));
+            }
             let states = task.after.iter().map(|key| (key, before.get(key)));
             let why = match turn(&answer.task, &task.state, task.tries, states, [], self.now()) {
                 Turn::Over => {
@@ -242,12 +251,6 @@ impl<S: Store> Team<S> {
                     )));
                 }
                 _ if answer.drop => String::new(),
-                Turn::Ready | Turn::Blocked(_) if let Some(bad) = unreadable.first() => {
-                    let why = cannot_be_read(&bad.key, &bad.problem);
-                    return Err(Error::Invalid(format!(
-                        "{why}. Repair it, and the task goes on, or drop the task"
-                    )));
-                }
                 Turn::Person(why) => why,
                 _ => {
                     return Err(Error::Invalid(format!(
@@ -274,7 +277,7 @@ impl<S: Store> Team<S> {
                 Lock::read(&record.fact).is_some_and(|lock| lock.task.as_ref() == Some(&answer.task))
             };
             let locks =
-                task.locks.iter().map(lock_key).filter_map(|key| known.get(&key)).filter(|lock| mine(lock));
+                task.locks.iter().map(Lock::key).filter_map(|key| known.get(&key)).filter(|lock| mine(lock));
             let locks = locks.map(|record| (record.key.clone(), record.version)).collect();
             let holding = Holding { key: answer.task.clone(), version, task, locks };
             if self.write_held(who, &holding, None).await?.is_some() {
@@ -307,10 +310,10 @@ impl<S: Store> Team<S> {
         if let Turn::Person(why) = turn(&held.task, &task.state, task.tries, [], [], self.now()) {
             return lost(format!("the claim ended, and {why}, so a person must answer first"));
         }
-        let known = self.newest(task.locks.iter().map(lock_key).collect()).await?;
+        let known = self.newest(task.locks.iter().map(Lock::key).collect()).await?;
         let mut locks = Vec::new();
         for key in &task.locks {
-            let lock = known.get(&lock_key(key));
+            let lock = known.get(&Lock::key(key));
             match lock.filter(|record| {
                 Lock::read(&record.fact).is_some_and(|lock| lock.task.as_ref() == Some(&held.task))
             }) {
@@ -372,6 +375,13 @@ impl<S: Store> Team<S> {
 
 fn is_mine(claim: &Claim, who: &Who) -> bool {
     claim.by == who.name.as_str() && claim.instance == who.instance
+}
+
+/// Notes who holds a task. Those of more than a day ago are left out.
+fn remember(task: &mut Task, now: Timestamp) {
+    let State::Claimed(Claim { by, instance, .. }) = &task.state else { return };
+    task.held_by.retain(|old| is_lately(old.at, now) && (&old.by, &old.instance) != (by, instance));
+    task.held_by.push(Holder { by: by.clone(), instance: instance.clone(), at: now });
 }
 
 fn holder(claim: &Claim) -> String {

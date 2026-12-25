@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::client::{Counter, Folder, HELLO, Server, said};
+use crate::client::{Counter, Folder, HELLO, Server, commit, said};
 
 fn task(name: &str) -> Value {
     json!({"name": name, "title": format!("Do {name}"), "goal": "Write it down"})
@@ -644,6 +644,13 @@ fn a_locked_fact_is_not_written_beside_the_task() {
         assert_ne!(refused.status, 200, "{refused:?}");
         let text = refused.json()["message"].to_string();
         assert!(text.contains(task.as_str().unwrap()), "{text}");
+        // Knowing the version of the lock does not help.
+        for version in [1, 2] {
+            let mut guess = commit("team/count", &json!(2), status);
+            let lock = json!({"key": "sys/locks/team/count", "version": version});
+            guess["expected"].as_array_mut().unwrap().push(lock);
+            server.post(key, "/v1/store/commit", &guess).refused(403, "forbidden");
+        }
         server.write(key, &format!("team/{status}"), &json!(2), status).is(200);
     }
     server.tool(&agent, "push", &json!({"held": claimed["held"], "note": "x", "done": true})).unwrap();
