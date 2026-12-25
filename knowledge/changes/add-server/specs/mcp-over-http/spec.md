@@ -29,6 +29,11 @@ An agent without a shell SHALL be able to find a task, claim it, read its inputs
 - **WHEN** an agent claims it, pushes a document and a fact, and says that it is done
 - **THEN** the claim held the texts of the inputs, the task is done, and what was made is proposed and rests on the inputs
 
+#### Scenario: An agent has instructions
+- **GIVEN** an agent whose instructions are stored under its name, with one version that a person approved and a newer one that nobody did
+- **WHEN** it claims a task
+- **THEN** the answer holds the text of the approved version, which is the version that the claim names, and says to follow it
+
 #### Scenario: A push makes the next task ready
 - **GIVEN** a task that comes after the one an agent holds
 - **WHEN** the agent pushes and says that it is done

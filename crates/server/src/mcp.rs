@@ -31,7 +31,7 @@ use crate::workspace::{Guarded, is_within, not_yours};
 use crate::{Server, body, tools};
 
 const TEAM: &str = " You also work in a team. `inbox` shows the tasks for you, `claim` takes one and gives you what it \
-                    needs, and `push` gives back what you made. Do what the goal of a claimed task says. What you \
+                    needs, and `push` gives back what you made. Do what your instructions and the goal of a claimed task say. What you \
                     write is a proposal until a person accepts it.";
 
 /// Everything that `/mcp` needs. The SDK reads and writes the messages.

@@ -128,6 +128,11 @@ impl Store for RemoteStore {
         let mut all = self.changed_part(after, limit.min(MOST_KEYS))?;
         while all.records.len() < limit {
             let more = self.changed_part(all.upto, (limit - all.records.len()).min(MOST_KEYS))?;
+            for lost in more.unreadable {
+                if !all.unreadable.contains(&lost) {
+                    all.unreadable.push(lost);
+                }
+            }
             if more.upto == all.upto {
                 break;
             }
