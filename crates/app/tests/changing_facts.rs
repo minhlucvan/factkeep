@@ -23,7 +23,7 @@ fn sources(world: &World, name: &str) -> Vec<(String, u64)> {
 }
 
 fn apply(world: &World, batch: &Value) -> Result<Written, Error> {
-    block_on(world.facts.apply(&Change::batch(&batch.to_string())?, false))
+    block_on(world.facts.apply(&Change::batch(&batch.to_string(), 0)?, false))
 }
 
 /// Scenario: changing-facts: An agent adds a fact
@@ -351,7 +351,7 @@ fn past_views_refuse_every_change() {
     world.add("spend", stated(1));
     world.add("days", stated(1));
     let before = world.everything();
-    let batch = Change::batch(&json!([{"key": "new", "set": stated(1)}]).to_string()).unwrap();
+    let batch = Change::batch(&json!([{"key": "new", "set": stated(1)}]).to_string(), 0).unwrap();
     for past in [world.as_of("06-01"), world.public_by("06-01")] {
         for dry_run in [false, true] {
             let refused = [

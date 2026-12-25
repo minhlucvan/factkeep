@@ -27,6 +27,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.
 - **Dates come from Git.** The recorded date is the date of the commit, and a person can set that to anything. If one commit has a date in the future, all commits after it get at least that date. Do not use `--as-of` on a vault as proof against someone who can change the repository.
 - **A small edit can hide a stale fact.** If a note names its sources as links, such as `[[hosting]]`, any change to its text or value makes it rest on the newest versions. Exact versions, such as `hosting@2`, do not have this problem.
+- If the program is killed in the middle of a write, the changed note can stay without a commit, and a file such as `.factkeep-123-0.tmp` can stay beside it. No recorded fact is lost. Look at `git status`: commit or undo the note, and delete the file.
 - `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
 - If you rename a file, its key changes and its history starts again, unless the note has a `key` field.
 - Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.
@@ -35,6 +36,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 ## SQLite
 
 - **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you.
+- The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
 - A newer version of Factkeep can upgrade the file. An older one then refuses it.
 

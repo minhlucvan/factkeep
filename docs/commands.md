@@ -197,7 +197,7 @@ price/hosting      version 3  written
 cost/hosting-year  version 4  written
 ```
 
-`factkeep apply -` reads from standard input. In this JSON, a date must be a full moment such as `2026-05-01T23:59:59Z`. A day alone is refused. `null` empties `valid`, `public_at` and `due`. An empty text or list empties the other fields.
+`factkeep apply -` reads from standard input. Dates are written as in the options: a day or a full moment. `null` empties `valid`, `public_at` and `due`. An empty text or list empties the other fields.
 
 ### build
 

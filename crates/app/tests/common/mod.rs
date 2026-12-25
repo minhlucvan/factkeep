@@ -72,7 +72,8 @@ pub fn key(text: &str) -> Key {
 }
 
 pub fn given(fields: Value) -> Fields {
-    serde_json::from_value(fields).unwrap()
+    let batch = serde_json::json!([{"key": "any", "set": fields}]).to_string();
+    factkeep_app::Change::batch(&batch, 0).unwrap().remove(0).set
 }
 
 pub fn get<S: Store>(facts: &Facts<S>, name: &str) -> Option<Seen> {
