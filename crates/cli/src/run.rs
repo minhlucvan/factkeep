@@ -90,15 +90,8 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             return Err(Error::Invalid("this command does not run on open facts".into()));
         }
         Command::Get { keys } => {
-            let answers = block_on(facts.get(&keys))?;
-            let missing: Vec<_> =
-                keys.iter().zip(&answers).filter(|(_, seen)| seen.is_none()).map(|(key, _)| key).collect();
-            if let Some(first) = missing.first().filter(|_| missing.len() == keys.len()) {
-                return Err(Error::NotFound((*first).clone()));
-            }
-            let found: Vec<_> = answers.iter().flatten().collect();
-            let json = json!({"facts": found, "missing": missing});
-            Said::new(show::facts(&found, &missing), json)
+            let read = block_on(facts.read_places(&keys))?;
+            Said::new(show::facts(&read), json!(read))
         }
         Command::Find { words, scope, status, by, kind, limit, after } => {
             let search = Search { words: words.join(" "), scope, status, kind, by, after };

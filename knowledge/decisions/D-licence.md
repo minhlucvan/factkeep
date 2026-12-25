@@ -2,7 +2,7 @@
 id: D-licence
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: The licence is MIT or Apache-2.0
 ---
 
@@ -10,7 +10,7 @@ title: The licence is MIT or Apache-2.0
 
 ## Decision
 
-Users choose MIT or Apache-2.0. The owner has not confirmed this yet. It matters once the repository is public.
+Users choose MIT or Apache-2.0. The owner confirmed this on 25 December 2026. Contributors sign no contract: the sentence in `CONTRIBUTING.md` is enough for a start.
 
 ## Why
 

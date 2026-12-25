@@ -66,6 +66,8 @@ fn other_fields_stay() {
 
     world.set("spend", 1, json!({"value": 2}));
     expected.value = json!(2);
+    // The one date that belongs to the value and not to the fact.
+    expected.public_at = None;
     assert_eq!(world.seen("spend").record.fact, expected);
 
     world.set("spend", 2, json!({"due": null, "valid": {"until": noon("03-01")}}));
@@ -431,5 +433,99 @@ fn a_mistake_in_a_batch_names_its_change() {
     for text in ["[{", "{}", r#"[{"key": "a", "key": "b", "set": {}}]"#] {
         let message = said(text);
         assert!(message.contains(" column ") && message.contains("looks like"), "{message}");
+    }
+}
+
+/// Scenario: changing-facts: A new value has no public date yet
+#[test]
+fn a_new_value_does_not_take_the_old_public_date() {
+    let world = World::new();
+    let observed = |value: i64| json!({"value": value, "kind": "observed", "public_at": noon("03-01")});
+    let shown = |day: &str| get(&world.public_by(day), "price").map(|seen| seen.record.fact.value);
+    world.on("03-02").add("price", observed(100));
+    world.on("05-10").set("price", 1, json!({"value": 200}));
+    assert_eq!(world.seen("price").record.fact.public_at, None);
+    assert_eq!((shown("04-01"), shown("05-11")), (Some(json!(100)), Some(json!(200))));
+    // A copy that was wrong is mended by saying the date again.
+    world.on("05-12").set("price", 2, observed(110));
+    assert_eq!(shown("04-01"), Some(json!(110)));
+}
+
+/// Scenario: changing-facts: The value stays and something else changes
+#[test]
+fn the_same_value_keeps_its_public_date() {
+    let world = World::new();
+    world.add("price", json!({"value": 100, "kind": "observed", "public_at": noon("03-01")}));
+    world.set("price", 1, json!({"value": 100, "text": "a month", "due": noon("06-01")}));
+    assert_eq!(world.seen("price").record.fact.public_at, Some(noon("03-01")));
+}
+
+fn written(set: &Value) -> Result<factkeep_app::Fields, String> {
+    Change::batch(&json!([{"key": "rent", "set": set}]).to_string(), 420)
+        .map(|mut batch| batch.remove(0).set)
+        .map_err(|error| error.to_string())
+}
+
+/// Scenario: changing-facts: A batch uses the names of the options
+#[test]
+fn a_batch_takes_the_names_of_the_options() {
+    let same = [
+        (json!({"source": "a.md"}), json!({"evidence": [{"source": "a.md"}]})),
+        (json!({"source": ["a.md", "b.md"]}), json!({"evidence": [{"source": "a.md"}, {"source": "b.md"}]})),
+        (json!({"source": ["a.md"], "quote": "9"}), json!({"evidence": [{"source": "a.md", "quote": "9"}]})),
+        (json!({"source": []}), json!({"evidence": []})),
+        (json!({"public": "2026-03-01"}), json!({"public_at": "2026-03-01"})),
+        (json!({"public": null}), json!({"public_at": null})),
+        (json!({"valid_from": "2026-03-01"}), json!({"valid": {"from": "2026-03-01"}})),
+        (json!({"valid_until": "2026-03-01"}), json!({"valid": {"until": "2026-03-01"}})),
+        (json!({"rests_on": "a/b"}), json!({"rests_on": [{"key": "a/b"}]})),
+        (
+            json!({"rests_on": ["a/b@3", "c"]}),
+            json!({"rests_on": [{"key": "a/b", "version": 3}, {"key": "c"}]}),
+        ),
+    ];
+    for (option, field) in same {
+        let read = written(&option).unwrap();
+        assert_eq!(Ok(&read), written(&field).as_ref(), "{option}");
+        assert_ne!(read, factkeep_app::Fields::default(), "{option}");
+    }
+}
+
+/// Scenario: changing-facts: A batch says one thing twice
+#[test]
+fn a_batch_says_each_thing_once() {
+    for (set, names) in [
+        (json!({"source": "a", "evidence": [{"source": "b"}]}), ["`source`", "`evidence`"]),
+        (json!({"source": [], "evidence": []}), ["`source`", "`evidence`"]),
+        (json!({"valid_from": "2026-03-01", "valid": null}), ["`valid_from`", "`valid`"]),
+        (json!({"valid_until": "2026-03-01", "valid": {"from": "2026-01-01"}}), ["`valid_until`", "`valid`"]),
+        (json!({"public": "2026-03-01", "public_at": "2026-04-01"}), ["`public`", "`public_at`"]),
+        (json!({"public": null, "public_at": "2026-04-01"}), ["`public`", "`public_at`"]),
+    ] {
+        let message = written(&set).unwrap_err();
+        assert!(names.iter().all(|name| message.contains(name)), "{set}: {message}");
+        assert!(!message.contains("unknown field"), "{message}");
+        assert!(message.starts_with("`rent`: "), "{message}");
+    }
+    for unknown in ["sources", "quotes", "public_by", "author"] {
+        let message = written(&json!({"value": 1, unknown: "x"})).unwrap_err();
+        assert!(message.contains(&format!("unknown field `{unknown}`")), "{message}");
+    }
+    let message = written(&json!({"rests_on": ["a@x"]})).unwrap_err();
+    assert!(message.contains("`a@x` has no usable version"), "{message}");
+}
+
+/// Scenario: changing-facts: A quote has no clear source
+#[test]
+fn a_quote_needs_one_source() {
+    for set in [
+        json!({"quote": "9"}),
+        json!({"quote": "9", "source": ["a", "b"]}),
+        json!({"quote": "9", "source": []}),
+        json!({"quote": "9", "evidence": [{"source": "a"}]}),
+    ] {
+        let message = written(&set).unwrap_err();
+        assert!(message.contains("`quote`") && message.contains("`evidence`"), "{set}: {message}");
+        assert!(!message.contains("unknown field"), "{message}");
     }
 }

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "factkeep": { "command": "factkeep", "args": ["serve", "--mcp"] }
+  }
+}

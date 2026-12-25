@@ -1,6 +1,6 @@
 # Commands
 
-Everything the `factkeep` program can do. `factkeep --help` lists the commands, and `factkeep add --help` explains one of them.
+Everything the `factkeep` program can do. `factkeep --help` is one page with an example of each daily command, and `factkeep add --help` explains one of them.
 
 The examples follow each other, so you can type them in an empty folder. They use this store:
 
@@ -70,7 +70,7 @@ These options work with every command:
 
 Every command that writes also has `--dry-run`. It checks the change and shows the result, but writes nothing. In a vault, a dry run does not see everything: it can say that a change would be written, and the real change is then refused, for example because the note has edits that are not committed.
 
-A **key** is the name of a fact, such as `price/hosting`. It has small letters from a to z, digits, `.`, `_` and `-`, in parts joined by `/`. A **scope** is a key and everything below it: the scope `price` holds `price/hosting`, but not `prices`.
+A **key** is the name of a fact, such as `price/hosting`. It has small letters from a to z, digits, `.`, `_` and `-`, in parts joined by `/`. A **scope** is a key and everything below it: the scope `price` holds `price/hosting`, but not `prices`. You may write it with a slash at the end, `price/`.
 
 ## Write
 
@@ -200,6 +200,8 @@ cost/hosting-year  version 4  written
 
 `factkeep apply -` reads from standard input. Dates are written as in the options: a day or a full moment. `null` empties `valid`, `public_at` and `due`. An empty text or list empties the other fields.
 
+A batch also takes the names of the options: `source` and `quote` for `evidence`, `public` for `public_at`, and `valid_from` and `valid_until` for `valid`. In `rests_on`, a source can be a text such as `price/hosting@2`. Give only one name for each part.
+
 ### build
 
 Only for a vault. Writes a table between two marks in a note and changes nothing else in it. It does not commit. [Existing notes](existing-notes.md#lists-that-fill-themselves) shows one.
@@ -228,6 +230,21 @@ cost/none  not in this view
 ```
 
 If some keys have no fact, `get` names them and ends with 0. If none of them has one, it ends with 2.
+
+With a slash at the end, a key means everything below it too. Without a key, `get` shows every fact. If that is more than 50 facts, it shows none and names the `find` command that lists them.
+
+```sh
+factkeep get tax/
+```
+
+```text
+tax/sales  version 1, proposed, asserted
+  value     0.2
+  recorded  2026-12-25T15:39:53.308Z
+  attention proposed, so someone must accept or refuse it
+
+1 fact
+```
 
 ### find
 
@@ -387,7 +404,9 @@ factkeep find --as-of 2020-01-01
 no facts found
 ```
 
-**`--public-by`: what could anyone have known by that day?** It uses the public date. The price of 20 was public in February, and the price of 25 in May:
+**`--public-by`: what could anyone have known by that day?** It uses the public date. The price of 20 was public in February, and the price of 25 in May.
+
+A public date belongs to one value. If you change the value and do not give `--public` again, the new value has no public date and counts as public from the day it was recorded. To correct a value that was copied wrongly, give the same date again.
 
 ```sh
 factkeep find --public-by 2026-03-01
@@ -475,7 +494,7 @@ In a dry run, `commit` and `recorded_at` are `null`.
 
 | Command | Fields of its JSON |
 | --- | --- |
-| `get` | `facts`, `missing` |
+| `get` | `facts`, `missing`. For a folder or everything also `total`, and `unreadable` if there are any |
 | `find` | `facts`, `total`, `next`, and `unreadable` if there are any |
 | `explain` | `fact`, `rests_on`, `used_by`, and `unreadable` if there are any |
 | `history` | `versions` |
@@ -486,7 +505,7 @@ In a dry run, `commit` and `recorded_at` are `null`.
 | `build` | `files`, `dry_run` |
 | `init` | `made`, `dry_run` |
 
-`--help` and `--version` print plain text, also with `--json`.
+With `--json`, `--help` prints `help` and `--version` prints `version`.
 
 ## Exit codes
 

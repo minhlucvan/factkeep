@@ -6,7 +6,7 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use factkeep_app::{Check, Explanation, Finding, Found, Moved, Reason, Report, Seen, Written};
+use factkeep_app::{Check, Explanation, Finding, Found, Moved, Read, Reason, Report, Seen, Written};
 use factkeep_contract::{Fact, Key, Record};
 use serde_json::{Value, json};
 
@@ -166,9 +166,15 @@ fn seen(fact: &Seen) -> String {
     text
 }
 
-pub fn facts(found: &[&Seen], missing: &[&Key]) -> String {
-    let mut blocks: Vec<String> = found.iter().map(|fact| seen(fact)).collect();
-    blocks.extend(missing.iter().map(|key| format!("{key}  not in this view\n")));
+pub fn facts(read: &Read) -> String {
+    let mut blocks: Vec<String> = read.facts.iter().map(seen).collect();
+    blocks.extend(read.missing.iter().map(|place| format!("{place}  not in this view\n")));
+    blocks.extend(Some(findings(&read.unreadable)).filter(|text| !text.is_empty()));
+    if blocks.is_empty() {
+        return "no facts found\n".into();
+    }
+    let total = read.total.map(|total| format!("{total} {}\n", if total == 1 { "fact" } else { "facts" }));
+    blocks.extend(total);
     blocks.join("\n")
 }
 

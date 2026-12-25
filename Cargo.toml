@@ -21,6 +21,7 @@ factkeep-review = { path = "crates/review" }
 factkeep-store-memory = { path = "crates/store-memory" }
 factkeep-store-sqlite = { path = "crates/store-sqlite" }
 factkeep-store-vault = { path = "crates/store-vault" }
+factkeep-team = { path = "crates/team" }
 getrandom = "0.4"
 hmac = "0.13"
 jiff = { version = "0.2", default-features = false, features = ["std"] }

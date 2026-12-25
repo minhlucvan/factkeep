@@ -14,8 +14,7 @@ One word for each thing, in code, specs and talk.
 | Stale | Something it rests on has moved | expired, dirty |
 | Store | A place that keeps records | backend, database |
 | Account | A customer or tenant. Nothing crosses it | workspace |
-| Space | The part of an account one agent, team or project writes to | bucket |
-| Share | A read-only pointer from one space to another | copy, export |
+| Space | A scope that one agent, team or project writes to. It is no wall before there is a sign-in | bucket |
 | Valid date | When a fact was true | effective date |
 | Public date | When anyone could have known it | published, released |
 | Recorded date | When the store wrote it down. Only the store sets it | created, timestamp |
@@ -25,13 +24,35 @@ One word for each thing, in code, specs and talk.
 | Evidence | A source, and its exact words if it has words | citation |
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
-| Work | A document, page, table, data or file that rests on facts. It is a fact itself | artifact, asset |
+| Work | A document, page, table, data or file made from facts. It is a fact itself | artifact, output |
 | Place | A passage, a cell or an element of a work | anchor, position |
 | Cite | To say which fact a place comes from | link, reference |
 | Lost | A place that is not in this version, or could be more than one | orphaned |
 | Decision | An approval or a refusal of one version | sign-off |
 | Seal | The mark on a decision that only the holder of the key can make | signature |
-| Plugin | A separate program that advises Factkeep: a selector, a processor or a resolver | extension, add-on |
+| Plugin | A separate program that gives files, proposals or scores: a connector, renderer, processor, resolver or selector | extension, add-on |
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
+| Connector | A plugin that fills a folder from a source | sync, importer |
+| Renderer | A plugin that turns a work into one file | exporter |
 | Resolver | A plugin that proposes a new value for a derived fact | hook |
+| Source | A thing outside the store that a fact comes from. A tracked file is a source with versions | origin |
+| Insight | A fact that someone worked out from others. A word for talk, not a type | finding |
+| Schema | The shape that the values in a scope should have | type, model |
+| Projection | A scope of facts and a shape, which together give a surface. A report with a template is one kind | view, query |
+| Shape | How a projection writes facts: Markdown, CSV, JSON or a template | format, layout |
+| Surface | What a projection gives, or any other place where facts are shown, such as the review app | output, frontend |
+| Refresh | To repeat every step that needs no judgement | sync, run |
+| Task | Something to do about some facts, that one agent claims | job, ticket |
+| Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |
+| Instance | One running copy of an agent | worker, process |
+| Claim | The right of one instance to work on a task until a time | lease |
+| Lock | What a claimed task holds, so that no other task changes it | mutex |
+| Inbox | The tasks that an agent can claim now, and those it holds | queue |
+| Outbox | The tasks that an agent asked for, and what it made that waits for approval | sent |
+| Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
+| Mark | The single name that starts with `_` and says that a value is ours, such as `_work` | tag |
+| Kit | A folder that works as it is and that a team copies and changes | template, starter |
+| Package | The skill and the MCP server together, for one agent program | plugin |
+
+"Pipeline" is not a word here: see [[D-links-are-the-pipeline]]. The words Tracked file and Cell address come with the change `track-a-folder`.

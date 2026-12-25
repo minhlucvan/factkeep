@@ -2,12 +2,14 @@
 id: Q-name
 type: question
 date: 2026-12-25
-status: open
+status: answered
 title: Is Factkeep the final name?
 ---
 
 # Is Factkeep the final name?
 
-## Recommendation
+## Answer
 
-Use it as a working name. [[C-name-is-free]] on the package registries, but nobody has checked trademarks. Settle it before the first release. A product called FactKeep already exists in a field close to ours, so publish nothing under this name until the owner has chosen.
+No. The owner chose Knowstrata on 25 December 2026: [[D-the-name-is-knowstrata]].
+
+The first recommendation was to keep Factkeep as a working name. It fell when a check of the web found a product with that name: [[C-name-is-free]].
