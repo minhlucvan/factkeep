@@ -55,7 +55,7 @@ The app SHALL limit the size, the time and the number of requests that it takes 
 
 #### Scenario: A program sends broken requests
 - **WHEN** a program without the secret sends false lengths, endless headers and hundreds of silent connections
-- **THEN** the app still answers the person within two seconds, and an answer it already artifacts on is not cut off
+- **THEN** the app still answers the person within two seconds, and an answer it already works on is not cut off
 
 #### Scenario: Programs do not take their answers
 - **WHEN** as many programs without the secret as the app serves at once ask for something and do not read it
@@ -264,6 +264,22 @@ The app SHALL send stored text only as data. An agent-made page SHALL be sent wi
 #### Scenario: The bytes of a large file were changed
 - **WHEN** the bytes in the folder no longer match the hash in the fact
 - **THEN** they are not sent, and the app says so
+
+### Requirement: A folder is reviewed file by file
+The app SHALL list the files of a folder and mark which are new, changed or gone. It SHALL open each file that it can show, with what changed in it, by the same rules as an artifact of that kind. It MUST show only bytes that have the hash in the folder.
+
+#### Scenario: A person opens a file of a folder
+- **WHEN** a person opens a Markdown file, a text file, a page, a picture and a file of an unknown kind
+- **THEN** the first two are shown as text, with a warning about words that are left out
+- **AND** the page is shown without rights, the picture as a picture, and the last can only be downloaded
+
+#### Scenario: A file of a folder changed
+- **WHEN** a person opens a file that changed since the version they compare with
+- **THEN** the changed lines are marked, and a change that cannot be marked is said in words
+
+#### Scenario: A file of a folder is not there
+- **WHEN** the bytes of a file are missing, or have another hash
+- **THEN** the app says so and shows none of them
 
 ### Requirement: Large artifacts stay usable
 The app SHALL open an artifact of 20,000 rows. It MUST offer a download in place of the content when an artifact is too large to show.

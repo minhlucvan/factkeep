@@ -367,11 +367,13 @@ function changeBar(view, sheet) {
     toggle.textContent = state.hideChanges ? "Show changes" : "Hide changes";
     toggle.setAttribute("aria-pressed", String(state.hideChanges));
   } }, state.hideChanges ? "Show changes" : "Hide changes");
-  return h("p", { class: "changes" }, h("span", {}, h("strong", {}, many(count, page ? "changed line" : "change")), ` since ${compared}`),
+  return h("p", { class: "changes" }, h("span", {}, h("strong", {}, many(count, page ? "changed line" : view.kind === "folder" ? "changed file" : "change")), ` since ${compared}`),
     !page && h("button", { type: "button", class: "plain", onclick: () => nextChange() }, "Next change"), !page && toggle);
 }
 
-const changesIn = (block) => block.shape !== "table" || block.change !== "changed" ? 1
+/** A changed file has another hash and mostly another size. That is one change. */
+const filesChanged = (block) => new Set((block.cells ?? []).map(([row]) => row)).size + (block.new_rows?.length ?? 0) + (block.gone_rows?.length ?? 0);
+const changesIn = (block) => state.view.kind === "folder" ? filesChanged(block) : block.shape !== "table" || block.change !== "changed" ? 1
   : (block.reordered ? 1 : 0) + block.cells.length + block.new_rows.length + block.gone_rows.length + block.new_columns.length + block.gone_columns.length;
 
 function body(sheet, view) {
@@ -388,6 +390,60 @@ function body(sheet, view) {
   sheet.append(holder);
   drawn.reach = grow(holder, view.blocks, (block) => drawBlock(block, cites.get(block.n) ?? [], said.get(block.n) ?? []));
   if (!view.blocks.length && view.kind !== "fact") holder.append(h("p", { class: "empty" }, "This artifact is empty."));
+  if (view.kind === "folder") sheet.append(h("section", { id: "opened", "aria-label": "The open file", tabindex: "-1", hidden: true }));
+}
+
+// ---- Files of a folder ----
+
+/** Shows one file below the list. A comment is about the whole file, because a place inside it has no name yet. */
+async function openFile(path, row) {
+  const view = state.view;
+  const place = $("opened");
+  const query = new URLSearchParams({ key: view.key, version: view.version, path, ...(view.since === null ? {} : { since: view.since }) });
+  const table = view.blocks[0];
+  const head = [
+    h("h2", {}, h("bdi", {}, path)),
+    h("p", { class: "changes" }, button("Comment on this file", () => {
+      pick(cellPlace(table, row, 0), path, reveal({ block: table.n, row, column: 0 }));
+      focusWords();
+    }), button("Close", () => { place.hidden = true; reveal({ block: table.n, row, column: 0 })?.focus({ preventScroll: true }); })),
+  ];
+  place.hidden = false;
+  place.replaceChildren(...head, h("p", { class: "soft" }, "Opening…"));
+  place.dataset.path = path;
+  let found;
+  try {
+    found = await ask(`/api/file?${query}`);
+  } catch (error) {
+    found = { problem: error.message };
+  }
+  // Another file, or another page, was opened meanwhile.
+  if ($("opened") !== place || place.dataset.path !== path) return;
+  place.replaceChildren(...head);
+  if (found.problem) add(place, [h("p", { class: "alert bad" }, sentence(found.problem))]);
+  else drawOpened(place, { ...view, path, source: found.source, title: path }, found);
+  place.scrollIntoView({ block: "start" });
+  place.focus({ preventScroll: true });
+  say(`${plain(path)} is open.`);
+}
+
+function drawOpened(place, view, file) {
+  const change = { new: `This file is not in version ${view.since}.`, changed: `This file changed since version ${view.since}.` }[file.change];
+  add(place, [
+    change ? h("p", { class: "soft" }, change) : view.since !== null && h("p", { class: "soft" }, `This file is the same as in version ${view.since}.`),
+    file.not_compared && h("p", { class: "alert bad" }, `${sentence(file.not_compared)} Read all of it before you decide.`),
+  ]);
+  if (file.show === "frame") {
+    drawFrame(place, view);
+    place.append(h("p", { class: "soft small" }, "Other files of the folder, such as its styles, are not loaded into it."));
+  } else if (file.show === "image") drawPicture(place, view, "an image");
+  else if (file.show === "text") {
+    const holder = h("div", { class: "file" });
+    place.append(holder);
+    grow(holder, file.blocks, (block) => drawBlock(block, [], [], file.blocks));
+    add(place, [leftOut(file)]);
+  } else place.append(h("p", {}, file.too_large ? "This file is too large to show here." : "This file cannot be shown here. Download it to look at it."));
+  place.append(save(view, view.path));
 }
 
 function placesByBlock(items, make) {
@@ -400,15 +456,16 @@ function placesByBlock(items, make) {
   return found;
 }
 
-function drawBlock(block, cites, said) {
+/** `file` holds the blocks of an open file of a folder. Nothing in it can be picked. */
+function drawBlock(block, cites, said, file) {
   const gone = block.change === "gone";
   const change = block.change ? ` is-${block.change}` : "";
   const extra = block.shape === "heading" ? ` level-${Math.min(block.level, 3)}` : block.shape === "item" ? ` depth-${Math.min(block.depth, 4)}` : "";
   const element = h("div", { class: `block ${block.shape}${extra}${change}`, tabindex: gone ? null : "-1", role: block.shape === "heading" ? "heading" : null, "aria-level": block.shape === "heading" ? Math.min(block.level + 1, 6) : null });
   const known = { element, block };
-  if (block.shape === "table") known.reach = drawTable(element, block, cites, said);
+  if (block.shape === "table") known.reach = drawTable(element, block, cites, said, file);
   else if (block.shape === "chart") {
-    drawChart(element, block);
+    drawChart(element, block, file);
     if (block.drawn_before) element.append(h("p", { class: "soft small" }, `Before, it was drawn as ${block.drawn_before}.`));
     if (block.other_table) element.append(h("p", { class: "soft small" }, "Before, it showed another table."));
   }
@@ -423,7 +480,7 @@ function drawBlock(block, cites, said) {
     if (block.problem) element.append(h("p", { class: "alert" }, `This chart cannot be drawn: ${block.problem}.`));
     element.append(text);
   }
-  if (!gone && block.n !== undefined) drawn.blocks.set(block.n, known);
+  if (!gone && !file && block.n !== undefined) drawn.blocks.set(block.n, known);
   if (!block.was) return element;
   const was = inline(block.was.text, block.was.del.map(([start, end]) => ({ start, end, kind: "mark" })));
   const both = document.createDocumentFragment();
@@ -468,8 +525,10 @@ function inline(text, ranges) {
 
 const looksLikeNumber = (text) => /^[-−(]?[$€£¥₫]?\s?[\d.,]+\s?[%)]?$/.test(text.trim());
 
-function drawTable(element, block, cites, said) {
+function drawTable(element, block, cites, said, file) {
   const { columns, rows } = block;
+  const files = !file && state.view.kind === "folder";
+  if (files) element.classList.add("files");
   const sample = rows.slice(0, 50);
   const number = columns.map((_, column) => {
     const filled = sample.map((row) => row[column]).filter((text) => text.trim());
@@ -488,20 +547,22 @@ function drawTable(element, block, cites, said) {
     const shown = place ? h("span", { class: `cite${place.moved ? " moved" : ""}` }, text) : text;
     return h(column === 0 ? "th" : "td", { class: classes, scope: column === 0 ? "row" : null, tabindex: index === 0 && column === 0 || place ? "0" : "-1", "data-row": index, "data-column": column,
       title: place ? (place.moved ? "Its source moved" : "Show its source") : null },
-      shown, place?.moved && h("span", { class: "unseen" }, " (its source moved)"), was !== undefined && h("span", { class: "cell-was" }, h("span", { class: "unseen" }, "Before: "), was || "empty"));
+      shown, files && column === 0 && [" ", h("button", { type: "button", class: "plain", "aria-label": `Open ${plain(text)}`, onclick: () => openFile(text, index) }, "Open")], place?.moved && h("span", { class: "unseen" }, " (its source moved)"), was !== undefined && h("span", { class: "cell-was" }, h("span", { class: "unseen" }, "Before: "), was || "empty"));
   }));
   const rowsBody = h("tbody");
   const pickCell = (cell) => {
+    if (file) return;
     const [row, column] = [Number(cell.dataset.row), Number(cell.dataset.column)];
     pick(cellPlace(block, row, column), rows[row][column], cell);
   };
   const table = h("table", {
     "aria-label": block.heading, onclick: (event) => {
-      const cell = event.target.closest("[data-row]");
+      const cell = !event.target.closest("button") && event.target.closest("[data-row]");
       if (cell && getSelection().isCollapsed) pickCell(cell);
     }, onkeydown: (event) => {
       const cell = event.target.closest("[data-row]");
       if (!cell) return;
+      if (event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); return pickCell(cell); }
       const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
       if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -527,9 +588,10 @@ const cellPlace = (block, row, column) => ({
 
 // ---- Charts ----
 
-function drawChart(element, block) {
-  const table = state.view.blocks.find((other) => other.n === block.table);
+function drawChart(element, block, file) {
+  const table = (file ?? state.view.blocks).find((other) => other.n === block.table);
   const show = (index) => {
+    if (file) return;
     const column = table.columns.indexOf(block.value);
     const cell = reveal({ block: block.table, row: index, column });
     pick(cellPlace(table, index, column), table.rows[index][column], cell);
@@ -593,7 +655,7 @@ function drawFrame(sheet, view) {
     ours = false;
   });
   const aim = (address) => { ours = true; frame.src = address; };
-  const load = () => drawn.frame = ask("/api/frame", { key: view.key, version: view.version })
+  const load = () => drawn.frame = ask("/api/frame", { key: view.key, version: view.version, path: view.path })
     .then((answer) => { aim(answer.frame); return { frame, address: answer.frame, aim, again, empty: () => !left.hidden }; })
     .catch((error) => { frame.replaceWith(h("p", { class: "alert bad" }, sentence(error.message))); return null; });
   load();
@@ -607,18 +669,20 @@ function drawFile(sheet, view) {
   const { file } = view;
   sheet.append(h("p", { class: "soft" }, h("bdi", {}, file.name), `, ${file.media}, ${file.size.toLocaleString("en-GB")} bytes`));
   if (file.show === "frame") drawFrame(sheet, view);
-  if (file.show === "image") {
-    const holder = h("p");
-    const image = h("img", { class: "picture", alt: view.title,
-      onerror: () => holder.replaceChildren(h("span", { class: "alert bad" }, `This file says it is ${file.media}, but it cannot be shown as a picture.`)) });
-    holder.append(image);
-    sheet.append(holder);
-    content(view).then((blob) => { image.src = blob; }, (error) => holder.replaceChildren(h("span", { class: "alert bad" }, sentence(error.message))));
-  }
+  if (file.show === "image") drawPicture(sheet, view, file.media);
   sheet.append(save(view, file.name));
 }
 
-const contentOf = (view) => `/api/content?${new URLSearchParams({ key: view.key, version: view.version })}`;
+function drawPicture(sheet, view, media) {
+  const holder = h("p");
+  const failed = (text) => holder.replaceChildren(h("span", { class: "alert bad" }, text));
+  const image = h("img", { class: "picture", alt: view.title, onerror: () => failed(`This file says it is ${media}, but it cannot be shown as a picture.`) });
+  holder.append(image);
+  sheet.append(holder);
+  content(view).then((blob) => { image.src = blob; }, (error) => failed(sentence(error.message)));
+}
+
+const contentOf = (view) => `/api/content?${new URLSearchParams({ key: view.key, version: view.version, ...(view.path ? { path: view.path } : {}) })}`;
 
 async function content(view, more = "") {
   const url = URL.createObjectURL(await ask(contentOf(view) + more, null, true));

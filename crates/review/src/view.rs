@@ -20,7 +20,7 @@ use crate::files::{self, Show};
 use crate::seal::digest;
 
 /// Above this many bytes an artifact is offered as a download.
-const TOO_LARGE: u64 = 8 << 20;
+pub const TOO_LARGE: u64 = 8 << 20;
 /// How many citations and comments are looked up, so that an artifact cannot keep the app busy for ever.
 const MANY: usize = 1_000;
 /// How many facts that need attention are listed.
@@ -763,7 +763,7 @@ fn text_json(text: &str, marks: &[Mark]) -> Value {
 }
 
 /// `n` is the block's place in this version. A block that is gone has none.
-fn block_json(n: impl Into<Option<usize>>, block: &Block) -> Value {
+pub fn block_json(n: impl Into<Option<usize>>, block: &Block) -> Value {
     let mut view = text_json(&block.text, &block.marks);
     view["n"] = json!(n.into());
     let (shape, more) = match &block.shape {
@@ -790,7 +790,7 @@ fn block_json(n: impl Into<Option<usize>>, block: &Block) -> Value {
 }
 
 /// The newer version, with each change marked and what is gone in its old place.
-fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Value {
+pub fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Value {
     let same = |line: &Line| match *line {
         Line::Same { old, new } | Line::Changed { old, new } => Some((old, new)),
         _ => None,
@@ -847,7 +847,7 @@ fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Value {
 }
 
 /// The lines of a page's source that changed.
-fn source_changes(old: &str, new: &str) -> Value {
+pub fn source_changes(old: &str, new: &str) -> Value {
     let code = |html: &str| -> Vec<Block> {
         let code =
             |line: &str| Block { shape: Shape::Code { problem: None }, text: line.into(), marks: Vec::new() };
