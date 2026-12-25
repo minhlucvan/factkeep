@@ -22,10 +22,17 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 | 0.1.x Selectors | Plugins that rerank and filter what `find` returns: first a local model, then Jev as an option | 1, with and without one |
 | 0.2 Works and review | Documents, tables, pages, data and files that rest on facts, and a web app where people review them | 3 |
 | 0.3 Agent teams | Private and team spaces, shares, watches, tasks, messages | 4 |
-| 0.4 Apps | Accounts, Postgres, Redis, resolvers, TypeScript and Python SDKs | 7 |
+| 0.4 Apps | Accounts, Postgres, Redis, S3, resolvers, TypeScript and Python SDKs | 7 |
 | 0.5 Intake | Documents turned into facts with checked quotes, processors and plugins | 1, at size |
 | 1.0 Stable | A contract that stops moving | all |
 
 Release 0.1 is proven by journeys 1, 2, 5 and 6. The review app moved from fourth place to second, because the owner wants people to review what agents make early on.
 
 Plugins follow [[D-plugins-are-programs]]. Selectors come first, right after 0.1, because they change only `find`. They ship only if the evaluation shows more right answers with one than without. Processors stay in 0.5, and resolvers in 0.4.
+
+The owner asked for the S3 store on 25 December 2026. It is an equal store under [[D-one-store-contract]], for S3 and services that speak its protocol. To settle in its design:
+
+- **No lost update.** Each commit is one new object that is written only if its number is still free, so of two writers one wins and the other gets a conflict. A service without conditional writes is refused when the store is opened.
+- **Speed.** Every read is a network request, so it needs an index object or a local copy. Measure before choosing.
+- **Keys and rights.** Credentials come from the usual AWS settings of the person who runs it. They are never kept in a project file, a fact or an error message.
+- **Tests.** The shared suite runs against a local server that speaks S3. A run against real S3 needs a bucket from the owner.
