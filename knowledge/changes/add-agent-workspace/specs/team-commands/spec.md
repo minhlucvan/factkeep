@@ -43,6 +43,15 @@ An agent SHALL be able to see, claim, pull, renew, push, ask about and give up a
 - **WHEN** an agent asks a question about its task
 - **THEN** the task waits, only a person can answer, and the next pull brings the answer
 
+#### Scenario: A person looks into the inbox
+- **GIVEN** a question of an agent and an artifact that nobody has accepted
+- **WHEN** someone who may approve runs `inbox`
+- **THEN** both are listed first, each with the command that settles it, and those commands work as they are printed
+
+#### Scenario: An agent pushes after its question
+- **WHEN** an agent has asked a question and pushes before the answer
+- **THEN** it is told that the task waits for the answer, and what to do after it
+
 #### Scenario: An agent is a folder
 - **WHEN** `agent pull` names an agent that has an accepted version and a newer proposal
 - **THEN** its files come in the accepted version, and an agent without one is refused

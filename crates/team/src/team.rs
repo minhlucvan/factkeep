@@ -13,7 +13,8 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, is_below};
 use crate::shapes::{
-    Board, BoardAsk, BoardLine, ChangedFact, Changes, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
+    Board, BoardAsk, BoardLine, ChangedFact, Changes, Inbox, Line, Outbox, Role, Stage, Step, Story, Waits,
+    Who,
 };
 
 /// How often something is planned again because others wrote at the same moment. Each time, one of them got on.
@@ -79,7 +80,20 @@ impl<S: Store> Team<S> {
                 }
             }
         }
-        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total })
+        let waits = (role(who) >= Role::Approve).then(|| {
+            let mut waits = Waits::default();
+            for key in index.waiting(now) {
+                waits.questions_total += 1;
+                if waits.questions.len() < SHOWN {
+                    waits.questions.extend(line(key));
+                }
+            }
+            waits.approvals = index.proposed(None);
+            waits.approvals_total = waits.approvals.len();
+            waits.approvals.truncate(SHOWN);
+            waits
+        });
+        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, waits })
     }
 
     /// What this caller asked for, and what it made that waits for approval. Needs `read`.
@@ -90,7 +104,7 @@ impl<S: Store> Team<S> {
         let (asked_total, asked) = index.asked(who.name.as_str());
         let asked =
             asked.take(ASKED_SHOWN).filter_map(|key| index.line(key, now)).map(|(_, line)| line).collect();
-        Ok(Outbox { asked, asked_total, waits_for_approval: index.proposed(who.name.as_str()) })
+        Ok(Outbox { asked, asked_total, waits_for_approval: index.proposed(Some(who.name.as_str())) })
     }
 
     /// One task with its versions, and its whole chain up and down. Needs `read`.

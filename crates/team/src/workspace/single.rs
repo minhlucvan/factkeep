@@ -76,7 +76,21 @@ pub fn made(
     before: Option<&Record>,
 ) -> Result<Made, Stopped> {
     // A `.` has no name of its own.
-    let path = path.canonicalize().map_err(trouble(&path.display().to_string()))?;
+    let shown = path.display().to_string();
+    let path = path.canonicalize().map_err(|error| {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            return trouble(&shown)(error);
+        }
+        let swapped = Key::parse(&shown).is_ok() && Path::new(key.as_str()).exists();
+        let hint = if swapped {
+            format!("factkeep artifact put {shown} {key}")
+        } else {
+            format!("factkeep artifact put {key} PATH")
+        };
+        Stopped::Folder(format!(
+            "there is no file or folder `{shown}`. The key comes first and then the path: `{hint}`"
+        ))
+    })?;
     let (folder, name) = split(&path)?;
     let disk = Disk::unlocked(&folder);
     let kind = if path.is_dir() { Is::Folder } else { Is::File };

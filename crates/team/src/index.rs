@@ -159,9 +159,17 @@ impl Index {
         (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().rev().map(|(_, key)| key))
     }
 
-    /// The artifacts of this name that nobody has accepted.
-    pub fn proposed(&self, name: &str) -> Vec<Dependency> {
-        let mine = self.artifacts.iter().filter(|(_, (_, by, open))| *open && by.as_deref() == Some(name));
+    /// The tasks that only a person can move on, the oldest first.
+    pub fn waiting(&self, now: Timestamp) -> impl Iterator<Item = &Key> {
+        self.live.iter().map(|(_, key)| key).filter(move |key| {
+            self.tasks.get(*key).is_some_and(|entry| matches!(self.turn(key, entry, now), Turn::Person(_)))
+        })
+    }
+
+    /// The artifacts that nobody has accepted, all of them or those of one name.
+    pub fn proposed(&self, name: Option<&str>) -> Vec<Dependency> {
+        let mine = |by: &Option<String>| name.is_none() || by.as_deref() == name;
+        let mine = self.artifacts.iter().filter(|(_, (_, by, open))| *open && mine(by));
         mine.map(|(key, (version, ..))| Dependency { key: key.clone(), version: *version }).collect()
     }
 

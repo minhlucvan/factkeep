@@ -131,6 +131,22 @@ pub struct Inbox {
     pub ready: Vec<Line>,
     /// How many are ready in all.
     pub ready_total: usize,
+    /// What only a person can settle. It is there for whoever may approve.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits: Option<Waits>,
+}
+
+/// What waits for a person, whoever asked for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Waits {
+    /// The tasks that wait for an answer, the oldest first, at most 20.
+    pub questions: Vec<Line>,
+    /// How many wait for an answer in all.
+    pub questions_total: usize,
+    /// Artifacts whose newest version nobody has accepted or refused, at most 20.
+    pub approvals: Vec<Dependency>,
+    /// How many wait to be accepted in all.
+    pub approvals_total: usize,
 }
 
 /// Asks for a claim.

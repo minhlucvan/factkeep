@@ -49,6 +49,21 @@ A push SHALL send only new and changed files, in one commit with the end of the 
 - **WHEN** one folder is pushed twice at the same moment
 - **THEN** each file gets one version, and one push says that another is running or that nothing changed
 
+### Requirement: No work is lost in silence
+A push SHALL refuse while the folder holds files that it would not send, and name each with the place where it belongs. Files in `scratch/`, and names at the top that start with a dot, are for the agent alone. A task MUST NOT be finished without a result, unless a note says why.
+
+#### Scenario: Work in the wrong place
+- **WHEN** an agent writes `reports/may.md` beside `outputs/` and pushes
+- **THEN** nothing is written, and the error names the file and `outputs/reports/may.md`
+
+#### Scenario: Finished without a result
+- **WHEN** an agent runs `push --done` and the task has no result
+- **THEN** it is refused, unless a note says why there is none
+
+#### Scenario: The examples in the task are followed
+- **WHEN** an agent copies the examples of `TASK.md` as they are and pushes
+- **THEN** the facts and the tasks in them are written
+
 ### Requirement: Nothing outside the folder is touched
 A pull and a push MUST NOT read or write through a symbolic link, write outside the folder, or delete or overwrite a file of the agent.
 
