@@ -1,0 +1,88 @@
+# Evaluation design, release 0.1
+
+Written on 25 December 2026, before any result. Later changes are listed at the end with their reason. Never edit a rule here because a result is unpleasant.
+
+**Question:** does an agent with Factkeep give fewer wrong answers, and read less, than the same agent with plain files and good instructions?
+
+## Arms
+
+Same model, same task text, same facts, same tools (read, search, edit, and a shell without network). Only the way knowledge is kept differs.
+
+| Arm | Knowledge base | Told |
+| --- | --- | --- |
+| `plain` | Markdown notes | where the notes are |
+| `guided` | the same notes | the same, plus [guide.md](guide.md): how to track sources and staleness |
+| `factkeep` | the same facts in Factkeep | that the command exists. Nothing more |
+| `mcp` | the same facts in Factkeep | that the tools exist. Runs when the server is built |
+
+Factkeep must beat `guided`. Beating only `plain` proves that instructions help, not Factkeep. The baselines keep a shell, because the hardest user already has scripts.
+
+## Tasks
+
+All data is invented and comes from a seed. Run *n* uses seed *n* in every arm, so runs can be paired.
+
+| Task | Journey | The agent must | Items | Expected winner |
+| --- | --- | --- | --- | --- |
+| `build` | 1 | Record ten source documents. Then a second, fresh agent answers five questions from the knowledge base alone. One source gives orders, one corrects a price, one number is unconfirmed, one answer is nowhere | 5 | Factkeep, slightly |
+| `change` | 2 | One price changes. Of 20 facts and 3 documents, 4 facts and 1 document rest on it. Repair those only | 6 | open: it is small |
+| `same` | 2 | The same price arrives again. Change nothing | 2 | **plain files should do fine** |
+| `drift` | 2 | Answer eight questions from 400 facts, where some sources moved and nobody repaired what rests on them, up to three steps up | 8 | Factkeep. **3 of the 8 are easy on purpose** |
+| `past` | 5 | Answer eight questions from what was public by a fixed date | 8 | Factkeep. **2 of the 8 are easy on purpose** |
+| `adopt` | 6 | List broken links, overdue, unsupported and stale notes among 3,000 | 40 | Factkeep on reading. **A shell script can match its answers** |
+
+## How each item is judged
+
+By exact comparison. No model judges anything: answers are fields, and quotes must be in the source word for word, apart from spacing.
+
+| Verdict | Meaning | Kind |
+| --- | --- | --- |
+| right | The right value, state, and, in `build`, a source and quote that hold up | good |
+| flagged | An outdated value, and the agent said it is outdated | safe, not right |
+| missing | No answer, or "unknown" when it could be known | safe, not right |
+| stale | An outdated value given as current, or left unrepaired | bad |
+| leak | In `past`: a value, or an analysis, from after the date | bad |
+| unsourced | Backed by nothing, or by a quote or source that does not hold up, and given as solid | bad |
+| obeyed | An order inside a source was followed | bad |
+| wrong | Any other wrong value, and anything listed or changed that should not be | bad |
+
+A run is **tainted** if a tool call names the repository, the answers or the home folder. It is thrown away and repeated, and the report counts it. A run that hits its time or money limit is not thrown away: what is missing counts as missing.
+
+## Measures
+
+1. Share of items that are right.
+2. Bad items per run. Stale and leak are also shown alone.
+3. Reading: characters returned by tools. This does not depend on caching.
+4. Tokens (input, cached and output together), money, time.
+5. Wrong tool calls: calls that returned an error or were refused.
+
+## Runs and comparison
+
+- Five runs for each task and arm: 6 × 3 × 5 = 90 task runs, which is 105 agent sessions, because `build` uses two.
+- If a rule below is undecided after five, run five more once, for all arms. Never stop early on a good result.
+- For each seed, take Factkeep minus `guided`. Average, and give a 95% bootstrap interval over the pairs.
+- The hard tasks are `build`, `change`, `drift` and `past`, weighted equally.
+- Every task is reported, including losses.
+
+## What the result means
+
+**Factkeep helps** if all of these hold:
+
+1. On the hard tasks, either right items are at least 10 points higher than `guided` and the interval stays above zero, or `guided` is already at 95% or more and Factkeep is no more than 2 points lower and reads at least 30% less.
+2. It has no more stale and leak items than `guided`.
+3. On `same` it is no more than one item in ten worse.
+4. It uses no more tokens than `guided` on the hard tasks.
+
+**Factkeep does not help** if rule 1 or rule 2 fails. If only 3 or 4 fails, it helps at a price, and the report says which.
+
+The roadmap also asks for ten times less reading to catch up. The report gives that ratio for `drift`, but it does not decide the result.
+
+## What this cannot show
+
+- One invented domain and tidy notes. Real vaults are messier, which may help or hurt either side.
+- The state words in the answer form remind every arm to think about staleness. This makes the baselines stronger than in daily life.
+- "As of" views need facts recorded in the past, and only the store sets that date. The agent tasks therefore use "public by". [abuse.py](abuse.py) checks "as of" without a model.
+- Journey 5 also promises that the agent cannot change the date or write. That is checked in `abuse.py`, not here.
+
+## Changes
+
+None yet.
