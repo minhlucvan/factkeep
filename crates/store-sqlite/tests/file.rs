@@ -3,9 +3,8 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::sync::Barrier;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, fs, thread};
 
@@ -87,14 +86,24 @@ fn shared_version(store: &SqliteStore, keys: &[Key]) -> u64 {
     versions[0]
 }
 
+/// Another program. It is stopped when the test ends, also when the test fails.
+struct Program(Child);
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// Runs one of the ignored tests below as a separate program.
-fn child(test: &str, path: &Path) -> Child {
-    Command::new(env::current_exe().unwrap())
+fn child(test: &str, path: &Path) -> Program {
+    let child = Command::new(env::current_exe().unwrap())
         .args(["--exact", test, "--ignored", "--quiet"])
         .env(CHILD_FILE, path)
-        .stdout(std::process::Stdio::null())
-        .spawn()
-        .unwrap()
+        .stdout(Stdio::null())
+        .spawn();
+    Program(child.unwrap())
 }
 
 fn child_store() -> SqliteStore {
@@ -128,7 +137,8 @@ fn child_keeps_committing() {
     let store = child_store();
     let keys = numbered(200);
     let next = shared_version(&store, &keys) + 1;
-    write_rounds(&store, &keys, next..);
+    // The end is far off, but a forgotten program must not run for ever.
+    write_rounds(&store, &keys, next..next + 5_000);
 }
 
 /// Scenario: sqlite-store: The writer is killed part way
@@ -142,13 +152,12 @@ fn survives_a_killed_writer() {
         let mut writer = child("child_keeps_committing", &path);
         let store = open(&path);
         while shared_version(&store, &keys) < last + 2 {
-            assert!(writer.try_wait().unwrap().is_none(), "the writer stopped by itself");
+            assert!(writer.0.try_wait().unwrap().is_none(), "the writer stopped by itself");
         }
         // Lands at a different point of a commit each time.
         thread::sleep(Duration::from_micros(round * 1_700));
         drop(store);
-        writer.kill().unwrap();
-        writer.wait().unwrap();
+        drop(writer);
 
         let store = open(&path);
         let version = shared_version(&store, &keys);
@@ -190,9 +199,10 @@ fn one_of_many_handles_wins() {
                 let (start, path) = (&start, &path);
                 scope.spawn(move || {
                     start.wait();
-                    let store = open(path);
+                    let store = SqliteStore::open(path, TestClock::new().clock());
+                    // Everyone gets here, also after a failure, or the others would wait for ever.
                     start.wait();
-                    commit(&store, &[(key("claim"), json!(writer))], None)
+                    commit(&store.unwrap(), &[(key("claim"), json!(writer))], None)
                 })
             };
             let threads: Vec<_> = (0..8).map(race).collect();
@@ -227,7 +237,7 @@ fn programs_lose_no_update() {
     let (_folder, path) = folder();
     let programs: Vec<_> = (0..4).map(|_| child("child_adds_25", &path)).collect();
     for mut program in programs {
-        assert!(program.wait().unwrap().success());
+        assert!(program.0.wait().unwrap().success());
     }
     let end = latest(&open(&path), "count").unwrap();
     assert_eq!((end.fact.value, end.version), (json!(100), Version(100)));
@@ -243,15 +253,11 @@ fn a_read_is_one_moment() {
     let ends = [key("a"), key("z")];
     let writer = open(&path);
     write_rounds(&writer, &ends, 1..=1);
-    let done = AtomicBool::new(false);
     thread::scope(|scope| {
-        scope.spawn(|| {
-            write_rounds(&writer, &ends, 2..=60);
-            done.store(true, Ordering::SeqCst);
-        });
+        let writing = scope.spawn(|| write_rounds(&writer, &ends, 2..=60));
         let reader = open(&path);
         let mut seen = Vec::new();
-        while !done.load(Ordering::SeqCst) {
+        while !writing.is_finished() {
             let found = read(&reader, &keys);
             let (first, last) = (found[0].as_ref().unwrap(), found[1_001].as_ref().unwrap());
             assert_eq!(first.version, last.version);
@@ -261,6 +267,21 @@ fn a_read_is_one_moment() {
         }
         seen.dedup();
         assert!(seen.len() > 3, "the reads did not overlap the writes: {seen:?}");
+    });
+}
+
+#[test]
+fn waits_for_a_writer_before_it_turns_on_the_log() {
+    let (_folder, path) = folder();
+    drop(open(&path));
+    let writer = Connection::open(&path).unwrap();
+    writer.execute_batch("PRAGMA journal_mode = DELETE; BEGIN IMMEDIATE;").unwrap();
+    thread::scope(|scope| {
+        let opening = scope.spawn(|| put(&open(&path), "spend", 1, None));
+        thread::sleep(Duration::from_millis(300));
+        assert!(!opening.is_finished());
+        writer.execute_batch("COMMIT").unwrap();
+        assert_eq!(opening.join().unwrap().commit, CommitId(1));
     });
 }
 
