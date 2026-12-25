@@ -27,6 +27,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[L-check-before-archive]]: A change was archived before its record was finished (absorbed)
 - [[L-openspec-init-writes-to-home]]: OpenSpec's setup installs skills for the whole computer (absorbed)
+- [[L-stop-only-your-own-programs]]: Stop a program only by the process id you started (absorbed)
 
 ## Questions
 
