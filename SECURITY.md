@@ -25,6 +25,7 @@ TODO(lead): confirm each line against the merged stores and commands, then remov
 - **Whoever has a key can do all that it allows.** Give each agent and person their own, and end one as soon as it is lost: `factkeep server key end`. It then stops at once, also for a request that is under way.
 - **All instances with one key are one name.** They can read each other's work, and history shows that name for all of them.
 - **The server speaks plain HTTP, so other computers may reach it only through a proxy with TLS.** Without the proxy, keys and facts cross the network in the open. The proxy must pass on the `Host` header and take no cookie or `Authorization` header into its own log.
+- **Without TLS, the page is for a computer where you trust every program.** A browser sends the cookie of `127.0.0.1` to every port of that computer, so another program there that your browser opens can get it and use it. Such a session ends after 8 hours without use, which limits the harm and does not prevent it. Where programs run that you do not trust, open the page only through the proxy with TLS.
 - **Clients without a key cannot take every place.** If all are taken, the server closes the one that has waited longest without a good key. It cannot see addresses behind a proxy, so a limit for each address belongs in the proxy.
 - **Whoever can read the folder of the server can read all of it:** every workspace, fact and file. Nothing there is encrypted, and a backup is the same. Whoever can write to the folder can change it. The folder is for its owner only.
 

@@ -181,6 +181,8 @@ Another proxy works too, if it does this:
 
 Give `--behind-tls-proxy` only if there is such a proxy. It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
 
+**On a computer where programs run that you do not trust, open the page only through the proxy with TLS.** Without TLS, a browser sends the cookie to every port of the computer, so another program there can get it. After 8 hours without use you must then sign in again.
+
 ## Keys
 
 A key opens one workspace, under one name and with one role. No request can say something else. Give each agent and each person a key of their own.
