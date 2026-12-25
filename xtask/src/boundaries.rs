@@ -13,6 +13,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep-store-memory", &["factkeep-contract"]),
     ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
     ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),
+    ("factkeep-store-remote", &["factkeep-contract", "rustls", "serde", "serde_json", "ureq"]),
     (
         "factkeep-app",
         &[
@@ -93,6 +94,10 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ("factkeep-store-memory", &["factkeep-conformance"]),
     ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),
     ("factkeep-store-vault", &["factkeep-conformance", "tempfile"]),
+    (
+        "factkeep-store-remote",
+        &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
+    ),
     ("factkeep-app", &["pollster", "tempfile"]),
     ("factkeep-team", &["factkeep-store-memory", "pollster"]),
     ("factkeep", &["tempfile"]),
