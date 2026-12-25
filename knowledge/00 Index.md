@@ -82,5 +82,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-agent-workspace/proposal|add-agent-workspace]]
 - [[changes/add-server/proposal|add-server]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
+- [[changes/name-the-way-out/proposal|name-the-way-out]]
 
 <!-- auto:end -->

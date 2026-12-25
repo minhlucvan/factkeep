@@ -47,6 +47,7 @@ over_both! {
     another_instance_asks
     a_new_instance_each_time
     a_clock_was_days_ahead
+    a_push_without_a_claim
     just_started
     without_the_team
     a_guessed_lock
@@ -394,6 +395,7 @@ fn a_new_instance_each_time<S: Store>(world: World<S>) {
     for team in [&world.team, &fresh] {
         let refused = block_on(team.assign(&nameless("asks"), &ask)).unwrap_err().to_string();
         assert!(refused.contains("person"), "{refused}");
+        assert!(refused.contains("X-Factkeep-Instance"), "{refused}");
         // It is about this agent only, and not about an instance that has a name of its own.
         for free in [who("agents/writer", Role::Work, "own"), Who { chosen: false, ..agent("editor") }] {
             let made = block_on(team.assign(&free, &ask)).unwrap().tasks.remove(0);
@@ -415,6 +417,33 @@ fn a_clock_was_days_ahead<S: Store>(world: World<S>) {
     world.finish(&me, &tasks[1]);
     let next = world.try_assign(&me, vec![new("next")], None).unwrap().remove(0);
     assert_eq!(world.task(&next).depth, 1);
+}
+
+/// Scenario: agent-tasks: A push asks for tasks without a claim
+fn a_push_without_a_claim<S: Store>(world: World<S>) {
+    let nameless = |run: &str| Who { chosen: false, ..who("agents/writer", Role::Work, run) };
+    let next = || Push { next: vec![new("next")], ..nothing(None) };
+    let mut task = world.assign(vec![new("start")]).remove(0);
+    for depth in 1..=10 {
+        world.finish(&nameless(&format!("claims-{depth}")), &task);
+        world.later(1);
+        task = world.push(&nameless("pushes"), &next()).unwrap().tasks.remove(0);
+        assert_eq!(world.task(&task).depth, depth);
+    }
+    let held = world.claim_named(&nameless("last"), &task).unwrap().held;
+    let refused = world.push(&nameless("pushes"), &next()).unwrap_err().to_string();
+    assert!(refused.contains("X-Factkeep-Instance"), "{refused}");
+    // Another name does not help one that names its claim, or that has a name already.
+    let named = world.push(&nameless("last"), &Push { held: Some(held.clone()), ..next() }).unwrap_err();
+    world.push(&nameless("last"), &done(&held)).unwrap();
+    let chosen = world.push(&who("agents/writer", Role::Work, "last"), &next()).unwrap_err();
+    for refused in [named, chosen].map(|error| error.to_string()) {
+        assert!(refused.contains("person") && !refused.contains("X-Factkeep-Instance"), "{refused}");
+    }
+    // A program with work of its own goes on under a name, and writing needs none.
+    let own = world.push(&who("agents/writer", Role::Work, "own"), &next()).unwrap().tasks.remove(0);
+    assert_eq!(world.task(&own).depth, 0);
+    world.push(&nameless("pushes"), &one("notes/day", None, "text")).unwrap();
 }
 
 /// Scenario: agent-tasks: Nothing is said about the instance
