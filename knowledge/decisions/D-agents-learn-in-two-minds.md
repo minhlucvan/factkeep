@@ -14,6 +14,43 @@ Proposed to the owner on 26 December 2026, and changed the same day after readin
 
 **Knowledge must lie on the path of the work.** A note that waits to be read changes nothing. So what an agent learned comes with the task, is named in the result, and is graded by what happened.
 
+**Two abilities carry everything: find the right scope, and act right in it.** The owner named them on 26 December 2026. No person can describe every kind of task before it comes, so the team must place and organise a task that it has never seen.
+
+## Scopes
+
+A scope is what it is today: a key and everything below it. Scopes sit inside each other: the workspace, an area, a goal, a task. Each holds what we know, how we work, who does what, and what is going on. Common knowledge sits high and applies to all below. Special knowledge sits low and bothers nobody else.
+
+| Act right | Rule |
+| --- | --- |
+| Read | The own scope and all above it. From others, only what the task links to |
+| Write | Only in the own scope. The server refuses the rest, and offers a task for the scope that owns it |
+| Decide | Only what the scope covers. The rest goes up |
+| Two rules differ | The nearest wins. A limit set by a person always holds |
+
+This narrows what an agent may do. It never widens the role of its key.
+
+**A new kind of task:**
+
+1. **Place it.** The lead names the nearest scopes, and why they fit.
+2. **Reuse, adapt or explore.** Without a team play that is close, open a scope and start with a small exploration, not a big plan.
+3. **Divide it,** so that each part fits one agent and needs little from the others. Each part is a smaller scope.
+4. **Staff it** with roles that exist, or with a temporary role: scope, job, what it must never do, and who it hands to.
+5. **Bring it together.** Results move up, and the small scope closes with its history.
+
+**The structure improves by what the server sees:**
+
+| Seen | Proposed by the lead |
+| --- | --- |
+| Too many tasks, conflicts or waiting in one scope | Split it |
+| Two scopes that keep needing each other | Merge them, or fix a handover |
+| The same knowledge proven in two scopes side by side | Move it to the scope above both |
+| Knowledge that keeps failing in one place | Limit it to where it works |
+| The same new kind of task for the third time | A lasting team play |
+
+So the shared mind is not one pile. Knowledge widens its scope one level at a time, as it proves itself.
+
+## What is kept
+
 Three things are kept. The first exists.
 
 | Thing | What it says | How it ends |
@@ -37,9 +74,9 @@ Three things are kept. The first exists.
 
 | Part | What it says | Who changes it |
 | --- | --- | --- |
-| Goal | What we want, how we know that it is done, and the end line | A person. An agent can propose |
+| Goal | What we want, how we know that it is done, and the end line | A person sets the top goal and its limits. The lead sets smaller goals inside it |
 | Big picture | One short page for each goal: known, ruled out, open, who works on what, what blocks us | The server gives the live state. A lead agent writes the judgement after each round |
-| Role | What it decides, what it must never do, what it hands to whom. It is part of an agent's folder | A person approves each version |
+| Role | What it decides, what it must never do, what it hands to whom. A lasting role is part of an agent's folder | The lead makes temporary ones inside its scope. A person approves lasting ones |
 | Team play | A way of working that needs several roles: steps, who does each, handovers, and why one agent is not enough | An agent proposes, the record moves it, a person makes it proven |
 | Shared method | What our words mean, how we measure, what counts as evidence | A person approves each version |
 | Common mistake | What goes wrong, when, and how to avoid it | Added when two agents made it. It ends when a check catches it |
@@ -58,7 +95,7 @@ An example: one group tries to prove a claim, another tries to break it, and nei
 | Status of a playbook | Who gets it with a task | How it gets there |
 | --- | --- | --- |
 | Shadow | Only the agent that wrote it, all its instances | The agent writes it at a push |
-| Trial | Every agent whose task fits it, marked "on trial", with its record | It helped in at least three tasks, by at least two different agents, and its end line was not crossed |
+| Trial | Every agent in the wider scope whose task fits it, marked "on trial", with its record | It helped in at least three tasks, by at least two different agents, and its end line was not crossed |
 | Proven | The same, before those on trial | A person approves that exact version |
 | Retired | Nobody. It can be found, with the reason | Its end line was crossed, or a person stopped it |
 
@@ -120,8 +157,8 @@ These papers are new, few were repeated, and none measured a shared memory for t
 
 | Step | Adds | It is worth keeping if |
 | --- | --- | --- |
-| 1 | Playbooks and questions of one agent, the five at a claim, naming them at a push, records, and tasks for what is due | On a second round of like tasks, agents with their own vault do better than those without, for the same tokens. No playbook stays without a record |
-| 2 | The shared mind: goals, big picture, roles, team plays, method, common mistakes, and playbooks on trial | On goals that need several roles, the team reaches more than one strong agent with the same tokens, and than the same team with a shared folder of notes. Its parts contradict each other less, and a mistake comes back less. Planted wrong playbooks do not spread |
+| 1 | Scopes: each task has one, gets what applies there, and writes only there. Playbooks and questions of one agent, the five at a claim, naming them at a push, records, and tasks for what is due | On a second round of like tasks, agents with their own vault do better than those without, for the same tokens. No playbook stays without a record |
+| 2 | The shared mind: goals, big picture, roles, team plays, method, common mistakes, and playbooks on trial | On goals that need several roles, among them kinds of task that nobody described, the team reaches more than one strong agent with the same tokens, and than the same team with a shared folder of notes. Its parts contradict each other less, and a mistake comes back less. Planted wrong playbooks do not spread |
 | 3 | Starting apart, and merges of groups | On problems with a hard check, the team gets there sooner than one agent, and we state the cost |
 | 4 | Conditions over facts that give a reminder at a claim, a push or a review | Reminders are used, not ignored |
 
