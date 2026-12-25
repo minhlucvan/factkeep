@@ -322,21 +322,21 @@ impl Git {
         Ok(String::from_utf8_lossy(&output).trim().to_owned())
     }
 
-    /// Tells Git that these files will be added, without staging what is in them.
-    pub fn intend_to_add(&self, paths: &[&str]) -> Result<Output, StoreError> {
-        let mut args = vec!["add", "--intent-to-add", "--"];
-        args.extend(paths);
-        self.read(&args, None)
-    }
-
-    /// Undoes `intend_to_add`. It never touches the files.
-    pub fn forget(&self, paths: &[&str]) -> Result<Output, StoreError> {
-        let input: String = paths.iter().map(|path| format!("{path}\0")).collect();
-        self.read(&["update-index", "--force-remove", "-z", "--stdin"], Some(input.as_bytes()))
+    /// Puts these files, as they are on disk, into this index.
+    pub fn add(&self, index: &Path, paths: &[&str]) -> Result<Output, StoreError> {
+        let mut command = self.command();
+        command.args(["--literal-pathspecs", "add", "--"]).args(paths).env("GIT_INDEX_FILE", index);
+        run(command, None)
     }
 
     /// Commits only these files, as the person would: with their hooks, signing and language.
-    pub fn commit(&self, paths: &[&str], message: &str, date: &str) -> Result<Output, StoreError> {
+    pub fn commit(
+        &self,
+        index: &Path,
+        paths: &[&str],
+        message: &str,
+        date: &str,
+    ) -> Result<Output, StoreError> {
         let input: String =
             paths.iter().map(|path| format!(":(top,literal){}{path}\0", self.prefix)).collect();
         let mut command = self.command();
@@ -345,6 +345,7 @@ impl Git {
             .args(["--pathspec-from-file=-", "--pathspec-file-nul"])
             .env("GIT_AUTHOR_DATE", date)
             .env("GIT_COMMITTER_DATE", date)
+            .env("GIT_INDEX_FILE", index)
             .env(COMMITTING, &self.dir);
         run(command, Some(input.as_bytes()))
     }

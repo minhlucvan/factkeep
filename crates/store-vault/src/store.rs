@@ -12,6 +12,7 @@ use factkeep_contract::{
 use crate::files::{self, Undo};
 use crate::git::{TRAILERS, failed, stderr};
 use crate::history::State;
+use crate::index::Index;
 use crate::{Latest, VaultStore, note};
 
 /// How long to wait for a person's own Git command.
@@ -156,20 +157,16 @@ fn attempt(
     let date = format!("@{seconds} {sign}{:02}{:02}", minutes.abs() / 60, minutes.abs() % 60);
 
     let mut undo = Undo::default();
-    let mut marked = false;
-    let stopped = carry_out(store, &plans, &message, &date, &mut undo, &mut marked).err();
+    let mut index = None;
+    let stopped = carry_out(store, &plans, &message, &date, &mut undo, &mut index).err();
     // Git can fail after it has made the commit, and a hook can change what is in it. Only reading it tells.
     let now = store.recorded().map_err(|error| lost(&error));
     if stopped.is_some() && now.as_ref().map_or(true, |now| find(&now.state, &changes, &numbers).is_none()) {
-        let new: Vec<_> =
-            plans.iter().filter(|plan| plan.old.is_none()).map(|plan| plan.path.as_str()).collect();
-        let forgotten =
-            if marked && !new.is_empty() { until_free(|| store.git.forget(&new)) } else { Ok(()) };
+        let shown = index.map_or(Ok(()), Index::back);
         let kept = undo.back(&store.git)?;
-        if let Err(Stop::Busy(reason) | Stop::Refused(StoreError::Backend(reason))) = forgotten {
+        if let Err(error) = shown {
             return Err(failed(format!(
-                "the files are as before, but Git still lists {} as new: run `git rm --cached` on them. Git said: {reason}",
-                new.join(", ")
+                "the files are as before, but Git may still list the notes as staged: run `git restore --staged` on them. {error}"
             ))
             .into());
         }
@@ -190,6 +187,7 @@ fn attempt(
             None => failed("the commit was not made: try again").into(),
         });
     }
+    let released = index.map_or(Ok(()), Index::keep);
     let now = now?;
     let Some(record) = find(&now.state, &changes, &numbers) else {
         return Err(failed(
@@ -198,6 +196,9 @@ fn attempt(
         )
         .into());
     };
+    released.map_err(|error| {
+        failed(format!("the commit was made, but Git's list of files is still locked. {error}"))
+    })?;
     Ok(Committed { commit: record.0, recorded_at: record.1, versions })
 }
 
@@ -320,7 +321,7 @@ fn carry_out(
     message: &str,
     date: &str,
     undo: &mut Undo,
-    marked: &mut bool,
+    held: &mut Option<Index>,
 ) -> Result<(), Stop> {
     for plan in plans {
         undo.write(&store.root, &plan.path, plan.old.as_deref(), &plan.on_disk)?;
@@ -345,12 +346,19 @@ fn carry_out(
         ))
         .into());
     }
-    let new: Vec<_> = plans.iter().filter(|plan| plan.old.is_none()).map(|plan| plan.path.as_str()).collect();
-    if !new.is_empty() {
-        *marked = true;
-        until_free(|| store.git.intend_to_add(&new))?;
-    }
-    until_free(|| store.git.commit(&paths, message, date))
+    let started = Instant::now();
+    let index = loop {
+        if let Some(index) = Index::hold(&store.git)? {
+            break held.insert(index);
+        }
+        if started.elapsed() >= PATIENCE {
+            return Err(Stop::Busy(format!("{} exists", store.git.dir.join("index.lock").display())));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    until_free(|| store.git.add(&index.ours, &paths))?;
+    index.show()?;
+    until_free(|| store.git.commit(&index.ours, &paths, message, date))
 }
 
 /// Runs a Git command again while someone else holds Git's own lock.

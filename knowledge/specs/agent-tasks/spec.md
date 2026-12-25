@@ -345,7 +345,7 @@ A write that is no push SHALL be checked for its role, its files and the locks i
 - **THEN** it is refused, and a proposal is stored under the name of its key
 
 ### Requirement: An instance without a chosen name hides nothing
-Where a caller did not choose the name of its instance, the depth SHALL follow the deepest task that any instance of that agent has worked on within 24 hours. A caller MUST count as one that did not choose, unless it is said that it did.
+Where a caller did not choose the name of its instance, the depth SHALL follow the deepest task that any instance of that agent has worked on within 24 hours. A caller MUST count as one that did not choose, unless it is said that it did. This SHALL hold for a push with next tasks and no claim too. A refusal for this reason MUST say how to give the instance a name.
 
 #### Scenario: An agent gets a new instance each time
 - **GIVEN** an agent that did not choose the name of its instance, and has another one for each claim
@@ -355,3 +355,8 @@ Where a caller did not choose the name of its instance, the depth SHALL follow t
 #### Scenario: Nothing is said about the instance
 - **WHEN** a caller is described without saying whether it chose the name of its instance
 - **THEN** it counts as one that did not
+
+#### Scenario: A push asks for tasks without a claim
+- **GIVEN** an agent that did not choose the name of its instance, and finished a task at depth 10 in another one
+- **WHEN** it pushes next tasks without naming a claim
+- **THEN** it is refused, and the message says how a program with work of its own can go on
