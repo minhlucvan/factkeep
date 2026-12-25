@@ -19,6 +19,11 @@ The store SHALL treat a note as a fact only if its front matter has a status tha
 - **WHEN** someone reads a note that uses them
 - **THEN** they get the translated status, kind, evidence and dates, and a day counts from its end in that offset
 
+#### Scenario: A period is given in days
+- **GIVEN** a note with a first and a last day of validity
+- **WHEN** someone reads it, or the store writes the same period
+- **THEN** it lasts from the start of the first day to the end of the last, in the folder's offset, and both are written as days
+
 #### Scenario: The settings have a mistake
 - **WHEN** the settings hold a name the store does not know
 - **THEN** opening the store is refused and the message names the file

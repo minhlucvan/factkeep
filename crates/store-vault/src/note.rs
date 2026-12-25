@@ -192,7 +192,7 @@ pub fn parse(source: &str, config: &Config) -> Note {
     let kind = reader.kind(status_word.as_deref());
     let key = reader.key();
     let value = reader.value(&fields.value);
-    let (from, until) = (reader.date("valid_from"), reader.date("valid_until"));
+    let (from, until) = (reader.first("valid_from"), reader.date("valid_until"));
     let mut fact = Fact::new(value.clone().unwrap_or_default(), kind, status);
     fact.text = text.to_owned();
     // An explicit `null` is an open end. An empty field says nothing.
@@ -281,22 +281,28 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// `None` if nothing is written, `Some(None)` for an explicit `null`.
+    /// A date that ends something, or that something waits for: a day counts until its end.
     fn date(&mut self, name: &str) -> Option<Option<Timestamp>> {
+        self.moment(name, end_of_day)
+    }
+
+    /// A date that starts something: a day counts from its start.
+    fn first(&mut self, name: &str) -> Option<Option<Timestamp>> {
+        self.moment(name, start_of_day)
+    }
+
+    /// `None` if nothing is written, `Some(None)` for an explicit `null`.
+    fn moment(&mut self, name: &str, of_day: OfDay) -> Option<Option<Timestamp>> {
         let entry = self.entry(name)?;
         let value = self.value(name)?;
         if value.is_null() {
             return Some(None);
         }
         let text = value.as_str().unwrap_or_default();
-        let date = if text.len() == 10 {
-            Timestamp::end_of_day(text, self.config.minutes_ahead)
-        } else {
-            text.parse()
-        };
+        let date = if text.len() == 10 { of_day(text, self.config.minutes_ahead) } else { text.parse().ok() };
         match date {
-            Ok(date) => Some(Some(date)),
-            Err(_) => {
+            Some(date) => Some(Some(date)),
+            None => {
                 self.mistake(
                     entry.line,
                     format!("`{name}` is not a date: {value}"),
@@ -414,7 +420,12 @@ pub fn render(
         set(&mut source, "kind", Some(word(fact.kind)))?;
         set(&mut source, "status", status(fact.status))?;
     }
-    let date = |date: Timestamp| date.to_string();
+    // People write days, so a moment that a day stands for is written as that day.
+    let written = |date: Timestamp, of_day: OfDay| {
+        let day = day(date, config.minutes_ahead);
+        if of_day(&day, config.minutes_ahead) == Some(date) { day } else { date.to_string() }
+    };
+    let date = |date: Timestamp| written(date, end_of_day);
     // Changing one field can change what another one means, so look again after each round.
     for _ in 0..4 {
         let read = meaning(&parse(&source, config)).ok_or("the note would no longer be a fact")?;
@@ -431,11 +442,11 @@ pub fn render(
             set(&mut source, &names.value, value())?;
         }
         if read.valid != fact.valid {
-            let end = |end: fn(Period) -> Option<Timestamp>| {
-                fact.valid.map(|valid| end(valid).map_or("null".into(), date))
+            let end = |end: fn(Period) -> Option<Timestamp>, of_day: OfDay| {
+                fact.valid.map(|valid| end(valid).map_or("null".into(), |date| written(date, of_day)))
             };
-            set(&mut source, "valid_from", end(|valid| valid.from))?;
-            set(&mut source, "valid_until", end(|valid| valid.until))?;
+            set(&mut source, "valid_from", end(|valid| valid.from, start_of_day))?;
+            set(&mut source, "valid_until", end(|valid| valid.until, end_of_day))?;
         }
         if read.public_at != fact.public_at {
             set(&mut source, &names.public, fact.public_at.map(date))?;
@@ -454,6 +465,25 @@ pub fn render(
         }
     }
     Err("the note cannot hold this fact exactly".into())
+}
+
+/// Turns a day into the moment it stands for, in a place this many minutes ahead of UTC.
+type OfDay = fn(&str, i32) -> Option<Timestamp>;
+
+fn end_of_day(day: &str, minutes_ahead: i32) -> Option<Timestamp> {
+    Timestamp::end_of_day(day, minutes_ahead).ok()
+}
+
+fn start_of_day(day: &str, minutes_ahead: i32) -> Option<Timestamp> {
+    const LENGTH: i64 = 86_400_000;
+    let end = end_of_day(day, minutes_ahead)?;
+    Timestamp::from_millis(end.as_millis() - LENGTH + 1).ok()
+}
+
+/// The day of a moment, in a place this many minutes ahead of UTC.
+pub fn day(moment: Timestamp, minutes_ahead: i32) -> String {
+    let local = Timestamp::from_millis(moment.as_millis() + i64::from(minutes_ahead) * 60_000);
+    local.unwrap_or(moment).to_string().chars().take(10).collect()
 }
 
 /// Writes, replaces or removes one field. A comment after the old value stays.
@@ -510,6 +540,24 @@ mod tests {
     fn finds_the_title_outside_code() {
         let text = "---\nstatus: wrong\n---\n```\n# no\n```\n#tag\n## two\n# Yes C# ##\n# later\n";
         assert_eq!(note(text).title.as_deref(), Some("Yes C#"));
+    }
+
+    /// Scenario: vault-store: A period is given in days
+    #[test]
+    fn a_period_holds_its_first_and_last_day() {
+        let config = Config::parse(b"utc_offset = \"+07:00\"").unwrap();
+        let source = "---\nstatus: supported\nvalid_from: 2026-03-01\nvalid_until: 2026-03-31\n---\n# Rent\n";
+        let fact = |source: &str| parse(source, &config).draft.unwrap().fact;
+        let valid = fact(source).valid.unwrap();
+        assert_eq!(valid.from.unwrap().to_string(), "2026-02-28T17:00:00Z");
+        assert_eq!(valid.until.unwrap().to_string(), "2026-03-31T16:59:59.999Z");
+
+        let written = render(None, &fact(source), &config, |note| Some(note.draft.clone()?.fact)).unwrap();
+        assert!(written.contains("\nvalid_from: 2026-03-01\nvalid_until: 2026-03-31\n"), "{written}");
+        let mut exact = fact(source);
+        exact.due = Some("2026-03-31T12:00:00Z".parse().unwrap());
+        let written = render(Some(source), &exact, &config, |note| Some(note.draft.clone()?.fact)).unwrap();
+        assert!(written.contains("\ndue: 2026-03-31T12:00:00Z\n"), "{written}");
     }
 
     #[test]

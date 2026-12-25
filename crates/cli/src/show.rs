@@ -274,9 +274,13 @@ pub fn check(check: &Check) -> String {
         let _ = writeln!(text, "{}{line}  {}", safe(&problem.path), safe(&problem.problem));
         part(&mut text, "fix", &problem.fix);
     }
-    text += &findings(&check.findings);
     let problems = check.problems.as_ref().map_or(0, Vec::len);
-    let _ = writeln!(text, "{} facts and {problems} notes need attention", check.findings.len());
+    if let Some(reason) = &check.not_reviewed {
+        let _ = writeln!(text, "{problems} problems in notes. The facts were not reviewed: {}", safe(reason));
+        return text;
+    }
+    text += &findings(&check.findings);
+    let _ = writeln!(text, "{} facts need attention, and {problems} problems in notes", check.findings.len());
     text
 }
 

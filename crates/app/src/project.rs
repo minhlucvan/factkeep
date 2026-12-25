@@ -80,7 +80,14 @@ impl Project {
         let settings = Settings { store: store.to_owned(), utc_offset: None };
         let text = toml::to_string(&settings).map_err(|error| failed(error.to_string()))?;
         // The store comes first, so a project file never names one that could not be made.
-        AnyStore::create(&address, clock)?;
+        let missing: Vec<_> = made[0].ancestors().take_while(|folder| !folder.exists()).collect();
+        if let Err(error) = AnyStore::create(&address, clock) {
+            for folder in missing {
+                // Only an empty folder goes, so nothing that someone else put there is lost.
+                std::fs::remove_dir(folder).ok();
+            }
+            return Err(error);
+        }
         let mut open = std::fs::File::create_new(&file).map_err(|error| match error.kind() {
             ErrorKind::AlreadyExists => taken(),
             _ => failed(error.to_string()),

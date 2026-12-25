@@ -81,12 +81,21 @@ One more was found by reading the app's loader, which reads twice to see that no
 test an_unchanged_edit_reads_the_same_later ... FAILED
 ```
 
+Found on a real vault after the merge. `cargo test -p factkeep-store-vault --lib a_period`:
+
+```text
+thread 'note::tests::a_period_holds_its_first_and_last_day' panicked at crates/store-vault/src/note.rs:535:9:
+  left: "2026-03-01T16:59:59.999Z"
+ right: "2026-02-28T17:00:00Z"
+```
+
 ## Green
 
 The same command:
 
 ```text
 test a_deleted_note_keeps_its_past ... ok
+test note::tests::a_period_holds_its_first_and_last_day ... ok
 test a_dry_run_changes_nothing ... ok
 test a_hook_can_read_the_store ... ok
 test a_link_keeps_the_version_it_had ... ok

@@ -2,12 +2,12 @@
 
 use std::path::Path;
 
-use factkeep_contract::{Key, Status, StoreError, Timestamp};
+use factkeep_contract::{Key, Status, StoreError};
 use serde_json::Value;
 
 use crate::config::word;
 use crate::git::failed;
-use crate::note::Mistake;
+use crate::note::{Mistake, day};
 use crate::{Latest, files, links, names, note};
 
 const OPEN: &str = "<!-- factkeep:list";
@@ -159,11 +159,6 @@ fn cell(text: &str) -> String {
         made.push('…');
     }
     made
-}
-
-fn day(moment: Timestamp, minutes_ahead: i32) -> String {
-    let local = Timestamp::from_millis(moment.as_millis() + i64::from(minutes_ahead) * 60_000);
-    local.unwrap_or(moment).to_string().chars().take(10).collect()
 }
 
 /// The path of a note as seen from another one.

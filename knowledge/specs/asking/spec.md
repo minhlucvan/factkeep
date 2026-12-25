@@ -1,0 +1,95 @@
+# asking Specification
+
+## Purpose
+
+What people and agents can ask of the facts in any store, and what every answer promises, so that nobody relies on a fact without seeing that it needs attention.
+
+## Requirements
+
+### Requirement: Every question uses one view
+A question SHALL be asked of the latest facts, as of a date, or as public by a date, and the whole answer MUST come from that view. Whoever holds a past view MUST NOT be able to reach another view through it.
+
+#### Scenario: A question is asked as of a date
+- **GIVEN** `spend` was 1 in March and 2 in May, and `pace` was added in May
+- **WHEN** someone gets, finds, explains, lists the history and reviews as of April
+- **THEN** every answer holds version 1 of `spend` and nothing about `pace`
+
+#### Scenario: A question is asked of what was public
+- **GIVEN** `team/pace` rests on `outside/spend`, which became public in May
+- **WHEN** someone searches `team` as public by April, and then by June
+- **THEN** the first answer is empty and the second holds `team/pace` only
+
+#### Scenario: Someone tries to leave a past view
+- **GIVEN** facts opened as of April
+- **WHEN** someone asks them for the latest view
+- **THEN** it is refused
+
+### Requirement: An answer comes from one moment
+An answer that takes several reads SHALL hold only facts that were in the store together. If the store does not stay still, the question MUST be refused and never answered with a mixture.
+
+#### Scenario: Facts change while they are read
+- **GIVEN** `a`, and another agent that changes `a` and adds `b` in one commit
+- **WHEN** that commit lands while someone is finding facts
+- **THEN** the answer holds the old `a` alone, or the new `a` with `b`, and never the new `a` alone
+
+#### Scenario: The store never stays still
+- **WHEN** another agent writes between every two reads
+- **THEN** the question ends with an error that says to try again
+
+### Requirement: An answer says what needs attention
+Every fact in an answer SHALL come with the reasons it needs attention, also when the cause lies outside the scope that was asked. In a past view, dates SHALL be judged on the date of the view.
+
+#### Scenario: A stale fact is read
+- **GIVEN** `team/pace` rests on version 1 of `outside/spend`, which is now at version 2
+- **WHEN** someone gets `team/pace`, or searches `team`
+- **THEN** the fact comes with the reason that `outside/spend` moved
+
+### Requirement: Facts are found by words
+A search SHALL return the facts whose key, value, text or evidence hold every word, without regard to case or accents, in key order. It SHALL accept a scope, a status and a kind.
+
+#### Scenario: Words are typed without accents
+- **GIVEN** a fact whose text says "Đà Nẵng" and one that says "Café"
+- **WHEN** someone searches `da nang`, and then `CAFÉ`
+- **THEN** each search finds its fact
+
+#### Scenario: One word is missing
+- **WHEN** a fact holds one of two words
+- **THEN** it is not found
+
+#### Scenario: A search is narrowed
+- **WHEN** someone searches with a scope, a status or a kind
+- **THEN** only facts that fit all of them are returned, and the status `stale` also finds facts whose sources moved
+
+#### Scenario: There are more facts than asked for
+- **GIVEN** more facts than one page of a store
+- **WHEN** someone searches with a limit, each time after the last key of the answer before
+- **THEN** each answer says how many there are and where to go on, and together they hold every fact once
+
+### Requirement: A fact can be explained
+An explanation SHALL show the versions a fact was built from at every step, the version each has now, their evidence, and which facts rest on it.
+
+#### Scenario: A fact is explained
+- **GIVEN** `alert` rests on `pace`, which rests on version 1 of `spend`, now at version 2
+- **WHEN** someone explains `pace`
+- **THEN** they see the value and evidence of version 1 of `spend`, that it is now at version 2, and that `alert` rests on `pace`
+
+#### Scenario: An explanation meets a loop
+- **GIVEN** two facts that rest on each other
+- **WHEN** someone explains one of them
+- **THEN** the answer ends and shows the sources of each version once
+
+### Requirement: The versions of a fact are listed
+A history SHALL list the versions of a fact that its view may show, oldest first.
+
+#### Scenario: Some versions were public
+- **GIVEN** three versions of `spend`, public in January, March and May
+- **WHEN** someone lists its history as public by April
+- **THEN** they get the first two versions
+
+### Requirement: Dates to look again are listed ahead of time
+A list of due facts SHALL hold only facts whose date to look again has come, or comes within the days asked.
+
+#### Scenario: A fact is due soon
+- **GIVEN** a fact due in ten days
+- **WHEN** someone asks what is due now, and then within 14 days
+- **THEN** only the second answer holds it

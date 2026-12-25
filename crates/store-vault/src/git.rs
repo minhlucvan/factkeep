@@ -76,7 +76,9 @@ impl Git {
         if !asked.status.success() {
             let reason = stderr(&asked);
             return Err(failed(if reason.contains("not a git repository") {
-                format!("{shown} is not in a Git repository: run `git init` there first")
+                format!(
+                    "{shown} is not in a Git repository: run `git init` in it, or in a folder above it, first"
+                )
             } else {
                 format!("Git cannot use {shown}: {reason}")
             }));

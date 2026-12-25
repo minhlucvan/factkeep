@@ -134,6 +134,13 @@ impl Facts<AnyStore> {
             (AnyStore::Vault(vault), View::Latest) => Some(vault.problems()?),
             _ => None,
         };
-        Ok(Check { problems, findings: self.review(scope).await? })
+        match self.review(scope).await {
+            Ok(findings) => Ok(Check { problems, findings, not_reviewed: None }),
+            // One of the notes to fix is probably the cause, so the list matters more than the failure.
+            Err(Error::Store(error)) if problems.as_ref().is_some_and(|problems| !problems.is_empty()) => {
+                Ok(Check { problems, findings: Vec::new(), not_reviewed: Some(error.to_string()) })
+            }
+            Err(error) => Err(error),
+        }
     }
 }

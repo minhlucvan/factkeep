@@ -229,12 +229,59 @@ fn one_past_view_at_most() {
     }
 }
 
+fn git(folder: &Path, args: &[&str]) {
+    assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
+}
+
+/// Scenario: command-line: A note cannot be read
+#[test]
+fn a_check_lists_every_note_to_fix() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    json(here, &["init", "--store", "vault://./notes"]);
+    fs::write(here.join("notes/bad.md"), "---\nstatus: supported\ndue: soon\n---\n# Bad\n").unwrap();
+    fs::write(here.join("notes/link.md"), "A link to [[nothing]].\n").unwrap();
+    let output = run(here, &["check", "--json"]);
+    assert_eq!(code(&output), 1, "{}", err(&output));
+    let check: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let paths: Vec<_> = check["problems"].as_array().unwrap().iter().map(|found| &found["path"]).collect();
+    assert_eq!(paths, ["bad.md", "link.md"]);
+    assert!(check["not_reviewed"].as_str().unwrap().contains("bad"), "{check}");
+    let text = out(&run(here, &["check"]));
+    assert!(text.contains("facts were not reviewed"), "{text}");
+}
+
+/// Scenario: command-line: A project cannot be started
+#[test]
+fn a_failed_init_leaves_nothing() {
+    let folder = folder();
+    let output = run(folder.path(), &["init", "--store", "vault://./deep/notes"]);
+    assert_eq!(code(&output), 2);
+    assert!(err(&output).contains("git init"), "{}", err(&output));
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+}
+
+/// Scenario: command-line: The vault says where its days end
+#[test]
+fn a_day_counts_where_the_vault_is() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    json(here, &["init", "--store", "vault://./notes"]);
+    fs::write(here.join("notes/factkeep.toml"), "utc_offset = \"+07:00\"\n").unwrap();
+    json(here, &["add", "rent", "--value", "9", "--kind", "asserted", "--due", "2027-03-01"]);
+    let note = fs::read_to_string(here.join("notes/rent.md")).unwrap();
+    assert!(note.contains("due: 2027-03-01\n"), "{note}");
+    assert_eq!(json(here, &["get", "rent"])["facts"][0]["fact"]["due"], "2027-03-01T16:59:59.999Z");
+}
+
 /// Every step is its own process, so this shows that facts last, over any address.
 fn a_project_from_start_to_finish(address: &str) {
     let folder = folder();
     let here = folder.path();
     if address.starts_with("vault") {
-        assert!(Command::new("git").args(["init", "--quiet"]).current_dir(here).status().unwrap().success());
+        git(here, &["init", "--quiet"]);
     }
     json(here, &["init", "--store", address]);
     assert!(here.join(".factkeep.toml").is_file());

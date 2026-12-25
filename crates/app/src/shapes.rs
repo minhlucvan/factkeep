@@ -156,12 +156,17 @@ pub struct Check {
     pub problems: Option<Vec<Problem>>,
     /// The facts that need attention.
     pub findings: Vec<Finding>,
+    /// Why the facts could not be reviewed, if a note stopped it. `findings` is empty then, and says nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_reviewed: Option<String>,
 }
 
 impl Check {
     /// Whether there is nothing to do.
     pub fn is_clean(&self) -> bool {
-        self.findings.is_empty() && self.problems.as_ref().is_none_or(Vec::is_empty)
+        self.not_reviewed.is_none()
+            && self.findings.is_empty()
+            && self.problems.as_ref().is_none_or(Vec::is_empty)
     }
 }
 

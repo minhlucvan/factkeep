@@ -100,6 +100,11 @@ impl VaultStore {
         care::problems(&self.root, &self.latest()?)
     }
 
+    /// How many minutes days here are ahead of UTC, if `factkeep.toml` says so.
+    pub fn utc_offset(&self) -> Result<Option<i32>, StoreError> {
+        Ok(self.recorded()?.config.offset())
+    }
+
     /// Rewrites the generated lists inside notes. Returns the files that changed, or would change if `dry_run`.
     pub fn build_lists(&self, dry_run: bool) -> Result<Vec<String>, StoreError> {
         if dry_run {

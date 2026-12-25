@@ -72,6 +72,11 @@ impl Config {
         Ok(config)
     }
 
+    /// How far this place is ahead of UTC, if the folder says so.
+    pub fn offset(&self) -> Option<i32> {
+        self.utc_offset.is_some().then_some(self.minutes_ahead)
+    }
+
     pub fn status(&self, word: &str) -> Option<Status> {
         self.status.get(word).copied().or_else(|| ours(word))
     }
