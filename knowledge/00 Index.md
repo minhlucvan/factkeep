@@ -79,7 +79,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 39 scenarios
-- [[specs/team-app/spec|team-app]]: 35 scenarios
+- [[specs/team-app/spec|team-app]]: 39 scenarios
 - [[specs/team-commands/spec|team-commands]]: 15 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
@@ -87,6 +87,5 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
-- [[changes/show-waiting-facts/proposal|show-waiting-facts]]
 
 <!-- auto:end -->
