@@ -88,6 +88,8 @@ pub struct Search {
     pub status: Option<Status>,
     /// Only facts of this kind.
     pub kind: Option<Kind>,
+    /// Only facts whose shown version was written by an agent, model, session or person with this in its name.
+    pub by: Option<String>,
     /// Only keys after this one: the `next` of the answer before.
     pub after: Option<Key>,
 }

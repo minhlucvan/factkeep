@@ -3,11 +3,13 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod author;
 mod fact;
 mod key;
 mod store;
 mod time;
 
+pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
 pub use store::{At, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write};

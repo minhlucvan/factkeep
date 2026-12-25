@@ -14,6 +14,7 @@ use serde_json::Value;
 #[command(name = "factkeep", version, max_term_width = 100)]
 #[command(after_help = "\
 Dates are a day such as 2026-12-25, which counts until its end, or a moment such as 2026-12-25T09:30:00Z.
+A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION and FACTKEEP_PERSON.
 Exit codes: 0 done, 1 `check` found something, 2 the command could not do its work.")]
 pub struct Cli {
     /// The store: vault://FOLDER or sqlite://FILE. Else FACTKEEP_STORE, else the nearest .factkeep.toml
@@ -57,6 +58,9 @@ pub enum Command {
         /// Only this status. `stale` also finds facts whose sources moved
         #[arg(long, value_parser = one_of::<Status>(STATUSES))]
         status: Option<Status>,
+        /// Only facts last written by an agent, model, session or person with this in its name
+        #[arg(long, value_name = "NAME")]
+        by: Option<String>,
         /// Only this kind
         #[arg(long, value_parser = one_of::<Kind>(KINDS))]
         kind: Option<Kind>,

@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard};
 
 use factkeep_contract::{
-    At, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Version, Write,
+    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp,
+    Version, Write,
 };
 
 /// Keeps every version until it is dropped.
@@ -92,7 +93,13 @@ impl Store for MemoryStore {
             .collect())
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        by.check()?;
         let mut history = self.lock()?;
         let mut written = BTreeSet::new();
         for write in &writes {
@@ -134,7 +141,7 @@ impl Store for MemoryStore {
                     Some(record) => Version(record.version.0 + 1),
                     None => Version(1),
                 };
-                let record = Record { key: key.clone(), version, commit, recorded_at, fact };
+                let record = Record { key: key.clone(), version, commit, recorded_at, by: by.clone(), fact };
                 history.records.entry(key).or_default().push(record);
                 version
             })

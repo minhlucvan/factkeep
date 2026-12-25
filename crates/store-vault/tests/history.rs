@@ -208,3 +208,62 @@ fn never_answers_from_an_old_copy() {
     repo.put("factkeep.toml", "[status]\nknown = \"supported\"\n");
     assert_eq!(names(&one, At::Latest), ["a", "b"]);
 }
+
+/// Scenario: vault-store: A person looks with Git
+#[test]
+fn git_shows_the_author() {
+    let repo = Repo::new();
+    let store = repo.open();
+    let by = Author { agent: Some("importer".into()), session: Some("run 7".into()), ..Author::default() };
+    let fact = number(1);
+    let writes = vec![Write { key: key("a"), fact }];
+    block_on(store.commit(writes, vec![Expected { key: key("a"), version: None }], by.clone())).unwrap();
+    let message = repo.git(&["log", "-1", "--format=%B"]);
+    assert!(message.contains("\nFactkeep-Agent: importer\nFactkeep-Session: run 7"), "{message}");
+    assert!(!repo.text("a.md").contains("importer"));
+    assert_eq!(get(&repo.open(), "a", At::Latest).unwrap().by, by);
+}
+
+/// Scenario: vault-store: A person edits a note by hand
+#[test]
+fn a_hand_edit_shows_the_git_name() {
+    let repo = Repo::new();
+    repo.put("a.md", &note(1));
+    let store = repo.open();
+    assert_eq!(get(&store, "a", At::Latest).unwrap().by, Author::default(), "nobody committed it yet");
+    repo.git(&["add", "-A"]);
+    let name = "user.name=Đặng \u{1f}Hà";
+    repo.git(&["-c", name, "-c", "user.email=ha@example.com", "commit", "-qm", "Edit"]);
+    let by = get(&store, "a", At::Latest).unwrap().by;
+    assert!(by.agent.is_none() && by.check().is_ok(), "{by:?}");
+    assert!(by.person.as_ref().is_none_or(|name| !name.contains("example.com")), "{by:?}");
+    repo.put("a.md", &note(2));
+    repo.git(&["add", "-A"]);
+    repo.git(&["-c", "user.name=Đặng Hà", "-c", "user.email=ha@example.com", "commit", "-qm", "Edit"]);
+    assert_eq!(get(&store, "a", At::Latest).unwrap().by.person.as_deref(), Some("Đặng Hà"));
+}
+
+/// People set Git up in ways that change how it writes and shows a message.
+#[test]
+fn git_settings_do_not_change_the_author() {
+    let repo = Repo::new();
+    for (name, value) in [("trailer.separators", "="), ("i18n.logOutputEncoding", "ISO-8859-1")] {
+        repo.git(&["config", name, value]);
+    }
+    let by = Author { person: Some("Đặng Hà".into()), ..Author::default() };
+    let writes = vec![Write { key: key("a"), fact: number(1) }];
+    let store = repo.open();
+    block_on(store.commit(writes, vec![Expected { key: key("a"), version: None }], by.clone())).unwrap();
+    assert_eq!(get(&store, "a", At::Latest).unwrap().by, by);
+
+    // Git would record this name wrongly, so nothing may be written.
+    repo.git(&["config", "i18n.commitEncoding", "ISO-8859-1"]);
+    let again = |by: &Author| {
+        let writes = vec![Write { key: key("b"), fact: number(1) }];
+        block_on(store.commit(writes, vec![Expected { key: key("b"), version: None }], by.clone()))
+    };
+    let error = again(&by).unwrap_err().to_string();
+    assert!(error.contains("git config i18n.commitEncoding UTF-8"), "{error}");
+    assert_eq!(names(&store, At::Latest), ["a"]);
+    again(&Author { person: Some("Ha".into()), ..Author::default() }).unwrap();
+}

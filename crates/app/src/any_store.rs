@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use factkeep_contract::{At, Clock, Committed, Expected, Key, Page, Record, Store, StoreError, Write};
+use factkeep_contract::{
+    At, Author, Clock, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+};
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_store_vault::VaultStore;
@@ -131,11 +133,16 @@ impl Store for AnyStore {
         }
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
         match self {
-            Self::Memory(store) => store.commit(writes, expected).await,
-            Self::Sqlite(store) => store.commit(writes, expected).await,
-            Self::Vault(store) => store.commit(writes, expected).await,
+            Self::Memory(store) => store.commit(writes, expected, by).await,
+            Self::Sqlite(store) => store.commit(writes, expected, by).await,
+            Self::Vault(store) => store.commit(writes, expected, by).await,
         }
     }
 }

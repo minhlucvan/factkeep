@@ -83,7 +83,10 @@ impl Error {
             Self::Busy => "busy",
             Self::Invalid(_)
             | Self::Store(
-                StoreError::MissingExpectation(_) | StoreError::DuplicateWrite(_) | StoreError::TooDeep(_),
+                StoreError::MissingExpectation(_)
+                | StoreError::DuplicateWrite(_)
+                | StoreError::TooDeep(_)
+                | StoreError::WrongName(_),
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Address(_) => "address",

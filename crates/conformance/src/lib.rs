@@ -45,6 +45,9 @@ macro_rules! store_tests {
             accepts_a_value_as_deep_as_allowed
             adds_no_version_for_the_same_fact
             adds_versions_only_for_changed_facts
+            every_version_shows_its_author
+            repeating_a_fact_keeps_its_author
+            refuses_a_name_that_misleads
         );
     };
     (@each $make:expr; $($behaviour:ident)*) => {

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, moment, system_clock,
+    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, author_from, moment, system_clock,
 };
 use pollster::block_on;
 use serde_json::json;
@@ -15,6 +15,7 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
     let here = std::env::current_dir()
         .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
     let clock = system_clock()?;
+    let author = author_from(|name| std::env::var(name).ok())?;
     let named = named_store(cli.store)?;
     if let Command::Init { dry } = &cli.command {
         if cli.as_of.is_some() || cli.public_by.is_some() {
@@ -43,7 +44,7 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
             return Err(Error::Invalid(problem.into()));
         }
     };
-    let facts = Facts::new(store, clock).at(view)?;
+    let facts = Facts::new(store, clock).by(author).at(view)?;
     execute(&facts, cli.command, utc_offset)
 }
 
@@ -79,8 +80,8 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             let json = json!({"facts": found, "missing": missing});
             Said::new(show::facts(&found, &missing), json)
         }
-        Command::Find { words, scope, status, kind, limit, after } => {
-            let search = Search { words: words.join(" "), scope, status, kind, after };
+        Command::Find { words, scope, status, by, kind, limit, after } => {
+            let search = Search { words: words.join(" "), scope, status, kind, by, after };
             let found = block_on(facts.find(&search, limit))?;
             Said::new(show::found(&found), json!(found))
         }
