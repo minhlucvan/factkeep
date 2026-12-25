@@ -48,6 +48,8 @@ macro_rules! store_tests {
             every_version_shows_its_author
             repeating_a_fact_keeps_its_author
             refuses_a_name_that_misleads
+            says_what_changed_after_a_commit
+            says_what_changed_in_parts
         );
     };
     (@each $make:expr; $($behaviour:ident)*) => {

@@ -3,7 +3,11 @@
 //! [`shapes`] holds what every way in shares: the server, the MCP tools, the command line and the web app.
 //! [`Team`] does the work, and checks what each [`shapes::Who`] may do.
 
+mod asking;
+mod claiming;
 mod error;
+mod index;
+mod pushing;
 pub mod shapes;
 mod team;
 

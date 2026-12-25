@@ -6,7 +6,7 @@ use crate::author::MAX_NAME;
 use crate::{Author, Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CommitId(pub u64);
 

@@ -272,3 +272,38 @@ fn questions_and_changes_can_move_between_threads() {
     movable(world.facts.apply(&[], false));
     movable(world.facts.rename(&name, &name, false));
 }
+
+/// Scenario: asking: The store also holds tasks
+#[test]
+fn what_factkeep_keeps_for_itself_stays_out_of_the_way() {
+    let world = World::new();
+    let due = json!({"value": 1, "kind": "asserted", "due": "2026-01-02T00:00:00Z"});
+    world.add("spend", due.clone());
+    world.add("sys/tasks/a", due);
+    world.on("02-01");
+    let names = |findings: Vec<factkeep_app::Finding>| -> Vec<String> {
+        findings.into_iter().map(|finding| finding.key.to_string()).collect()
+    };
+    let facts = &world.facts;
+    let asked = |place: Option<&str>| {
+        let place = place.map(key);
+        let search = Search { scope: place.clone(), ..Search::default() };
+        let places: Vec<_> = place.clone().map(factkeep_app::Place::Folder).into_iter().collect();
+        let read = block_on(facts.read_places(&places)).unwrap().facts;
+        [
+            found(facts, &search),
+            names(block_on(facts.review(place.as_ref())).unwrap()),
+            names(block_on(facts.due(place.as_ref(), 0)).unwrap()),
+            read.into_iter().map(|seen| seen.record.key.to_string()).collect(),
+        ]
+    };
+    for answer in asked(None) {
+        assert_eq!(answer, ["spend"]);
+    }
+    for scope in ["sys", "sys/tasks"] {
+        for answer in asked(Some(scope)) {
+            assert_eq!(answer, ["sys/tasks/a"]);
+        }
+    }
+    assert!(get(facts, "sys/tasks/a").is_some(), "a key that is named is always given");
+}
