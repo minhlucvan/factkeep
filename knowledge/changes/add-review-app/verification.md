@@ -162,11 +162,10 @@ By an agent that did not write the code, with working proofs. It confirmed the s
 | Medium | Settling sealed an agent's words | A record of the person's own |
 | Low | Unconfirmed author pushed out of sight; home trusted unsealed records; a source named `constructor`; early connections; a planted key file | Fixed. The early connection was not seen in this browser |
 
-The reviewer has not looked at the fixes.
+A second review looked at the fixes: see below.
 
 ## Not run
 
-- `factkeep review`: the command line does not have it yet. The example calls the same function.
 - `cargo deny`: it is not installed here. The licences of all 90 outside crates were read from `cargo metadata`, and `deny.toml` allows each. Its list of known flaws was not consulted.
 - Safari, Firefox, a real phone, a screen reader, Linux and Windows. On Windows nothing checks who can read the seal key.
 
@@ -187,3 +186,36 @@ The tests start the built program at a terminal that `script` makes, and speak t
 Not run: `cargo deny`, which is not installed here. Read from `cargo metadata` and the licence files instead: `pulldown-cmark` is MIT, `sha2` is MIT or Apache-2.0, and each crate that they use can be had under MIT. `deny.toml` allows both. Known flaws and withdrawn versions were not checked.
 
 Not tried: the command on Linux and Windows.
+
+## Second security review
+
+By another agent that did not write the code, with programs that show each finding. It found no way to forge a seal, to run stored script, or to read without the secret. Each finding became a test that failed first, except the two that only a browser shows.
+
+```text
+second_look:   test result: FAILED. 0 passed; 12 failed
+core:          test result: FAILED. 54 passed; 5 failed
+command line:  test a_commit_that_is_amended_is_not_approved_unseen ... FAILED
+```
+
+| Weight | Finding | Outcome |
+| --- | --- | --- |
+| High | An approval sealed what the store held then, not what was shown | The page sends back the name of what it showed. Tested with `git commit --amend` in a vault |
+| High | "Nothing changed" was said about another kind of value, order, chart or place of a citation | Each is named. If nothing can be named, the page says that |
+| High | Signs such as `&Pay;`, and words shown elsewhere, covered for hidden words | The parser says which part of the source is shown. All the rest is looked at |
+| High | Status, dates and how a fact is known were approved unseen | Shown below the title and with each source |
+| Medium | A source changed in place kept the approval | The seal covers the direct sources |
+| Medium | A link with a false secret signed the person out | A new secret is kept only if the app accepts it. Seen in the browser |
+| Medium | An unsealed approval took a proposed fact off the first page | Only the person's own decisions count there |
+| Low | A flood of connections cut off answers | One that is being answered never goes |
+| Low | Empty links, lost strikethrough, list numbers, comments on no version, long titles, the number of sources, a connection left open, three groups of invisible characters, the owner of the key | Fixed. The connection left open, when the system has no thread to spare, has no test |
+
+Broken on purpose: 29 rules, 28 caught. One was missed at first, about a chart that shows another table; its test is now better. The one that is still missed changes nothing: a refusal that is sealed with its sources stands all the same, because the app compares sources only for approvals.
+
+In the browser: a false link kept the person signed in; a decision about something that changed was refused with "Open it again", and worked after that; a long title was shown in full; no sideways scrolling at 375 px. This also showed the new notes struck through, which is fixed.
+
+What remains:
+
+- A seal made before this change no longer counts. Nothing was released with it.
+- Facts deeper than the direct sources are not in the seal. If one is changed in place, the approval stays.
+- The one invisible character that gives an emoji its color is shown as it is, but only right after an emoji.
+- If 64 programs with whole requests refuse to read their answers, new connections are closed for up to 10 seconds.

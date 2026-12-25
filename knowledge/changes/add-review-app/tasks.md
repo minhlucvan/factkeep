@@ -36,3 +36,8 @@ The owner approved building without a further stop.
 
 - [x] 6.1 Start the app with `factkeep review`, at a terminal only; `cargo test -p factkeep --test review`
 - [x] 6.2 Write `docs/review.md` and the options in `docs/commands.md`; `cargo test -p factkeep --test documents`
+
+## 7. Second review
+
+- [x] 7.1 Turn each finding into a test that fails; `cargo test -p factkeep-review --test second_look`
+- [x] 7.2 Fix them, break the fixes on purpose, and look in the browser

@@ -409,8 +409,8 @@ function drawBlock(block, cites, said) {
   if (block.shape === "table") known.reach = drawTable(element, block, cites, said);
   else if (block.shape === "chart") {
     drawChart(element, block);
-    if (block.drawn_before) element.append(h("p", { class: "small cell-was" }, `Before, it was drawn as ${block.drawn_before}.`));
-    if (block.other_table) element.append(h("p", { class: "small cell-was" }, "Before, it showed another table."));
+    if (block.drawn_before) element.append(h("p", { class: "soft small" }, `Before, it was drawn as ${block.drawn_before}.`));
+    if (block.other_table) element.append(h("p", { class: "soft small" }, "Before, it showed another table."));
   }
   else if (block.shape === "rule") element.setAttribute("role", "separator");
   else {
@@ -516,7 +516,7 @@ function drawTable(element, block, cites, said) {
   element.append(h("div", { class: "scroll" }, table));
   if (block.gone_rows?.length > 200) element.append(h("p", { class: "soft small" }, `${block.gone_rows.length - 200} more rows are gone.`));
   if (rows.length > 150) element.append(h("p", { class: "soft small" }, `${rows.length.toLocaleString("en-GB")} rows`));
-  if (block.reordered) element.append(h("p", { class: "small cell-was" }, `The ${block.reordered} are in another order than before.`));
+  if (block.reordered) element.append(h("p", { class: "soft small" }, `The ${block.reordered} are in another order than before.`));
   if (block.gone_columns?.length) element.append(h("p", { class: "soft small cell-was" }, `Columns that are gone: ${block.gone_columns.join(", ")}`));
   return reach;
 }

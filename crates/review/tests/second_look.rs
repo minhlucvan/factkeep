@@ -152,6 +152,27 @@ fn an_approval_covers_its_sources() {
     assert_eq!(desk.see(REPORT)["standing"], "refused");
 }
 
+/// A seal names the sources it was made for in plain text. Nobody may write another name there.
+#[test]
+fn the_name_of_the_sources_is_sealed_too() {
+    const DECISION: &str = "reviews/reports/july/decision";
+    let seal_of = |fact: &Fact| fact.value["review"]["seal"].as_str().unwrap().to_owned();
+    let desk = amended();
+    desk.store.amend("spend/search", number(999_999, "ads-july.csv"));
+    desk.decide(REPORT, 1, "approve", "");
+    let wanted = seal_of(&latest(&*desk.store, DECISION).unwrap().fact);
+
+    let desk = amended();
+    desk.decide(REPORT, 1, "approve", "");
+    let mut fact = latest(&*desk.store, DECISION).unwrap().fact;
+    let mine = seal_of(&fact);
+    let (mac, sources) = (mine.split_once('.').unwrap().0, wanted.split_once('.').unwrap().1);
+    fact.value["review"]["seal"] = json!(format!("{mac}.{sources}"));
+    desk.store.amend("spend/search", number(999_999, "ads-july.csv"));
+    desk.store.amend(DECISION, fact);
+    assert_eq!(desk.see(REPORT)["standing"], "waiting");
+}
+
 /// Whether the page would say that nothing changed.
 fn silent(view: &Value) -> bool {
     let marked = view["blocks"].as_array().unwrap().iter().any(|block| !block["change"].is_null());
@@ -230,14 +251,12 @@ fn another_chart_is_a_change() {
         (&seen["blocks"][1]["change"], &seen["blocks"][1]["drawn_before"]),
         (&json!("changed"), &json!("bars"))
     );
+    // The chart is the same words, and shows the numbers of a table that is new above it.
     let other = "\n# B\n\n| N | V |\n| - | - |\n| a | 9 |\n";
-    let seen = between(
-        text(&format!("{table}{}{other}", chart("bar"))),
-        text(&format!("{table}{other}{}", chart("bar"))),
-    );
-    let blocks = seen["blocks"].as_array().unwrap();
-    let chart = blocks.iter().find(|block| block["shape"] == "chart" && block["change"] != "gone").unwrap();
-    assert!(!chart["change"].is_null(), "{chart}");
+    let seen =
+        between(text(&format!("{table}{}", chart("bar"))), text(&format!("{table}{other}{}", chart("bar"))));
+    let chart = seen["blocks"].as_array().unwrap().last().unwrap();
+    assert_eq!((&chart["shape"], &chart["other_table"]), (&json!("chart"), &json!(true)), "{chart}");
 }
 
 /// Scenario: review-app: A change that the text does not show
