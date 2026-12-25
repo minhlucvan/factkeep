@@ -12,6 +12,10 @@ pub enum Standing {
 }
 
 /// Where a fact stands, and why.
+///
+/// This knows only the fact and its decisions. It does not say whether the facts underneath still hold, or whether they
+/// can be read at all. Whoever shows or uses a standing must look at both too: an approved work with a source that
+/// nobody can read is not known to hold. The review app gives the second as `unchecked`, beside `standing`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stand<'a> {
     /// The result.

@@ -36,7 +36,7 @@ The app listens on 127.0.0.1 only. Each start makes a new secret of 32 random by
 | Another program on another port of this computer | Browsers share cookies between ports, but not storage. This is why there is no cookie |
 | Someone on the network | The app is not reachable from it |
 | An agent guesses the secret | 256 bits, compared in constant time |
-| A local program sends broken, endless or silent requests | Headers have at most 16 KB, a body at most 100 KB, and a request 10 seconds to arrive. There are at most 64 connections. A new one takes the place of the oldest that has not sent its request in full, and never of one that is being answered. If all 64 are being answered, the new one is closed. A program that never stops can still slow the app down while it runs |
+| A local program sends broken, endless or silent requests | Headers have at most 16 KB, a body at most 100 KB, and a request 10 seconds to arrive. There are at most 64 connections. A new one takes the place of the oldest that has not shown the secret, whether it is silent or does not read its answer, and never of one that is being answered for the person. If all 64 are the person's, the new one is closed. In a flood, a request of the person that is still arriving can be cut off, and so can the first load of the page, which has no secret yet: 10 of 300 in one trial. The person loads the page again. A program that never stops can still slow the app down while it runs |
 | A program had the app's port earlier and left a worker in the browser for that address | Use port 0: each start then gets a port that nobody could know. With a fixed port this attack is possible |
 
 Rejected: a cookie. It is simpler, but a dev server that an agent runs on another port would receive it.

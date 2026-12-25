@@ -20,13 +20,13 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 Some names are kept for Factkeep, so that a later version can use them without changing your facts:
 
 - **A value that is an object with one single name starting with `_`**, such as `{"_work": ...}`. An object with more names, or such a name deeper in a value, is yours.
-- **Every key below `sys/`**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
+- **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_work`, `_review` and `sys/reviews/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys/`.
+This version knows `_work`, `_review` and `sys/reviews/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys`.
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 
-- Factkeep cannot write a note in that folder. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename the folder yourself and commit. The keys of its notes change with it.
+- Factkeep cannot write a note in that folder, or a note `sys.md`. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename it yourself and commit. The keys of the notes change with it.
 - The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
 - Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
 
@@ -67,6 +67,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - It has been used only in Chromium, on macOS. Safari, Firefox, a real phone and a screen reader were not tested.
 - An agent that runs as you, without a sandbox, can read your seal key and forge an approval.
 - A page in HTML can hide words with its own styles. The app does not notice.
+- **Decisions and comments do not move with a work.** After `factkeep mv` the work waits for you under its new key, with no sign that you refused or approved it before. The page of the old key, listed as superseded, still shows what you decided and wrote. An agent that runs `factkeep check` still finds an open comment and a refusal.
 - If the store moves to another folder or another computer, its approvals no longer count.
 - A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
 

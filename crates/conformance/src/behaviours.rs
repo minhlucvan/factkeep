@@ -381,7 +381,7 @@ pub async fn refuses_a_value_with_an_unknown_name_of_ours(store: impl Store, _: 
 
 /// Scenario: store: A key is in a place that is not known
 pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: TestClock) {
-    for name in ["sys/later/a", "sys/later", "sys/reviews-old/a"] {
+    for name in ["sys", "sys/later/a", "sys/later", "sys/reviews-old/a"] {
         let error = refusal(&store, write(name, 1)).await;
         assert_eq!(error, StoreError::ReservedKey(key(name)));
         assert!(error.to_string().contains("reserved for Factkeep: use a key"), "{error}");
@@ -411,7 +411,6 @@ pub async fn leaves_data_that_only_looks_reserved(store: impl Store, _: TestCloc
         ("list", json(r#"[{"_later": 1}]"#)),
         ("text", json(r#""_later""#)),
         ("plain", json(r#"{"work": 1}"#)),
-        ("sys", json("1")),
         ("system/a", json("1")),
         ("team/sys/a", json("1")),
     ] {

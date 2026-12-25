@@ -7,9 +7,9 @@ Factkeep keeps things of its own beside people's facts: works, reviews, and soon
 ## What Changes
 
 - A value that is an object with one single name starting with `_` belongs to Factkeep. `work` becomes `_work` and `review` becomes `_review`.
-- Every key below `sys/` belongs to Factkeep. `reviews/<work>/...` becomes `sys/reviews/<work>/...`.
+- The key `sys` and every key below it belong to Factkeep. `reviews/<work>/...` becomes `sys/reviews/<work>/...`.
 - Writing such a name that this version does not know is refused, in every store and also in a dry run.
-- Moving a fact into or out of `sys/` is refused.
+- Moving a fact into or out of `sys` is refused.
 - Reading never fails because of the rule.
 
 Out of scope: who may write a known name, a warning about notes that already use one, and evidence that starts with `=`.

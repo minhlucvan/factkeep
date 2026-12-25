@@ -601,7 +601,7 @@ fn a_vault_with_a_folder_sys_can_be_used() {
     for extra in [&["--dry-run"][..], &[]] {
         let output = run(here, &[&["mv", "spend", "costs"], extra].concat());
         assert_eq!(code(&output), 2, "{}", out(&output));
-        assert!(err(&output).contains("`sys/notes/a`") && err(&output).contains("rename the folder"));
+        assert!(err(&output).contains("`sys/notes/a`") && err(&output).contains("rename it"));
     }
     assert!(!here.join("notes/costs.md").exists());
     json(here, &["set", "spend", "--saw", "1", "--value", "5"]);

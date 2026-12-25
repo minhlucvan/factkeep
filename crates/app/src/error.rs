@@ -95,7 +95,9 @@ impl Error {
             Self::Address(_) => "address",
             Self::Project(_) => "project",
             Self::NotAVault => "not_a_vault",
-            Self::Store(StoreError::UnknownCommit(_) | StoreError::Backend(_)) => "storage",
+            Self::Store(
+                StoreError::UnknownCommit(_) | StoreError::NotRecorded(_) | StoreError::Backend(_),
+            ) => "storage",
         }
     }
 }

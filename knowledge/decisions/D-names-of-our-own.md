@@ -10,7 +10,7 @@ title: One rule says which names belong to Factkeep
 
 ## Decision
 
-A value that is an object with one single name starting with `_`, and every key below `sys/`, belong to Factkeep. A store refuses to write one that it does not know, and reads all of them. The known names are in `crates/contract/src/reserved.rs`.
+A value that is an object with one single name starting with `_`, the key `sys` and every key below it belong to Factkeep. A store refuses to write one that it does not know, and reads all of them. The known names are in `crates/contract/src/reserved.rs`.
 
 ## Why
 

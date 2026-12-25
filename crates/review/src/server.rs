@@ -64,7 +64,11 @@ impl From<Refusal> for Answer {
 /// Answers requests until the listener is told to stop.
 pub fn serve<S: Store>(listener: &Listener, door: &Door, desk: &Desk<S>) {
     let refuse = |status, problem: &str| response(Refusal::new(status, problem).into());
-    listener.serve(|request| response(answer(request, door, desk).unwrap_or_else(Answer::from)), refuse);
+    listener.serve(
+        |request| knows(request, door, desk),
+        |request| response(answer(request, door, desk).unwrap_or_else(Answer::from)),
+        refuse,
+    );
 }
 
 fn response(answer: Answer) -> Response {
@@ -93,6 +97,17 @@ fn header<'a>(request: &'a Request, wanted: &'static str) -> Result<Option<&'a s
     } else {
         Ok(first)
     }
+}
+
+fn has_secret(request: &Request, door: &Door) -> Result<bool, Refusal> {
+    let secret = header(request, "Authorization")?.and_then(|value| value.strip_prefix("Bearer "));
+    Ok(secret.is_some_and(|secret| same(secret, &door.secret)))
+}
+
+/// Whether this comes from the page of the person. The address of an open frame is a secret too.
+fn knows<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> bool {
+    has_secret(request, door).unwrap_or(false)
+        || request.url.strip_prefix("/frame/").is_some_and(|ticket| desk.framed(ticket).is_some())
 }
 
 fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<Answer, Refusal> {
@@ -132,8 +147,7 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
         let (key, version) = desk.framed(ticket).ok_or_else(closed)?;
         return block_on(frame(desk, &key, version));
     }
-    let secret = header(request, "Authorization")?.and_then(|value| value.strip_prefix("Bearer "));
-    if !secret.is_some_and(|secret| same(secret, &door.secret)) {
+    if !has_secret(request, door)? {
         return Err(Refusal::new(
             401,
             "open the link that `factkeep review` printed. Each start has a new one",
@@ -269,4 +283,42 @@ async fn content<S: Store>(
         Body::File(file) => (files::media(&file), files::read(&file, desk.files.as_deref())?),
     };
     Ok(Answer { download: true, ..Answer::new(media, CLOSED, body) })
+}
+
+#[cfg(test)]
+mod tests {
+    use factkeep_store_memory::MemoryStore;
+
+    use super::*;
+    use crate::seal::Seal;
+
+    /// Scenario: review-app: Programs do not take their answers
+    #[test]
+    fn only_the_secret_or_an_open_frame_is_known() {
+        let folder = tempfile::tempdir().unwrap();
+        let seal = Seal::open(&folder.path().join("seal"), "test".into()).unwrap();
+        let store = MemoryStore::new(std::sync::Arc::new(crate::desk::now)).into();
+        let desk = Desk {
+            store,
+            seal,
+            by: "Mai".into(),
+            utc_offset: 0,
+            files: None,
+            tickets: std::sync::Mutex::default(),
+        };
+        let door = Door { address: "127.0.0.1:1".into(), secret: "right".into() };
+        let ticket = desk.ticket(Key::parse("page").unwrap(), Version(1)).unwrap();
+        for (url, secret, expected) in [
+            ("/api/home", Some("Bearer right"), true),
+            ("/api/home", Some("Bearer wrong"), false),
+            ("/app.js", None, false),
+            (&*format!("/frame/{ticket}"), None, true),
+            ("/frame/guessed", None, false),
+        ] {
+            let headers = secret.map(|secret| ("Authorization".to_owned(), secret.to_owned()));
+            let headers = headers.into_iter().collect();
+            let request = Request { method: "GET".into(), url: url.into(), headers, body: Vec::new() };
+            assert_eq!(knows(&request, &door, &desk), expected, "{url}");
+        }
+    }
 }

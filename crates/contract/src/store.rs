@@ -120,14 +120,14 @@ pub enum StoreError {
     },
     /// The key is in a place of Factkeep's own that this version does not know.
     #[error(
-        "`{0}` cannot be written, because everything below `sys/` is reserved for Factkeep: use a key that does not \
-         start with `sys/`. If this is a folder of your own in a vault, rename the folder. If a newer Factkeep made \
-         this fact, use that version to change it"
+        "`{0}` cannot be written, because `sys` and everything below it is reserved for Factkeep: use a key that \
+         does not start with `sys/`. If this is a note or a folder of your own in a vault, rename it. If a newer \
+         Factkeep made this fact, use that version to change it"
     )]
     ReservedKey(Key),
     /// A move would cross the border of Factkeep's own place.
     #[error(
-        "`{from}` cannot move to `{to}`: `sys/` is reserved for Factkeep, so nothing moves into or out of it. Leave \
+        "`{from}` cannot move to `{to}`: `sys` is reserved for Factkeep, so nothing moves into or out of it. Leave \
          the fact where it is, or add a new one under a key that does not start with `sys/`"
     )]
     ReservedMove {
@@ -148,6 +148,9 @@ pub enum StoreError {
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
+    /// Something the write depends on has a change that is not recorded yet, so it can still move.
+    #[error("{0}")]
+    NotRecorded(String),
     /// The storage underneath failed.
     #[error("the storage failed: {0}")]
     Backend(String),

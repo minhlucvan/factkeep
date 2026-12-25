@@ -41,6 +41,11 @@ The app SHALL answer only on this computer, and only requests for its own addres
 - **WHEN** the command runs where its output is not a terminal
 - **THEN** it is refused before it makes a key, and says why
 
+#### Scenario: New folders are open to a group
+- **GIVEN** a system where a new folder can be written by others in the person's group
+- **WHEN** the app starts for the first time
+- **THEN** it starts, and only the person can use the folder of the key
+
 #### Scenario: The command cannot know who decides
 - **WHEN** no name is given, the name cannot be a name, the store forgets everything, or a past date is given
 - **THEN** it is refused, and says what to do
@@ -51,6 +56,10 @@ The app SHALL limit the size, the time and the number of requests that it takes 
 #### Scenario: A program sends broken requests
 - **WHEN** a program without the secret sends false lengths, endless headers and hundreds of silent connections
 - **THEN** the app still answers the person within two seconds, and an answer it already works on is not cut off
+
+#### Scenario: Programs do not take their answers
+- **WHEN** as many programs without the secret as the app serves at once ask for something and do not read it
+- **THEN** the person is still answered at once, and an answer to the person is not cut off for them
 
 ### Requirement: The person sees what waits for them
 The app SHALL list every work with where it stands, and whether it still holds.
@@ -270,3 +279,10 @@ The app SHALL open a work of 20,000 rows. It MUST offer a download in place of t
 #### Scenario: A small work would grow too large
 - **WHEN** a small work holds names, headings or charts that would repeat until they fill the memory
 - **THEN** the app answers within five seconds, with less than 20 MB
+
+### Requirement: What the store refuses can be put right
+The app SHALL say why the store refused a decision or a comment. If a change that is not recorded yet stands in the way, it MUST answer as for any other change since the person looked.
+
+#### Scenario: A note has changes that are not committed
+- **WHEN** a person approves a work in a vault whose note was edited and not committed
+- **THEN** it is refused with 409, the answer says to commit the edit first, and nothing is saved

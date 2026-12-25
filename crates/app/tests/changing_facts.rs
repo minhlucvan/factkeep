@@ -373,7 +373,7 @@ fn nothing_moves_into_or_out_of_sys() {
     world.add("spend", stated(1));
     world.add("sys/reviews/a", stated(1));
     let before = world.everything();
-    for (from, to) in [("spend", "sys/reviews/b"), ("sys/reviews/a", "team/a")] {
+    for (from, to) in [("spend", "sys/reviews/b"), ("spend", "sys"), ("sys/reviews/a", "team/a")] {
         for dry_run in [true, false] {
             let refused = block_on(world.facts.rename(&key(from), &key(to), dry_run)).unwrap_err();
             assert_eq!(
@@ -381,7 +381,7 @@ fn nothing_moves_into_or_out_of_sys() {
                 Error::Store(StoreError::ReservedMove { from: key(from), to: key(to) }),
                 "dry run: {dry_run}"
             );
-            assert!(refused.to_string().contains("`sys/` is reserved"), "{refused}");
+            assert!(refused.to_string().contains("`sys` is reserved"), "{refused}");
         }
     }
     assert_eq!(world.everything(), before);

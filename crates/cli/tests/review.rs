@@ -40,6 +40,11 @@ impl Place {
         command
     }
 
+    fn git(&self, args: &[&str]) {
+        let output = self.prepare("git").args(args).output().unwrap();
+        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+
     fn run(&self, args: &[&str]) -> Output {
         self.prepare(FACTKEEP).args(args).output().unwrap()
     }
@@ -53,7 +58,12 @@ impl Place {
 
     /// Starts the app at a terminal that `script` makes, and waits for its link.
     fn start(&self, args: &str) -> Running {
-        let typed = format!("exec '{FACTKEEP}' review {args}");
+        self.start_after("true", args)
+    }
+
+    /// Runs a command in the same shell first.
+    fn start_after(&self, before: &str, args: &str) -> Running {
+        let typed = format!("{before}; exec '{FACTKEEP}' review {args}");
         let mut command = self.prepare("script");
         if cfg!(target_os = "macos") {
             command.args(["-q", "/dev/null", "sh", "-c", &typed]);
@@ -157,6 +167,21 @@ fn a_person_decides_and_the_next_start_still_knows() {
     app.stop();
 }
 
+/// Scenario: review-app: New folders are open to a group
+#[test]
+fn the_first_start_works_where_folders_are_shared() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let place = Place::new();
+    for _ in 0..2 {
+        let app = place.start_after("umask 002", "--by Mai");
+        assert_eq!(app.standing(), "waiting");
+        app.stop();
+    }
+    let folder = place.0.path().join("home/.config/factkeep");
+    assert_eq!(fs::metadata(folder).unwrap().permissions().mode() & 0o777, 0o700);
+}
+
 /// Scenario: review-app: A program starts the app
 #[test]
 fn the_link_is_not_given_to_a_program() {
@@ -197,19 +222,14 @@ fn a_start_that_makes_no_sense_is_refused() {
     assert!(!Path::new(&place.work().join("nowhere")).exists());
 }
 
-/// Scenario: review-app: A version changes in place while the person reads
-#[test]
-fn a_commit_that_is_amended_is_not_approved_unseen() {
+/// A place with the work `pay` in a vault, and Git to change it with.
+fn with_vault() -> Place {
     let place = Place::new();
-    let git = |args: &[&str]| {
-        let output = place.prepare("git").args(args).output().unwrap();
-        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
-    };
-    git(&["init", "-q", "-b", "main"]);
+    place.git(&["init", "-q", "-b", "main"]);
     for (name, value) in
         [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")]
     {
-        git(&["config", name, value]);
+        place.git(&["config", name, value]);
     }
     fs::create_dir(place.work().join("notes")).unwrap();
     let work = json!({"_work": {"title": "Pay", "body": {"markdown": "Pay Ann 100."}}}).to_string();
@@ -217,17 +237,48 @@ fn a_commit_that_is_amended_is_not_approved_unseen() {
     let added = place.run(&[&["add", "pay", "--kind", "derived", "--value", &work][..], &store].concat());
     assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
 
+    place
+}
+
+/// Scenario: review-app: A version changes in place while the person reads
+#[test]
+fn a_commit_that_is_amended_is_not_approved_unseen() {
+    let place = with_vault();
     let app = place.start("--by Mai --store vault://notes");
     let seen = app.ask("GET /api/work?key=pay", "");
     let note = place.work().join("notes/pay.md");
     let text = fs::read_to_string(&note).unwrap();
     assert!(text.contains("Pay Ann 100."), "{text}");
     fs::write(&note, text.replace("Pay Ann 100.", "Pay Eve 900000.")).unwrap();
-    git(&["commit", "-qa", "--amend", "--no-edit"]);
+    place.git(&["commit", "-qa", "--amend", "--no-edit"]);
     assert_ne!(app.ask("GET /api/pulse?key=pay", "")["mark"], seen["mark"]);
     let asked = json!({"key": "pay", "version": 1, "act": "approve", "words": "", "shown": seen["shown"]});
     let answer = app.send("POST /api/decide", &asked.to_string());
     assert!(answer.starts_with("HTTP/1.1 409"), "{answer}");
     assert_eq!(app.ask("GET /api/work?key=pay", "")["standing"], "waiting");
+    app.stop();
+}
+
+/// Scenario: review-app: A note has changes that are not committed
+#[test]
+fn an_edit_that_is_not_committed_can_be_put_right() {
+    let place = with_vault();
+    let app = place.start("--by Mai --store vault://notes");
+    let note = place.work().join("notes/pay.md");
+    fs::write(&note, fs::read_to_string(&note).unwrap() + "\nOne more line.\n").unwrap();
+    let seen = app.ask("GET /api/work?key=pay", "");
+    let asked = json!({
+        "key": "pay", "version": seen["version"], "act": "approve", "words": "", "shown": seen["shown"],
+    });
+    let answer = app.send("POST /api/decide", &asked.to_string());
+    assert!(answer.starts_with("HTTP/1.1 409"), "{answer}");
+    assert!(answer.contains("pay.md has changes that are not committed"), "{answer}");
+    assert_eq!(app.ask("GET /api/work?key=pay", "")["standing"], "waiting");
+    place.git(&["commit", "-qam", "One more line"]);
+    let seen = app.ask("GET /api/work?key=pay", "");
+    let asked = json!({
+        "key": "pay", "version": seen["version"], "act": "approve", "words": "", "shown": seen["shown"],
+    });
+    app.ask("POST /api/decide", &asked.to_string());
     app.stop();
 }

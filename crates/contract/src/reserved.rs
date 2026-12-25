@@ -1,6 +1,6 @@
 //! The names that belong to Factkeep, so that a later version can use one without taking it from anybody.
 //!
-//! A value that is an object with one single name starting with `_` is ours, and so is every key below `sys/`.
+//! A value that is an object with one single name starting with `_` is ours, and so are the key `sys` and every key below it.
 //! A store refuses to write one that this version does not know. Reading never looks at this.
 
 use serde_json::Value;
@@ -32,10 +32,10 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
 }
 
 fn is_ours(key: &Key) -> bool {
-    key.as_str().starts_with("sys/")
+    key.is_within(&Key::known("sys".into()))
 }
 
-/// Refuses to move a fact into or out of `sys/`. A store sees only the writes of a move, so whoever moves a fact
+/// Refuses to move a fact into or out of `sys`. A store sees only the writes of a move, so whoever moves a fact
 /// asks this first.
 pub fn check_move(from: &Key, to: &Key) -> Result<(), StoreError> {
     if is_ours(from) == is_ours(to) {

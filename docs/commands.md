@@ -160,7 +160,7 @@ cost/hosting-year  version 2  written
 
 ### mv
 
-Moves a fact to a key that is free. The old key stays, is `superseded` and names the new one. Facts that rest on the old key get a new version that rests on the new one. Nothing moves into or out of `sys/`, which [belongs to Factkeep](limits.md#names-that-belong-to-factkeep).
+Moves a fact to a key that is free. The old key stays, is `superseded` and names the new one. Facts that rest on the old key get a new version that rests on the new one. Nothing moves into or out of `sys`, which [belongs to Factkeep](limits.md#names-that-belong-to-factkeep).
 
 ```sh
 factkeep mv price/tax tax/sales

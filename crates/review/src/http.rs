@@ -45,7 +45,9 @@ pub struct Listener {
 enum Phase {
     /// Its request has not arrived in full.
     Silent,
-    /// The app works on its answer, or sends it.
+    /// The app answers it, and it does not know the secret.
+    Stranger,
+    /// The app works on its answer for the person, or sends it.
     Answering,
     /// It was answered, and only has to close.
     Answered,
@@ -61,9 +63,10 @@ impl Listener {
         self.listener.local_addr()
     }
 
-    /// Answers requests until [`Self::stop`]. `refuse` turns a status and a problem into an answer.
+    /// Answers requests until [`Self::stop`]. `knows` says whether a request has a secret of the app. `refuse` turns a status and a problem into an answer.
     pub fn serve(
         &self,
+        knows: impl Fn(&Request) -> bool + Sync,
         answer: impl Fn(&Request) -> Response + Sync,
         refuse: impl Fn(u16, &str) -> Response + Sync,
     ) {
@@ -85,9 +88,10 @@ impl Listener {
                     continue;
                 }
                 let kept = Arc::clone(&stream);
-                let (answer, refuse) = (&answer, &refuse);
+                let (knows, answer, refuse) = (&knows, &answer, &refuse);
                 let work = move || {
-                    let handled = catch_unwind(AssertUnwindSafe(|| self.handle(&stream, answer, refuse)));
+                    let handled =
+                        catch_unwind(AssertUnwindSafe(|| self.handle(&stream, knows, answer, refuse)));
                     if handled.is_err() {
                         let broken = "the app failed on this request. This is a fault in Factkeep";
                         let _ = send(&stream, &refuse(500, broken));
@@ -110,13 +114,15 @@ impl Listener {
         let _ = self.address().and_then(TcpStream::connect);
     }
 
-    /// Makes room for a new connection, or says that there is none. The oldest one that has not sent its request goes
-    /// first: it is most likely a program that says nothing. One that is being answered never goes.
+    /// Makes room for a new connection, or says that there is none. The oldest one that has not shown the secret
+    /// goes first: it is most likely a program that says nothing, or that does not read. An answer to the person never
+    /// goes.
     fn admit(&self, stream: &Arc<TcpStream>) -> bool {
         let mut open = self.open();
         if open.len() >= CONNECTIONS {
-            let first = |wanted| open.iter().position(|(_, phase)| *phase == wanted);
-            let Some(goes) = first(Phase::Silent).or_else(|| first(Phase::Answered)) else { return false };
+            let first = |wanted: &[Phase]| open.iter().position(|(_, phase)| wanted.contains(phase));
+            let goes = first(&[Phase::Silent, Phase::Stranger]).or_else(|| first(&[Phase::Answered]));
+            let Some(goes) = goes else { return false };
             if let Some((goes, _)) = open.remove(goes) {
                 let _ = goes.shutdown(Shutdown::Both);
             }
@@ -144,11 +150,13 @@ impl Listener {
     fn handle(
         &self,
         stream: &Arc<TcpStream>,
+        knows: impl Fn(&Request) -> bool,
         answer: impl Fn(&Request) -> Response,
         refuse: impl Fn(u16, &str) -> Response,
     ) {
         let received = receive(stream);
-        if !self.reached(stream, Phase::Answering) {
+        let known = received.as_ref().is_ok_and(|request| request.as_ref().is_some_and(&knows));
+        if !self.reached(stream, if known { Phase::Answering } else { Phase::Stranger }) {
             return;
         }
         let answer = match received {
@@ -259,4 +267,85 @@ fn send(mut stream: &TcpStream, answer: &Response) -> io::Result<()> {
     }
     stream.write_all(format!("{head}\r\n").as_bytes())?;
     stream.write_all(&answer.body)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc::channel;
+
+    use super::*;
+
+    fn ask(address: SocketAddr, path: &str) -> TcpStream {
+        let mut stream = TcpStream::connect(address).unwrap();
+        stream.write_all(format!("GET {path} HTTP/1.1\r\n\r\n").as_bytes()).unwrap();
+        stream.set_read_timeout(Some(PATIENCE / 5)).unwrap();
+        stream
+    }
+
+    fn status(mut stream: TcpStream) -> String {
+        let mut answer = String::new();
+        let _ = stream.read_to_string(&mut answer);
+        answer.lines().next().unwrap_or_default().to_owned()
+    }
+
+    fn wait(until: impl Fn() -> bool) {
+        let started = Instant::now();
+        while !until() {
+            assert!(started.elapsed() < PATIENCE / 2, "this never happened");
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// Also when the test fails, or it would never end.
+    struct Stop<'a>(&'a Listener);
+
+    impl Drop for Stop<'_> {
+        fn drop(&mut self) {
+            self.0.stop();
+        }
+    }
+
+    /// Scenario: review-app: Programs do not take their answers
+    #[test]
+    fn who_does_not_know_the_secret_makes_room() {
+        let listener = Listener::new(SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let address = listener.address().unwrap();
+        let (strangers, held) = (AtomicUsize::new(0), AtomicBool::new(false));
+        let (release, released) = channel::<()>();
+        let released = Mutex::new(released);
+        let response = |status, size| Response { status, headers: Vec::new(), body: vec![b'x'; size] };
+        let answer = |request: &Request| match request.url.as_str() {
+            "/person" => response(200, 1),
+            "/slow" => {
+                held.store(true, Ordering::SeqCst);
+                let _ = released.lock().unwrap().recv_timeout(PATIENCE);
+                response(200, 1)
+            }
+            _ => {
+                strangers.fetch_add(1, Ordering::SeqCst);
+                // More than a system takes in for a program that does not read.
+                response(200, 32 << 20)
+            }
+        };
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                listener.serve(|request| request.url != "/stranger", answer, |status, _| response(status, 0));
+            });
+            let _stop = Stop(&listener);
+            let slow = ask(address, "/slow");
+            wait(|| held.load(Ordering::SeqCst));
+            let mut unread = Vec::new();
+            for count in 1..=2 * CONNECTIONS {
+                unread.push(ask(address, "/stranger"));
+                if count < CONNECTIONS {
+                    wait(|| strangers.load(Ordering::SeqCst) == count);
+                }
+            }
+            let person = status(ask(address, "/person"));
+            release.send(()).unwrap();
+            let slow = status(slow);
+            assert_eq!((person.as_str(), slow.as_str()), ("HTTP/1.1 200 OK", "HTTP/1.1 200 OK"));
+        });
+    }
 }

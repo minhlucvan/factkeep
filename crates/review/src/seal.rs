@@ -159,7 +159,12 @@ fn belongs_to(_: &fs::Metadata, _: &[u32]) -> bool {
 
 fn create(path: &Path) -> io::Result<String> {
     if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
+        let mut folders = fs::DirBuilder::new();
+        folders.recursive(true);
+        // Some systems let a group write in every new folder, and such a folder is refused above.
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut folders, 0o700);
+        folders.create(folder)?;
     }
     let key = secret()?;
     let mut options = OpenOptions::new();

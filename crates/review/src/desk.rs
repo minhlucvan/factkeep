@@ -29,7 +29,10 @@ impl Refusal {
 
 impl From<StoreError> for Refusal {
     fn from(error: StoreError) -> Self {
-        let status = if matches!(error, StoreError::Unreadable(_)) { 409 } else { 500 };
+        let status = match error {
+            StoreError::Unreadable(_) | StoreError::NotRecorded(_) => 409,
+            _ => 500,
+        };
         Self::new(status, error.to_string())
     }
 }

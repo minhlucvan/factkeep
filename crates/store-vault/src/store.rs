@@ -237,7 +237,7 @@ fn refuse_edits(latest: &Latest, writes: &[Write], expected: &[Expected]) -> Res
         paths.map(str::to_owned).find(|path| latest.status.changed.contains_key(path))
     };
     let refuse = |path: String, key: &Key| {
-        Err(failed(format!(
+        Err(StoreError::NotRecorded(format!(
             "{path} has changes that are not committed, and `{key}` depends on them: commit them first, then try again"
         )))
     };

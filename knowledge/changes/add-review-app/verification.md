@@ -218,4 +218,24 @@ What remains:
 - A seal made before this change no longer counts. Nothing was released with it.
 - Facts deeper than the direct sources are not in the seal. If one is changed in place, the approval stays.
 - The one invisible character that gives an emoji its color is shown as it is, but only right after an emoji.
-- If 64 programs with whole requests refuse to read their answers, new connections are closed for up to 10 seconds.
+- A flood of connections can still cut off a request that is arriving: 10 of 300 in the reviewer's trial.
+
+## Third review
+
+The same reviewer looked at the fixes and would merge them. 1,500,000 random documents hid no word. Each point below had a failing test first:
+
+```text
+the_first_start_works_where_folders_are_shared ... FAILED
+an_edit_that_is_not_committed_can_be_put_right ... FAILED
+who_does_not_know_the_secret_makes_room ... FAILED
+```
+
+| Finding | Outcome |
+| --- | --- |
+| With `umask 002` the first start always failed | The app makes its folder for the person only |
+| Programs that do not read their answers kept the person out | Only a request with the secret, or for an open frame, keeps its place |
+| Approving a note with an edit that is not committed gave 500 | 409 with the same reason. The contract has an error of its own for this |
+| Moving a refused work hides the refusal | In `docs/limits.md`. The moved fact does not name its old key, and a link that an agent can write must not lead to an approval |
+| Whoever reads `standing` must also read `unchecked` | Said where the type is defined |
+
+The random documents are now a test with 50,000 rounds, which takes about two seconds. It passed from the start.

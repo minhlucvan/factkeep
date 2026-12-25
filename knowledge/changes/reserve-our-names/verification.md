@@ -34,6 +34,8 @@ The scenarios as tests, with the new names in the tests, an empty rule and the o
 
 `a_vault_with_a_folder_sys_can_be_used` was written after the rule. Its first run corrected my own document: a move is refused only while the note rests on the newest version.
 
+The key `sys` itself was added after a review, with failing tests in each store and for moves first.
+
 ## Green
 
 ```text

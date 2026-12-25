@@ -15,12 +15,13 @@ Every store already calls `Write::check` for each write, and so does a dry run. 
 | What | Belongs to Factkeep | Ordinary data |
 | --- | --- | --- |
 | Value | `{"_work": ...}` | `{"_a": 1, "b": 2}`, `{"in": {"_a": 1}}`, `[{"_a": 1}]`, `{"work": 1}` |
-| Key | `sys/reviews/x`, `sys/anything` | `sys`, `system/x`, `team/sys/x`, `reviews/x` |
+| Key | `sys`, `sys/reviews/x`, `sys/anything` | `system/x`, `team/sys/x`, `reviews/x` |
 
 The known names are two lists in `crates/contract/src/reserved.rs`. A new one is one more line there.
 
 ## Decisions
 
+- **The key `sys` itself belongs to it too.** In a vault it would be the note beside our own folder. Freeing it later is easy, and taking it later is not.
 - **The check is in `Write::check`.** Rejected: a check in the app, because the review app and other programs commit to a store without it.
 - **A move has its own check**, in the contract and called by the app. A store sees a move as ordinary writes and cannot tell. Without it, `mv sys/reviews/a team/a` would pass, because that place is known.
 - **Any value may be written below a known place.** The rule only asks whether the name is known. Whether something there is a real decision is for the seal.
