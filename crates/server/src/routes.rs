@@ -29,6 +29,7 @@ use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
 use crate::caller::{Caller, enter};
+use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
 use crate::{Server, body, log, mcp, page, web};
@@ -393,11 +394,20 @@ async fn news<T: Send + 'static>(
     }
 }
 
+/// A claim, and for an agent the approved version that it works as.
+#[derive(Serialize)]
+struct Yours {
+    #[serde(flatten)]
+    claimed: Claimed,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    you: Option<Own>,
+}
+
 async fn claim(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Option<Claimed>> {
+) -> Answered<Option<Yours>> {
     if !caller.named {
         return Err(Refused::invalid(
             "a claim needs the name of your program, or another one with the same key could take it: send the header \
@@ -405,9 +415,11 @@ async fn claim(
         ));
     }
     let asks = caller.clone();
-    let claimed =
-        team(server, asks, request, |space, who, ask: ClaimAsk| block_on(space.team.claim(who, &ask)))
-            .await?;
+    let claimed = team(server, asks, request, |space, who, ask: ClaimAsk| {
+        let claimed = block_on(space.team.claim(who, &ask))?;
+        Ok(claimed.map(|claimed| Yours { you: Own::of(space, &claimed.task), claimed }))
+    })
+    .await?;
     if claimed.0.is_some() {
         caller.took().await;
     }

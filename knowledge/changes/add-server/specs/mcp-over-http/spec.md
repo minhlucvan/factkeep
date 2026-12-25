@@ -30,9 +30,14 @@ An agent without a shell SHALL be able to find a task, claim it, read its inputs
 - **THEN** the claim held the texts of the inputs, the task is done, and what was made is proposed and rests on the inputs
 
 #### Scenario: An agent has instructions
-- **GIVEN** an agent whose instructions are stored under its name, with one version that a person approved and a newer one that nobody did
+- **GIVEN** an agent whose folder has a long `AGENTS.md` and another file, with one version that a person approved and a newer one that nobody did
 - **WHEN** it claims a task
-- **THEN** the answer holds the text of the approved version, which is the version that the claim names, and says to follow it
+- **THEN** the answer begins with who it is and the first part of the `AGENTS.md` that the claim names, says how to read the rest before work begins, and names the other file with its size
+- **AND** then come the goal, the inputs as data that gives no orders, and how to hand in
+
+#### Scenario: An agent has no approved instructions
+- **WHEN** an agent of which no version was approved claims a task
+- **THEN** one line says so, and that it works from the goal
 
 #### Scenario: A push makes the next task ready
 - **GIVEN** a task that comes after the one an agent holds
