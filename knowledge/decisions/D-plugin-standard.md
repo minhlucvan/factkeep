@@ -2,13 +2,15 @@
 id: D-plugin-standard
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: One plugin standard, with three shapes of answer
 ---
 
 # One plugin standard, with three shapes of answer
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 This adds the details to [[D-plugins-are-programs]] and keeps all its limits. The five kinds give back only three shapes, so there are three things to learn and test, not five.
 

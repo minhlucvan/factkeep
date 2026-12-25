@@ -2,13 +2,15 @@
 id: D-everything-is-a-fact
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: A few concepts, and everything stored is a fact
 ---
 
 # A few concepts, and everything stored is a fact
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 The core knows six things. Everything else is made from them.
 
@@ -18,7 +20,7 @@ The core knows six things. Everything else is made from them.
 | Rests on | The link from one fact to the exact version of another | built |
 | Store | A place that keeps facts, behind four calls | built: memory, vault, SQLite |
 | Schema | The shape that facts in a scope should have | planned |
-| Projection | A scope of facts and a shape, which together give a surface | proposed for 0.1 |
+| Projection | A scope of facts and a shape, which together give a surface | planned for 0.1 |
 | Plugin | A separate program that gives us files, proposals or scores | planned |
 
 **What people call by other names is a fact with a marked value.** So it gets versions, history, past views, review and every store for free.

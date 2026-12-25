@@ -1,6 +1,6 @@
 # Foundation
 
-**Proposed on 25 December 2026. The owner has chosen the name and nothing else on this page yet.** Each part is a decision note with the status `proposed`, or a question.
+The owner accepted this on 25 December 2026. Each part is a decision note. Most of it is not built: each note says what is.
 
 **In short:** everything we store is a fact, the links between facts are the pipeline, plain files are what we give to readers, and other people build outside the core. That is small enough for one owner, and open enough for many contributors.
 
@@ -46,13 +46,8 @@ flowchart LR
 | Plugins | A stranger writes one in an hour | Make the example better, not the protocol bigger |
 | Tasks | Two agents, one claim, one killed agent | Use the issue tracker people have |
 
-## Questions for the owner
+## Still open
 
-1. [[Q-smaller-roadmap]]
-2. [[Q-first-plugin-kind]]
-3. [[Q-connectors-are-folders]]
-4. [[Q-licence-before-contributors]]
-
-## Drafts
-
-If the owner agrees, these replace the pages of the same name, and the folder `drafts` goes: [Vision](drafts/Vision%20draft.md), [Glossary](drafts/Glossary%20draft.md), [Architecture](drafts/Architecture%20draft.md) and [Roadmap](drafts/Roadmap%20draft.md).
+1. [[Q-licence-before-contributors]], before the repository is public
+2. [[Q-first-plugin-kind]], after 0.1
+3. [[Q-connectors-are-folders]], after 0.1

@@ -2,13 +2,15 @@
 id: D-speak-open-knowledge-format
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: Read and write the Open Knowledge Format
 ---
 
 # Read and write the Open Knowledge Format
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 We read notes in the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF) with a ready set of settings for the vault store. We write them as one more shape of a projection, named `okf`, so that every store can give them. Our own words stay. This is not part of 0.1.
 

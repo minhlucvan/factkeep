@@ -2,13 +2,15 @@
 id: D-small-core-many-outside
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: A small core, and most contributions outside it
 ---
 
 # A small core, and most contributions outside it
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 One person decides today, and reading changes is the scarce thing, not writing them. So most people should be able to build **without asking us**.
 

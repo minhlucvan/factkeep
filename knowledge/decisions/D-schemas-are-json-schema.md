@@ -2,13 +2,15 @@
 id: D-schemas-are-json-schema
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: A schema is a fact that holds JSON Schema
 ---
 
 # A schema is a fact that holds JSON Schema
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 There are three kinds of information, and a schema describes the first.
 

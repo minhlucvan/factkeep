@@ -2,13 +2,15 @@
 id: D-agents-share-the-ledger
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: Agents work together through facts, not through a chat
 ---
 
 # Agents work together through facts, not through a chat
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 Only one new thing is stored: a task. The rest exists or is a way to ask.
 

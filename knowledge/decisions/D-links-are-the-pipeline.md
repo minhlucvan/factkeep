@@ -2,13 +2,15 @@
 id: D-links-are-the-pipeline
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: The links between facts are the pipeline
 ---
 
 # The links between facts are the pipeline
 
 ## Decision
+
+The owner accepted this on 25 December 2026.
 
 There is no pipeline file, no pipeline language and no scheduler. What rests on what already says what must be done again, and in which order. `refresh` does every step that needs no judgement, and lists the rest. Cron, CI or an agent starts it.
 
@@ -20,7 +22,7 @@ There is no pipeline file, no pipeline language and no scheduler. What rests on 
 | Fit the schema | rule | planned | nothing. It is worked out | Any time |
 | Calculate | formula | being built | the formula, and the versions used | Same versions, same result |
 | Judge, find an insight | agent or person | built | a proposal, and what it rests on | Never by itself. It is listed as stale |
-| Write facts as files | projection | proposed for 0.1 | nothing. The files name the commit they come from | Same versions, same bytes |
+| Write facts as files | projection | planned for 0.1 | nothing. The files name the commit they come from | Same versions, same bytes |
 | Fill in a report | template | planned next | the work, and every version in it | Same versions, same report |
 | Turn it into PDF or another format | plugin | planned | the hash of the file, and the work it came from | Any time |
 | Approve or refuse | person | being built | a decision about one version | A new version needs a new one |
