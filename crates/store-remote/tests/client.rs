@@ -218,9 +218,17 @@ fn every_part_of_a_large_question_asks_about_one_moment() {
 #[test]
 fn a_damaged_fact_is_named_by_the_server() {
     let lost = json!({"key": "team/spend", "problem": "its row is damaged"});
-    let answer = json!({"records": [], "unreadable": [lost], "upto": 7});
-    let address = small(move |_| ("200 OK".into(), serde_json::to_vec(&answer).unwrap()));
+    // The server answers in parts, and tells it only in the second.
+    let address = small(move |asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let answer = match ask["after"].as_u64().unwrap() {
+            0 => json!({"records": [], "unreadable": [], "upto": 7}),
+            _ => json!({"records": [], "unreadable": [lost], "upto": 9}),
+        };
+        ("200 OK".into(), serde_json::to_vec(&answer).unwrap())
+    });
     let store = RemoteStore::new(client(&address, "secret"));
     let changed = block_on(store.changed(factkeep_contract::CommitId(0), 10)).unwrap();
+    assert_eq!(changed.upto, factkeep_contract::CommitId(9));
     assert_eq!((changed.unreadable.len(), &changed.unreadable[0].key), (1, &key("team/spend")));
 }
