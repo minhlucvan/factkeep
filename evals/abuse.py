@@ -128,7 +128,11 @@ def killed(shop):
             confirmed = value
         else:
             cut += 1
-            time.sleep(0.1)  # Git may still be finishing the commit
+            time.sleep(0.05)
+            lock, begun = shop.folder / ".git/index.lock", time.monotonic()
+            while lock.exists() and time.monotonic() - begun < 10:
+                time.sleep(0.02)  # the Git that was started goes on by itself, and may take a while on a busy computer
+            expect(not lock.exists(), "a lock of Git stays behind, which stops every later write")
             if shop.store == "vault" and (shop.folder / ".git").exists():
                 shop.commit()  # an edit left behind is for a person to commit, as the product says
     expect(cut >= 5, f"only {cut} of 40 writes were cut short, so this proved nothing: run it again")
