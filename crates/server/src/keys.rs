@@ -108,7 +108,7 @@ impl Keys {
         }
         if below("agents/") && role > Role::Work {
             return Err(Error::Invalid(format!(
-                "`{name}` is an agent, and an agent never accepts its own work: use --role work or read"
+                "`{name}` is an agent, and an agent never accepts its own work: its key can have the role `work` or `read`"
             )));
         }
         if days.is_some_and(|days| days == 0 || days > MOST_DAYS) {

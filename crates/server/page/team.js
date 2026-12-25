@@ -240,7 +240,8 @@ function drawBoard(view) {
 
 function waitingPart(view) {
   const [tasks, artifacts] = [view.waiting.lines, waits(view)];
-  const total = view.waiting.total + artifacts.length;
+  const { waiting: facts, waiting_total: many_ } = view.home;
+  const total = view.waiting.total + artifacts.length + many_;
   const rows = h("ul", { class: "rows" });
   const why = ({ state: { waiting } }) => waiting;
   const items = [
@@ -249,6 +250,12 @@ function waitingPart(view) {
       h("span", { class: "why" }, h("bdi", {}, start(why(line) ?? "", 400))),
       h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`), when(line.changed_at))))),
     ...artifacts.map((artifact) => () => artifactRow(artifact)),
+    ...(many_ > facts.length ? [() => h("li", {}, h("a", { href: "/artifacts?facts=1", onclick: follow },
+      h("span", { class: "name" }, `${many_.toLocaleString("en-GB")} facts wait for ${decides ? "you" : "a person"}`), stage("ready", "New")))]
+      : facts.map((fact) => () => h("li", {}, h("a", { href: address(fact.key), onclick: follow },
+        h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
+        h("span", { class: "why" }, h("bdi", {}, start(fact.value, 200))),
+        h("span", { class: "about" }, "A fact", when(fact.recorded_at)))))),
   ];
   grow(rows, items, (make) => make(), 20);
   return h("section", { "aria-label": "Waits for a person" }, h("h2", {}, decides ? "Waits for you " : "Waits for a person ", h("span", { class: "soft" }, total)),
@@ -625,10 +632,20 @@ function keyRow(line, view) {
     }, { class: "button main" }), button("Keep it", () => { ending = null; drawAgents(state.view); $("main").focus(); }, { "data-name": "keep" })));
 }
 
+const ROLES = { work: "work: claim tasks and propose", read: "read: only look", approve: "approve: decide and answer", manage: "manage: also make and end keys" };
+
 function keyForm(view) {
   const name = draft("key name", { required: true, placeholder: "agents/writer", list: "names" }, "input");
-  const role = h("select", { "data-name": "key role", onchange: () => drafts.set("key role", role.value) }, Object.entries({ work: "work: claim tasks and propose", read: "read: only look", approve: "approve: decide and answer", manage: "manage: also make and end keys" }).map(([value, words]) => h("option", { value }, words)));
-  role.value = drafts.get("key role") ?? "work";
+  const role = h("select", { "data-name": "key role", onchange: () => drafts.set("key role", role.value) });
+  // The server gives an agent no other role, so the form offers none.
+  const offer = () => {
+    const fits = Object.entries(ROLES).filter(([value]) => !name.value.trim().startsWith("agents/") || value === "work" || value === "read");
+    const chosen = drafts.get("key role");
+    role.replaceChildren(...fits.map(([value, words]) => h("option", { value }, words)));
+    role.value = fits.some(([value]) => value === chosen) ? chosen : "work";
+  };
+  name.addEventListener("input", offer);
+  offer();
   const days = draft("key days", { type: "number", min: 1, max: 3650, placeholder: "no end" }, "input");
   return h("details", { class: "act", open: drafts.has("key name") ? true : null }, h("summary", {}, "Make a key"),
     h("form", { class: "card", onsubmit: async (event) => {
@@ -638,7 +655,7 @@ function keyForm(view) {
       secret = made;
       ["key name", "key role", "key days"].forEach((slot) => drafts.delete(slot));
       open(false, () => document.querySelector(".secret"));
-    } }, field("Name", name, "Of an agent, such as agents/writer, or of a person, such as people/ana"), field("What it may do", role, "An agent gets at most work."), field("Days until it ends", days),
+    } }, field("Name", name, "Of an agent, such as agents/writer, or of a person, such as people/ana"), field("What it may do", role, "Only a person can approve or manage."), field("Days until it ends", days),
     h("datalist", { id: "names" }, view.agents.map((agent) => h("option", { value: agent.key }))), h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, "Make the key"))));
 }
 

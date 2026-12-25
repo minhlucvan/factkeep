@@ -66,8 +66,9 @@ fn program() -> PathBuf {
 }
 
 impl Browser {
-    /// Starts a browser with an empty profile that can reach nothing but this computer, and opens an address.
-    pub fn open(address: &str) -> Self {
+    /// Starts a browser with an empty profile that can reach nothing but this computer, and opens an address. A `calm`
+    /// one asks pages not to move, so that scrolling is over at once.
+    pub fn open(address: &str, calm: bool) -> Self {
         let profile = tempfile::tempdir().unwrap();
         let program = program();
         let child = Command::new(&program)
@@ -83,9 +84,8 @@ impl Browser {
                 "--disable-extensions",
                 "--disable-sync",
                 "--use-mock-keychain",
-                // Scrolling is over at once then, and what is out of sight stays so.
-                "--force-prefers-reduced-motion",
                 "--window-size=1200,900",
+                if calm { "--force-prefers-reduced-motion" } else { "--force-prefers-no-reduced-motion" },
                 "about:blank",
             ])
             .stdin(Stdio::null())

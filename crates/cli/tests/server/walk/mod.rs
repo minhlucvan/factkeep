@@ -23,7 +23,8 @@ const LONGEST: Duration = Duration::from_secs(180);
 fn walk(name: &str) {
     let (say, hear) = mpsc::channel();
     let door = Door::open(say);
-    let browser = Browser::open(&format!("http://{}/walk?{name}", door.address));
+    // Most people let pages move, so most walks do too. Only the one that looks after each key press cannot wait.
+    let browser = Browser::open(&format!("http://{}/walk?{name}", door.address), name == "narrow");
     door.give(browser);
     let mut last = "it began".to_owned();
     loop {
@@ -42,6 +43,8 @@ fn walk(name: &str) {
     }
 }
 
+/// Scenario: team-app: A person decides while they look
+/// Scenario: team-app: A person makes a key for an agent
 #[test]
 #[ignore = "it needs a browser"]
 fn people_and_agents_work_together() {
@@ -67,6 +70,13 @@ fn the_stored_status_is_not_beside_the_decision() {
 #[ignore = "it needs a browser"]
 fn a_warning_stands_at_the_top() {
     walk("warnings");
+}
+
+/// Scenario: team-app: Many facts wait
+#[test]
+#[ignore = "it needs a browser"]
+fn facts_that_wait_stand_on_the_board() {
+    walk("facts");
 }
 
 /// Scenario: team-app: The server was away

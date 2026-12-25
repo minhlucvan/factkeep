@@ -20,6 +20,7 @@ async function as(who, path, body) {
 
 let frame, page, view;
 let ran = false;
+let told = [];
 addEventListener("message", () => { ran = true; });
 
 async function until(what, find, time = 10000) {
@@ -46,6 +47,10 @@ async function load(path, width = 1100) {
   await new Promise((done) => frame.addEventListener("load", done, { once: true }));
   [page, view] = [frame.contentDocument, frame.contentWindow];
   view.addEventListener("message", () => { ran = true; });
+  // Each word of the bar for news, also one that goes away at once.
+  told = [];
+  const hear = () => { if (news()) told.push(news()); };
+  new view.MutationObserver(hear).observe(one("#news"), { attributes: true, childList: true, subtree: true });
   await until(`${path} opens`, () => one("#main") && !text().startsWith("Opening"));
 }
 
@@ -74,6 +79,12 @@ const store = (key, fact) => as("people/cy", "/v1/store/commit", { writes: [{ ke
 const work = (title, after = []) => ({ name: title.toLowerCase(), title, goal: "Write it down", for: "agents/writer", after });
 
 const EVIL = `<img src=x onerror="parent.postMessage(1,'*')"> \u202eevil`;
+
+async function ownActsAreNoNews() {
+  await pause(700);
+  const own = told.filter((words) => words.includes("changed"));
+  is(`the own act is no news, but the page said “${own[0]}”`, !own.length);
+}
 
 // ---- What people and agents do together ----
 
@@ -229,6 +240,7 @@ async function together(step) {
     await click("Refuse");
     await click("Refuse version 2");
     await until("refused", () => text(".decide .state") === "Refused");
+    await ownActsAreNoNews();
   });
 
   await step("a person settles, then approves", async () => {
@@ -238,6 +250,7 @@ async function together(step) {
     await until("approved", () => text(".decide .state") === "Approved" && text(".decide").includes("By people/ana"));
     is("in the list", text('[aria-label="Versions"]').includes("Approved by people/ana"));
     is("not twice", !named("Approve version 2"));
+    await ownActsAreNoNews();
   });
 
   await step("two versions side by side", async () => {
@@ -305,7 +318,13 @@ async function together(step) {
     const card = () => one('[aria-label="agents/new"]');
     await load("/agents");
     await click("Make a key");
+    const roles = () => [...field("key role").options].map((option) => option.value).join();
+    type(field("key name"), "people/new");
+    is("every role for a person", roles() === "work,read,approve,manage");
+    field("key role").value = "approve";
+    field("key role").dispatchEvent(new view.Event("change"));
     type(field("key name"), "agents/new");
+    is("only two for an agent", roles() === "work,read" && field("key role").value === "work");
     one("details.act form [type=submit]").click();
     const secret = (await until("the key", () => one(".secret input"))).value;
     is("a key", secret.startsWith("fk_"));
@@ -387,6 +406,48 @@ async function warnings(step) {
       is("its status at the top", text(".terms").includes(status));
     });
   }
+}
+
+async function facts(step) {
+  const propose = (key, value, saw = null) => ({ key, saw, set: { value, kind: "observed", status: "proposed" } });
+  const waits = () => text('[aria-label="Waits for a person"]');
+  const number = () => count('[aria-label="Waits for a person"] h2 .soft');
+  await step("a fact that waits stands on the board while someone looks", async () => {
+    await load("/");
+    is("nothing waits", number() === 0);
+    await as("agents/writer", "/v1/team/push", { facts: [propose("prices/north", "4,200 euros")] });
+    await until("the fact", () => ["prices/north", "4,200 euros"].every((words) => waits().includes(words)) && number() === 1);
+  });
+  await step("one press opens it, and after a decision it waits no more", async () => {
+    one('a[href="/w/prices/north"]').click();
+    await click("Approve version 1");
+    await until("approved", () => text(".decide .state") === "Approved");
+    await load("/");
+    is("nothing waits", number() === 0);
+  });
+  await step("many facts are one line after the rest, and it leads to them", async () => {
+    await store("rents/old", { value: 1, kind: "observed", status: "disputed" });
+    // More documents than the page draws at once. They must not push the facts out of sight, also not a moment later.
+    const old = { _artifact: { title: "Old", body: { markdown: "Words" } } };
+    const names = Array.from({ length: 400 }, (_, at) => `old/r${at}`);
+    await as("people/cy", "/v1/store/commit", {
+      writes: names.map((key) => ({ key, fact: { value: old, kind: "observed", status: "superseded" } })),
+      expected: names.map((key) => ({ key, version: null })),
+    });
+    await push("agents/writer", [document_("reports/north", null, "Words", "The report")]);
+    await as("agents/writer", "/v1/team/push", { facts: Array.from({ length: 12 }, (_, at) => propose(`rents/r${at}`, at)) });
+    await load("/");
+    const rows = all('[aria-label="Waits for a person"] li');
+    is("all are counted", number() === 13);
+    is("the report first, and one line", rows.length === 2 && rows[0].textContent.includes("The report") && rows[1].textContent.includes("12 facts wait"));
+    rows[1].querySelector("a").click();
+    const list = await until("the facts", () => one("details.facts[open]"));
+    const inSight = () => list.isConnected && list.getBoundingClientRect().top >= 0 && list.getBoundingClientRect().top < view.innerHeight / 2;
+    is("in sight at once", inSight());
+    await pause(1500);
+    is("in sight later", inSight());
+    is("those that wait first", [...list.querySelectorAll("li")].slice(0, 12).every((row) => row.textContent.includes("rents/r")));
+  });
 }
 
 async function away(step) {
@@ -563,7 +624,7 @@ async function narrow(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

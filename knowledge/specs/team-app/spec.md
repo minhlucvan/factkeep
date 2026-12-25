@@ -23,12 +23,22 @@ The server SHALL show the app only to a browser that signed in, with the facts, 
 - **THEN** the next act is refused, and the page asks them to sign in again
 
 ### Requirement: The board shows what waits first
-The board SHALL begin with what only a person can move on: questions, tasks that failed too often and artifacts that wait for approval. Below it SHALL show tasks by how far they are, for one agent or one asker if the person chooses so.
+The board SHALL begin with what only a person can move on: questions, tasks that failed too often, and artifacts and facts that wait for approval. Many facts MUST NOT hide the rest: then one line SHALL say how many there are and lead to them. Below it SHALL show tasks by how far they are, for one agent or one asker if the person chooses so.
 
 #### Scenario: Several things wait
 - **GIVEN** a task with a question, a task that was claimed three times in vain and an artifact that nobody decided on
 - **WHEN** a person opens the app
 - **THEN** all three stand first, each with why it waits, and each opens with one press
+
+#### Scenario: A fact waits
+- **GIVEN** a fact that an agent proposed and that nobody decided on
+- **WHEN** a person opens the app
+- **THEN** it stands with what waits, opens with one press, and is gone after a decision on that version
+
+#### Scenario: Many facts wait
+- **GIVEN** twelve such facts
+- **WHEN** a person opens the app
+- **THEN** one line says that 12 facts wait, stands after the questions and artifacts, and leads to the facts
 
 #### Scenario: Someone looks for one agent's tasks
 - **WHEN** a person chooses an agent, an asker or a state
@@ -139,6 +149,10 @@ The app SHALL show each agent with its approved version, the version that waits,
 - **WHEN** a person who may manage makes a key for an agent
 - **THEN** the key is shown once and works, and no later page or request shows it again
 
+#### Scenario: A person makes a key for an agent
+- **WHEN** a person writes the name of an agent into the form for a key
+- **THEN** the form offers only to work and to read, and a refusal for a wrong role names no option of the command line
+
 #### Scenario: A person ends a key
 - **WHEN** a person who may manage ends a key of the workspace
 - **THEN** its next request is refused, and the key of the person's own page and keys of other workspaces cannot be ended here
@@ -161,6 +175,10 @@ Every page SHALL show a change by anyone within a few seconds, without a new sta
 #### Scenario: The server started again
 - **WHEN** the server stops and starts again while a page is open
 - **THEN** the page says that the person must sign in again, and keeps what they typed until they do
+
+#### Scenario: A person decides while they look
+- **WHEN** a person approves, refuses, comments on or settles something in the artifact they read
+- **THEN** the page shows the result, and never offers their own act as news
 
 ### Requirement: Stored text can do nothing
 Everything in a workspace SHALL be shown as text. A page or drawing that an agent made SHALL be closed in as in the review app. The app MUST load nothing from another computer.

@@ -27,6 +27,8 @@ pub const TOO_LARGE: u64 = 8 << 20;
 const MANY: usize = 1_000;
 /// How many facts that need attention are listed.
 const FACTS: usize = 200;
+/// How many facts that wait for a person are named by themselves.
+const WAITING: usize = 3;
 /// How much of a value is shown beside a number.
 const SHORT: usize = 2_000;
 /// How long the places of agents' comments are looked for.
@@ -92,8 +94,27 @@ impl<S: Store> Desk<S> {
             })
         });
         let artifacts: Vec<Value> = artifacts.collect();
-        let listed: Vec<_> =
+        // As the inbox of a team counts them.
+        let waits = |record: &Record| {
+            let stand = reviewed.get(&record.key).map(|reviewed| self.stand(record, reviewed).standing);
+            record.fact.status == Status::Proposed
+                && !matches!(stand, Some(Standing::Approved | Standing::Refused))
+        };
+        let mut waiting: Vec<_> = facts.iter().filter(|record| waits(record)).collect();
+        waiting.sort_by_key(|record| (record.commit, &record.key));
+        let waiting_total = waiting.len();
+        let waiting: Vec<Value> = waiting
+            .iter()
+            .take(WAITING)
+            .map(|record| {
+                let (value, at) = (short(&record.fact.value), record.recorded_at);
+                json!({"key": record.key, "version": record.version, "value": value, "recorded_at": at})
+            })
+            .collect();
+        let mut listed: Vec<_> =
             facts.iter().filter_map(|record| Some((record, *ground.get(&record.key)?))).collect();
+        // Only a person can move these on, so they must not be lost behind the first ones.
+        listed.sort_by_key(|(record, _)| !waits(record));
         let facts: Vec<Value> = listed
             .iter()
             .take(FACTS)
@@ -109,6 +130,8 @@ impl<S: Store> Desk<S> {
             "artifacts": artifacts,
             "facts": facts,
             "facts_total": listed.len(),
+            "waiting": waiting,
+            "waiting_total": waiting_total,
             "cannot_read": cannot_read(&bad),
             "cannot_read_total": bad.len(),
         }))

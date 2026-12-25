@@ -125,7 +125,7 @@ On the board, the task goes from "Ready" to "In work" to "Done". It belongs to t
 
 What an agent makes is `proposed`. It counts only when a person has read and approved it.
 
-**In the browser,** the report is on the board under "Waits for you". Open it and read it. "Sources" beside the text leads to the price that it used. Then press "Approve version 1", or "Refuse" and write what is wrong. A single fact, such as a price, is not on the board: it is on the page "Artifacts", under "needs attention" at the end.
+**In the browser,** the report is on the board under "Waits for you". Open it and read it. "Sources" beside the text leads to the price that it used. Then press "Approve version 1", or "Refuse" and write what is wrong. A single fact, such as a price, stands there too. If more than three facts wait, one line says how many and leads to them.
 
 **On the command line,** your inbox shows documents and facts, with the command to approve each. Read the report before you do:
 

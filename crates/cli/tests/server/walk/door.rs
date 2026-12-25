@@ -8,6 +8,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -16,6 +17,10 @@ use crate::client::{Answer, Folder, Server, WAIT};
 use crate::people::sign_in;
 
 const SCRIPT: &str = include_str!("walk.js");
+/// What a person does with an artifact. The answer comes late here, as over a slow line, so that the news of the act
+/// is always there first.
+const ACTS: [&str; 3] = ["/api/decide", "/api/comment", "/api/settle"];
+const SLOW: Duration = Duration::from_millis(400);
 const KEYS: [(&str, &str); 5] = [
     ("agents/writer", "work"),
     ("agents/checker", "work"),
@@ -133,7 +138,11 @@ impl Room {
             None if *self.away.lock().unwrap() => return None,
             None => {
                 let who = format!("Cookie: {}\r\n", self.cookie.lock().unwrap());
-                self.pass(method, path, &who, &kind, &body)?
+                let answer = self.pass(method, path, &who, &kind, &body)?;
+                if ACTS.contains(&path) {
+                    thread::sleep(SLOW);
+                }
+                answer
             }
         };
         let mut head = answer.head;

@@ -124,14 +124,27 @@ async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "",
 /** Runs what the person asked for, then shows the result or the reason it failed. */
 async function act(path, body, done) {
   try {
-    await ask(path, body);
+    await quietly(ask(path, body));
     say(done);
     return true;
   } catch (error) {
-    if (error.status === 409) news(sentence(error.message), "Open it again", () => open(false, () => $("main")));
-    else news(error.message);
+    if (error.status === 409) {
+      news(sentence(error.message), "Open it again", () => open(false, () => $("main")));
+      // This says already that something changed, and why it matters.
+      state.mark = null;
+    } else news(error.message);
     return false;
   }
+}
+
+const running = new Set();
+
+/** News waits until this is over. Otherwise the page would offer a person their own act as something new. */
+function quietly(work) {
+  // Whoever waits for the work goes on first, and may begin the next, such as drawing the page.
+  const over = work.then(() => null, () => null).then(() => new Promise((done) => setTimeout(done))).then(() => running.delete(over));
+  running.add(over);
+  return work;
 }
 
 function say(text) {
@@ -158,7 +171,11 @@ async function enter() {
 }
 
 /** Draws the page again. What had the focus is gone then, so `focus` says where a keyboard goes on. */
-async function open(fresh, focus = () => fresh ? $("main") : null) {
+function open(fresh, focus) {
+  return quietly(openNow(fresh, focus));
+}
+
+async function openNow(fresh, focus = () => fresh ? $("main") : null) {
   const turn = ++state.turn;
   const name = location.pathname.startsWith("/w/") ? location.pathname.slice(3) : null;
   const asked = new URLSearchParams(location.search);
@@ -201,12 +218,14 @@ function header(name) {
 
 /** Asks whether anything changed, and offers it. The text never changes under the reader. */
 async function pulse() {
+  while (running.size) await Promise.all(running);
   if (document.hidden || state.mark === null) return;
   const turn = state.turn;
   try {
     const of = state.view?.key;
     const { mark } = await ask(of ? `/api/pulse?${new URLSearchParams({ key: of })}` : "/api/pulse");
     if (turn !== state.turn || mark === state.mark) return;
+    if (running.size) return pulse();
     state.mark = mark;
     news(of ? "Something about this artifact changed." : "There is something new.", "Show it", () => {
       const older = new URLSearchParams(location.search).has("v");
@@ -249,13 +268,15 @@ function drawHome(view) {
     class: "find", type: "search", placeholder: "Find an artifact", "aria-label": "Find an artifact",
     oninput: (event) => draw(event.target.value.trim().toLowerCase()),
   });
-  const facts = view.facts_total > 0 && h("details", { class: "facts" },
+  // Whoever comes for the facts gets them first. A jump down to them would miss, because long lists grow on the way.
+  const wanted = new URLSearchParams(location.search).has("facts");
+  const facts = view.facts_total > 0 && h("details", { class: "facts", open: wanted ? true : null },
     h("summary", {}, `${many(view.facts_total, "fact needs", "facts need")} attention`),
     h("ul", { class: "rows" }, view.facts.map(factRow)),
     view.facts_total > view.facts.length && h("p", { class: "soft small" }, `The first ${view.facts.length} are shown.`));
   const empty = !view.artifacts.length && h("p", { class: "empty" },
     "No artifacts yet. When an agent makes a document, a table or a page, it appears here for you to review.");
-  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", find || "", empty || lists, facts || ""));
+  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", wanted && facts || "", find || "", empty || lists, !wanted && facts || ""));
 }
 
 /** Facts that the store holds and cannot read, each with the fix. The words come from files, so they are only text. */
