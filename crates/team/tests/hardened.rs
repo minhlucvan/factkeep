@@ -14,7 +14,7 @@ use factkeep_contract::{
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Judge, NewTask, Push, Role, Stage, Who,
+    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Held, Judge, NewTask, Push, Role, Stage, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -31,6 +31,9 @@ over_both! {
     a_wrong_clock
     taken_back
     never_approved
+    a_person_writes
+    twelve_months
+    ends_with_nothing
     who_decides
     a_known_reason
     finish_and_then_ask
@@ -45,6 +48,11 @@ over_both! {
 
 fn fact(value: serde_json::Value, status: Status) -> Fact {
     Fact::new(value, Kind::Asserted, status)
+}
+
+/// The author of what an agent writes past the team.
+fn an_agent() -> Author {
+    Author { agent: Some("agents/writer".into()), ..Author::default() }
 }
 
 fn other() -> Who {
@@ -291,14 +299,94 @@ fn never_approved<S: Store>(world: World<S>) {
     let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
     let mut forged = fact(review.to_value(), Status::Supported);
     forged.rests_on = vec![at("agents/writer", 1)];
-    world.put("sys/reviews/agents/writer/decision", forged);
+    world.put_as(an_agent(), "sys/reviews/agents/writer/decision", forged);
     assert_eq!(agent_of(&world), None, "no person wrote this approval");
-    world.push(&ana(), &one("agents/writer", Some(1), "from a person")).unwrap();
-    assert_eq!(agent_of(&world), None);
-    world.judge("agents/writer", 2, Act::Refuse);
+    world.judge("agents/writer", 1, Act::Refuse);
     assert_eq!(agent_of(&world), None, "nothing was ever approved, so nothing was taken back");
     let shown = block_on(world.team.outbox(&agent("writer"))).unwrap().waits_for_approval;
     assert!(shown.is_empty(), "{shown:?}");
+}
+
+/// Scenario: agent-tasks: A person writes a version
+/// Scenario: agent-tasks: A person refuses what a person wrote
+fn a_person_writes<S: Store>(world: World<S>) {
+    let (name, me) = ("agents/writer", agent("writer"));
+    world.push(&ana(), &one(name, None, "one")).unwrap();
+    assert_eq!(agent_of(&world), Some(1));
+    world.push(&me, &one(name, Some(1), "two")).unwrap();
+    assert_eq!(agent_of(&world), Some(1), "what an agent writes waits");
+    let person = |world: &World<S>| block_on(world.team.inbox(&ana())).unwrap().person.unwrap().artifacts;
+    assert_eq!(person(&world), [at(name, 2)]);
+    world.push(&ana(), &one(name, Some(2), "three")).unwrap();
+    assert_eq!((agent_of(&world), person(&world)), (Some(3), vec![]));
+    assert!(block_on(world.team.outbox(&ana())).unwrap().waits_for_approval.is_empty());
+    // A person can write a proposal too, and that waits like any other.
+    let draft = Write { key: key(name), fact: fact(made(name, None, "four").artifact, Status::Proposed) };
+    let expected = vec![Expected { key: key(name), version: Some(Version(3)) }];
+    block_on(world.team.write(&ana(), vec![draft], expected)).unwrap();
+    assert_eq!((agent_of(&world), person(&world)), (Some(3), vec![at(name, 4)]));
+    world.judge(name, 4, Act::Refuse);
+    // A decision about another version changes nothing.
+    world.judge(name, 2, Act::Refuse);
+    assert_eq!(agent_of(&world), Some(3));
+    world.judge(name, 3, Act::Refuse);
+    assert_eq!((agent_of(&world), person(&world)), (Some(1), vec![]));
+    // What was found out about version 4 says nothing about the next one.
+    world.push(&me, &one(name, Some(4), "five")).unwrap();
+    world.judge(name, 2, Act::Refuse);
+    assert_eq!(person(&world), [at(name, 5)]);
+    world.judge(name, 5, Act::Refuse);
+    world.judge(name, 1, Act::Refuse);
+    assert_eq!(block_on(world.team.claim(&me, &ClaimAsk::default())), Err(Error::Withdrawn(key(name))));
+
+    // Past the team an agent can write any status, and that is no approval.
+    world.put_as(an_agent(), "report", fact(made("report", None, "").artifact, Status::Supported));
+    assert_eq!(person(&world), [at("report", 1)]);
+}
+
+/// Scenario: agent-tasks: Twelve months in one request
+fn twelve_months<S: Store>(world: World<S>) {
+    let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september"];
+    let names = || months.into_iter().chain(["october", "november", "december"]);
+    let root = world.assign(vec![new("before")]).remove(0);
+    world.later(1);
+    let tasks = world.assign(names().map(|month| after(month, &[root.as_str()])).collect());
+    let below = block_on(world.team.task(&ana(), &root)).unwrap().below;
+    world.finish(&agent("writer"), &root);
+    let keys = |lines: Vec<factkeep_team::shapes::Line>| -> Vec<Key> {
+        lines.into_iter().map(|line| line.key).collect()
+    };
+    let board = |after: Option<Key>, limit| {
+        let ask = BoardAsk { limit: Some(limit), after, ..BoardAsk::default() };
+        let board = block_on(world.team.board(&ana(), &ask)).unwrap();
+        (keys(board.lines.into_iter().map(|line| line.line).collect()), board.next)
+    };
+    assert_eq!(keys(below), tasks);
+    assert_eq!(keys(block_on(world.team.inbox(&agent("writer"))).unwrap().ready), tasks);
+    let asked = [tasks.clone(), vec![root.clone()]].concat();
+    assert_eq!(keys(block_on(world.team.outbox(&ana())).unwrap().asked), asked);
+    let (first, next) = board(None, 5);
+    let (second, end) = board(next, 20);
+    assert_eq!(([first, second].concat(), end), (asked, None));
+    let claimed: Vec<Key> = (0..12).map(|_| world.claim(&agent("writer")).unwrap().held.task).collect();
+    assert_eq!(claimed, tasks);
+}
+
+/// Scenario: agent-tasks: A task ends with nothing
+fn ends_with_nothing<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    world.assign(vec![new("a"), new("b"), new("c")]);
+    let end = |held: Option<Held>| Push { held, done: true, ..nothing(None) };
+    let held = world.claim(&me).unwrap().held;
+    let refused = world.push(&me, &end(Some(held.clone()))).unwrap_err().to_string();
+    assert!(refused.contains("note"), "{refused}");
+    world.push(&me, &done(&held)).unwrap();
+    // What it gave or asked for in an earlier push counts.
+    for push in [one("report", None, "whole"), Push { next: vec![new("next")], ..nothing(None) }] {
+        let held = world.claim(&me).unwrap().held;
+        let held = world.push(&me, &Push { held: Some(held), ..push }).unwrap().held;
+        world.push(&me, &end(held)).unwrap();
+    }
 }
 
 /// Scenario: agent-tasks: An agent decides

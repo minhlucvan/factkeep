@@ -157,6 +157,12 @@ impl<S: Store> Team<S> {
             if !push.note.trim().is_empty() {
                 push.note.trim().clone_into(&mut task.note);
             }
+            if push.done && task.outputs.is_empty() && task.asked == 0 && push.note.trim().is_empty() {
+                return Err(Error::Invalid(
+                    "the task would end with nothing: give a result, or say in the note why there is none"
+                        .into(),
+                ));
+            }
             if push.done {
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));

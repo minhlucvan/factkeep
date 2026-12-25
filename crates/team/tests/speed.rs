@@ -44,6 +44,7 @@ fn speed() {
                 agent: Some(key("agents/writer")),
                 asked_by: "agents/planner".into(),
                 asked_at: (world.clock)(),
+                number: 0,
                 parent: None,
                 depth: 0,
                 after: Vec::new(),
