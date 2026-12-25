@@ -444,3 +444,94 @@ fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
         }
     }
 }
+
+/// Scenario: team-app: Several things wait
+#[test]
+fn everything_that_waits_for_a_person_is_there() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    push(&server, &agent, &[document("reports/a", None, "One")]);
+    let vain = assign(&server, &person, &json!([task("vain", &[])])).remove(0);
+    for _ in 0..3 {
+        let held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+        server.post(&agent, "/v1/team/give_up", &json!({"held": held, "note": "It is too hard"})).is(200);
+    }
+    let asked = assign(&server, &person, &json!([task("asked", &[])])).remove(0);
+    let held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    server.post(&agent, "/v1/team/ask", &json!({"held": held, "question": "Which one?"})).is(200);
+
+    let waiting = ana.post("/v1/team/board", &json!({"stage": "waiting"})).is(200).json();
+    let why = |key: &str| {
+        let line = waiting["lines"].as_array().unwrap().iter().find(|line| line["key"] == key);
+        line.unwrap()["state"]["waiting"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(why(&asked), "Which one?");
+    assert!(why(&vain).contains("3 times"), "{}", why(&vain));
+    assert_eq!(ana.get("/api/home").is(200).json()["artifacts"][0]["standing"], "waiting");
+}
+
+/// Scenario: team-app: A person answers a question
+/// Scenario: team-app: Someone was faster
+#[test]
+fn only_the_first_answer_counts() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let people = ["people/ana", "people/bo"].map(|name| folder.key("acme", name, "approve").1);
+    let server = folder.serve();
+    let [ana, bo] = people.each_ref().map(|key| Browser::new(&server, key));
+    let key = assign(&server, &people[0], &json!([task("a", &[])])).remove(0);
+    let held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    server.post(&agent, "/v1/team/ask", &json!({"held": held, "question": "Which one?"})).is(200);
+    let seen = ana.post("/api/chain", &json!({"task": key})).is(200).json();
+    let answer = |text: &str| json!({"task": key, "saw": seen["story"]["line"]["version"], "text": text});
+    ana.post("/v1/team/answer", &answer("The first")).is(200);
+    bo.post("/v1/team/answer", &answer("The second")).refused(409, "conflict");
+    let claimed = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json();
+    let note = claimed["task"]["note"].as_str().unwrap();
+    assert!(note.contains("people/ana answered: The first") && !note.contains("The second"), "{note}");
+}
+
+/// Scenario: team-app: A person makes several tasks
+#[test]
+fn several_tasks_are_made_together_or_not_at_all() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let count = || ana.post("/v1/team/board", &json!({})).is(200).json()["total"].clone();
+    let tasks = |last: &str| json!({"tasks": [task("t1", &[]), task("t2", &[]), task("t3", &[]), task("t4", &["t1", "t2", last])]});
+    ana.post("/v1/team/assign", &tasks("nobody")).refused(400, "invalid");
+    assert_eq!(count(), 0);
+    let made = ana.post("/v1/team/assign", &tasks("t3")).is(200).json();
+    assert_eq!(count(), 4);
+    let last = ana.post("/api/chain", &json!({"task": made["tasks"][3]})).is(200).json();
+    assert_eq!(last["story"]["line"]["blocked_by"].as_array().unwrap().len(), 3);
+}
+
+/// Scenario: team-app: Someone looks for one agent's tasks
+#[test]
+fn the_board_can_be_narrowed() {
+    let folder = Folder::new();
+    let ana_key = folder.key("acme", "people/ana", "approve").1;
+    let bo_key = folder.key("acme", "people/bo", "approve").1;
+    let server = folder.serve();
+    let mut own = task("own", &[]);
+    own["for"] = json!("agents/writer");
+    assign(&server, &ana_key, &json!([own, task("any", &[])]));
+    assign(&server, &bo_key, &json!([task("theirs", &[])]));
+    let ana = Browser::new(&server, &ana_key);
+    let titles = |ask: Value| {
+        let board = ana.post("/v1/team/board", &ask).is(200).json();
+        let lines = board["lines"].as_array().unwrap();
+        assert_eq!(board["total"], lines.len());
+        lines.iter().map(|line| line["title"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+    assert_eq!(titles(json!({"for": "agents/writer"})), ["Do own"]);
+    assert_eq!(titles(json!({"asked_by": "people/bo"})), ["Do theirs"]);
+    let named = ana.post("/v1/team/board", &json!({"names": true})).is(200).json();
+    assert_eq!(named["agents"], json!({"agents/writer": 1}));
+    assert_eq!(named["askers"], json!({"people/ana": 2, "people/bo": 1}));
+}

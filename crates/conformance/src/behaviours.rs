@@ -394,7 +394,14 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));
-    for (key, value) in [(key("reports/july"), artifact.to_value()), (decision, review.to_value())] {
+    let task = serde_json::json!({"_task": {"title": "Write it"}});
+    let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});
+    for (key, value) in [
+        (key("reports/july"), artifact.to_value()),
+        (decision, review.to_value()),
+        (key("sys/tasks/2026-03-02/write"), task),
+        (key("sys/locks/reports/july"), lock),
+    ] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];
         let writes = vec![Write { key: key.clone(), fact: fact.clone() }];

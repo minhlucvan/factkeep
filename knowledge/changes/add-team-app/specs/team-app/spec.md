@@ -109,8 +109,12 @@ Every page SHALL show a change by anyone within a few seconds, without a new sta
 - **THEN** the board and the activity show it with who did it, and an open answer keeps its words
 
 #### Scenario: The server was away
-- **WHEN** the server stops and starts again while a page is open
+- **WHEN** a page cannot reach the server for a while
 - **THEN** the page says so, goes on by itself, and shows what changed meanwhile
+
+#### Scenario: The server started again
+- **WHEN** the server stops and starts again while a page is open
+- **THEN** the page says that the person must sign in again, and keeps what they typed until they do
 
 ### Requirement: Stored text can do nothing
 Everything in a workspace SHALL be shown as text. A page or drawing that an agent made SHALL be closed in as in the review app. The app MUST load nothing from another computer.

@@ -6,6 +6,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{CommitId, StoreError};
+use factkeep_team::files::FilesError;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -93,6 +94,18 @@ impl From<factkeep_team::Error> for Refused {
     fn from(error: factkeep_team::Error) -> Self {
         let report = error.report();
         Self::reported(report.code, &report)
+    }
+}
+
+impl From<FilesError> for Refused {
+    fn from(error: FilesError) -> Self {
+        match error {
+            FilesError::WrongBytes { .. } => Self::invalid(error.to_string()),
+            FilesError::TooLarge { .. } => {
+                Self::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", error.to_string())
+            }
+            FilesError::Reading(_) | FilesError::Writing(_) => Self::broken(&error.to_string()),
+        }
     }
 }
 

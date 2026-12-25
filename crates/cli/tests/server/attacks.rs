@@ -251,16 +251,14 @@ fn dear_requests_are_refused() {
     assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
 
     server.write(&key, "team/a", &json!(1), "supported").is(200);
-    let twice = json!({"keys": ["team/a", "team/a"]});
-    server.post(&key, "/v1/store/get", &twice).refused(400, "invalid");
-    server.post(&key, "/v1/store/history", &twice).refused(400, "invalid");
-
     let large = json!("x".repeat(7 * 1024 * 1024));
     let keys: Vec<_> = (0..10).map(|number| format!("large/{number}")).collect();
     keys.iter().for_each(|key_of| drop(server.write(&key, key_of, &large, "supported").is(200)));
     server.post(&key, "/v1/store/get", &json!({"keys": keys})).refused(413, "too_large");
     server.post(&key, "/v1/store/history", &json!({"keys": keys})).refused(413, "too_large");
     server.post(&key, "/v1/store/get", &json!({"keys": keys[..2]})).is(200);
+    let again = vec![&keys[0]; 1000];
+    server.post(&key, "/v1/store/get", &json!({"keys": again})).refused(413, "too_large");
     // Whoever follows gets the rest with the next question.
     let part = server.post(&key, "/v1/store/changed", &json!({"after": 0, "limit": 1000})).is(200).json();
     let seen = part["records"].as_array().unwrap().len();

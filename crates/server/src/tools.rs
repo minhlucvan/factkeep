@@ -1,5 +1,6 @@
 //! The tools of a team, for an agent that has only a key. Every word here is read in every session, so keep it short.
 
+use std::io::Read;
 use std::sync::Arc;
 
 use factkeep_contract::{At, Author, Input, Key, Record, Store, Version};
@@ -15,7 +16,7 @@ use serde_json::{Map, Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::files::{Part, Sha, parts};
+use crate::files::{Part, parts};
 use crate::keys::random;
 use crate::refused::Refused;
 use crate::routes::{few_parts, few_tasks, inbox_after};
@@ -468,7 +469,7 @@ enum Content<'a> {
 /// What a value holds, without the names around it.
 fn content(value: &Value) -> (Option<&str>, Content<'_>) {
     let made = value.as_object().filter(|fields| fields.len() == 1);
-    let made = made.and_then(|fields| fields.get("_artifact").or_else(|| fields.get("_work")));
+    let made = made.and_then(|fields| fields.get("_artifact"));
     let Some(made) = made else { return (None, Content::Data(value)) };
     let title = made.get("title").and_then(Value::as_str);
     let body = &made["body"];
@@ -497,9 +498,14 @@ fn cut(shown: &mut Value, name: &str, text: &str, from: usize, most: usize) {
 }
 
 fn file_text(space: &Workspace, part: &Part) -> Result<String, String> {
-    let sha = Sha::parse(&part.sha256).ok_or("its SHA-256 is wrong")?;
-    let bytes = space.files.small(&sha, FILE).map_err(|_| "it cannot be read now: try again")?;
-    let bytes = bytes.ok_or("it is too large to show here")?;
+    let hash = part.sha256.parse().map_err(|_| "its SHA-256 is wrong")?;
+    let failed = "it cannot be read now: try again";
+    let (mut file, size) = space.files.get(&hash).map_err(|_| failed)?.ok_or("it is not here")?;
+    if size > FILE {
+        return Err("it is too large to show here".into());
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).map_err(|_| failed)?;
     String::from_utf8(bytes).map_err(|_| "it is not text, so it cannot be shown here".into())
 }
 

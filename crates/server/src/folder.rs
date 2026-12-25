@@ -173,6 +173,11 @@ fn check_name(name: &str) -> Result<(), Error> {
     )))
 }
 
+/// Whether a folder holds files that are complete.
+fn is_shelf(name: &str) -> bool {
+    name.len() == 2 && name.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 /// A copy of one moment, while others go on writing.
 fn copy_database(from: &Path, to: &Path) -> Result<(), Error> {
     let failed = |error: rusqlite::Error| {
@@ -189,7 +194,7 @@ fn copy_database(from: &Path, to: &Path) -> Result<(), Error> {
 fn copy_files(from: &Path, to: &Path) -> Result<(), Error> {
     for shelf in fs::read_dir(from).map_err(|error| unusable(from, &error))?.flatten() {
         // Files on their way have no shelf yet, and nothing names them.
-        if !shelf.file_name().to_str().is_some_and(crate::files::is_shelf) {
+        if !shelf.file_name().to_str().is_some_and(is_shelf) {
             continue;
         }
         let target = to.join(shelf.file_name());

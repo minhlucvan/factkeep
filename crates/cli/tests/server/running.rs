@@ -132,7 +132,7 @@ fn a_kill_loses_no_answered_write() {
     let wrong: Vec<_> = found.iter().filter(|(_, count)| **count != 1).collect();
     assert!(wrong.is_empty() && found.len() == answered.len(), "{wrong:?}");
     server.with(&key, "GET", &format!("/v1/files/{}", HELLO.1), b"").refused(404, "not_found");
-    let left = folder.path.join("workspaces/acme/files/on-the-way");
+    let left = folder.path.join("workspaces/acme/files/coming");
     assert_eq!(left.read_dir().unwrap().count(), 0);
 }
 

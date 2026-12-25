@@ -13,12 +13,14 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep-store-memory", &["factkeep-contract"]),
     ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
     ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),
+    ("factkeep-store-remote", &["factkeep-contract", "rustls", "serde", "serde_json", "ureq"]),
     (
         "factkeep-app",
         &[
             "factkeep-contract",
             "factkeep-core",
             "factkeep-store-memory",
+            "factkeep-store-remote",
             "factkeep-store-sqlite",
             "factkeep-store-vault",
             "serde",
@@ -41,8 +43,12 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-mcp",
             "factkeep-review",
             "factkeep-server",
+            "factkeep-store-remote",
+            "factkeep-team",
             "pollster",
+            "serde",
             "serde_json",
+            "tempfile",
         ],
     ),
     // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
@@ -74,7 +80,17 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ),
     (
         "factkeep-team",
-        &["factkeep-app", "factkeep-contract", "factkeep-core", "serde", "serde_json", "sha2", "thiserror"],
+        &[
+            "base64",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "serde",
+            "serde_json",
+            "sha2",
+            "tempfile",
+            "thiserror",
+        ],
     ),
     (
         "factkeep-review",
@@ -103,8 +119,11 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ("factkeep-store-memory", &["factkeep-conformance"]),
     ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),
     ("factkeep-store-vault", &["factkeep-conformance", "tempfile"]),
+    (
+        "factkeep-store-remote",
+        &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
+    ),
     ("factkeep-app", &["pollster", "tempfile"]),
-    ("factkeep", &["tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
     (
         "factkeep-team",
@@ -113,7 +132,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
             "factkeep-store-memory",
             "factkeep-store-sqlite",
             "factkeep-store-vault",
-            "tempfile",
+            "pollster",
         ],
     ),
 ];

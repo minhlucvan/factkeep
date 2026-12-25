@@ -22,7 +22,9 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows the values `_artifact`, `_review`, `_task` and `_lock`, and the places `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys`.
+
+`find`, `check`, `due` and `get` without a key leave out what is in those three places. Name one to see it: `factkeep find --scope sys/reviews`.
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 
@@ -72,6 +74,19 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - In a folder of files, a comment is about a whole file, not about a place in it. A page in a folder is shown without the styles and pictures beside it.
 - If the store moves to another folder or another computer, its approvals no longer count.
 - A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
+
+## Tasks and their folders
+
+- **The computer must trust the certificate of the server.** Factkeep uses the certificates of the system. A small container often has none: install the package `ca-certificates` in it.
+- **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
+- `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
+- **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
+- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- A file can have at most 100 MB. A server can allow less.
+- **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
+- `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
+- On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
+- `factkeep review` works on a store on your computer. A server has its own page.
 
 ## Dates
 

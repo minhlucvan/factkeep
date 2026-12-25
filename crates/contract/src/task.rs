@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use serde_json::{Value, json};
 
-use crate::reserved::{LOCK, LOCKS, TASK, TASKS};
+use crate::reserved::{LOCK, TASK};
 use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
@@ -56,7 +56,7 @@ pub struct Task {
 
 impl Task {
     /// Every task is below this key.
-    pub const SCOPE: &str = TASKS;
+    pub const SCOPE: &str = "sys/tasks";
 
     /// Reads the task that a fact holds, if it holds one.
     pub fn read(fact: &Fact) -> Option<Self> {
@@ -71,7 +71,7 @@ impl Task {
 
 impl Lock {
     /// Every lock is below this key.
-    pub const SCOPE: &str = LOCKS;
+    pub const SCOPE: &str = "sys/locks";
 
     /// Reads the lock that a fact holds, if it holds one.
     pub fn read(fact: &Fact) -> Option<Self> {

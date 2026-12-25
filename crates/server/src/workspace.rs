@@ -1,6 +1,6 @@
 //! One open workspace, and the store that a caller gets of it.
 
-use std::collections::HashSet;
+use std::io::{self, Read as _};
 use std::path::Path;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -13,14 +13,15 @@ use factkeep_contract::{
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
+use factkeep_team::files::Files;
 use factkeep_team::shapes::{Role, Who};
 use pollster::block_on;
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::{Semaphore, watch};
 
-use crate::files::{Files, Sha, parts};
-use crate::folder::{FACTS, FILES};
+use crate::files::parts;
+use crate::folder::{FACTS, FILES, make_private};
 use crate::refused::Refused;
 
 /// How much work of one workspace runs at once.
@@ -50,14 +51,27 @@ impl Workspace {
             news: watch::Sender::new(0),
             still: RwLock::new(()),
         });
-        let files = Arc::new(Files::open(&path.join(FILES))?);
+        let place = path.join(FILES);
+        make_private(&place)?;
+        let files = Files::open_alone(&place)
+            .map_err(|error| Error::Address(format!("{}: {error}", place.display())))?;
+        let files = Arc::new(files);
         let kept = Arc::clone(&files);
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |key, value| missing(&kept, key, value).map_or(Ok(()), Err));
         let kept = Arc::clone(&files);
-        let read = Box::new(move |sha: &str, size: u64| match Sha::parse(sha) {
-            Some(sha) => kept.small(&sha, size),
-            None => Ok(None),
+        let read = Box::new(move |sha: &str, size: u64| {
+            let Some((file, found)) =
+                kept.get(&sha.parse().map_err(io::Error::other)?).map_err(io::Error::other)?
+            else {
+                return Ok(None);
+            };
+            if found != size {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            let mut bytes = Vec::new();
+            file.take(size).read_to_end(&mut bytes)?;
+            Ok(Some(bytes))
         });
         // Only a key of a person can write below `sys/`, and its name goes on the commit: see `Guarded`.
         let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, "/v1/files/")));
@@ -75,7 +89,7 @@ impl Workspace {
 /// Says which file of an artifact was not sent, if one is missing.
 fn missing(files: &Files, key: &Key, value: &Value) -> Option<String> {
     let gone =
-        parts(value).into_iter().find(|part| !Sha::parse(&part.sha256).is_some_and(|sha| files.has(&sha)))?;
+        parts(value).into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
     Some(format!(
         "`{key}` names the file {} with the SHA-256 {}, which is not here: send its bytes first, then this again",
         gone.name, gone.sha256
@@ -165,10 +179,6 @@ impl Guarded {
         keys: &[Key],
         read: impl Fn(&[Key]) -> Result<Vec<T>, StoreError>,
     ) -> Result<Vec<T>, Refused> {
-        let mut once = HashSet::new();
-        if let Some(twice) = keys.iter().find(|key| !once.insert(*key)) {
-            return Err(Refused::invalid(format!("`{twice}` is there twice: name each key once")));
-        }
         let _still = self.store.still.read().unwrap_or_else(PoisonError::into_inner);
         let (mut found, mut room) = (Vec::with_capacity(keys.len()), MOST_ANSWER);
         for part in keys.chunks(PART) {

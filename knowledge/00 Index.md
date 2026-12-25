@@ -79,6 +79,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/add-agent-workspace/proposal|add-agent-workspace]]
 - [[changes/add-server/proposal|add-server]]
 - [[changes/add-team-app/proposal|add-team-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]

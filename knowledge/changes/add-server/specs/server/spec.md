@@ -77,7 +77,7 @@ The server SHALL limit the size of a request, the time it may take, and how many
 - **THEN** they are cut off after a limit, and other requests are answered meanwhile
 
 #### Scenario: A request is cheap to send and dear to answer
-- **WHEN** a request asks for far too many tasks, names a fact twice, or asks for more than an answer can carry
+- **WHEN** a request asks for far too many tasks, or for more than an answer can carry
 - **THEN** it is refused at once and says how to ask for less
 
 #### Scenario: One key has a thousand instances

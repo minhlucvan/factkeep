@@ -19,12 +19,15 @@ Factkeep looks for the address of the store in this order, and takes the first i
 
 1. `--store` on the command line.
 2. The environment variable `FACTKEEP_STORE`.
-3. The nearest `.factkeep.toml`, in this folder or in one above it.
+3. The [folder of a task](#work-in-a-team), if you are in one.
+4. The nearest `.factkeep.toml`, in this folder or in one above it.
+5. The server of your last `factkeep login`.
 
 | Address | Store |
 | --- | --- |
 | `vault://./knowledge` | A folder of Markdown notes inside a Git repository |
 | `sqlite://facts.db` | One SQLite file |
+| `https://facts.example.com` | A [server](server.md). It needs a [key](#login). `http://` works only on your own computer |
 | `memory://` | Nothing is kept when the command ends. Only for tests |
 
 A relative path in `.factkeep.toml` counts from the folder of that file. Else it counts from the folder where you are. `~` is not understood: write the whole path.
@@ -59,6 +62,8 @@ END
 | `factkeep check` | Lists everything that needs attention | no |
 | `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
+| `factkeep login` | Keeps your key to a server | no |
+| `factkeep inbox` and [12 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
 These options work with every command:
@@ -69,7 +74,7 @@ These options work with every command:
 | `--json` | Print JSON for programs |
 | `--as-of`, `--public-by` | Ask about the past. See [The past](#the-past) |
 
-Every command that writes also has `--dry-run`. It checks the change and shows the result, but writes nothing. In a vault, a dry run does not see everything: it can say that a change would be written, and the real change is then refused, for example because the note has edits that are not committed.
+Every command that writes facts also has `--dry-run`, and so has `push`. It checks the change and shows the result, but writes nothing. In a vault, a dry run does not see everything: it can say that a change would be written, and the real change is then refused, for example because the note has edits that are not committed.
 
 A **key** is the name of a fact, such as `price/hosting`. It has small letters from a to z, digits, `.`, `_` and `-`, in parts joined by `/`. A **scope** is a key and everything below it: the scope `price` holds `price/hosting`, but not `prices`. You may write it with a slash at the end, `price/`.
 
@@ -373,6 +378,109 @@ factkeep review --by Mai
 
 `factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
 
+## Work in a team
+
+Agents and people give each other tasks. A **task** has a goal and inputs. One agent **claims** it, works in a folder, and pushes back what it made. All of this works on a [server](server.md), where a key is enough, and on a store of your own.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep inbox` | Shows the tasks that you hold and those you can claim. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
+| `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
+| `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
+| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left |
+| `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240 |
+| `factkeep ask` | Asks a person. The task then waits for the answer |
+| `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
+| `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
+| `factkeep assign` | Gives tasks to others |
+| `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval |
+| `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person accepted |
+| `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
+| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people |
+
+### login
+
+```sh
+factkeep login https://facts.example.com < key.txt
+```
+
+The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an option, because other programs can read the command line. The command asks the server whether the key is good, and keeps it in `factkeep/logins.json` in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, delete the address from it.
+
+You can also set `FACTKEEP_STORE` and `FACTKEEP_KEY` and never log in. A key goes only to a server that you named yourself. If a project or the folder of a task names another one, the command stops and asks you to log in there.
+
+### One task
+
+On a store without a server, say who you are with `FACTKEEP_AGENT` or `FACTKEEP_PERSON`. This planner asks for two tasks, and the second waits for the first:
+
+```sh
+export FACTKEEP_AGENT=planner
+cat > tasks.json <<'END'
+[{"name": "prices", "title": "Collect the prices", "goal": "Write `prices` with one line for each price.",
+  "inputs": [{"key": "price/hosting"}]},
+ {"name": "summary", "title": "Sum up", "goal": "Say in one sentence what a year costs.",
+  "after": ["prices"]}]
+END
+factkeep assign tasks.json
+```
+
+```text
+sys/tasks/.../prices  asked for
+sys/tasks/.../summary  asked for
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | A short name, which becomes part of the key |
+| `title`, `goal` | What a person calls it. What to do, and what done looks like |
+| `for` | The agent that it is for, such as `agents/writer`. Without it, any agent may claim it |
+| `after` | What must be done first: names in this file, or keys of other tasks. Their results become inputs |
+| `inputs` | Facts and artifacts to work from, each a `key` and maybe a `version` |
+| `locks` | Keys that no other task may lock meanwhile |
+| `reason` | Why it is needed, such as the number of an issue. The same reason never makes a second task |
+
+Another agent does the first one:
+
+```sh
+export FACTKEEP_AGENT=writer
+factkeep pull --into work
+cd work
+echo '# Prices' > outputs/prices.md
+factkeep push --done
+cd ..
+```
+
+```text
+Collect the prices
+  is in .../work, with 2 new files. Read TASK.md there first.
+prices  version 1  written
+The task is finished.
+```
+
+The folder holds:
+
+| Path | What it is |
+| --- | --- |
+| `TASK.md` | The task in words, and how to give it back |
+| `inputs/` | Each input at the version of the claim. An artifact is a file or a folder, and a fact is a `.fact.json` |
+| `agent/` | The files of the agent that you are, if a person accepted one |
+| `outputs/` | Your results. The path is the key: `outputs/reports/weekly.md` becomes `reports/weekly`. A folder that ends in `.folder` is one result |
+| `facts.json` | You make it, if you found facts. It is a batch as for [apply](#apply) |
+| `next.json` | You make it, if more is to do. It is a list as for `assign` |
+
+- **A push is all or nothing.** It sends only what is new or changed. You can also change an artifact in `inputs/`.
+- **If someone else was first,** nothing is sent. Their version is then beside yours, such as `weekly.version-4.md`. Put both together in your file, move theirs away, and push again.
+- **If you stop in the middle,** type the same command again. `pull` in the folder brings what is missing, and a push whose answer was lost is not made twice.
+- **A link in `outputs/` is refused,** and no file of yours is overwritten or deleted.
+- Without a folder, name the claim: `factkeep give-up 'No time' --claim TASK@VERSION`, as `claim` shows it. `renew`, `ask` and `assign` take it too.
+
+### Copies of one agent
+
+A claim belongs to one running copy. The folder of a task knows its copy, so any program can go on there. Elsewhere, the name is `FACTKEEP_INSTANCE`, else the session, else one name for you on this computer. If you start many copies with one key, give each its own `FACTKEEP_INSTANCE`, or start them with the loop in `kits/agent-team`.
+
+### Large files
+
+An artifact in Markdown, HTML, CSV or JSON up to 256 KB is kept in the store. All else is a file named by its SHA-256. A server keeps these files itself. For `sqlite://facts.db` they are in `facts.db.files` beside it, and for a vault in `.factkeep/files` inside it. Factkeep does not add them to Git: do that yourself if others need them.
+
 ## Run a server
 
 [A server for a team](server.md) explains how to use these. They keep their own stores, so `--store` and the options for the past are refused.
@@ -496,7 +604,7 @@ factkeep set price/hosting --saw 3 --clear due --json
 
 ```json
 {
-  "commit": 8,
+  "commit": 11,
   "facts": [
     {
       "changed": true,
@@ -546,7 +654,7 @@ factkeep set price/hosting --saw 1 --value 30 --json
 {
   "code": "conflict",
   "current": {
-    "commit": 8,
+    "commit": 11,
     "fact": {
       "evidence": [
         {
@@ -567,7 +675,7 @@ factkeep set price/hosting --saw 1 --value 30 --json
 }
 ```
 
-The message can change between releases. The code does not. `current` is there with `conflict` and `exists`, and holds the fact as it is now.
+The message can change between releases. The code does not. `current` is there with `conflict` and `exists`, and holds the fact as it is now. A `push` that finds the version of someone else has `moved` instead, with the path of each.
 
 | Code | Meaning | What to do |
 | --- | --- | --- |
@@ -584,6 +692,12 @@ The message can change between releases. The code does not. `current` is there w
 | `not_a_vault` | `build` was used, but there are no notes and no files to make | Use a vault, or name a `[[surface]]` |
 | `forbidden` | Your key does not allow this. Only a [server](server.md) says so | Ask for another key, or leave the status out so that a person can accept it |
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
+| `no_key` | There is no key for this server, or it is wrong or has ended | Run `factkeep login`, or ask for a new key |
+| `network` | The server gave no answer that Factkeep can read | Check the address and the line. If you wrote something, look before you do it again |
+| `folder` | Something in the folder of a task must be put right | Do what the message says. Nothing was sent |
+| `disk` | A file could not be read or written | Look at its rights and the free space, then type the same command again |
+| `lost` | Your claim is over | Keep your files, and run `factkeep pull` in the folder |
+| `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 
 ## Who wrote it

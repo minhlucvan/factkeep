@@ -1,10 +1,15 @@
 //! The `factkeep` command.
 
 mod args;
+mod locate;
+mod login;
+mod problem;
 mod review;
 mod run;
 mod server;
+mod settings;
 mod show;
+mod team;
 #[cfg(test)]
 mod tests;
 
@@ -13,11 +18,11 @@ use std::io::{ErrorKind, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
-use factkeep_app::Report;
 use factkeep_review::App;
 use serde_json::json;
 
 use crate::args::Cli;
+use crate::problem::Problem;
 
 /// What a command has to say.
 #[derive(Debug)]
@@ -43,7 +48,7 @@ fn main() -> ExitCode {
     let result = match Cli::try_parse_from(args) {
         Ok(cli) => {
             json = cli.json;
-            run::run(cli).map_err(|error| error.report())
+            run::run(cli)
         }
         Err(help) if !help.use_stderr() => {
             let text = help.render().to_string();
@@ -56,7 +61,7 @@ fn main() -> ExitCode {
         Err(wrong) if json => {
             let message = wrong.render().to_string();
             let message = message.trim().trim_start_matches("error: ").to_owned();
-            Err(Report { code: "usage", message, current: None })
+            Err(Problem::new("usage", message))
         }
         Err(wrong) => {
             // Nobody is left to tell if standard error is closed.

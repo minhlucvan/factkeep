@@ -405,7 +405,12 @@ fn below_sys<S: Store>(world: World<S>) {
         assert!(world.push(&ana(), &wrong).is_err(), "{wrong:?}");
     }
     let mut wrong = made("a", None, "");
-    for value in [json!({"title": "a"}), json!({"_artifact": {}, "b": 1}), json!("text")] {
+    for value in [
+        json!({"title": "a"}),
+        json!({"_artifact": {}, "b": 1}),
+        json!("text"),
+        json!({"_artifact": {"title": "a"}}),
+    ] {
         wrong.artifact = value;
         let push = Push { artifacts: vec![wrong.clone()], ..nothing(None) };
         assert!(matches!(world.push(&me, &push), Err(Error::Invalid(_))));

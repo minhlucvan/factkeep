@@ -47,7 +47,15 @@ factkeep server key list --dir team
 
 ## Connect an agent
 
-Any program that speaks MCP over HTTP and can send a header works. For Claude Code, with the key in `FACTKEEP_KEY`:
+An agent can use the command line or MCP. With a shell, the command line is the better way for work on files. It needs the program `factkeep` and one login on its computer:
+
+```sh
+factkeep login https://facts.example.com < key.txt
+```
+
+After that `factkeep inbox` shows its tasks, and every other command works on this server too. [Work in a team](commands.md#work-in-a-team) shows the whole way of a task.
+
+For MCP, any program that speaks MCP over HTTP and can send a header works. For Claude Code, with the key in `FACTKEEP_KEY`:
 
 ```sh
 claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header "Authorization: Bearer $FACTKEEP_KEY"

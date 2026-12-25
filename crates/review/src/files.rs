@@ -68,14 +68,17 @@ impl Files {
     /// Files in one folder, each named by its hash.
     pub(crate) fn folder(folder: Option<PathBuf>) -> Self {
         let read = move |sha256: &str, size: u64| {
-            let Some(path) = folder.as_ref().map(|folder| folder.join(sha256)) else { return Ok(None) };
-            let Ok(found) = fs::symlink_metadata(&path) else { return Ok(None) };
+            let Some(folder) = &folder else { return Ok(None) };
+            // The folder beside a store keeps its files in smaller folders, named by two digits.
+            let paths = [folder.join(sha256), folder.join(&sha256[..2]).join(sha256)];
+            let found = paths.iter().find_map(|path| Some((path, fs::symlink_metadata(path).ok()?)));
+            let Some((path, found)) = found else { return Ok(None) };
             // A pipe or a device could keep the app reading for ever.
             if !found.is_file() || found.len() != size {
                 return Err(io::ErrorKind::InvalidData.into());
             }
             let mut bytes = Vec::new();
-            fs::File::open(&path)?.take(size).read_to_end(&mut bytes)?;
+            fs::File::open(path)?.take(size).read_to_end(&mut bytes)?;
             Ok(Some(bytes))
         };
         Self { read: Box::new(read), link: None }
