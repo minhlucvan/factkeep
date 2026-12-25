@@ -179,3 +179,5 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 - H still cannot support the claim "better answers".
 
 `careless_edit` must pass on that build before H starts, and the check is not changed for it. The build is cb23a63 on `add-past-views`. There `careless_edit` passes, unchanged, and on 089c7e0 it still fails. All cases start on cb23a63, unless a later fault forces a newer build between two cases.
+
+**5. On 25 December 2026, after the first evaluation and before any run or pilot of this design.** The first evaluation ended: Factkeep did not help there ([results](counted/2026-12-25/README.md)). No case, rule or threshold here changes because of it. The way around plain days is gone from `factkeep_cli.py`. The transcripts of runs that are thrown away are now kept.

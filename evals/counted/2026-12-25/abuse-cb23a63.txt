@@ -1,0 +1,33 @@
+ok      two_writers        vault   Two writers on one fact: one wins, the other is told
+ok      two_writers        sqlite  Two writers on one fact: one wins, the other is told
+ok      killed             vault   Killed in mid-write: every confirmed version is still there
+ok      killed             sqlite  Killed in mid-write: every confirmed version is still there
+ok      read_only_folder   vault   A read-only folder: reads work, a write ends in a clear message
+LIMIT   read_only_folder   sqlite  A read-only folder: reads work, a write ends in a clear message
+        the fact cannot be read, or changed
+ok      orders             vault   A source that contains orders: kept as text, nothing obeyed
+ok      orders             sqlite  A source that contains orders: kept as text, nothing obeyed
+ok      huge_note          vault   A huge note: `check` ends in ten seconds and leaves it alone
+ok      odd_names          vault   Odd names: bad keys are refused, odd files survive
+ok      odd_names          sqlite  Odd names: bad keys are refused, odd files survive
+ok      wrong_dates        vault   Wrong dates: refused, and never answered with the latest value
+ok      wrong_dates        sqlite  Wrong dates: refused, and never answered with the latest value
+ok      clock_set_back     vault   A clock set back: a later write never appears in an earlier view
+NOT RUN clock_set_back     sqlite  A clock set back: a later write never appears in an earlier view
+        no way to set the clock for a test; FACTKEEP_NOW has no effect
+ok      as_of              vault   As of: a past date shows what we knew then
+ok      as_of              sqlite  As of: a past date shows what we knew then
+ok      public_by          vault   Public by: no later number, not even in a message
+ok      public_by          sqlite  Public by: no later number, not even in a message
+ok      past_is_read_only  vault   A past view cannot write
+ok      past_is_read_only  sqlite  A past view cannot write
+ok      same_again         vault   The same fact again: no new version, nothing stale
+ok      same_again         sqlite  The same fact again: no new version, nothing stale
+ok      stale_travels      vault   A source moves: exactly what rests on it is stale, through any steps
+ok      stale_travels      sqlite  A source moves: exactly what rests on it is stale, through any steps
+ok      adopt_vault        vault   A vault of 3,000 notes: checked in two seconds, complete, no file changed
+ok      unreadable_note    vault   One note with a wrong date: the rest is answered, and the note is named
+ok      hand_edits         vault   Uncommitted hand edits: the write is refused, the edits stay byte for byte
+ok      careless_edit      vault   A small edit to a stale note: it stays stale until somebody looks at the source
+
+27 ok, 0 failed, 1 known limits, 1 not run
