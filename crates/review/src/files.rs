@@ -70,7 +70,7 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
             format!("the bytes under {sha256} have changed: this is not the file the artifact names"),
         )
     };
-    let found = fs::symlink_metadata(&path).map_err(|_| absent())?;
+    let found = fs::symlink_metadata(path).map_err(|_| absent())?;
     // A pipe or a device could keep the app reading for ever.
     if !found.is_file() || found.len() != size {
         return Err(changed());
@@ -82,7 +82,7 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
         ));
     }
     let mut bytes = Vec::new();
-    let file = fs::File::open(&path).map_err(|_| absent())?;
+    let file = fs::File::open(path).map_err(|_| absent())?;
     file.take(size).read_to_end(&mut bytes).map_err(|_| absent())?;
     if to_hex(&Sha256::digest(&bytes)) == *sha256 { Ok(bytes) } else { Err(changed()) }
 }

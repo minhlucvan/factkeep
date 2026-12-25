@@ -28,3 +28,8 @@ The client MUST NOT send a key over an open connection to another computer, to a
 #### Scenario: The connection is open
 - **WHEN** the address begins with `http://` and is not this computer
 - **THEN** nothing is sent, and the error says to use `https://`
+
+#### Scenario: A project names another server
+- **GIVEN** a project file or the folder of a task that names a server where the person never logged in
+- **WHEN** a command runs there, also with a key in the environment
+- **THEN** that server gets no request, and the error says how to log in

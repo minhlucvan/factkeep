@@ -1,5 +1,6 @@
 //! Runs the shared store tests over HTTP: all of them against a small server, which adds nothing of its own, and
 //! against the real one those that do not choose an author. The real one takes the author from the key.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
 mod common;
 

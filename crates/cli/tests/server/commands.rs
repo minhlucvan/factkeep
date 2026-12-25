@@ -356,7 +356,7 @@ fn three_at_once_and_then_one() {
         };
         assert_eq!(titles(&works.json(&["inbox"])), ["A", "B", "C"]);
         for name in ["a", "b", "c"] {
-            assert_eq!(titles(&works.json(&["inbox"])).contains(&"Sum".into()), false);
+            assert!(!titles(&works.json(&["inbox"])).contains(&"Sum".into()));
             works.json(&["pull", "--into", name]);
             let folder = works.work.join(name);
             fs::write(folder.join(format!("outputs/part-{name}.md")), format!("# Part {name}\n")).unwrap();

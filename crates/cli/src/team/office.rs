@@ -32,7 +32,7 @@ pub struct Office {
 }
 
 enum Side {
-    Here { team: Team<AnyStore>, files: PathBuf, who: Who },
+    Here { team: Box<Team<AnyStore>>, files: PathBuf, who: Who },
     There(Client),
 }
 
@@ -109,6 +109,7 @@ impl Office {
         let store = Arc::new(AnyStore::open(address, clock.clone())?);
         let seen = Files::seen(&files);
         let team = Team::new(Arc::clone(&store), clock).with_files(move |_, value| seen.check(value));
+        let team = Box::new(team);
         Ok(Self { store, side: Side::Here { team, files, who } })
     }
 

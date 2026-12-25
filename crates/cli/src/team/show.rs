@@ -92,10 +92,14 @@ pub fn claimed(claimed: &Claimed) -> String {
 
 pub fn pulled(root: &Path, claimed: &Claimed, pulled: &Pulled) -> String {
     let mut text = format!(
-        "{}\n  is in {}, with {} new. Read TASK.md there first.\n",
+        "{}\n  is in {}, with {}. Read TASK.md there first.\n",
         visible(&claimed.task.title),
         visible(&root.display().to_string()),
-        if pulled.brought.len() == 1 { "1 file".into() } else { format!("{} files", pulled.brought.len()) }
+        if pulled.brought.len() == 1 {
+            "1 new file".into()
+        } else {
+            format!("{} new files", pulled.brought.len())
+        }
     );
     if !pulled.left.is_empty() {
         text += "You have changed these, so they stay as they are:\n";

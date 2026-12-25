@@ -14,7 +14,7 @@ pub struct Problem {
     pub message: String,
     /// The fact as it is now, if the change must be redone from it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub current: Option<Record>,
+    pub current: Option<Box<Record>>,
     /// The versions of others that were put into the folder of a task.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<Aside>,
@@ -29,13 +29,13 @@ impl Problem {
 impl From<factkeep_app::Error> for Problem {
     fn from(error: factkeep_app::Error) -> Self {
         let report = error.report();
-        Self { current: report.current, ..Self::new(report.code, report.message) }
+        Self { current: report.current.map(Box::new), ..Self::new(report.code, report.message) }
     }
 }
 
 impl From<Box<Refusal>> for Problem {
     fn from(refusal: Box<Refusal>) -> Self {
-        Self { current: refusal.current, ..Self::new(&refusal.code, refusal.message) }
+        Self { current: refusal.current.map(Box::new), ..Self::new(&refusal.code, refusal.message) }
     }
 }
 

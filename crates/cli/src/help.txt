@@ -27,7 +27,23 @@ Commands. A key is like team/spend. With a slash at the end, team/ is everything
   build    Bring the files that show facts and the lists in notes up to date
   serve    Offer the facts to an agent as MCP tools
   review   --by NAME: start the app where a person approves artifacts, in a browser
+  login    https://SERVER: keep your key, which it reads from standard input. Then no --store is needed
   server   Run one server for teams, who need only a key: init, run, workspace, key, backup
+  inbox    Show the tasks that you hold and can claim. --wait ends when there is one
+  pull     Claim a task and make a folder with all it needs. Read TASK.md there
+      factkeep pull --into work
+  push     In that folder: send what is new and changed. --done ends the task
+      factkeep push --done --note 'June is missing'
+  renew    --minutes 60: hold the task for longer
+  ask      QUESTION: let a person decide. The task waits for the answer
+  give-up  NOTE: give the task back
+  assign   Give tasks to others, from a file or -. `factkeep assign --help` shows one
+      factkeep assign tasks.json
+  outbox   Show what you asked for, and what of your work waits for approval
+  answer   TASK TEXT --saw VERSION: answer a task that waits. Only for a person
+  claim    Take a task without a folder
+  agent    pull NAME: make a folder with an agent that a person accepted
+  artifact get KEY, or put KEY PATH: one file or folder without a task
 
 Fields for add and set. In a batch they have the same names, with _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
@@ -40,8 +56,9 @@ A batch adds a fact, or with `saw` changes one. This is batch.json:
 
 For every command:
   --json              Print one JSON document
-  --store <ADDRESS>   vault://FOLDER or sqlite://FILE. Else FACTKEEP_STORE, else the nearest .factkeep.toml
+  --store <ADDRESS>   vault://FOLDER, sqlite://FILE or https://SERVER. Else FACTKEEP_STORE, else the nearest
+                      .factkeep.toml, else the server of your last login
   --as-of <DATE>      What the store held on a date, such as 2026-12-25
   --public-by <DATE>  What anyone could have known by a date
   --help, --version   After a command, --help shows its rarer options
-What writes takes --dry-run. Exit codes: 0 done, 1 something needs attention, 2 not done.
+What writes facts takes --dry-run, and so does push. Exit codes: 0 done, 1 something needs attention, 2 not done.

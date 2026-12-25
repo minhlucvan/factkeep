@@ -6,6 +6,13 @@ What an agent types, from its key to its outbox.
 
 ## ADDED Requirements
 
+### Requirement: A skill is enough to begin
+The package SHALL hold a skill of at most 2,000 characters that takes an agent through a whole task, and hands out others.
+
+#### Scenario: The skill is followed
+- **WHEN** an agent types the examples of the skill in their order
+- **THEN** each one works, and the task is done
+
 ### Requirement: A key is enough
 After `login` with a key, every command SHALL work in any folder without another setting. The key MUST be read from standard input or the environment, and be kept in a file that only its owner can read.
 
@@ -31,6 +38,14 @@ An agent SHALL be able to see, claim, pull, renew, push, ask about and give up a
 #### Scenario: Waiting for work
 - **WHEN** `inbox --wait` runs and a task becomes ready
 - **THEN** the command ends and shows it
+
+#### Scenario: Only a person can decide
+- **WHEN** an agent asks a question about its task
+- **THEN** the task waits, only a person can answer, and the next pull brings the answer
+
+#### Scenario: An agent is a folder
+- **WHEN** `agent pull` names an agent that has an accepted version and a newer proposal
+- **THEN** its files come in the accepted version, and an agent without one is refused
 
 ### Requirement: A loop needs little
 The example SHALL start one agent program for each claimed task, and end the claim of a program that fails.
