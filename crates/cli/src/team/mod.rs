@@ -1,0 +1,344 @@
+//! What an agent does with its tasks, on a server or on a store without one.
+
+mod args;
+mod office;
+mod show;
+
+use std::path::{Path, PathBuf};
+
+use factkeep_app::{Address, Error, Source, visible};
+use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
+use factkeep_team::shapes::{Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push};
+use factkeep_team::workspace::{self, Desk, From, List, Workspace};
+use serde_json::{Value, json};
+
+pub use args::TeamCommand;
+use args::{AgentCommand, ArtifactCommand, ClaimArg};
+use office::Office;
+pub use office::files_of;
+
+use crate::Said;
+use crate::args::input;
+use crate::locate::{self, Located};
+use crate::problem::Problem;
+
+/// Who types, and where.
+pub struct Desktop {
+    pub here: PathBuf,
+    /// The store on the command line.
+    pub typed: Option<String>,
+    pub author: Author,
+    pub clock: Clock,
+}
+
+/// A task that is held: by the folder around us, or by a claim that was named.
+enum Grip {
+    Folder(Box<Workspace>),
+    Named(Held),
+}
+
+impl Grip {
+    fn held(&self) -> Held {
+        match self {
+            Self::Folder(folder) => folder.held().clone(),
+            Self::Named(held) => held.clone(),
+        }
+    }
+
+    fn hold(&mut self, held: Held) -> Result<(), Problem> {
+        match self {
+            Self::Folder(folder) => folder.hold(held)?,
+            Self::Named(old) => *old = held,
+        }
+        Ok(())
+    }
+}
+
+impl Desktop {
+    /// The store that is named, and this running copy.
+    fn office(&self) -> Result<(Office, From), Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        self.at(address, locate::instance(&self.author)?)
+    }
+
+    fn at(&self, address: Address, instance: String) -> Result<(Office, From), Problem> {
+        let office =
+            Office::open(&address, self.typed.as_deref(), &self.author, &instance, self.clock.clone())?;
+        Ok((office, From { store: address.to_string(), instance }))
+    }
+
+    /// The store of a task that lies in a folder, as the copy that claimed it.
+    fn office_of(&self, root: &Path, from: &From) -> Result<Office, Problem> {
+        if self.typed.is_some() {
+            let problem = format!("this task belongs to {}: leave --store out", from.store);
+            return Err(Error::Invalid(problem).into());
+        }
+        Ok(self.at(Address::parse(&from.store, root)?, from.instance.clone())?.0)
+    }
+
+    fn around(&self) -> Result<Option<(PathBuf, List)>, Problem> {
+        Ok(Workspace::around(&self.here)?)
+    }
+
+    fn folder(&self) -> Result<(Office, Workspace), Problem> {
+        let Some((root, list)) = self.around()? else {
+            return Err(Problem::new(
+                "folder",
+                "there is no task in this folder or above it: go to the folder that `factkeep pull` made",
+            ));
+        };
+        Ok((self.office_of(&root, &list.from)?, Workspace::open(&root)?))
+    }
+
+    fn grip(&self, ClaimArg { claim }: ClaimArg) -> Result<(Office, Grip), Problem> {
+        if let Some(Source { key: task, version }) = claim {
+            let claim = version.ok_or_else(|| {
+                Error::Invalid(format!("`--claim {task}` has no version: write it as `claim` shows it"))
+            })?;
+            return Ok((self.office()?.0, Grip::Named(Held { task, claim })));
+        }
+        if self.around()?.is_none() {
+            return Err(Problem::new(
+                "folder",
+                "there is no task in this folder or above it: go to the folder that `factkeep pull` made, or name \
+                 the claim with --claim",
+            ));
+        }
+        let (office, folder) = self.folder()?;
+        Ok((office, Grip::Folder(Box::new(folder))))
+    }
+
+    fn pull(&self, task: Option<Key>, into: Option<PathBuf>, minutes: Option<u32>) -> Result<Said, Problem> {
+        let known = match &into {
+            Some(into) => {
+                let root = self.here.join(into);
+                Workspace::around(&root)?.filter(|(found, _)| *found == root)
+            }
+            None => self.around()?,
+        };
+        let (office, from, root, ask) = if let Some((root, list)) = known {
+            let held = list.held.task;
+            if let Some(other) = task.filter(|task| *task != held) {
+                let problem = format!("this folder holds `{held}`: leave it, or use --into for `{other}`");
+                return Err(Problem::new("folder", problem));
+            }
+            if list.finished {
+                let problem =
+                    format!("`{held}` was finished from this folder: leave it to pull another task");
+                return Err(Problem::new("folder", problem));
+            }
+            (self.office_of(&root, &list.from)?, list.from, Some(root), Some(held))
+        } else {
+            // Before the claim, or a task would be held for nothing.
+            let root = into.map(|into| self.here.join(into));
+            if root
+                .as_ref()
+                .is_some_and(|root| std::fs::read_dir(root).is_ok_and(|mut all| all.next().is_some()))
+            {
+                let problem = "there is something else in this folder: name a new one with --into";
+                return Err(Problem::new("folder", problem));
+            }
+            let (office, from) = self.office()?;
+            (office, from, root, task)
+        };
+        let Some(claimed) = office.claim(&ClaimAsk { task: ask, minutes })? else {
+            return Ok(Said::new(show::nothing_ready(), json!({"folder": null})));
+        };
+        let root = root.unwrap_or_else(|| free(&self.here, &claimed.held.task));
+        let (folder, pulled) = Workspace::pull(&office, &root, &claimed, &from).map_err(|stopped| {
+            let mut problem = Problem::from(stopped);
+            problem.message += &format!(
+                ". You hold `{}` as version {}, and can pull it again",
+                claimed.held.task, claimed.held.claim.0
+            );
+            problem
+        })?;
+        let json = json!({
+            "folder": folder.root(), "held": folder.held(), "brought": pulled.brought, "left": pulled.left,
+        });
+        Ok(Said::new(show::pulled(&folder.root(), &claimed, &pulled), json))
+    }
+
+    fn push(&self, done: bool, note: &str, dry: bool) -> Result<Said, Problem> {
+        if dry {
+            let (_, folder) = self.folder()?;
+            let changes = folder.changes()?;
+            return Ok(Said::new(show::changes(&changes), json!(changes)));
+        }
+        let (office, mut folder) = self.folder()?;
+        let sent = folder.push(&office, done, note)?;
+        let mut json = json!(sent);
+        json["held"] = json!(folder.held());
+        Ok(Said::new(show::sent(&sent), json))
+    }
+
+    fn assign(&self, file: &Path, claim: ClaimArg) -> Result<Said, Problem> {
+        let text = input(file)?;
+        let wrong = |error: serde_json::Error| {
+            Error::Invalid(format!(
+                "{} is no list of tasks: {error}. `factkeep assign --help` shows one",
+                file.display()
+            ))
+        };
+        let given: Value = serde_json::from_str(&text).map_err(wrong)?;
+        // A list is enough, and `{"tasks": [...]}` is what a server takes.
+        let tasks: Vec<NewTask> = match given {
+            Value::Object(mut fields) if fields.len() == 1 && fields.contains_key("tasks") => {
+                serde_json::from_value(fields["tasks"].take()).map_err(wrong)?
+            }
+            given => serde_json::from_value(given).map_err(wrong)?,
+        };
+        let holds = claim.claim.is_some() || self.around()?.is_some_and(|(_, list)| !list.finished);
+        let (office, mut grip) = if holds {
+            let (office, grip) = self.grip(claim)?;
+            (office, Some(grip))
+        } else {
+            (self.office()?.0, None)
+        };
+        let assigned = office.assign(&Assign { tasks, from: grip.as_ref().map(Grip::held) })?;
+        if let (Some(grip), Some(held)) = (&mut grip, &assigned.held) {
+            grip.hold(held.clone())?;
+        }
+        Ok(Said::new(show::assigned(&assigned), json!(assigned)))
+    }
+}
+
+/// A new folder with the name of the task.
+fn free(here: &Path, task: &Key) -> PathBuf {
+    let name = task.as_str().rsplit('/').next().unwrap_or("task");
+    let first = here.join(name);
+    let others = (2..).map(|number| here.join(format!("{name}-{number}")));
+    std::iter::once(first.clone()).chain(others).find(|folder| !folder.exists()).unwrap_or(first)
+}
+
+pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
+    Ok(match command {
+        TeamCommand::Inbox { wait } => {
+            let inbox = desktop.office()?.0.inbox(wait)?;
+            Said::new(show::inbox(&inbox), json!(inbox))
+        }
+        TeamCommand::Outbox => {
+            let outbox = desktop.office()?.0.outbox()?;
+            Said::new(show::outbox(&outbox), json!(outbox))
+        }
+        TeamCommand::Claim { task, minutes } => {
+            let claimed = desktop.office()?.0.claim(&ClaimAsk { task, minutes })?;
+            let text = claimed.as_ref().map_or_else(show::nothing_ready, show::claimed);
+            Said::new(text, json!({"claimed": claimed}))
+        }
+        TeamCommand::Pull { task, into, minutes } => desktop.pull(task, into, minutes)?,
+        TeamCommand::Push { done, note, dry } => desktop.push(done, &note, dry)?,
+        TeamCommand::Renew { minutes, claim } => {
+            let (office, mut grip) = desktop.grip(claim)?;
+            let claimed = office.renew(&grip.held(), minutes)?;
+            grip.hold(claimed.held.clone())?;
+            Said::new(show::claimed(&claimed), json!({"claimed": claimed}))
+        }
+        TeamCommand::Ask { question, claim } => {
+            let (office, grip) = desktop.grip(claim)?;
+            let line = office.ask(&Ask { held: grip.held(), question })?;
+            Said::new(show::line(&line), json!(line))
+        }
+        TeamCommand::GiveUp { note, drop, claim } => {
+            let (office, grip) = desktop.grip(claim)?;
+            let line = office.give_up(&GiveUp { held: grip.held(), note, drop })?;
+            Said::new(show::line(&line), json!(line))
+        }
+        TeamCommand::Answer { task, text, saw, drop } => {
+            let line = desktop.office()?.0.answer(&Answer { task, saw, text, drop })?;
+            Said::new(show::line(&line), json!(line))
+        }
+        TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
+        TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
+        TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
+        TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
+            let office = desktop.office()?.0;
+            saved(&office, office.agent(&name)?, into)?
+        }
+        TeamCommand::Artifact { command: ArtifactCommand::Get { key: Source { key, version }, into } } => {
+            let office = desktop.office()?.0;
+            saved(&office, office.record(&key, version)?, into)?
+        }
+        TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title, approve } } => {
+            let office = desktop.office()?.0;
+            if approve {
+                office.may_approve()?;
+            }
+            let before = saw.map(|saw| office.record(&key, Some(saw))).transpose()?;
+            let made = workspace::made(&office, key, &path, title, before.as_ref())?;
+            put(&office, made, approve)?
+        }
+    })
+}
+
+fn decided(
+    desktop: &Desktop,
+    key: Key,
+    saw: Option<Version>,
+    act: Act,
+    text: String,
+) -> Result<Said, Problem> {
+    let office = desktop.office()?.0;
+    let Some(saw) = saw else {
+        let newest = office.record(&key, None)?;
+        let read = if Artifact::read(&newest.fact).is_some() { "artifact get" } else { "get" };
+        let act = if act == Act::Approve { format!("approve {key}") } else { format!("refuse {key} WHY") };
+        return Err(Error::Invalid(format!(
+            "say which version you read. The newest is {}: read it with `factkeep {read} {key}`, then run \
+             `factkeep {act} --saw {}`",
+            newest.version.0, newest.version.0
+        ))
+        .into());
+    };
+    let word = if act == Act::Approve { "approved" } else { "refused" };
+    let decision =
+        office.review(&Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() })?;
+    let shown = format!("{key}  version {}  {word}\n", saw.0);
+    Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
+}
+
+fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
+    let push = Push {
+        held: None,
+        artifacts: vec![made],
+        facts: vec![],
+        done: false,
+        note: String::new(),
+        next: vec![],
+    };
+    let written = office.push(&push)?.written;
+    let mut shown = show::written(&written);
+    let mut json = json!({"written": written});
+    if approve {
+        let mut decisions = Vec::new();
+        for Dependency { key, version } in &written {
+            let judge = Judge {
+                key: key.clone(),
+                saw: *version,
+                act: Act::Approve,
+                text: String::new(),
+                at: None,
+                unmoved: Vec::new(),
+            };
+            let decision = office.review(&judge).map_err(|refusal| {
+                let mut problem = Problem::from(refusal);
+                problem.message += &format!(
+                    ". Version {} of `{key}` is written, but not approved: run `factkeep approve {key} --saw {}`",
+                    version.0, version.0
+                );
+                problem
+            })?;
+            decisions.push(decision);
+            shown += &format!("{key}  version {}  approved\n", version.0);
+        }
+        json["decisions"] = json!(decisions);
+    }
+    Ok(Said::new(shown, json))
+}
+
+fn saved(office: &Office, record: factkeep_contract::Record, into: Option<PathBuf>) -> Result<Said, Problem> {
+    let (key, version) = (record.key.clone(), record.version);
+    let path = workspace::save(office, record, into.as_deref())?;
+    let text = format!("Version {} of {key} is in {}\n", version.0, visible(&path.display().to_string()));
+    Ok(Said::new(text, json!({"key": key, "version": version, "path": path})))
+}

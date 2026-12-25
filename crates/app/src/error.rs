@@ -109,6 +109,7 @@ impl Error {
                 | StoreError::LongKey { .. },
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
+            Self::Store(StoreError::NotAllowed(_)) => "forbidden",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
             Self::NotAVault => "not_a_vault",

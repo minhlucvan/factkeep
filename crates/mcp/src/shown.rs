@@ -290,7 +290,7 @@ impl Shown {
             content,
             recorded_at: None,
             by: Author::default(),
-            attention: seen.reasons,
+            attention: brief(seen.reasons),
             cut,
         }
     }
@@ -306,7 +306,17 @@ impl Shown {
 /// The reasons that the status beside them does not say already.
 pub(crate) fn unsaid(mut reasons: Vec<Reason>) -> Vec<Reason> {
     reasons.retain(|reason| !matches!(reason, Reason::Proposed | Reason::Disputed));
-    reasons
+    brief(reasons)
+}
+
+/// The same reasons, with no more words than an answer has room for.
+fn brief(reasons: Vec<Reason>) -> Vec<Reason> {
+    let brief = |reason| match reason {
+        Reason::Unreadable { problem } => Reason::Unreadable { problem: short(problem, OLD) },
+        Reason::Refused { by, why } => Reason::Refused { by, why: why.map(|why| short(why, OLD)) },
+        other => other,
+    };
+    reasons.into_iter().map(brief).collect()
 }
 
 /// Shortens fields and remembers how long they were.
@@ -410,10 +420,6 @@ impl From<SourceSeen> for SourceShown {
         let mut cut = Cut { from: 0, limit: ROW, lengths: BTreeMap::new() };
         let unreadable = |reason: &Reason| matches!(reason, Reason::Unreadable { .. });
         let lost = source.fact.is_none() && !source.reasons.iter().any(unreadable);
-        let attention = source.reasons.into_iter().map(|reason| match reason {
-            Reason::Unreadable { problem } => Reason::Unreadable { problem: short(problem, OLD) },
-            other => other,
-        });
         let content = source.fact.map(|Fact { value, evidence, .. }| {
             let (value, value_part) = cut.value(value);
             Content { value, value_part, evidence: cut.evidence(evidence), ..Content::default() }
@@ -424,7 +430,7 @@ impl From<SourceSeen> for SourceShown {
             used: source.used,
             now: source.current,
             content: content.unwrap_or_default(),
-            attention: attention.collect(),
+            attention: brief(source.reasons),
             lost,
             repeated: source.repeated,
             cut: cut.lengths,

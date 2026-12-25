@@ -48,6 +48,16 @@ impl World {
         block_on(self.store.commit(vec![write], expected, Author::default())).unwrap();
     }
 
+    /// Writes facts in one commit past the app, as this person. Each has the version it had before.
+    pub fn put_by(&self, person: &str, all: Vec<(&str, Option<u64>, Fact)>) {
+        let expected =
+            all.iter().map(|(name, saw, _)| Expected { key: key(name), version: saw.map(Version) });
+        let expected = expected.collect();
+        let writes = all.into_iter().map(|(name, _, fact)| Write { key: key(name), fact }).collect();
+        let by = Author { person: Some(person.into()), ..Author::default() };
+        block_on(self.store.commit(writes, expected, by)).unwrap();
+    }
+
     pub fn seen(&self, name: &str) -> Seen {
         get(&self.facts, name).unwrap()
     }

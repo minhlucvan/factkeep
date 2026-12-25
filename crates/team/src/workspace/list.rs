@@ -1,0 +1,119 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use factkeep_contract::{Cite, Key, Version};
+use serde::{Deserialize, Serialize};
+
+use super::Aside;
+use crate::files::Hash;
+use crate::shapes::Held;
+
+/// What a folder holds, and at which versions. It is kept in the folder as `.factkeep.task.json`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct List {
+    /// The claim.
+    pub held: Held,
+    /// Where the task came from.
+    pub from: From,
+    /// Whether everything was brought. Until then nothing can be pushed.
+    pub whole: bool,
+    /// Whether the task was finished from here.
+    #[serde(default)]
+    pub finished: bool,
+    /// The task in words, for the agent.
+    pub task: OnDisk,
+    /// What came with the task.
+    pub inputs: Vec<Entry>,
+    /// The agent that works, if it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Entry>,
+    /// What was pushed from `outputs/`.
+    #[serde(default)]
+    pub outputs: Vec<Entry>,
+    /// Files of an earlier claim that go when they were not changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub going: Vec<OnDisk>,
+    /// Versions of others that wait until someone has looked at them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asides: Vec<Aside>,
+    /// The newest version of others that was looked at.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub looked_at: BTreeMap<Key, Version>,
+    /// The changes to facts and the new tasks that were sent, each by the hash of its JSON.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub told: BTreeSet<Hash>,
+    /// A push without an answer so far.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sending: Option<Sending>,
+}
+
+/// Where a task came from, and which running copy holds it. Whoever works in the folder goes on as that copy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct From {
+    /// The address of the store or the server.
+    pub store: String,
+    /// The running copy that claimed the task.
+    pub instance: String,
+}
+
+/// A file of this folder.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OnDisk {
+    /// Where it is, from the top of the folder.
+    pub path: String,
+    /// What it held.
+    pub sha256: Hash,
+    /// How many bytes.
+    pub size: u64,
+    /// What it held for an earlier claim. A file that still does is replaced.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<Hash>,
+}
+
+/// A fact or artifact in this folder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    /// Which.
+    pub key: Key,
+    /// At which version.
+    pub version: Version,
+    /// Its file, or its folder.
+    pub path: String,
+    /// What it is.
+    pub kind: Is,
+    /// What a person calls it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    /// What it cites, as it came.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cites: Vec<Cite>,
+    /// Its files.
+    pub files: Vec<OnDisk>,
+}
+
+/// What an entry is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Is {
+    /// A fact, only to read.
+    Fact,
+    /// An artifact of one file.
+    File,
+    /// An artifact of several files.
+    Folder,
+}
+
+/// What a push sent. It is noted before, so that a push whose answer was lost is not made twice.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sending {
+    /// The artifacts, with the versions they get.
+    pub entries: Vec<Entry>,
+    /// The changes to facts and the new tasks.
+    pub told: BTreeSet<Hash>,
+    /// Whether it ends the task.
+    pub done: bool,
+}

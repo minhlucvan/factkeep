@@ -1,0 +1,12 @@
+//! `factkeep server`, started as a program and spoken to over plain sockets, so that nothing hides what is sent.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod attacks;
+mod client;
+mod commands;
+mod files;
+mod keys;
+mod people;
+mod running;
+mod team;
+mod tools;

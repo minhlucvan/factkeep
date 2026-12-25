@@ -1,46 +1,62 @@
-Facts with evidence, history and freshness, for people and agents
+Facts with evidence, history and freshness
 
 Usage: factkeep [OPTIONS] <COMMAND>
 
-Commands. A key is like team/spend. With a slash at the end, team/ is everything below it:
-  get      Show facts in full, and why any needs attention. Without a key, all
-      factkeep get team/spend team/pace
-  find     List facts that hold every word. Also --scope team/ --status stale --kind derived
-      factkeep find spend
-  check    List what needs attention, such as facts whose sources moved
-      factkeep check team/
-  explain  Show what a fact rests on, what moved since, and what rests on it
-      factkeep explain team/pace
-  add      Add a fact, from a source or worked out from other facts
-      factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
-      factkeep add team/pace --value 60 --kind derived --rests-on team/spend --text 'EUR a day'
-  set      Change the given fields. --saw is the version you read. With a new value, give again what it
-           comes from: --source and --quote, or every --rests-on
-      factkeep set team/spend --saw 1 --value 1240 --source june.md
-  apply    Write many changes at once, all or none, from a file or -
-      factkeep apply batch.json
-  history  KEY: show every version of a fact
-  link     KEY SOURCE: make a fact rest on one more fact, or on its newest version
-  mv       FROM TO: move a fact to a new key, with every link to it
-  due      List facts whose date to look again has come
-  init     --store vault://./knowledge: start a project in this folder
-  build    Bring the files that show facts and the lists in notes up to date
-  serve    Offer the facts to an agent as MCP tools
-  review   --by NAME: start the app where a person approves artifacts, in a browser
+Commands. A key is like team/spend, and team/ is all below it:
+  get      Show facts, and why any needs attention. Without a key, all
+    factkeep get team/spend
+  find     Find facts by words. Also --scope team/ --status stale --kind derived
+    factkeep find spend
+  check    List what needs attention
+    factkeep check team/
+  explain  Show what a fact rests on, what moved, and what rests on it
+    factkeep explain team/pace
+  add      Add a fact, from a source or from other facts
+    factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
+    factkeep add team/pace --value 60 --kind derived --rests-on team/spend --text 'EUR a day'
+  set      Change fields. --saw is the version you read. A new value needs its --source or --rests-on again
+    factkeep set team/spend --saw 1 --value 1240 --source june.md
+  apply    Write many changes, all or none, from a file or -
+    factkeep apply batch.json
+  history  KEY: show every version
+  link     KEY SOURCE: rest a fact on one more
+  mv       FROM TO: move a fact, with every link
+  due      List facts to look at again
+  init     --store vault://./knowledge: start a project here
+  build    Bring files made from facts up to date
+  serve    Offer the facts as MCP tools
+  review   --by NAME: approve in a browser
+  server   Run a server for teams
+   For a team, with an example in each --help:
+  login    https://SERVER: keep the key from standard input
+  inbox    Show your tasks. --wait for one
+  pull     Claim a task as a folder with TASK.md
+  push     Send your changes. --done ends the task
+  renew    Hold it longer
+  ask      Ask a person
+  answer   Answer, as a person
+  approve  KEY --saw N: accept it
+  refuse   KEY WHY --saw N
+  give-up  Give it back
+  assign   Give tasks to others
+  outbox   Show what you asked for
+  claim    Claim without a folder
+  agent    pull NAME: get an agent
+  artifact get KEY, or put KEY PATH
 
-Fields for add and set. In a batch they have the same names, with _ for -:
+Fields for add and set. In a batch, write _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
-  --status         proposed (if you give none), supported, stale, disputed, superseded, wrong
+  --status  proposed (if you give none), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
-  --public, --valid-from, --valid-until, --due  Days: known to anyone, true from, true until, look again
+  --public, --valid-from, --valid-until, --due  Days: public, true from, true until, look again
 A batch adds a fact, or with `saw` changes one. This is batch.json:
   [{"key": "team/spend", "saw": 2, "set": {"value": 1260, "source": "july.md"}},
-   {"key": "team/rent", "set": {"value": 300, "kind": "asserted", "status": "supported"}}]
+   {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]
 
 For every command:
-  --json              Print one JSON document
-  --store <ADDRESS>   vault://FOLDER or sqlite://FILE. Else FACTKEEP_STORE, else the nearest .factkeep.toml
-  --as-of <DATE>      What the store held on a date, such as 2026-12-25
-  --public-by <DATE>  What anyone could have known by a date
-  --help, --version   After a command, --help shows its rarer options
-What writes takes --dry-run. Exit codes: 0 done, 1 something needs attention, 2 not done.
+  --json            Print one JSON document
+  --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
+  --as-of DATE      What the store held, such as on 2026-12-25
+  --public-by DATE  What anyone could have known
+  --help, --version
+Fact writes and push take --dry-run. Exit codes: 0 done, 1 needs attention, 2 not done.

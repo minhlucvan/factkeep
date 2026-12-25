@@ -7,10 +7,10 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Built, Check, Explanation, Finding, Found, Moved, Problem, Read, Reason, Report, Seen, Written, visible,
-    visible_json,
+    Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Written,
+    visible, visible_json,
 };
-use factkeep_contract::{Fact, Key, Record};
+use factkeep_contract::{Act, Fact, Key, Record};
 use serde_json::{Value, json};
 
 use crate::Said;
@@ -22,7 +22,7 @@ pub fn json(value: &Value) -> String {
     visible_json(&value.to_string()) + "\n"
 }
 
-pub fn failure(report: &Report) -> String {
+pub fn failure(report: &crate::problem::Problem) -> String {
     let mut text = format!("error: {}\n", visible(&report.message).replace("\\u{a}", "\n"));
     if let Some(current) = &report.current {
         text += "\nThe fact as it is now:\n";
@@ -64,9 +64,23 @@ fn reason(reason: &Reason) -> String {
         Reason::Unsupported => "supported, but with no evidence".into(),
         Reason::Due { date } => format!("look again by {date}"),
         Reason::Proposed => "proposed, so someone must accept or refuse it".into(),
+        Reason::Refused { by, why } => decision("refused", by.as_deref(), why.as_deref()),
         Reason::Disputed => "disputed".into(),
         Reason::Unreadable { problem } => format!("cannot be read: {}", visible(problem)),
     }
+}
+
+/// Who decided, and what they said with it.
+fn decision(word: &str, by: Option<&str>, why: Option<&str>) -> String {
+    let by = by.map(|by| format!(" by {}", short(by))).unwrap_or_default();
+    let why = why.map(|why| format!(": {}", short(why))).unwrap_or_default();
+    format!("{word}{by}{why}")
+}
+
+/// A refusal is already among the reasons.
+fn approval(fact: &Seen) -> Option<String> {
+    let Decision { act, by, why } = fact.decision.as_ref()?;
+    (*act == Act::Approve).then(|| decision("approved", by.as_deref(), why.as_deref()))
 }
 
 fn reasons(all: &[Reason]) -> String {
@@ -138,6 +152,7 @@ fn sources(text: &mut String, fact: &Fact) {
 
 fn seen(fact: &Seen) -> String {
     let mut text = record(&fact.record);
+    part(&mut text, "decision", &approval(fact).unwrap_or_default());
     part(&mut text, "attention", &reasons(&fact.reasons));
     text
 }
@@ -165,7 +180,7 @@ pub fn found(found: &Found) -> String {
             format!("v{}", version.0),
             word(json!(content.status)),
             short(&plain(&content.value)),
-            reasons(&fact.reasons),
+            approval(fact).into_iter().chain(fact.reasons.iter().map(reason)).collect::<Vec<_>>().join("; "),
         ]
     };
     let mut text = table(&found.facts.iter().map(row).collect::<Vec<_>>());

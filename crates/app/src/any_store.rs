@@ -1,9 +1,11 @@
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use factkeep_contract::{
-    At, Author, Clock, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
 };
 use factkeep_store_memory::MemoryStore;
+use factkeep_store_remote::RemoteStore;
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_store_vault::VaultStore;
 
@@ -18,12 +20,15 @@ pub enum Address {
     Sqlite(PathBuf),
     /// `vault://` and the path of a folder.
     Vault(PathBuf),
+    /// `https://` and a server, or `http://` on this computer. It has no `/` at the end.
+    Remote(String),
 }
 
 impl Address {
     /// Reads an address. A relative path counts from `base`.
     pub fn parse(text: &str, base: &Path) -> Result<Self, Error> {
-        let known = "use `vault://` and a folder, `sqlite://` and a file, or `memory://`";
+        let known =
+            "use `vault://` and a folder, `sqlite://` and a file, `https://` and a server, or `memory://`";
         let (scheme, path) = text
             .split_once("://")
             .ok_or_else(|| Error::Address(format!("`{text}` is not the address of a store: {known}")))?;
@@ -42,7 +47,19 @@ impl Address {
             "memory" => Err(Error::Address(format!("`{text}` has a path: write only `memory://`"))),
             "sqlite" => Ok(Self::Sqlite(place()?)),
             "vault" => Ok(Self::Vault(place()?)),
+            "https" | "http" => Ok(Self::Remote(text.trim_end_matches('/').to_owned())),
             _ => Err(Error::Address(format!("`{scheme}` is not a kind of store: {known}"))),
+        }
+    }
+}
+
+impl fmt::Display for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Memory => f.write_str("memory://"),
+            Self::Sqlite(path) => write!(f, "sqlite://{}", path.display()),
+            Self::Vault(path) => write!(f, "vault://{}", path.display()),
+            Self::Remote(address) => f.write_str(address),
         }
     }
 }
@@ -55,6 +72,8 @@ pub enum AnyStore {
     Sqlite(SqliteStore),
     /// Keeps facts in a folder of Markdown notes.
     Vault(VaultStore),
+    /// Asks a server. Make it from a client, which has the key.
+    Remote(RemoteStore),
 }
 
 impl AnyStore {
@@ -62,7 +81,7 @@ impl AnyStore {
     /// empty store.
     pub fn open(address: &Address, clock: Clock) -> Result<Self, Error> {
         let missing = match address {
-            Address::Memory => None,
+            Address::Memory | Address::Remote(_) => None,
             Address::Sqlite(path) => Some(path).filter(|path| !path.is_file()),
             Address::Vault(path) => Some(path).filter(|path| !path.is_dir()),
         };
@@ -78,7 +97,7 @@ impl AnyStore {
     /// Opens a store, and makes its file or folder if there is none.
     pub fn create(address: &Address, clock: Clock) -> Result<Self, Error> {
         let folder = match address {
-            Address::Memory => None,
+            Address::Memory | Address::Remote(_) => None,
             Address::Sqlite(file) => file.parent(),
             Address::Vault(folder) => Some(folder.as_path()),
         };
@@ -94,7 +113,7 @@ impl AnyStore {
     /// that a day means the same in a command and in a note.
     pub fn utc_offset(&self) -> Result<Option<i32>, Error> {
         match self {
-            Self::Memory(_) | Self::Sqlite(_) => Ok(None),
+            Self::Memory(_) | Self::Sqlite(_) | Self::Remote(_) => Ok(None),
             Self::Vault(vault) => Ok(vault.utc_offset()?),
         }
     }
@@ -104,6 +123,11 @@ impl AnyStore {
             Address::Memory => Self::Memory(MemoryStore::new(clock)),
             Address::Sqlite(file) => Self::Sqlite(SqliteStore::open(file, clock)?),
             Address::Vault(folder) => Self::Vault(VaultStore::open(folder, clock)?),
+            Address::Remote(address) => {
+                return Err(Error::Address(format!(
+                    "{address} is a server, and this opens only stores that are here"
+                )));
+            }
         })
     }
 }
@@ -114,6 +138,7 @@ impl Store for AnyStore {
             Self::Memory(store) => store.get_many(keys, at).await,
             Self::Sqlite(store) => store.get_many(keys, at).await,
             Self::Vault(store) => store.get_many(keys, at).await,
+            Self::Remote(store) => store.get_many(keys, at).await,
         }
     }
 
@@ -122,6 +147,7 @@ impl Store for AnyStore {
             Self::Memory(store) => store.history(keys, at).await,
             Self::Sqlite(store) => store.history(keys, at).await,
             Self::Vault(store) => store.history(keys, at).await,
+            Self::Remote(store) => store.history(keys, at).await,
         }
     }
 
@@ -130,6 +156,7 @@ impl Store for AnyStore {
             Self::Memory(store) => store.scan(scope, page, at).await,
             Self::Sqlite(store) => store.scan(scope, page, at).await,
             Self::Vault(store) => store.scan(scope, page, at).await,
+            Self::Remote(store) => store.scan(scope, page, at).await,
         }
     }
 
@@ -143,6 +170,16 @@ impl Store for AnyStore {
             Self::Memory(store) => store.commit(writes, expected, by).await,
             Self::Sqlite(store) => store.commit(writes, expected, by).await,
             Self::Vault(store) => store.commit(writes, expected, by).await,
+            Self::Remote(store) => store.commit(writes, expected, by).await,
+        }
+    }
+
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        match self {
+            Self::Memory(store) => store.changed(after, limit).await,
+            Self::Sqlite(store) => store.changed(after, limit).await,
+            Self::Vault(store) => store.changed(after, limit).await,
+            Self::Remote(store) => store.changed(after, limit).await,
         }
     }
 }

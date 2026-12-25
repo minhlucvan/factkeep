@@ -5,14 +5,13 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 ## Not there yet
 
 - **No release.** There is no download and no package. You build it from this repository.
-- **No accounts.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store for each customer.
-- **No proof of who wrote.** The names on a version are what the writer said.
+- **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
+- **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
 - **No encryption.** The rights on your files are the only protection.
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
-- **No approval in a status.** An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does.
-- **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
+- **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
 - **No command to copy a store** from a vault to SQLite or back.
 - **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
@@ -76,6 +75,24 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - If the store moves to another folder or another computer, its approvals no longer count.
 - A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
 
+## Tasks and their folders
+
+- **The computer must trust the certificate of the server.** Factkeep uses the certificates of the system. A small container often has none: install the package `ca-certificates` in it.
+- **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
+- `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
+- **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
+- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
+- On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
+- A file can have at most 100 MB. A server can allow less.
+- **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
+- `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
+- On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
+- `factkeep review` works on a store on your computer. A server has its own page.
+- **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
+- `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
+- Without a server, `approved by` is only what the writer said, as with every name. Over MCP, an agent reads who refused a version and why, but not who approved it.
+
 ## Teams of agents
 
 - **An agent can write without a task.** It needs a place for its own notes. All it writes is a proposal. Use a lock to keep others away from a key while a task works on it.
@@ -95,6 +112,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 ## Not tested
 
 - **Linux and Windows.** We have used Factkeep only on macOS.
+- **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
 - Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.
 - Notes that people have kept for years. Our tests use invented notes, up to 3,300 of them.
