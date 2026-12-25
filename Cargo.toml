@@ -34,6 +34,7 @@ rustix = { version = "1.1", default-features = false, features = ["process", "st
 serde = { version = "1", features = ["derive"] }
 # Without `float_roundtrip`, some fractions come back wrong in the last digit.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# The same hash names files and requests.
 sha2 = "0.11"
 similar = "3"
 tempfile = "3"

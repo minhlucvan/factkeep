@@ -5,11 +5,13 @@
 
 mod behaviours;
 mod clock;
+mod damage;
 
 use factkeep_contract::Clock;
 
 pub use behaviours::*;
 pub use clock::TestClock;
+pub use damage::names_what_cannot_be_read;
 pub use pollster::block_on;
 
 /// Makes one test per behaviour.
@@ -52,6 +54,8 @@ macro_rules! store_tests {
             every_version_shows_its_author
             repeating_a_fact_keeps_its_author
             refuses_a_name_that_misleads
+            says_what_changed_after_a_commit
+            says_what_changed_in_parts
         );
     };
     (@each $make:expr; $($behaviour:ident)*) => {

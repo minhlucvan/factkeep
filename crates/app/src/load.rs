@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{At, Key, Page, Record, Store, StoreError, Unreadable};
+use factkeep_contract::{At, Key, Page, Record, Store, StoreError, Unreadable, is_kept};
 use factkeep_core::{public_by, review};
 
 use crate::{Error, Facts, Finding, Reason, Seen, View};
@@ -15,6 +15,15 @@ const READINGS: usize = 10;
 pub(crate) enum Wanted<'a> {
     Keys(&'a [Key]),
     Scope(Option<&'a Key>),
+    /// Every fact but those that Factkeep keeps for itself.
+    Theirs,
+}
+
+impl<'a> Wanted<'a> {
+    /// What an answer about a scope is about. Factkeep's own facts are in it only if the scope names them.
+    pub fn about(scope: Option<&'a Key>) -> Self {
+        scope.map_or(Self::Theirs, |scope| Self::Scope(Some(scope)))
+    }
 }
 
 /// The versions that were read of each fact, oldest first.
@@ -86,6 +95,7 @@ impl<S: Store> Facts<S> {
         let mut next: BTreeSet<Key> = match wanted {
             Wanted::Keys(keys) => keys.iter().cloned().collect(),
             Wanted::Scope(scope) => self.scan(scope, at).await?.into_iter().collect(),
+            Wanted::Theirs => self.scan(None, at).await?.into_iter().filter(|key| !is_kept(key)).collect(),
         };
         let mut versions = Versions::new();
         let mut unreadable = BTreeMap::new();

@@ -5,10 +5,12 @@
 
 mod artifact;
 mod author;
+mod changed;
 mod fact;
 mod key;
 mod path;
 mod reserved;
+mod shared;
 mod store;
 mod task;
 mod time;
@@ -17,9 +19,11 @@ pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape
 pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
-pub use reserved::check_move;
+pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
-pub use store::{At, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write};
+pub use store::{
+    At, Changed, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write,
+};
 pub use task::{Claim, Input, Lock, State, Task};
 pub use time::{Clock, InvalidTime, Timestamp};

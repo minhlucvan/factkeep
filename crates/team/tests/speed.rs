@@ -1,0 +1,143 @@
+//! Measures the team over one SQLite file. Run it with
+//! `cargo test --release -p factkeep-team --test speed -- --ignored --nocapture`.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the measurement")]
+
+mod common;
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use common::{agent, ana, block_on, done, in_a_file, key, made, new, nothing};
+use factkeep_contract::{Act, Author, Expected, State, Store, Task, Write};
+use factkeep_store_sqlite::SqliteStore;
+use factkeep_team::Team;
+use factkeep_team::shapes::{BoardAsk, ClaimAsk, Push, Role};
+
+const FINISHED: usize = 100_000;
+const RUNS: usize = 200;
+
+fn measure(name: &str, runs: usize, mut run: impl FnMut()) {
+    let mut times: Vec<Duration> = (0..runs)
+        .map(|_| {
+            let start = Instant::now();
+            run();
+            start.elapsed()
+        })
+        .collect();
+    times.sort();
+    println!("{name}: median {:?}, 99% under {:?}", times[runs / 2], times[(runs * 99 / 100).min(runs - 1)]);
+}
+
+#[test]
+#[ignore = "a measurement, not a check"]
+fn speed() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = in_a_file(&folder);
+    let start = Instant::now();
+    for part in 0..FINISHED / 1_000 {
+        let task = |n: usize| {
+            let task = Task {
+                title: format!("Finished {part}-{n}"),
+                goal: "Two sentences that say what to do. They are about as long as a real, short goal."
+                    .into(),
+                agent: Some(key("agents/writer")),
+                asked_by: "agents/planner".into(),
+                asked_at: (world.clock)(),
+                parent: None,
+                depth: 0,
+                after: Vec::new(),
+                inputs: Vec::new(),
+                reason: None,
+                locks: Vec::new(),
+                tries: 1,
+                asked: 0,
+                state: State::Done,
+                outputs: vec![common::at(&format!("reports/{part}/{n}"), 1)],
+                note: "Finished without any trouble".into(),
+            };
+            Write { key: key(&format!("sys/tasks/old-{part}/t{n}")), fact: task.fact() }
+        };
+        let writes: Vec<Write> = (0..1_000).map(task).collect();
+        let expected = writes.iter().map(|one| Expected { key: one.key.clone(), version: None }).collect();
+        block_on(world.store.commit(writes, expected, Author::default())).unwrap();
+        world.later(1);
+    }
+    println!("load {FINISHED} finished tasks: {:?}", start.elapsed());
+    for _ in 0..(RUNS * 3).div_ceil(200) {
+        world.assign((0..200).map(|n| new(&format!("t{n}"))).collect());
+    }
+
+    let me = agent("writer");
+    world
+        .push(&me, &Push { artifacts: vec![made("agents/writer", None, "I write")], ..nothing(None) })
+        .unwrap();
+    world.judge("agents/writer", 1, Act::Approve);
+    let start = Instant::now();
+    block_on(world.team.inbox(&me)).unwrap();
+    println!("first question after a start, which reads every task: {:?}", start.elapsed());
+    let mut held = Vec::new();
+    measure("claim the oldest", RUNS, || held.push(world.claim(&me).unwrap().held));
+    let (mut all, mut number) = (held.into_iter(), 0);
+    measure("push an artifact and finish", RUNS, || {
+        number += 1;
+        let artifacts = vec![made(&format!("new/{number}"), None, "A short text")];
+        world.push(&me, &Push { artifacts, ..done(&all.next().unwrap()) }).unwrap();
+    });
+    measure("inbox", RUNS, || drop(block_on(world.team.inbox(&me)).unwrap()));
+    measure("board, first page", RUNS, || {
+        drop(block_on(world.team.board(&ana(), &BoardAsk::default())).unwrap());
+    });
+    let far = BoardAsk { after: Some(key("sys/tasks/old-50/t5")), ..BoardAsk::default() };
+    measure("board, a page in the middle", RUNS, || drop(block_on(world.team.board(&ana(), &far)).unwrap()));
+
+    let other =
+        Arc::new(SqliteStore::open(&folder.path().join("facts.db"), Arc::clone(&world.clock)).unwrap());
+    let there = Team::new(other, Arc::clone(&world.clock));
+    block_on(there.inbox(&me)).unwrap();
+    measure("claim in one program, after another one wrote", RUNS, || {
+        world.assign(vec![new("more")]);
+        block_on(there.claim(&me, &ClaimAsk::default())).unwrap().unwrap();
+    });
+
+    // After a restart a thousand instances ask at once, over a few threads as in a server.
+    world.assign((0..200).map(|n| new(&format!("u{n}"))).collect());
+    for _ in 0..5 {
+        world.assign((0..200).map(|n| new(&format!("v{n}"))).collect());
+    }
+    let cold = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let start = Instant::now();
+    block_on(cold.catch_up()).unwrap();
+    println!("catch up when a workspace opens: {:?}", start.elapsed());
+    for (name, warm) in [("caught up", true), ("cold", false)] {
+        let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        if warm {
+            block_on(team.catch_up()).unwrap();
+        }
+        let (next, times) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+        let start = Instant::now();
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    loop {
+                        let number = next.fetch_add(1, Ordering::SeqCst);
+                        if number >= 500 {
+                            break;
+                        }
+                        let me = common::who("agents/writer", Role::Work, &format!("{name}-{number}"));
+                        let before = Instant::now();
+                        block_on(team.claim(&me, &ClaimAsk::default())).unwrap().unwrap();
+                        times.lock().unwrap().push(before.elapsed());
+                    }
+                });
+            }
+        });
+        let all = start.elapsed();
+        let mut times = times.into_inner().unwrap();
+        times.sort();
+        println!(
+            "500 instances over 8 threads, {name}: {all:?} in all, median {:?}, 99% under {:?}, longest {:?}",
+            times[250], times[495], times[499]
+        );
+    }
+}

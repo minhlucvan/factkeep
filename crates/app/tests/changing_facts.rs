@@ -529,3 +529,24 @@ fn a_quote_needs_one_source() {
         assert!(!message.contains("unknown field"), "{message}");
     }
 }
+
+/// Scenario: changing-facts: Someone changes a task as a fact
+#[test]
+fn tasks_are_left_to_the_team() {
+    let world = World::new();
+    for name in ["sys/tasks/a", "sys/locks/reports/a"] {
+        let fact = factkeep_contract::Fact::new(1, factkeep_contract::Kind::Asserted, Status::Supported);
+        world.put(name, fact);
+        for dry_run in [true, false] {
+            let set = given(json!({"value": 2}));
+            let refused =
+                block_on(world.facts.set(key(name), Version(1), set, dry_run)).unwrap_err().to_string();
+            assert!(refused.contains(name) && refused.contains("claim"), "{refused}");
+            let new = key(&format!("{name}/new"));
+            let set = given(json!({"value": 2, "kind": "observed"}));
+            assert!(block_on(world.facts.add(new, set, dry_run)).is_err());
+            assert!(block_on(world.facts.rename(&key(name), &key("sys/reviews/a"), dry_run)).is_err());
+        }
+        assert_eq!(world.seen(name).record.version, Version(1));
+    }
+}

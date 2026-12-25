@@ -394,7 +394,14 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));
-    for (key, value) in [(key("reports/july"), artifact.to_value()), (decision, review.to_value())] {
+    let task = serde_json::json!({"_task": {"title": "Write it"}});
+    let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});
+    for (key, value) in [
+        (key("reports/july"), artifact.to_value()),
+        (decision, review.to_value()),
+        (key("sys/tasks/2026-03-02/write"), task),
+        (key("sys/locks/reports/july"), lock),
+    ] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];
         let writes = vec![Write { key: key.clone(), fact: fact.clone() }];
@@ -506,4 +513,50 @@ pub async fn refuses_a_name_that_misleads(store: impl Store, _: TestClock) {
     }
     assert_eq!(value(&store, "spend", At::Latest).await, None);
     put_by(&store, 1, None, &agent(&long[1..])).await.unwrap();
+}
+
+/// Scenario: store: Someone asks what changed
+pub async fn says_what_changed_after_a_commit(store: impl Store, _: TestClock) {
+    let nothing = store.changed(CommitId(0), 10).await.unwrap();
+    assert_eq!((nothing.records, nothing.upto), (Vec::new(), CommitId(0)));
+    let first = put(&store, "spend", 1, None).await;
+    put(&store, "pace", 1, None).await;
+    let last = put(&store, "spend", 2, Some(1)).await;
+
+    let changed = store.changed(first, 10).await.unwrap();
+    let newest = store.get_many(&[key("pace"), key("spend")], At::Latest).await.unwrap();
+    assert_eq!(changed.records, newest.into_iter().flatten().collect::<Vec<_>>());
+    assert_eq!((changed.upto, changed.last), (last, last));
+    let all = store.changed(CommitId(0), 10).await.unwrap();
+    assert_eq!(all, changed, "a fact that changed twice comes once, with its newest version");
+    let again = store.changed(changed.upto, 10).await.unwrap();
+    assert_eq!((again.records, again.upto), (Vec::new(), last));
+}
+
+/// Scenario: store: Someone asks in parts
+pub async fn says_what_changed_in_parts(store: impl Store, _: TestClock) {
+    for commit in 0..5 {
+        let names: Vec<String> = (0..3).map(|fact| format!("team/{commit}/{fact}")).collect();
+        let writes = names.iter().map(|name| write(name, commit)).collect();
+        let expected = names.iter().map(|name| saw(name, None)).collect();
+        store.commit(writes, expected, Author::default()).await.unwrap();
+    }
+    let mut after = CommitId(0);
+    let mut keys = Vec::new();
+    let last = store.changed(after, 100).await.unwrap().upto;
+    loop {
+        let part = store.changed(after, 4).await.unwrap();
+        assert_eq!(part.last, last, "each part says how far the store is");
+        if part.upto == after {
+            break;
+        }
+        assert!(part.records.len() == 6 || keys.len() == 12, "a commit was cut: {part:?}");
+        assert_eq!(part.records.last().map(|record| record.commit), Some(part.upto));
+        after = part.upto;
+        keys.extend(part.records.into_iter().map(|record| record.key));
+    }
+    let mut each = keys.clone();
+    each.sort();
+    each.dedup();
+    assert_eq!((keys.len(), each.len()), (15, 15));
 }

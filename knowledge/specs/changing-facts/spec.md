@@ -156,3 +156,10 @@ A change that uses a name of Factkeep's own that this version does not know MUST
 #### Scenario: A fact would cross the border of sys
 - **WHEN** someone moves a fact to `sys/reviews/a` or to `sys`, or a review to `team/a`
 - **THEN** both are refused, the error says that `sys` is reserved, and nothing changes
+
+### Requirement: Tasks are left to the team
+A change to a task or a lock as if it were a plain fact MUST be refused, also when it is only tried.
+
+#### Scenario: Someone changes a task as a fact
+- **WHEN** someone adds or changes a fact below `sys/tasks/` or `sys/locks/`
+- **THEN** it is refused, the error says how tasks change, and nothing is written

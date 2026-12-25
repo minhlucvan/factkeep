@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Dependency, Key, Timestamp, Version};
+use serde_json::{Value, json};
+
+use crate::reserved::{LOCK, TASK};
+use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,6 +18,8 @@ pub struct Task {
     pub agent: Option<Key>,
     /// Who asked for it. On a server this comes from the key, never from the request.
     pub asked_by: String,
+    /// When it was asked for. The oldest is claimed first.
+    pub asked_at: Timestamp,
     /// The task whose work asked for it, if one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Key>,
@@ -27,12 +32,18 @@ pub struct Task {
     /// The facts and artifacts to work from. A claim fixes each version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<Input>,
+    /// Why it is needed, if whoever asked said so. One reason makes one task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// What nobody else may hold while this task is claimed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locks: Vec<Key>,
     /// How often it was claimed since a person last looked at it.
     #[serde(default)]
     pub tries: u32,
+    /// How many tasks its own work has asked for.
+    #[serde(default)]
+    pub asked: u32,
     /// Where it stands.
     pub state: State,
     /// What the task gave, at exact versions.
@@ -41,6 +52,42 @@ pub struct Task {
     /// The last words about it: what was done, what is left, or the answer of a person.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+}
+
+impl Task {
+    /// Every task is below this key.
+    pub const SCOPE: &str = "sys/tasks";
+
+    /// Reads the task that a fact holds, if it holds one.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        marked(&fact.value, TASK)
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({TASK: self}), Kind::Asserted, Status::Supported)
+    }
+}
+
+impl Lock {
+    /// Every lock is below this key.
+    pub const SCOPE: &str = "sys/locks";
+
+    /// Reads the lock that a fact holds, if it holds one.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        marked(&fact.value, LOCK)
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({LOCK: self}), Kind::Asserted, Status::Supported)
+    }
+}
+
+/// Reads what an object with one single name holds under it.
+fn marked<T: serde::de::DeserializeOwned>(value: &Value, name: &str) -> Option<T> {
+    let fields = value.as_object().filter(|fields| fields.len() == 1)?;
+    T::deserialize(fields.get(name)?).ok()
 }
 
 /// Something to work from.
@@ -52,6 +99,9 @@ pub struct Input {
     /// The version to use. Without one, the claim takes the newest and writes it here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<Version>,
+    /// Whether the claim chose the version. The next claim then chooses again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub newest: bool,
 }
 
 /// Where a task stands.

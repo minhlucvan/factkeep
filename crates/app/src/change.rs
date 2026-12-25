@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     At, Dependency, Expected, Fact, Key, Period, Record, Status, Store, StoreError, Version, Write,
-    check_move,
+    belongs_to_tasks, check_move,
 };
 
 use crate::load::Wanted;
@@ -42,8 +42,17 @@ impl<S: Store> Facts<S> {
     /// Writes a batch as one commit. Facts in it may rest on each other.
     pub async fn apply(&self, changes: &[Change], dry_run: bool) -> Result<Written, Error> {
         self.writable()?;
-        let plan = self.plan(changes).await?;
+        let plan = self.plan(changes, false).await?;
         self.finish(plan, dry_run).await
+    }
+
+    /// Plans a batch without writing it, for a commit that holds more than facts. With `as_proposals`, every fact
+    /// that would change is proposed, whatever the batch says.
+    pub async fn prepare(&self, changes: &[Change], as_proposals: bool) -> Result<Prepared, Error> {
+        self.writable()?;
+        let Plan { writes, expected, facts } = self.plan(changes, as_proposals).await?;
+        allowed(&writes)?;
+        Ok(Prepared { writes, expected, facts })
     }
 
     /// Moves a fact to a new key, and every link that pointed at its current version.
@@ -121,7 +130,7 @@ impl<S: Store> Facts<S> {
         Ok(found.into_iter().flatten().map(|record| (record.key.clone(), record)).collect())
     }
 
-    async fn plan(&self, changes: &[Change]) -> Result<Plan, Error> {
+    async fn plan(&self, changes: &[Change], as_proposals: bool) -> Result<Plan, Error> {
         if changes.is_empty() {
             return Err(Error::Invalid("the batch is empty: give at least one change".into()));
         }
@@ -175,7 +184,11 @@ impl<S: Store> Facts<S> {
                 None => None,
             };
             let now = current.get(&change.key);
-            plan.push(change.key.clone(), now, merged(change, now.map(|record| &record.fact), links)?);
+            let mut fact = merged(change, now.map(|record| &record.fact), links)?;
+            if as_proposals && now.is_none_or(|now| now.fact != fact) {
+                fact.status = Status::Proposed;
+            }
+            plan.push(change.key.clone(), now, fact);
         }
         plan.check_versions()?;
         plan.facts.sort_by_key(|fact| changes.iter().position(|change| change.key == fact.key));
@@ -186,7 +199,7 @@ impl<S: Store> Facts<S> {
     async fn finish(&self, plan: Plan, dry_run: bool) -> Result<Written, Error> {
         let Plan { writes, expected, mut facts } = plan;
         // The store checks this too, but a dry run never reaches the store.
-        writes.iter().try_for_each(Write::check)?;
+        allowed(&writes)?;
         self.by.check()?;
         if dry_run {
             return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });
@@ -204,6 +217,27 @@ impl<S: Store> Facts<S> {
         let warnings = self.after_write().await;
         Ok(Written { commit: Some(done.commit), recorded_at: Some(done.recorded_at), facts, warnings })
     }
+}
+
+/// Refuses what a store would refuse, and what only a team may change.
+fn allowed(writes: &[Write]) -> Result<(), Error> {
+    if let Some(Write { key, .. }) = writes.iter().find(|write| belongs_to_tasks(&write.key)) {
+        return Err(Error::Invalid(format!(
+            "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
+        )));
+    }
+    Ok(writes.iter().try_for_each(Write::check)?)
+}
+
+/// A batch that is ready to be written.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Prepared {
+    /// What to write, in the order given.
+    pub writes: Vec<Write>,
+    /// What must not have moved.
+    pub expected: Vec<Expected>,
+    /// The version that each fact will have.
+    pub facts: Vec<WrittenFact>,
 }
 
 /// Everything a commit needs, and what it will do.

@@ -358,9 +358,20 @@ dependencies = [
 name = "factkeep-team"
 version = "0.0.0"
 dependencies = [
+ "factkeep-app",
+ "factkeep-conformance",
  "factkeep-contract",
+ "factkeep-core",
+ "factkeep-store-memory",
+ "factkeep-store-sqlite",
+ "factkeep-store-vault",
+ "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

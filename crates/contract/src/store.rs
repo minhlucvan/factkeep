@@ -7,7 +7,7 @@ use crate::reserved;
 use crate::{Author, Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CommitId(pub u64);
 
@@ -74,6 +74,20 @@ pub struct Committed {
     pub recorded_at: Timestamp,
     /// The new version of each write, in the order given.
     pub versions: Vec<Version>,
+}
+
+/// What changed after a commit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Changed {
+    /// The newest version of each fact that changed, the oldest change first.
+    pub records: Vec<Record>,
+    /// The facts that changed and cannot be read. A store that cannot tell when they changed names them each time.
+    pub unreadable: Vec<Unreadable>,
+    /// Ask again from here. If it is the commit that was asked from, nothing has changed since.
+    pub upto: CommitId,
+    /// The newest commit that the store had when it answered. Who reads in parts can stop there, even if others go on
+    /// writing.
+    pub last: CommitId,
 }
 
 /// Which part of a listing to return.
@@ -157,7 +171,7 @@ pub enum StoreError {
 }
 
 /// A fact that is in the store but cannot be read.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unreadable {
     /// The fact.
     pub key: Key,
@@ -211,4 +225,17 @@ pub trait Store: Send + Sync {
         expected: Vec<Expected>,
         by: Author,
     ) -> impl Future<Output = Result<Committed, StoreError>> + Send;
+
+    /// Reads the newest version of each fact that changed after a commit, in the order of the commits. Commit 0
+    /// gives every fact.
+    ///
+    /// It ends only between two commits, so it may give a few more than `limit`. A fact that cannot be read is left
+    /// out. A store need not write this: it follows from the other calls. One that can answer faster should.
+    fn changed(
+        &self,
+        after: CommitId,
+        limit: usize,
+    ) -> impl Future<Output = Result<Changed, StoreError>> + Send {
+        crate::changed::from_the_other_calls(self, after, limit)
+    }
 }
