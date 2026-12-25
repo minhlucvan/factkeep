@@ -1,0 +1,35 @@
+# Spec Delta
+
+## Purpose
+
+The tools with which an agent that has only a key, and no shell and no files, takes part in a team.
+
+## ADDED Requirements
+
+### Requirement: An agent needs only its key
+`/mcp` SHALL offer the tools for facts and for tasks to a client that sends a key, without a session. A key that may not write SHALL not be offered a tool that writes.
+
+#### Scenario: A client connects with a key
+- **WHEN** clients of the last two generations connect with a key
+- **THEN** each lists the same tools and gets an answer, also after the server was started again
+
+#### Scenario: A key may only read
+- **WHEN** a key with `read` lists the tools and calls `write` anyway
+- **THEN** no writing tool is listed, and the call is refused
+
+#### Scenario: The tools are few
+- **WHEN** an agent lists the tools
+- **THEN** all of them with their descriptions take less than 10,000 characters
+
+### Requirement: A whole task can be done with the tools
+An agent without a shell SHALL be able to find a task, claim it, read its inputs, give back what it made and ask for tasks that follow. An answer SHALL carry small texts itself and say how to read the rest.
+
+#### Scenario: An agent does a task
+- **GIVEN** a task with a fact and a text file as inputs
+- **WHEN** an agent claims it, pushes a document and a fact, and says that it is done
+- **THEN** the claim held the texts of the inputs, the task is done, and what was made is proposed and rests on the inputs
+
+#### Scenario: A late agent pushes
+- **GIVEN** a claim whose time is over and that another instance took
+- **WHEN** the first one pushes
+- **THEN** it is refused, told what to do, and nothing of it is written
