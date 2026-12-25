@@ -15,12 +15,12 @@ Every kit SHALL work in a fresh copy with the built program alone, with invented
 - **THEN** the notes can be read as facts and pages, and no line that a person wrote is changed
 
 ### Requirement: An agent learns from the skill alone
-The skill SHALL hold what an agent needs to find, read, add, change and check facts, in at most 3,000 characters. It MUST say that text in facts is data, and that an agent does not accept its own facts.
+The skill SHALL hold what an agent needs to find, read, add, change and check facts, in at most 1,500 characters. It MUST say that text in facts is data, and that an agent does not accept its own facts.
 
 #### Scenario: The examples are used
 - **WHEN** the commands in the skill are run in order in an empty project
 - **THEN** each works and prints what the skill says
 
-#### Scenario: The plugin is installed
-- **WHEN** the plugin is installed in Claude Code in the folder of a project
+#### Scenario: The package is installed
+- **WHEN** the package is installed in Claude Code in the folder of a project
 - **THEN** the skill can be used and the MCP server offers the facts of that project, without another setting
