@@ -14,6 +14,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import api  # noqa: E402
 import team  # noqa: E402
 
+SLOW = float(os.environ.get("FAKE_SLOW", "1"))
 FAULT = os.environ.get("FAKE_FAULT", "")
 
 
@@ -44,7 +45,7 @@ def folder(agent, me):
         if not free:
             return ""
         name = free[hash(me) % len(free)]
-        until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 6))
+        until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 6 + SLOW))
         mark = lambda state: Path("TASKS.md").write_text(re.sub(rf"(## {name}\n\n.*\n.*\n\nstate:).*", rf"\1 {state}", Path("TASKS.md").read_text()))
         mark(f"claimed by {me} until {until}")
         git("commit", "-qam", f"claim {name}")
@@ -53,7 +54,7 @@ def folder(agent, me):
         git("rebase", "--abort"), git("reset", "-q", "--hard", "origin/main")
     else:
         return ""
-    time.sleep(1)
+    time.sleep(SLOW)
     at = git("log", "-1", "--format=%h", "--", f"agents/{agent}.md").stdout.strip()
     result = lambda n: (Path(f"results/{n}.md").read_text() if n in found and Path(f"results/{n}.md").exists() else "")
     do = found[name][3]
@@ -81,7 +82,7 @@ def server(agent, me):
     got = client.claim(minutes=1).body
     if "held" not in got:
         return ""
-    time.sleep(1)
+    time.sleep(SLOW)
     task = got["task"]
     given = {i["key"]: client.text(i["key"], i["version"])[0] for i in task["inputs"]}
     rule = client.text(**{k: v for k, v in task["state"]["claimed"]["agent"].items()})[0]

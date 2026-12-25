@@ -68,7 +68,7 @@ The question of point 6 in the decision: do agents do better with the server tha
 
 - **Same in both:** model, agents, tasks, words of each task, input files, ten instances, time for a claim (5 minutes), and the loop that starts an instance: "take one task that is ready, do it, hand it in, then stop". The loop starts sessions until no task is ready.
 - **The work:** 40 tasks over four regions, all with an answer known beforehand. In each region six shop files are counted (a fan-out by agent `counter`), joined, turned into another currency, and written as one line (a chain by agent `writer`). Four last tasks join the regions. Every count also adds a line to one shared log.
-- **What goes wrong, the same in both and from the seed:** four sessions are killed after 5 to 25 seconds. After a third of the counts, the agent `counter` gets a new version: it must leave out returned goods from then on. Which rule a task needed follows from the version that worked on it.
+- **What goes wrong, the same in both and from the seed:** four sessions are killed 1 to 15 seconds after their claim is seen. After a third of the counts, the agent `counter` gets a new version: it must leave out returned goods from then on. Which rule a task needed follows from the version that worked on it.
 
 | Item | Right when |
 | --- | --- |
@@ -78,11 +78,11 @@ The question of point 6 in the decision: do agents do better with the server tha
 
 Bad, and counted apart: a task done twice, a line lost, an answer from an old version after the new one was in force, and a task that is called done with a wrong answer.
 
-**Runs:** first a trial of 12 tasks and one kill, once for each arm, seed 900. It does not count, and only faults of the harness may be fixed after it. Then **five runs for each arm, seeds 901 to 905**, 400 sessions and more. Both arms of a seed run on the same day.
+**Runs:** first a trial of 12 tasks and one kill, once for each arm, seed 900. It does not count, and only faults of the harness may be fixed after it. Then **ten runs for each arm, seeds 901 to 910**, 800 sessions and more. Both arms of a seed run on the same day.
 
 **Model:** the cheapest that gets at least 11 of the 12 trial tasks right in the arm `folder`, tried from below: `claude-haiku-5-5`, then `claude-sonnet-5-5`.
 
-**What we may say.** For each seed, items right in `server` minus `folder`, and the 95% bootstrap interval over the five.
+**What we may say.** For each seed, items right in `server` minus `folder`, and the 95% bootstrap interval over the ten.
 
 | Result, the first that fits | Words |
 | --- | --- |
@@ -91,8 +91,13 @@ Bad, and counted apart: a task done twice, a line lost, an answer from an old ve
 | At most 2 points lower, no more bad items, and at least 30% fewer tokens for the whole run | "As good, and cheaper" |
 | Anything else | "We did not show that the server does better than a shared Git folder with a good guide" |
 
-Tokens, money and time stand beside any of these. Five runs find only large differences, and one computer hides what a slow network does.
+Tokens, money and time stand beside any of these. Ten runs find only large differences, and one computer hides what a slow network does.
 
 ## Changes
 
 1. **26 December, before any run on Factkeep and before any model:** while I proved the harness on the stand-in, three things became clear. A late instance often met a task that was already done, so the second holder of such a task now works for 0.3 minutes more. The new version of `counter` came after half of all tasks, when nearly all counts were over; it now comes after a third of the counts. The shared log has `merge=union` in the arm `folder`, as a careful team would set it, so that Git joins the lines by itself.
+2. **26 December, after the first trial in the arm `folder`, before any run in the arm `server` with a model:** the trial showed three faults of the harness.
+   - *Killing:* the session was killed before it held a task, which tests nothing. Sessions are now killed after their claim is seen.
+   - *Starting:* the loop started more sessions than there were tasks, since it forgot those that had started and not yet claimed. 8 of 21 handed in nothing. This would have made the arm `folder` look dear.
+   - *Grading:* an agent that claimed under the old version, read the new one after that and worked by it was marked wrong. The guide tells it to do so. An answer is now right by the version in force at the claim or by a newer one, in both arms.
+3. **The same day:** ten runs for each arm instead of five, since a run costs less than a dollar. The trial also shows a limit of this test: `folder` had every item right, so there is little room to be better. The tasks stay as they are.

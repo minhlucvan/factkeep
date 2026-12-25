@@ -118,6 +118,9 @@ class Folder:
     def done(self):
         return {n for n, s in self.states().items() if s == "done"}
 
+    def holders(self):
+        return {m.group(1) for s in self.states().values() if (m := re.match(r"claimed by (\S+)", s))}
+
     def new_agent(self, agent):
         git(self.own, "pull", "-q", "--rebase")
         (self.own / f"agents/{agent}.md").write_text(AGENT[agent][1])
@@ -192,6 +195,10 @@ class Server:
     def done(self):
         return {n for n, k in self.key_of.items() if self.boss.get(k).body["fact"]["value"]["_task"]["state"] == "done"}
 
+    def holders(self):
+        states = [self.boss.get(k).body["fact"]["value"]["_task"]["state"] for k in self.key_of.values()]
+        return {s["claimed"]["instance"] for s in states if "claimed" in s}
+
     def new_agent(self, agent):
         self.write(f"agents/{agent}", AGENT[agent][1])
 
@@ -244,9 +251,9 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
     tasks, shops = world(seed, trial)
     team = {"folder": Folder, "server": Server}[arm](place, tasks, shops, kind)
     rng, begun, lock = random.Random(f"kills {seed}"), time.monotonic(), threading.Lock()
-    # the sessions that are killed, by their number, and when
-    kills = {n: rng.uniform(5, 25) for n in rng.sample(range(1, 8 if trial else 25), 1 if trial else 4)}
-    sessions, running, changed = [], Counter(), None
+    # the sessions that are killed, by their number, and how long after their claim was seen from outside
+    kills = {n: rng.uniform(1, 15) for n in rng.sample(range(1, 8 if trial else 25), 1 if trial else 4)}
+    sessions, running, changed, claimed = [], {a: set() for a in AGENT}, None, set()
     counts = [n for n, t in tasks.items() if t["kind"] == "count"]
 
     def work(number, agent):
@@ -255,32 +262,43 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
             folder, words, more = team.session(instance, agent)
             env = {**(more.pop("extra_env") or {}), **(extra_env or {})}
             prompt = f"You are {instance}, one of ten instances of two agents, `counter` and `writer`. You are a `{agent}`. {words}\n\nTake one task that is ready for you, do it, hand it in, then stop. If none is ready, stop."
-            got = agents.start(list(claude), prompt, folder, place, SCHEMA, model, budget, kills.get(number, timeout), out / f"{instance}.jsonl", extra_env=env, **more)
+
+            def after_claim(over):
+                while not over():
+                    if instance in claimed:
+                        time.sleep(kills[number])
+                        return True
+                    time.sleep(0.2)
+                return False
+
+            got = agents.start(list(claude), prompt, folder, place, SCHEMA, model, budget, timeout, out / f"{instance}.jsonl", extra_env=env, kill_when=after_claim if number in kills else None, **more)
         except Exception as error:  # a fault of the harness must be seen, and must not stop the others
             got = {"ended": f"the harness failed: {error}", "failed": True, "usd": 0, "tokens": 0, "calls": 0, "seconds": 0, "output": None, "tainted": ""}
         with lock:
-            sessions.append({"instance": instance, "killed": number in kills and got["ended"] == "time ran out", **{k: got[k] for k in ("ended", "failed", "usd", "tokens", "calls", "seconds", "output", "tainted")}, "says": got.get("says", ""), "models": got.get("models")})
-            running[agent] -= 1
+            sessions.append({"instance": instance, "killed": got["ended"] == "killed", **{k: got[k] for k in ("ended", "failed", "usd", "tokens", "calls", "seconds", "output", "tainted")}, "says": got.get("says", ""), "models": got.get("models")})
+            running[agent].discard(instance)
 
     number, threads, most = 0, [], 60 if trial else 160
     try:
         while time.monotonic() - begun < limit:
             done = team.done()
-            if len(done) == len(tasks) or number >= most and not sum(running.values()):
+            if len(done) == len(tasks) or number >= most and not any(running.values()):
                 break
             if changed is None and len(done & set(counts)) >= max(1, len(counts) // 3):
                 team.new_agent("counter")
                 changed = len(done)
+            claimed |= team.holders()
             for agent in AGENT:
-                with lock:
-                    free = min(5 - running[agent], team.ready(agent))
+                ready = team.ready(agent)
+                with lock:  # those who have started and hold nothing yet will take some of them
+                    free = min(5 - len(running[agent]), ready - len(running[agent] - claimed))
                 for _ in range(free if number < most else 0):
                     number += 1
-                    running[agent] += 1
+                    running[agent].add(f"{agent}-{number}")
                     threads.append(threading.Thread(target=work, args=(number, agent)))
                     threads[-1].start()
                     time.sleep(0.5)
-            time.sleep(2 if model else 0.2)
+            time.sleep(1 if model else 0.2)
         [t.join() for t in threads]
         found, log = team.outcome()
     finally:
@@ -297,8 +315,9 @@ def grade(tasks, shops, found, log):
     good, bad = Counter(), []
     lines = Counter(line.strip() for line in log if line.strip())
     for name, one in found.items():
-        want = right(name, tasks, shops, one["in_force"] or 1, answers)
-        ok = one["answer"] is not None and one["answer"] == want
+        # by the version in force at the claim, or by a newer one that the agent read after it
+        wants = [right(name, tasks, shops, v, answers) for v in range(one["in_force"] or 1, 3)]
+        ok = one["answer"] is not None and one["answer"] in wants
         good["answers"] += ok
         if one["answer"] is not None and not ok:
             old = tasks[name]["kind"] == "count" and one["in_force"] == 2 and one["answer"] == right(name, tasks, shops, 1, answers)

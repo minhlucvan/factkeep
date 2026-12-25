@@ -7,6 +7,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -100,6 +101,7 @@ def tainted(calls, folder):
     """Did a tool call name the repository or the home folder?"""
     for call in calls:
         text = json.dumps(call["input"]).replace(str(folder), "")
+        text = re.sub(r"(?<![\s\"'=:(;>])~/", "", text)  # `!~/` in awk is no folder
         for place in (str(main_checkout()), str(Path.home()), "~/", "$HOME"):
             if place in text:
                 return f"{call['tool']} named {'the repository' if place == str(main_checkout()) else 'the home folder'}"
@@ -167,10 +169,20 @@ def measure(events, folder, package=None):
     }
 
 
-def start(claude, prompt, folder, bin_dir, schema, model, budget, timeout, transcript, mcp=None, extra_env=None, skills=False, package=None, write=()):
+def start(claude, prompt, folder, bin_dir, schema, model, budget, timeout, transcript, mcp=None, extra_env=None, skills=False, package=None, write=(), kill_when=None):
+    """`kill_when` waits, and ends when the session must be killed (True) or is over (False)."""
     begun = time.monotonic()
     process = subprocess.Popen(command(claude, model, schema, budget, mcp, skills, package, write), cwd=folder, text=True, env=environment(bin_dir, extra_env),
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    shot = []
+
+    def watch():
+        if kill_when(lambda: process.poll() is not None) and process.poll() is None:
+            shot.append(True)
+            os.killpg(process.pid, signal.SIGKILL)
+
+    if kill_when:
+        threading.Thread(target=watch, daemon=True).start()
     try:
         out, err = process.communicate(prompt, timeout=timeout)
         late = False
@@ -189,4 +201,6 @@ def start(claude, prompt, folder, bin_dir, schema, model, budget, timeout, trans
     found["seconds"] = round(time.monotonic() - begun, 1)
     if late:
         found["ended"] = "time ran out"
+    if shot:
+        found["ended"] = "killed"
     return found
