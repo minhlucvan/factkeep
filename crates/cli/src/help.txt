@@ -27,7 +27,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   serve    Offer the facts as MCP tools
   review   --by NAME: approve artifacts in a browser
   server   Run a server for teams
-For a team, with an example in each --help:
+   For a team, with an example in each --help:
   login    https://SERVER: keep the key from standard input
   inbox    Show your tasks. --wait for one
   pull     Claim a task as a folder with TASK.md
