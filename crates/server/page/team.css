@@ -4,7 +4,7 @@ header nav { display: flex; gap: .2rem 1rem; }
 header nav a { color: var(--soft); text-decoration: none; padding: .15rem 0; border-bottom: 2px solid transparent; }
 header nav a:hover { color: var(--ink); }
 header nav a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--act); }
-header .me { order: 3; margin-inline-start: auto; display: flex; gap: .8rem; color: var(--soft); font-size: 13px; }
+header .me { order: 3; margin-inline-start: auto; display: flex; align-items: baseline; gap: .8rem; color: var(--soft); font-size: 13px; }
 header .where { flex: 0 1 auto; max-width: 40ch; }
 
 .team { max-width: 900px; margin: 0 auto; }
@@ -74,9 +74,13 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .cards { display: grid; gap: .8rem; }
 .agent h3 { font-size: 15px; overflow-wrap: anywhere; }
 .agent > * + * { margin-top: .4rem; }
+.agent li.alert { padding: .6rem .8rem; }
 .secret { margin-top: 1rem; border-color: var(--act); }
 .secret .code { margin-top: .6rem; font-family: var(--code); }
+.activity { margin-top: .8rem; }
 .activity > li { padding: .55rem .9rem; }
+.rows.activity a { display: inline; padding: 0; color: var(--act); }
+.rows.activity a:hover { background: none; text-decoration: underline; }
 .activity .top { display: flex; justify-content: space-between; gap: 1rem; }
 .activity .top > span { min-width: 0; overflow-wrap: anywhere; }
 .activity time { flex: none; color: var(--soft); font-size: 13px; }

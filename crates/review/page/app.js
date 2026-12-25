@@ -12,6 +12,8 @@ const host = {
   /** Whether the store proves who wrote what. */
   proved: false,
   who: () => "you",
+  /** How many minutes the clock of the reader is ahead of UTC. */
+  offset: () => state.view.utc_offset,
   /** Finds another page than an artifact and the list of all: how to ask for it, and how to draw it. */
   place: () => null,
   /** What stands in the header after the way home. */
@@ -79,7 +81,7 @@ const many = (count, one, more) => `${count} ${count === 1 ? one : more ?? one +
 /** Dates are shown in the time zone of the store, not of the browser. A public date is the end of a day, and in another
     zone it would be another day. */
 const dates = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const when = (text) => h("time", { datetime: text, title: text }, dates.format(new Date(Date.parse(text) + state.view.utc_offset * 60000)));
+const when = (text) => h("time", { datetime: text, title: text }, dates.format(new Date(Date.parse(text) + host.offset(new Date(text)) * 60000)));
 
 const address = (name, version) => `/w/${name}${version ? `?v=${version}` : ""}`;
 const go = (name, version, ...children) =>
@@ -101,7 +103,7 @@ async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "",
   try {
     answer = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal });
   } catch {
-    throw new Error(host.away);
+    throw Object.assign(new Error(host.away), { away: true });
   }
   if (answer.ok) return raw ? answer.blob() : answer.json();
   if (answer.status === 401) host.signedOut();
@@ -165,6 +167,7 @@ async function open(fresh, focus = () => fresh ? $("main") : null) {
     urls.forEach((url) => URL.revokeObjectURL(url));
     urls = [];
     state.old = old;
+    state.shown = location.href;
     if (place) place.draw(view);
     else if (name) drawArtifact(view);
     else drawHome(view);
@@ -214,7 +217,7 @@ function drawHome(view) {
   const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length;
   const good = (artifact) => !artifact.aside && artifact.standing === "approved" && !artifact.moved.length;
   const groups = [
-    ["Waiting for you", view.artifacts.filter(waits), "Nothing waits for you."],
+    host.decides ? ["Waiting for you", view.artifacts.filter(waits), "Nothing waits for you."] : ["Waiting for a person", view.artifacts.filter(waits), "Nothing waits for a person."],
     ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact)), null],
     ["Approved", view.artifacts.filter(good), null],
     ["Set aside by an agent", view.artifacts.filter((artifact) => artifact.aside), null],
@@ -464,9 +467,7 @@ function sideBySide(sheet, view, old) {
   }
   const words = ({ block, was }) => {
     if (!was) return null;
-    if (!block.was) return drawBlock(was, [], [], before);
-    const text = inline(block.was.text, block.was.del.map(([start, end]) => ({ start, end, kind: "mark" })));
-    return h("div", { class: `block ${was.shape}${was.shape === "heading" ? ` level-${Math.min(was.level, 3)}` : ""}` }, h("div", { class: "text" }, text));
+    return drawBlock({ ...was, out: block.was?.text === was.text ? block.was.del : [] }, [], [], before);
   };
   drawn.reach = grow(both, pairs, (both_) => pair(words(both_), both_.block.change === "gone" ? null : drawBlock({ ...both_.block, was: undefined }, cites.get(both_.block.n) ?? [], said.get(both_.block.n) ?? []), both_.block.change));
   if (view.kind === "folder") sheet.append(h("section", { id: "opened", "aria-label": "The open file", tabindex: "-1", hidden: true }));
@@ -559,6 +560,7 @@ function drawBlock(block, cites, said, file) {
   else {
     const ranges = [...block.marks.map(([start, end, kind, link]) => ({ start, end, kind, link })),
       ...(block.ins ?? []).map(([start, end]) => ({ start, end, kind: "ins" })),
+      ...(block.out ?? []).map(([start, end]) => ({ start, end, kind: "mark" })),
       ...said.map((place) => ({ ...place, kind: "said" })), ...cites.map((place) => ({ ...place, kind: "cite" }))];
     const text = h(block.shape === "code" ? "pre" : gone ? "del" : "div", { class: "text" }, inline(block.text, ranges));
     known.text = text;

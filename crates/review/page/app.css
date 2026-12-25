@@ -208,6 +208,8 @@ kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line
 .stored { max-height: 28rem; overflow: auto; padding: .75rem; background: var(--rise); border-radius: 6px; font: 12px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Two versions side by side */
+.beside mark { background: var(--bad-soft); color: inherit; text-decoration: line-through; text-decoration-color: var(--bad); }
+.beside .cell-was { display: none; }
 main:has(.beside) { max-width: 1680px; }
 .beside { margin-top: 1rem; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2.25rem; }

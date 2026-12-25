@@ -30,6 +30,8 @@ Object.assign(host, {
   away: "The server does not answer.",
   decides,
   proved: true,
+  // People of one team sit in many places, so each reads the clock of their own computer.
+  offset: (date) => -date.getTimezoneOffset(),
   who: (by) => (by === me.name ? "you" : by ?? "someone"),
   nav,
   cards: (view) => [madeCard(view)],
@@ -157,12 +159,12 @@ async function watch() {
       if (found.length && !more) await sleep(1000);
     } catch (error) {
       if (live.wait.signal.aborted) continue;
-      if (error.status && error.status < 500 && error.status !== 429) {
-        if (error.status !== 401) news(sentence(error.message));
-        if (live.ended) return;
-      }
-      if (!live.away && !error.status) news("The server does not answer. This page tries again by itself.");
-      live.away = true;
+      // A fault of this page is no fault of the server, and must not end the watch.
+      if (!error.status && !error.away) console.error(error);
+      // The server does not know the place this page watched from: it was put back to an older state.
+      if (error.status === 400 || error.status === 404) live.at = null;
+      if (!live.away && error.away) news("The server does not answer. This page tries again by itself.");
+      live.away ||= Boolean(error.away);
       await sleep(pause);
       pause = Math.min(pause * 2, 15000);
     }
@@ -176,6 +178,8 @@ async function changed(found) {
     if (state.mark !== null && (!found.length || found.some(({ key: name }) => !isTask(name)))) await pulse();
     return;
   }
+  // The page is still on its way. What it shows may be from before the change, so it is asked again.
+  if (state.shown !== location.href) return later(found);
   // Nobody loses a half pressed choice or a selection because an agent did something.
   if (document.activeElement?.tagName === "SELECT" || !getSelection().isCollapsed) return later(found);
   try {
@@ -210,7 +214,7 @@ async function askBoard(query) {
     post("/v1/team/board", { stage: "waiting", limit: 100 }),
     ask("/api/home"),
   ]);
-  return { utc_offset: home.utc_offset, tasks, waiting, home };
+  return { tasks, waiting, home };
 }
 
 const waits = ({ home }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
@@ -342,7 +346,7 @@ async function freshBoard() {
 
 function drawTask(view) {
   const { task, line, steps } = view.story;
-  state.view = { ...view, utc_offset: 0 };
+  state.view = view;
   header(task.title);
   const { claimed, waiting, dropped } = line.state;
   const row = (name, ...value) => h("div", {}, h("dt", {}, name), h("dd", {}, value));
@@ -483,7 +487,7 @@ async function askNew(query) {
     const { title, goal, for: agent, inputs = [] } = chain.story.task;
     Object.assign(form, { like, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
   }
-  return { utc_offset: 0, agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")) };
+  return { agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")) };
 }
 
 const empty = () => ({ title: "", goal: "", agent: "" });
@@ -547,7 +551,7 @@ let secret = null;
 
 async function askAgents() {
   const [found, keys] = await Promise.all([ask("/api/agents"), manages ? ask("/api/keys") : null]);
-  return { ...found, keys: keys?.keys ?? null, yours: keys?.yours, utc_offset: 0 };
+  return { ...found, keys: keys?.keys ?? null, yours: keys?.yours };
 }
 
 const isGood = (line) => !line.ended_at && (!line.ends_at || Date.parse(line.ends_at) > Date.now());
@@ -582,7 +586,7 @@ function agentCard(agent, keys, view) {
   const old = keys.length - good.length;
   return h("article", { class: "card agent", "aria-label": agent.key }, h("h3", {}, h("bdi", {}, agent.title || agent.key)), agent.title && h("p", { class: "soft small" }, key(agent.key)),
     !agent.key.startsWith("people/") && h("p", {}, what),
-    h("p", { class: "small" }, agent.works_total ? h("span", { class: "state working" }, `Works on ${many(agent.works_total, "task")}`) : h("span", { class: "soft" }, "Works on nothing now.")),
+    (agent.works_total > 0 || !agent.key.startsWith("people/")) && h("p", { class: "small" }, agent.works_total ? h("span", { class: "state working" }, `Works on ${many(agent.works_total, "task")}`) : h("span", { class: "soft" }, "Works on nothing now.")),
     agent.works.length > 0 && h("ul", { class: "plain-list small" }, agent.works.map((work) => h("li", {}, taskLink(work.task, work.title), h("span", { class: "soft" }, " ", h("bdi", {}, work.instance), work.agent && `, version ${work.agent.version}`, ", until ", when(work.until))))),
     agent.works_total > agent.works.length && h("p", { class: "soft small" }, `The first ${agent.works.length} are shown.`),
     view.keys && h("div", {}, good.length ? h("ul", { class: "plain-list small" }, good.map((line) => keyRow(line, view))) : h("p", { class: "soft small" }, "It has no key that works."),
@@ -595,14 +599,14 @@ function keyRow(line, view) {
   const own = line.id === view.yours;
   const about = [h("code", {}, line.id), ` may ${line.role}, made `, when(line.made_at), line.ends_at && [", ends ", when(line.ends_at)]];
   if (own) return h("li", {}, about, ". You are signed in with it.");
-  if (ending !== line.id) return h("li", {}, about, " ", h("button", { type: "button", class: "plain", "aria-label": `End the key ${line.id}`, onclick: () => { ending = line.id; drawAgents(state.view); document.querySelector("[data-name='sure']")?.focus(); } }, "End it"));
+  if (ending !== line.id) return h("li", {}, about, " ", h("button", { type: "button", class: "plain", "aria-label": `End the key ${line.id}`, onclick: () => { ending = line.id; drawAgents(state.view); document.querySelector("[data-name='keep']")?.focus(); } }, "End it"));
   return h("li", { class: "alert bad" }, h("p", {}, "Whoever uses the key ", h("code", {}, line.id), " is refused from then on. This cannot be undone."),
     h("p", { class: "row" }, button("End this key", async (event) => {
       if (!await send(event, "/api/keys/end", { id: line.id })) return;
       ending = null;
       say(`The key ${line.id} has ended.`);
       open(false, () => $("main"));
-    }, { class: "button main", "data-name": "sure" }), button("Keep it", () => { ending = null; drawAgents(state.view); $("main").focus(); })));
+    }, { class: "button main" }), button("Keep it", () => { ending = null; drawAgents(state.view); $("main").focus(); }, { "data-name": "keep" })));
 }
 
 function keyForm(view) {
@@ -644,7 +648,7 @@ function secretCard() {
 
 function drawActivity(view) {
   header();
-  state.view = { ...view, utc_offset: 0 };
+  state.view = view;
   const rows = h("ol", { class: "rows activity", id: "changes" }, view.changed.map(changeRow));
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Activity"),
     h("p", { class: "soft" }, "The last change of each thing, the newest first. New ones appear by themselves."),
