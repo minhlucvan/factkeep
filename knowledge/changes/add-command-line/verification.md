@@ -68,7 +68,6 @@ test args::tests::a_value_is_json_or_text_and_keeps_its_digits ... ok
 test args::tests::the_arguments_fit_together ... ok
 test init_never_replaces_a_project_file ... ok
 test says_its_version ... ok
-test a_new_fact_is_proposed_and_says_its_kind ... ok
 ```
 
 Tests that already passed prove nothing here. The breaks below show that the `init` test can fail. The two tests of the arguments and the version test only cover code that existed by then. These were written after the code and were never red: `a_fact_is_never_born_stale`, `a_move_changes_no_verdict_on_random_facts`, `questions_and_changes_can_move_between_threads`. The breaks show that the first two can fail.
