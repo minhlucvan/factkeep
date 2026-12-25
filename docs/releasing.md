@@ -20,8 +20,9 @@ The product will be called Knowstrata: [the decision](../knowledge/decisions/D-t
 1. Under `workspace.package`, take out `publish = false` and add `repository`. Put `publish = false` into `crates/conformance/Cargo.toml` and `xtask/Cargo.toml`, which stay here.
 2. Under `workspace.dependencies`, give each Factkeep crate a `version` beside its `path`, but not `factkeep-conformance`. With a version, Cargo would look for it on crates.io.
 3. In `crates/store-remote/Cargo.toml`, change the dependency for tests to `factkeep-server = { path = "../server" }`. The server needs `store-remote`, and the tests of `store-remote` need the server. With a version, neither can be published first.
+4. Give each published crate `repository`, `readme`, at most five `keywords`, `categories` and the two licence files.
 
-We tried rules 2 and 3 with small invented crates and `cargo publish --workspace --dry-run`: it stopped without them and passed with them. Nobody has tried it with the real crates.
+The lead keeps a script for these four, beside the one for the name. On 26 December 2026 both ran on a copy of this repository: `cargo xtask verify` passed under the new name, and `cargo package --workspace` packed and built all crates on macOS. Nothing was sent to crates.io.
 
 ### GitHub
 
