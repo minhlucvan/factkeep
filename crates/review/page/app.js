@@ -175,6 +175,7 @@ async function pulse() {
 
 function drawHome(view) {
   header();
+  view.works.sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
   const waits = (work) => work.standing === "waiting" && !work.moved.length;
   const good = (work) => work.standing === "approved" && !work.moved.length;
   const groups = [
@@ -265,7 +266,8 @@ function drawWork(view) {
   add(sheet, [
     h("h1", { class: "title" }, h("bdi", {}, view.title ?? view.key)),
     h("p", { class: "about" }, key(view.key), h("span", {}, `${view.kind}, version ${view.version}${old ? ` of ${view.latest}` : ""}`),
-      when(view.recorded_at), view.kind === "fact" && h("span", {}, view.status)),
+      when(view.recorded_at), view.kind === "fact" && h("span", {}, view.status),
+      view.cites?.some((cite) => cite.spot && !cite.spot.element) && h("span", {}, h("span", { class: "sample" }, "Underlined"), " places have a source")),
     old && h("p", { class: "changes" }, h("span", {}, `You are reading an old version.`), go(view.key, null, `Open version ${view.latest}`)),
     changeBar(view, sheet),
     view.value !== undefined && h("p", { class: "value" }, view.value),
@@ -550,6 +552,12 @@ function pick(at, shown, element) {
   element?.classList.add("picked");
   state.place = { at, shown, element };
   drawSide();
+  // On a phone the card covers the lower half, so bring the place above it.
+  const card = document.querySelector(".card.place");
+  if (element && card && getComputedStyle(card).position === "fixed") {
+    const hidden = element.getBoundingClientRect().bottom + 16 - card.getBoundingClientRect().top;
+    if (hidden > 0) scrollBy({ top: hidden });
+  }
   say(`${plain(shown).slice(0, 100)}. ${sourceOf(at) ? "Its source is shown beside the work." : "No source is given."}`);
 }
 
@@ -810,9 +818,10 @@ function sourcesCard(view) {
   const row = (source) => {
     const cite = view.cites?.find((cite) => cite.key === source.key && cite.spot);
     return h("li", {}, h("p", { class: "top" }, cite ? h("button", { type: "button", class: "plain", onclick: () => show(cite) }, key(source.key)) : go(source.key, source.moved && !source.missing ? source.version : null),
-      h("span", {}, `version ${source.version}`)), h("p", { class: "small" }, source.missing ? "missing" : h("bdi", {}, source.value.slice(0, 120)), source.moved && !source.missing && h("span", { class: "state moved" }, " moved")));
+      source.missing ? h("span", { class: "state moved" }, "missing") : h("bdi", {}, source.value.slice(0, 60))),
+      source.moved && !source.missing && h("p", { class: "state moved" }, source.latest === source.version ? "Something under it moved" : `Moved to version ${source.latest}`));
   };
-  return h("section", { class: "card", "aria-label": "Sources" }, h("h2", {}, many(sources.length, "source")), h("ul", { class: "list" }, sources.slice(0, 100).map(row)));
+  return h("section", { class: "card", "aria-label": "Sources" }, h("h2", {}, many(sources.length, "source")), h("ul", { class: "list compact" }, sources.slice(0, 100).map(row)), sources.length > 100 && h("p", { class: "soft small" }, "The first 100 are shown."));
 }
 
 function versionsCard(view) {

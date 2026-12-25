@@ -18,10 +18,12 @@ const PAGE: &str = include_str!("../page/index.html");
 const STYLE: &str = include_str!("../page/app.css");
 const SCRIPT: &str = include_str!("../page/app.js");
 
+const ICON: &str = include_str!("../page/icon.svg");
+
 const JSON: &str = "application/json";
 const HTML: &str = "text/html; charset=utf-8";
 /// The app's own page. It runs only its own script, makes no markup from text and talks only to itself.
-const OWN: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; \
+const OWN: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; \
                    frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; \
                    require-trusted-types-for 'script'; trusted-types 'none'";
 /// A page an agent made: no scripts, forms, network, storage or way out. Its own styles and images are allowed.
@@ -123,6 +125,7 @@ fn answer<S: Store>(request: &mut Request, door: &Door, desk: &Desk<S>) -> Resul
         match path {
             "/app.css" => return Ok(Answer::new("text/css; charset=utf-8", OWN, STYLE)),
             "/app.js" => return Ok(Answer::new("text/javascript; charset=utf-8", OWN, SCRIPT)),
+            "/icon.svg" => return Ok(Answer::new(files::SVG, OWN, ICON)),
             "/" => return Ok(Answer::new(HTML, OWN, PAGE)),
             _ if path.strip_prefix("/w/").is_some_and(|key| Key::parse(key).is_ok()) => {
                 return Ok(Answer::new(HTML, OWN, PAGE));

@@ -1,4 +1,5 @@
 //! A person's browser, an agent and a store, for the tests.
+#![allow(clippy::unwrap_used, reason = "this is for tests: a failure should stop them")]
 #![allow(dead_code, unused_imports, reason = "each test file uses a part of it")]
 
 use std::io::{Read, Write as _};

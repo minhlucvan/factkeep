@@ -113,7 +113,8 @@ fn alike(old: &Block, new: &Block, deadline: Instant) -> bool {
 /// The parts of `new` that were added and the parts of `old` that are gone, in bytes.
 pub fn words(old: &str, new: &str, deadline: Instant) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
     if old.len() + new.len() > LONG {
-        return (vec![0..new.len()], vec![0..old.len()]);
+        let whole = |text: &str| std::iter::once(0..text.len()).collect();
+        return (whole(new), whole(old));
     }
     let (before, after) = (split(old), split(new));
     let texts = |text: &'_ str, parts: &[Range<usize>]| -> Vec<String> {
