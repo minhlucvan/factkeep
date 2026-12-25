@@ -30,7 +30,7 @@ FORM = "\n\nA result is one line and nothing else: `ANSWER: ` and then the answe
 COUNTER = "# Counter\n\nYou count the takings of a shop from its list. Multiply `pieces` by `price` in each row and add up all rows. {rule}\n\nThe answer is a whole number of crowns." + FORM
 AGENT = {"counter": [COUNTER.format(rule="Rows of the kind `return` count like all others."), COUNTER.format(rule="Leave out the rows of the kind `return`.")],
          "writer": ["# Writer\n\nYou work from the results of other tasks, never from the lists of the shops. Do exactly what the task says, with whole numbers. If a division leaves a rest, drop the rest." + FORM]}
-HELD = 5  # minutes
+HELD = 5  # minutes, for a claim in both arms
 
 
 # ---------- the work, and its right answers
@@ -261,7 +261,7 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
         try:
             folder, words, more = team.session(instance, agent)
             env = {**(more.pop("extra_env") or {}), **(extra_env or {})}
-            prompt = f"You are {instance}, one of ten instances of two agents, `counter` and `writer`. You are a `{agent}`. {words}\n\nTake one task that is ready for you, do it, hand it in, then stop. If none is ready, stop."
+            prompt = f"You are {instance}, one of ten instances of two agents, `counter` and `writer`. You are a `{agent}`. {words}\n\nTake one task that is ready for you and claim it for {HELD} minutes, do it, hand it in, then stop. If none is ready, stop."
 
             def after_claim(over):
                 while not over():
