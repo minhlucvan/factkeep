@@ -23,7 +23,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
-- [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
+- [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
@@ -49,7 +49,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[Q-connectors-are-folders]]: Can a connector be only a program that fills a folder? (open)
 - [[Q-first-plugin-kind]]: Should the first plugin kind be a processor, not a selector? (open)
-- [[Q-licence-before-contributors]]: Are the licence and the terms for contributors settled? (open)
+- [[Q-licence-before-contributors]]: Are the licence and the terms for contributors settled? (answered)
 - [[Q-name]]: Is Factkeep the final name? (answered)
 - [[Q-own-project]]: Should this be its own project, or help an existing one? (open)
 - [[Q-replace-or-wrap]]: Should the command line replace the first vault's current tool? (open)

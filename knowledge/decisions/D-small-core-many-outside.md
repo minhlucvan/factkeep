@@ -63,7 +63,7 @@ Each is small, needs no knowledge of the core, and has a clear end:
 
 ## Before the repository is public
 
-- The licence is confirmed: [[Q-licence-before-contributors]].
+- The licence is confirmed: [[D-licence]]. Done.
 - There is a code of conduct with an address where a person answers.
 - The seven tasks above are issues.
 

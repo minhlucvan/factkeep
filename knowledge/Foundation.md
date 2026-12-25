@@ -48,6 +48,5 @@ flowchart LR
 
 ## Still open
 
-1. [[Q-licence-before-contributors]], before the repository is public
-2. [[Q-first-plugin-kind]], after 0.1
-3. [[Q-connectors-are-folders]], after 0.1
+1. [[Q-first-plugin-kind]], after 0.1
+2. [[Q-connectors-are-folders]], after 0.1
