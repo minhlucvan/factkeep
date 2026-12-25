@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use factkeep_contract::{At, CommitId, Dependency, Fact, Key, Record, StoreError, Timestamp, Version};
+use factkeep_contract::{
+    At, CommitId, Dependency, Fact, Key, Record, StoreError, Timestamp, Unreadable, Version,
+};
 use serde_json::Value;
 
 use crate::config::Config;
@@ -167,11 +169,11 @@ impl Timeline {
     }
 
     /// The record that is current, or why there is none to give.
-    pub fn record(&self, at: CommitId) -> Result<Option<&Arc<Record>>, StoreError> {
+    pub fn record(&self, at: CommitId) -> Result<Option<&Arc<Record>>, &str> {
         match self.standing(at) {
             Standing::Absent => Ok(None),
             Standing::Present(version) => Ok(self.version(*version)),
-            Standing::Broken(reason) => Err(failed(reason.clone())),
+            Standing::Broken(reason) => Err(reason),
         }
     }
 
@@ -185,6 +187,23 @@ impl Timeline {
 }
 
 impl State {
+    /// The records that are current, in the order asked, or every key among them that cannot be read.
+    pub fn records<'a>(
+        &self,
+        keys: impl Iterator<Item = &'a Key>,
+        at: CommitId,
+    ) -> Result<Vec<Option<&Arc<Record>>>, StoreError> {
+        let mut unreadable = Vec::new();
+        let mut found = Vec::new();
+        for key in keys {
+            match self.facts.get(key).map_or(Ok(None), |timeline| timeline.record(at)) {
+                Ok(record) => found.push(record),
+                Err(problem) => unreadable.push(Unreadable { key: key.clone(), problem: problem.to_owned() }),
+            }
+        }
+        if unreadable.is_empty() { Ok(found) } else { Err(StoreError::Unreadable(unreadable)) }
+    }
+
     /// Moves on by one commit.
     pub fn apply(&mut self, changes: Vec<Change>, commit: CommitId, recorded_at: Timestamp) {
         let mut touched = BTreeSet::new();

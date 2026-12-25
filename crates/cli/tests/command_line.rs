@@ -233,23 +233,93 @@ fn git(folder: &Path, args: &[&str]) {
     assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
 }
 
-/// Scenario: command-line: A note cannot be read
-#[test]
-fn a_check_lists_every_note_to_fix() {
+/// A vault with one good fact and two notes that cannot be read.
+fn vault_with_bad_notes() -> TempDir {
     let folder = folder();
     let here = folder.path();
     git(here, &["init", "--quiet"]);
     json(here, &["init", "--store", "vault://./notes"]);
-    fs::write(here.join("notes/bad.md"), "---\nstatus: supported\ndue: soon\n---\n# Bad\n").unwrap();
-    fs::write(here.join("notes/link.md"), "A link to [[nothing]].\n").unwrap();
-    let output = run(here, &["check", "--json"]);
+    json(here, &["add", "good", "--value", "1", "--kind", "asserted", "--due", "2026-01-01"]);
+    for name in ["bad", "worse"] {
+        let note = "---\nstatus: supported\ndue: soon\n---\n# Bad\n";
+        fs::write(here.join(format!("notes/{name}.md")), note).unwrap();
+    }
+    folder
+}
+
+fn keys(findings: &Value) -> Vec<&str> {
+    findings.as_array().unwrap().iter().map(|finding| finding["key"].as_str().unwrap()).collect()
+}
+
+/// Scenario: command-line: A note cannot be read
+#[test]
+fn a_check_lists_every_note_to_fix() {
+    let folder = vault_with_bad_notes();
+    let output = run(folder.path(), &["check", "--json"]);
     assert_eq!(code(&output), 1, "{}", err(&output));
     let check: Value = serde_json::from_slice(&output.stdout).unwrap();
     let paths: Vec<_> = check["problems"].as_array().unwrap().iter().map(|found| &found["path"]).collect();
-    assert_eq!(paths, ["bad.md", "link.md"]);
-    assert!(check["not_reviewed"].as_str().unwrap().contains("bad"), "{check}");
-    let text = out(&run(here, &["check"]));
-    assert!(text.contains("facts were not reviewed"), "{text}");
+    assert_eq!(paths, ["bad.md", "worse.md"]);
+    assert_eq!(keys(&check["findings"]), ["bad", "good", "worse"]);
+    assert_eq!(check["findings"][0]["reasons"][0]["reason"], "unreadable");
+}
+
+/// Scenario: asking: A search meets a fact that cannot be read
+#[test]
+fn answers_go_around_a_bad_note() {
+    let folder = vault_with_bad_notes();
+    let here = folder.path();
+    let found = json(here, &["find", "1"]);
+    assert_eq!((&found["total"], keys(&found["unreadable"])), (&json!(1), vec!["bad", "worse"]));
+    let next = json(here, &["find", "--after", "a"]);
+    assert_eq!(
+        (&next["total"], &next["unreadable"]),
+        (&json!(1), &Value::Null),
+        "only the first page says it"
+    );
+    assert_eq!(keys(&json(here, &["explain", "good"])["unreadable"]), ["bad", "worse"]);
+    assert_eq!(keys(&json(here, &["due"])["findings"]), ["bad", "good", "worse"]);
+    for args in [&["find", "nothing"][..], &["find", "1"], &["explain", "good"], &["due"]] {
+        let text = out(&run(here, args));
+        assert!(text.contains("worse") && text.contains("bad.md:3") && text.contains("2026-12-25"), "{text}");
+    }
+}
+
+/// Scenario: asking: The bad fact itself is asked for
+#[test]
+fn a_bad_note_is_not_a_missing_fact() {
+    let folder = vault_with_bad_notes();
+    for args in [["get", "bad"], ["explain", "bad"]] {
+        let output = run(folder.path(), &[&args[..], &["--json"]].concat());
+        let refused: Value = serde_json::from_slice(&output.stderr).unwrap();
+        assert_eq!((code(&output), &refused["code"]), (2, &json!("unreadable")), "{refused}");
+        assert!(refused["message"].as_str().unwrap().contains("bad.md:3"), "{refused}");
+    }
+}
+
+/// Scenario: changing-facts: A move meets a fact that cannot be read
+#[test]
+fn a_move_needs_every_note() {
+    let folder = vault_with_bad_notes();
+    let output = run(folder.path(), &["mv", "good", "better", "--json"]);
+    let refused: Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!((code(&output), &refused["code"]), (2, &json!("unreadable")), "{refused}");
+    assert!(!folder.path().join("notes/better.md").exists());
+}
+
+/// Scenario: asking: A public view meets a fact that cannot be read
+#[test]
+fn a_public_view_does_not_name_a_bad_note() {
+    let folder = vault_with_bad_notes();
+    for args in [&["find"][..], &["get", "bad"], &["explain", "good"], &["check"]] {
+        let output = run(folder.path(), &[args, &["--public-by", "2020-01-01"]].concat());
+        let said = out(&output) + &err(&output);
+        assert_eq!(code(&output), 2, "{args:?}: {said}");
+        assert!(
+            said.contains("factkeep check") && !said.contains("bad") && !said.contains("worse"),
+            "{said}"
+        );
+    }
 }
 
 /// Scenario: command-line: A project cannot be started

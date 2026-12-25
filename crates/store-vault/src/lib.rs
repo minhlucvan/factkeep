@@ -209,24 +209,21 @@ fn unsolved() -> Mistake {
 impl Store for VaultStore {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
         self.view(at, |state, at| {
-            let get = |key| match state.facts.get(key) {
-                Some(timeline) => Ok(timeline.record(at)?.map(|record| Record::clone(record))),
-                None => Ok(None),
-            };
-            keys.iter().map(get).collect()
+            let found = state.records(keys.iter(), at)?;
+            Ok(found.into_iter().map(|record| record.map(|record| Record::clone(record))).collect())
         })
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
         self.view(at, |state, at| {
+            // This fails if a key cannot be read now.
+            state.records(keys.iter(), at)?;
             let versions = |key| {
-                let Some(timeline) = state.facts.get(key) else { return Ok(Vec::new()) };
-                // This fails if the key cannot be read now.
-                timeline.record(at)?;
-                let upto = timeline.records.iter().take_while(|record| record.commit <= at);
-                Ok(upto.map(|record| Record::clone(record)).collect())
+                let records = state.facts.get(key).map(|timeline| timeline.records.as_slice());
+                let upto = records.unwrap_or_default().iter().take_while(|record| record.commit <= at);
+                upto.map(|record| Record::clone(record)).collect()
             };
-            keys.iter().map(versions).collect()
+            Ok(keys.iter().map(versions).collect())
         })
     }
 

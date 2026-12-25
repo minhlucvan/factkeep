@@ -85,6 +85,7 @@ impl Error {
             | Self::Store(
                 StoreError::MissingExpectation(_) | StoreError::DuplicateWrite(_) | StoreError::TooDeep(_),
             ) => "invalid",
+            Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
             Self::NotAVault => "not_a_vault",

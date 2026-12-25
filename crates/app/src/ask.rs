@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use factkeep_contract::{Key, Record, Status, Store, Version};
+use factkeep_contract::{Key, Record, Status, Store, StoreError, Unreadable, Version};
 use factkeep_core::public_by;
 
 use crate::load::{Wanted, flat};
@@ -24,6 +24,8 @@ impl<S: Store> Facts<S> {
         }
         let words: Vec<String> = plain(&search.words).split_whitespace().map(str::to_owned).collect();
         let loaded = self.load(Wanted::Scope(search.scope.as_ref()), false, 0).await?;
+        let unreadable =
+            if search.after.is_none() { loaded.unreadable(search.scope.as_ref()) } else { Vec::new() };
         let fits = |seen: &Seen| {
             let Record { key, fact, .. } = &seen.record;
             let moved = || seen.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
@@ -39,12 +41,16 @@ impl<S: Store> Facts<S> {
         let total = facts.len();
         facts.truncate(limit);
         let next = facts.last().filter(|_| total > limit).map(|seen| seen.record.key.clone());
-        Ok(Found { facts, total, next })
+        Ok(Found { facts, total, next, unreadable })
     }
 
     /// Shows what a fact was built from and what is built on it.
     pub async fn explain(&self, key: &Key) -> Result<Explanation, Error> {
         let loaded = self.load(Wanted::Scope(None), true, 0).await?;
+        if let Some(problem) = loaded.unreadable.get(key) {
+            let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+            return Err(StoreError::Unreadable(vec![bad]).into());
+        }
         let fact = loaded.facts.get(key).cloned().ok_or_else(|| Error::NotFound(key.clone()))?;
         let version = |key: &Key, version: Version| {
             loaded.versions.get(key)?.iter().find(|record| record.version == version)
@@ -61,6 +67,8 @@ impl<S: Store> Facts<S> {
                 open.extend(below.iter().rev().map(|source| (depth + 1, source)));
             }
             let now = loaded.facts.get(&source.key);
+            let unreadable = loaded.unreadable.get(&source.key);
+            let unreadable = unreadable.map(|problem| Reason::Unreadable { problem: problem.clone() });
             rests_on.push(SourceSeen {
                 depth,
                 key: source.key.clone(),
@@ -70,7 +78,7 @@ impl<S: Store> Facts<S> {
                     fact.text.clear();
                     fact
                 }),
-                reasons: now.map(|now| now.reasons.clone()).unwrap_or_default(),
+                reasons: now.map_or_else(|| unreadable.into_iter().collect(), |now| now.reasons.clone()),
                 repeated: !first && !below.is_empty(),
             });
         }
@@ -81,7 +89,7 @@ impl<S: Store> Facts<S> {
             Some(Dependent { key: seen.record.key.clone(), used: source.version, reasons })
         });
         let used_by = used_by.collect();
-        Ok(Explanation { fact, rests_on, used_by })
+        Ok(Explanation { fact, rests_on, used_by, unreadable: loaded.unreadable(None) })
     }
 
     /// Lists the versions of a fact that the view may show, oldest first.
@@ -109,10 +117,12 @@ impl<S: Store> Facts<S> {
         self.findings(scope, 0).await
     }
 
-    /// Lists the facts in a scope whose date to look again has come, or comes within this many days.
+    /// Lists the facts in a scope whose date to look again has come, or comes within this many days. A fact that
+    /// cannot be read is listed too, because its date is unknown.
     pub async fn due(&self, scope: Option<&Key>, within_days: u32) -> Result<Vec<Finding>, Error> {
         let mut findings = self.findings(scope, within_days).await?;
-        findings.retain(|finding| finding.reasons.iter().any(|reason| matches!(reason, Reason::Due { .. })));
+        let due = |reason: &Reason| matches!(reason, Reason::Due { .. } | Reason::Unreadable { .. });
+        findings.retain(|finding| finding.reasons.iter().any(due));
         Ok(findings)
     }
 
@@ -121,8 +131,11 @@ impl<S: Store> Facts<S> {
         let inside = |seen: &Seen| {
             !seen.reasons.is_empty() && scope.is_none_or(|scope| seen.record.key.is_within(scope))
         };
+        let mut findings = loaded.unreadable(scope);
         let found = loaded.facts.into_values().filter(inside);
-        Ok(found.map(|seen| Finding { key: seen.record.key, reasons: seen.reasons }).collect())
+        findings.extend(found.map(|seen| Finding { key: seen.record.key, reasons: seen.reasons }));
+        findings.sort_by(|a, b| a.key.cmp(&b.key));
+        Ok(findings)
     }
 }
 
@@ -134,13 +147,6 @@ impl Facts<AnyStore> {
             (AnyStore::Vault(vault), View::Latest) => Some(vault.problems()?),
             _ => None,
         };
-        match self.review(scope).await {
-            Ok(findings) => Ok(Check { problems, findings, not_reviewed: None }),
-            // One of the notes to fix is probably the cause, so the list matters more than the failure.
-            Err(Error::Store(error)) if problems.as_ref().is_some_and(|problems| !problems.is_empty()) => {
-                Ok(Check { problems, findings: Vec::new(), not_reviewed: Some(error.to_string()) })
-            }
-            Err(error) => Err(error),
-        }
+        Ok(Check { problems, findings: self.review(scope).await? })
     }
 }

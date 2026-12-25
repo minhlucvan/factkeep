@@ -72,7 +72,7 @@ The command SHALL end with 0 when it did its work, 1 when `check` found somethin
 #### Scenario: A note cannot be read
 - **GIVEN** a vault where one note has a mistake that stops its fact from being read
 - **WHEN** `check` runs
-- **THEN** it lists every note to fix, says that the facts were not reviewed and why, and ends with 1
+- **THEN** it lists every note to fix, reviews the facts that can be read, and ends with 1
 
 ### Requirement: Dates mean one moment
 A day SHALL count until its end, in the offset that the vault sets, else the one in the project file, and from its start where a period begins. At most one past view may be asked for.

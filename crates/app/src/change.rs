@@ -50,7 +50,7 @@ impl<S: Store> Facts<S> {
     /// A fact that gets a new link gets a new version, so the links to that fact move on too, up the whole chain.
     pub async fn rename(&self, from: &Key, to: &Key, dry_run: bool) -> Result<Moved, Error> {
         self.writable()?;
-        let facts = self.load(Wanted::Scope(None), false, 0).await?.facts;
+        let facts = self.load(Wanted::Scope(None), false, 0).await?.whole()?.facts;
         let old = &facts.get(from).ok_or_else(|| Error::NotFound(from.clone()))?.record;
         if let Some(taken) = facts.get(to) {
             return Err(Error::Exists(Box::new(taken.record.clone())));

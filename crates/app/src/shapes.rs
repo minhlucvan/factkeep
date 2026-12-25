@@ -46,6 +46,11 @@ pub enum Reason {
     Proposed,
     /// Another fact contradicts it.
     Disputed,
+    /// The store holds something here that it cannot read.
+    Unreadable {
+        /// What is wrong and what to do.
+        problem: String,
+    },
 }
 
 impl From<factkeep_core::Reason> for Reason {
@@ -96,6 +101,9 @@ pub struct Found {
     pub total: usize,
     /// If there are more, search again after this key.
     pub next: Option<Key>,
+    /// The facts in the scope that cannot be read, so nobody knows if they fit. Only the first page has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Finding>,
 }
 
 /// What a fact was built from, and what is built on it.
@@ -107,6 +115,9 @@ pub struct Explanation {
     pub rests_on: Vec<SourceSeen>,
     /// The facts that rest directly on it, in key order.
     pub used_by: Vec<Dependent>,
+    /// The facts in the store that cannot be read. Any of them may rest on it too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Finding>,
 }
 
 /// A source in an explanation.
@@ -156,17 +167,12 @@ pub struct Check {
     pub problems: Option<Vec<Problem>>,
     /// The facts that need attention.
     pub findings: Vec<Finding>,
-    /// Why the facts could not be reviewed, if a note stopped it. `findings` is empty then, and says nothing.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub not_reviewed: Option<String>,
 }
 
 impl Check {
     /// Whether there is nothing to do.
     pub fn is_clean(&self) -> bool {
-        self.not_reviewed.is_none()
-            && self.findings.is_empty()
-            && self.problems.as_ref().is_none_or(Vec::is_empty)
+        self.findings.is_empty() && self.problems.as_ref().is_none_or(Vec::is_empty)
     }
 }
 

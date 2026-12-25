@@ -75,7 +75,7 @@ fn attempt(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Resul
 
     let at = latest.at();
     let current = |key: &Key| -> Result<Option<&Arc<Record>>, StoreError> {
-        latest.state().facts.get(key).map_or(Ok(None), |timeline| timeline.record(at))
+        Ok(latest.state().records(std::iter::once(key), at)?.pop().flatten())
     };
     for Expected { key, version } in expected {
         let actual = current(key)?.map(|record| record.version);

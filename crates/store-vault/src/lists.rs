@@ -120,11 +120,11 @@ fn table(latest: &Latest, from: &str, block: &Block) -> Result<String, StoreErro
     let state = latest.state();
     let mut lines =
         vec!["| Fact | Value | Status | Due |".to_owned(), "| --- | --- | --- | --- |".to_owned()];
-    for (key, timeline) in &state.facts {
-        if !block.scope.as_ref().is_none_or(|scope| key.is_within(scope)) {
-            continue;
-        }
-        let Some(record) = timeline.record(latest.at())? else { continue };
+    let inside = |key: &&Key| block.scope.as_ref().is_none_or(|scope| key.is_within(scope));
+    let keys: Vec<_> = state.facts.keys().filter(inside).collect();
+    let records = state.records(keys.iter().copied(), latest.at())?;
+    for (key, record) in keys.into_iter().zip(records) {
+        let Some(record) = record else { continue };
         let fact = &record.fact;
         if block.status.is_some_and(|status| status != fact.status) {
             continue;

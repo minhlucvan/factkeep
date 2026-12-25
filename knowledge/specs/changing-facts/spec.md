@@ -110,3 +110,10 @@ Facts opened in a past view MUST refuse every change.
 #### Scenario: Someone writes in a past view
 - **WHEN** someone adds, sets, links, moves or applies a batch as of a date or as public by a date
 - **THEN** each is refused and the store is unchanged
+
+### Requirement: A move sees every fact
+A move SHALL be refused while any fact in the store cannot be read, because that fact may rest on the one that moves.
+
+#### Scenario: A move meets a fact that cannot be read
+- **WHEN** someone moves a good fact while another cannot be read
+- **THEN** they are told which one to fix, and nothing changes
