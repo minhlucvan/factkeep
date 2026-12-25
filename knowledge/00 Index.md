@@ -74,18 +74,18 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/remote-store/spec|remote-store]]: 7 scenarios
 - [[specs/review/spec|review]]: 12 scenarios
-- [[specs/review-app/spec|review-app]]: 59 scenarios
+- [[specs/review-app/spec|review-app]]: 60 scenarios
 - [[specs/server/spec|server]]: 32 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 39 scenarios
+- [[specs/team-app/spec|team-app]]: 35 scenarios
 - [[specs/team-commands/spec|team-commands]]: 15 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
 
 - [[changes/add-second-secret/proposal|add-second-secret]]
-- [[changes/add-team-app/proposal|add-team-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 
 <!-- auto:end -->

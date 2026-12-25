@@ -1,0 +1,234 @@
+//! A browser of this computer, and just enough of its protocol for tests to press real keys.
+
+use std::env;
+use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use crate::client::{Answer, WAIT};
+
+/// Names another browser than the ones that are looked for.
+const CHOSEN: &str = "FACTKEEP_TEST_BROWSER";
+/// Browsers that speak this protocol: programs on the path, and where macOS and Windows keep them.
+const KNOWN: [&str; 10] = [
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+    "microsoft-edge",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+];
+
+pub struct Browser {
+    child: Child,
+    line: TcpStream,
+    asked: u64,
+    _profile: TempDir,
+}
+
+impl Drop for Browser {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn program() -> PathBuf {
+    if let Some(chosen) = env::var_os(CHOSEN) {
+        let chosen = PathBuf::from(chosen);
+        assert!(chosen.is_file(), "{CHOSEN} names {}, and there is no such file", chosen.display());
+        return chosen;
+    }
+    let folders: Vec<PathBuf> =
+        env::var_os("PATH").map(|path| env::split_paths(&path).collect()).unwrap_or_default();
+    // A whole path stays as it is when it is joined to a folder.
+    let places = KNOWN
+        .iter()
+        .flat_map(|name| folders.iter().map(move |folder| folder.join(name)).chain([PathBuf::from(name)]));
+    places.into_iter().find(|place| place.is_absolute() && place.is_file()).unwrap_or_else(|| {
+        panic!(
+            "this test needs Chrome, Chromium or Edge, and found none of them. Nothing was tested. Install one, or \
+             put the whole path of its program into {CHOSEN}. Looked for: {}",
+            KNOWN.join(", ")
+        )
+    })
+}
+
+impl Browser {
+    /// Starts a browser with an empty profile that can reach nothing but this computer, and opens an address.
+    pub fn open(address: &str) -> Self {
+        let profile = tempfile::tempdir().unwrap();
+        let program = program();
+        let child = Command::new(&program)
+            .arg(format!("--user-data-dir={}", profile.path().display()))
+            .args([
+                "--headless=new",
+                "--remote-debugging-port=0",
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--disable-extensions",
+                "--disable-sync",
+                "--use-mock-keychain",
+                // Scrolling is over at once then, and what is out of sight stays so.
+                "--force-prefers-reduced-motion",
+                "--window-size=1200,900",
+                "about:blank",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap_or_else(|error| panic!("{} did not start: {error}", program.display()));
+        let mut child = Killed(Some(child));
+        let end = Instant::now() + WAIT;
+        let line = loop {
+            if let Some(line) = connect(&profile) {
+                break line;
+            }
+            if let Some(status) = child.0.as_mut().unwrap().try_wait().unwrap() {
+                panic!("{} ended at once: {status}", program.display());
+            }
+            assert!(Instant::now() < end, "{} opened no page", program.display());
+            thread::sleep(Duration::from_millis(50));
+        };
+        let mut browser = Self { child: child.0.take().unwrap(), line, asked: 0, _profile: profile };
+        // Without a window, a page would believe that the person looks elsewhere.
+        browser.call("Emulation.setFocusEmulationEnabled", &json!({"enabled": true}));
+        browser.call("Page.navigate", &json!({"url": address}));
+        browser
+    }
+
+    /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
+    pub fn press(&mut self, key: &str) {
+        let (name, back) = key.strip_prefix("Shift+").map_or((key, 0), |name| (name, 8));
+        let (code, text) = match name {
+            "Tab" => (9, ""),
+            "Enter" => (13, "\r"),
+            "Escape" => (27, ""),
+            " " => (32, " "),
+            other => (u32::from(other.to_ascii_uppercase().as_bytes()[0]), other),
+        };
+        let what = if name == " " { "Space" } else { name };
+        let mut event = json!({"key": name, "code": what, "windowsVirtualKeyCode": code, "modifiers": back});
+        event["type"] = json!(if text.is_empty() { "rawKeyDown" } else { "keyDown" });
+        if !text.is_empty() {
+            event["text"] = json!(text);
+        }
+        self.call("Input.dispatchKeyEvent", &event);
+        event["type"] = json!("keyUp");
+        event.as_object_mut().unwrap().remove("text");
+        self.call("Input.dispatchKeyEvent", &event);
+    }
+
+    fn call(&mut self, method: &str, given: &Value) {
+        self.asked += 1;
+        let ask = json!({"id": self.asked, "method": method, "params": given}).to_string();
+        self.line.write_all(&frame(ask.as_bytes())).unwrap();
+        loop {
+            let said: Value = serde_json::from_slice(&message(&mut self.line)).unwrap();
+            if said["id"] == self.asked {
+                assert!(said["error"].is_null(), "{method}: {}", said["error"]);
+                return;
+            }
+        }
+    }
+}
+
+/// Ends the program also if the test fails before the browser stands.
+struct Killed(Option<Child>);
+
+impl Drop for Killed {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.0 {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// The line to the first page. `None` as long as there is none.
+fn connect(profile: &TempDir) -> Option<TcpStream> {
+    let port = fs::read_to_string(profile.path().join("DevToolsActivePort")).ok()?;
+    let address = format!("127.0.0.1:{}", port.lines().next()?);
+    let dial = || {
+        let line = TcpStream::connect(&address).ok()?;
+        line.set_read_timeout(Some(WAIT)).ok()?;
+        Some(line)
+    };
+    let mut line = dial()?;
+    write!(line, "GET /json/list HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n").ok()?;
+    let pages = Answer::read(line, false)?.json();
+    let page = pages.as_array()?.iter().find(|page| page["type"] == "page")?;
+    let path = page["webSocketDebuggerUrl"].as_str()?.split_once(&address)?.1.to_owned();
+    let mut line = dial()?;
+    write!(
+        line,
+        "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\
+         Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n"
+    )
+    .ok()?;
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        let mut byte = [0];
+        line.read_exact(&mut byte).ok()?;
+        head.extend(byte);
+    }
+    head.starts_with(b"HTTP/1.1 101").then_some(line)
+}
+
+/// One text message as a client sends it: with a mask, which may be zero.
+fn frame(text: &[u8]) -> Vec<u8> {
+    let mut all = vec![0x81];
+    match u16::try_from(text.len()) {
+        Ok(short) if short < 126 => all.push(0x80 | text.len().to_le_bytes()[0]),
+        Ok(long) => {
+            all.push(0x80 | 126);
+            all.extend(long.to_be_bytes());
+        }
+        Err(_) => panic!("no message is that long"),
+    }
+    all.extend([0; 4]);
+    all.extend(text);
+    all
+}
+
+fn message(line: &mut TcpStream) -> Vec<u8> {
+    let mut all = Vec::new();
+    loop {
+        let mut head = [0; 2];
+        line.read_exact(&mut head).unwrap();
+        let length = match head[1] & 0x7f {
+            126 => {
+                let mut long = [0; 2];
+                line.read_exact(&mut long).unwrap();
+                u64::from(u16::from_be_bytes(long))
+            }
+            127 => {
+                let mut long = [0; 8];
+                line.read_exact(&mut long).unwrap();
+                u64::from_be_bytes(long)
+            }
+            short => u64::from(short),
+        };
+        let had = all.len();
+        all.resize(had + usize::try_from(length).unwrap(), 0);
+        line.read_exact(&mut all[had..]).unwrap();
+        if head[0] & 0x80 != 0 {
+            return all;
+        }
+    }
+}

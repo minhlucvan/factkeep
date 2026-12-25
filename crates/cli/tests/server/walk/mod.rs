@@ -1,0 +1,98 @@
+//! The web app in a real browser. A script walks through the page, which `cargo xtask verify` cannot do, because it
+//! must not need a browser. So a person starts these tests, before each release and after a change to the page:
+//!
+//! ```bash
+//! cargo test --release -p factkeep --test server walk:: -- --ignored --test-threads=1
+//! ```
+//!
+//! They use a browser that is on this computer, with an empty profile and without its window. Without one they fail.
+
+mod browser;
+mod door;
+
+use std::sync::mpsc;
+use std::time::Duration;
+
+use browser::Browser;
+use door::Door;
+
+/// How long one walk may take.
+const LONGEST: Duration = Duration::from_secs(180);
+
+/// Walks one way through the page, on a server with a workspace of its own.
+fn walk(name: &str) {
+    let (say, hear) = mpsc::channel();
+    let door = Door::open(say);
+    let browser = Browser::open(&format!("http://{}/walk?{name}", door.address));
+    door.give(browser);
+    let mut last = "it began".to_owned();
+    loop {
+        let said = hear
+            .recv_timeout(LONGEST)
+            .unwrap_or_else(|_| panic!("the walk `{name}` stands still. The last that it did: {last}"));
+        if let Some(why) = said["failed"].as_str() {
+            panic!("the walk `{name}` failed after `{last}`: {why}");
+        }
+        if let Some(steps) = said["done"].as_u64() {
+            assert!(steps > 0, "the walk `{name}` did nothing");
+            println!("{name}: {steps} steps");
+            return;
+        }
+        said["step"].as_str().unwrap_or_default().clone_into(&mut last);
+    }
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn people_and_agents_work_together() {
+    walk("together");
+}
+
+/// Scenario: team-app: A person follows an output
+#[test]
+#[ignore = "it needs a browser"]
+fn an_output_opens_at_its_version() {
+    walk("output");
+}
+
+/// Scenario: team-app: An approved artifact was stored as a proposal
+#[test]
+#[ignore = "it needs a browser"]
+fn the_stored_status_is_not_beside_the_decision() {
+    walk("stored");
+}
+
+/// Scenario: team-app: An artifact warns about itself
+#[test]
+#[ignore = "it needs a browser"]
+fn a_warning_stands_at_the_top() {
+    walk("warnings");
+}
+
+/// Scenario: team-app: The server was away
+#[test]
+#[ignore = "it needs a browser"]
+fn the_page_goes_on_after_the_server_was_away() {
+    walk("away");
+}
+
+/// Scenario: team-app: The server started again
+#[test]
+#[ignore = "it needs a browser"]
+fn words_stay_when_the_server_starts_again() {
+    walk("restarted");
+}
+
+/// Scenario: team-app: There are 10,000 tasks
+#[test]
+#[ignore = "it needs a browser"]
+fn the_board_stands_with_ten_thousand_tasks() {
+    walk("many");
+}
+
+/// Scenario: team-app: A phone and a keyboard
+#[test]
+#[ignore = "it needs a browser"]
+fn a_phone_and_a_keyboard_are_enough() {
+    walk("narrow");
+}

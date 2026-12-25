@@ -45,7 +45,15 @@ Sign in and confirm your email address.
    cargo publish --workspace --dry-run --locked
    ```
 
-4. Merge to `main`, wait for CI, then tag that commit.
+4. Walk through the web app in a real browser. The gate cannot do this, because it must not need a browser.
+
+   ```bash
+   cargo test --release -p factkeep --test server walk:: -- --ignored --test-threads=1 --nocapture
+   ```
+
+   It takes less than a minute after the build. It uses Chrome, Chromium or Edge if one is on your computer, without a window and with an empty profile, and downloads nothing. Without a browser it fails and says what it looked for. `FACTKEEP_TEST_BROWSER` can hold the whole path of another one of these. Do this also after each change to the files in `crates/review/page` and `crates/server/page`. Safari, Firefox and a real phone still need a look by hand.
+
+5. Merge to `main`, wait for CI, then tag that commit.
 
    ```bash
    git switch main && git pull
@@ -53,10 +61,10 @@ Sign in and confirm your email address.
    git push origin v0.1.0
    ```
 
-5. The [release workflow](../.github/workflows/release.yml) checks the tag, runs CI again, and builds and starts the program on five systems. Then it waits for your approval and creates the draft.
-6. Download the file for your computer from the draft and try it.
-7. Publish the crates, as below. This cannot be undone, so it comes after the draft has been tried.
-8. Publish the draft.
+6. The [release workflow](../.github/workflows/release.yml) checks the tag, runs CI again, and builds and starts the program on five systems. Then it waits for your approval and creates the draft.
+7. Download the file for your computer from the draft and try it.
+8. Publish the crates, as below. This cannot be undone, so it comes after the draft has been tried.
+9. Publish the draft.
 
 **If the workflow fails** before the draft, fix the cause on `main`, delete the tag and tag again. Once a crate is published, never move the tag: release a new patch version. Delete a leftover draft before you run the workflow again.
 

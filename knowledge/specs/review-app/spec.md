@@ -302,3 +302,11 @@ The app SHALL say why the store refused a decision or a comment. If a change tha
 #### Scenario: A note has changes that are not committed
 - **WHEN** a person approves an artifact in a vault whose note was edited and not committed
 - **THEN** it is refused with 409, the answer says to commit the edit first, and nothing is saved
+
+### Requirement: Two versions stand side by side
+A person SHALL be able to choose any earlier version of an artifact and see it beside the one they read, with each changed part on the same height in both.
+
+#### Scenario: A person compares two versions
+- **GIVEN** a document of which one paragraph changed, one is new and one is gone
+- **WHEN** a person puts the versions side by side
+- **THEN** the old text is on one side and the new one on the other, and the new and the gone paragraph have an empty place beside them

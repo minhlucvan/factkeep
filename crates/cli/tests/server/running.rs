@@ -147,6 +147,8 @@ fn a_backup_is_whole() {
         write_on(server.address.clone(), key.clone(), "a".into(), Arc::clone(&stop), Counter::default());
     // Each fact names a file that was sent just before it.
     let (address, own, ending) = (server.address.clone(), key.clone(), Arc::clone(&stop));
+    let written = Counter::default();
+    let writes = written.clone();
     let scripts = thread::spawn(move || {
         let mut sent = 0;
         while !ending.load(Ordering::Relaxed) {
@@ -160,12 +162,14 @@ fn a_backup_is_whole() {
             let fact = crate::client::commit(&format!("files/{sent}"), &value, "proposed").to_string();
             assert_eq!(client.send("POST", "/v1/store/commit", fact.as_bytes()), 200);
             sent += 1;
+            writes.add();
         }
         sent
     });
-    thread::sleep(Duration::from_millis(500));
     let copies: Vec<_> = (0..3)
         .map(|number| {
+            // Something new between two backups, or they could rightly hold the same.
+            written.reach(written.now() + 1);
             let to = folder.path.with_file_name(format!("copy-{number}"));
             let output = run(&["server", "backup", folder.text(), to.to_str().unwrap()]);
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));

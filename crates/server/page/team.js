@@ -459,7 +459,7 @@ function chainPicture(view) {
     const { x, y } = at.get(line.key);
     const name = line.key === here ? view.story.line.stage : stageOf(line);
     const own = line.key === here;
-    return svg("a", { href: taskAddress(line.key), class: `node ${LOOKS[name]}${own ? " own" : ""}`, "aria-label": `${plain(line.title)}, ${STAGES[name]}${own ? ", this task" : ""}`, ...(own ? { "aria-current": "true" } : {}), onclick: follow },
+    return svg("a", { href: taskAddress(line.key), class: `node ${LOOKS[name]}${own ? " own" : ""}`, "aria-label": `${plain(line.title)}, ${STAGES[name]}${own ? ", this task" : ""}`, ...(own ? { "aria-current": "true" } : {}), onclick: follow, onfocus: showWhole },
       svg("title", {}, line.title),
       svg("rect", { x, y, width: wide, height: tall, rx: 6 }),
       svg("text", { x: x + 10, y: y + 21, class: "node-title" }, cutTo(line.title, 22)),
@@ -475,6 +475,11 @@ function chainPicture(view) {
 }
 
 /** Cuts between whole characters, so that none is broken in two. */
+/** A browser scrolls to a link that gets the keyboard, but not to one in a drawing that is partly in sight. A finger must not move it. */
+function showWhole({ currentTarget: box }) {
+  if (box.matches(":focus-visible")) box.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 const cutTo = (text, most) => { const all = [...text]; return all.length > most ? `${all.slice(0, most - 1).join("")}…` : text; };
 
 /** A line in a chain has the state but not how far it is. */

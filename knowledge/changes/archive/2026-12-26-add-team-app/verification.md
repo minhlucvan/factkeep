@@ -8,7 +8,7 @@ Before the server had the routes, `cargo test -p factkeep --test server app::` f
 
 ## Green
 
-With the build to measure merged (`b32da95`), `cargo xtask verify` passed: 21 checks and 991 tests. The walk below passed twice on that build.
+`cargo xtask verify` passed with the server and its separate cookies merged (`3b3f9c9`). The walk in a real browser passed on the same build, as below.
 
 ## Broken on purpose
 
@@ -65,7 +65,7 @@ The app counted a version that a person wrote as `supported` as approved. `only_
 
 ## A walk through the page
 
-No test of the repository runs the script of the page. So a script walked through it in the browser of the desktop app: 28 steps with a person who may manage, one who may only read, a second person and two agents, on a server with an invented workspace. It presses, types and reads as a person does, and takes about four seconds. The walk is not part of the repository, so `cargo xtask verify` does not notice a fault of the page.
+At first, no test of the repository ran the script of the page. So a script walked through it in the browser of the desktop app: 28 steps with a person who may manage, one who may only read, a second person and two agents, on a server with an invented workspace. It presses, types and reads as a person does, and takes about four seconds. This first walk was not part of the repository. The next part says what came of it.
 
 It found two faults that nobody had seen, and both are fixed:
 
@@ -77,6 +77,29 @@ Then 53 lines of the page were broken, one at a time, with an unbroken walk afte
 "There are 10,000 tasks" and "The server started again" were looked at by hand. In the walk, the server only refused the cookie. The phone was a frame 375 pixels wide.
 
 With the engine, the server and the command line merged (`63d52af`), `cargo xtask verify` passed with 939 tests. The walk passed twice in a new workspace, and noticed the three breaks about live changes again.
+
+## The walk as a test
+
+The walk is now in `crates/cli/tests/server/walk`, as eight ignored tests that a person starts. Each has its own server and its own browser, without a window and with an empty profile. Real keys go to the browser through its own protocol, because a script in a page cannot press Tab. Each of these scenarios has a walk of its own: A person follows an output, A phone and a keyboard, An approved artifact was stored as a proposal, An artifact warns about itself, The server started again, The server was away, There are 10,000 tasks.
+
+It last ran on 26 December 2026 with Chrome on macOS:
+
+```text
+$ cargo test --release -p factkeep --test server walk:: -- --ignored --test-threads=1 --nocapture
+test walk::a_phone_and_a_keyboard_are_enough ... narrow: 20 steps
+test walk::a_warning_stands_at_the_top ... warnings: 3 steps
+test walk::an_output_opens_at_its_version ... output: 2 steps
+test walk::people_and_agents_work_together ... together: 22 steps
+test walk::the_board_stands_with_ten_thousand_tasks ... many: 2 steps
+test walk::the_page_goes_on_after_the_server_was_away ... away: 2 steps
+test walk::the_stored_status_is_not_beside_the_decision ... stored: 2 steps
+test walk::words_stay_when_the_server_starts_again ... restarted: 2 steps
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 110 filtered out; finished in 16.90s
+```
+
+It found one more fault. On a page 375 pixels wide, Tab led to a box in the picture of a chain of which up to 110 of 170 pixels were out of sight: `"North, Done" is out of sight -110,60`. A browser does not scroll to a part of a drawing. Now the page does.
+
+60 lines of the page were broken, one at a time: the 53 from before and 7 for these scenarios. At first two went unnoticed: the new state after a refused answer, and the bar with the buttons on a phone. Both steps were made stricter, and then both were noticed. The unbroken walk passed before and after. Without a browser, the tests failed and named what they had looked for.
 
 ## Under load
 
@@ -109,7 +132,6 @@ With each version having its own decision (`b39d391`), `only_a_decision_approves
 
 ## Not run
 
-- Safari, Firefox, a real phone, a screen reader, Linux and Windows.
-- The walk through the page is not in the repository, so `cargo xtask verify` does not run it.
-- Seven scenarios of `team-app` have only the walk or a look by hand, and no test: A person follows an output, A phone and a keyboard, An approved artifact was stored as a proposal, An artifact warns about itself, The server started again, The server was away, There are 10,000 tasks. So `cargo xtask archive add-team-app` refuses.
-- The 53 breaks of the page and the 19 of the server ran before the last merge and were not repeated after it.
+- Safari, Firefox, a real phone, a screen reader, Linux and Windows. The narrow page was a frame 375 pixels wide in Chrome, and pressing with a finger was not tried.
+- `cargo xtask verify` does not start the walk, because it must not need a browser. `docs/releasing.md` has it as a step before each release.
+- The 19 breaks of the server ran before the last merges and were not repeated after them.
