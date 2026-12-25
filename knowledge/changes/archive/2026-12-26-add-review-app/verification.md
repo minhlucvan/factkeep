@@ -241,3 +241,16 @@ who_does_not_know_the_secret_makes_room ... FAILED
 | Whoever reads `standing` must also read `unchecked` | Said where the type is defined |
 
 The random documents are now a test with 50,000 rounds, which takes about two seconds. It passed from the start.
+
+## Folders, 26 December 2026
+
+Red, before the page knew folders, `cargo test -p factkeep-review --test folder`:
+
+```text
+test a_file_that_is_missing_or_altered_is_never_shown ... FAILED
+test a_changed_file_is_compared_with_the_version_before ... FAILED
+test each_file_of_a_folder_can_be_opened ... FAILED
+test result: FAILED. 0 passed; 3 failed
+```
+
+Each asked for an address that did not exist yet. Afterwards all three pass. In the built-in browser (Chromium, macOS) an agent's folder with two versions was opened at laptop width in dark and at 375 pixels in light: Markdown, Python, SVG and HTML files opened, changes were marked, and a comment on a file could be written. Nothing overflowed and the console was empty. A comment names the whole file, not a place inside it.

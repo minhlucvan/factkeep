@@ -27,6 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         hostile::fill(&*store);
     }
     let folder: PathBuf = std::env::temp_dir().join(format!("factkeep-demo-{}", std::process::id()));
+    world::agent(&*store, &folder.join("files"))?;
     let options = Options {
         port: std::env::var("PORT").ok().and_then(|port| port.parse().ok()).unwrap_or_default(),
         by: "Mai".into(),

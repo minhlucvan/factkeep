@@ -70,3 +70,16 @@ Later, with the rules for words that are not shown and for texts that grow, 9 mo
 
 - The trial that measured 58% and 91% was not repeated here. Its numbers come from the task.
 - Linux and Windows.
+
+## Folders, 26 December 2026
+
+Red, with a rule that accepts every path, `cargo test -p factkeep-contract`:
+
+```text
+test artifact::tests::a_folder_with_a_bad_path_or_hash_is_refused ... FAILED
+test path::tests::a_path_stays_inside_and_can_be_written_everywhere ... FAILED
+test path::tests::two_paths_that_one_computer_takes_for_one_are_refused ... FAILED
+test result: FAILED. 10 passed; 3 failed
+```
+
+Afterwards all pass. Not covered: two names that write the same accent in two ways are one file on a Mac.

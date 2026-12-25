@@ -41,3 +41,9 @@ The owner approved building without a further stop.
 
 - [x] 7.1 Turn each finding into a test that fails; `cargo test -p factkeep-review --test second_look`
 - [x] 7.2 Fix them, break the fixes on purpose, and look in the browser
+
+## 7. Folders
+
+- [x] 7.1 Write the three scenarios about folders as tests; see them fail with `cargo test -p factkeep-review --test folder`
+- [x] 7.2 List, open and compare the files of a folder; the same command passes
+- [x] 7.3 Open an agent's folder in the browser, at laptop and phone width

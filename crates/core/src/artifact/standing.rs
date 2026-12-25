@@ -26,7 +26,7 @@ pub struct Stand<'a> {
     pub ignored: usize,
 }
 
-/// Artifacts out where a record stands, given every version of its decision, oldest first.
+/// Works out where a record stands, given every version of its decision, oldest first.
 ///
 /// `trusted` says whether a person really made a decision. Anyone who can write facts can write one that looks
 /// right, so do not pass a function that is always true.

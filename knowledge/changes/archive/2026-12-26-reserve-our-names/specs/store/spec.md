@@ -14,8 +14,8 @@ A value that is an object with one single name starting with `_`, the key `sys` 
 - **THEN** it is refused, the error names that key, and nothing is written
 
 #### Scenario: A known name is written
-- **WHEN** an artifact is written, a review of it below `sys/reviews/`, a task below `sys/tasks/` and a lock below `sys/locks/`
-- **THEN** all come back exactly
+- **WHEN** an artifact is written, and a review of it below `sys/reviews/`
+- **THEN** both come back exactly
 
 #### Scenario: Data only looks reserved
 - **WHEN** values have a `_name` beside another name or deeper inside, and keys are `system/a` and `team/sys/a`
