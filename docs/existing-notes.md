@@ -261,6 +261,7 @@ desk  version 1, supported, asserted
   text      # A desk costs 150
   source    https://desks.example
   recorded  2026-12-25T15:39:51Z
+  by        person Ana Example
 ```
 
 ## Only the needed lines change
@@ -334,6 +335,7 @@ total  version 1, proposed, asserted
   text      # Total for each month
   rests on  hosting@1, rent@1
   recorded  2026-12-25T15:39:50Z
+  by        person Ana Example
   attention stale, because of hosting; proposed, so someone must accept or refuse it
 
 Rests on:

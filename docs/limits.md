@@ -6,6 +6,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 
 - **No release.** There is no download and no package. You build it from this repository.
 - **No accounts.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store for each customer.
+- **No proof of who wrote.** The names on a version are what the writer said.
 - **No encryption.** The rights on your files are the only protection.
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.

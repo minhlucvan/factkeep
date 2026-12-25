@@ -52,7 +52,7 @@ END
 | `factkeep apply` | Writes a batch of changes from JSON as one commit | yes |
 | `factkeep build` | Fills the marked lists in the notes of a vault | yes |
 | `factkeep get` | Shows facts by key | no |
-| `factkeep find` | Finds facts by words, scope, status or kind | no |
+| `factkeep find` | Finds facts by words, scope, status, kind or writer | no |
 | `factkeep explain` | Shows what a fact was built from and what rests on it | no |
 | `factkeep history` | Shows every version of a fact, oldest first | no |
 | `factkeep due` | Lists facts whose date to look again has come | no |
@@ -251,6 +251,7 @@ tax/sales  v1  proposed    0.2  proposed, so someone must accept or refuse it
 
 - `--status stale` also finds facts whose sources moved, whatever status they have. So `--status supported` can return a stale fact: read the reason next to it.
 - Facts that are `wrong` or `superseded` are found too, without a reason. Look at the status.
+- `--by` finds only facts whose version you see was written by someone with this in a name. See [Who wrote it](#who-wrote-it).
 - `--limit` is 50 if you do not give it.
 
 ### explain
@@ -543,3 +544,35 @@ The message can change between releases. The code does not. `current` is there w
 | `not_a_vault` | `build` was used on a store without notes | Use a vault |
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
+
+## Who wrote it
+
+Each version shows who wrote it, as far as the writer said. Set the names in the environment of the program that writes:
+
+| Variable | Name | If it is not set |
+| --- | --- | --- |
+| `FACTKEEP_AGENT` | The program, such as `nightly-import` | `AI_AGENT`, which some agents set |
+| `FACTKEEP_MODEL` | The model it uses | Left out |
+| `FACTKEEP_SESSION` | The conversation or run | `CLAUDE_CODE_SESSION_ID`, which Claude Code sets |
+| `FACTKEEP_PERSON` | The person who writes, or for whom the agent works | Left out |
+
+```sh
+export FACTKEEP_AGENT=nightly-import FACTKEEP_MODEL=small-2
+factkeep add price/domain --value 12 --kind asserted
+factkeep find --by nightly
+factkeep get price/domain
+```
+
+```text
+price/domain  version 1  written
+price/domain  v1  proposed  12  proposed, so someone must accept or refuse it
+price/domain  version 1, proposed, asserted
+  value     12
+  recorded  2026-12-25T15:39:53.197Z
+  by        agent nightly-import, model small-2
+  attention proposed, so someone must accept or refuse it
+```
+
+- **This is not proof.** A writer can give any name. Use it to trace changes and to check them again, never to decide what to trust or allow.
+- A name has 1 to 200 characters, without a line break and without a space at its ends. A wrong one stops every command.
+- In a vault the names are in the message of the Git commit. So whoever can read the repository can read them, also the name of the session. If a commit has no such names, the version shows the name of its Git author as the person, and never the address.
