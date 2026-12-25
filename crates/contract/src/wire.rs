@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{At, Author, Expected, Key, StoreError, Write};
+use crate::{At, Author, CommitId, Expected, Key, StoreError, Write};
 
 /// Where [`Store::get_many`](crate::Store::get_many) is asked, with [`Keys`]. The answer is a list with a record or
 /// `null` for each key.
@@ -17,6 +17,9 @@ pub const SCAN: &str = "/v1/store/scan";
 /// Where [`Store::commit`](crate::Store::commit) is asked, with [`Commit`]. The answer is a
 /// [`Committed`](crate::Committed).
 pub const COMMIT: &str = "/v1/store/commit";
+/// Where [`Store::changed`](crate::Store::changed) is asked, with [`Since`]. The answer is a
+/// [`Changed`](crate::Changed).
+pub const CHANGED: &str = "/v1/store/changed";
 
 /// The header with the running copy of an agent.
 pub const INSTANCE: &str = "Factkeep-Instance";
@@ -51,6 +54,16 @@ pub struct Scan {
     pub at: At,
 }
 
+/// Asks what changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Since {
+    /// Only what came after this commit.
+    pub after: CommitId,
+    /// About how many.
+    pub limit: usize,
+}
+
 /// Asks to write.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -82,7 +95,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{CommitId, Unreadable, Version};
+    use crate::{Unreadable, Version};
 
     fn travels<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(shape: &T) {
         let text = serde_json::to_string(shape).unwrap();

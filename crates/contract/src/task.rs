@@ -15,6 +15,8 @@ pub struct Task {
     pub agent: Option<Key>,
     /// Who asked for it. On a server this comes from the key, never from the request.
     pub asked_by: String,
+    /// When it was asked for. The oldest is claimed first.
+    pub asked_at: Timestamp,
     /// The task whose work asked for it, if one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Key>,
@@ -33,6 +35,9 @@ pub struct Task {
     /// How often it was claimed since a person last looked at it.
     #[serde(default)]
     pub tries: u32,
+    /// How many tasks its own work has asked for.
+    #[serde(default)]
+    pub asked: u32,
     /// Where it stands.
     pub state: State,
     /// What the task gave, at exact versions.
@@ -52,6 +57,9 @@ pub struct Input {
     /// The version to use. Without one, the claim takes the newest and writes it here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<Version>,
+    /// Whether the claim chose the version. The next claim then chooses again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub newest: bool,
 }
 
 /// Where a task stands.
