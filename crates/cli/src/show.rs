@@ -273,8 +273,9 @@ pub fn due(due: &[Finding]) -> String {
 }
 
 pub fn check(check: &Check) -> String {
+    let empty = "there are no facts here, so none was checked: look at the store and the scope\n";
     if check.is_clean() {
-        return "nothing needs attention\n".into();
+        return if check.checked == 0 { empty } else { "nothing needs attention\n" }.into();
     }
     let mut text = String::new();
     for problem in check.problems.iter().flatten() {
@@ -285,6 +286,9 @@ pub fn check(check: &Check) -> String {
     let problems = check.problems.as_ref().map_or(0, Vec::len);
     text += &findings(&check.findings);
     let _ = writeln!(text, "{} facts need attention, and {problems} problems in notes", check.findings.len());
+    if check.checked == 0 {
+        text += empty;
+    }
     text
 }
 

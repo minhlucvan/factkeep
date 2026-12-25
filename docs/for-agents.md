@@ -163,6 +163,7 @@ factkeep check --json
 
 ```json
 {
+  "checked": 3,
   "findings": [
     {
       "key": "cost/hosting-year",

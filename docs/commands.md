@@ -336,6 +336,8 @@ tax/sales          proposed, so someone must accept or refuse it
 3 facts need attention, and 0 problems in notes
 ```
 
+If the store or the scope holds no facts, `check` says so instead of "nothing needs attention". With `--json`, `checked` is the number of facts it looked at. An empty store is not a mistake, so the exit code is still 0.
+
 ### review
 
 Starts the review app and prints its link. It runs until you press Ctrl+C. [Review what agents made](review.md) shows how to use it.

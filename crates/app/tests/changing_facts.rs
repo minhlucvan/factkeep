@@ -366,3 +366,25 @@ fn past_views_refuse_every_change() {
     }
     assert_eq!(world.everything(), before);
 }
+
+/// The MCP server passes these words on, so they may not speak of a form that only the command line takes.
+#[test]
+fn a_mistake_in_a_batch_names_its_change() {
+    let said = |batch: &str| Change::batch(batch, 0).unwrap_err().to_string();
+    let good = json!({"key": "a", "set": stated(1)});
+    for (bad, named) in [
+        (json!({"key": "b", "set": {"value": 1, "kind": "guess"}}), "`b`: unknown variant `guess`"),
+        (json!({"key": "b", "set": {"value": 1, "due": "soon"}}), "`b`: `soon` is not a date"),
+        (json!({"key": "B!", "set": {"value": 1}}), "change 2: "),
+        (json!({"set": {"value": 1}}), "change 2: missing field `key`"),
+    ] {
+        let message = said(&json!([good, bad]).to_string());
+        assert!(message.contains(named), "{message}");
+        assert!(!message.contains(" column ") && !message.contains("looks like"), "{message}");
+    }
+    // Here there is no change to name, so the place and an example help.
+    for text in ["[{", "{}", r#"[{"key": "a", "key": "b", "set": {}}]"#] {
+        let message = said(text);
+        assert!(message.contains(" column ") && message.contains("looks like"), "{message}");
+    }
+}

@@ -164,6 +164,8 @@ pub struct Finding {
 /// Everything a check found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Check {
+    /// How many facts were looked at, so that a check of none never looks like a clean one.
+    pub checked: usize,
     /// What a person should fix in the notes. `None` if the store has no notes, or in a past view, where they
     /// were not looked at.
     pub problems: Option<Vec<Problem>>,
@@ -246,17 +248,28 @@ impl Change {
     /// Reads a batch from JSON, such as `[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]`. A date may be a
     /// day, and days are `utc_offset` minutes ahead of UTC.
     pub fn batch(json: &str, utc_offset: i32) -> Result<Vec<Self>, Error> {
-        let wrong = |error: String| {
-            let example = r#"[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]"#;
-            Error::Invalid(format!("the batch cannot be read: {error}. It looks like {example}"))
-        };
-        let typed: Vec<TypedChange> = serde_json::from_str(json).map_err(|error| wrong(error.to_string()))?;
+        let typed: Vec<TypedChange> =
+            serde_json::from_str(json).map_err(|error| Error::Invalid(mistake(json, &error)))?;
         let read = |change: TypedChange| {
             let key = change.key.clone();
-            change.read(utc_offset).map_err(|error| wrong(format!("`{key}`: {error}")))
+            change.read(utc_offset).map_err(|error| Error::Invalid(format!("`{key}`: {error}")))
         };
         typed.into_iter().map(read).collect()
     }
+}
+
+/// Says which change of a batch is wrong. If that is not what is wrong, it says where and shows an example.
+fn mistake(json: &str, error: &serde_json::Error) -> String {
+    let changes: Vec<Value> = serde_json::from_str(json).unwrap_or_default();
+    for (index, change) in changes.into_iter().enumerate() {
+        let key = change.get("key").and_then(Value::as_str).and_then(|key| Key::parse(key).ok());
+        let name = key.map_or_else(|| format!("change {}", index + 1), |key| format!("`{key}`"));
+        if let Err(error) = serde_json::from_value::<TypedChange>(change) {
+            return format!("{name}: {error}");
+        }
+    }
+    let example = r#"[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]"#;
+    format!("the batch cannot be read: {error}. It looks like {example}")
 }
 
 /// A [`Change`] as it is typed, with dates that may be days.

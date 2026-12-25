@@ -105,6 +105,7 @@ factkeep check --store vault://.
 hosting.md:11  the link `contract` leads nowhere
   fix       correct the name, or make the note
 0 facts need attention, and 1 problems in notes
+there are no facts here, so none was checked: look at the store and the scope
 ```
 
 It found a link to a note that does not exist. It found no facts, because it does not know the words `confirmed` and `idea`.

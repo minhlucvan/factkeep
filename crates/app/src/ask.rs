@@ -122,28 +122,30 @@ impl<S: Store> Facts<S> {
 
     /// Lists the facts in a scope that need attention.
     pub async fn review(&self, scope: Option<&Key>) -> Result<Vec<Finding>, Error> {
-        self.findings(scope, 0).await
+        Ok(self.findings(scope, 0).await?.1)
     }
 
     /// Lists the facts in a scope whose date to look again has come, or comes within this many days. A fact that
     /// cannot be read is listed too, because its date is unknown.
     pub async fn due(&self, scope: Option<&Key>, within_days: u32) -> Result<Vec<Finding>, Error> {
-        let mut findings = self.findings(scope, within_days).await?;
+        let (_, mut findings) = self.findings(scope, within_days).await?;
         let due = |reason: &Reason| matches!(reason, Reason::Due { .. } | Reason::Unreadable { .. });
         findings.retain(|finding| finding.reasons.iter().any(due));
         Ok(findings)
     }
 
-    async fn findings(&self, scope: Option<&Key>, within_days: u32) -> Result<Vec<Finding>, Error> {
+    /// Says how many facts of the scope it looked at, and which need attention.
+    async fn findings(&self, scope: Option<&Key>, within_days: u32) -> Result<(usize, Vec<Finding>), Error> {
         let loaded = self.load(Wanted::Scope(scope), false, within_days).await?;
-        let inside = |seen: &Seen| {
-            !seen.reasons.is_empty() && scope.is_none_or(|scope| seen.record.key.is_within(scope))
-        };
         let mut findings = loaded.unreadable(scope);
-        let found = loaded.facts.into_values().filter(inside);
-        findings.extend(found.map(|seen| Finding { key: seen.record.key, reasons: seen.reasons }));
+        let inside = |seen: &Seen| scope.is_none_or(|scope| seen.record.key.is_within(scope));
+        let mut found: Vec<Seen> = loaded.facts.into_values().filter(inside).collect();
+        let checked = findings.len() + found.len();
+        found.retain(|seen| !seen.reasons.is_empty());
+        findings
+            .extend(found.into_iter().map(|seen| Finding { key: seen.record.key, reasons: seen.reasons }));
         findings.sort_by(|a, b| a.key.cmp(&b.key));
-        Ok(findings)
+        Ok((checked, findings))
     }
 }
 
@@ -155,6 +157,7 @@ impl Facts<AnyStore> {
             (AnyStore::Vault(vault), View::Latest) => Some(vault.problems()?),
             _ => None,
         };
-        Ok(Check { problems, findings: self.review(scope).await? })
+        let (checked, findings) = self.findings(scope, 0).await?;
+        Ok(Check { checked, problems, findings })
     }
 }

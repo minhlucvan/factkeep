@@ -46,7 +46,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/command-line/spec|command-line]]: 19 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 38 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
-- [[specs/review/spec|review]]: 7 scenarios
+- [[specs/review/spec|review]]: 9 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 29 scenarios
