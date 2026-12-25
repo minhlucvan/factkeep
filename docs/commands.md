@@ -57,6 +57,7 @@ END
 | `factkeep history` | Shows every version of a fact, oldest first | no |
 | `factkeep due` | Lists facts whose date to look again has come | no |
 | `factkeep check` | Lists everything that needs attention | no |
+| `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 
 These options work with every command:
@@ -159,7 +160,7 @@ cost/hosting-year  version 2  written
 
 ### mv
 
-Moves a fact to a key that is free. The old key stays, is `superseded` and names the new one. Facts that rest on the old key get a new version that rests on the new one.
+Moves a fact to a key that is free. The old key stays, is `superseded` and names the new one. Facts that rest on the old key get a new version that rests on the new one. Nothing moves into or out of `sys`, which [belongs to Factkeep](limits.md#names-that-belong-to-factkeep).
 
 ```sh
 factkeep mv price/tax tax/sales
@@ -353,6 +354,19 @@ tax/sales          proposed, so someone must accept or refuse it
 ```
 
 If the store or the scope holds no facts, `check` says so instead of "nothing needs attention". With `--json`, `checked` is the number of facts it looked at. An empty store is not a mistake, so the exit code is still 0.
+
+### review
+
+Starts the review app and prints its link. It runs until you press Ctrl+C. [Review what agents made](review.md) shows how to use it.
+
+```sh
+factkeep review --by Mai
+```
+
+- `--by` is your name. Each comment and decision carries it. Without it, `FACTKEEP_PERSON` is used.
+- `--files` is the folder of files that are too large for the store. Each file in it is named by its SHA-256.
+- It is refused when its output is not a terminal, because the link lets whoever has it decide in your name.
+- It does not work with a past date or with `memory://`.
 
 ### serve
 

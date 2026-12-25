@@ -1,12 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Key, Record, State, Task, Version};
+use factkeep_contract::{
+    Artifact, Body, Bytes, Dependency, File, FileRef, Key, Record, State, Task, Version, path_problem,
+};
 use serde_json::Value;
 
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
-use crate::artifact::{Artifact, Body, Bytes, Folder, FolderFile, OneFile, can_be_readable, ending, media};
+use crate::artifact::{can_be_readable, ending, heading, media, outside, readable};
 use crate::files::Hash;
 use crate::names;
 use crate::shapes::{Held, Made, NewTask, Push};
@@ -269,8 +271,9 @@ impl Workspace {
             }
             let inner = self.disk.files(path)?;
             let inner: Vec<_> = inner.into_iter().filter(|inner| !litter(inner)).collect();
-            names::check(inner.iter().map(|inner| &**inner))
-                .map_err(|problem| Stopped::Folder(format!("`{path}`: {problem}")))?;
+            if let Some(problem) = path_problem(inner.iter().map(|inner| &**inner)) {
+                return Err(Stopped::Folder(format!("`{path}`: {problem}")));
+            }
             inner.into_iter().map(|inner| format!("{path}/{inner}")).collect()
         };
         let mut files = Vec::new();
@@ -422,17 +425,17 @@ impl Workspace {
             let body = self.body(found)?;
             let named = old.map(|old| old.title.clone()).filter(|title| !title.is_empty());
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-            let title = named.or_else(|| body.heading()).unwrap_or(last);
+            let title = named.or_else(|| heading(&body)).unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
-            let artifact = Artifact { title: title.clone(), body, cites: cites.clone() };
-            let outside: BTreeSet<_> = artifact.outside().into_iter().collect();
-            for file in &outside {
-                let Some(from) = found.files.iter().find(|one| one.sha256 == *file) else { continue };
-                if !desk.has(file)? {
+            let outside: BTreeSet<_> = outside(&body).into_iter().collect();
+            for from in &found.files {
+                let file = &from.sha256;
+                if outside.contains(&*file.to_string()) && !desk.has(file)? {
                     let mut open = self.disk.file(&from.path)?.ok_or_else(|| changing(&from.path))?;
                     desk.send(file, from.size, &mut open)?;
                 }
             }
+            let artifact = Artifact { title: title.clone(), body, cites: cites.clone() };
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });
             let version = Version(saw.map_or(1, |saw| saw.0 + 1));
             let Found { path, kind, key, files } = found;
@@ -452,14 +455,12 @@ impl Workspace {
     }
 
     fn body(&self, found: &Found) -> Result<Body, Stopped> {
-        let outside = |file: &OnDisk| Bytes::Outside { sha256: file.sha256, size: file.size };
-        let name = |path: &str| path.rsplit('/').next().unwrap_or_default().to_owned();
         if found.kind == Is::Folder {
             let inner = |file: &OnDisk| {
                 let path = file.path[found.path.len() + 1..].to_owned();
-                FolderFile { media: media(&path).into(), path, bytes: outside(file) }
+                (path, FileRef { sha256: file.sha256.to_string(), size: file.size })
             };
-            return Ok(Body::Folder(Folder { files: found.files.iter().map(inner).collect() }));
+            return Ok(Body::Folder(found.files.iter().map(inner).collect()));
         }
         let file = &found.files[0];
         if can_be_readable(file.size) {
@@ -467,12 +468,13 @@ impl Workspace {
             if Hash::of(&bytes) != file.sha256 {
                 return Err(changing(&file.path));
             }
-            if let Some(body) = Body::readable(&file.path, &bytes) {
+            if let Some(body) = readable(&file.path, &bytes) {
                 return Ok(body);
             }
         }
-        let name = name(&file.path);
-        Ok(Body::File(OneFile { media: media(&name).into(), name, bytes: outside(file) }))
+        let name = file.path.rsplit('/').next().unwrap_or_default().to_owned();
+        let bytes = Bytes::Outside { sha256: file.sha256.to_string(), size: file.size };
+        Ok(Body::File(File { media: media(&name).into(), name, bytes }))
     }
 }
 

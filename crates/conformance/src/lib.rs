@@ -43,6 +43,10 @@ macro_rules! store_tests {
             returns_numbers_exactly
             refuses_a_value_that_is_too_deep
             accepts_a_value_as_deep_as_allowed
+            refuses_a_value_with_an_unknown_name_of_ours
+            refuses_a_key_in_an_unknown_place_of_ours
+            accepts_the_names_it_knows
+            leaves_data_that_only_looks_reserved
             adds_no_version_for_the_same_fact
             adds_versions_only_for_changed_facts
             every_version_shows_its_author

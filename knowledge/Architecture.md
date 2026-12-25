@@ -20,7 +20,7 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Part | Where | Now |
 | --- | --- | --- |
 | Contract | `crates/contract` | built |
-| Core | `crates/core` | staleness, past views and review built |
+| Core | `crates/core` | staleness, past views, review and artifacts built |
 | Conformance | `crates/conformance` | built |
 | Memory store | `crates/store-memory` | built |
 | Repository checks | `xtask` | built |
@@ -29,7 +29,7 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Command line | `crates/cli` | built |
 | MCP server | `crates/mcp` | built |
 | Projections: facts as plain files | `crates/core` for the shapes, `crates/app` for the writing | planned, 0.1 |
-| Review app | `crates/review` | being built |
+| Review app | `crates/review` | built, over any store |
 | Tracked files, formulas, refresh | `crates/core`, `crates/app` | being built |
 | Schemas | `crates/contract` for the shape, `crates/core` for the rule | planned |
 | Starting and checking plugins, and their shared suite | `crates/app`, behind the command `plugin test` | planned |

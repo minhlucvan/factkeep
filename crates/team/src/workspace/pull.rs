@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use factkeep_contract::{Dependency, Record, State, Task};
+use factkeep_contract::{Artifact, Dependency, Record, State, Task};
 
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
 use super::{Desk, LARGEST, List, Stopped, Workspace};
-use crate::artifact::{Artifact, Laid, Source};
+use crate::artifact::{Laid, Source, lay};
 use crate::files::Hash;
 use crate::names;
 use crate::shapes::Claimed;
@@ -138,16 +138,16 @@ pub(super) fn lay_out(record: Record) -> Result<(Loose, Entry), Stopped> {
         cites: Vec::new(),
         files: Vec::new(),
     };
-    let Some(artifact) = Artifact::read(&record.fact.value) else {
+    let Some(artifact) = Artifact::read(&record.fact) else {
         let mut text = serde_json::to_vec_pretty(&record).map_err(|error| bad(error.to_string()))?;
         text.push(b'\n');
         let files = vec![(String::new(), Source::Here(text))];
         return Ok((Loose { ending: ".fact.json".into(), files }, entry));
     };
-    let artifact = artifact.map_err(bad)?;
+    let artifact = artifact.map_err(|error| bad(error.to_string()))?;
     entry.title.clone_from(&artifact.title);
     entry.cites.clone_from(&artifact.cites);
-    let loose = match artifact.lay().map_err(bad)? {
+    let loose = match lay(artifact.body).map_err(bad)? {
         Laid::One(ending, source) => {
             entry.kind = Is::File;
             Loose { ending, files: vec![(String::new(), source)] }
@@ -315,6 +315,18 @@ fn bring(
         let there = disk.hash(&file.path, LARGEST)?.map(|kept| kept.sha256);
         if there.is_some() && (there == Some(file.sha256) || there == file.was) {
             disk.remove(&file.path)?;
+        }
+    }
+    for entry in list.inputs.iter().chain(&list.agent).filter(|entry| entry.kind == Is::Folder) {
+        let there = disk.files(&entry.path)?;
+        let is_there = |file: &OnDisk| there.iter().any(|name| file.path[entry.path.len() + 1..] == *name);
+        let gone = entry.files.iter().find(|file| !is_there(file));
+        if let Some(file) = gone.filter(|_| !left.contains(&entry.path)) {
+            return Err(Stopped::Folder(format!(
+                "`{}` and another file beside it have one name on this computer, so `{}` cannot be worked on here: \
+                 use another computer, or ask for other names",
+                file.path, entry.key
+            )));
         }
     }
     disk.folder("outputs")?;

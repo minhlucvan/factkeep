@@ -12,6 +12,7 @@ The first release, 0.1.0.
 - Facts that rest on other facts. Factkeep finds the ones that went stale because a fact below them changed.
 - Views of the past: what was recorded and public at a given time, and nothing later.
 - Evidence and review: where a fact came from, and which facts are due for another look.
+- Names of its own that Factkeep keeps free for later: a value with one single name starting with `_`, the key `sys` and all keys below it.
 - A store contract, a store in memory, and one shared test suite that every store must pass.
 - A skill that teaches an agent the daily commands, and a package for Claude Code with the skill and the MCP server.
 - A team wiki to copy and change, with a prompt that sets it up on notes a team already has.

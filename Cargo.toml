@@ -20,6 +20,7 @@ factkeep-contract = { path = "crates/contract" }
 factkeep-core = { path = "crates/core" }
 factkeep-mcp = { path = "crates/mcp" }
 factkeep-server = { path = "crates/server" }
+factkeep-review = { path = "crates/review" }
 factkeep-store-memory = { path = "crates/store-memory" }
 factkeep-store-remote = { path = "crates/store-remote" }
 factkeep-store-sqlite = { path = "crates/store-sqlite" }
@@ -29,20 +30,23 @@ factkeep-team = { path = "crates/team" }
 getrandom = "0.4"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["http1", "server-graceful", "service", "tokio"] }
+hmac = "0.13"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 pollster = "0.4"
+pulldown-cmark = { version = "0.13", default-features = false }
 # The official MCP SDK. Without its defaults it needs neither `chrono` nor the macros.
 rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 # Keys and files are known by their SHA-256.
 sha2 = "0.11"
 # Asks the system for more open files, for the connections of the server.
-rustix = { version = "1", default-features = false, features = ["process", "std"] }
+rustix = { version = "1.1", default-features = false, features = ["process", "std"] }
 # `aws_lc_rs` also protects against computers that may break the older key exchange later.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 # Without `float_roundtrip`, some fractions come back wrong in the last digit.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+similar = "3"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["rt", "sync"] }

@@ -482,3 +482,33 @@ fn a_huge_commit_number_is_unknown() {
     assert_eq!(refused, Err(StoreError::UnknownCommit(unknown)));
     assert_eq!(block_on(store.get_many(&[key("a")], At::Commit(CommitId(0)))), Ok(vec![None]));
 }
+
+/// Scenario: store: A stored fact already has a reserved name
+#[test]
+fn a_file_that_holds_a_reserved_name_still_works() {
+    let (_folder, path) = folder();
+    let store = open(&path);
+    put(&store, "spend", 1, None);
+    let tool = Connection::open(&path).unwrap();
+    tool.execute_batch("INSERT INTO commits SELECT 2, recorded_at, author FROM commits").unwrap();
+    for (name, value) in [("later", json!({"_later": 1})), ("sys/notes/a", json!(1))] {
+        let fact = Fact::new(value, Kind::Observed, Status::Supported);
+        tool.execute(
+            "INSERT INTO versions (key, version, commit_id, fact) VALUES (?1, 1, 2, ?2)",
+            [name, &serde_json::to_string(&fact).unwrap()],
+        )
+        .unwrap();
+    }
+    let page = Page { after: None, limit: 10 };
+    let names = block_on(store.scan(None, page, At::Latest)).unwrap();
+    assert_eq!(names, [key("later"), key("spend"), key("sys/notes/a")]);
+    assert_eq!(latest(&store, "later").unwrap().fact.value, json!({"_later": 1}));
+    assert_eq!(latest(&store, "sys/notes/a").unwrap().fact.value, 1);
+
+    put(&store, "spend", 2, Some(1));
+    let refused = commit(&store, &[(key("later"), json!({"_later": 2}))], Some(Version(1))).unwrap_err();
+    assert_eq!(refused, StoreError::ReservedValue { key: key("later"), name: "_later".into() });
+    let refused = commit(&store, &[(key("sys/notes/a"), json!(2))], Some(Version(1))).unwrap_err();
+    assert_eq!(refused, StoreError::ReservedKey(key("sys/notes/a")));
+    put(&store, "later", 3, Some(1));
+}

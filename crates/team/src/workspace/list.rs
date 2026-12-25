@@ -1,8 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Key, Version};
+use factkeep_contract::{Cite, Key, Version};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::Aside;
 use crate::files::Hash;
@@ -78,7 +77,7 @@ pub struct Entry {
     pub title: String,
     /// What it cites, as it came.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub cites: Vec<Value>,
+    pub cites: Vec<Cite>,
     /// Its files.
     pub files: Vec<OnDisk>,
 }

@@ -3,19 +3,27 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod artifact;
 mod author;
 mod changed;
 mod fact;
 mod key;
+mod path;
+mod reserved;
 mod shared;
 mod store;
 mod task;
 mod time;
 pub mod wire;
 
+pub use serde_json::Value;
+
+pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
 pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
+pub use path::problem as path_problem;
+pub use reserved::check_move;
 pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write,
 };

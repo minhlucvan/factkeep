@@ -1,110 +1,20 @@
-//! What an agent makes, as a value in a store and as files on a disk.
+//! An artifact as files on a disk, and back.
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::str::FromStr;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::MAX_NESTING;
+use factkeep_contract::{Body, Bytes, File, FileRef, MAX_NESTING, Table};
 use serde::de::{MapAccess, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::files::Hash;
-use crate::names;
 
-/// The name that marks a value as an artifact.
-const MARK: &str = "_artifact";
 /// The largest text that is kept in the store itself, where it can be read, searched and shown.
 const READABLE: usize = 256 * 1024;
-
-/// Something an agent made. Its value in the store has the single name `_artifact`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Artifact {
-    /// What a person calls it.
-    pub title: String,
-    /// What it holds.
-    pub body: Body,
-    /// Which places in it come from which facts. They are kept as they came.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub cites: Vec<Value>,
-}
-
-/// What an artifact holds.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Body {
-    /// A document in Markdown.
-    Markdown(String),
-    /// A page in HTML.
-    Html(String),
-    /// Rows under named columns.
-    Table(Table),
-    /// Any other data.
-    Json(Value),
-    /// One file of any other kind.
-    File(OneFile),
-    /// Several files with their paths.
-    Folder(Folder),
-}
-
-/// Rows under named columns.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Table {
-    /// The column names.
-    pub columns: Vec<String>,
-    /// The rows, each with one cell for every column.
-    pub rows: Vec<Vec<Value>>,
-}
-
-/// A file with its type.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct OneFile {
-    /// Its name.
-    pub name: String,
-    /// Its media type, such as `image/png`.
-    pub media: String,
-    /// The bytes, or where they are.
-    pub bytes: Bytes,
-}
-
-/// Several files.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Folder {
-    /// The files, in the order of their paths.
-    pub files: Vec<FolderFile>,
-}
-
-/// A file in a folder.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FolderFile {
-    /// Where it lies in the folder, with `/`.
-    pub path: String,
-    /// Its media type.
-    pub media: String,
-    /// The bytes, or where they are.
-    pub bytes: Bytes,
-}
-
-/// The bytes of a file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum Bytes {
-    /// A small file, kept in the store.
-    Base64(String),
-    /// A file kept outside the store, under its hash.
-    Outside {
-        /// The SHA-256 of the bytes.
-        sha256: Hash,
-        /// How many there are.
-        size: u64,
-    },
-}
 
 /// Where the bytes of a file on a disk come from.
 #[derive(Debug, PartialEq)]
@@ -122,85 +32,67 @@ pub(crate) enum Laid {
     Folder(Vec<(String, Source)>),
 }
 
-impl Artifact {
-    /// Reads the artifact in the value of a fact. `None` means that it is not one.
-    pub fn read(value: &Value) -> Option<Result<Self, String>> {
-        let fields = value.as_object().filter(|fields| fields.len() == 1)?;
-        Some(Self::deserialize(fields.get(MARK)?).map_err(|error| error.to_string()))
-    }
-
-    /// The value to store.
-    pub fn to_value(&self) -> Value {
-        serde_json::json!({ MARK: self })
-    }
-
-    /// Every file it keeps outside the store.
-    pub fn outside(&self) -> Vec<Hash> {
-        let all: Vec<_> = match &self.body {
-            Body::File(file) => vec![&file.bytes],
-            Body::Folder(folder) => folder.files.iter().map(|file| &file.bytes).collect(),
-            _ => Vec::new(),
-        };
-        let hash =
-            |bytes: &Bytes| if let Bytes::Outside { sha256, .. } = bytes { Some(*sha256) } else { None };
-        all.into_iter().filter_map(hash).collect()
-    }
-
-    pub(crate) fn lay(self) -> Result<Laid, String> {
-        let text = |ending: &str, text: String| Laid::One(ending.into(), Source::Here(text.into_bytes()));
-        Ok(match self.body {
-            Body::Markdown(words) => text(".md", words),
-            Body::Html(page) => text(".html", page),
-            Body::Table(table) => text(".csv", table.to_csv()),
-            Body::Json(value) => text(".json", format!("{value:#}\n")),
-            Body::File(file) => Laid::One(ending(&file.name).to_owned(), file.bytes.source()?),
-            Body::Folder(folder) => {
-                names::check(folder.files.iter().map(|file| &*file.path))?;
-                let one = |file: FolderFile| Ok((file.path, file.bytes.source()?));
-                Laid::Folder(folder.files.into_iter().map(one).collect::<Result<_, String>>()?)
-            }
-        })
+/// Every file that an artifact keeps outside the store.
+pub(crate) fn outside(body: &Body) -> Vec<&str> {
+    match body {
+        Body::File(File { bytes: Bytes::Outside { sha256, .. }, .. }) => vec![sha256],
+        Body::Folder(files) => files.values().map(|file| &*file.sha256).collect(),
+        _ => Vec::new(),
     }
 }
 
-impl Bytes {
-    fn source(self) -> Result<Source, String> {
-        match self {
-            Self::Outside { sha256, size } => Ok(Source::Outside(sha256, size)),
-            Self::Base64(text) => {
-                let bytes = BASE64_STANDARD.decode(text);
-                bytes.map(Source::Here).map_err(|error| format!("its base64 cannot be read: {error}"))
-            }
+/// Turns an artifact into files. The contract has checked its paths.
+pub(crate) fn lay(body: Body) -> Result<Laid, String> {
+    let text = |ending: &str, text: String| Laid::One(ending.into(), Source::Here(text.into_bytes()));
+    let outside = |sha256: String, size| {
+        Hash::from_str(&sha256).map(|sha256| Source::Outside(sha256, size)).map_err(|error| error.to_string())
+    };
+    Ok(match body {
+        Body::Markdown(words) => text(".md", words),
+        Body::Html(page) => text(".html", page),
+        Body::Table(table) => text(".csv", to_csv(&table)),
+        Body::Json(value) => text(".json", format!("{value:#}\n")),
+        Body::File(File { name, bytes, .. }) => {
+            let source = match bytes {
+                Bytes::Outside { sha256, size } => outside(sha256, size)?,
+                Bytes::Base64(text) => {
+                    let bytes = BASE64_STANDARD.decode(text);
+                    Source::Here(bytes.map_err(|error| format!("its base64 cannot be read: {error}"))?)
+                }
+            };
+            Laid::One(ending(&name).to_owned(), source)
         }
+        Body::Folder(files) => {
+            let one = |(path, file): (String, FileRef)| Ok((path, outside(file.sha256, file.size)?));
+            Laid::Folder(files.into_iter().map(one).collect::<Result<_, String>>()?)
+        }
+    })
+}
+
+/// A small file as something that people and programs can read, if nothing in it is lost by that.
+pub(crate) fn readable(name: &str, bytes: &[u8]) -> Option<Body> {
+    let text = std::str::from_utf8(bytes).ok().filter(|_| can_be_readable(bytes.len() as u64))?;
+    match ending(name).to_ascii_lowercase().as_str() {
+        ".md" | ".markdown" => Some(Body::Markdown(text.into())),
+        ".html" | ".htm" => Some(Body::Html(text.into())),
+        ".csv" => from_csv(text).map(Body::Table),
+        ".json" => exact_json(text).map(Body::Json),
+        _ => None,
     }
 }
 
-impl Body {
-    /// A small file as something that people and programs can read, if nothing in it is lost by that.
-    pub(crate) fn readable(name: &str, bytes: &[u8]) -> Option<Self> {
-        let text = std::str::from_utf8(bytes).ok().filter(|_| can_be_readable(bytes.len() as u64))?;
-        match ending(name).to_ascii_lowercase().as_str() {
-            ".md" | ".markdown" => Some(Self::Markdown(text.into())),
-            ".html" | ".htm" => Some(Self::Html(text.into())),
-            ".csv" => Table::from_csv(text).map(Self::Table),
-            ".json" => exact_json(text).map(Self::Json),
-            _ => None,
+/// What the document calls itself.
+pub(crate) fn heading(body: &Body) -> Option<String> {
+    let found = match body {
+        Body::Markdown(text) => text.lines().find_map(|line| line.strip_prefix("# "))?,
+        Body::Html(page) => {
+            let start = page.find("<title>")? + "<title>".len();
+            page[start..].split("</title>").next()?
         }
-    }
-
-    /// What the document calls itself.
-    pub(crate) fn heading(&self) -> Option<String> {
-        let found = match self {
-            Self::Markdown(text) => text.lines().find_map(|line| line.strip_prefix("# "))?,
-            Self::Html(page) => {
-                let start = page.find("<title>")? + "<title>".len();
-                page[start..].split("</title>").next()?
-            }
-            _ => return None,
-        };
-        let found: String = found.trim().chars().filter(|c| !c.is_control()).take(200).collect();
-        (!found.is_empty()).then_some(found)
-    }
+        _ => return None,
+    };
+    let found: String = found.trim().chars().filter(|c| !c.is_control()).take(200).collect();
+    (!found.is_empty()).then_some(found)
 }
 
 pub(crate) fn can_be_readable(size: u64) -> bool {
@@ -240,67 +132,65 @@ pub(crate) fn media(name: &str) -> &'static str {
     }
 }
 
-impl Table {
-    fn to_csv(&self) -> String {
-        let row = |cells: Vec<String>| {
-            let quoted = |cell: &String| {
-                let plain = !cell.contains([',', '"', '\n', '\r']) && cell.trim() == cell;
-                // A row of one empty cell would else be an empty line, which is no row.
-                let plain = plain && !(cells.len() == 1 && cell.is_empty());
-                if plain { cell.clone() } else { format!("\"{}\"", cell.replace('"', "\"\"")) }
-            };
-            cells.iter().map(quoted).collect::<Vec<_>>().join(",") + "\n"
+fn to_csv(table: &Table) -> String {
+    let row = |cells: Vec<String>| {
+        let quoted = |cell: &String| {
+            let plain = !cell.contains([',', '"', '\n', '\r']) && cell.trim() == cell;
+            // A row of one empty cell would else be an empty line, which is no row.
+            let plain = plain && !(cells.len() == 1 && cell.is_empty());
+            if plain { cell.clone() } else { format!("\"{}\"", cell.replace('"', "\"\"")) }
         };
-        let cell = |cell: &Value| match cell {
-            Value::Null => String::new(),
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        };
-        let rows = self.rows.iter().map(|cells| row(cells.iter().map(cell).collect()));
-        std::iter::once(row(self.columns.clone())).chain(rows).collect()
-    }
+        cells.iter().map(quoted).collect::<Vec<_>>().join(",") + "\n"
+    };
+    let cell = |cell: &Value| match cell {
+        Value::Null => String::new(),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    let rows = table.rows.iter().map(|cells| row(cells.iter().map(cell).collect()));
+    std::iter::once(row(table.columns.clone())).chain(rows).collect()
+}
 
-    /// Reads a table whose rows all have a cell for each column. Every cell stays text, so `007` is not 7.
-    fn from_csv(text: &str) -> Option<Self> {
-        let mut rows = Vec::new();
-        let mut row = Vec::new();
-        let mut letters = text.strip_prefix('\u{feff}').unwrap_or(text).chars().peekable();
-        while letters.peek().is_some() {
-            let mut cell = String::new();
-            let quoted = letters.next_if_eq(&'"').is_some();
-            if quoted {
-                loop {
-                    match letters.next()? {
-                        '"' if letters.next_if_eq(&'"').is_none() => break,
-                        letter => cell.push(letter),
-                    }
+/// Reads a table whose rows all have a cell for each column. Every cell stays text, so `007` is not 7.
+fn from_csv(text: &str) -> Option<Table> {
+    let mut rows = Vec::new();
+    let mut row = Vec::new();
+    let mut letters = text.strip_prefix('\u{feff}').unwrap_or(text).chars().peekable();
+    while letters.peek().is_some() {
+        let mut cell = String::new();
+        let quoted = letters.next_if_eq(&'"').is_some();
+        if quoted {
+            loop {
+                match letters.next()? {
+                    '"' if letters.next_if_eq(&'"').is_none() => break,
+                    letter => cell.push(letter),
                 }
-            }
-            while let Some(letter) = letters.next_if(|c| !",\r\n".contains(*c)) {
-                if quoted || letter == '"' {
-                    return None;
-                }
-                cell.push(letter);
-            }
-            let empty_line = row.is_empty() && cell.is_empty() && !quoted;
-            row.push(cell);
-            match letters.next() {
-                // What follows the last comma is a cell, also at the end of the text.
-                Some(',') if letters.peek().is_none() => row.push(String::new()),
-                Some(',') => continue,
-                Some('\r') if letters.next_if_eq(&'\n').is_none() => return None,
-                _ => {}
-            }
-            let row = std::mem::take(&mut row);
-            if !empty_line {
-                rows.push(row);
             }
         }
-        let mut rows = rows.into_iter();
-        let columns = rows.next()?;
-        let rows: Vec<Vec<Value>> = rows.map(|row| row.into_iter().map(Value::String).collect()).collect();
-        rows.iter().all(|row| row.len() == columns.len()).then_some(Self { columns, rows })
+        while let Some(letter) = letters.next_if(|c| !",\r\n".contains(*c)) {
+            if quoted || letter == '"' {
+                return None;
+            }
+            cell.push(letter);
+        }
+        let empty_line = row.is_empty() && cell.is_empty() && !quoted;
+        row.push(cell);
+        match letters.next() {
+            // What follows the last comma is a cell, also at the end of the text.
+            Some(',') if letters.peek().is_none() => row.push(String::new()),
+            Some(',') => continue,
+            Some('\r') if letters.next_if_eq(&'\n').is_none() => return None,
+            _ => {}
+        }
+        let row = std::mem::take(&mut row);
+        if !empty_line {
+            rows.push(row);
+        }
     }
+    let mut rows = rows.into_iter();
+    let columns = rows.next()?;
+    let rows: Vec<Vec<Value>> = rows.map(|row| row.into_iter().map(Value::String).collect()).collect();
+    rows.iter().all(|row| row.len() == columns.len()).then_some(Table { columns, rows })
 }
 
 /// Reads JSON, or gives `None` if a value would not be the same afterwards: a name that comes twice, a number with
@@ -434,10 +324,10 @@ mod tests {
             columns: vec!["name".into(), "said, \"so\"".into()],
             rows: vec![vec![json!("007"), json!("two\nlines")], vec![json!(" x "), json!("")]],
         };
-        assert_eq!(Table::from_csv(&table.to_csv()), Some(table));
+        assert_eq!(from_csv(&to_csv(&table)), Some(table));
         let one = Table { columns: vec!["a".into()], rows: vec![vec![json!("")], vec![json!("b")]] };
-        assert_eq!(Table::from_csv(&one.to_csv()), Some(one));
-        let read = |text| Table::from_csv(text).map(|table| table.rows);
+        assert_eq!(from_csv(&to_csv(&one)), Some(one));
+        let read = |text| from_csv(text).map(|table| table.rows);
         assert_eq!(
             read("\u{feff}a,b\r\n1,\r\n\r\n,2"),
             Some(vec![vec![json!("1"), json!("")], vec![json!(""), json!("2")]])
@@ -462,27 +352,14 @@ mod tests {
 
     #[test]
     fn what_cannot_be_read_is_a_file() {
-        assert!(matches!(Body::readable("a.md", b"# Hi"), Some(Body::Markdown(_))));
-        assert_eq!(Body::readable("a.md", b"\xff"), None);
-        assert_eq!(Body::readable("a.md", &vec![b'a'; READABLE + 1]), None);
-        assert_eq!(Body::readable("a.png", b"text"), None);
+        assert!(matches!(readable("a.md", b"# Hi"), Some(Body::Markdown(_))));
+        assert_eq!(readable("a.md", b"\xff"), None);
+        assert_eq!(readable("a.md", &vec![b'a'; READABLE + 1]), None);
+        assert_eq!(readable("a.png", b"text"), None);
         assert_eq!(
-            Body::readable("a.html", b"<title> Weekly </title>").and_then(|page| page.heading()),
+            readable("a.html", b"<title> Weekly </title>").and_then(|page| heading(&page)),
             Some("Weekly".into())
         );
         assert_eq!([ending("a.md"), ending(".env"), ending("a.b c"), ending("a.")], [".md", "", "", ""]);
-    }
-
-    /// Scenario: agent-workspace: A name that leads outside
-    #[test]
-    fn a_folder_with_a_bad_name_is_not_laid_out() {
-        let file = |path: &str| json!({"path": path, "media": "text/plain", "bytes": {"base64": "aGk="}});
-        let lay = |paths: [&str; 2]| {
-            let value = json!({"_artifact": {"title": "t", "body": {"folder": {"files": paths.map(file)}}}});
-            Artifact::read(&value).unwrap().unwrap().lay()
-        };
-        assert!(lay(["a", "b/c"]).is_ok());
-        assert!(lay(["a", "../b"]).unwrap_err().contains("../b"));
-        assert!(lay(["a", "A"]).is_err());
     }
 }

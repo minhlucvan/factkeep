@@ -30,6 +30,12 @@ impl Key {
         }
     }
 
+    /// A key built from parts that are known to be good.
+    pub(crate) fn known(text: String) -> Self {
+        debug_assert!(Self::parse(&text).is_ok());
+        Self(text)
+    }
+
     /// The key as text.
     pub fn as_str(&self) -> &str {
         &self.0

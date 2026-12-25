@@ -5,13 +5,16 @@ use std::path::PathBuf;
 use factkeep_app::{
     Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, author_from, moment, system_clock,
 };
+use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
+use crate::review::{Review, review};
 use crate::{Said, server, show};
 
-pub fn run(cli: Cli) -> Result<Said, Error> {
+/// Does what was typed. The review app comes back running.
+pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
     let here = std::env::current_dir()
         .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
     let clock = system_clock()?;
@@ -25,14 +28,14 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
         if cli.as_of.is_some() || cli.public_by.is_some() {
             return Err(Error::PastView);
         }
-        return server::run(command, clock);
+        return Ok((server::run(command, clock)?, None));
     }
     if let Command::Init { dry } = &cli.command {
         if cli.as_of.is_some() || cli.public_by.is_some() {
             return Err(Error::PastView);
         }
         let store = named.ok_or_else(no_store)?;
-        return Ok(show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run));
+        return Ok((show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run), None));
     }
 
     let project = Project::find(&here)?;
@@ -42,8 +45,17 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
         (None, Some(project)) => (project.store, project.folder),
         (None, None) => return Err(no_store()),
     };
-    let store = AnyStore::open(&Address::parse(&store, &base)?, clock.clone())?;
+    let (address, named) = (Address::parse(&store, &base)?, store);
+    let store = AnyStore::open(&address, clock.clone())?;
     let utc_offset = store.utc_offset()?.unwrap_or(project_offset);
+    if let Command::Review { by, files } = cli.command {
+        if cli.as_of.is_some() || cli.public_by.is_some() {
+            return Err(Error::PastView);
+        }
+        let by = by.or(author.person);
+        let (said, app) = review(store, &address, Review { by, files, named, utc_offset })?;
+        return Ok((said, Some(app)));
+    }
     let view = match (cli.as_of, cli.public_by) {
         (None, None) => View::Latest,
         (Some(date), None) => View::AsOf(moment(&date, utc_offset)?),
@@ -58,10 +70,10 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
     if let Command::Serve { .. } = cli.command {
         factkeep_mcp::serve(&facts, view, utc_offset, author)?;
         // Standard output belongs to the protocol, so nothing is left to say.
-        return Ok(Said::new(String::new(), Value::Null));
+        return Ok((Said::new(String::new(), Value::Null), None));
     }
     let facts = facts.at(view)?;
-    execute(&facts, cli.command, utc_offset)
+    Ok((execute(&facts, cli.command, utc_offset)?, None))
 }
 
 /// The store on the command line, or else in the environment.
@@ -84,9 +96,9 @@ fn no_store() -> Error {
 /// Does one command on an open store. Days are this many minutes ahead of UTC.
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
-        Command::Init { .. } => return Err(Error::Invalid("`init` runs without a store".into())),
-        Command::Server { .. } => return Err(Error::Invalid("`server` keeps its own stores".into())),
-        Command::Serve { .. } => return Err(Error::Invalid("`serve` answers no single question".into())),
+        Command::Init { .. } | Command::Review { .. } | Command::Serve { .. } | Command::Server { .. } => {
+            return Err(Error::Invalid("this command does not run on open facts".into()));
+        }
         Command::Get { keys } => {
             let read = block_on(facts.read_places(&keys))?;
             Said::new(show::facts(&read), json!(read))

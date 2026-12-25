@@ -81,7 +81,7 @@ impl Office {
     fn keep(&self, bytes: &[u8]) -> Value {
         let hash = Hash::of(bytes);
         self.files.borrow_mut().insert(hash, bytes.to_vec());
-        json!({"outside": {"sha256": hash, "size": bytes.len()}})
+        json!({"sha256": hash, "size": bytes.len()})
     }
 
     fn task(&self) -> Task {
@@ -227,9 +227,10 @@ fn office() -> (Office, Claimed) {
         "data/spend",
         artifact("Spend", json!({"table": {"columns": ["day", "eur"], "rows": [["mon", 5]]}})),
     );
-    let page = json!({"path": "index.html", "media": "text/html", "bytes": office.keep(b"<p>hi</p>")});
-    let style = json!({"path": "css/site.css", "media": "text/css", "bytes": office.keep(b"p {}")});
-    office.write("web/site", artifact("Site", json!({"folder": {"files": [style, page]}})));
+    let page = office.keep(b"<p>hi</p>");
+    let style = office.keep(b"p {}");
+    office
+        .write("web/site", artifact("Site", json!({"folder": {"css/site.css": style, "index.html": page}})));
     office.write("team/spend", json!(5));
     let claimed = office.claim(&["reports/draft", "data/spend", "web/site", "team/spend"]);
     (office, claimed)
@@ -258,8 +259,8 @@ fn put(root: &Path, path: &str, text: &str) {
 #[test]
 fn an_agent_gets_a_task() {
     let (office, mut claimed) = office();
-    let files = json!([{"path": "AGENT.md", "media": "text/markdown", "bytes": office.keep(b"Be brief.")}]);
-    let version = office.write("agents/writer", artifact("Writer", json!({"folder": {"files": files}})));
+    let files = json!({"AGENT.md": office.keep(b"Be brief.")});
+    let version = office.write("agents/writer", artifact("Writer", json!({"folder": files})));
     // The newest version of an input is not the one of the claim.
     office.write("reports/draft", artifact("The draft", json!({"markdown": "# Third\n"})));
     if let State::Claimed(claim) = &mut claimed.task.state {
@@ -321,8 +322,8 @@ fn a_new_claim_replaces_only_what_the_agent_left_alone() {
     put(root, "inputs/reports/draft.md", "# Mine\n");
     office.write("reports/draft", artifact("The draft", json!({"markdown": "# Third\n"})));
     office.write("data/spend", artifact("Spend", json!({"markdown": "Now in words"})));
-    let page = json!({"path": "new.html", "media": "text/html", "bytes": office.keep(b"new")});
-    office.write("web/site", artifact("Site", json!({"folder": {"files": [page]}})));
+    let page = office.keep(b"new");
+    office.write("web/site", artifact("Site", json!({"folder": {"new.html": page}})));
     let claimed = office.claim(&["reports/draft", "data/spend", "web/site"]);
     // It stops first, and goes on.
     office.gives.set(0);
@@ -383,8 +384,8 @@ fn an_agent_gives_back_its_work() {
     assert_eq!(value["_artifact"]["title"], "The week");
     assert_eq!(office.body("charts/spend")["file"]["media"], "image/png");
     let site = office.body("web/site");
-    assert_eq!(site["folder"]["files"].as_array().unwrap().len(), 1);
-    assert_eq!(site["folder"]["files"][0]["path"], "css/site.css");
+    assert_eq!(site["folder"].as_object().unwrap().len(), 1);
+    assert!(site["folder"].get("css/site.css").is_some());
     // Nothing is left to send.
     assert!(push(&office, root).unwrap().is_empty());
     assert_eq!(office.pushes.get(), 1);
@@ -463,9 +464,9 @@ fn someone_else_was_first_at_the_last_moment() {
     let root = place.path();
     pull(&office, &claimed, root).unwrap();
     put(root, "inputs/web/site.folder/css/site.css", "mine");
-    let page = json!({"path": "theirs.html", "media": "text/html", "bytes": office.keep(b"theirs")});
+    let page = office.keep(b"theirs");
     *office.in_between.borrow_mut() =
-        Some((key("web/site"), artifact("Site", json!({"folder": {"files": [page]}}))));
+        Some((key("web/site"), artifact("Site", json!({"folder": {"theirs.html": page}}))));
     assert_eq!(push(&office, root).unwrap_err().code(), "conflict");
     assert_eq!(read(root, "inputs/web/site.version-2.folder/theirs.html"), "theirs");
     assert_eq!(push(&office, root).unwrap_err().code(), "conflict");
@@ -553,8 +554,8 @@ fn a_name_that_leads_outside() {
     {
         let office = Office::new();
         let bytes = office.keep(b"x");
-        let files = paths.map(|path| json!({"path": path, "media": "text/plain", "bytes": bytes}));
-        office.write("web/bad", artifact("Bad", json!({"folder": {"files": files}})));
+        let files: BTreeMap<_, _> = paths.iter().map(|path| (path, &bytes)).collect();
+        office.write("web/bad", artifact("Bad", json!({"folder": files})));
         let place = tempfile::tempdir().unwrap();
         let root = place.path().join("a/b");
         fs::create_dir_all(&root).unwrap();
@@ -652,8 +653,7 @@ fn names_that_cannot_be_keys_are_named() {
 #[test]
 fn inputs_never_share_a_file() {
     let office = Office::new();
-    let file =
-        |name: &str, text: &[u8]| json!({"file": {"name": name, "media": "x/y", "bytes": office.keep(text)}});
+    let file = |name: &str, text: &[u8]| json!({"file": {"name": name, "media": "x/y", "bytes": {"outside": office.keep(text)}}});
     office.write("a", artifact("1", json!({"markdown": "one"})));
     office.write("a.md", artifact("2", file("plain", b"two")));
     office.write("b", artifact("3", file("plain", b"three")));
@@ -669,4 +669,21 @@ fn inputs_never_share_a_file() {
     assert_eq!(found, ["one", "two", "three", "four", "five"]);
     put(root, "inputs/b_/c.md", "new");
     assert_eq!(push(&office, root).unwrap(), ["b/c 2"]);
+}
+
+/// An accent can be written in two ways, and a Mac takes both for one name.
+#[test]
+fn two_names_that_only_some_computers_tell_apart() {
+    let office = Office::new();
+    let files = json!({"caf\u{e9}.txt": office.keep(b"one"), "cafe\u{301}.txt": office.keep(b"two")});
+    office.write("web/site", artifact("Site", json!({"folder": files})));
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    match pull(&office, &office.claim(&["web/site"]), root) {
+        Ok(()) => assert_eq!(fs::read_dir(root.join("inputs/web/site.folder")).unwrap().count(), 2),
+        Err(error) => {
+            assert!(error.to_string().contains("one name"), "{error}");
+            assert_eq!(push(&office, root).unwrap_err().code(), "folder");
+        }
+    }
 }
