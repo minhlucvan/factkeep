@@ -1,8 +1,8 @@
 //! Invented facts and works about a summer campaign.
 
 use factkeep_contract::{
-    Act, At, Body, Bytes, Cite, Dependency, Evidence, Expected, Fact, File, Key, Kind, Place, Review, Status,
-    Store, Table, Version, Work, Write,
+    Act, At, Author, Body, Bytes, Cite, Dependency, Evidence, Expected, Fact, File, Key, Kind, Place, Review,
+    Status, Store, Table, Version, Work, Write,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -13,6 +13,12 @@ pub fn key(text: &str) -> Key {
     Key::parse(text).unwrap_or_else(|error| panic!("{error}"))
 }
 
+/// What the invented agents say about themselves.
+pub fn by() -> Author {
+    let agent = Some("report-writer".to_owned());
+    Author { agent, model: Some("example-model".into()), person: Some("Mai".into()), session: None }
+}
+
 /// Writes a fact on top of what is there, and returns its version.
 pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
     let key = key(name);
@@ -20,7 +26,8 @@ pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
         block_on(store.get_many(std::slice::from_ref(&key), At::Latest)).unwrap_or_else(|e| panic!("{e}"));
     let version = seen[0].as_ref().map(|record| record.version);
     let expected = vec![Expected { key: key.clone(), version }];
-    let done = block_on(store.commit(vec![Write { key, fact }], expected)).unwrap_or_else(|e| panic!("{e}"));
+    let done =
+        block_on(store.commit(vec![Write { key, fact }], expected, by())).unwrap_or_else(|e| panic!("{e}"));
     done.versions[0]
 }
 

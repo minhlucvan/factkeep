@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{CommitId, Key, Timestamp};
+use crate::{Author, CommitId, Key, Timestamp};
 
 /// Counts the versions of one key, starting at 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -129,6 +129,9 @@ pub struct Record {
     pub commit: CommitId,
     /// When the store recorded it. Only the store sets this.
     pub recorded_at: Timestamp,
+    /// Who wrote it, as far as they said.
+    #[serde(default, skip_serializing_if = "Author::is_empty")]
+    pub by: Author,
     /// What was written.
     pub fact: Fact,
 }

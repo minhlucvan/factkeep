@@ -164,6 +164,7 @@ pub fn without_purpose(root: &Path, change: &Path) -> io::Result<Vec<String>> {
 fn documents(root: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found = entries(root, fs::FileType::is_file)?;
     found.retain(|file| file.extension().is_some_and(|extension| extension == "md"));
+    found.extend(files(&root.join("docs"), "md")?);
     found.extend(files(&root.join("knowledge"), "md")?);
     found.extend(files(&root.join(".agents/skills/factkeep-change"), "md")?);
     found.retain(|file| {

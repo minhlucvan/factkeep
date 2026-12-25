@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, At, Body, Bytes, Cite, Committed, Evidence, Expected, Fact, File, Key, Kind, Page, Place, Record,
-    Review, Status, Store, StoreError, Unreadable, Write,
+    Act, At, Author, Body, Bytes, Cite, Committed, Evidence, Expected, Fact, File, Key, Kind, Page, Place,
+    Record, Review, Status, Store, StoreError, Unreadable, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
@@ -439,11 +439,16 @@ impl Store for Moving {
         self.inner.scan(scope, page, at).await
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
         if self.armed.swap(false, Ordering::SeqCst) {
             put(&self.inner, "spend/search", number(39_800, "ads-july.csv"));
         }
-        self.inner.commit(writes, expected).await
+        self.inner.commit(writes, expected, by).await
     }
 }
 
@@ -516,8 +521,13 @@ impl Store for Broken {
         self.inner.scan(scope, page, at).await
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
-        self.inner.commit(writes, expected).await
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        self.inner.commit(writes, expected, by).await
     }
 }
 

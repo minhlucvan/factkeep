@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError, Value,
-    Version, Write,
+    Act, Author, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError,
+    Value, Version, Write,
 };
 use factkeep_core::{Standing, find};
 use serde::Deserialize;
@@ -47,7 +47,11 @@ impl<S: Store> Desk<S> {
             self.present(&said.key).await?;
             let write = self.comment_on(at_version(&reviewed.versions, said.version)?, &said).await?;
             let key = write.key.clone();
-            match self.store.commit(vec![write], vec![Expected { key: key.clone(), version: None }]).await {
+            match self
+                .store
+                .commit(vec![write], vec![Expected { key: key.clone(), version: None }], Author::default())
+                .await
+            {
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({"key": key})).map_err(Refusal::from),
             }
@@ -123,7 +127,7 @@ impl<S: Store> Desk<S> {
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
             writes.push(Write { key, fact });
-            match self.store.commit(writes, expected).await {
+            match self.store.commit(writes, expected, Author::default()).await {
                 // Something moved between reading and writing. Look again: the reason may be one the person must see.
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({})).map_err(Refusal::from),
@@ -165,7 +169,8 @@ impl<S: Store> Desk<S> {
             fact.status = Status::Superseded;
             self.seal.close(&key, next(Some(last.version)), &mut fact, review, record);
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
-            match self.store.commit(vec![Write { key: key.clone(), fact }], expected).await {
+            match self.store.commit(vec![Write { key: key.clone(), fact }], expected, Author::default()).await
+            {
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({})).map_err(Refusal::from),
             }

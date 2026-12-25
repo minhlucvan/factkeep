@@ -5,10 +5,12 @@ use std::process::Output;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use factkeep_contract::{CommitId, Committed, Expected, Key, Record, StoreError, Timestamp, Version, Write};
+use factkeep_contract::{
+    Author, CommitId, Committed, Expected, Key, Record, StoreError, Timestamp, Version, Write,
+};
 
 use crate::files::{self, Undo};
-use crate::git::{failed, stderr};
+use crate::git::{TRAILERS, failed, stderr};
 use crate::history::State;
 use crate::{Latest, VaultStore, note};
 
@@ -39,7 +41,13 @@ impl From<StoreError> for Stop {
     }
 }
 
-pub fn commit(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Result<Committed, StoreError> {
+pub fn commit(
+    store: &VaultStore,
+    writes: &[Write],
+    expected: &[Expected],
+    by: &Author,
+) -> Result<Committed, StoreError> {
+    by.check()?;
     let mut written = BTreeSet::new();
     for write in writes {
         write.check()?;
@@ -53,7 +61,7 @@ pub fn commit(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Re
     let _lock = files::lock(&store.git)?;
     let started = Instant::now();
     loop {
-        match attempt(store, writes, expected) {
+        match attempt(store, writes, expected, by) {
             Ok(done) => return Ok(done),
             Err(Stop::Refused(error)) => return Err(error),
             Err(Stop::Busy(_)) if started.elapsed() < PATIENCE => {
@@ -68,7 +76,12 @@ pub fn commit(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Re
     }
 }
 
-fn attempt(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Result<Committed, Stop> {
+fn attempt(
+    store: &VaultStore,
+    writes: &[Write],
+    expected: &[Expected],
+    by: &Author,
+) -> Result<Committed, Stop> {
     let latest = store.latest_unlocked()?;
     let recorded = &latest.history.state;
     refuse_edits(&latest, writes, expected)?;
@@ -125,6 +138,17 @@ fn attempt(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Resul
         .into());
     }
 
+    let message = message(&changes, by);
+    if !message.is_ascii()
+        && let Some(encoding) = store.git.other_encoding()?
+    {
+        return Err(failed(format!(
+            "Git is set to label commit messages as {encoding}, which would garble the name of the author: \
+             run `git config i18n.commitEncoding UTF-8` first"
+        ))
+        .into());
+    }
+
     let plans =
         changes.iter().map(|write| plan(store, &latest, write, &numbers)).collect::<Result<Vec<_>, _>>()?;
     let minutes = latest.history.config.minutes_ahead;
@@ -133,7 +157,7 @@ fn attempt(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Resul
 
     let mut undo = Undo::default();
     let mut marked = false;
-    let stopped = carry_out(store, &plans, &message(&changes), &date, &mut undo, &mut marked).err();
+    let stopped = carry_out(store, &plans, &message, &date, &mut undo, &mut marked).err();
     // Git can fail after it has made the commit, and a hook can change what is in it. Only reading it tells.
     let now = store.recorded().map_err(|error| lost(&error));
     if stopped.is_some() && now.as_ref().map_or(true, |now| find(&now.state, &changes, &numbers).is_none()) {
@@ -353,11 +377,18 @@ fn until_free(command: impl Fn() -> Result<Output, StoreError>) -> Result<(), St
     }
 }
 
-fn message(changes: &[&Write]) -> String {
+fn message(changes: &[&Write], by: &Author) -> String {
     let mut names: Vec<_> = changes.iter().take(3).map(|write| write.key.as_str()).collect();
     let more = format!("{} more", changes.len().saturating_sub(3));
     if changes.len() > 3 {
         names.push(&more);
     }
-    format!("factkeep: {}", names.join(", "))
+    let mut message = format!("factkeep: {}", names.join(", "));
+    let known = TRAILERS.iter().zip(by.names()).filter_map(|(trailer, (_, name))| Some((trailer, name?)));
+    for (index, (trailer, name)) in known.enumerate() {
+        // Git reads trailers only from the last paragraph.
+        message += if index == 0 { "\n\n" } else { "\n" };
+        message += &format!("{trailer}: {name}");
+    }
+    message
 }

@@ -128,7 +128,7 @@ fn part(text: &mut String, name: &str, content: &str) {
 }
 
 fn record(record: &Record) -> String {
-    let Record { key, version, recorded_at, fact, .. } = record;
+    let Record { key, version, recorded_at, by, fact, .. } = record;
     let mut text =
         format!("{key}  version {}, {}, {}\n", version.0, word(json!(fact.status)), word(json!(fact.kind)));
     part(&mut text, "value", &plain(&fact.value));
@@ -146,6 +146,8 @@ fn record(record: &Record) -> String {
         part(&mut text, "due", &due.to_string());
     }
     part(&mut text, "recorded", &recorded_at.to_string());
+    let names = by.names().into_iter().filter_map(|(what, name)| Some(format!("{what} {}", name?)));
+    part(&mut text, "by", &names.collect::<Vec<_>>().join(", "));
     text
 }
 

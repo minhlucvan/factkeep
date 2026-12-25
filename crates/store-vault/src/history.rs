@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use factkeep_contract::{
-    At, CommitId, Dependency, Fact, Key, Record, StoreError, Timestamp, Unreadable, Version,
+    At, Author, CommitId, Dependency, Fact, Key, Record, StoreError, Timestamp, Unreadable, Version,
 };
 use serde_json::Value;
 
@@ -126,7 +126,7 @@ impl History {
                 .map(|(path, object)| (path, object.and_then(|object| history.notes.get(&object).cloned())))
                 .collect();
             let number = history.last();
-            history.state.apply(changes, number, recorded_at);
+            history.state.apply(changes, number, recorded_at, &commit.by);
         }
         Ok(Arc::new(history))
     }
@@ -205,7 +205,7 @@ impl State {
     }
 
     /// Moves on by one commit.
-    pub fn apply(&mut self, changes: Vec<Change>, commit: CommitId, recorded_at: Timestamp) {
+    pub fn apply(&mut self, changes: Vec<Change>, commit: CommitId, recorded_at: Timestamp, by: &Author) {
         let mut touched = BTreeSet::new();
         for (path, note) in changes {
             touched.extend(self.remove(&path));
@@ -239,7 +239,7 @@ impl State {
         for (key, (draft, version)) in fresh {
             let from = self.owner(&key).unwrap_or_default().to_owned();
             let fact = self.resolve(&draft, &from, &numbers);
-            let record = Record { key: key.clone(), version, commit, recorded_at, fact };
+            let record = Record { key: key.clone(), version, commit, recorded_at, by: by.clone(), fact };
             let timeline = self.facts.entry(key).or_default();
             timeline.records.push(Arc::new(record));
             timeline.last = Some(draft);

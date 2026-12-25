@@ -1,7 +1,7 @@
 //! Small records for tests.
 
 use factkeep_contract::{
-    Act, CommitId, Dependency, Fact, Key, Kind, Record, Review, Status, Timestamp, Version,
+    Act, Author, CommitId, Dependency, Fact, Key, Kind, Record, Review, Status, Timestamp, Version,
 };
 
 pub fn key(text: &str) -> Key {
@@ -20,7 +20,14 @@ pub fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
         .iter()
         .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
         .collect();
-    Record { key: key(name), version: Version(version), commit: CommitId(1), recorded_at: time(0), fact }
+    Record {
+        key: key(name),
+        version: Version(version),
+        commit: CommitId(1),
+        recorded_at: time(0),
+        by: Author::default(),
+        fact,
+    }
 }
 
 /// A version of the decision about `of`, resting on one version of it.

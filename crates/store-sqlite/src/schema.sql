@@ -1,6 +1,7 @@
 CREATE TABLE commits (
     id INTEGER PRIMARY KEY,
-    recorded_at INTEGER NOT NULL
+    recorded_at INTEGER NOT NULL,
+    author TEXT NOT NULL
 ) STRICT;
 CREATE INDEX commits_by_date ON commits (recorded_at);
 

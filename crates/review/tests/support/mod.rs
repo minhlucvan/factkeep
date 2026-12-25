@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use factkeep_contract::{
-    At, Body, Cite, Clock, Dependency, Evidence, Expected, Fact, Key, Kind, Page, Place, Record, Status,
-    Store, Timestamp, Version, Work, Write,
+    At, Author, Body, Cite, Clock, Dependency, Evidence, Expected, Fact, Key, Kind, Page, Place, Record,
+    Status, Store, Timestamp, Version, Work, Write,
 };
 use factkeep_review::{App, Options, start};
 use factkeep_store_memory::MemoryStore;
@@ -36,7 +36,7 @@ pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
     let key = key(name);
     let seen = block_on(store.get_many(std::slice::from_ref(&key), At::Latest)).unwrap().remove(0);
     let expected = vec![Expected { key: key.clone(), version: seen.map(|record| record.version) }];
-    block_on(store.commit(vec![Write { key, fact }], expected)).unwrap().versions[0]
+    block_on(store.commit(vec![Write { key, fact }], expected, Author::default())).unwrap().versions[0]
 }
 
 /// The latest record of every fact, as an agent reads them.

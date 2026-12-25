@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, At, Body, Dependency, Expected, Fact, Key, Page, Place, Record, Review, Status, Store, Version,
-    Work, Write,
+    Act, At, Author, Body, Dependency, Expected, Fact, Key, Page, Place, Record, Review, Status, Store,
+    Version, Work, Write,
 };
 use factkeep_core::{Reason, blocks, find, review};
 use pollster::block_on;
@@ -155,7 +155,8 @@ fn shown(fact: &Fact) -> String {
 
 fn write(store: &impl Store, key: &Key, fact: Fact, seen: Version) -> String {
     let expected = vec![Expected { key: key.clone(), version: Some(seen) }];
-    match block_on(store.commit(vec![Write { key: key.clone(), fact }], expected)) {
+    let by = Author { agent: Some("repair-agent".into()), ..Author::default() };
+    match block_on(store.commit(vec![Write { key: key.clone(), fact }], expected, by)) {
         Ok(done) => format!("wrote {key}, version {}", done.versions[0].0),
         Err(error) => format!("could not write {key}: {error}"),
     }

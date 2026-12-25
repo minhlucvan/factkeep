@@ -5,6 +5,7 @@
 
 mod any_store;
 mod ask;
+mod author;
 mod change;
 mod error;
 mod load;
@@ -14,9 +15,10 @@ mod words;
 
 use std::sync::Arc;
 
-use factkeep_contract::{Clock, Store, Timestamp};
+use factkeep_contract::{Author, Clock, Store, Timestamp};
 
 pub use any_store::{Address, AnyStore};
+pub use author::author_from;
 pub use error::{Error, Report};
 pub use factkeep_store_vault::Problem;
 pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
@@ -33,12 +35,18 @@ pub struct Facts<S = AnyStore> {
     store: Arc<S>,
     clock: Clock,
     view: View,
+    by: Author,
 }
 
 impl<S: Store> Facts<S> {
     /// The latest facts of a store. Give it the clock the store was opened with.
     pub fn new(store: S, clock: Clock) -> Self {
-        Self { store: Arc::new(store), clock, view: View::Latest }
+        Self { store: Arc::new(store), clock, view: View::Latest, by: Author::default() }
+    }
+
+    /// The same facts, with this author named on every change made through them.
+    pub fn by(self, author: Author) -> Self {
+        Self { by: author, ..self }
     }
 
     /// The same store through another view. A past view refuses this.
@@ -46,7 +54,7 @@ impl<S: Store> Facts<S> {
         if self.view != View::Latest {
             return Err(Error::FixedView);
         }
-        Ok(Self { store: Arc::clone(&self.store), clock: Arc::clone(&self.clock), view })
+        Ok(Self { store: Arc::clone(&self.store), clock: Arc::clone(&self.clock), view, by: self.by.clone() })
     }
 
     /// The moment to judge dates by: the date of a past view, or else the present.

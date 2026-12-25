@@ -26,6 +26,7 @@ impl<S: Store> Facts<S> {
         let loaded = self.load(Wanted::Scope(search.scope.as_ref()), false, 0).await?;
         let unreadable =
             if search.after.is_none() { loaded.unreadable(search.scope.as_ref()) } else { Vec::new() };
+        let by = search.by.as_deref().map(plain);
         let fits = |seen: &Seen| {
             let Record { key, fact, .. } = &seen.record;
             let moved = || seen.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
@@ -35,6 +36,13 @@ impl<S: Store> Facts<S> {
                 && search
                     .status
                     .is_none_or(|status| status == fact.status || (status == Status::Stale && moved()))
+                && by.as_ref().is_none_or(|by| {
+                    seen.record
+                        .by
+                        .names()
+                        .iter()
+                        .any(|(_, name)| name.is_some_and(|name| plain(name).contains(by)))
+                })
                 && holds_all(key, fact, &words)
         };
         let mut facts: Vec<Seen> = loaded.facts.into_values().filter(fits).collect();
