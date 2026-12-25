@@ -8,4 +8,4 @@
 - [x] 3.1 Break the code on purpose and see tests fail; `verification.md` lists each break
 - [x] 3.2 Run everything; `cargo xtask verify` passes
 - [x] 3.3 Run the end-to-end test over SQLite; `cargo test -p factkeep a_project_in_sqlite`
-- [ ] 3.4 After the vault store is merged, turn on `a_project_in_a_vault`; `cargo test -p factkeep`
+- [x] 3.4 After the vault store is merged, turn on `a_project_in_a_vault`; `cargo test -p factkeep`

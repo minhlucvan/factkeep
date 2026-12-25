@@ -88,6 +88,15 @@ impl AnyStore {
         Self::connect(address, clock)
     }
 
+    /// How many minutes days are ahead of UTC, if the store itself says so. This wins over the project file, so
+    /// that a day means the same in a command and in a note.
+    pub fn utc_offset(&self) -> Result<Option<i32>, Error> {
+        match self {
+            Self::Memory(_) | Self::Sqlite(_) => Ok(None),
+            Self::Vault(vault) => Ok(vault.utc_offset()?),
+        }
+    }
+
     fn connect(address: &Address, clock: Clock) -> Result<Self, Error> {
         Ok(match address {
             Address::Memory => Self::Memory(MemoryStore::new(clock)),

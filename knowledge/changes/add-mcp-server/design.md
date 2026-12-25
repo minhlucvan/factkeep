@@ -27,6 +27,7 @@
 - **The definitions of all six tools are 4,741 characters**, about 1,200 tokens. A test stops them at 5,000. Almost half is the shape of a change, which saves an agent a refused write.
 - **Limits are fixed.** A list ends at 30,000 bytes, a field at 10,000 characters and a value in a row at 200. Tokens would need the tokenizer of every model.
 - **The view is chosen once, at the start.** The server turns the store into one `Facts::at(view)` and keeps only that. It also leaves out the recorded date in a public view, because that date can lie after the view.
+- **What cannot be read is part of the answer.** `find`, `check` and `explain` name such facts under `unreadable`, and say that no tool here can repair them. Without that advice fresh agents tried one tool after the other. A mistake quotes the note, so it is cut and marked as stored data. A public view refuses without a name, as the app decides.
 - **The SDK is `rmcp` 3.17.0**, the official one, read on 25 December 2026 against the MCP specification of 2026-07-28. It also speaks the older versions with a handshake, which clients still use. Default features are off: that leaves out `chrono` and the macros. The input schemas are written by hand, because generated ones are longer and agents read them on every turn. Rejected: writing the protocol ourselves, which means following two generations of it.
 - **Store calls run on their own threads.** They block. The protocol stays on one thread, and at most 8 calls run at once, so there is always a thread to read and one to answer. The others wait, and one that is cancelled while it waits never starts.
 - **A cancelled write that has started may still be stored.** A commit cannot be taken back half way. Its author gets no answer, and writing again from the same version is refused with the current fact, which shows what happened.
@@ -47,6 +48,7 @@ Marking stored content as data helps an agent that is willing to be careful. It 
 
 ## Risks / Trade-offs
 
+- [The offset of a vault is read once, at the start] → restart the server after changing it.
 - [An agent obeys an order in a fact and marks facts as supported] → each version is kept, so it can be seen and undone. Approval by a person closes this.
 - [`check` reads the store twice, because the app's findings carry no version] → ask for the version in `Finding`.
 - [A list of links or evidence longer than the limit is cut, and MCP has no way to read on] → the answer gives its full length. The command line shows all of it.

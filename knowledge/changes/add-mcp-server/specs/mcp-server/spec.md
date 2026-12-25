@@ -44,6 +44,29 @@ An answer SHALL cut long content and long lists, MUST say what it cut and how to
 - **WHEN** an agent asks for its history
 - **THEN** the newest come first, each with what it changed, and the answer says how to see the ones before
 
+### Requirement: What cannot be read is named
+An answer SHALL name every fact in its scope that the store holds but cannot read, with what is wrong, and SHALL still give the others. It MUST NOT look complete without them. A public view SHALL refuse instead, and MUST NOT name the fact, because its date is unknown.
+
+#### Scenario: A note in a vault cannot be read
+- **GIVEN** a vault where a total rests on a price, and the note of the price has a mistake
+- **WHEN** an agent finds, checks and explains, and then asks for the price itself or changes it
+- **THEN** each answer names the price and its mistake beside the facts that can be read, and the calls for the price are refused with the same mistake, marked as stored data. Each says that no tool can repair it and that a person must
+
+#### Scenario: Nothing in a vault can be read
+- **GIVEN** a vault whose only note has a mistake
+- **WHEN** an agent finds and checks
+- **THEN** no answer says that there is nothing, or that nothing needs attention
+
+#### Scenario: A mistake in a note is very long
+- **GIVEN** a note with a date of 50,000 characters that is no date
+- **WHEN** an agent finds, checks, explains and gets
+- **THEN** each answer quotes only a part of it and says that it was cut
+
+#### Scenario: A public view needs a note that cannot be read
+- **GIVEN** the vault with the total and the bad price
+- **WHEN** an agent uses a server for what was public by a date
+- **THEN** calls that need the price are refused, and none names it
+
 ### Requirement: One tool writes
 A write SHALL take one or more changes and store all of them or none. It SHALL accept a day where it accepts a moment. It SHALL report facts that it wrote and that already need attention.
 
@@ -55,6 +78,11 @@ A write SHALL take one or more changes and store all of them or none. It SHALL a
 - **GIVEN** a total that rests on an older version of a price
 - **WHEN** an agent changes the total and does not say what it rests on now
 - **THEN** the answer says that the total is still stale and because of which source
+
+#### Scenario: A day is written to a vault
+- **GIVEN** a vault with an offset of its own
+- **WHEN** an agent writes a fact that is due on a day
+- **THEN** the note holds that day, and the fact is due at the end of it in the vault's offset
 
 #### Scenario: A write is only tried
 - **WHEN** an agent tries a write

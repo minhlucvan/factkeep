@@ -102,12 +102,29 @@ pub enum StoreError {
     /// A value has too many lists and objects inside each other.
     #[error("the value of `{0}` is nested more than {MAX_NESTING} levels deep: split it into several facts")]
     TooDeep(Key),
+    /// The store holds these facts, but cannot read them. It names every such key among those asked for.
+    #[error("{}", unreadable(.0))]
+    Unreadable(Vec<Unreadable>),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
     /// The storage underneath failed.
     #[error("the storage failed: {0}")]
     Backend(String),
+}
+
+/// A fact that is in the store but cannot be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unreadable {
+    /// The fact.
+    pub key: Key,
+    /// What is wrong with it and what to do.
+    pub problem: String,
+}
+
+fn unreadable(facts: &[Unreadable]) -> String {
+    let each = facts.iter().map(|fact| format!("`{}` cannot be read: {}", fact.key, fact.problem));
+    each.collect::<Vec<_>>().join("\n")
 }
 
 /// Where facts are kept.

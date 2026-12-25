@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{At, Key, Page, Record, Store, StoreError};
+use factkeep_contract::{At, Key, Page, Record, Store, StoreError, Unreadable};
 use factkeep_core::{public_by, review};
 
-use crate::{Error, Facts, Reason, Seen, View};
+use crate::{Error, Facts, Finding, Reason, Seen, View};
 
 const PAGE: usize = 1_000;
 const READINGS: usize = 10;
@@ -25,6 +25,29 @@ pub(crate) struct Loaded {
     pub facts: BTreeMap<Key, Seen>,
     /// Every version that was read. Without `history`, a view that needs no older ones reads only the newest.
     pub versions: Versions,
+    /// The facts that cannot be read, and why. None of them was asked for by its key.
+    pub unreadable: BTreeMap<Key, String>,
+}
+
+impl Loaded {
+    /// The facts in a scope that cannot be read, as findings.
+    pub fn unreadable(&self, scope: Option<&Key>) -> Vec<Finding> {
+        let inside = self.unreadable.iter().filter(|(key, _)| scope.is_none_or(|scope| key.is_within(scope)));
+        let finding = |(key, problem): (&Key, &String)| Finding {
+            key: key.clone(),
+            reasons: vec![Reason::Unreadable { problem: problem.clone() }],
+        };
+        inside.map(finding).collect()
+    }
+
+    /// Refuses if anything cannot be read.
+    pub fn whole(self) -> Result<Self, StoreError> {
+        if self.unreadable.is_empty() {
+            return Ok(self);
+        }
+        let unreadable = self.unreadable.into_iter().map(|(key, problem)| Unreadable { key, problem });
+        Err(StoreError::Unreadable(unreadable.collect()))
+    }
 }
 
 impl<S: Store> Facts<S> {
@@ -40,16 +63,20 @@ impl<S: Store> Facts<S> {
     ) -> Result<Loaded, Error> {
         let mut before = self.read(wanted, history).await?;
         for _ in 1..READINGS {
-            let versions = self.read(wanted, history).await?;
-            if versions == before {
-                return self.judge(versions, within_days);
+            let now = self.read(wanted, history).await?;
+            if now == before {
+                return self.judge(now, within_days);
             }
-            before = versions;
+            before = now;
         }
         Err(Error::Busy)
     }
 
-    async fn read(&self, wanted: Wanted<'_>, history: bool) -> Result<Versions, StoreError> {
+    async fn read(
+        &self,
+        wanted: Wanted<'_>,
+        history: bool,
+    ) -> Result<(Versions, BTreeMap<Key, String>), Error> {
         let (at, history) = match self.view {
             View::Latest => (At::Latest, history),
             View::AsOf(date) => (At::Time(date), history),
@@ -61,23 +88,36 @@ impl<S: Store> Facts<S> {
             Wanted::Scope(scope) => self.scan(scope, at).await?.into_iter().collect(),
         };
         let mut versions = Versions::new();
+        let mut unreadable = BTreeMap::new();
+        let asked = |bad: &Unreadable| matches!(wanted, Wanted::Keys(keys) if keys.contains(&bad.key));
         while !next.is_empty() {
             let keys: Vec<Key> = std::mem::take(&mut next).into_iter().collect();
-            let found: Vec<Vec<Record>> = if history {
-                self.store.history(&keys, at).await?
+            let found = if history {
+                self.store.history(&keys, at).await
             } else {
-                self.store
-                    .get_many(&keys, at)
-                    .await?
-                    .into_iter()
-                    .map(|one| one.into_iter().collect())
-                    .collect()
+                let found = self.store.get_many(&keys, at).await;
+                found.map(|found| found.into_iter().map(|one| one.into_iter().collect()).collect())
             };
-            versions.extend(keys.into_iter().zip(found));
+            match found {
+                Ok(found) => versions.extend(keys.into_iter().zip(found)),
+                // The date of a bad fact is unknown, so naming it could show it too early.
+                Err(StoreError::Unreadable(_)) if matches!(self.view, View::PublicBy(_)) => {
+                    let problem = "a fact cannot be read, so nobody can tell what was public: \
+                                   run `factkeep check` without a past date to see which";
+                    return Err(Error::Invalid(problem.into()));
+                }
+                Err(StoreError::Unreadable(bad)) if !bad.is_empty() && !bad.iter().any(asked) => {
+                    unreadable.extend(bad.into_iter().map(|bad| (bad.key, bad.problem)));
+                    next = keys.into_iter().filter(|key| !unreadable.contains_key(key)).collect();
+                    continue;
+                }
+                Err(error) => return Err(error.into()),
+            }
             let sources = versions.values().flatten().flat_map(|record| &record.fact.rests_on);
-            next = sources.map(|s| &s.key).filter(|key| !versions.contains_key(*key)).cloned().collect();
+            let unseen = |key: &&Key| !versions.contains_key(*key) && !unreadable.contains_key(*key);
+            next = sources.map(|source| &source.key).filter(unseen).cloned().collect();
         }
-        Ok(versions)
+        Ok((versions, unreadable))
     }
 
     async fn scan(&self, scope: Option<&Key>, at: At) -> Result<Vec<Key>, StoreError> {
@@ -92,7 +132,11 @@ impl<S: Store> Facts<S> {
         }
     }
 
-    fn judge(&self, versions: Versions, within_days: u32) -> Result<Loaded, Error> {
+    fn judge(
+        &self,
+        (versions, unreadable): (Versions, BTreeMap<Key, String>),
+        within_days: u32,
+    ) -> Result<Loaded, Error> {
         let shown: Vec<Record> = match self.view {
             View::PublicBy(date) => public_by(&flat(&versions), date),
             _ => versions.values().filter_map(|all| all.last().cloned()).collect(),
@@ -105,7 +149,7 @@ impl<S: Store> Facts<S> {
             let reasons = reasons.remove(&record.key).unwrap_or_default();
             (record.key.clone(), Seen { record, reasons })
         };
-        Ok(Loaded { facts: shown.into_iter().map(seen).collect(), versions })
+        Ok(Loaded { facts: shown.into_iter().map(seen).collect(), versions, unreadable })
     }
 
     fn horizon(&self, days: u32) -> Result<factkeep_contract::Timestamp, Error> {

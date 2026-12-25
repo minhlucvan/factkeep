@@ -84,6 +84,19 @@ test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out;
 
 The example in `other_fields_stay` had the same fault: it kept the quote "one" beside the value 2. Its evidence has no quote now. `a_whole_day_of_work` and the end-to-end test had it too, with "EUR 100" beside 120, and now give the new quote.
 
+After the vault store was merged, three more scenarios. `cargo test -p factkeep --test command_line`:
+
+```text
+---- a_failed_init_leaves_nothing stdout ----
+  left: 1
+ right: 0
+---- a_check_lists_every_note_to_fix stdout ----
+  left: 2
+ right: 1
+---- a_day_counts_where_the_vault_is stdout ----
+due: 2027-03-01T23:59:59.999Z
+```
+
 ## Green
 
 After merging the SQLite store:
@@ -145,6 +158,10 @@ test tests::a_day_counts_in_the_offset_of_the_project ... ok
 test tests::a_part_of_a_long_answer_says_how_to_go_on ... ok
 test tests::a_refused_set_shows_the_current_fact ... ok
 test tests::a_whole_day_of_work ... ok
+test a_failed_init_leaves_nothing ... ok
+test a_check_lists_every_note_to_fix ... ok
+test a_day_counts_where_the_vault_is ... ok
+test a_project_in_a_vault ... ok
 test tests::past_views_answer_and_refuse_to_write ... ok
 test tests::stored_text_cannot_command_a_terminal ... ok
 test the_json_of_an_answer_is_flat_and_plain ... ok
@@ -169,9 +186,9 @@ After that all 21 were caught:
 
 The release build over SQLite with 3,000 facts, on one Mac, one run each: `find` 0.03 s, `check` 0.03 s, `explain` 0.03 s, `find --public-by` 0.06 s, a batch of 3,000 facts 0.07 s. Of 12 programs that added one key at once, one won and 11 were told that the fact exists.
 
+Over a copy of a real vault of 3,291 notes and 921 commits, on the same Mac: `check` 1.3 s the first time and 0.5 s after that, `find`, `explain` and `due` 0.4 to 0.5 s, one change 0.6 s. `check` listed 1,108 broken links, and a separate script agreed with every one. `link` and `set` each added one line to a handwritten note and changed no other. The offset mistake above was found there.
+
 ## Not run
 
-- `a_project_in_a_vault`: the vault store is not merged yet, so `check` on notes and `build` have never run over real notes.
 - Linux and Windows.
-- Speed over a vault, where every question reads twice and `explain` reads all history.
 - Fresh agents using the command. The checker does that.

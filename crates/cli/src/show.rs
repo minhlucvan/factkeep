@@ -89,6 +89,7 @@ fn reason(reason: &Reason) -> String {
         Reason::Due { date } => format!("look again by {date}"),
         Reason::Proposed => "proposed, so someone must accept or refuse it".into(),
         Reason::Disputed => "disputed".into(),
+        Reason::Unreadable { problem } => format!("cannot be read: {}", safe(problem)),
     }
 }
 
@@ -171,7 +172,7 @@ pub fn facts(found: &[&Seen], missing: &[&Key]) -> String {
 
 pub fn found(found: &Found) -> String {
     if found.facts.is_empty() {
-        return "no facts found\n".into();
+        return format!("no facts found\n{}", findings(&found.unreadable));
     }
     let row = |fact: &Seen| {
         let Record { key, version, fact: content, .. } = &fact.record;
@@ -187,7 +188,7 @@ pub fn found(found: &Found) -> String {
     if let Some(next) = &found.next {
         let _ = writeln!(text, "{} of {}. For more, add --after {next}", found.facts.len(), found.total);
     }
-    text
+    text + &findings(&found.unreadable)
 }
 
 pub fn explanation(explained: &Explanation) -> String {
@@ -199,7 +200,8 @@ pub fn explanation(explained: &Explanation) -> String {
         // A very long chain would otherwise run off every screen.
         let indent = "  ".repeat(source.depth.min(20));
         let now = match source.current {
-            None => "is gone".into(),
+            None if source.reasons.is_empty() => "is gone".into(),
+            None => "now unreadable".into(),
             Some(current) if current == source.used => "still current".into(),
             Some(current) => format!("now at version {}", current.0),
         };
@@ -227,6 +229,10 @@ pub fn explanation(explained: &Explanation) -> String {
             ]
         };
         text += &table(&explained.used_by.iter().map(row).collect::<Vec<_>>());
+    }
+    if !explained.unreadable.is_empty() {
+        text += "\nThese may rest on it too:\n";
+        text += &findings(&explained.unreadable);
     }
     text
 }
@@ -274,9 +280,9 @@ pub fn check(check: &Check) -> String {
         let _ = writeln!(text, "{}{line}  {}", safe(&problem.path), safe(&problem.problem));
         part(&mut text, "fix", &problem.fix);
     }
-    text += &findings(&check.findings);
     let problems = check.problems.as_ref().map_or(0, Vec::len);
-    let _ = writeln!(text, "{} facts and {problems} notes need attention", check.findings.len());
+    text += &findings(&check.findings);
+    let _ = writeln!(text, "{} facts need attention, and {problems} problems in notes", check.findings.len());
     text
 }
 

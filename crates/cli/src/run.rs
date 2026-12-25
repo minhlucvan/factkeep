@@ -25,7 +25,14 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
     }
 
     let project = Project::find(&here)?;
-    let utc_offset = project.as_ref().map_or(0, |project| project.utc_offset);
+    let project_offset = project.as_ref().map_or(0, |project| project.utc_offset);
+    let (store, base): (String, PathBuf) = match (named, project) {
+        (Some(store), _) => (store, here),
+        (None, Some(project)) => (project.store, project.folder),
+        (None, None) => return Err(no_store()),
+    };
+    let store = AnyStore::open(&Address::parse(&store, &base)?, clock.clone())?;
+    let utc_offset = store.utc_offset()?.unwrap_or(project_offset);
     let view = match (cli.as_of, cli.public_by) {
         (None, None) => View::Latest,
         (Some(date), None) => View::AsOf(moment(&date, utc_offset)?),
@@ -36,12 +43,6 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
             return Err(Error::Invalid(problem.into()));
         }
     };
-    let (store, base): (String, PathBuf) = match (named, project) {
-        (Some(store), _) => (store, here),
-        (None, Some(project)) => (project.store, project.folder),
-        (None, None) => return Err(no_store()),
-    };
-    let store = AnyStore::open(&Address::parse(&store, &base)?, clock.clone())?;
     let facts = Facts::new(store, clock);
     if let Command::Serve { .. } = cli.command {
         factkeep_mcp::serve(&facts, view, utc_offset)?;

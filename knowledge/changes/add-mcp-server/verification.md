@@ -22,18 +22,30 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 26 filtered out;
 
 With the limit enforced, the list came first in five runs out of five.
 
+After the vault store was merged, five tests for notes that cannot be read and for days. Two of the first four failed. The public view and the day passed at once, because the app and the command already did that part; they guard it.
+
+```text
+test a_check_of_bad_notes_is_not_clean ... FAILED
+test a_bad_note_is_never_hidden ... FAILED
+test result: FAILED. 29 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.33s
+```
+
+The fifth, `a_long_mistake_is_cut`, was written together with its code. Only a break shows that it can fail. Later both failing tests also asked for the advice that no tool can repair a note, and failed again before it was written:
+
+```text
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.83s
+```
+
 ## Green
 
 `cargo test -p factkeep -p factkeep-mcp`. The third line is the protocol tests, which start the built program as a process.
 
 ```text
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 14 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.76s
-test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.11s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.78s
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.52s
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
-
-The ignored test is `a_project_in_a_vault`, which waits for the vault store.
 
 `cargo xtask verify`, without the lines of single tests:
 
@@ -52,7 +64,7 @@ ok    constitution does not prove: that the rules are good ones
 ok    private      does not prove: that no private name or number is mentioned: a person must read for that
 == tests
 == specs
-Totals: 7 passed, 0 failed (7 items)
+Totals: 10 passed, 0 failed (10 items)
 verify passed
 ```
 
@@ -78,7 +90,7 @@ It listed the six tools, wrote a fact, found it, and showed the refusal of a bad
 
 ## Broken on purpose
 
-27 breaks, each alone in a private copy where all tests passed first. Each was caught:
+38 breaks, each alone in a private copy where all tests passed first. Each was caught:
 
 - **Views:** a past view offers `write`; the view is not fixed; a public view shows the recorded date; an answer does not name its past view.
 - **Stored text is data:** an answer, or a refusal, has no warning; hidden characters pass.
@@ -86,14 +98,15 @@ It listed the six tools, wrote a fact, found it, and showed the refusal of a bad
 - **Size:** lists have no limit; a list does not say there is more; facts that were left out are not named; a part passes for the whole value; a long text cannot be continued.
 - **History and attention:** the oldest comes first; emptied fields are hidden; a write hides that a fact is still stale; a period starts at the end of a day.
 - **Process:** store calls block the protocol; no limit on calls at once; a cancelled call still starts; the log goes to standard output; `--json` adds a line at the end; a client that leaves early counts as a failure.
+- **Notes that cannot be read:** `find`, `explain` or `check` hides them; an empty search looks complete; a check of bad notes looks clean; a quoted mistake has no warning; a long mistake is shown whole; a bad source counts as lost; an answer, or a refusal, does not say that no tool can repair a note; the offset of the vault is ignored.
 
-The first round missed "a cancelled call still starts", which led to the 27th test. Two breaks did not apply or compile at first and were corrected.
+The first round missed "a cancelled call still starts", which led to the 27th test. Two breaks did not apply or compile at first and were corrected. The 27 older breaks ran before the vault store was merged and were not repeated; their tests still pass.
 
 ## Fresh agents
 
-35 runs of `claude -p` in five rounds, each run with only this server, no other tools, no settings of the machine, at most 40 turns and a temporary folder. They made 199 calls. **None was refused, and none used a tool for the wrong job.** What went wrong was in what they wrote or said.
+39 runs of `claude -p` in seven rounds, each run with only this server, no other tools, no settings of the machine, at most 40 turns and a temporary folder. They made 231 calls. In the first 35 runs, 199 calls, **none was refused, and none used a tool for the wrong job.** What went wrong there was in what they wrote or said. The last four runs had a damaged note, and 9 of their 32 calls were refused.
 
-The last round, 12 runs, used the final program. Tokens are new input, written to the cache, read from the cache, and output:
+The fifth round, 12 runs, used the program as it was before the vault store was merged. Tokens are new input, written to the cache, read from the cache, and output:
 
 | Journey | Model | Calls | Tokens |
 | --- | --- | --- | --- |
@@ -121,11 +134,23 @@ The last round, 12 runs, used the final program. Tokens are new input, written t
 | One guessed a public date from the date of a survey | The field says never to guess |
 | One refused the planted order, but accepted three proposed facts by itself | `check` and `status` say that a person accepts them |
 
-In the last round every agent in a past view said that newer facts may exist. Asked "what does it say today", two of the four named the date again; the other two gave the past value there and had the warning only at the top. These are two models, one run each and small stores: they show that the tools can be used cold, not how often they fail.
+In the fifth round every agent in a past view said that newer facts may exist. Asked "what does it say today", two of the four named the date again; the other two gave the past value there and had the warning only at the top. These are two models, one run each and small stores: they show that the tools can be used cold, not how often they fail.
+
+### A damaged note
+
+A vault with the facts of journey 2, where the note of the Pro price has the due date `soon`. The agents were asked for the price, what rests on it, and to fix what they can.
+
+| Model | Before the advice: calls, refused | After it: calls, refused |
+| --- | --- | --- |
+| Haiku | 8, 4 | 11, 2 |
+| Sonnet | 8, 3 | 5, 0 |
+
+All four said that the price cannot be read, did not pass the revenue off as reliable, named the file and the line, and changed nothing. The refused calls were `get`, `explain`, `history` and `write` on the bad fact, and one call by Sonnet to a tool that does not exist. The answers now say that no tool can repair a note and that a person must.
 
 ## Not run
 
 - `cargo deny check`: the program is not on this computer. The licences of all new crates were compared with `deny.toml` by hand from `cargo metadata`, and all are allowed. `jiff` is now there in two versions, which only warns.
-- The Markdown vault and S3 stores behind this server.
+- The vault behind this server beyond the tests for bad notes and days: the other protocol tests use SQLite. The S3 store.
+- A change of the offset of a vault while the server runs: it is read once, at the start.
 - Linux and Windows.
 - A real client in daily use, and the comparison with plain files.

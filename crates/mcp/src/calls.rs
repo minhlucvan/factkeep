@@ -8,7 +8,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::shown::{Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, unsaid};
+use crate::shown::{
+    Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, short_problem, unsaid,
+};
 use crate::tools::{FIELDS, Name, named};
 
 /// How many rows a search shows unless asked otherwise.
@@ -119,15 +121,22 @@ impl Calls {
         let rows = fit(found.facts.into_iter().map(Shown::row).collect());
         let more = found.total - rows.len();
         let next = rows.last().filter(|_| more > 0).map(|row| row.key.clone());
+        let bad = !found.unreadable.is_empty();
         let hint = match (rows.is_empty(), search.words.trim().is_empty(), self.view) {
             (false, ..) => None,
+            _ if bad => Some(
+                "no fact that can be read fits, but those under `unreadable` might. No tool here can repair them: \
+                 tell the person which file to fix",
+            ),
             (true, false, _) => {
                 Some("no fact here holds all of these words: try fewer words, or none to list every fact")
             }
             (true, true, View::Latest) => Some("there are no facts here yet: add some with `write`"),
             (true, true, _) => Some("this view holds no facts here"),
         };
-        Ok(json(&Answer { facts: Some(rows), more, next, hint, ..self.answer() }))
+        let answer = self.answer().with_unreadable(found.unreadable);
+        let hint = hint.or(answer.hint);
+        Ok(json(&Answer { facts: Some(rows), more, next, hint, ..answer }))
     }
 
     fn get(&self, Get { keys, from }: Get) -> Result<String, Error> {
@@ -161,7 +170,7 @@ impl Calls {
             rests_on,
             more_used_by: users - used_by.len(),
             used_by,
-            ..self.answer()
+            ..self.answer().with_unreadable(explained.unreadable)
         }))
     }
 
@@ -184,7 +193,9 @@ impl Calls {
     fn check(&self, Check { scope, after }: Check) -> Result<String, Error> {
         // A search gives the version with each reason, all from one moment. The app's own check does not.
         let search = Search { scope, ..Search::default() };
-        let mut found = block_on(self.facts.find(&search, usize::MAX))?.facts;
+        let all = block_on(self.facts.find(&search, usize::MAX))?;
+        let unreadable = if after.is_none() { all.unreadable } else { Vec::new() };
+        let mut found = all.facts;
         found.retain(|seen| !seen.reasons.is_empty());
         let only_waits = |seen: &Seen| seen.reasons == [Reason::Proposed];
         found.sort_by_key(only_waits);
@@ -212,17 +223,18 @@ impl Calls {
             None => block_on(self.facts.check(search.scope.as_ref()))?.problems.unwrap_or_default(),
         };
         let all_problems = problems.len();
-        let problems = fit(problems);
-        let hint = (total + all_problems == 0).then_some("nothing here needs attention");
+        let problems = fit(problems.into_iter().map(short_problem).collect());
+        let hint = (total + all_problems + unreadable.len() == 0).then_some("nothing here needs attention");
+        let answer = self.answer().with_unreadable(unreadable);
         Ok(json(&Answer {
-            hint,
+            hint: hint.or(answer.hint),
             facts: Some(facts),
             proposed,
             more_problems: all_problems - problems.len(),
             problems,
             more: total - shown,
             next,
-            ..self.answer()
+            ..answer
         }))
     }
 

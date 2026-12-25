@@ -1,10 +1,10 @@
-# Spec Delta
+# command-line Specification
 
 ## Purpose
 
 How the `factkeep` command finds its store, prints, fails and ends, so that a person can read it and an agent or a script can rely on it.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The store is named once
 The command SHALL use the store given on the command line, else the one in `FACTKEEP_STORE`, else the one in the nearest `.factkeep.toml` in this folder or above. A path in that file SHALL count from the file's folder.
@@ -29,6 +29,10 @@ The command SHALL use the store given on the command line, else the one in `FACT
 #### Scenario: A project is started twice
 - **WHEN** someone runs `init` where a `.factkeep.toml` exists
 - **THEN** it is refused and the file stays as it was
+
+#### Scenario: A project cannot be started
+- **WHEN** someone runs `init` for a vault outside a Git repository
+- **THEN** it is refused, says to run `git init`, and leaves no file or folder behind
 
 ### Requirement: Output suits its reader
 Output SHALL be short text for people, or with `--json` exactly one JSON document. A failure SHALL be written to standard error, with `--json` as JSON with a stable code.
@@ -65,13 +69,23 @@ The command SHALL end with 0 when it did its work, 1 when `check` found somethin
 - **WHEN** `check` runs on facts that need nothing, on a proposed fact, and on a store that cannot be opened
 - **THEN** it ends with 0, 1 and 2
 
+#### Scenario: A note cannot be read
+- **GIVEN** a vault where one note has a mistake that stops its fact from being read
+- **WHEN** `check` runs
+- **THEN** it lists every note to fix, reviews the facts that can be read, and ends with 1
+
 ### Requirement: Dates mean one moment
-A day SHALL count until its end, in the offset of the project file, and from its start where a period begins. At most one past view may be asked for.
+A day SHALL count until its end, in the offset that the vault sets, else the one in the project file, and from its start where a period begins. At most one past view may be asked for.
 
 #### Scenario: A day is given
 - **GIVEN** an offset of seven hours
 - **WHEN** someone gives the day 2026-12-25
 - **THEN** it means 16:59:59.999 in UTC, and as the start of a period 17:00 in UTC the day before
+
+#### Scenario: The vault says where its days end
+- **GIVEN** a vault with its own offset, and a project file without one
+- **WHEN** someone gives a day for a fact
+- **THEN** the note holds that day, and the fact is due at the end of it in the vault's offset
 
 #### Scenario: Two past views are asked for
 - **WHEN** someone gives both `--as-of` and `--public-by`

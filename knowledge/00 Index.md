@@ -28,6 +28,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[L-check-before-archive]]: A change was archived before its record was finished (absorbed)
 - [[L-openspec-init-writes-to-home]]: OpenSpec's setup installs skills for the whole computer (absorbed)
+- [[L-stop-only-your-own-programs]]: Stop a program only by the process id you started (absorbed)
 
 ## Questions
 
@@ -37,15 +38,18 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
+- [[specs/asking/spec|asking]]: 17 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 19 scenarios
+- [[specs/command-line/spec|command-line]]: 17 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 7 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 26 scenarios
+- [[specs/vault-store/spec|vault-store]]: 37 scenarios
 
 ## Open changes
 
-- [[changes/add-command-line/proposal|add-command-line]]
 - [[changes/add-mcp-server/proposal|add-mcp-server]]
 
 <!-- auto:end -->
