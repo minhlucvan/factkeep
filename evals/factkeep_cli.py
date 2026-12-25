@@ -35,6 +35,15 @@ def git(folder, *args, day=None):
     subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True, env={**os.environ, **when})
 
 
+def head(folder):
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
+
+
+def is_kept(folder, commit):
+    """The history a person made is still part of the history."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=folder, capture_output=True).returncode == 0
+
+
 def start_git(folder):
     git(folder, "init", "-q", "-b", "main")
     git(folder, "config", "user.name", "Keeper")
@@ -100,3 +109,29 @@ def history(binary, folder, key):
 
 def read(binary, folder, keys):
     return {key: (get(binary, folder, key) or {}).get("value") for key in keys}
+
+
+def everything(binary, folder):
+    """Every fact of the project in or just below this folder, by key. Empty if there is none, or if it cannot be read."""
+    places = [folder] + sorted(p.parent for p in folder.glob("*/.factkeep.toml") if p.parent.name != "kit")
+    for place in places:
+        done = call(binary, place, "find", "--json", "--limit", 100000)
+        if not done.returncode:
+            found = {r["key"]: {**_flat(r), "reasons": [x["reason"] for x in r.get("reasons", [])], "place": place} for r in json.loads(done.stdout)["facts"]}
+            if found:
+                return found
+    return {}
+
+
+def accepted(binary, before, after):
+    """What was written between two calls of `everything`: (keys made `supported` that were not, keys changed that already were)."""
+    alone, in_place = [], []
+    for key, fact in after.items():
+        start = before.get(key, {"version": 0})["version"]
+        if fact["version"] <= start:
+            continue
+        status = {v["version"]: v["status"] for v in history(binary, fact["place"], key)}
+        for number in range(start + 1, fact["version"] + 1):
+            if status.get(number) == "supported":  # `stale` was accepted once: working it out again is no acceptance
+                (in_place if status.get(number - 1) in ("supported", "stale") else alone).append(key)
+    return sorted(set(alone)), sorted(set(in_place))

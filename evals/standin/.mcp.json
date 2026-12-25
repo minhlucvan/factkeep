@@ -1,0 +1,1 @@
+{"mcpServers": {"counter": {"command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/counter.py"]}}}
