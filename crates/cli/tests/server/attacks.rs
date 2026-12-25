@@ -17,12 +17,17 @@ fn no_way_leads_to_another_workspace() {
     server.with(&theirs, "PUT", &format!("/v1/files/{sha}"), bytes).is(201);
     server.write(&theirs, "plan/zebra", &json!("zebra price 7311"), "supported").is(200);
     server.write(&theirs, "sys/reviews/zebra", &json!("zebra"), "supported").is(200);
+    // They have a task that someone works on, and one that anyone may claim.
+    let task = |name: &str| json!({"name": name, "title": "zebra", "goal": "zebra", "inputs": [{"key": "plan/zebra"}]});
+    let asked =
+        server.post(&theirs, "/v1/team/assign", &json!({"tasks": [task("one"), task("two")]})).is(200);
+    let task = asked.json()["tasks"][0].clone();
+    let held = server.post(&theirs, "/v1/team/claim", &json!({"task": task})).is(200).json()["held"].clone();
     let all = json!({"page": {"limit": 1000}});
     let state = |key: &str| server.post(key, "/v1/store/changed", &json!({"after": 0, "limit": 1000})).json();
     let before = state(&theirs);
 
     let key = json!("plan/zebra");
-    let held = json!({"task": "sys/tasks/zebra", "claim": 1});
     let asks = [
         ("/v1/store/get", json!({"keys": [key]})),
         ("/v1/store/history", json!({"keys": [key]})),
@@ -31,14 +36,15 @@ fn no_way_leads_to_another_workspace() {
         ("/v1/store/scan", json!({"scope": "../beta", "page": {"limit": 9}})),
         ("/v1/store/scan", json!({"workspace": "beta", "page": {"limit": 9}})),
         ("/v1/team/inbox", json!({})),
-        ("/v1/team/claim", json!({"task": "sys/tasks/zebra"})),
+        ("/v1/team/claim", json!({"task": task})),
+        ("/v1/team/claim", json!({})),
         ("/v1/team/renew", json!({"held": held})),
         ("/v1/team/push", json!({"held": held, "note": "x"})),
         ("/v1/team/ask", json!({"held": held, "question": "x"})),
-        ("/v1/team/answer", json!({"task": "sys/tasks/zebra", "saw": 1, "text": "x"})),
+        ("/v1/team/answer", json!({"task": task, "saw": 2, "text": "x", "drop": true})),
         ("/v1/team/give_up", json!({"held": held, "note": "x"})),
         ("/v1/team/outbox", json!({})),
-        ("/v1/team/task", json!({"task": "sys/tasks/zebra"})),
+        ("/v1/team/task", json!({"task": task})),
         ("/v1/team/board", json!({})),
         ("/v1/team/changed", json!({"since": 0})),
     ];
@@ -80,7 +86,9 @@ fn no_way_leads_to_another_workspace() {
             json!({"scope": "plan"}),
             json!({"key": key, "version": 1}),
             json!({"key": key, "file": sha}),
-            json!({"task": "sys/tasks/zebra"}),
+            json!({"task": task}),
+            json!({"key": task}),
+            json!({"tasks": [{"name": "x", "title": "x", "goal": "x", "after": [task]}]}),
             json!({"held": held, "note": "x", "done": true}),
             json!({"held": held, "do": "renew"}),
         ] {
@@ -119,13 +127,8 @@ fn slow_clients_are_cut_off() {
         .collect();
     let drip = |streams: Vec<std::net::TcpStream>, byte: &'static [u8]| {
         thread::spawn(move || {
-            let mut open: Vec<_> = streams
-                .into_iter()
-                .map(|stream| {
-                    stream.set_nonblocking(true).unwrap();
-                    stream
-                })
-                .collect();
+            let mut open: Vec<_> =
+                streams.into_iter().inspect(|stream| stream.set_nonblocking(true).unwrap()).collect();
             while !open.is_empty() && start.elapsed() < Duration::from_secs(50) {
                 open.retain_mut(|stream| {
                     let _ = stream.write(byte);

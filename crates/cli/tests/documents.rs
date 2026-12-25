@@ -52,6 +52,30 @@ docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v fact
 
 /// Blocks that a test cannot run, and why. Keep this short: nothing checks them.
 const NOT_RUN: &[(&str, &str)] = &[
+    (
+        r#"claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
+  --header 'Authorization: Bearer ${FACTKEEP_KEY}' --header 'X-Factkeep-Instance: ${COPY:-one}'
+"#,
+        "it needs Claude Code and an account",
+    ),
+    (
+        r#"FACTKEEP_KEY=$RESEARCHER_KEY claude
+"#,
+        "it needs Claude Code and an account",
+    ),
+    (
+        r#"FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
+"#,
+        "it needs Claude Code and an account",
+    ),
+    (
+        r#"for copy in 1 2 3; do
+  FACTKEEP_KEY=$RESEARCHER_KEY COPY=run-$copy claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep" &
+done
+wait
+"#,
+        "it needs Claude Code and an account",
+    ),
     ("cargo install --path crates/cli --locked\n", "it builds the program that this test already has"),
     ("pnpm install\n", "it downloads tools for work on this repository"),
     ("cargo xtask verify\n", "it runs this test"),
@@ -190,7 +214,7 @@ impl Place {
         fs::create_dir(&home).unwrap();
         fs::create_dir(&work).unwrap();
         // In a terminal, curl shows no progress. An answer that refuses must fail, as other commands do.
-        fs::write(home.join(".curlrc"), "silent\nshow-error\nfail-with-body\n").unwrap();
+        fs::write(home.join(".curlrc"), "silent\nfail-with-body\n").unwrap();
         Self { _whole: whole, home, work }
     }
 
