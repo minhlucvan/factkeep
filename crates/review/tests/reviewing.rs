@@ -69,7 +69,7 @@ fn a_number_shows_its_source() {
     assert_eq!(source["latest_value"], "39800");
     assert_eq!(source["moved"], true);
     assert_eq!(source["recorded_at"], "2026-12-25T12:00:00Z");
-    assert_eq!(source["public_at"], "2026-08-01T00:00:00Z");
+    assert_eq!(source["terms"]["public_at"], "2026-08-01T00:00:00Z");
     assert_eq!(source["evidence"], json!([{"source": "ads-july.csv", "quote": "total for July"}]));
     assert_eq!(seen["moved"], json!(["spend/search"]));
 }

@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use factkeep_contract::{Fact, Key, Record, Review, Version};
 use hmac::{Hmac, KeyInit as _, Mac as _};
-use sha2::Sha256;
+use serde::Serialize;
+use sha2::{Digest as _, Sha256};
 
 /// Why the seal key cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -14,6 +15,9 @@ pub enum SealError {
         "other users can read the seal key {0:?}, so they could forge an approval: run `chmod 600` on it"
     )]
     Shared(PathBuf),
+    /// Another user owns it, so they know it.
+    #[error("{0:?} belongs to another user, who could forge an approval with it: choose another file")]
+    NotYours(PathBuf),
     /// Someone else could have put it there, or could replace it.
     #[error("{0:?} is a link, or not a plain file, so it may not be your key: choose another file")]
     NotPlain(PathBuf),
@@ -50,6 +54,9 @@ impl Seal {
                 if !found.is_file() {
                     return Err(SealError::NotPlain(path.to_owned()));
                 }
+                if !belongs_to(&found, &[me()]) {
+                    return Err(SealError::NotYours(path.to_owned()));
+                }
                 if others_may(&found, 0o077) {
                     return Err(SealError::Shared(path.to_owned()));
                 }
@@ -59,7 +66,12 @@ impl Seal {
             Err(error) => return Err(failed(error)),
         };
         let folder = path.parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or(Path::new("."));
-        if others_may(&fs::metadata(folder).map_err(failed)?, 0o022) {
+        let found = fs::metadata(folder).map_err(failed)?;
+        // The administrator can read and replace everything anyway.
+        if !belongs_to(&found, &[me(), 0]) {
+            return Err(SealError::NotYours(folder.to_owned()));
+        }
+        if others_may(&found, 0o022) {
             return Err(SealError::Open(folder.to_owned()));
         }
         let key = from_hex(text.trim()).filter(|key| key.len() == 32);
@@ -68,32 +80,81 @@ impl Seal {
         Ok(Self { key, store })
     }
 
-    /// Seals a review that is about to become `version` of `key`. `about` is the exact record it rests on.
-    pub fn close(&self, key: &Key, version: Version, fact: &mut Fact, mut review: Review, about: &Record) {
+    /// Seals a review that is about to become `version` of `key`. `about` is the exact record it rests on. An approval
+    /// also names the exact facts under that record, in `under`.
+    pub fn close(
+        &self,
+        key: &Key,
+        version: Version,
+        fact: &mut Fact,
+        mut review: Review,
+        about: &Record,
+        under: &str,
+    ) {
         review.seal = None;
         fact.value = review.to_value();
-        review.seal = Some(to_hex(&self.over(key, version, fact, about).finalize().into_bytes()));
+        let mac = self.over(key, version, fact, about, under).finalize().into_bytes();
+        review.seal = Some(format!("{}.{under}", to_hex(&mac)));
         fact.value = review.to_value();
     }
 
-    /// Whether this app sealed a review of exactly this record, at this version of its key.
-    pub fn holds(&self, stored: &Record, about: &Record) -> bool {
-        let Some(Ok(mut review)) = Review::read(&stored.fact) else { return false };
-        let Some(seal) = review.seal.take().and_then(|seal| from_hex(&seal)) else { return false };
+    /// Whether this app sealed a review of exactly this record, at this version of its key. If so, this is the `under`
+    /// it was sealed with, and the caller compares that with what is there now.
+    pub fn holds(&self, stored: &Record, about: &Record) -> Option<String> {
+        let mut review = Review::read(&stored.fact)?.ok()?;
+        let seal = review.seal.take()?;
+        let (mac, under) = seal.split_once('.')?;
         let mut fact = stored.fact.clone();
         fact.value = review.to_value();
-        self.over(&stored.key, stored.version, &fact, about).verify_slice(&seal).is_ok()
+        let over = self.over(&stored.key, stored.version, &fact, about, under);
+        over.verify_slice(&from_hex(mac)?).ok().map(|()| under.to_owned())
     }
 
-    fn over(&self, key: &Key, version: Version, fact: &Fact, about: &Record) -> Hmac<Sha256> {
+    fn over(&self, key: &Key, version: Version, fact: &Fact, about: &Record, under: &str) -> Hmac<Sha256> {
         let mut mac = self.key.clone();
         // A JSON list keeps the parts apart, so that no two records give the same text.
-        let parts =
-            ("factkeep seal 1", &self.store, key, version, fact, &about.key, about.version, &about.fact);
+        let parts = (
+            "factkeep seal 2",
+            &self.store,
+            key,
+            version,
+            fact,
+            &about.key,
+            about.version,
+            &about.fact,
+            under,
+        );
         let text = serde_json::to_vec(&parts).unwrap_or_else(|_| unreachable!("records are always JSON"));
         mac.update(&text);
         mac
     }
+}
+
+/// A short name for exactly this content.
+pub fn digest(content: &impl Serialize) -> String {
+    let text = serde_json::to_vec(content).unwrap_or_else(|_| unreachable!("records are always JSON"));
+    to_hex(&Sha256::digest(text))
+}
+
+#[cfg(unix)]
+fn me() -> u32 {
+    rustix::process::geteuid().as_raw()
+}
+
+#[cfg(unix)]
+fn belongs_to(found: &fs::Metadata, users: &[u32]) -> bool {
+    users.contains(&std::os::unix::fs::MetadataExt::uid(found))
+}
+
+#[cfg(not(unix))]
+fn me() -> u32 {
+    0
+}
+
+/// Windows keeps a user's own settings folder private.
+#[cfg(not(unix))]
+fn belongs_to(_: &fs::Metadata, _: &[u32]) -> bool {
+    true
 }
 
 fn create(path: &Path) -> io::Result<String> {

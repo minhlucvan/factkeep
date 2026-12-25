@@ -10,7 +10,7 @@ use factkeep_core::{Standing, find};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::desk::{Bad, Desk, Ground, Refusal, Reviewed, comment, unmoved, whole};
+use crate::desk::{Bad, Desk, Ground, Refusal, Reviewed, comment, shown, under, unmoved, whole};
 use crate::view::{at_version, read, shown_blocks};
 
 /// How often to try again when an agent wrote at the same moment.
@@ -21,6 +21,8 @@ const MOST_WORDS: usize = 10_000;
 pub struct Said {
     key: Key,
     version: Version,
+    /// What the page showed, as `/api/work` named it. A version can change in place while the person reads.
+    shown: String,
     #[serde(default)]
     words: String,
     #[serde(default)]
@@ -50,7 +52,9 @@ impl<S: Store> Desk<S> {
         for _ in 0..TRIES {
             let reviewed = self.one(&said.key, &mut Bad::new()).await?;
             self.present(&said.key).await?;
-            let write = self.comment_on(at_version(&reviewed.versions, said.version)?, &said).await?;
+            let record = at_version(&reviewed.versions, said.version)?;
+            self.as_shown(record, &said).await?;
+            let write = self.comment_on(record, &said).await?;
             let key = write.key.clone();
             match self
                 .store
@@ -86,6 +90,7 @@ impl<S: Store> Desk<S> {
                     format!("version {newest} arrived while you were reading. Look at it, then decide"),
                 ));
             }
+            let under = self.as_shown(record, &said).await?;
             let asked = match act {
                 Act::Approve => Standing::Approved,
                 _ => Standing::Refused,
@@ -127,7 +132,8 @@ impl<S: Store> Desk<S> {
                 fact.text = format!("Refused. The open comments below `{scope}` say what is wrong.");
             }
             let review = Review { act, at: None, by: self.by.clone(), seal: None };
-            self.seal.close(&key, next(last), &mut fact, review, record);
+            let under = if act == Act::Approve { under.as_str() } else { "" };
+            self.seal.close(&key, next(last), &mut fact, review, record, under);
             expected
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
@@ -161,7 +167,9 @@ impl<S: Store> Desk<S> {
             let source = first.fact.rests_on.iter().find(|source| comment(&source.key, &key).is_some());
             let Dependency { key: of, version } = source.ok_or_else(not_a_comment)?;
             let reviewed = self.one(of, &mut Bad::new()).await?;
-            let record = at_version(&reviewed.versions, *version)?;
+            // An agent can name a version that never was. Its comment must not stay open for ever.
+            let newest = &reviewed.versions[reviewed.versions.len() - 1];
+            let record = at_version(&reviewed.versions, *version).unwrap_or(newest);
             let (mut fact, review) = if self.sealed(first, &reviewed.versions) {
                 // The words the person wrote, whatever an agent wrote on top of them.
                 (first.fact.clone(), review)
@@ -172,7 +180,7 @@ impl<S: Store> Desk<S> {
                 (fact, Review { act: Act::Comment, at: None, by: self.by.clone(), seal: None })
             };
             fact.status = Status::Superseded;
-            self.seal.close(&key, next(Some(last.version)), &mut fact, review, record);
+            self.seal.close(&key, next(Some(last.version)), &mut fact, review, record, "");
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
             match self.store.commit(vec![Write { key: key.clone(), fact }], expected, self.person()).await {
                 Err(StoreError::Conflict { .. }) => {}
@@ -180,6 +188,19 @@ impl<S: Store> Desk<S> {
             }
         }
         Err(busy())
+    }
+
+    /// Refuses unless the record and what it rests on are what the person was shown. Returns the name of the latter.
+    async fn as_shown(&self, record: &Record, said: &Said) -> Result<String, Refusal> {
+        let contents = self.contents(std::slice::from_ref(record), &mut Bad::new()).await?;
+        let under = under(record, &contents);
+        if shown(record, &under) == said.shown {
+            return Ok(under);
+        }
+        Err(Refusal::new(
+            409,
+            "this version, or a fact it rests on, changed while you were reading, so nothing was saved. Open it again and look at it, then decide",
+        ))
     }
 
     async fn comment_on(&self, record: &Record, said: &Said) -> Result<Write, Refusal> {
@@ -200,7 +221,7 @@ impl<S: Store> Desk<S> {
         let mut fact = about(record);
         fact.text = said.words.trim().to_owned();
         let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
-        self.seal.close(&key, next(None), &mut fact, review, record);
+        self.seal.close(&key, next(None), &mut fact, review, record, "");
         Ok(Write { key, fact })
     }
 

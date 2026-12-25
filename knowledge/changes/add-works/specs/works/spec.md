@@ -80,8 +80,8 @@ HTML inside a document SHALL be read as text. It MUST NOT become markup, and a l
 - **THEN** the tags are read as plain words and the link has no target
 
 #### Scenario: A document holds words that its reader never sees
-- **WHEN** a document holds the title of a link, a link definition, or a cell beyond the last column
-- **THEN** those words can be listed
+- **WHEN** a document holds the title of a link, a link definition, a cell beyond the last column, or a sign such as `&Pay;` that stands for no character
+- **THEN** those words can be listed, also when the same words are shown in another place
 
 ### Requirement: A chart shows the table above it
 A chart in a document SHALL take its labels and numbers from the table before it. If it cannot, its source SHALL be shown as text with the reason.

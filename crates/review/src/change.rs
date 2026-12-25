@@ -1,10 +1,11 @@
 //! What differs between two versions of a work.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use factkeep_core::{Block, Grid, Shape};
+use factkeep_contract::{Body, Cite, Key, Place, Value, Work};
+use factkeep_core::{Block, Grid, Shape, Spot, find};
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
 
 /// One block of the newer version, or one that is gone.
@@ -183,6 +184,8 @@ pub struct Cells {
     pub new_columns: Vec<usize>,
     /// The names of columns that are gone.
     pub gone_columns: Vec<String>,
+    /// What stands in another order: rows, columns or both.
+    pub reordered: Option<&'static str>,
 }
 
 impl Cells {
@@ -191,38 +194,223 @@ impl Cells {
     }
 }
 
-pub fn cells(old: &Grid, new: &Grid) -> Cells {
-    let row_names =
-        |grid: &Grid| numbered(grid.rows.iter().map(|row| row.first().cloned().unwrap_or_default()));
-    let (old_rows, new_rows) = (row_names(old), row_names(new));
-    let (old_columns, new_columns) =
-        (numbered(old.columns.iter().cloned()), numbered(new.columns.iter().cloned()));
-    let index = |names: &[(String, usize)]| -> HashMap<(String, usize), usize> {
-        names.iter().cloned().enumerate().map(|(at, name)| (name, at)).collect()
+/// The same rows and the same columns of two versions of a table, each as its old and its new place.
+struct Pairs {
+    rows: Vec<(usize, usize)>,
+    columns: Vec<(usize, usize)>,
+}
+
+fn pairs(old: &Grid, new: &Grid) -> Pairs {
+    let match_up = |old: Vec<(String, usize)>, new: Vec<(String, usize)>| {
+        let places: HashMap<_, _> = old.into_iter().enumerate().map(|(at, name)| (name, at)).collect();
+        new.iter().enumerate().filter_map(|(at, name)| Some((*places.get(name)?, at))).collect()
     };
-    let (row_at, column_at) = (index(&old_rows), index(&old_columns));
+    let rows = |grid: &Grid| numbered(grid.rows.iter().map(|row| row.first().cloned().unwrap_or_default()));
+    let columns = |grid: &Grid| numbered(grid.columns.iter().cloned());
+    Pairs { rows: match_up(rows(old), rows(new)), columns: match_up(columns(old), columns(new)) }
+}
+
+pub fn cells(old: &Grid, new: &Grid) -> Cells {
+    let Pairs { rows, columns } = pairs(old, new);
     let mut found = Cells::default();
-    for (row, name) in new_rows.iter().enumerate() {
-        let Some(&before) = row_at.get(name) else {
-            found.new_rows.push(row);
-            continue;
-        };
-        for (column, name) in new_columns.iter().enumerate() {
-            let was = column_at.get(name).map(|&column| &old.rows[before][column]);
-            if let Some(was) = was.filter(|was| **was != new.rows[row][column]) {
+    for &(before, row) in &rows {
+        for &(was, column) in &columns {
+            let was = &old.rows[before][was];
+            if *was != new.rows[row][column] {
                 found.changed.push((row, column, was.clone()));
             }
         }
     }
-    let gone = |names: &[(String, usize)], now: &[(String, usize)]| -> Vec<usize> {
-        let now = index(now);
-        names.iter().enumerate().filter(|(_, name)| !now.contains_key(name)).map(|(at, _)| at).collect()
+    let missing = |known: Vec<usize>, all: usize| -> Vec<usize> {
+        let known: HashSet<usize> = known.into_iter().collect();
+        (0..all).filter(|at| !known.contains(at)).collect()
     };
-    found.gone_rows = gone(&old_rows, &new_rows).into_iter().map(|row| old.rows[row].clone()).collect();
+    let (old_rows, new_rows): (Vec<_>, Vec<_>) = rows.iter().copied().unzip();
+    let (old_columns, new_columns): (Vec<_>, Vec<_>) = columns.iter().copied().unzip();
+    found.reordered = match (old_rows.is_sorted(), old_columns.is_sorted()) {
+        (true, true) => None,
+        (false, true) => Some("rows"),
+        (true, false) => Some("columns"),
+        (false, false) => Some("rows and columns"),
+    };
+    found.new_rows = missing(new_rows, new.rows.len());
+    found.gone_rows =
+        missing(old_rows, old.rows.len()).into_iter().map(|row| old.rows[row].clone()).collect();
+    found.new_columns = missing(new_columns, new.columns.len());
     found.gone_columns =
-        gone(&old_columns, &new_columns).into_iter().map(|column| old.columns[column].clone()).collect();
-    found.new_columns = gone(&new_columns, &old_columns);
+        missing(old_columns, old.columns.len()).into_iter().map(|at| old.columns[at].clone()).collect();
     found
+}
+
+/// The values whose kind changed, such as `false` and `"false"`, as they were and as they are. Both look the same on
+/// the page.
+pub fn kinds(old: (&Body, &[Block]), new: (&Body, &[Block])) -> (Vec<String>, Vec<String>) {
+    let mut found = (Vec::new(), Vec::new());
+    match (old.0, new.0) {
+        (Body::Json(was), Body::Json(now)) => differing(String::new(), was, now, &mut found),
+        (Body::Table(was), Body::Table(now)) => {
+            let (Some(Shape::Table(before)), Some(Shape::Table(after))) =
+                (old.1.first().map(|block| &block.shape), new.1.first().map(|block| &block.shape))
+            else {
+                return found;
+            };
+            let Pairs { rows, columns } = pairs(before, after);
+            for &(old_row, row) in &rows {
+                for &(old_column, column) in &columns {
+                    let was = was.rows.get(old_row).and_then(|row| row.get(old_column));
+                    let now = now.rows.get(row).and_then(|row| row.get(column));
+                    if let (Some(was), Some(now)) = (was, now) {
+                        let name = after.rows[row].first().map_or("", String::as_str);
+                        differing(format!("{name}, {}", after.columns[column]), was, now, &mut found);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    found
+}
+
+fn differing(path: String, was: &Value, now: &Value, found: &mut (Vec<String>, Vec<String>)) {
+    match (was, now) {
+        (Value::Object(was), Value::Object(now)) => {
+            for (name, was) in was {
+                if let Some(now) = now.get(name) {
+                    differing(format!("{path}/{name}"), was, now, found);
+                }
+            }
+        }
+        (Value::Array(was), Value::Array(now)) => {
+            for (at, (was, now)) in was.iter().zip(now).enumerate() {
+                differing(format!("{path}/{at}"), was, now, found);
+            }
+        }
+        _ if std::mem::discriminant(was) != std::mem::discriminant(now) => {
+            found.0.push(format!("{path} is {}", described(was)));
+            found.1.push(format!("{path} is {}", described(now)));
+        }
+        _ => {}
+    }
+}
+
+fn described(value: &Value) -> String {
+    match value {
+        Value::Object(_) => "an object".into(),
+        Value::Array(_) => "a list".into(),
+        Value::String(text) if text.chars().count() > 40 => "a long text".into(),
+        other => other.to_string(),
+    }
+}
+
+/// Whether a citation stands at other words than before. One that goes with its words, or with a number that was
+/// corrected, has not moved. If time runs out, it counts as moved.
+pub fn cites_moved(old: (&Work, &[Block]), new: (&Work, &[Block]), lines: &[Line], most: usize) -> bool {
+    if old.0.cites == new.0.cites {
+        return false;
+    }
+    if old.0.cites.len().max(new.0.cites.len()) > most {
+        return true;
+    }
+    let deadline = Instant::now() + PATIENCE;
+    let places = |(work, blocks): (&Work, &[Block])| -> Vec<(Key, Place, Option<Spot>)> {
+        let spot = |at: &Place| find(&work.body, blocks, at).map(|found| found.spot);
+        let one = |cite: &Cite| {
+            // Each look at an element reads the whole page, and tells no more than its name does.
+            let spot = if matches!(cite.at, Place::Element(_)) { None } else { spot(&cite.at) };
+            (cite.key.clone(), cite.at.clone(), spot)
+        };
+        work.cites.iter().map(one).collect()
+    };
+    let (before, mut after) = (places(old), places(new));
+    let block_now: HashMap<usize, usize> = lines
+        .iter()
+        .filter_map(|line| match *line {
+            Line::Same { old, new } | Line::Changed { old, new } => Some((old, new)),
+            _ => None,
+        })
+        .collect();
+    let mut shifts: HashMap<usize, Vec<(Range<usize>, usize)>> = HashMap::new();
+    let mut tables: HashMap<usize, Pairs> = HashMap::new();
+    // Where each old citation would be now, if its words are still there.
+    let mut rest = Vec::new();
+    for (key, at, spot) in before {
+        let now = match &spot {
+            None => match after.iter().position(|(other, place, _)| *other == key && *place == at) {
+                Some(same) => {
+                    after.swap_remove(same);
+                    continue;
+                }
+                None => return true,
+            },
+            Some(Spot::Text { block, range }) => block_now.get(block).and_then(|&to| {
+                let kept = shifts
+                    .entry(*block)
+                    .or_insert_with(|| kept(&old.1[*block].text, &new.1[to].text, deadline));
+                let (part, start) =
+                    kept.iter().find(|(part, _)| part.start <= range.start && range.end <= part.end)?;
+                let start = start + range.start - part.start;
+                Some(Spot::Text { block: to, range: start..start + range.len() })
+            }),
+            Some(Spot::Cell { block, row, column }) => block_now.get(block).and_then(|&to| {
+                let (Shape::Table(was), Shape::Table(now)) = (&old.1[*block].shape, &new.1[to].shape) else {
+                    return None;
+                };
+                let pairs = tables.entry(*block).or_insert_with(|| pairs(was, now));
+                let row = pairs.rows.iter().find(|(old, _)| old == row)?.1;
+                let column = pairs.columns.iter().find(|(old, _)| old == column)?.1;
+                Some(Spot::Cell { block: to, row, column })
+            }),
+            Some(Spot::Element) => None,
+        };
+        match now {
+            Some(now) => {
+                let same =
+                    after.iter().position(|(other, _, spot)| *other == key && spot.as_ref() == Some(&now));
+                match same {
+                    Some(same) => drop(after.swap_remove(same)),
+                    None => return true,
+                }
+            }
+            None => rest.push((order(spot.as_ref()), key)),
+        }
+    }
+    // The words of these are gone. The sources must still follow one another as they did.
+    let mut left: Vec<_> = after.into_iter().map(|(key, _, spot)| (order(spot.as_ref()), key)).collect();
+    rest.sort();
+    left.sort();
+    !rest.iter().map(|(_, key)| key).eq(left.iter().map(|(_, key)| key))
+}
+
+fn order(spot: Option<&Spot>) -> (usize, usize, usize) {
+    match spot {
+        Some(Spot::Text { block, range }) => (*block, range.start, range.end),
+        Some(Spot::Cell { block, row, column }) => (*block, *row, *column),
+        _ => (usize::MAX, 0, 0),
+    }
+}
+
+/// The parts of `old` that are still in `new`, and where each begins there.
+fn kept(old: &str, new: &str, deadline: Instant) -> Vec<(Range<usize>, usize)> {
+    if old == new {
+        return vec![(0..old.len(), 0)];
+    }
+    if old.len() + new.len() > LONG {
+        return Vec::new();
+    }
+    let (before, after) = (split(old), split(new));
+    let texts = |text: &str, parts: &[Range<usize>]| -> Vec<String> {
+        parts.iter().map(|part| text[part.clone()].to_owned()).collect()
+    };
+    let (olds, news) = (texts(old, &before), texts(new, &after));
+    let ops = capture_diff_slices_deadline(Algorithm::Myers, &olds, &news, Some(deadline));
+    ops.iter()
+        .filter_map(|op| match *op {
+            DiffOp::Equal { old_index, new_index, len } if len > 0 => {
+                Some((before[old_index].start..before[old_index + len - 1].end, after[new_index].start))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Tells equal names apart by their order: the second `Search` is matched with the second `Search`.
@@ -294,6 +482,7 @@ mod tests {
             gone_rows: vec![vec!["TV".into(), "3".into(), "x".into()]],
             new_columns: vec![1],
             gone_columns: vec!["Old".into()],
+            reordered: Some("rows"),
         };
         assert_eq!(cells(&old, &new), expected);
         assert!(cells(&old, &old).is_same());

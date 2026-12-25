@@ -57,6 +57,17 @@ pub(super) fn chart(text: &str, above: Option<(usize, &Grid)>) -> Result<Chart, 
     Ok(Chart { line, label, value, table, points })
 }
 
+/// The lines of a chart block that [`chart`] does not use.
+pub(super) fn without_meaning(text: &str) -> Vec<String> {
+    let mut wanted = vec!["type", "label", "value"];
+    let used = |line: &&str| {
+        let name = line.split_once(':').map(|(name, _)| name.trim());
+        let at = wanted.iter().position(|wanted| Some(*wanted) == name);
+        at.map(|at| wanted.remove(at)).is_none()
+    };
+    text.lines().filter(used).map(str::to_owned).collect()
+}
+
 /// The number that a cell or a passage shows, without its currency sign, percent sign or thousands commas.
 ///
 /// Anything unclear, such as `3,5`, is no number: a chart must not guess.

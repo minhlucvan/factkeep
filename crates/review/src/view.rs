@@ -14,9 +14,10 @@ use factkeep_core::{
 };
 use serde_json::json;
 
-use crate::change::{Line, cells, lines, words_soon};
-use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, unchecked};
+use crate::change::{Line, cells, cites_moved, kinds, lines, words_soon};
+use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, shown, unchecked, under};
 use crate::files::{self, Show};
+use crate::seal::digest;
 
 /// Above this many bytes a work is offered as a download.
 const TOO_LARGE: u64 = 8 << 20;
@@ -32,23 +33,31 @@ const SOON: Duration = Duration::from_secs(1);
 impl<S: Store> Desk<S> {
     pub async fn home(&self) -> Result<Value, Refusal> {
         let mut bad = Bad::new();
-        let all = self.latest(&self.keys(None).await?, &mut bad).await?;
+        let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
+        let mark = mark(&all, &bad);
+        let present: BTreeSet<Key> = all.iter().map(|record| record.key.clone()).collect();
+        let decided = |record: &&Record| {
+            !Review::is_review_key(&record.key)
+                && (Work::read(&record.fact).is_some()
+                    || present.contains(&Review::decision_key(&record.key)))
+        };
+        let names: Vec<Key> = all.iter().filter(decided).map(|record| record.key.clone()).collect();
+        let reviewed = self.reviewed(&names, &mut bad).await?;
+        let reviewed: BTreeMap<Key, Reviewed> = names.into_iter().zip(reviewed).collect();
+        self.only_trusted(&mut all, &reviewed);
         let findings = review(&all, now());
         let ground: BTreeMap<_, _> = findings.iter().map(|finding| (&finding.key, finding)).collect();
         let (reviews, facts): (Vec<_>, Vec<_>) =
             all.iter().partition(|record| Review::is_review_key(&record.key));
         let (works, facts): (Vec<_>, Vec<_>) =
             facts.into_iter().partition(|record| Work::read(&record.fact).is_some());
-        let keys: Vec<Key> = works.iter().map(|record| record.key.clone()).collect();
-        let reviewed = self.reviewed(&keys, &mut bad).await?;
 
         // Comments are counted as the page of the work counts them, whatever an agent wrote on top of one.
         let mut open: HashMap<&Key, usize> = HashMap::new();
-        let place: HashMap<&Key, &Reviewed> = keys.iter().zip(&reviewed).collect();
         let about = |record: &Record| {
             let source =
                 record.fact.rests_on.iter().find(|source| comment(&source.key, &record.key).is_some())?;
-            place.get_key_value(&source.key).map(|(key, reviewed)| (record.key.clone(), (*key, *reviewed)))
+            reviewed.get_key_value(&source.key).map(|(key, reviewed)| (record.key.clone(), (key, reviewed)))
         };
         let (names, works_of): (Vec<Key>, Vec<_>) = reviews.iter().filter_map(|record| about(record)).unzip();
         for (keys, works) in names.chunks(PAGE).zip(works_of.chunks(PAGE)) {
@@ -58,7 +67,8 @@ impl<S: Store> Desk<S> {
             }
         }
         let unchecked = unchecked(&all, &bad);
-        let works = works.iter().zip(&reviewed).map(|(record, reviewed)| {
+        let works = works.iter().filter_map(|record| Some((record, reviewed.get(&record.key)?)));
+        let works = works.map(|(record, reviewed)| {
             let undecided = bad.contains_key(&Review::decision_key(&record.key));
             let stand = self.stand(record, reviewed);
             let under = Ground::of(ground.get(&record.key).copied());
@@ -90,7 +100,7 @@ impl<S: Store> Desk<S> {
             })
             .collect();
         Ok(json!({
-            "mark": mark(&all, &bad),
+            "mark": mark,
             "by": self.by,
             "utc_offset": self.utc_offset,
             "works": works,
@@ -99,6 +109,27 @@ impl<S: Store> Desk<S> {
             "cannot_read": cannot_read(&bad),
             "cannot_read_total": bad.len(),
         }))
+    }
+
+    /// Puts the person's own newest decision in the place of each later one that they did not make. The core lists what
+    /// needs attention, and it cannot ask who wrote a decision.
+    fn only_trusted(&self, all: &mut [Record], reviewed: &BTreeMap<Key, Reviewed>) {
+        let mut trusted: HashMap<Key, Option<Fact>> = HashMap::new();
+        for (key, reviewed) in reviewed {
+            if let Some(newest) = reviewed.versions.last() {
+                let decision = self.stand(newest, reviewed).decision;
+                trusted.insert(Review::decision_key(key), decision.map(|decision| decision.fact.clone()));
+            }
+        }
+        for record in all.iter_mut().filter(|record| Review::is_review_key(&record.key)) {
+            match trusted.remove(&record.key) {
+                Some(Some(fact)) => record.fact = fact,
+                // The fact stays, because others may rest on it. It only decides nothing.
+                Some(None) => record.fact.value = Value::Null,
+                // A decision on a fact that is not there, or a comment.
+                None => {}
+            }
+        }
     }
 
     /// One version of a fact with everything a person needs to judge it.
@@ -117,7 +148,7 @@ impl<S: Store> Desk<S> {
             None => newest,
         };
         let underneath = self.underneath(std::slice::from_ref(record), &mut bad).await?;
-        let sources = self.sources(record, &underneath, &mut bad).await?;
+        let (sources, under) = self.sources(record, &underneath, &mut bad).await?;
         // So far only the decision and what is underneath were read. A comment is no ground for the work.
         let unchecked = !bad.is_empty();
         let gone = self.latest(std::slice::from_ref(key), &mut bad).await?.is_empty();
@@ -151,11 +182,13 @@ impl<S: Store> Desk<S> {
             "unchecked": unchecked,
             "gone": gone,
             "title": title(&record.fact),
+            "title_cut": title(&record.fact).is_some_and(|title| title.chars().count() > SHORT),
             "kind": kind(&record.fact),
             "version": record.version,
             "latest": newest.version,
             "recorded_at": record.recorded_at,
-            "status": record.fact.status,
+            "terms": terms(&record.fact),
+            "shown": shown(record, &under),
             "standing": standing_name(stand.standing),
             "before": before(stand.standing),
             "decision": decision,
@@ -165,13 +198,13 @@ impl<S: Store> Desk<S> {
             "due": ground.due,
             "versions": versions,
             "sources": sources,
+            "sources_total": record.fact.rests_on.iter().map(|source| &source.key).collect::<BTreeSet<_>>().len(),
         });
         view["evidence"] = json!(record.fact.evidence);
         if key_is_plain(record) {
             let value = short(&record.fact.value);
             view["value_cut"] = json!(value.ends_with('…'));
             view["value"] = json!(value);
-            view["public_at"] = json!(record.fact.public_at);
         } else {
             view["text"] = json!(record.fact.text);
         }
@@ -189,6 +222,11 @@ impl<S: Store> Desk<S> {
             view["also"] = Value::Array(also(old, record));
         }
         self.content(&mut view, record, old, &reviewed.versions, &comments);
+        if old.is_some_and(|old| old.fact != record.fact) && says_nothing(&view) {
+            view["not_compared"] = json!(
+                "the two versions differ in a way that this page cannot mark: see “Everything that is stored”"
+            );
+        }
         Ok(view)
     }
 
@@ -229,22 +267,42 @@ impl<S: Store> Desk<S> {
                     "version {version} is too large, or cannot be read, so the two were not compared"
                 ));
             }
-            let unseen = |work: &Work, blocks: &[Block]| match &work.body {
-                Body::Markdown(text) => left_out(text, blocks),
+            let unseen = |work: &Work| match &work.body {
+                Body::Markdown(text) => left_out(text),
                 _ => Vec::new(),
             };
-            let left_out = unseen(&work, &new);
+            let left_out = unseen(&work);
             if let Some((old, before)) = &old_work
                 && old.body != work.body
                 && matches!(work.body, Body::Markdown(_))
-                && (*before == new || unseen(old, before) != left_out)
+                && (*before == new || unseen(old) != left_out)
             {
                 view["not_compared"] =
                     json!("the source of the text also changed in a way that this page cannot mark");
             }
             view["left_out"] = json!(left_out);
             view["blocks"] = match &old_work {
-                Some((_, old)) => compared(old, &new),
+                Some((old, before)) => {
+                    let lines = lines(before, &new);
+                    let mut also = |name: &str, was: &str, now: &str| {
+                        if let Some(found) = view["also"].as_array_mut() {
+                            found.push(json!({"name": name, "was": cut(was), "now": cut(now)}));
+                        }
+                    };
+                    let (was, now) = kinds((&old.body, before), (&work.body, &new));
+                    if !was.is_empty() {
+                        also("kinds of value", &was.join("; "), &now.join("; "));
+                    }
+                    if cites_moved((old, before), (&work, &new), &lines, MANY) {
+                        let only = |one: &Work, other: &Work| {
+                            let only = one.cites.iter().filter(|cite| !other.cites.contains(cite));
+                            let each = only.map(|cite| format!("{} at {}", cite.key, json!(cite.at)));
+                            each.collect::<Vec<_>>().join("; ")
+                        };
+                        also("cited places", &only(old, &work), &only(&work, old));
+                    }
+                    compared(before, &new, lines)
+                }
                 None => new.iter().enumerate().map(|(n, block)| block_json(n, block)).collect(),
             };
             match &work.body {
@@ -339,10 +397,26 @@ impl<S: Store> Desk<S> {
     }
 
     /// The exact version of each fact that a record rests on, and what it is now.
-    async fn sources(&self, record: &Record, underneath: &[Record], bad: &mut Bad) -> Result<Value, Refusal> {
-        let keys: Vec<Key> =
-            record.fact.rests_on.iter().take(MANY).map(|source| source.key.clone()).collect();
+    ///
+    /// Also returns the name of their content, made from the same records that are shown.
+    async fn sources(
+        &self,
+        record: &Record,
+        underneath: &[Record],
+        bad: &mut Bad,
+    ) -> Result<(Value, String), Refusal> {
+        let rests_on = &record.fact.rests_on;
+        let shown = rests_on.len().min(MANY);
+        let keys: Vec<Key> = rests_on[..shown].iter().map(|source| source.key.clone()).collect();
         let histories = self.histories(&keys, bad).await?;
+        let mut more = record.clone();
+        more.fact.rests_on.drain(..shown);
+        let mut contents = self.contents(std::slice::from_ref(&more), bad).await?;
+        for (source, history) in rests_on.iter().zip(&histories) {
+            if let Some(used) = history.iter().find(|record| record.version == source.version) {
+                contents.insert((source.key.clone(), source.version), digest(&used.fact));
+            }
+        }
         // The history of a removed fact can still be read, and says nothing of its end.
         let present: BTreeSet<Key> =
             self.latest(&keys, bad).await?.into_iter().map(|record| record.key).collect();
@@ -369,18 +443,16 @@ impl<S: Store> Desk<S> {
                 let Record { fact, recorded_at, .. } = used;
                 seen["wrote"] = wrote(used);
                 seen["value"] = json!(shown_value(fact));
-                seen["kind"] = json!(fact.kind);
+                seen["terms"] = terms(fact);
                 seen["text"] = json!(cut(&fact.text));
                 seen["work"] = json!(Work::read(fact).is_some());
                 seen["recorded_at"] = json!(recorded_at);
-                seen["public_at"] = json!(fact.public_at);
-                seen["valid"] = json!(fact.valid);
                 seen["evidence"] = json!(fact.evidence);
                 seen["rests_on"] = json!(fact.rests_on);
             }
             found.entry(source.key.to_string()).or_insert(seen);
         }
-        Ok(Value::Object(found))
+        Ok((Value::Object(found), under(record, &contents)))
     }
 
     /// The versions the person really decided on, oldest first.
@@ -388,7 +460,7 @@ impl<S: Store> Desk<S> {
         let decided = |decision: &Record| {
             let first = reviewed.versions.first()?;
             let act = Review::read(&decision.fact)?.ok()?.act;
-            self.sealed(decision, &reviewed.versions)
+            self.decided_by_person(decision, reviewed)
                 .then_some((Review::version_of(decision, &first.key)?, act))
         };
         reviewed.decisions.iter().filter_map(decided).collect()
@@ -469,13 +541,10 @@ fn also(old: &Record, new: &Record) -> Vec<Value> {
     match (Work::read(was), Work::read(now)) {
         (Some(Ok(was)), Some(Ok(now))) => {
             compare("title", was.title.clone(), now.title.clone(), was.title != now.title);
-            let list = |one: &Work, other: &Work| {
-                let only = one.cites.iter().filter(|cite| !other.cites.contains(cite));
-                only.map(|cite| format!("{} at {}", cite.key, json!(cite.at))).collect::<Vec<_>>().join("; ")
-            };
-            // A corrected number moves its own citation. That is only news when the sources differ.
-            let keys = |work: &Work| work.cites.iter().map(|cite| cite.key.clone()).collect::<Vec<_>>();
-            compare("cited places", list(&was, &now), list(&now, &was), keys(&was) != keys(&now));
+        }
+        // `5` and `"5"` read the same as words.
+        (None, None) if full(&was.value) == full(&now.value) => {
+            compare("value", was.value.to_string(), now.value.to_string(), was.value != now.value);
         }
         (None, None) => compare("value", full(&was.value), full(&now.value), was.value != now.value),
         _ => {}
@@ -512,6 +581,29 @@ fn also(old: &Record, new: &Record) -> Vec<Value> {
     );
     compare("due", date(json!(was.due)), date(json!(now.due)), was.due != now.due);
     found
+}
+
+/// Whether the page has found no change to show.
+fn says_nothing(view: &Value) -> bool {
+    let none = |found: &Value| found.as_array().is_none_or(Vec::is_empty);
+    let marked = |blocks: &Value| {
+        blocks.as_array().is_some_and(|blocks| blocks.iter().any(|block| !block["change"].is_null()))
+    };
+    view["not_compared"].is_null()
+        && none(&view["also"])
+        && none(&view["source"]["lines"])
+        && !marked(&view["blocks"])
+}
+
+/// What a fact says about itself besides its value. An approval covers it, so the page shows it.
+fn terms(fact: &Fact) -> Value {
+    json!({
+        "kind": fact.kind,
+        "status": fact.status,
+        "valid": fact.valid,
+        "public_at": fact.public_at,
+        "due": fact.due,
+    })
 }
 
 fn key_is_plain(record: &Record) -> bool {
@@ -691,8 +783,13 @@ fn block_json(n: impl Into<Option<usize>>, block: &Block) -> Value {
 }
 
 /// The newer version, with each change marked and what is gone in its old place.
-fn compared(old: &[Block], new: &[Block]) -> Value {
-    let lines = lines(old, new).into_iter().map(|line| match line {
+fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Value {
+    let same = |line: &Line| match *line {
+        Line::Same { old, new } | Line::Changed { old, new } => Some((old, new)),
+        _ => None,
+    };
+    let now: HashMap<usize, usize> = lines.iter().filter_map(same).collect();
+    let lines = lines.into_iter().map(|line| match line {
         Line::Gone(before) => {
             let mut view = block_json(None, &old[before]);
             view["change"] = json!("gone");
@@ -715,6 +812,19 @@ fn compared(old: &[Block], new: &[Block]) -> Value {
                     view["gone_rows"] = json!(cells.gone_rows);
                     view["new_columns"] = json!(cells.new_columns);
                     view["gone_columns"] = json!(cells.gone_columns);
+                    view["reordered"] = json!(cells.reordered);
+                }
+            } else if let (Shape::Chart(before), Shape::Chart(chart)) = (&before.shape, &block.shape) {
+                // The table above marks the numbers. This is what only the chart shows.
+                let other_table = now.get(&before.table) != Some(&chart.table);
+                if before.line != chart.line || other_table {
+                    view["change"] = json!("changed");
+                    view["other_table"] = json!(other_table);
+                    view["drawn_before"] = json!((before.line != chart.line).then_some(if before.line {
+                        "a line"
+                    } else {
+                        "bars"
+                    }));
                 }
             } else if matches!(line, Line::Changed { .. }) {
                 let (ins, del) = words_soon(&before.text, &block.text);
@@ -731,12 +841,13 @@ fn compared(old: &[Block], new: &[Block]) -> Value {
 
 /// The lines of a page's source that changed.
 fn source_changes(old: &str, new: &str) -> Value {
-    let lines = |html: &str| -> Vec<Block> {
+    let code = |html: &str| -> Vec<Block> {
         let code =
             |line: &str| Block { shape: Shape::Code { problem: None }, text: line.into(), marks: Vec::new() };
         html.lines().map(code).collect()
     };
-    let Value::Array(mut found) = compared(&lines(old), &lines(new)) else { return Value::Null };
+    let (old, new) = (code(old), code(new));
+    let Value::Array(mut found) = compared(&old, &new, lines(&old, &new)) else { return Value::Null };
     found.retain(|line| !line["change"].is_null());
     let total = found.len();
     found.truncate(FACTS);

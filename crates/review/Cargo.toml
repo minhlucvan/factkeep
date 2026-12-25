@@ -23,6 +23,9 @@ sha2.workspace = true
 similar.workspace = true
 thiserror.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 factkeep-store-memory.workspace = true
 tempfile.workspace = true

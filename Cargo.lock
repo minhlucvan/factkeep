@@ -313,6 +313,7 @@ dependencies = [
  "getrandom",
  "hmac",
  "pollster",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

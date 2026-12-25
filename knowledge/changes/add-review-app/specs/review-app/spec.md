@@ -50,7 +50,7 @@ The app SHALL limit the size, the time and the number of requests that it takes 
 
 #### Scenario: A program sends broken requests
 - **WHEN** a program without the secret sends false lengths, endless headers and hundreds of silent connections
-- **THEN** the app still answers the person within two seconds
+- **THEN** the app still answers the person within two seconds, and an answer it already works on is not cut off
 
 ### Requirement: The person sees what waits for them
 The app SHALL list every work with where it stands, and whether it still holds.
@@ -79,6 +79,11 @@ The app SHALL compare a work with the last version the person decided on, or els
 - **WHEN** a new version has the same text, and another title, value, evidence or form
 - **THEN** each such change is named with what stood there before, and the app never says that nothing changed
 
+#### Scenario: A change that the text does not show
+- **WHEN** a new version changes the kind of a value, the order of rows or columns, the way a chart is drawn, or the place of a citation
+- **THEN** the app names that change
+- **AND** if two versions differ in a way it cannot name, it says that instead of saying that nothing changed
+
 ### Requirement: Nothing that is approved is hidden
 The app SHALL show all that a decision covers, or say what it does not show.
 
@@ -89,6 +94,14 @@ The app SHALL show all that a decision covers, or say what it does not show.
 #### Scenario: A value is too long to show
 - **WHEN** a value is cut
 - **THEN** the app says so, and the whole fact can be read as it is stored
+
+#### Scenario: A person sees all that an approval covers
+- **WHEN** a fact says how it is known, its status, when it is true, since when it is public or when to look again
+- **THEN** the app shows each of these for the fact, and for each source
+
+#### Scenario: A work rests on very many facts
+- **WHEN** a work rests on 1,100 facts
+- **THEN** the app says that number, also if it shows fewer
 
 ### Requirement: What cannot be read is said
 The app SHALL show every fact that the store cannot read, with the problem and the fix. It MUST show the other facts, and MUST NOT let a work be approved while something under it cannot be read.
@@ -137,6 +150,10 @@ A comment SHALL be kept with its place, its version and its author. After a chan
 - **WHEN** agents write 1,101 comments after it
 - **THEN** the person's comment is shown, and the app says how many others are not
 
+#### Scenario: A comment is about a version that does not exist
+- **WHEN** an agent writes a comment on version 99 of a work with one version
+- **THEN** the person can settle it
+
 ### Requirement: A decision names the version that was seen
 The app SHALL record an approval or a refusal for the exact version shown. A refusal MUST have words or an open comment on that version.
 
@@ -151,6 +168,10 @@ The app SHALL record an approval or a refusal for the exact version shown. A ref
 #### Scenario: A new version arrived while the person was reading
 - **WHEN** a person approves version 1 after version 2 was written
 - **THEN** nothing is written, and the app says that there is a newer version
+
+#### Scenario: A version changes in place while the person reads
+- **WHEN** the content of the version, or of a fact it rests on, is changed under the same version number after the person opened it
+- **THEN** no comment and no decision is written until the person has opened it again, and the page offers that
 
 #### Scenario: A person approves a work that no longer holds
 - **WHEN** a person approves a work that rests on a fact that moved
@@ -176,6 +197,14 @@ The app SHALL seal each decision and comment it writes. It MUST ignore a decisio
 - **WHEN** the content of an approved version is altered underneath the store
 - **THEN** its approval no longer counts
 
+#### Scenario: A source changes in place after the approval
+- **WHEN** a fact that an approved work rests on is changed under the same version number
+- **THEN** the approval no longer counts, and a refusal still does
+
+#### Scenario: An agent approves a proposed fact by itself
+- **WHEN** an agent writes an approval without a seal for a proposed fact
+- **THEN** the fact stays in the list of what needs attention
+
 #### Scenario: An approval comes from another store
 - **GIVEN** a work that was approved in one store
 - **WHEN** the work and its approval are copied to another store
@@ -186,7 +215,7 @@ The app SHALL seal each decision and comment it writes. It MUST ignore a decisio
 - **THEN** the settled record is the person's, and holds none of the agent's words
 
 #### Scenario: The seal key can be read by others
-- **WHEN** the key file can be read by other users of the computer
+- **WHEN** the key file can be read by other users of the computer, or belongs to one
 - **THEN** the app refuses to start and says how to fix it
 
 ### Requirement: Who wrote a version is shown as a claim

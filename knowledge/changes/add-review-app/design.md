@@ -27,7 +27,7 @@ The page is plain HTML, CSS and JavaScript, built into the program. There is no 
 
 ## Who may ask
 
-The app listens on 127.0.0.1 only. Each start makes a new secret of 32 random bytes and prints one link, `http://127.0.0.1:<port>/#open=<secret>`. The part after `#` is never sent to a server. The page keeps the secret in this origin's storage, removes it from the address, and sends it as a header with every request for data.
+The app listens on 127.0.0.1 only. Each start makes a new secret of 32 random bytes and prints one link, `http://127.0.0.1:<port>/#open=<secret>`. The part after `#` is never sent to a server. The page keeps the secret in this origin's storage, removes it from the address, and sends it as a header with every request for data. Any page can link to the app with a false secret, so the page tries a new one first and keeps it only if the app accepts it.
 
 | Attack | What stops it |
 | --- | --- |
@@ -36,7 +36,7 @@ The app listens on 127.0.0.1 only. Each start makes a new secret of 32 random by
 | Another program on another port of this computer | Browsers share cookies between ports, but not storage. This is why there is no cookie |
 | Someone on the network | The app is not reachable from it |
 | An agent guesses the secret | 256 bits, compared in constant time |
-| A local program sends broken, endless or silent requests | Headers have at most 16 KB, a body at most 100 KB, and a request 10 seconds to arrive. There are at most 64 connections, and a new one takes the place of the oldest. A program that never stops can still slow the app down while it runs |
+| A local program sends broken, endless or silent requests | Headers have at most 16 KB, a body at most 100 KB, and a request 10 seconds to arrive. There are at most 64 connections. A new one takes the place of the oldest that has not sent its request in full, and never of one that is being answered. If all 64 are being answered, the new one is closed. A program that never stops can still slow the app down while it runs |
 | A program had the app's port earlier and left a worker in the browser for that address | Use port 0: each start then gets a port that nobody could know. With a fixed port this attack is possible |
 
 Rejected: a cookie. It is simpler, but a dev server that an agent runs on another port would receive it.
@@ -57,8 +57,11 @@ Nothing but be read.
 
 An approval covers the whole fact, so the page must not hide a part of it.
 
-- Changes outside the text are named above it: title, value, text, evidence, sources, status, form and dates. The page says that nothing changed only when the two facts are equal. If two versions could not be compared, it says that too.
-- Markdown drops some words without a sign, such as the title of a link or a cell beyond the last column. The page lists the words of the source that it does not show. It does not list the language of a code block.
+- **The version number is not enough.** In a vault, `git commit --amend` changes a version under the same number. So the app names the exact record and the exact sources that it sent, by a digest. The page sends that name back with each decision and comment, and the app refuses if the store holds something else by then. It looks again on every try.
+- The status, how the fact is known, when it is true, since when it is public and when to look again stand below the title.
+- Changes outside the text are named above it: title, value, text, evidence, sources, status, form and dates. So are changes that look like nothing: `false` that became `"false"`, and a citation that moved to other words. A table says when its rows or columns have another order, and a chart when it is drawn in another way.
+- The page says that nothing changed only when the two facts are equal. If they differ and it found nothing to name, or if they could not be compared, it says so.
+- Markdown drops some words without a sign, such as the title of a link or a cell beyond the last column. The page lists the words of the source that it does not show. The parser says which part of the source each shown word came from, and everything else is looked at. So a word that is shown in one place cannot cover for a hidden one. It does not list the language of a code block.
 - "Everything that is stored" shows the fact as it is in the store, and every cut names itself.
 - **Known gap:** a page made of HTML can hide words with its own styles. The page does not find those. Changes to the source are shown, and the source is under "Everything that is stored".
 
@@ -68,13 +71,13 @@ An approval covers the whole fact, so the page must not hide a part of it.
 | --- | --- |
 | Write facts through the command line, MCP or an SDK | No. The app shows the record as "not confirmed" and ignores it |
 | Give the person's name as the writer, or commit to a vault with Git under that name | No. A name is a claim. It is shown with "Says it is by", apart from decisions, and the app never reads it to decide anything |
-| Edit the store's files, but not read the seal key | No. They also cannot change a work after it was approved: the seal covers its content |
+| Edit the store's files, but not read the seal key | No. They also cannot change a work, or a fact it rests on directly, after it was approved: the seal covers their content |
 | Copy an old, real approval | No. The seal covers the store, the work, its version, and the position of the decision in its history |
 | Run programs as the same person, with no sandbox | **Yes.** They can read the key file, read the app's memory, or press the button in a browser |
 
 The last row cannot be closed by a program on one computer where the agent and the person are the same user. A seal proves "someone who could read this key", and not "a human". To make it mean more, run agents as another user or in a sandbox that cannot read the key file. A passkey that needs a finger is the next step, and it still needs a safe place for the public key.
 
-How it works: a key of 32 random bytes in a file that only its owner can read, outside the store and the repository. The app refuses a key file that is a link, that others can read, or that lies in a folder where others can write. The app adds an HMAC-SHA256 over the name of the store, the review's key, its version, its content, and the key, version and content of the work. The app counts the newest decision whose seal is right. If later ones exist, it says how many were ignored.
+How it works: a key of 32 random bytes in a file that only its owner can read, outside the store and the repository. The app refuses a key file that is a link, that belongs to another user, that others can read, or that lies in a folder where others can write. The app adds an HMAC-SHA256 over the name of the store, the review's key, its version, its content, and the key, version and content of the work. An approval also covers a digest of each fact that the work rests on directly. If one of those is changed in place, the approval no longer counts. A refusal and a comment do not cover them: otherwise an agent could end a refusal by changing a source. The app counts the newest decision whose seal is right. If later ones exist, it says how many were ignored.
 
 A comment that an agent wrote is shown as "Not confirmed". Settling it writes a record of the person's own, without the agent's words. The person's own comments are always shown, however many the agents write.
 

@@ -1,6 +1,6 @@
 //! What every request needs: the store, the seal and the open frames.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io;
 use std::path::PathBuf;
@@ -8,11 +8,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use factkeep_contract::{
-    At, Expected, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable, Version,
+    Act, At, Expected, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable, Version,
 };
 use factkeep_core::{Finding, Reason, Stand, review, standing};
 
-use crate::seal::{Seal, secret};
+use crate::seal::{Seal, digest, secret};
 
 /// A request that cannot be answered, in words for the person.
 #[derive(Debug)]
@@ -57,6 +57,23 @@ pub type Bad = BTreeMap<Key, String>;
 pub struct Reviewed {
     pub versions: Vec<Record>,
     pub decisions: Vec<Record>,
+    /// What each approved version rests on, as it is stored now. A version is missing if that cannot be read.
+    under: BTreeMap<Version, String>,
+}
+
+/// The content of facts at exact versions, each as its digest.
+pub type Contents = HashMap<(Key, Version), String>;
+
+/// Names the exact facts that a record rests on directly.
+pub fn under(record: &Record, contents: &Contents) -> String {
+    let sources = record.fact.rests_on.iter();
+    let each = sources.map(|source| (source, contents.get(&(source.key.clone(), source.version))));
+    digest(&each.collect::<Vec<_>>())
+}
+
+/// Names exactly what a person was shown: the record, and what it rests on directly.
+pub fn shown(record: &Record, under: &str) -> String {
+    digest(&(&record.key, record.version, &record.fact, under))
 }
 
 impl<S: Store> Desk<S> {
@@ -132,7 +149,55 @@ impl<S: Store> Desk<S> {
         let versions = self.histories(keys, bad).await?;
         let decided = self.histories(&decisions, bad).await?;
         let both = versions.into_iter().zip(decided);
-        Ok(both.map(|(versions, decisions)| Reviewed { versions, decisions }).collect())
+        let mut found: Vec<Reviewed> = both
+            .map(|(versions, decisions)| Reviewed { versions, decisions, under: BTreeMap::new() })
+            .collect();
+
+        // Only what the person approved counts, so that an agent cannot make the app read more.
+        let approved = |reviewed: &Reviewed| -> Vec<Version> {
+            let decisions = reviewed.decisions.iter().filter(|decision| {
+                let review = Review::read(&decision.fact).and_then(Result::ok);
+                review.is_some_and(|review| review.act == Act::Approve)
+                    && self.sealed(decision, &reviewed.versions)
+            });
+            let of = |decision| Review::version_of(decision, &reviewed.versions.first()?.key);
+            decisions.filter_map(of).collect()
+        };
+        let wanted: Vec<Vec<Version>> = found.iter().map(approved).collect();
+        let records = |reviewed: &Reviewed, wanted: &[Version]| -> Vec<Record> {
+            reviewed.versions.iter().filter(|record| wanted.contains(&record.version)).cloned().collect()
+        };
+        let records: Vec<Vec<Record>> =
+            found.iter().zip(&wanted).map(|(reviewed, wanted)| records(reviewed, wanted)).collect();
+        // Whoever shows a work reads what is under it too, and says there what cannot be read.
+        let mut unread = Bad::new();
+        let contents = self.contents(&records.concat(), &mut unread).await?;
+        for (reviewed, records) in found.iter_mut().zip(&records) {
+            let whole = |record: &&Record| {
+                !record.fact.rests_on.iter().any(|source| unread.contains_key(&source.key))
+            };
+            let each = records.iter().filter(whole).map(|record| (record.version, under(record, &contents)));
+            reviewed.under = each.collect();
+        }
+        Ok(found)
+    }
+
+    /// The content of everything that these records rest on directly, at the versions they used.
+    pub async fn contents(&self, records: &[Record], bad: &mut Bad) -> Result<Contents, StoreError> {
+        let mut wanted: BTreeMap<Key, BTreeSet<Version>> = BTreeMap::new();
+        for source in records.iter().flat_map(|record| &record.fact.rests_on) {
+            wanted.entry(source.key.clone()).or_default().insert(source.version);
+        }
+        let keys: Vec<Key> = wanted.keys().cloned().collect();
+        let mut found = Contents::new();
+        for keys in keys.chunks(PAGE) {
+            for record in self.histories(keys, bad).await?.iter().flatten() {
+                if wanted.get(&record.key).is_some_and(|versions| versions.contains(&record.version)) {
+                    found.insert((record.key.clone(), record.version), digest(&record.fact));
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Refuses if someone removed the fact. Its history can still be read, so that is easy to miss.
@@ -159,11 +224,23 @@ impl<S: Store> Desk<S> {
 
     /// Whether the app itself wrote a review, and what it is about has not been altered since.
     pub fn sealed(&self, stored: &Record, versions: &[Record]) -> bool {
-        let about = versions.first().and_then(|first| {
-            let version = Review::version_of(stored, &first.key)?;
-            versions.iter().find(|record| record.version == version)
-        });
-        about.is_some_and(|about| self.seal.holds(stored, about))
+        self.sealed_with(stored, versions).is_some()
+    }
+
+    fn sealed_with(&self, stored: &Record, versions: &[Record]) -> Option<(Version, String)> {
+        let version = Review::version_of(stored, &versions.first()?.key)?;
+        let about = versions.iter().find(|record| record.version == version)?;
+        Some((version, self.seal.holds(stored, about)?))
+    }
+
+    /// Whether a decision is the person's, and still about what they saw. An approval also covers what is under the
+    /// work, so it ends when someone changes that in place. A refusal stands, whatever the sources say.
+    pub fn decided_by_person(&self, decision: &Record, reviewed: &Reviewed) -> bool {
+        self.sealed_with(decision, &reviewed.versions).is_some_and(|(version, then)| {
+            let now = reviewed.under.get(&version);
+            // What cannot be read cannot be compared. The page says then that nobody can check the work.
+            then.is_empty() || now.is_none_or(|now| *now == then)
+        })
     }
 
     /// Whether a comment still asks for something. Only the person can settle what the person asked.
@@ -177,7 +254,7 @@ impl<S: Store> Desk<S> {
     }
 
     pub fn stand<'a>(&self, record: &Record, reviewed: &'a Reviewed) -> Stand<'a> {
-        standing(record, &reviewed.decisions, |decision| self.sealed(decision, &reviewed.versions))
+        standing(record, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed))
     }
 
     /// Changes when anything a person sees about this fact may have changed.
@@ -226,11 +303,13 @@ pub fn comment(of: &Key, key: &Key) -> Option<u64> {
 
 /// A person who mends a fact that could not be read must see it, so those count too.
 pub fn mark(records: &[Record], bad: &Bad) -> String {
-    let newest = records.iter().map(|record| record.commit.0).max().unwrap_or_default();
-    let mut problems = DefaultHasher::new();
-    bad.hash(&mut problems);
-    // A removed fact leaves no newer commit behind, so the number of facts counts too.
-    format!("{newest}-{}-{:x}", records.len(), problems.finish())
+    let mut all = DefaultHasher::new();
+    bad.hash(&mut all);
+    // The whole record counts and not only its version: with Git, someone can change a version in place.
+    for record in records {
+        serde_json::to_vec(record).unwrap_or_else(|_| unreachable!("records are always JSON")).hash(&mut all);
+    }
+    format!("{:x}", all.finish())
 }
 
 /// Refuses to go on around the facts that cannot be read.

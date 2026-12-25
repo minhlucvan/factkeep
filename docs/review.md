@@ -57,7 +57,7 @@ The first page lists every work and what waits for you. Open "What our website c
 
 1. **Follow a number.** Underlined words have a source. Press `20 dollars` to see the fact, its version, its dates and the exact words that prove it.
 2. **Comment.** Press a number or a cell, or select words, and write what is wrong.
-3. **Approve or refuse.** Your decision is about this exact version. If the agent changes the work, the new version waits for you again, and the app marks what changed.
+3. **Approve or refuse.** Your decision is about exactly what you see. If someone changes that version or one of its sources while you read, the app saves nothing and asks you to open it again. If the agent changes the work, the new version waits for you again, and the app marks what changed.
 
 You do not have to save anything. Each comment and decision is stored at once, next to the facts. Times are in UTC until you set your `utc_offset`: see [Commands](commands.md#where-the-facts-are).
 
@@ -65,7 +65,7 @@ You do not have to save anything. Each comment and decision is stored at once, n
 
 An agent that uses the same store finds your refusal and your comments with `factkeep find --scope reviews`. `factkeep get` shows the words of a comment. The agent corrects the fact that was wrong, writes a new version of the work, and that version comes back to you.
 
-If a source changes after you approved a work, the app says that the work no longer holds. Your approval stays in the history.
+If a source changes after you approved a work, the app says that the work no longer holds. Your approval stays in the history. If someone rewrites an approved version or its source in place, for example with `git commit --amend`, the approval no longer counts.
 
 ## What an approval is worth
 
@@ -84,5 +84,6 @@ When you decide, the app seals your decision with a key that it made on the firs
 | it is shown only at a terminal | Type the command yourself in a terminal. A script or an agent cannot start it |
 | no store is named | Go to the folder of your project, or add `--store` |
 | other users can read the seal key | Run the `chmod` command that it shows |
+| the seal key belongs to another user | Move that file away, and the app makes a key of your own |
 
 [Commands](commands.md#review) lists the options.

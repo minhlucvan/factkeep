@@ -192,7 +192,15 @@ impl<S: Store> Desk<S> {
         self.raw(&format!("GET {path}"), &[("Host", &host), ("Authorization", &secret)], "")
     }
 
-    pub fn post(&self, path: &str, body: Value) -> Answer {
+    /// Sends what the page would. It has read the version it speaks about, and says what it saw.
+    pub fn post(&self, path: &str, mut body: Value) -> Answer {
+        let speaks = ["/api/comment", "/api/decide"].contains(&path);
+        if let Some(body) = body.as_object_mut().filter(|body| speaks && !body.contains_key("shown")) {
+            let (name, version) = (body.get("key").and_then(Value::as_str), body.get("version"));
+            let seen = self.get(&format!("/api/work?key={}&version={}", name.unwrap_or(""), json!(version)));
+            let shown = if seen.status == 200 { seen.json()["shown"].clone() } else { json!("") };
+            body.insert("shown".into(), shown);
+        }
         let (host, secret) = (format!("127.0.0.1:{}", self.port), format!("Bearer {}", self.secret));
         let headers = [
             ("Host", host.as_str()),

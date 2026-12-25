@@ -88,6 +88,12 @@ impl Drop for Running {
 
 impl Running {
     fn ask(&self, first: &str, body: &str) -> Value {
+        let answer = self.send(first, body);
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        serde_json::from_str(answer.split_once("\r\n\r\n").unwrap().1).unwrap()
+    }
+
+    fn send(&self, first: &str, body: &str) -> String {
         let mut stream = TcpStream::connect(&self.address).unwrap();
         let Self { address, secret, .. } = self;
         let length = body.len();
@@ -98,8 +104,7 @@ impl Running {
         stream.write_all(request.as_bytes()).unwrap();
         let mut answer = String::new();
         stream.read_to_string(&mut answer).unwrap();
-        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-        serde_json::from_str(answer.split_once("\r\n\r\n").unwrap().1).unwrap()
+        answer
     }
 
     fn standing(&self) -> Value {
@@ -127,9 +132,11 @@ fn a_person_decides_and_the_next_start_still_knows() {
     let place = Place::new();
     let app = place.start("--by Mai");
     assert_eq!(app.standing(), "waiting");
+    let shown = &app.ask("GET /api/work?key=reports/july", "")["shown"];
     app.ask(
         "POST /api/decide",
-        &json!({"key": "reports/july", "version": 1, "act": "approve", "words": ""}).to_string(),
+        &json!({"key": "reports/july", "version": 1, "shown": shown, "act": "approve", "words": ""})
+            .to_string(),
     );
     assert_eq!(app.standing(), "approved");
     app.stop();
@@ -188,4 +195,39 @@ fn a_start_that_makes_no_sense_is_refused() {
         assert!(output.status.code() == Some(2) && message.contains(expected), "{args:?}: {message}");
     }
     assert!(!Path::new(&place.work().join("nowhere")).exists());
+}
+
+/// Scenario: review-app: A version changes in place while the person reads
+#[test]
+fn a_commit_that_is_amended_is_not_approved_unseen() {
+    let place = Place::new();
+    let git = |args: &[&str]| {
+        let output = place.prepare("git").args(args).output().unwrap();
+        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    for (name, value) in
+        [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")]
+    {
+        git(&["config", name, value]);
+    }
+    fs::create_dir(place.work().join("notes")).unwrap();
+    let work = json!({"work": {"title": "Pay", "body": {"markdown": "Pay Ann 100."}}}).to_string();
+    let store = ["--store", "vault://notes"];
+    let added = place.run(&[&["add", "pay", "--kind", "derived", "--value", &work][..], &store].concat());
+    assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
+
+    let app = place.start("--by Mai --store vault://notes");
+    let seen = app.ask("GET /api/work?key=pay", "");
+    let note = place.work().join("notes/pay.md");
+    let text = fs::read_to_string(&note).unwrap();
+    assert!(text.contains("Pay Ann 100."), "{text}");
+    fs::write(&note, text.replace("Pay Ann 100.", "Pay Eve 900000.")).unwrap();
+    git(&["commit", "-qa", "--amend", "--no-edit"]);
+    assert_ne!(app.ask("GET /api/pulse?key=pay", "")["mark"], seen["mark"]);
+    let asked = json!({"key": "pay", "version": 1, "act": "approve", "words": "", "shown": seen["shown"]});
+    let answer = app.send("POST /api/decide", &asked.to_string());
+    assert!(answer.starts_with("HTTP/1.1 409"), "{answer}");
+    assert_eq!(app.ask("GET /api/work?key=pay", "")["standing"], "waiting");
+    app.stop();
 }

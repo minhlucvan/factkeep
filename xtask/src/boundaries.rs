@@ -52,6 +52,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "getrandom",
             "hmac",
             "pollster",
+            "rustix",
             "serde",
             "serde_json",
             "sha2",

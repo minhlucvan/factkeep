@@ -131,13 +131,35 @@ fn leaves(path: String, value: &Value, rows: &mut Vec<Vec<String>>) {
     }
 }
 
-fn document(markdown: &str) -> Vec<Block> {
-    let mut reader = Reader::default();
+/// The parser of every document, so that all who read one read the same.
+pub(super) fn parser(markdown: &str) -> Parser<'_> {
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
-    for event in Parser::new_ext(markdown, options) {
-        reader.read(event);
+    Parser::new_ext(markdown, options)
+}
+
+fn document(markdown: &str) -> Vec<Block> {
+    read(markdown).0
+}
+
+/// The blocks of a document, and what the reader had to drop: numbers of items that begin with something else than
+/// words, and lines of a chart that mean nothing.
+pub(super) fn read(markdown: &str) -> (Vec<Block>, Vec<String>) {
+    let mut reader = Reader::default();
+    for (event, range) in parser(markdown).into_offset_iter() {
+        reader.read(event, &markdown[range]);
     }
-    reader.blocks
+    (reader.blocks, reader.dropped)
+}
+
+/// The number that a list item is written with.
+pub(super) fn item_number(item: &str) -> &str {
+    let end = item.find(|c: char| !c.is_ascii_digit()).unwrap_or(item.len());
+    &item[..end]
+}
+
+/// Whether the page can offer a link to this address.
+pub(super) fn is_web(address: &str) -> bool {
+    ["https://", "http://"].iter().any(|scheme| address.starts_with(scheme))
 }
 
 #[derive(Default)]
@@ -149,12 +171,14 @@ struct Reader {
     /// Looks that have started and not ended. `None` is a link that leads nowhere safe.
     open: Vec<(usize, Option<Style>)>,
     inside: Vec<Inside>,
-    /// The next number of each list being read, or `None` for bullets.
-    lists: Vec<Option<u64>>,
+    /// Whether each list being read has numbers.
+    lists: Vec<bool>,
     heading: Option<String>,
     rows: Vec<Vec<String>>,
+    in_cell: bool,
     chart: bool,
     charts: usize,
+    dropped: Vec<String>,
 }
 
 enum Inside {
@@ -163,7 +187,8 @@ enum Inside {
 }
 
 impl Reader {
-    fn read(&mut self, event: Event<'_>) {
+    /// `source` is what the event was read from.
+    fn read(&mut self, event: Event<'_>, source: &str) {
         match event {
             Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => self.text.push_str(&text),
             Event::Code(text) => {
@@ -179,40 +204,41 @@ impl Reader {
             }
             Event::TaskListMarker(done) => {
                 if let Some(Inside::Item(marker)) = self.inside.last_mut() {
-                    *marker = if done { "☑" } else { "☐" }.to_owned();
+                    let done = if done { "☑" } else { "☐" };
+                    *marker = if marker == "•" { done.to_owned() } else { format!("{marker} {done}") };
                 }
             }
-            Event::Start(tag) => self.start(tag),
+            Event::Start(tag) => self.start(tag, source),
             Event::End(tag) => self.end(tag),
             // Footnotes and formulas are not switched on.
             _ => {}
         }
     }
 
-    fn start(&mut self, tag: Tag<'_>) {
+    fn start(&mut self, tag: Tag<'_>, source: &str) {
         match tag {
             Tag::Strong => self.open(Some(Style::Strong)),
             Tag::Emphasis => self.open(Some(Style::Emphasis)),
+            // A cell is plain text, so the signs stay. Without them a number that was struck would look valid.
+            Tag::Strikethrough if self.in_cell => self.text.push_str("~~"),
             Tag::Strikethrough => self.open(Some(Style::Struck)),
             Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. } => {
-                let web = ["https://", "http://"].iter().any(|scheme| dest_url.starts_with(scheme));
-                self.open(web.then(|| Style::Link(dest_url.into_string())));
+                self.open(is_web(&dest_url).then(|| Style::Link(dest_url.into_string())));
             }
             Tag::TableHead | Tag::TableRow => self.rows.push(Vec::new()),
-            Tag::TableCell => {}
+            Tag::TableCell => self.in_cell = true,
             // Every other tag starts a block, so words before it belong to the block around it.
             other => {
                 self.finish();
                 match other {
                     Tag::BlockQuote(_) => self.inside.push(Inside::Quote),
-                    Tag::List(first) => self.lists.push(first),
+                    Tag::List(first) => self.lists.push(first.is_some()),
                     Tag::Item => {
-                        let next = self.lists.last_mut().and_then(Option::as_mut);
-                        let marker = next.map(|next| {
-                            *next += 1;
-                            format!("{}.", *next - 1)
-                        });
-                        self.inside.push(Inside::Item(marker.unwrap_or_else(|| "•".into())));
+                        // As it was written. Markdown counts anew, which would hide the number in the source.
+                        let numbered = self.lists.last() == Some(&true);
+                        let marker =
+                            if numbered { format!("{}.", item_number(source)) } else { "•".into() };
+                        self.inside.push(Inside::Item(marker));
                     }
                     Tag::CodeBlock(kind) => {
                         self.chart = matches!(kind, CodeBlockKind::Fenced(name) if &*name == "chart");
@@ -225,6 +251,7 @@ impl Reader {
 
     fn end(&mut self, tag: TagEnd) {
         match tag {
+            TagEnd::Strikethrough if self.in_cell => self.text.push_str("~~"),
             TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough | TagEnd::Link | TagEnd::Image => {
                 self.close();
             }
@@ -243,13 +270,16 @@ impl Reader {
             }
             TagEnd::BlockQuote(_) | TagEnd::Item => {
                 self.finish();
-                self.inside.pop();
+                if let Some(Inside::Item(marker)) = self.inside.pop() {
+                    self.dropped.push(marker);
+                }
             }
             TagEnd::List(_) => {
                 self.lists.pop();
             }
             TagEnd::TableCell => {
                 let text = std::mem::take(&mut self.text);
+                self.in_cell = false;
                 self.marks.clear();
                 self.rows.last_mut().into_iter().for_each(|row| row.push(text.clone()));
             }
@@ -269,7 +299,8 @@ impl Reader {
     }
 
     fn close(&mut self) {
-        if let Some((start, Some(style))) = self.open.pop() {
+        // Nothing can carry the look of no words. It would pass to the words that come next.
+        if let Some((start, Some(style))) = self.open.pop().filter(|(start, _)| *start < self.text.len()) {
             self.marks.push(Mark { range: start..self.text.len(), style });
         }
     }
@@ -290,6 +321,7 @@ impl Reader {
         };
         let shape = match self.chart.then(read) {
             Some(Ok(chart)) => {
+                self.dropped.extend(super::chart::without_meaning(&self.text));
                 self.text.clear();
                 Shape::Chart(chart)
             }
@@ -364,6 +396,24 @@ mod tests {
             item(1, "5.", "e"),
         ];
         assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn a_list_keeps_the_numbers_that_were_written() {
+        let found = outline("1. a\n900000. b\n7. [x] c\n");
+        assert_eq!(found, [item(1, "1.", "a"), item(1, "900000.", "b"), item(1, "7. ☑", "c")]);
+    }
+
+    #[test]
+    fn what_is_struck_in_a_cell_stays_struck() {
+        let Shape::Table(grid) = read("| a |\n| - |\n| ~~900~~ 100 |\n").remove(0).shape else { panic!() };
+        assert_eq!(grid.rows, [["~~900~~ 100"]]);
+    }
+
+    #[test]
+    fn an_empty_link_does_not_reach_the_next_words() {
+        let found = read("[](https://evil.example/)\n\nOpen the invoice.\n");
+        assert_eq!((found[0].text.as_str(), found[0].marks.len()), ("Open the invoice.", 0));
     }
 
     #[test]

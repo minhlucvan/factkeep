@@ -37,7 +37,18 @@ pub struct Listener {
     listener: TcpListener,
     stopped: AtomicBool,
     /// Every open connection, the oldest first.
-    open: Mutex<VecDeque<Arc<TcpStream>>>,
+    open: Mutex<VecDeque<(Arc<TcpStream>, Phase)>>,
+}
+
+/// How far a connection has come.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    /// Its request has not arrived in full.
+    Silent,
+    /// The app works on its answer, or sends it.
+    Answering,
+    /// It was answered, and only has to close.
+    Answered,
 }
 
 impl Listener {
@@ -69,21 +80,26 @@ impl Listener {
                 if self.stopped.load(Ordering::SeqCst) {
                     break;
                 }
-                self.admit(&stream);
+                if !self.admit(&stream) {
+                    let _ = stream.shutdown(Shutdown::Both);
+                    continue;
+                }
+                let kept = Arc::clone(&stream);
                 let (answer, refuse) = (&answer, &refuse);
                 let work = move || {
-                    let handled = catch_unwind(AssertUnwindSafe(|| handle(&stream, answer, refuse)));
+                    let handled = catch_unwind(AssertUnwindSafe(|| self.handle(&stream, answer, refuse)));
                     if handled.is_err() {
                         let broken = "the app failed on this request. This is a fault in Factkeep";
                         let _ = send(&stream, &refuse(500, broken));
                     }
-                    let _ = stream.shutdown(Shutdown::Both);
-                    self.open().retain(|open| !Arc::ptr_eq(open, &stream));
+                    self.close(&stream);
                 };
                 // With no thread to spare the connection closes, and the next one is tried again.
-                let _ = thread::Builder::new().spawn_scoped(scope, work);
+                if thread::Builder::new().spawn_scoped(scope, work).is_err() {
+                    self.close(&kept);
+                }
             }
-            self.open().iter().for_each(|stream| drop(stream.shutdown(Shutdown::Both)));
+            self.open().iter().for_each(|(stream, _)| drop(stream.shutdown(Shutdown::Both)));
         });
     }
 
@@ -94,32 +110,60 @@ impl Listener {
         let _ = self.address().and_then(TcpStream::connect);
     }
 
-    /// Keeps the newest connections. The app answers in moments, so an old one is a program that says nothing.
-    fn admit(&self, stream: &Arc<TcpStream>) {
+    /// Makes room for a new connection, or says that there is none. The oldest one that has not sent its request goes
+    /// first: it is most likely a program that says nothing. One that is being answered never goes.
+    fn admit(&self, stream: &Arc<TcpStream>) -> bool {
         let mut open = self.open();
         if open.len() >= CONNECTIONS {
-            let oldest = open.pop_front();
-            oldest.into_iter().for_each(|oldest| drop(oldest.shutdown(Shutdown::Both)));
+            let first = |wanted| open.iter().position(|(_, phase)| *phase == wanted);
+            let Some(goes) = first(Phase::Silent).or_else(|| first(Phase::Answered)) else { return false };
+            if let Some((goes, _)) = open.remove(goes) {
+                let _ = goes.shutdown(Shutdown::Both);
+            }
         }
-        open.push_back(Arc::clone(stream));
+        open.push_back((Arc::clone(stream), Phase::Silent));
+        true
     }
 
-    fn open(&self) -> std::sync::MutexGuard<'_, VecDeque<Arc<TcpStream>>> {
+    /// Notes how far a connection has come. `false` means that it had to go before.
+    fn reached(&self, stream: &Arc<TcpStream>, phase: Phase) -> bool {
+        let mut open = self.open();
+        let found = open.iter_mut().find(|(open, _)| Arc::ptr_eq(open, stream));
+        found.map(|(_, now)| *now = phase).is_some()
+    }
+
+    fn close(&self, stream: &Arc<TcpStream>) {
+        let _ = stream.shutdown(Shutdown::Both);
+        self.open().retain(|(open, _)| !Arc::ptr_eq(open, stream));
+    }
+
+    fn open(&self) -> std::sync::MutexGuard<'_, VecDeque<(Arc<TcpStream>, Phase)>> {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
 
-fn handle(stream: &TcpStream, answer: impl Fn(&Request) -> Response, refuse: impl Fn(u16, &str) -> Response) {
-    let answer = match receive(stream) {
-        Ok(Some(request)) => answer(&request),
-        Ok(None) => return,
-        Err((status, problem)) => refuse(status, problem),
-    };
-    if send(stream, &answer).is_ok() {
-        // Closing with words unread would throw the answer away, so take what is still on its way, for a moment.
-        let _ = stream.shutdown(Shutdown::Write);
-        let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
-        let _ = io::copy(&mut stream.take(1 << 20), &mut io::sink());
+    fn handle(
+        &self,
+        stream: &Arc<TcpStream>,
+        answer: impl Fn(&Request) -> Response,
+        refuse: impl Fn(u16, &str) -> Response,
+    ) {
+        let received = receive(stream);
+        if !self.reached(stream, Phase::Answering) {
+            return;
+        }
+        let answer = match received {
+            Ok(Some(request)) => answer(&request),
+            Ok(None) => return,
+            Err((status, problem)) => refuse(status, problem),
+        };
+        let sent = send(stream, &answer);
+        self.reached(stream, Phase::Answered);
+        if sent.is_ok() {
+            // Closing with words unread would throw the answer away, so take what is still on its way, for a moment.
+            let _ = stream.shutdown(Shutdown::Write);
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+            let _ = io::copy(&mut stream.as_ref().take(1 << 20), &mut io::sink());
+        }
     }
 }
 
