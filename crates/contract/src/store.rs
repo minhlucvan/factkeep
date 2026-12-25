@@ -66,7 +66,6 @@ pub struct Expected {
 
 /// The result of a commit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Committed {
     /// The new commit.
     pub commit: CommitId,
@@ -78,7 +77,6 @@ pub struct Committed {
 
 /// What changed after a commit.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Changed {
     /// The newest version of each fact that changed, the oldest change first.
     pub records: Vec<Record>,
@@ -97,7 +95,7 @@ pub struct Page {
 }
 
 /// Why a store refused or failed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StoreError {
     /// Someone else wrote first.
@@ -128,6 +126,9 @@ pub enum StoreError {
          space at the ends"
     )]
     WrongName(String),
+    /// Whoever asks may not do this. Only a store that knows who asks says so.
+    #[error("this is not allowed: {0}")]
+    NotAllowed(String),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
@@ -138,7 +139,6 @@ pub enum StoreError {
 
 /// A fact that is in the store but cannot be read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Unreadable {
     /// The fact.
     pub key: Key,

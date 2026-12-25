@@ -1,0 +1,36 @@
+[package]
+name = "factkeep-server"
+description = "One server for teams of agents and people: keys, facts, files, tasks and MCP over HTTP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+factkeep-app.workspace = true
+factkeep-contract.workspace = true
+factkeep-mcp.workspace = true
+factkeep-store-sqlite.workspace = true
+factkeep-team.workspace = true
+getrandom.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+pollster.workspace = true
+rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "time"] }
+tokio-util.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

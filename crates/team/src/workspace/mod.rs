@@ -25,15 +25,15 @@ pub const LARGEST: u64 = 100 * 1024 * 1024;
 /// What a workspace needs from the place where the tasks are, here or on a server.
 pub trait Desk {
     /// These versions, or the newest where none is given. `None` where there is nothing.
-    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Refusal>;
+    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Box<Refusal>>;
     /// Whether this file is there.
-    fn has(&self, file: &Hash) -> Result<bool, Refusal>;
+    fn has(&self, file: &Hash) -> Result<bool, Box<Refusal>>;
     /// Gives a file. Its bytes are checked against its hash there.
-    fn send(&self, file: &Hash, size: u64, from: &mut dyn Read) -> Result<(), Refusal>;
+    fn send(&self, file: &Hash, size: u64, from: &mut dyn Read) -> Result<(), Box<Refusal>>;
     /// Brings a file. Its bytes are checked against its hash here.
-    fn fetch(&self, file: &Hash, into: &mut dyn Write) -> Result<(), Refusal>;
+    fn fetch(&self, file: &Hash, into: &mut dyn Write) -> Result<(), Box<Refusal>>;
     /// Writes everything in one commit, or nothing.
-    fn push(&self, push: &Push) -> Result<Pushed, Refusal>;
+    fn push(&self, push: &Push) -> Result<Pushed, Box<Refusal>>;
 }
 
 /// Why a pull or a push stopped.
@@ -50,7 +50,7 @@ pub enum Stopped {
     Moved(Vec<Aside>),
     /// The place where the tasks are refused.
     #[error("{}", .0.message)]
-    Desk(Refusal),
+    Desk(Box<Refusal>),
 }
 
 /// The version of someone else, beside the file of the agent.
@@ -91,8 +91,8 @@ impl Stopped {
     }
 }
 
-impl From<Refusal> for Stopped {
-    fn from(refusal: Refusal) -> Self {
+impl From<Box<Refusal>> for Stopped {
+    fn from(refusal: Box<Refusal>) -> Self {
         Self::Desk(refusal)
     }
 }

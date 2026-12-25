@@ -1,0 +1,163 @@
+//! Running: the lock, the connections, and a stop that loses nothing.
+
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use factkeep_app::Error;
+use hyper::server::conn::http1;
+use hyper_util::rt::{TokioIo, TokioTimer};
+use hyper_util::server::graceful::GracefulShutdown;
+use hyper_util::service::TowerToHyperService;
+use tokio::net::TcpListener;
+use tokio::sync::{Semaphore, watch};
+
+use crate::line::Line;
+use crate::page::Sessions;
+use crate::{Folder, Server, routes};
+
+/// How many connections are open at once. More wait at the door.
+const CONNECTIONS: usize = 1024;
+/// Files that the server needs besides its connections: three for each store, and those that go in and out.
+const SPARE_FILES: u64 = 256;
+/// How long a client may take to say what it wants, and how long a quiet connection stays open.
+const HEADERS: Duration = Duration::from_secs(20);
+/// The most bytes that the headers of a request may have.
+const MOST_HEADERS: usize = 64 * 1024;
+/// How long requests that still run may take after the signal to stop.
+const GRACE: Duration = Duration::from_secs(30);
+/// How many threads wait for the disk.
+const THREADS: usize = 64;
+
+/// How to run.
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// Where to listen. Port 0 takes any that is free.
+    pub listen: SocketAddr,
+    /// A proxy in front does TLS, so other computers may reach this one.
+    pub behind_tls_proxy: bool,
+    /// The most bytes that a file may have.
+    pub most_file: u64,
+}
+
+/// Runs until a signal to stop comes. It says where it listens, and then one line for each request, on standard error.
+pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
+    if !options.listen.ip().is_loopback() && !options.behind_tls_proxy {
+        return Err(Error::Invalid(format!(
+            "other computers could reach {}, and keys would cross the network in the open: listen on 127.0.0.1, \
+             or put a proxy with TLS in front and say --behind-tls-proxy",
+            options.listen
+        )));
+    }
+    let _lock = folder.lock()?;
+    let failed = |error: std::io::Error| Error::Invalid(format!("the server cannot run: {error}"));
+    let runtime =
+        tokio::runtime::Builder::new_multi_thread().enable_all().max_blocking_threads(THREADS).build();
+    let runtime = runtime.map_err(failed)?;
+    let server = Arc::new(Server {
+        folder,
+        open: Mutex::default(),
+        loads: Mutex::default(),
+        sessions: Sessions::new(options.behind_tls_proxy),
+        secure: options.behind_tls_proxy,
+        most_file: options.most_file,
+        stop: watch::Sender::new(false),
+    });
+    let done = runtime.block_on(listen(server, options.listen));
+    // A write that nobody waits for any more is still finished.
+    runtime.shutdown_timeout(GRACE);
+    done
+}
+
+async fn listen(server: Arc<Server>, address: SocketAddr) -> Result<(), Error> {
+    let listener = TcpListener::bind(address).await.map_err(|error| {
+        Error::Invalid(format!(
+            "the server cannot listen on {address}: {error}: choose another with --listen"
+        ))
+    })?;
+    let mut end = std::pin::pin!(signal()?);
+    let address = listener.local_addr().unwrap_or(address);
+    eprintln!("factkeep: listening on http://{address}");
+
+    let app = routes::router(&server);
+    let places = Arc::new(Semaphore::new(connections()));
+    let open = GracefulShutdown::new();
+    loop {
+        let place = tokio::select! {
+            () = &mut end => break,
+            place = Arc::clone(&places).acquire_owned() => place,
+        };
+        let stream = tokio::select! {
+            () = &mut end => break,
+            stream = listener.accept() => stream,
+        };
+        let stream = match stream {
+            Ok((stream, _)) => stream,
+            Err(error) => {
+                // One client may have left. If there are no more files to open, waiting helps.
+                eprintln!("factkeep: a connection could not be taken: {error}");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        };
+        // Answers are small and someone waits for them.
+        let _ = stream.set_nodelay(true);
+        let connection = http1::Builder::new()
+            .timer(TokioTimer::new())
+            .header_read_timeout(HEADERS)
+            .max_buf_size(MOST_HEADERS)
+            .serve_connection(TokioIo::new(Line::new(stream)), TowerToHyperService::new(app.clone()));
+        let connection = open.watch(connection);
+        tokio::spawn(async move {
+            let _place = place;
+            // It ends in many harmless ways, and each request has its own line in the log.
+            let _ = connection.await;
+        });
+    }
+
+    eprintln!("factkeep: stopping");
+    drop(listener);
+    server.stop.send_replace(true);
+    if tokio::time::timeout(GRACE, open.shutdown()).await.is_err() {
+        eprintln!("factkeep: some requests took too long and were cut off");
+    }
+    Ok(())
+}
+
+/// As many as the system lets us open, with some files to spare.
+fn connections() -> usize {
+    #[cfg(unix)]
+    {
+        use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+        let wanted = CONNECTIONS as u64 + SPARE_FILES;
+        let now = getrlimit(Resource::Nofile);
+        if now.current.is_some_and(|files| files < wanted) {
+            let more = Some(now.maximum.map_or(wanted, |most| most.min(wanted)));
+            let _ = setrlimit(Resource::Nofile, Rlimit { current: more, maximum: now.maximum });
+        }
+        let files = getrlimit(Resource::Nofile).current.unwrap_or(wanted);
+        let left = usize::try_from(files.saturating_sub(SPARE_FILES)).unwrap_or(CONNECTIONS);
+        left.clamp(16, CONNECTIONS)
+    }
+    #[cfg(not(unix))]
+    CONNECTIONS
+}
+
+/// Ends when someone presses Ctrl-C or the system says stop.
+fn signal() -> Result<impl Future<Output = ()>, Error> {
+    let failed = |error: std::io::Error| Error::Invalid(format!("the server cannot hear a stop: {error}"));
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut stop = signal(SignalKind::terminate()).map_err(failed)?;
+        let mut key = signal(SignalKind::interrupt()).map_err(failed)?;
+        Ok(async move {
+            tokio::select! { _ = stop.recv() => {}, _ = key.recv() => {} }
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = failed;
+        Ok(async { drop(tokio::signal::ctrl_c().await) })
+    }
+}

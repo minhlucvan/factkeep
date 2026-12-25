@@ -1,0 +1,218 @@
+//! The folder of a server: its workspaces, its keys, and the lock that keeps a second server out.
+
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use factkeep_app::Error;
+use factkeep_contract::{Clock, Key};
+use factkeep_store_sqlite::SqliteStore;
+use factkeep_team::shapes::Role;
+
+use crate::keys::{KeyLine, Keys};
+
+const KEYS: &str = "keys.db";
+const LOCK: &str = "server.lock";
+const WORKSPACES: &str = "workspaces";
+pub(crate) const FACTS: &str = "facts.db";
+pub(crate) const FILES: &str = "files";
+
+/// Everything one server keeps.
+pub struct Folder {
+    path: PathBuf,
+    clock: Clock,
+    keys: Keys,
+}
+
+/// While this lives, no other server can use the folder. It ends with the program, however that ends.
+pub(crate) struct Lock(#[expect(dead_code, reason = "holding the open file is all it does")] File);
+
+impl Folder {
+    /// Makes the folder of a new server. Only you can read it.
+    pub fn init(path: &Path, clock: Clock) -> Result<Self, Error> {
+        let used = match fs::read_dir(path) {
+            Ok(mut entries) => entries.next().is_some(),
+            Err(error) if error.kind() == ErrorKind::NotFound => false,
+            Err(error) => return Err(unusable(path, &error)),
+        };
+        if used {
+            return Err(Error::Address(format!("{} is not empty: name a new folder", path.display())));
+        }
+        make_private(path)?;
+        make_private(&path.join(WORKSPACES))?;
+        let keys = Keys::open(&path.join(KEYS), clock.clone())?;
+        Ok(Self { path: path.into(), clock, keys })
+    }
+
+    /// Opens the folder of a server.
+    pub fn open(path: &Path, clock: Clock) -> Result<Self, Error> {
+        if !path.join(KEYS).is_file() || !path.join(WORKSPACES).is_dir() {
+            return Err(Error::Address(format!(
+                "{} is not the folder of a server: name one with --dir, or make one with `factkeep server init`",
+                path.display()
+            )));
+        }
+        let keys = Keys::open(&path.join(KEYS), clock.clone())?;
+        Ok(Self { path: path.into(), clock, keys })
+    }
+
+    /// The keys to this server.
+    pub fn keys(&self) -> &Keys {
+        &self.keys
+    }
+
+    pub(crate) fn clock(&self) -> &Clock {
+        &self.clock
+    }
+
+    /// The names of the workspaces, in order.
+    pub fn workspaces(&self) -> Result<Vec<String>, Error> {
+        let path = self.path.join(WORKSPACES);
+        let entries = fs::read_dir(&path).map_err(|error| unusable(&path, &error))?;
+        let names = entries.flatten().filter_map(|entry| entry.file_name().into_string().ok());
+        let mut names: Vec<String> = names.filter(|name| check_name(name).is_ok()).collect();
+        names.sort();
+        Ok(names)
+    }
+
+    /// Makes an empty workspace.
+    pub fn add_workspace(&self, name: &str) -> Result<(), Error> {
+        check_name(name)?;
+        let path = self.workspace(name);
+        if path.exists() {
+            return Err(Error::Invalid(format!(
+                "there is a workspace `{name}` already: choose another name"
+            )));
+        }
+        make_private(&path.join(FILES))?;
+        SqliteStore::open(&path.join(FACTS), self.clock.clone())?;
+        Ok(())
+    }
+
+    /// Makes a key to a workspace. The text beside the line is the key itself, which nobody can see again.
+    pub fn add_key(
+        &self,
+        workspace: &str,
+        name: &Key,
+        role: Role,
+        days: Option<u32>,
+    ) -> Result<(KeyLine, String), Error> {
+        let known = self.workspaces()?;
+        if !known.iter().any(|known| known == workspace) {
+            let known = if known.is_empty() { "none yet".into() } else { known.join(", ") };
+            return Err(Error::Invalid(format!(
+                "there is no workspace `{workspace}` (there are: {known}): make it with \
+                 `factkeep server workspace add`"
+            )));
+        }
+        self.keys.add(workspace, name, role, days)
+    }
+
+    /// Where a workspace is. The name must come from a key or from [`Self::workspaces`], never from a request.
+    pub(crate) fn workspace(&self, name: &str) -> PathBuf {
+        self.path.join(WORKSPACES).join(name)
+    }
+
+    /// Keeps every other server out for as long as the result lives.
+    pub(crate) fn lock(&self) -> Result<Lock, Error> {
+        let path = self.path.join(LOCK);
+        let file = OpenOptions::new().create(true).truncate(false).write(true).open(&path);
+        let file = file.map_err(|error| unusable(&path, &error))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Lock(file)),
+            Err(TryLockError::WouldBlock) => Err(Error::Invalid(format!(
+                "a server runs on {} already: use that one, or stop it first",
+                self.path.display()
+            ))),
+            Err(TryLockError::Error(error)) => Err(unusable(&path, &error)),
+        }
+    }
+
+    /// Copies everything to a new folder that a server can run on, also while a server runs on this one.
+    pub fn backup(&self, to: &Path) -> Result<(), Error> {
+        if to.exists() {
+            return Err(Error::Address(format!("{} is there already: name a new folder", to.display())));
+        }
+        let mut unfinished = to.as_os_str().to_owned();
+        unfinished.push(".unfinished");
+        let unfinished = PathBuf::from(unfinished);
+        if unfinished.exists() {
+            return Err(Error::Address(format!(
+                "{} is left from a backup that stopped: delete it, then try again",
+                unfinished.display()
+            )));
+        }
+        // Keys first: a workspace is there before a key to it is.
+        make_private(&unfinished.join(WORKSPACES))?;
+        copy_database(&self.path.join(KEYS), &unfinished.join(KEYS))?;
+        for name in self.workspaces()? {
+            let (from, to) = (self.workspace(&name), unfinished.join(WORKSPACES).join(&name));
+            make_private(&to.join(FILES))?;
+            // Facts first: a file is there before a fact names it, and none is ever changed or removed.
+            copy_database(&from.join(FACTS), &to.join(FACTS))?;
+            copy_files(&from.join(FILES), &to.join(FILES))?;
+        }
+        sync(&unfinished)?;
+        fs::rename(&unfinished, to).map_err(|error| unusable(to, &error))
+    }
+}
+
+/// A name becomes a folder, so it can hold nothing that leads elsewhere.
+fn check_name(name: &str) -> Result<(), Error> {
+    let fits = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    if (1..=60).contains(&name.len()) && name.chars().all(fits) && !name.starts_with('-') {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "`{name}` is not the name of a workspace: use 1 to 60 of a-z, 0-9 and `-`, such as acme-research"
+    )))
+}
+
+/// A copy of one moment, while others go on writing.
+fn copy_database(from: &Path, to: &Path) -> Result<(), Error> {
+    let failed = |error: rusqlite::Error| {
+        Error::Address(format!("{} cannot be copied: {error}: try again", from.display()))
+    };
+    let target = to.to_str().ok_or_else(|| Error::Address("name a folder without odd characters".into()))?;
+    let source = rusqlite::Connection::open_with_flags(from, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE);
+    let source = source.map_err(failed)?;
+    source.busy_timeout(std::time::Duration::from_secs(30)).map_err(failed)?;
+    source.execute("VACUUM INTO ?1", [target]).map_err(failed)?;
+    sync(to)
+}
+
+fn copy_files(from: &Path, to: &Path) -> Result<(), Error> {
+    for shelf in fs::read_dir(from).map_err(|error| unusable(from, &error))?.flatten() {
+        // Files on their way have no shelf yet, and nothing names them.
+        if !shelf.file_name().to_str().is_some_and(crate::files::is_shelf) {
+            continue;
+        }
+        let target = to.join(shelf.file_name());
+        make_private(&target)?;
+        for file in fs::read_dir(shelf.path()).map_err(|error| unusable(&shelf.path(), &error))?.flatten() {
+            let copy = target.join(file.file_name());
+            fs::copy(file.path(), &copy).map_err(|error| unusable(&copy, &error))?;
+            sync(&copy)?;
+        }
+        sync(&target)?;
+    }
+    sync(to)
+}
+
+/// Asks the disk to keep a file, or the names in a folder, through a power cut.
+fn sync(path: &Path) -> Result<(), Error> {
+    File::open(path).and_then(|file| file.sync_all()).map_err(|error| unusable(path, &error))
+}
+
+/// Makes a folder, and those above it that are missing, for its owner only.
+pub(crate) fn make_private(path: &Path) -> Result<(), Error> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(path).map_err(|error| unusable(path, &error))
+}
+
+pub(crate) fn unusable(path: &Path, error: &std::io::Error) -> Error {
+    Error::Address(format!("{} cannot be used: {error}", path.display()))
+}

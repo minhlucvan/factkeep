@@ -6,8 +6,8 @@ use factkeep_core::public_by;
 use crate::load::{Wanted, flat};
 use crate::words::{holds_all, plain};
 use crate::{
-    AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Read, Reason, Search, Seen,
-    SourceSeen, View,
+    AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Problem, Read, Reason,
+    Search, Seen, SourceSeen, View,
 };
 
 /// How many facts folders may give at once. They come in full, and more would flood the reader.
@@ -212,12 +212,17 @@ impl<S: Store> Facts<S> {
 impl Facts<AnyStore> {
     /// Reviews the facts in a scope and, for the latest view of a vault, every note.
     pub async fn check(&self, scope: Option<&Key>) -> Result<Check, Error> {
-        let problems = match (&*self.store, self.view) {
+        let problems = self.problems()?;
+        let (checked, findings) = self.findings(scope, 0).await?;
+        Ok(Check { checked, problems, findings })
+    }
+
+    /// What is wrong with the notes of a vault. `None` if there are no notes to judge.
+    pub fn problems(&self) -> Result<Option<Vec<Problem>>, Error> {
+        Ok(match (&*self.store, self.view) {
             // The notes on disk are the present, so a past view must not show them.
             (AnyStore::Vault(vault), View::Latest) => Some(vault.problems()?),
             _ => None,
-        };
-        let (checked, findings) = self.findings(scope, 0).await?;
-        Ok(Check { checked, problems, findings })
+        })
     }
 }

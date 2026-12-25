@@ -2,6 +2,7 @@
 
 mod args;
 mod run;
+mod server;
 mod show;
 #[cfg(test)]
 mod tests;

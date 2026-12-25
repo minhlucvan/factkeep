@@ -43,7 +43,7 @@ impl Author {
     /// Refuses names that no store may accept. Every store calls this before it stores anything.
     pub fn check(&self) -> Result<(), StoreError> {
         match self.names().into_iter().find(|(_, name)| name.is_some_and(|name| !Self::fits(name))) {
-            Some((what, _)) => Err(StoreError::WrongName(what.to_owned())),
+            Some((what, _)) => Err(StoreError::WrongName(what.into())),
             None => Ok(()),
         }
     }

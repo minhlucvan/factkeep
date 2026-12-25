@@ -31,7 +31,44 @@ const MAY_USE: &[(&str, &[&str])] = &[
         "factkeep-mcp",
         &["factkeep-app", "factkeep-contract", "pollster", "rmcp", "serde", "serde_json", "tokio"],
     ),
-    ("factkeep", &["clap", "factkeep-app", "factkeep-contract", "factkeep-mcp", "pollster", "serde_json"]),
+    (
+        "factkeep",
+        &[
+            "clap",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-mcp",
+            "factkeep-server",
+            "pollster",
+            "serde_json",
+        ],
+    ),
+    // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
+    // `tokio-util` sends files without reading them whole. `sha2` and `getrandom` are for keys and files, and
+    // `rusqlite` keeps the keys, which are no facts. `rustix` asks the system for enough open files.
+    (
+        "factkeep-server",
+        &[
+            "axum",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-mcp",
+            "factkeep-store-sqlite",
+            "factkeep-team",
+            "getrandom",
+            "hyper",
+            "hyper-util",
+            "pollster",
+            "rmcp",
+            "rusqlite",
+            "rustix",
+            "serde",
+            "serde_json",
+            "sha2",
+            "tokio",
+            "tokio-util",
+        ],
+    ),
     (
         "factkeep-team",
         &[

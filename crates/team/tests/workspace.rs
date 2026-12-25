@@ -1,4 +1,5 @@
 //! A task as a folder: what comes, what goes back, and what nobody may lose.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -38,8 +39,8 @@ fn key(text: &str) -> Key {
     Key::parse(text).unwrap()
 }
 
-fn refusal(code: &str) -> Refusal {
-    Refusal { code: code.into(), message: format!("refused: {code}"), store: None }
+fn refusal(code: &str) -> Box<Refusal> {
+    Box::new(Refusal { code: code.into(), message: format!("refused: {code}"), current: None, store: None })
 }
 
 const TASK: &str = "sys/tasks/1";
@@ -132,7 +133,7 @@ impl Office {
 }
 
 impl Desk for Office {
-    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Refusal> {
+    fn records(&self, wanted: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Box<Refusal>> {
         let keys: Vec<_> = wanted.iter().map(|(key, _)| key.clone()).collect();
         let histories = block_on(self.store.history(&keys, At::Latest)).unwrap();
         let pick = |((_, version), all): (&(Key, Option<Version>), Vec<Record>)| match version {
@@ -142,11 +143,11 @@ impl Desk for Office {
         Ok(wanted.iter().zip(histories).map(pick).collect())
     }
 
-    fn has(&self, file: &Hash) -> Result<bool, Refusal> {
+    fn has(&self, file: &Hash) -> Result<bool, Box<Refusal>> {
         Ok(self.files.borrow().contains_key(file))
     }
 
-    fn send(&self, file: &Hash, size: u64, from: &mut dyn Read) -> Result<(), Refusal> {
+    fn send(&self, file: &Hash, size: u64, from: &mut dyn Read) -> Result<(), Box<Refusal>> {
         let mut bytes = Vec::new();
         from.read_to_end(&mut bytes).unwrap();
         assert_eq!((Hash::of(&bytes), bytes.len() as u64), (*file, size));
@@ -154,7 +155,7 @@ impl Desk for Office {
         Ok(())
     }
 
-    fn fetch(&self, file: &Hash, into: &mut dyn std::io::Write) -> Result<(), Refusal> {
+    fn fetch(&self, file: &Hash, into: &mut dyn std::io::Write) -> Result<(), Box<Refusal>> {
         let bytes = self.files.borrow().get(file).cloned().ok_or_else(|| refusal("not_found"))?;
         if self.gives.get() == 0 {
             into.write_all(&bytes[..bytes.len() / 2]).unwrap();
@@ -165,7 +166,7 @@ impl Desk for Office {
         into.write_all(&bytes).map_err(|_| refusal("network"))
     }
 
-    fn push(&self, push: &Push) -> Result<Pushed, Refusal> {
+    fn push(&self, push: &Push) -> Result<Pushed, Box<Refusal>> {
         self.pushes.set(self.pushes.get() + 1);
         if let Some((key, value)) = self.in_between.take() {
             self.write(key.as_str(), value);
