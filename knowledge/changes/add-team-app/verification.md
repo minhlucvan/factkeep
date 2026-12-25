@@ -1,0 +1,44 @@
+# Verification
+
+Not finished: two tests wait for the additions to the task engine, and with them the board and "Made by" in a browser.
+
+## Red
+
+Before the server had the routes, `cargo test -p factkeep --test server app::` failed all 14 tests, each with 404 `there is no such page`.
+
+## Broken on purpose
+
+Each line was changed alone, and the tests ran again. Of 13 changes, 8 were noticed at first. Four tests were made stricter and one was added, and now all 13 are noticed:
+
+| Change | Test that fails |
+| --- | --- |
+| The keys of all workspaces are listed | `one_workspace_never_shows_in_another` |
+| Everyone may look after keys | `only_a_manager_learns_of_keys` |
+| The key one is signed in with can end | `a_person_ends_a_key_but_not_their_own` |
+| A key of another workspace can end | `a_person_ends_a_key_but_not_their_own` |
+| A chain leaves out what a follower also waits for | `a_chain_has_all_its_arrows` |
+| The activity shows the oldest first | `the_activity_says_who_did_what` |
+| The activity ignores from where it was asked | `the_activity_says_who_did_what` |
+| Names go into the page as they are | `a_name_is_never_a_tag` |
+| A stranger's script is led to a page | `a_stranger_sees_nothing` |
+| Any address is a page | `a_stranger_sees_nothing` |
+| What is wrong inside reaches the browser | `a_broken_store_tells_the_page_nothing_of_the_inside` |
+| Who may only work can decide | `only_who_may_approve_can` |
+| Anyone who may approve can write a review as a plain fact | `an_approval_has_the_name_of_the_key` |
+
+## In a browser
+
+The browser of the desktop app (Chromium), with a server in a debug build and an invented workspace with 10,007 tasks. The board asked without its two new fields, which the engine did not know yet.
+
+- The board stood after 50 ms, and drew more tasks while scrolling. The server answered the first page of the board in 21 to 39 ms, and in 541 ms the very first time.
+- A change by an agent appeared on the open activity by itself. Words in an open answer and the place of the cursor stayed.
+- A question was answered, three tasks were made as a fan-out, and a key was made and ended, the last with the keyboard alone.
+- At 375 pixels no main page was wider than the screen. Light and dark were both looked at.
+- Tags, scripts and signs that turn the reading direction showed as text. A page with a script, a form and a link out ran nothing.
+- When requests failed, the page said so, tried again and went on. When the server started again, it asked the person to sign in.
+
+This found faults that no test had: a fault of the page was reported as a lost server, times were in UTC without saying so, a reader was told that something waits for their decision, and pressing Enter twice ended a key. All are fixed.
+
+## Not checked
+
+Safari, Firefox, a real phone, a screen reader, Linux and Windows.

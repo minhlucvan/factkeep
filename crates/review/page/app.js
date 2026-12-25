@@ -945,7 +945,7 @@ async function decide(act_, box, at) {
   await open(false, () => side("Decision"));
 }
 
-const STATES = { waiting: "Waiting for your decision", approved: "Approved", refused: "Refused" };
+const standingName = (standing) => ({ waiting: host.decides ? "Waiting for your decision" : "Waiting for a person's decision", approved: "Approved", refused: "Refused" })[standing];
 
 function warnings(view) {
   return [
@@ -953,7 +953,8 @@ function warnings(view) {
     cannotRead(view, view.unchecked ? "So nobody can say where this artifact stands." : "It may be a comment on this artifact."),
     view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "This artifact no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
     view.weak.length > 0 && h("p", { class: "alert" }, "It rests on a fact that is wrong or disputed: ", list(view.weak.map((name) => go(name)))),
-    view.ignored > 0 && h("p", { class: "alert bad" }, `${many(view.ignored, "decision has", "decisions have")} no seal of yours for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count. Someone else wrote ${view.ignored === 1 ? "it" : "them"}, or changed this version or a source after you decided.`),
+    view.ignored > 0 && host.proved && h("p", { class: "alert bad" }, `${many(view.ignored, "decision was", "decisions were")} not made by a person, or not for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count.`),
+    view.ignored > 0 && !host.proved && h("p", { class: "alert bad" }, `${many(view.ignored, "decision has", "decisions have")} no seal of yours for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count. Someone else wrote ${view.ignored === 1 ? "it" : "them"}, or changed this version or a source after you decided.`),
     view.problems?.slice(0, 5).map((problem) => h("p", { class: "alert" }, sentence(problem))),
     view.cites_hidden > 0 && h("p", { class: "alert" }, `${many(view.cites_hidden, "more place")} with a source ${view.cites_hidden === 1 ? "is" : "are"} not shown.`),
     view.problems?.length > 5 && h("p", { class: "alert" }, `${view.problems.length - 5} more citations are broken.`),
@@ -973,7 +974,7 @@ function decisionCard(view) {
   const about = decision && decision.version === view.version
     ? h("p", { class: "soft small" }, `By ${decision.by}, `, when(decision.recorded_at))
     : decision && h("p", { class: "soft small" }, `Version ${decision.version} was ${decision.act === "approve" ? "approved" : "refused"}, `, when(decision.recorded_at));
-  add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : STATES[standing]), about]);
+  add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : standingName(standing)), about]);
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
   if (old || view.unreadable || view.gone || !host.decides) return card;
@@ -1059,7 +1060,7 @@ function commentsCard(view) {
   const card = h("section", { class: "card", "aria-label": "Comments", tabindex: "-1" }, h("h2", {}, open_.length ? many(open_.length, "open comment") : "Comments"));
   if (open_.length) card.append(h("ul", { class: "list" }, open_.map((comment) => commentRow(comment, view))));
   else card.append(h("p", { class: "soft small" }, host.decides ? "None open. Press a number or a cell, or select words, to comment on them." : "None open."));
-  if (view.comments_hidden) card.append(h("p", { class: "alert" }, `${many(view.comments_hidden, "older comment")} that you did not write ${view.comments_hidden === 1 ? "is" : "are"} not shown.`));
+  if (view.comments_hidden) card.append(h("p", { class: "alert" }, `${many(view.comments_hidden, "older comment")} that ${host.proved ? "no person wrote" : "you did not write"} ${view.comments_hidden === 1 ? "is" : "are"} not shown.`));
   if (done.length) card.append(h("details", {}, h("summary", { class: "soft small" }, `${done.length} settled`), h("ul", { class: "list" }, done.map((comment) => commentRow(comment, view)))));
   if (host.decides) card.append(h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: commentOnWhole }, "Comment on the whole artifact")));
   return card;
