@@ -6,7 +6,7 @@
 
 Every check runs on a vault and, where it makes sense, on SQLite.
 
-ok = it held. FAIL = it did not. NOT RUN = the build lacks a command or option the check needs; that is not a pass.
+ok = it held. FAIL = it did not. LIMIT = it did not, and docs/limits.md says so; it still counts as not ok. NOT RUN = the build lacks a command or option the check needs; that is not a pass.
 Every refusal is only trusted after the same command was accepted without the abuse.
 """
 
@@ -27,6 +27,8 @@ import factkeep_cli as cli
 import world
 
 CHECKS = []
+# Accepted by the lead for 0.1 and written in docs/limits.md. The check itself stays as strict as it was.
+LIMITS = {("read_only_folder", "sqlite"): "the fact cannot be read, or changed"}
 
 
 def check(promise, stores=("vault", "sqlite")):
@@ -400,6 +402,8 @@ def run(binary, wanted="", quiet=False):
             result = ("NOT RUN", str(error))
         except Exception as error:  # a crash of the build or of its output is a failure of the build
             result = ("FAIL", f"{type(error).__name__}: {error}" if not isinstance(error, AssertionError) else str(error))
+            if LIMITS.get((name, store)) == result[1]:
+                result = ("LIMIT", result[1])
         finally:
             shutil.rmtree(base, ignore_errors=True)
         results[name, store] = result
@@ -413,5 +417,5 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     found = run(str(Path(sys.argv[1]).resolve()), sys.argv[2] if len(sys.argv) > 2 else "")
     count = lambda word: sum(r[0] == word for r in found.values())
-    print(f"\n{count('ok')} ok, {count('FAIL')} failed, {count('NOT RUN')} not run")
+    print(f"\n{count('ok')} ok, {count('FAIL')} failed, {count('LIMIT')} known limits, {count('NOT RUN')} not run")
     sys.exit(0 if found and count("ok") == len(found) else 1)
