@@ -213,3 +213,14 @@ fn every_part_of_a_large_question_asks_about_one_moment() {
     assert_eq!(block_on(store.get_many(&keys, At::Latest)).unwrap().len(), 2_500);
     assert_eq!(*moments.lock().unwrap(), vec![json!({"commit": 7}); 3]);
 }
+
+/// Whoever follows a server must hear of a fact that it cannot read, or they miss it for ever.
+#[test]
+fn a_damaged_fact_is_named_by_the_server() {
+    let lost = json!({"key": "team/spend", "problem": "its row is damaged"});
+    let answer = json!({"records": [], "unreadable": [lost], "upto": 7});
+    let address = small(move |_| ("200 OK".into(), serde_json::to_vec(&answer).unwrap()));
+    let store = RemoteStore::new(client(&address, "secret"));
+    let changed = block_on(store.changed(factkeep_contract::CommitId(0), 10)).unwrap();
+    assert_eq!((changed.unreadable.len(), &changed.unreadable[0].key), (1, &key("team/spend")));
+}

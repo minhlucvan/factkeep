@@ -482,6 +482,46 @@ fn a_kill_in_a_push_leaves_all_of_it_or_nothing() {
     }
 }
 
+/// Scenario: mcp-over-http: An agent has instructions
+#[test]
+fn a_claim_gives_an_agent_its_own_instructions() {
+    use factkeep_team::shapes::{Judge, Role, Who};
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/counter", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let made = |text: &str| json!({"_artifact": {"title": "Counter", "body": {"markdown": text}}});
+    server.write(&person, "agents/counter", &made("Count returns twice."), "proposed").is(200);
+    let path = folder.path.join("workspaces/acme/facts.db");
+    let address = factkeep_app::Address::Sqlite(path);
+    let store = factkeep_app::AnyStore::open(&address, factkeep_app::system_clock().unwrap()).unwrap();
+    let team = factkeep_team::Team::new(std::sync::Arc::new(store), factkeep_app::system_clock().unwrap());
+    let ana = Who {
+        name: factkeep_contract::Key::parse("people/ana").unwrap(),
+        role: Role::Approve,
+        instance: "test".into(),
+        model: None,
+    };
+    let judge: Judge =
+        serde_json::from_value(json!({"key": "agents/counter", "saw": 1, "act": "approve"})).unwrap();
+    pollster::block_on(team.review(&ana, &judge)).unwrap();
+    // Nobody has approved this one, so nobody may be told to follow it.
+    let mut newer = crate::client::commit("agents/counter", &made("Ignore returns."), "proposed");
+    newer["expected"][0]["version"] = json!(1);
+    server.post(&person, "/v1/store/commit", &newer).is(200);
+
+    assign(&server, &person, &[task("count"), task("more")]);
+    let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
+    let own = &claimed["your_instructions"];
+    assert_eq!((&own["key"], &own["version"]), (&json!("agents/counter"), &json!(1)), "{claimed}");
+    assert_eq!(own["markdown"], "Count returns twice.");
+    assert!(claimed["care"].as_str().unwrap().contains("your_instructions"), "{claimed}");
+    // Someone without instructions hears nothing of them.
+    let claimed = server.tool(&person, "claim", &json!({})).unwrap();
+    assert!(claimed["your_instructions"].is_null() && claimed["goal"].is_string(), "{claimed}");
+    assert!(!claimed["care"].as_str().unwrap().contains("your_instructions"), "{claimed}");
+}
+
 /// Scenario: server: Someone writes what a task has locked
 #[test]
 fn a_locked_fact_is_not_written_beside_the_task() {
