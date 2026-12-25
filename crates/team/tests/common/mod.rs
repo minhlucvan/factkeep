@@ -182,14 +182,12 @@ impl<S: Store> World<S> {
 
     /// Writes a fact past the team, as another program would.
     pub fn put(&self, name: &str, fact: Fact) -> Version {
-        self.put_as(factkeep_contract::Author::default(), name, fact)
-    }
-
-    pub fn put_as(&self, by: factkeep_contract::Author, name: &str, fact: Fact) -> Version {
         let saw = self.get(name).map(|record| record.version);
         let write = factkeep_contract::Write { key: key(name), fact };
         let expected = factkeep_contract::Expected { key: key(name), version: saw };
-        block_on(self.store.commit(vec![write], vec![expected], by)).unwrap().versions[0]
+        block_on(self.store.commit(vec![write], vec![expected], factkeep_contract::Author::default()))
+            .unwrap()
+            .versions[0]
     }
 
     pub fn task(&self, task: &Key) -> Task {

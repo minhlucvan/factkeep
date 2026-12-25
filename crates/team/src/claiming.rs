@@ -9,7 +9,7 @@ use factkeep_contract::{
 use factkeep_core::{Approval, LONGEST_CLAIM, Turn, approval, inputs, turn};
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
-use crate::index::{accepts, by_a_person, cannot_be_read, lock_key};
+use crate::index::{by_a_person, cannot_be_read, lock_key};
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Held, Line, Role, Who};
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
@@ -352,7 +352,7 @@ impl<S: Store> Team<S> {
                 let [versions, decisions] = histories.as_slice() else { return Ok(WorkingAs::default()) };
                 let artifact = |record: &&Record| Artifact::read(&record.fact).is_some();
                 let versions: Vec<Record> = versions.iter().filter(artifact).cloned().collect();
-                let approval = approval(&versions, decisions, by_a_person, accepts);
+                let approval = approval(&versions, decisions, by_a_person);
                 self.index().learn(name.clone(), (newest, decided), approval);
                 approval
             }

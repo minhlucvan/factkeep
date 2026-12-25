@@ -127,7 +127,7 @@ impl<S: Store> Team<S> {
         let known = self.newest(wanted).await?;
 
         let mut making = Making { keys: keys.clone(), ..Making::default() };
-        for (number, ((task, key), after)) in new.iter().zip(&keys).zip(after).enumerate() {
+        for ((task, key), after) in new.iter().zip(&keys).zip(after) {
             let state =
                 |key: &Key| known.get(key).map(|record| Task::read(&record.fact).map(|task| task.state));
             match state(key) {
@@ -172,7 +172,6 @@ impl<S: Store> Team<S> {
                 agent: task.agent.clone(),
                 asked_by: who.name.to_string(),
                 asked_at: now,
-                number: count(number),
                 parent: origin.as_ref().map(|origin| origin.key.clone()),
                 depth: origin.as_ref().map_or(0, |origin| origin.depth + 1),
                 after,

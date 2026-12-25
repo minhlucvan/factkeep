@@ -64,7 +64,7 @@ A claim SHALL end at its time. Whoever holds it MUST name it in every change. If
 - **THEN** someone else can claim the task
 
 ### Requirement: Tasks come after others
-A task SHALL be ready only when every task it comes after is done. The claim SHALL then hold the exact version of each input, and the outputs of the tasks before it. Tasks of one request SHALL be claimed and listed in the order they were asked for.
+A task SHALL be ready only when every task it comes after is done. The claim SHALL then hold the exact version of each input, and the outputs of the tasks before it.
 
 #### Scenario: A sequence
 - **GIVEN** a task that comes after another
@@ -87,10 +87,6 @@ A task SHALL be ready only when every task it comes after is done. The claim SHA
 - **GIVEN** a claim that took the newest version of an input and ended without a result
 - **WHEN** the input gets a new version and someone else claims the task
 - **THEN** the new claim holds the new version, and an input whose version was given stays
-
-#### Scenario: Twelve months in one request
-- **WHEN** a request holds a task for each month, from January to December
-- **THEN** they are claimed from January on, and the inbox, the outbox, the board and the chain list them in that order
 
 ### Requirement: The same reason makes one task
 Two requests with the same reason SHALL make one task. Whoever asks again SHALL hear which tasks existed, and how far they are.
@@ -147,7 +143,7 @@ After three claims without a result, a task SHALL wait for a person. A task made
 - **THEN** the agent is refused and the person is not
 
 ### Requirement: A push is all or nothing
-A push SHALL write artifacts, facts, the state of the task and new tasks in one commit, or nothing. A task MUST NOT end without a result, a new task or a note.
+A push SHALL write artifacts, facts, the state of the task and new tasks in one commit, or nothing.
 
 #### Scenario: Two artifacts moved
 - **GIVEN** a push with three artifacts, of which two got a new version since they were read
@@ -165,10 +161,6 @@ A push SHALL write artifacts, facts, the state of the task and new tasks in one 
 #### Scenario: Bytes are missing
 - **WHEN** an artifact names a file that was not sent
 - **THEN** the push is refused and nothing is written
-
-#### Scenario: A task ends with nothing
-- **WHEN** a push only says that the task is done
-- **THEN** it is refused, and with a note that says why it is accepted
 
 ### Requirement: Rights are checked for every way in
 Reading SHALL need the role `read`, working `work`, and answering `approve`. A name below `agents/` MUST NOT get more than `work`. What is written with less than `approve` MUST be a proposal.
@@ -260,8 +252,8 @@ A title SHALL be at most 200 characters. A goal, a note, a question, an answer a
 - **WHEN** someone asks for a task with a text or a list over its limit, or for 20,000 tasks
 - **THEN** it is refused at once, the error names the limit, and nothing is written
 
-### Requirement: An approval is a person's word on one version
-A version SHALL be approved if a person decided so, or if a person who may approve wrote it as `supported`. A decision about that version MUST count more than how it was written. Claims, the inbox, the outbox and the review app SHALL give the same answer. A decision SHALL need the role `approve`, and a comment `work`.
+### Requirement: An approval is its own act
+Only a decision of a person about one exact version SHALL approve it. The status of an artifact, or who pushed it, MUST NOT count. A decision SHALL need the role `approve`, and a comment `work`.
 
 #### Scenario: An agent changes itself
 - **GIVEN** an agent whose version 1 a person approved
@@ -274,22 +266,13 @@ A version SHALL be approved if a person decided so, or if a person who may appro
 - **THEN** the next claim names the first, and after both are taken back no claim is given
 
 #### Scenario: An agent was never approved
-- **GIVEN** an agent with a proposed version, and an approval that no person wrote
+- **GIVEN** an agent with a proposed version, or one that a person pushed but did not approve
 - **WHEN** it claims a task
 - **THEN** it gets the task, and the claim names no version of the agent
 
 #### Scenario: An agent decides
 - **WHEN** a caller with an agent's name approves or refuses, whatever its role
 - **THEN** it is refused, and a comment from it is stored under its name
-
-#### Scenario: A person writes a version
-- **WHEN** a person who may approve pushes an artifact or an agent
-- **THEN** it is approved without a decision, does not wait in any inbox, and the next claim of that agent names it
-
-#### Scenario: A person refuses what a person wrote
-- **GIVEN** an agent with a version that a person wrote
-- **WHEN** a person refuses exactly that version
-- **THEN** it is no longer approved, and the approved version before it counts again
 
 ### Requirement: Plain writes follow the same rules
 A write that is no push SHALL be checked for its role, its files and the locks in one place, for every way in.

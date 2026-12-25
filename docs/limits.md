@@ -11,7 +11,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
-- **No approval in a status on your own computer.** There an agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does.
+- **No approval in a status.** An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does.
 - **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
 - **No command to copy a store** from a vault to SQLite or back.
 - **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
@@ -80,7 +80,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 - **An agent can write without a task.** It needs a place for its own notes. All it writes is a proposal. Use a lock to keep others away from a key while a task works on it.
 - **A lock is for one exact key,** not for the keys below it. It protects against other tasks and callers of the team, not against a program that writes to the store directly.
-- **What a person with the right to approve writes as `supported` is approved,** also a change to an agent. A decision about that exact version counts more. In a vault, a commit that names no agent belongs to the Git user, so it counts as a person too. Let only the server commit there. An agent that was never approved can work, but it has no approved instructions.
+- **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions.
 - A claim lasts at most 240 minutes. The clocks of two computers may differ by up to 5 minutes. If they differ more, a claim can end too early.
 - A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for.
 - A program keeps a list of all tasks in memory, and reads all of them when it starts.

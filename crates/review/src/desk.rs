@@ -260,13 +260,7 @@ impl<S: Store> Desk<S> {
     }
 
     pub fn stand<'a>(&self, record: &Record, reviewed: &'a Reviewed) -> Stand<'a> {
-        standing(
-            record,
-            &reviewed.versions,
-            &reviewed.decisions,
-            |decision| self.decided_by_person(decision, reviewed),
-            |_| false,
-        )
+        standing(record, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed))
     }
 
     /// Changes when anything a person sees about this fact may have changed.

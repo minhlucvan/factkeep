@@ -169,8 +169,7 @@ impl<S: Store> Caller<'_, S> {
                 let saw = Some(random.below(9)).filter(|saw| *saw > 0);
                 let push =
                     Push { artifacts: vec![made("agents/writer", saw, &step.to_string())], ..nothing(None) };
-                let who = if random.below(3) == 0 { ana() } else { me };
-                block_on(team.push(&who, &push)).map(drop)
+                block_on(team.push(&me, &push)).map(drop)
             }
             (14, _) => {
                 let act = if random.below(3) == 0 { Act::Refuse } else { Act::Approve };
@@ -187,9 +186,8 @@ impl<S: Store> Caller<'_, S> {
     }
 }
 
-/// Everything that ever happened, one commit after the other. Counts the claims and the finished tasks, and says whether
-/// the newest version of the agent waits for a person.
-fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
+/// Everything that ever happened, one commit after the other.
+fn check<S: Store>(store: &S, seed: u64) -> (usize, usize) {
     let keys = block_on(store.scan(None, Page { after: None, limit: 100_000 }, At::Latest)).unwrap();
     let mut all: Vec<Record> =
         block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten().collect();
@@ -237,8 +235,6 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
                 for holder in locked(&now, &record.key) {
                     assert!(of_task.contains(&&holder), "{seed}: {} was written past {holder}", record.key);
                 }
-            } else if record.key.as_str() == "agents/writer" && record.by.person.is_some() {
-                verdicts.insert(record.version, Act::Approve);
             } else if record.key.as_str() == "sys/reviews/agents/writer/decision" {
                 let act = factkeep_contract::Review::read(&record.fact).unwrap().unwrap().act;
                 verdicts.insert(record.fact.rests_on[0].version, act);
@@ -250,9 +246,7 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
             assert!(holders.len() <= 1, "{seed}: {name} is locked by {holders:?}");
         }
     }
-    let agent = all.iter().rev().find(|record| record.key.as_str() == "agents/writer");
-    let waits = agent.is_some_and(|agent| !verdicts.contains_key(&agent.version));
-    (claims, finished, waits)
+    (claims, finished)
 }
 
 fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path) -> S) {
@@ -299,12 +293,6 @@ fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path)
             )
         };
         let truth = shown(&fresh);
-        let waiting = truth.1.person.as_ref().unwrap().artifacts.iter();
-        let waits = waiting.clone().any(|artifact| artifact.key.as_str() == "agents/writer");
-        assert!(
-            waits == counts.2 || truth.1.person.as_ref().unwrap().artifacts_total > 20,
-            "{seed}: {waits}"
-        );
         for team in &teams {
             assert_eq!(shown(team), truth, "{seed}");
         }

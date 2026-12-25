@@ -20,9 +20,6 @@ pub struct Task {
     pub asked_by: String,
     /// When it was asked for. The oldest is claimed first.
     pub asked_at: Timestamp,
-    /// Its place in the request it came in, from 0. Of two with the same time, the smaller number is claimed first.
-    #[serde(default, skip_serializing_if = "is_first")]
-    pub number: u32,
     /// The task whose work asked for it, if one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Key>,
@@ -55,12 +52,6 @@ pub struct Task {
     /// The last words about it: what was done, what is left, or the answer of a person.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
-}
-
-/// So that a task that was asked for alone, or before there were numbers, has no number.
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
-fn is_first(number: &u32) -> bool {
-    *number == 0
 }
 
 impl Task {

@@ -2,7 +2,6 @@
 //!
 //! It only suggests. Whatever is written names the versions it was built on, so an old index never does harm.
 
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use factkeep_contract::{
@@ -19,11 +18,6 @@ const REVIEWS: &str = "sys/reviews/";
 /// For so long does a task that an agent asks for count as following from the last one it worked on.
 const FOLLOWS: i64 = 24 * 3_600_000;
 
-/// When a task was asked for, and its place in the request. The first is the oldest.
-type Age = (Timestamp, u32, Key);
-/// The same with the newest request first. Inside a request the first task is still the first.
-type Newest = (Reverse<Timestamp>, u32, Key);
-
 /// A task without its words, which can be long.
 pub(crate) struct Entry {
     version: Version,
@@ -31,7 +25,6 @@ pub(crate) struct Entry {
     pub agent: Option<Key>,
     pub asked_by: String,
     asked_at: Timestamp,
-    number: u32,
     parent: Option<Key>,
     depth: u32,
     after: Vec<Key>,
@@ -43,14 +36,6 @@ pub(crate) struct Entry {
     changed_in: CommitId,
     /// Who works on it now, or finished it.
     worker: Option<String>,
-}
-
-/// The newest decision about a fact.
-struct Decision {
-    version: Version,
-    commit: CommitId,
-    /// The version it is about, if a person made it.
-    about: Option<Version>,
 }
 
 /// The newest version of a fact or an artifact that a person has yet to accept.
@@ -65,22 +50,20 @@ struct Draft {
 pub(crate) struct Index {
     pub upto: CommitId,
     tasks: HashMap<Key, Entry>,
-    /// Every task, the newest request first.
-    all: BTreeSet<Newest>,
+    /// Every task, the oldest first.
+    by_age: BTreeSet<(Timestamp, Key)>,
     /// The tasks that are not over, the oldest first.
-    live: BTreeSet<Age>,
+    live: BTreeSet<(Timestamp, Key)>,
     /// The tasks that come after a task, or that its work asked for.
-    below: HashMap<Key, BTreeSet<Age>>,
-    asked_by: HashMap<String, BTreeSet<Newest>>,
+    below: HashMap<Key, BTreeSet<Key>>,
+    asked_by: HashMap<String, BTreeSet<(Timestamp, Key)>>,
     /// What each name works on or finished, in the order of the commits: many can have the same time.
     worked: HashMap<String, BTreeSet<(CommitId, Key)>>,
     locks: HashMap<Key, Lock>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
-    /// The newest decision about each fact. An older one can be about another version.
-    decided: HashMap<Key, Decision>,
-    /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
-    settled: HashMap<Key, (Version, Version, bool)>,
+    /// The newest decision about each fact: its own version, and the version it is about if a person made it.
+    decided: HashMap<Key, (Version, Option<Version>)>,
     /// The newest version of each agent.
     agents: HashMap<Key, Version>,
     /// What was found out about an agent when it and its newest decision had these versions.
@@ -128,36 +111,34 @@ impl Index {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
         let Some(entry) = self.tasks.remove(key) else { return };
-        let age = (entry.asked_at, entry.number, key.clone());
-        let newest = (Reverse(entry.asked_at), entry.number, key.clone());
+        let age = (entry.asked_at, key.clone());
         self.live.remove(&age);
-        self.all.remove(&newest);
+        self.by_age.remove(&age);
         for above in entry.after.iter().chain(&entry.parent) {
             if let Some(below) = self.below.get_mut(above) {
-                below.remove(&age);
+                below.remove(key);
             }
         }
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
-            asked.remove(&newest);
+            asked.remove(&age);
         }
         if let Some(worked) = entry.worker.and_then(|name| self.worked.get_mut(&name)) {
-            worked.remove(&(entry.changed_in, age.2));
+            worked.remove(&(entry.changed_in, age.1));
         }
     }
 
     fn take_task(&mut self, record: Record, task: Task) {
         let Record { key, version, commit, recorded_at, by, .. } = record;
-        let age = (task.asked_at, task.number, key.clone());
-        let newest = (Reverse(task.asked_at), task.number, key.clone());
+        let age = (task.asked_at, key.clone());
         let over = matches!(task.state, State::Done | State::Dropped(_));
         if !over {
             self.live.insert(age.clone());
         }
         for above in task.after.iter().chain(&task.parent) {
-            self.below.entry(above.clone()).or_default().insert(age.clone());
+            self.below.entry(above.clone()).or_default().insert(key.clone());
         }
-        self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
-        self.all.insert(newest);
+        self.asked_by.entry(task.asked_by.clone()).or_default().insert(age.clone());
+        self.by_age.insert(age);
         let worker = match &task.state {
             State::Claimed(claim) => Some(claim.by.clone()),
             State::Done => name(by),
@@ -172,7 +153,6 @@ impl Index {
             agent: task.agent,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
-            number: task.number,
             parent: task.parent,
             depth: task.depth,
             after: task.after,
@@ -194,18 +174,17 @@ impl Index {
         let review = Review::read(&record.fact).and_then(Result::ok);
         let counts = by_a_person(record) && review.is_some_and(|review| review.act != Act::Comment);
         let about = Review::version_of(record, &of).filter(|_| counts);
-        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about });
+        self.decided.insert(of, (record.version, about));
     }
 
     fn take_fact(&mut self, record: Record) {
-        // A plain fact needs no more than its status.
-        let artifact = Artifact::read(&record.fact).is_some();
-        let open = artifact && !accepts(&record);
         let Record { key, version, commit, fact, by, .. } = record;
         if is_below(&key, "agents") {
             self.agents.insert(key.clone(), version);
         }
-        if fact.status == Status::Proposed || (open && fact.status == Status::Supported) {
+        let artifact = Artifact::read(&fact).is_some();
+        // The status `supported` is no approval of an artifact, but it is all that a fact needs.
+        if fact.status == Status::Proposed || (artifact && fact.status == Status::Supported) {
             self.drafts_by_age.insert((commit, key.clone()));
             self.drafts.insert(key, Draft { version, commit, by: name(by), artifact });
         }
@@ -259,7 +238,7 @@ impl Index {
 
     /// The tasks that are not over, the oldest first.
     fn live(&self) -> impl Iterator<Item = (&Key, &Entry)> {
-        self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
+        self.live.iter().filter_map(|(_, key)| Some((key, self.tasks.get(key)?)))
     }
 
     /// The tasks that this name can claim now, the oldest first.
@@ -295,7 +274,7 @@ impl Index {
     /// The tasks that this name asked for, the newest first.
     pub fn asked(&self, name: &str) -> (usize, impl Iterator<Item = &Key>) {
         let asked = self.asked_by.get(name);
-        (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().map(|(.., key)| key))
+        (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().rev().map(|(_, key)| key))
     }
 
     /// How many tasks that this name asked for are not over.
@@ -324,38 +303,11 @@ impl Index {
         recent.then(|| (key.clone(), entry.depth))
     }
 
-    /// `None` if the newest decision does not tell, because an older one can be about this draft.
-    fn is_decided(&self, key: &Key, draft: &Draft) -> Option<bool> {
-        let Some(decision) = self.decided.get(key) else { return Some(false) };
-        if decision.about == Some(draft.version) {
-            return Some(true);
-        }
-        // Nobody can have decided about a version before there was one.
-        if decision.commit <= draft.commit {
-            return Some(false);
-        }
-        let known =
-            self.settled.get(key).filter(|(of, by, _)| (*of, *by) == (draft.version, decision.version));
-        known.map(|(.., decided)| *decided)
-    }
-
-    /// The drafts that only the older decisions can tell about, with the versions of the draft and the decision.
-    pub fn unsettled(&self) -> Vec<(Key, Version, Version)> {
-        let unsure = self.drafts.iter().filter(|(key, draft)| self.is_decided(key, draft).is_none());
-        unsure
-            .filter_map(|(key, draft)| Some((key.clone(), draft.version, self.decided.get(key)?.version)))
-            .collect()
-    }
-
-    pub fn settle(&mut self, key: Key, draft: Version, decision: Version, decided: bool) {
-        self.settled.insert(key, (draft, decision, decided));
-    }
-
     /// What nobody has approved or refused, the oldest first: who wrote it, and whether it is an artifact.
     pub fn undecided(&self) -> impl Iterator<Item = (Dependency, Option<&str>, bool)> {
         self.drafts_by_age.iter().filter_map(|(_, key)| {
             let draft = self.drafts.get(key)?;
-            let decided = self.is_decided(key, draft).unwrap_or(false);
+            let decided = self.decided.get(key).is_some_and(|(_, about)| *about == Some(draft.version));
             let at = Dependency { key: key.clone(), version: draft.version };
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
@@ -363,7 +315,7 @@ impl Index {
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.
     pub fn agent(&self, name: &Key) -> (Seen, Option<Approval>) {
-        let seen = (self.agents.get(name).copied(), self.decided.get(name).map(|decision| decision.version));
+        let seen = (self.agents.get(name).copied(), self.decided.get(name).map(|(version, _)| *version));
         let known = match seen.0 {
             None => Some(Approval::Never),
             Some(_) => {
@@ -379,7 +331,7 @@ impl Index {
 
     /// Goes through every task, the newest first, and says how far each is.
     pub fn stages(&self, now: Timestamp) -> impl Iterator<Item = (&Key, &Entry, Stage)> {
-        self.all.iter().filter_map(move |(.., key)| {
+        self.by_age.iter().rev().filter_map(move |(_, key)| {
             let entry = self.tasks.get(key)?;
             let stage = match self.turn(key, entry, now) {
                 Turn::Ready => Stage::Ready,
@@ -393,8 +345,8 @@ impl Index {
     }
 
     /// Where a task stands in [`Index::stages`]: a smaller place comes earlier.
-    pub fn place(&self, key: &Key) -> Option<Newest> {
-        self.tasks.get(key).map(|entry| (Reverse(entry.asked_at), entry.number, key.clone()))
+    pub fn place(&self, key: &Key) -> Option<std::cmp::Reverse<(Timestamp, Key)>> {
+        self.tasks.get(key).map(|entry| std::cmp::Reverse((entry.asked_at, key.clone())))
     }
 
     /// Every task that led to this one, nearest first, and whether some were left out.
@@ -407,7 +359,7 @@ impl Index {
 
     /// Every task that follows from this one, nearest first, and whether some were left out.
     pub fn below(&self, key: &Key) -> (Vec<Key>, bool) {
-        chain(key, |key| self.below.get(key).into_iter().flatten().map(|(.., key)| key).collect())
+        chain(key, |key| self.below.get(key).into_iter().flatten().collect())
     }
 }
 
@@ -441,11 +393,6 @@ fn name(by: Author) -> Option<String> {
 /// Whether a person made a decision. On a server the key proves the name, and the role lets nobody else decide.
 pub(crate) fn by_a_person(record: &Record) -> bool {
     record.by.person.is_some() && record.by.agent.is_none()
-}
-
-/// Whether writing a version approved it: everything that a person with less than `approve` writes is proposed.
-pub(crate) fn accepts(record: &Record) -> bool {
-    record.fact.status == Status::Supported && by_a_person(record)
 }
 
 pub(crate) fn cannot_be_read(key: &Key, problem: &str) -> String {
