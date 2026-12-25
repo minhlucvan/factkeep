@@ -14,7 +14,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   add      Add a fact, from a source or from other facts
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
     factkeep add team/pace --value 60 --kind derived --rests-on team/spend --text 'EUR a day'
-  set      Change fields. --saw is the version you read. A new value needs its --source or --rests-on again
+  set      Change fields. --saw is the version you read. A new value needs --source or --rests-on again
     factkeep set team/spend --saw 1 --value 1240 --source june.md
   apply    Write many changes, all or none, from a file or -
     factkeep apply batch.json
@@ -27,7 +27,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   serve    Offer the facts as MCP tools
   review   --by NAME: approve in a browser
   server   Run a server for teams
-   For a team, with an example in each --help:
+   For a team. Each --help has an example:
   login    https://SERVER: keep the key from standard input
   inbox    Show your tasks. --wait for one
   pull     Claim a task as a folder with TASK.md
@@ -54,7 +54,7 @@ A batch adds a fact, or with `saw` changes one. This is batch.json:
    {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]
 
 For every command:
-  --json            Print one JSON document
+  --json            Print JSON
   --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
   --as-of DATE      What the store held, such as on 2026-12-25
   --public-by DATE  What anyone could have known
