@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, author_from, moment, system_clock,
+    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment,
+    system_clock,
 };
 use factkeep_review::App;
 use pollster::block_on;
@@ -30,9 +31,9 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
 
     let project = Project::find(&here)?;
     let project_offset = project.as_ref().map_or(0, |project| project.utc_offset);
-    let (store, base): (String, PathBuf) = match (named, project) {
+    let (store, base): (String, PathBuf) = match (named, &project) {
         (Some(store), _) => (store, here),
-        (None, Some(project)) => (project.store, project.folder),
+        (None, Some(project)) => (project.store.clone(), project.folder.clone()),
         (None, None) => return Err(no_store()),
     };
     let (address, named) = (Address::parse(&store, &base)?, store);
@@ -56,7 +57,8 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Error> {
             return Err(Error::Invalid(problem.into()));
         }
     };
-    let facts = Facts::new(store, clock).by(author.clone());
+    let surfaces = project.and_then(|project| Surfaces::of(&project, &address, utc_offset));
+    let facts = Facts::new(store, clock).by(author.clone()).with_surfaces(surfaces);
     if let Command::Serve { .. } = cli.command {
         factkeep_mcp::serve(&facts, view, utc_offset, author)?;
         // Standard output belongs to the protocol, so nothing is left to say.
@@ -141,8 +143,13 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             Said { found_problems: !check.is_clean(), ..Said::new(show::check(&check), json!(check)) }
         }
         Command::Build { dry } => {
-            let files = facts.build(dry.run)?;
-            Said::new(show::built(&files, dry.run), json!({"files": files, "dry_run": dry.run}))
+            let built = block_on(facts.build(dry.run))?;
+            let mut json = json!(built);
+            json["dry_run"] = json!(dry.run);
+            Said {
+                found_problems: !built.problems.is_empty(),
+                ..Said::new(show::built(&built, dry.run), json)
+            }
         }
     })
 }

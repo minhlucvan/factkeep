@@ -50,7 +50,7 @@ pub(crate) struct Answer {
     /// Facts that only wait for a decision, as `key@version`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub proposed: Vec<String>,
-    /// What a person should fix in the notes of a vault.
+    /// What a person should fix in the notes of a vault, or in files made from facts.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<Problem>,
     #[serde(skip_serializing_if = "none")]
@@ -133,6 +133,9 @@ pub(crate) struct Wrote {
     pub facts: Vec<WroteFact>,
     #[serde(skip_serializing_if = "none")]
     pub more: usize,
+    /// What went wrong after the facts were stored.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]

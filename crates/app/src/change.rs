@@ -6,7 +6,7 @@ use factkeep_contract::{
 };
 
 use crate::load::Wanted;
-use crate::{AnyStore, Change, Error, Facts, Fields, Moved, Source, View, Written, WrittenFact};
+use crate::{AnyStore, Built, Change, Error, Facts, Fields, Moved, Source, View, Written, WrittenFact};
 
 /// With `dry_run`, every change here makes the same checks and writes nothing.
 impl<S: Store> Facts<S> {
@@ -189,7 +189,7 @@ impl<S: Store> Facts<S> {
         writes.iter().try_for_each(Write::check)?;
         self.by.check()?;
         if dry_run {
-            return Ok(Written { commit: None, recorded_at: None, facts });
+            return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });
         }
         let done = match self.store.commit(writes, expected, self.by.clone()).await {
             Err(StoreError::Conflict { key, expected, .. }) => {
@@ -201,7 +201,8 @@ impl<S: Store> Facts<S> {
         for (fact, version) in facts.iter_mut().zip(done.versions) {
             fact.version = version;
         }
-        Ok(Written { commit: Some(done.commit), recorded_at: Some(done.recorded_at), facts })
+        let warnings = self.after_write().await;
+        Ok(Written { commit: Some(done.commit), recorded_at: Some(done.recorded_at), facts, warnings })
     }
 }
 
@@ -335,12 +336,15 @@ fn merged(change: &Change, now: Option<&Fact>, links: Option<Vec<Dependency>>) -
 }
 
 impl Facts<AnyStore> {
-    /// Rewrites the generated lists inside the notes of a vault. Returns the files that changed, or would.
-    pub fn build(&self, dry_run: bool) -> Result<Vec<String>, Error> {
+    /// Rewrites the generated lists inside the notes of a vault, and the files of every surface.
+    pub async fn build(&self, dry_run: bool) -> Result<Built, Error> {
         self.writable()?;
-        match &*self.store {
-            AnyStore::Vault(vault) => Ok(vault.build_lists(dry_run)?),
-            _ => Err(Error::NotAVault),
-        }
+        let lists = match &*self.store {
+            AnyStore::Vault(vault) => vault.build_lists(dry_run)?,
+            _ if self.has_surfaces()? => Vec::new(),
+            _ => return Err(Error::NotAVault),
+        };
+        let made = self.make_files(dry_run).await?;
+        Ok(Built { files: [lists, made.files].concat(), problems: made.problems })
     }
 }
