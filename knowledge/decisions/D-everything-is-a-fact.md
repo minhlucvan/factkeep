@@ -28,8 +28,8 @@ The core knows six things. Everything else is made from them.
 | Name | What it is | State |
 | --- | --- | --- |
 | Source | A fact that says what a file held when we looked, `_tracked_file` | being built |
-| Work | A document, table, page or file that rests on facts, `_work` | being built |
-| Comment, decision | A fact about one version of another, `_review` | being built |
+| Artifact | A document, table, page, file or folder that rests on facts, `_artifact` | built |
+| Comment, decision | A fact about one version of another, `_review` | built |
 | Insight | A fact that someone worked out from others. No mark of its own | built |
 | Task | Something to do, that one agent claims, `_task` | planned |
 
@@ -45,7 +45,7 @@ The core knows six things. Everything else is made from them.
 
 A **space** is planned. Until a sign-in exists it is only a scope that keeps things tidy, and we must say so.
 
-## A projection and a work
+## A projection and an artifact
 
 Both turn facts into something to read. One question tells them apart: **does a person approve it?**
 
@@ -53,7 +53,7 @@ Both turn facts into something to read. One question tells them apart: **does a 
 | --- | --- | --- |
 | Takes | every fact in a scope | the facts that a template names |
 | Shape | regular: Markdown, CSV or JSON | the template |
-| Stored in the ledger | no, because it can always be made again | yes, as a work with its versions |
+| Stored in the ledger | no, because it can always be made again | yes, as an artifact with its versions |
 | Approved | no. Each value shows the state of its fact | yes, one version at a time |
 | Named in | the settings of the project | the template |
 
@@ -66,7 +66,7 @@ Add one only if two real uses need it **and** a marked value cannot do it. A new
 ## Why
 
 - [[D-the-core-is-a-ledger]] says that no adapter keeps facts of its own. This says how: new things are new values, not new tables.
-- Works, reviews and tracked files were each built this way without a change to `Fact` or `Store`. That is three real uses.
+- Artifacts, reviews and tracked files were each built this way without a change to `Fact` or `Store`. That is three real uses.
 - A contributor who understands one record understands the whole system.
 
 ## What would reverse it

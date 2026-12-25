@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use factkeep_app::{Error, Fields, Place, Source, first_moment, moment};
-use factkeep_contract::{Evidence, InvalidKey, Key, Kind, Period, Status, Timestamp, Version};
+use factkeep_contract::{Author, Evidence, InvalidKey, Key, Kind, Period, Status, Timestamp, Version};
 use serde_json::Value;
 
 /// Facts with evidence, history and freshness, for people and agents.
@@ -180,6 +180,21 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[command(flatten)]
         dry: Dry,
     },
+    /// Open what agents made in your browser, to comment, approve or refuse. Only for a person at a terminal
+    #[command(after_help = "Example: factkeep review --by Mai")]
+    Review {
+        /// Your name, which each comment and decision carries. Else FACTKEEP_PERSON
+        #[arg(long, value_name = "NAME", value_parser = person)]
+        by: Option<String>,
+        /// The folder of files that are too large for the store, each named by its SHA-256
+        #[arg(long, value_name = "FOLDER")]
+        files: Option<PathBuf>,
+    },
+}
+
+fn person(name: &str) -> Result<String, String> {
+    let fits = Author::fits(name).then(|| name.to_owned());
+    fits.ok_or_else(|| factkeep_review::StartError::Name(name.into()).to_string())
 }
 
 #[derive(Debug, Args)]

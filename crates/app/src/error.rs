@@ -89,13 +89,18 @@ impl Error {
                 StoreError::MissingExpectation(_)
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
+                | StoreError::ReservedValue { .. }
+                | StoreError::ReservedKey(_)
+                | StoreError::ReservedMove { .. }
                 | StoreError::WrongName(_),
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
             Self::NotAVault => "not_a_vault",
-            Self::Store(StoreError::UnknownCommit(_) | StoreError::Backend(_)) => "storage",
+            Self::Store(
+                StoreError::UnknownCommit(_) | StoreError::NotRecorded(_) | StoreError::Backend(_),
+            ) => "storage",
         }
     }
 }

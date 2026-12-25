@@ -1,5 +1,6 @@
 //! Pure rules over facts. Callers read and write; this crate only decides.
 
+mod artifact;
 mod past;
 mod plain;
 mod review;
@@ -9,6 +10,10 @@ mod surface;
 #[cfg(test)]
 mod testing;
 
+pub use artifact::{
+    Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, blocks, find, left_out,
+    number, problems, standing, weight,
+};
 pub use past::public_by;
 pub use plain::{cell, markdown, visible, visible_json};
 pub use review::{Finding, Reason, review};

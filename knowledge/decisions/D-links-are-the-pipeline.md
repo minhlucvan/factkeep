@@ -23,8 +23,8 @@ There is no pipeline file, no pipeline language and no scheduler. What rests on 
 | Calculate | formula | being built | the formula, and the versions used | Same versions, same result |
 | Judge, find an insight | agent or person | built | a proposal, and what it rests on | Never by itself. It is listed as stale |
 | Write facts as files | projection | planned for 0.1 | nothing. The files name the commit they come from | Same versions, same bytes |
-| Fill in a report | template | planned next | the work, and every version in it | Same versions, same report |
-| Turn it into PDF or another format | plugin | planned | the hash of the file, and the work it came from | Any time |
+| Fill in a report | template | planned next | the artifact, and every version in it | Same versions, same report |
+| Turn it into PDF or another format | plugin | planned | the hash of the file, and the artifact it came from | Any time |
 | Approve or refuse | person | being built | a decision about one version | A new version needs a new one |
 
 ## Rules for every step

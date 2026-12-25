@@ -26,7 +26,7 @@ If a source changes, everything above it is stale, through to the last document.
 Two plugin kinds are added to [[D-plugins-are-programs]], under the same limits:
 
 - **Connector:** lists what is in a source, says what changed since last time, and fetches it.
-- **Renderer:** turns a finished work into a format, such as PDF, a spreadsheet or an online document.
+- **Renderer:** turns a finished artifact into a format, such as PDF, a spreadsheet or an online document.
 
 ## Rules
 
@@ -54,9 +54,9 @@ Then, each when the one before is used: S3 and RSS connectors, spreadsheets and 
 ## Why
 
 - The owner asked on 25 December 2026 for any data source to be tracked, calculated, rendered and reviewed, by programs, rules, formulas, agents and people, and agreed to this plan and its first slice the same day.
-- The parts exist: versions, stale facts and evidence are built, and works with citations are being built. What is missing is the two ends and the calculation between them.
+- The parts exist: versions, stale facts and evidence are built, and artifacts with citations are being built. What is missing is the two ends and the calculation between them.
 - Plain files gave every right answer in our baseline runs of up to 3,000 notes. A source that changes under many documents is a harder case, and may be where this is worth using. That is a guess until it is measured.
 
 ## What would reverse it
 
-The first slice does not beat an agent with a script and plain files, by an evaluation with rules written first. Then keep facts and works, and leave the two ends to other tools.
+The first slice does not beat an agent with a script and plain files, by an evaluation with rules written first. Then keep facts and artifacts, and leave the two ends to other tools.

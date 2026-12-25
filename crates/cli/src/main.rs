@@ -1,6 +1,7 @@
 //! The `factkeep` command.
 
 mod args;
+mod review;
 mod run;
 mod show;
 #[cfg(test)]
@@ -12,6 +13,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use factkeep_app::Report;
+use factkeep_review::App;
 use serde_json::json;
 
 use crate::args::Cli;
@@ -62,9 +64,12 @@ fn main() -> ExitCode {
         }
     };
     match result {
-        Ok(said) => {
+        Ok((said, app)) => {
             let text = if json && !said.json.is_null() { show::json(&said.json) } else { said.text };
-            print(&text, ExitCode::from(u8::from(said.found_problems)))
+            let code = print(&text, ExitCode::from(u8::from(said.found_problems)));
+            // The review app goes on after its link was shown.
+            app.into_iter().for_each(App::wait);
+            code
         }
         Err(report) => {
             let text = if json { show::json(&json!(report)) } else { show::failure(&report) };

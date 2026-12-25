@@ -26,6 +26,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
+- [[D-markdown-in-the-core]]: The core reads Markdown (active)
+- [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
@@ -72,7 +74,10 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/add-artifacts/proposal|add-artifacts]]
 - [[changes/add-file-surface/proposal|add-file-surface]]
+- [[changes/add-review-app/proposal|add-review-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
+- [[changes/reserve-our-names/proposal|reserve-our-names]]
 
 <!-- auto:end -->
