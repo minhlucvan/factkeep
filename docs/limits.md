@@ -22,7 +22,7 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks and locks change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those three places. Name one to see it: `factkeep find --scope sys/reviews`.
 
@@ -82,7 +82,6 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
 - **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
-- `inbox` shows a person the artifacts that wait to be accepted, but not single facts. Find those with `factkeep find --status proposed`.
 - What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
 - A file can have at most 100 MB. A server can allow less.
@@ -90,6 +89,17 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
 - On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
 - `factkeep review` works on a store on your computer. A server has its own page.
+- **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
+- `find --status proposed` also lists what is approved, because an approval does not change the fact. `inbox` and `check` show what still waits.
+
+## Teams of agents
+
+- **An agent can write without a task.** It needs a place for its own notes. All it writes is a proposal. Use a lock to keep others away from a key while a task works on it.
+- **A lock is for one exact key,** not for the keys below it. It protects against other tasks and callers of the team, not against a program that writes to the store directly.
+- **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions.
+- A claim lasts at most 240 minutes. The clocks of two computers may differ by up to 5 minutes. If they differ more, a claim can end too early.
+- A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for.
+- A program keeps a list of all tasks in memory, and reads all of them when it starts.
 
 ## Dates
 

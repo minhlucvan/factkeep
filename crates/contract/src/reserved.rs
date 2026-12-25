@@ -39,6 +39,18 @@ pub fn is_kept(key: &Key) -> bool {
     PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
+/// Whether a key belongs to a task or a lock. Only a team changes those, because each change has rules of its own.
+pub fn belongs_to_tasks(key: &Key) -> bool {
+    [Task::SCOPE, Lock::SCOPE].iter().any(|place| key.is_within(&Key::known((*place).into())))
+}
+
+/// The name of ours that an object holds, also beside other names. A store takes such an object as plain data, but
+/// it looks like an artifact and is none.
+pub fn mark(value: &Value) -> Option<&'static str> {
+    let fields = value.as_object()?;
+    VALUES.iter().copied().find(|name| fields.contains_key(*name))
+}
+
 fn is_ours(key: &Key) -> bool {
     key.is_within(&Key::known("sys".into()))
 }

@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
     Artifact, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Version, Write,
+    mark,
 };
 use serde_json::Value;
 
-use crate::asking::{count, is_agent};
+use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
 use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
 use crate::team::{ROUNDS, Team, is_ours};
@@ -45,6 +46,7 @@ impl<S: Store> Team<S> {
         } else {
             Change::batch(&Value::from(push.facts.clone()).to_string(), 0)?
         };
+        too_long(&push.note, "the note")?;
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
             if is_ours(key) {
@@ -141,6 +143,8 @@ impl<S: Store> Team<S> {
         written.sort_by_key(place);
 
         let parent = holding.as_ref().map(|holding| (&holding.key, &holding.task));
+        let written_keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
+        expected.extend(self.unlocked(&written_keys, holding.as_ref()).await?);
         let making = self.make(who, &push.next, parent).await?;
         let new_tasks = making.writes.len();
         writes.extend(making.writes);
@@ -166,7 +170,8 @@ impl<S: Store> Team<S> {
             task: holding.key,
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
-        Ok(Some(Pushed { written, tasks: making.keys, held }))
+        let existed = self.existing(&making.known).await?;
+        Ok(Some(Pushed { written, tasks: making.keys, existed, held }))
     }
 }
 
@@ -210,8 +215,11 @@ fn repeats(change: &Change, record: &Record) -> bool {
             .map(|link| (&link.key, Some(link.version))))
 }
 
-/// The single name of a value that is ours, such as `_artifact`.
+/// The name of ours that a value holds, such as `_artifact`, also if it stands beside others.
 fn marked(value: &Value) -> Option<&str> {
+    if let Some(name) = mark(value) {
+        return Some(name);
+    }
     let fields = value.as_object().filter(|fields| fields.len() == 1)?;
     fields.keys().next().map(String::as_str).filter(|name| name.starts_with('_'))
 }

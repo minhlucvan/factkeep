@@ -5,13 +5,12 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Status, Store, StoreError,
-    Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
 };
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
 use factkeep_team::files::Files;
-use factkeep_team::shapes::{Role, Who};
+use factkeep_team::shapes::Who;
 use pollster::block_on;
 use serde::Serialize;
 use serde_json::Value;
@@ -56,10 +55,13 @@ impl Workspace {
     }
 }
 
-/// Says which file of an artifact was not sent, if one is missing.
+/// Says what is wrong with an artifact, such as which of its files was not sent.
 fn missing(files: &Files, key: &Key, value: &Value) -> Option<String> {
-    let gone =
-        parts(value).into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
+    let parts = match parts(value) {
+        Ok(parts) => parts,
+        Err(problem) => return Some(format!("`{key}`: {problem}")),
+    };
+    let gone = parts.into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
     Some(format!(
         "`{key}` names the file {} with the SHA-256 {}, which is not here: send its bytes first, then this again",
         gone.name, gone.sha256
@@ -118,15 +120,14 @@ impl Store for Told {
 ///
 /// It refuses what the role may not write, and puts the name of the key on every commit.
 pub struct Guarded {
-    store: Arc<Told>,
-    files: Arc<Files>,
+    space: Arc<Workspace>,
     who: Who,
     reviews: bool,
 }
 
 impl Guarded {
-    pub(crate) fn new(workspace: &Workspace, who: Who) -> Self {
-        Self { store: Arc::clone(&workspace.store), files: Arc::clone(&workspace.files), who, reviews: false }
+    pub(crate) fn new(space: &Arc<Workspace>, who: Who) -> Self {
+        Self { space: Arc::clone(space), who, reviews: false }
     }
 
     /// The same, which also takes reviews from someone who may accept. Only for the code that makes a review itself.
@@ -136,12 +137,12 @@ impl Guarded {
 
     /// Reads many facts for an answer, but refuses before the answer is larger than this server can carry.
     pub(crate) fn read(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, Refused> {
-        self.in_parts(keys, |part| block_on(self.store.get_many(part, at)))
+        self.in_parts(keys, |part| block_on(self.space.store.get_many(part, at)))
     }
 
     /// The same for all versions.
     pub(crate) fn read_history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, Refused> {
-        self.in_parts(keys, |part| block_on(self.store.history(part, at)))
+        self.in_parts(keys, |part| block_on(self.space.store.history(part, at)))
     }
 
     fn in_parts<T: Serialize>(
@@ -149,7 +150,7 @@ impl Guarded {
         keys: &[Key],
         read: impl Fn(&[Key]) -> Result<Vec<T>, StoreError>,
     ) -> Result<Vec<T>, Refused> {
-        let _still = self.store.still.read().unwrap_or_else(PoisonError::into_inner);
+        let _still = self.space.store.still.read().unwrap_or_else(PoisonError::into_inner);
         let (mut found, mut room) = (Vec::with_capacity(keys.len()), MOST_ANSWER);
         for part in keys.chunks(PART) {
             for one in read(part)? {
@@ -162,13 +163,19 @@ impl Guarded {
 
     /// What changed, up to `limit` facts or as many as fit into an answer.
     pub(crate) fn read_changed(&self, after: CommitId, limit: usize) -> Result<Changed, Refused> {
-        let _still = self.store.still.read().unwrap_or_else(PoisonError::into_inner);
-        let (mut all, mut size_now) = (Changed { records: Vec::new(), upto: after }, 0);
+        let _still = self.space.store.still.read().unwrap_or_else(PoisonError::into_inner);
+        let (mut all, mut size_now) =
+            (Changed { records: Vec::new(), unreadable: Vec::new(), upto: after }, 0);
         while all.records.len() < limit && size_now < MOST_ANSWER {
-            let part = block_on(self.store.changed(all.upto, PART.min(limit - all.records.len())))?;
+            let part = block_on(self.space.store.changed(all.upto, PART.min(limit - all.records.len())))?;
             let last = part.upto == all.upto;
             size_now += size(&part.records);
             all.records.extend(part.records);
+            for lost in part.unreadable {
+                if !all.unreadable.contains(&lost) {
+                    all.unreadable.push(lost);
+                }
+            }
             all.upto = part.upto;
             if last {
                 break;
@@ -177,28 +184,18 @@ impl Guarded {
         Ok(all)
     }
 
-    fn check(&self, Write { key, fact }: &Write) -> Result<(), StoreError> {
-        let refuse = |problem: String| Err(StoreError::NotAllowed(problem));
+    /// The team checks the role, the files and the locks. Here everything of ours is closed, for every role.
+    fn check(&self, key: &Key) -> Result<(), StoreError> {
         let within = |place: &str| {
             key.as_str().strip_prefix(place).is_some_and(|rest| matches!(rest.as_bytes(), [] | [b'/', ..]))
         };
-        if self.who.role == Role::Read {
-            return refuse("your key may only read: ask for a key that may work".into());
+        if !within("sys") || self.reviews && within("sys/reviews") {
+            return Ok(());
         }
-        let may_review = self.reviews && self.who.role >= Role::Approve && within("sys/reviews");
-        if within("sys") && !may_review {
-            return refuse(format!(
-                "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the \
-                 server for reviews"
-            ));
-        }
-        if self.who.role == Role::Work && fact.status != Status::Proposed {
-            return refuse(format!(
-                "your key may only propose, and `{key}` is {}: give it the status `proposed`",
-                json(&fact.status)
-            ));
-        }
-        missing(&self.files, key, &fact.value).map_or(Ok(()), |problem| Err(StoreError::NotAllowed(problem)))
+        Err(StoreError::NotAllowed(format!(
+            "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
+             for reviews"
+        )))
     }
 }
 
@@ -221,33 +218,17 @@ fn size(value: &impl Serialize) -> usize {
     count.0
 }
 
-fn json(status: &Status) -> String {
-    serde_json::to_string(status).unwrap_or_default().trim_matches('"').to_owned()
-}
-
-/// The author of what this caller writes. The name is proved by the key. The rest is what the caller says.
-pub(crate) fn author(who: &Who, said: Author) -> Author {
-    let name = Some(who.name.to_string());
-    let (agent, person) = if who.name.as_str().starts_with("people/") { (None, name) } else { (name, None) };
-    Author {
-        agent,
-        person,
-        model: said.model.or_else(|| who.model.clone()),
-        session: said.session.or_else(|| Some(who.instance.clone())),
-    }
-}
-
 impl Store for Guarded {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        self.store.get_many(keys, at).await
+        self.space.store.get_many(keys, at).await
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
-        self.store.history(keys, at).await
+        self.space.store.history(keys, at).await
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
-        self.store.scan(scope, page, at).await
+        self.space.store.scan(scope, page, at).await
     }
 
     async fn commit(
@@ -256,14 +237,19 @@ impl Store for Guarded {
         expected: Vec<Expected>,
         by: Author,
     ) -> Result<Committed, StoreError> {
-        if self.who.role == Role::Read {
-            return Err(StoreError::NotAllowed("your key may only read: ask for a key that may work".into()));
-        }
-        writes.iter().try_for_each(|write| self.check(write))?;
-        self.store.commit(writes, expected, author(&self.who, by)).await
+        writes.iter().try_for_each(|write| self.check(&write.key))?;
+        // The key proves the name. The rest is what the program says.
+        let mut who = self.who.clone();
+        who.model = by.model.or(who.model);
+        who.instance = by.session.unwrap_or(who.instance);
+        self.space.team.write(&who, writes, expected).await.map_err(|error| match error {
+            factkeep_team::Error::Store(error) => error,
+            factkeep_team::Error::Busy => StoreError::Backend(error.to_string()),
+            refused => StoreError::NotAllowed(refused.to_string()),
+        })
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
-        self.store.changed(after, limit).await
+        self.space.store.changed(after, limit).await
     }
 }

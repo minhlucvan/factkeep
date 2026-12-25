@@ -105,7 +105,7 @@ pub fn made(
         .or(Some(old_title).filter(|title| !title.is_empty()))
         .or_else(|| heading(&body))
         .unwrap_or(last);
-    send(desk, &disk, &found, &body)?;
     let artifact = Artifact { title, body, cites };
+    send(desk, &disk, &found, &artifact)?;
     Ok(Made { key: found.key, saw: before.map(|before| before.version), artifact: artifact.to_value() })
 }

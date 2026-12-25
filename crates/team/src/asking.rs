@@ -8,19 +8,35 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::index::{below, is_below};
-use crate::shapes::{Assign, Assigned, Held, NewTask, Who};
+use crate::shapes::{Assign, Assigned, BoardLine, Held, NewTask, Who};
 use crate::team::{ROUNDS, Team, is_ours};
 
 const LONGEST_NAME: usize = 60;
 const LONGEST_TITLE: usize = 200;
+/// The longest goal, note, question, answer or reason, in characters.
+pub(crate) const LONGEST_TEXT: usize = 20_000;
+const MOST_INPUTS: usize = 100;
+const MOST_LOCKS: usize = 50;
+/// How many unfinished tasks one agent may have asked for.
+const MOST_UNFINISHED: usize = 1_000;
 
 /// Tasks that are ready to be written.
 #[derive(Default)]
 pub(crate) struct Making {
     /// Their keys in the order asked, also of those that exist.
     pub keys: Vec<Key>,
+    /// Those that exist.
+    pub known: Vec<Key>,
     pub writes: Vec<Write>,
     pub expected: Vec<Expected>,
+}
+
+/// The task that new ones follow from.
+struct Origin {
+    key: Key,
+    depth: u32,
+    /// How many it asked for before.
+    asked: u32,
 }
 
 impl<S: Store> Team<S> {
@@ -39,7 +55,8 @@ impl<S: Store> Team<S> {
             let making = self.make(who, &ask.tasks, parent).await?;
             let (mut writes, mut expected) = (making.writes, making.expected);
             if writes.is_empty() {
-                return Ok(Assigned { tasks: making.keys, held: ask.from.clone() });
+                let existed = self.existing(&making.known).await?;
+                return Ok(Assigned { tasks: making.keys, existed, held: ask.from.clone() });
             }
             if let Some(held) = &mut plan {
                 held.task.asked += count(writes.len());
@@ -49,7 +66,8 @@ impl<S: Store> Team<S> {
             if let Some(done) = self.commit(who, writes, expected).await? {
                 let claim =
                     |held: Held| Held { claim: done.versions.last().copied().unwrap_or(held.claim), ..held };
-                return Ok(Assigned { tasks: making.keys, held: ask.from.clone().map(claim) });
+                let existed = self.existing(&making.known).await?;
+                return Ok(Assigned { tasks: making.keys, existed, held: ask.from.clone().map(claim) });
             }
         }
         Err(Error::Busy)
@@ -65,12 +83,19 @@ impl<S: Store> Team<S> {
         if new.is_empty() {
             return Ok(Making::default());
         }
-        self.name_the_parent(who, parent.is_some()).await?;
-        let (depth, asked) = parent.map_or((0, 0), |(_, task)| (task.depth, task.asked));
+        let asked = parent.map_or(0, |(_, task)| task.asked);
+        // Before any other work, because a request can be as long as someone likes.
+        if new.len() > MOST_ASKED as usize {
+            return Err(too_many(asked, new.len()));
+        }
+        check(new)?;
+        let origin = match parent {
+            Some((key, task)) => Some(Origin { key: key.clone(), depth: task.depth, asked }),
+            None => self.origin(who).await?,
+        };
         let now = self.now();
-        let keys = keys(who, new, parent.map(|(key, _)| key), now, self.next_request())?;
+        let keys = keys(who, new, origin.as_ref().map(|origin| &origin.key), now, self.next_request())?;
         let named: BTreeMap<&str, &Key> = new.iter().map(|task| task.name.as_str()).zip(&keys).collect();
-        check(new, &named)?;
 
         // Everything that the request names must exist.
         let after = |task: &NewTask| -> Result<Vec<Key>, Error> {
@@ -95,6 +120,7 @@ impl<S: Store> Team<S> {
             Ok(keys)
         };
         let after = new.iter().map(after).collect::<Result<Vec<_>, _>>()?;
+        no_circle(new, &keys, &after)?;
         let inputs = new.iter().flat_map(|task| &task.inputs).map(|input| &input.key);
         let wanted: BTreeSet<Key> =
             keys.iter().chain(after.iter().flatten()).chain(inputs).cloned().collect();
@@ -102,12 +128,25 @@ impl<S: Store> Team<S> {
 
         let mut making = Making { keys: keys.clone(), ..Making::default() };
         for ((task, key), after) in new.iter().zip(&keys).zip(after) {
-            if task.reason.is_some() && known.contains_key(key) {
-                continue;
+            let state =
+                |key: &Key| known.get(key).map(|record| Task::read(&record.fact).map(|task| task.state));
+            match state(key) {
+                Some(Some(_)) => {
+                    making.known.push(key.clone());
+                    continue;
+                }
+                Some(None) => {
+                    return Err(Error::Invalid(format!(
+                        "`{key}`, which the reason of `{}` leads to, holds something that is no task: a person must \
+                         look at it",
+                        task.name
+                    )));
+                }
+                None => {}
             }
-            for first in after.iter().filter(|first| !keys.contains(first)) {
-                let state =
-                    known.get(first).and_then(|record| Task::read(&record.fact)).map(|task| task.state);
+            // One that this request makes does not exist yet. One that has the same reason does.
+            for first in after.iter().filter(|first| !keys.contains(first) || known.contains_key(first)) {
+                let state = state(first).flatten();
                 let wrong = match state {
                     None => "does not exist",
                     Some(State::Dropped(_)) => "was dropped",
@@ -133,8 +172,8 @@ impl<S: Store> Team<S> {
                 agent: task.agent.clone(),
                 asked_by: who.name.to_string(),
                 asked_at: now,
-                parent: parent.map(|(key, _)| key.clone()),
-                depth: parent.map_or(0, |_| depth + 1),
+                parent: origin.as_ref().map(|origin| origin.key.clone()),
+                depth: origin.as_ref().map_or(0, |origin| origin.depth + 1),
                 after,
                 inputs: task.inputs.iter().map(input).collect(),
                 reason: task.reason.clone(),
@@ -148,34 +187,76 @@ impl<S: Store> Team<S> {
             making.writes.push(Write { key: key.clone(), fact: task.fact() });
             making.expected.push(Expected { key: key.clone(), version: None });
         }
-        match brake(depth, asked, making.writes.len()) {
-            None => Ok(making),
-            Some(Brake::Depth) => Err(Error::Invalid(format!(
-                "tasks have asked for each other {MOST_DEPTH} deep: a person must decide whether this goes on. \
+        let more = making.writes.len();
+        let (depth, asked) = origin.map_or((0, 0), |origin| (origin.depth, origin.asked));
+        match brake(depth, asked, more) {
+            None => {}
+            Some(Brake::Depth) => {
+                return Err(Error::Invalid(format!(
+                    "tasks have asked for each other {MOST_DEPTH} deep: a person must decide whether this goes on. \
                  Ask one with a question about your task"
-            ))),
-            Some(Brake::Number) => Err(Error::Invalid(format!(
-                "one task may ask for at most {MOST_ASKED} others, and this makes {}: make larger tasks, or let a \
-                 person decide",
-                asked as usize + making.writes.len()
-            ))),
+                )));
+            }
+            Some(Brake::Number) => return Err(too_many(asked, more)),
         }
+        // An agent that names no claim is counted here only, because the task it finished counts no more.
+        let unfinished =
+            if is_agent(who) && more > 0 { self.index().unfinished(who.name.as_str()) } else { 0 };
+        if unfinished + more > MOST_UNFINISHED {
+            return Err(Error::Invalid(format!(
+                "one agent may have {MOST_UNFINISHED} unfinished tasks that it asked for, and `{}` has {unfinished}: \
+                 wait until some are finished, or let a person ask",
+                who.name
+            )));
+        }
+        Ok(making)
     }
 
-    /// Without this, an agent could ask for tasks from its work and always start again at depth 0.
-    async fn name_the_parent(&self, who: &Who, named: bool) -> Result<(), Error> {
-        if named || !is_agent(who) {
-            return Ok(());
+    /// Where the tasks that existed before stand now.
+    pub(crate) async fn existing(&self, known: &[Key]) -> Result<Vec<BoardLine>, Error> {
+        if known.is_empty() {
+            return Ok(Vec::new());
         }
         self.refresh().await?;
-        let held = self.index().held(&who.name, &who.instance, self.now()).next().cloned();
-        match held {
-            Some(task) => Err(Error::Invalid(format!(
-                "you work on `{task}`: name that claim when you ask for tasks, so that everyone can follow them"
-            ))),
-            None => Ok(()),
-        }
+        let (now, index) = (self.now(), self.index());
+        Ok(known.iter().filter_map(|key| index.line(key, now)).collect())
     }
+
+    /// What the tasks of an agent follow from if it names no claim. Without this, it could always start again at
+    /// depth 0.
+    async fn origin(&self, who: &Who) -> Result<Option<Origin>, Error> {
+        if !is_agent(who) {
+            return Ok(None);
+        }
+        self.refresh().await?;
+        let (now, index) = (self.now(), self.index());
+        if let Some(task) = index.held(&who.name, &who.instance, now).next() {
+            return Err(Error::Invalid(format!(
+                "you work on `{task}`: name that claim when you ask for tasks, so that everyone can follow them"
+            )));
+        }
+        let last = index.last_work(who.name.as_str(), now);
+        Ok(last.map(|(key, depth)| Origin { key, depth, asked: 0 }))
+    }
+}
+
+fn too_many(asked: u32, more: usize) -> Error {
+    let left = MOST_ASKED.saturating_sub(asked);
+    Error::Invalid(format!(
+        "one task or request may ask for at most {MOST_ASKED} others, and this asks for {more}: it can ask for {left} \
+         more. Make larger tasks, or let a person decide"
+    ))
+}
+
+/// Refuses a text that would slow down everyone who lists tasks.
+pub(crate) fn too_long(text: &str, what: &str) -> Result<(), Error> {
+    // A character has at least one byte, so most texts need no counting.
+    if text.len() <= LONGEST_TEXT || text.chars().count() <= LONGEST_TEXT {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "{what} has more than {LONGEST_TEXT} characters: push it as an artifact, and name that here"
+    )))
 }
 
 pub(crate) fn count(number: usize) -> u32 {
@@ -210,7 +291,7 @@ fn keys(
         if !fits {
             return Err(Error::Invalid(format!(
                 "`{}` cannot be the name of a task: use 1 to {LONGEST_NAME} of a-z, 0-9 and `-`",
-                task.name
+                short(&task.name)
             )));
         }
         let key = match task.reason.as_deref().map(str::trim) {
@@ -247,15 +328,31 @@ fn hash(text: &str) -> String {
 }
 
 /// Checks what can be checked without the store.
-fn check(new: &[NewTask], named: &BTreeMap<&str, &Key>) -> Result<(), Error> {
+fn check(new: &[NewTask]) -> Result<(), Error> {
     for task in new {
-        let wrong = |what: String| Err(Error::Invalid(format!("the task `{}` {what}", task.name)));
+        let wrong = |what: String| Err(Error::Invalid(format!("the task `{}` {what}", short(&task.name))));
         let title = task.title.trim();
         if title.is_empty() || title.chars().count() > LONGEST_TITLE || title.chars().any(char::is_control) {
             return wrong(format!("needs a title: one line of 1 to {LONGEST_TITLE} characters"));
         }
         if task.goal.trim().is_empty() {
             return wrong("needs a goal: say what to do and what done looks like".into());
+        }
+        too_long(&task.goal, &format!("the goal of `{}`", short(&task.name)))?;
+        too_long(
+            task.reason.as_deref().unwrap_or_default(),
+            &format!("the reason of `{}`", short(&task.name)),
+        )?;
+        for (what, has, most) in [
+            ("inputs", task.inputs.len(), MOST_INPUTS),
+            ("locks", task.locks.len(), MOST_LOCKS),
+            ("tasks before it", task.after.len(), MOST_ASKED as usize),
+        ] {
+            if has > most {
+                return wrong(format!(
+                    "has {has} {what}, and at most {most} are allowed: split it into several"
+                ));
+            }
         }
         if let Some(agent) = &task.agent
             && !is_below(agent, "agents")
@@ -273,18 +370,27 @@ fn check(new: &[NewTask], named: &BTreeMap<&str, &Key>) -> Result<(), Error> {
             return wrong(format!("has the input `{}` twice: keep one", twice.key));
         }
     }
-    let after = new.iter().map(|task| {
-        let known = task.after.iter().map(String::as_str).filter(|name| named.contains_key(name));
-        (task.name.as_str(), known.collect())
+    Ok(())
+}
+
+/// The start of a name that may be far too long.
+fn short(name: &str) -> String {
+    name.chars().take(LONGEST_NAME).collect()
+}
+
+/// Refuses tasks that wait for each other. A task can be named by its full key too, if its reason gives the key.
+fn no_circle(new: &[NewTask], keys: &[Key], after: &[Vec<Key>]) -> Result<(), Error> {
+    let names: BTreeMap<&str, &str> =
+        keys.iter().map(Key::as_str).zip(new.iter().map(|task| task.name.as_str())).collect();
+    let after = keys.iter().zip(after).map(|(key, after)| {
+        let known = after.iter().map(Key::as_str).filter(|key| names.contains_key(key));
+        (key.as_str(), known.collect())
     });
-    match circle(&after.collect()) {
-        Some(circle) => {
-            let names: Vec<_> = circle.iter().map(|name| format!("`{name}`")).collect();
-            Err(Error::Invalid(format!(
-                "{} wait for each other in a circle, so none could ever start: take one `after` away",
-                names.join(", ")
-            )))
-        }
-        None => Ok(()),
-    }
+    let Some(circle) = circle(&after.collect()) else { return Ok(()) };
+    let names: Vec<_> =
+        circle.iter().filter_map(|key| names.get(key)).map(|name| format!("`{name}`")).collect();
+    Err(Error::Invalid(format!(
+        "{} wait for each other in a circle, so none could ever start: take one `after` away",
+        names.join(", ")
+    )))
 }

@@ -11,8 +11,6 @@ use factkeep_contract::{Artifact, Fact, Kind, Status};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::artifact::outside;
-
 /// The SHA-256 of some bytes. As text it is 64 lower case hex digits, and nothing else can become one, so it is
 /// safe as the name of a file.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -230,8 +228,13 @@ impl Files {
         Ok(new)
     }
 
-    /// Opens a file, with its size. `None` means that it is not here.
+    /// Opens a file, with its size. `None` means that it is not here. A link is not here, wherever it leads.
+    ///
+    /// This does not hash the bytes again. Whoever gets them knows the hash and checks it.
     pub fn get(&self, sha256: &Hash) -> Result<Option<(File, u64)>, FilesError> {
+        if self.size(sha256).is_none() {
+            return Ok(None);
+        }
         let file = match File::open(self.place(sha256)) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -252,14 +255,17 @@ impl Files {
         let Some(artifact) = Artifact::read(&fact) else { return Ok(()) };
         let artifact = artifact.map_err(|error| error.to_string())?;
         let here = |sha256: &str| sha256.parse().is_ok_and(|sha256| self.has(&sha256));
-        match outside(&artifact.body).into_iter().find(|sha256| !here(sha256)) {
-            Some(sha256) => Err(format!("the file {sha256} is not here")),
+        match artifact.files().into_iter().find(|(sha256, _)| !here(sha256)) {
+            Some((sha256, _)) => Err(format!("the file {sha256} is not here")),
             None => Ok(()),
         }
     }
 
     fn size(&self, sha256: &Hash) -> Option<u64> {
-        fs::metadata(self.place(sha256)).ok().filter(fs::Metadata::is_file).map(|found| found.len())
+        let place = self.place(sha256);
+        let around = fs::symlink_metadata(place.parent()?).ok()?;
+        let found = fs::symlink_metadata(&place).ok()?;
+        (around.is_dir() && found.is_file()).then_some(found.len())
     }
 
     /// Two digits make a folder, so that no folder gets too many files.

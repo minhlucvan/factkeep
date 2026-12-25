@@ -127,3 +127,40 @@ fn a_fact_names_only_files_that_are_here() {
     server.write(&agent, "reports/b", &own, "proposed").is(200);
     server.write(&agent, "reports/c", &json!({"sha256": "0"}), "proposed").is(200);
 }
+
+/// Scenario: server: Something else lies in the place of a file
+#[cfg(unix)]
+#[test]
+fn a_link_is_no_file() {
+    use std::os::unix::fs::symlink;
+    let folder = Folder::new();
+    let key = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let (bytes, sha) = HELLO;
+    let path = format!("/v1/files/{sha}");
+    server.with(&key, "PUT", &path, bytes).is(201);
+    // A document that names another size than the file has is not shown as if it were right.
+    let odd =
+        json!({"_artifact": {"title": "Odd", "body": {"folder": {"a.txt": {"sha256": sha, "size": 99}}}}});
+    server.write(&key, "sources/odd", &odd, "proposed").is(200);
+    let read = server.tool(&key, "read", &json!({"key": "sources/odd"})).unwrap();
+    assert!(read["files"][0]["problem"].as_str().unwrap().contains("99"), "{read}");
+    let kept = folder.path.join("workspaces/acme/files").join(&sha[..2]);
+    let secret = folder.path.join("secret.txt");
+    std::fs::write(&secret, "not yours").unwrap();
+    std::fs::remove_file(kept.join(sha)).unwrap();
+    symlink(&secret, kept.join(sha)).unwrap();
+    server.with(&key, "GET", &path, b"").refused(404, "not_found");
+    let to = folder.path.parent().unwrap().join("copy");
+    let backup = crate::client::run(&["server", "backup", folder.text(), to.to_str().unwrap()]);
+    let said = String::from_utf8(backup.stderr).unwrap();
+    assert!(backup.status.code() == Some(2) && said.contains("link") && !to.exists(), "{said}");
+    // Whoever sends the bytes again puts the file back, and leaves what the link names alone.
+    server.with(&key, "PUT", &path, bytes).is(201);
+    assert_eq!(server.with(&key, "GET", &path, b"").is(200).body, bytes);
+    assert_eq!(std::fs::read(&secret).unwrap(), b"not yours");
+    // The folder around it can be a link too.
+    std::fs::rename(&kept, folder.path.join("moved")).unwrap();
+    symlink(folder.path.join("moved"), &kept).unwrap();
+    server.with(&key, "GET", &path, b"").refused(404, "not_found");
+}

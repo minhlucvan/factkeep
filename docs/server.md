@@ -174,10 +174,10 @@ A key opens one workspace, under one name and with one role. No request can say 
 | --- | --- |
 | `read` | Read facts, files and tasks |
 | `work` | Also send files, write proposals, and ask for, claim and finish tasks |
-| `approve` | Also accept facts, and answer for tasks that wait |
+| `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | The same as `approve` for now |
 
-- **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person accepts it.
+- **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person approves it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
 - The server keeps only a SHA-256 of each key, so it cannot show one again.
 
@@ -218,6 +218,8 @@ Copied to team-copy
 ```
 
 You can do this while the server runs. A folder that is there already is refused, so give each copy a new name. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
+
+If the backup finds a link in the place of a file, it stops and says where. The server makes no links, so find out who put it there.
 
 For a copy each night at three o'clock, run `sudo crontab -u factkeep -e` and add this line. Move the copies to another computer, and delete old ones:
 
@@ -279,16 +281,20 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `GET /v1/me` | Your workspace, name and role, and when your key ends |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
-| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `outbox`, `task`, `board`, `changed` | The tasks. The shapes are in `crates/team/src/shapes.rs`. `inbox` and `changed` take `wait`, up to 60 seconds, and then answer as soon as there is news |
+| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `task`, `board`, `changed` | The tasks. The shapes are in `crates/team/src/shapes.rs`. `inbox` and `changed` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
 
 | Status | Code | What to do |
 | --- | --- | --- |
+| 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
+| 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
+| 403 | `withdrawn` | A person refused every version of this agent that they had approved. Ask them to approve one |
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |
+| 409 | `locked` | Another task holds what you push to. Wait until it is done, and push again |
 | 409 | `taken`, `not_ready` | Claim another task |
 | 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
@@ -296,9 +302,11 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 
 ## Limits
 
+What the server protects, and what it leaves to you, is in [Security](../SECURITY.md#what-the-server-protects).
+
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
 - **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
+- **When all places are taken,** the server closes the client that has waited longest without a good key, so that a new one gets in.
 - **No limit for a workspace.** Each file has a limit, but many files can fill the disk. Watch it.
-- **Whoever can read the folder can read everything in it.** `server init` lets only you read it.
 - **No sign-in through another service.** Programs that need OAuth, such as a connector on claude.ai, cannot use it.
 - After a new start of the server, people sign in again. Agents notice nothing.

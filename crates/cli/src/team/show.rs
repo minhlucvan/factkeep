@@ -2,7 +2,7 @@ use std::path::Path;
 
 use factkeep_app::visible;
 use factkeep_contract::{Dependency, State};
-use factkeep_team::shapes::{Assigned, Claimed, Inbox, Line, Outbox, Waits};
+use factkeep_team::shapes::{Assigned, Claimed, ForPerson, Inbox, Line, Outbox};
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
 pub fn nothing_ready() -> String {
@@ -43,10 +43,10 @@ fn lines(all: &[Line]) -> String {
 }
 
 pub fn inbox(inbox: &Inbox) -> String {
-    let Inbox { you, holds, ready, ready_total, waits, .. } = inbox;
+    let Inbox { you, holds, ready, ready_total, person, .. } = inbox;
     let mut text = format!("You are {}\n", you.name);
-    if let Some(waits) = waits {
-        text += &waiting(waits);
+    if let Some(person) = person {
+        text += &waiting(person);
     }
     if !holds.is_empty() {
         text += &format!("\nYou hold {}:\n{}", tasks(holds.len()), lines(holds));
@@ -63,8 +63,8 @@ pub fn inbox(inbox: &Inbox) -> String {
 }
 
 /// What only a person can settle, each with the command that does it.
-fn waiting(waits: &Waits) -> String {
-    let Waits { questions, questions_total, approvals, approvals_total } = waits;
+fn waiting(person: &ForPerson) -> String {
+    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total } = person;
     let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
         0 => String::new(),
         more => format!("  and {more} more\n"),
@@ -78,15 +78,21 @@ fn waiting(waits: &Waits) -> String {
         }
         text += &more(*questions_total, questions.len());
     }
-    if !approvals.is_empty() {
-        text += "\nThese wait until you accept them. Read each first, with `factkeep artifact get KEY`:\n";
-        for Dependency { key, version } in approvals {
-            text += &format!(
-                "{key}  version {}\n  factkeep set {key} --saw {} --status supported\n",
-                version.0, version.0
-            );
+    let drafts = [
+        (
+            "These artifacts wait until you approve them. Read each first",
+            "artifact get",
+            artifacts,
+            artifacts_total,
+        ),
+        ("These facts wait until you approve them. Read each first", "get", facts, facts_total),
+    ];
+    for (words, read, all, total) in drafts.into_iter().filter(|(_, _, all, _)| !all.is_empty()) {
+        text += &format!("\n{words}, with `factkeep {read} KEY`:\n");
+        for Dependency { key, version } in all {
+            text += &format!("{key}  version {}\n  factkeep approve {key} --saw {}\n", version.0, version.0);
         }
-        text += &more(*approvals_total, approvals.len());
+        text += &more(*total, all.len());
     }
     text
 }

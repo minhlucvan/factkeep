@@ -10,7 +10,7 @@ use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
-use crate::artifact::{can_be_readable, ending, heading, media, outside, readable};
+use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
 use crate::names;
 use crate::shapes::{Held, Made, NewTask, Push};
@@ -478,8 +478,8 @@ impl Workspace {
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
             let title = named.or_else(|| heading(&body)).unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
-            send(desk, &self.disk, found, &body)?;
             let artifact = Artifact { title: title.clone(), body, cites: cites.clone() };
+            send(desk, &self.disk, found, &artifact)?;
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });
             let version = Version(saw.map_or(1, |saw| saw.0 + 1));
             let Found { path, kind, key, files } = found;
@@ -551,8 +551,8 @@ pub(super) fn body(disk: &Disk, found: &Found) -> Result<Body, Stopped> {
 }
 
 /// Sends the files of an artifact that are not there yet.
-pub(super) fn send(desk: &dyn Desk, disk: &Disk, found: &Found, body: &Body) -> Result<(), Stopped> {
-    let outside: BTreeSet<_> = outside(body).into_iter().collect();
+pub(super) fn send(desk: &dyn Desk, disk: &Disk, found: &Found, artifact: &Artifact) -> Result<(), Stopped> {
+    let outside: BTreeSet<_> = artifact.files().into_iter().map(|(sha256, _)| sha256).collect();
     for from in &found.files {
         let file = &from.sha256;
         if outside.contains(&*file.to_string()) && !desk.has(file)? {

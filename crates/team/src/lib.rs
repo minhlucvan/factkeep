@@ -11,9 +11,12 @@ pub mod files;
 mod index;
 mod names;
 mod pushing;
+mod reviewing;
 pub mod shapes;
 mod team;
 pub mod workspace;
+mod writing;
 
 pub use error::{Error, Moved, Report};
+pub use reviewing::approved_version;
 pub use team::Team;

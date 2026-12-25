@@ -15,6 +15,7 @@ use pollster::block_on;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::Server;
+use crate::door::Guest;
 use crate::keys::KeyLine;
 use crate::refused::Refused;
 use crate::workspace::{Guarded, Workspace};
@@ -27,14 +28,17 @@ const WORKING: usize = 16;
 const DOWNLOADS: usize = 64;
 /// How many requests of one key may wait for news.
 const WAITING: usize = 2_000;
-/// How long a request waits for its turn.
-const PATIENCE: Duration = Duration::from_secs(5);
+/// How long a request waits for its turn. Standing in line costs little, and a refusal makes the client come again.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// How long a waiting request believes that a key is still good.
 const FRESH: Duration = Duration::from_millis(900);
 
 /// How long a task that was offered to one program is not offered to another.
 const OFFERED: Duration = Duration::from_secs(20);
+/// How many tasks are on offer at once. Each claim makes room for the next, so a thousand tasks wake a thousand
+/// programs one after the other, as fast as they can be served.
+const ON_OFFER: usize = 200;
 
 const INSTANCE: &str = "x-factkeep-instance";
 const MODEL: &str = "x-factkeep-model";
@@ -97,7 +101,7 @@ impl Caller {
             offers.looked = Some((commit, Instant::now()));
         }
         offers.open.retain(|at| at.elapsed() < OFFERED);
-        let free = offers.open.len() < offers.ready;
+        let free = offers.open.len() < offers.ready.min(ON_OFFER);
         if free {
             offers.open.push(Instant::now());
         }
@@ -233,6 +237,9 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         }
     };
     let line = line.ok_or_else(Refused::no_key)?;
+    if let Some(guest) = request.extensions.get::<Guest>() {
+        guest.is_known();
+    }
     if signed_in && !matches!(request.method, Method::GET | Method::HEAD) {
         check_origin(headers, server.secure)?;
     }
@@ -247,7 +254,8 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         },
     };
     let instance = said(INSTANCE)?;
-    let named = instance.is_some();
+    // A person in a browser is one, however many pages are open.
+    let named = instance.is_some() || signed_in;
     let who = Who {
         name: line.name.clone(),
         role: line.role,

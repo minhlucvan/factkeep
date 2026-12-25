@@ -1,7 +1,11 @@
 //! What is asked and answered. Every way in takes and gives these shapes, so a tool, a command and a route that
 //! do the same thing cannot drift apart.
 
-use factkeep_contract::{Author, CommitId, Dependency, Input, Key, State, Status, Task, Timestamp, Version};
+use std::collections::BTreeMap;
+
+use factkeep_contract::{
+    Act, Author, CommitId, Dependency, Input, Key, Place, State, Status, Task, Timestamp, Unreadable, Version,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -122,7 +126,7 @@ pub struct Line {
 pub struct Inbox {
     /// Who the key says you are.
     pub you: Who,
-    /// The approved version of the agent you are, if it is one.
+    /// The approved version of the agent you are, if it has one. Without one, it works without instructions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<Dependency>,
     /// The tasks that this instance holds.
@@ -131,22 +135,26 @@ pub struct Inbox {
     pub ready: Vec<Line>,
     /// How many are ready in all.
     pub ready_total: usize,
-    /// What only a person can settle. It is there for whoever may approve.
+    /// What waits for a person. Only who may approve is shown this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub waits: Option<Waits>,
+    pub person: Option<ForPerson>,
 }
 
-/// What waits for a person, whoever asked for it.
+/// What only a person can move on: the oldest of each kind, at most 20, and how many there are.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Waits {
-    /// The tasks that wait for an answer, the oldest first, at most 20.
+pub struct ForPerson {
+    /// Tasks that wait for an answer.
     pub questions: Vec<Line>,
-    /// How many wait for an answer in all.
+    /// How many there are.
     pub questions_total: usize,
-    /// Artifacts whose newest version nobody has accepted or refused, at most 20.
-    pub approvals: Vec<Dependency>,
-    /// How many wait to be accepted in all.
-    pub approvals_total: usize,
+    /// Artifacts whose newest version nobody has approved or refused.
+    pub artifacts: Vec<Dependency>,
+    /// How many there are.
+    pub artifacts_total: usize,
+    /// Facts that are proposed and that nobody has approved or refused.
+    pub facts: Vec<Dependency>,
+    /// How many there are.
+    pub facts_total: usize,
 }
 
 /// Asks for a claim.
@@ -212,6 +220,9 @@ pub struct Pushed {
     pub written: Vec<Dependency>,
     /// The tasks that were made, in the order asked.
     pub tasks: Vec<Key>,
+    /// Those that existed before, with where they stand. Nothing in them was changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub existed: Vec<BoardLine>,
     /// The claim to name from now on, unless the task is finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
@@ -222,6 +233,9 @@ pub struct Pushed {
 pub struct Assigned {
     /// Their keys, in the order asked. One that was made before for the same reason is named again.
     pub tasks: Vec<Key>,
+    /// Those that existed before, with where they stand. Nothing in them was changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub existed: Vec<BoardLine>,
     /// The claim to name from now on, if the tasks came from one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
@@ -292,6 +306,10 @@ pub struct BoardAsk {
     /// Only tasks for this agent.
     #[serde(rename = "for")]
     pub agent: Option<Key>,
+    /// Only tasks that this name asked for.
+    pub asked_by: Option<String>,
+    /// Whether to give the names for both of these too.
+    pub names: bool,
     /// Only what comes after this task, which was the last of the page before.
     pub after: Option<Key>,
     /// How many, 1 to 200. Without it, 50.
@@ -302,7 +320,7 @@ pub struct BoardAsk {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Board {
     /// How many tasks there are at each stage, whatever was asked for.
-    pub counts: std::collections::BTreeMap<Stage, usize>,
+    pub counts: BTreeMap<Stage, usize>,
     /// The tasks asked for, newest first.
     pub lines: Vec<BoardLine>,
     /// How many tasks fit the question, on all pages.
@@ -310,6 +328,14 @@ pub struct Board {
     /// Give this as `after` for the next page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<Key>,
+    /// The commit that this was read at. What changed after it is in [`Changes`].
+    pub upto: CommitId,
+    /// Everyone that tasks are for, with how many of theirs are not over. Only if the names were asked for.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agents: BTreeMap<String, usize>,
+    /// Everyone who asked for tasks, with how many of theirs are not over. Only if the names were asked for.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub askers: BTreeMap<String, usize>,
 }
 
 /// A task on the board.
@@ -360,6 +386,9 @@ pub struct Step {
 pub struct Changes {
     /// Each fact, artifact, task and review that changed, the oldest change first. Only its newest version is named.
     pub changed: Vec<ChangedFact>,
+    /// What changed too, or some time before, and cannot be read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Unreadable>,
     /// Ask again from here.
     pub upto: CommitId,
     /// Whether there may be more: ask again at once.
@@ -392,4 +421,40 @@ pub struct Outbox {
     pub asked_total: usize,
     /// Its artifacts whose newest version nobody has approved or refused.
     pub waits_for_approval: Vec<Dependency>,
+}
+
+/// What someone says about one exact version of a fact or an artifact.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Judge {
+    /// The fact or artifact.
+    pub key: Key,
+    /// The version that was read.
+    pub saw: Version,
+    /// Approves it, refuses it, or only says something.
+    pub act: Act,
+    /// The words. Only an approval needs none.
+    #[serde(default)]
+    pub text: String,
+    /// Where in the artifact, if it is about one place.
+    #[serde(default)]
+    pub at: Option<Place>,
+}
+
+/// Which task made a version of an artifact.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Origin {
+    /// The version of the artifact.
+    pub version: Version,
+    /// The task.
+    pub task: Key,
+    /// Who worked on it.
+    pub by: String,
+    /// The running copy.
+    pub instance: String,
+    /// The version of the agent that worked, if it had an approved one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Dependency>,
+    /// What it worked from, at exact versions.
+    pub inputs: Vec<Input>,
 }

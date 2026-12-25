@@ -18,7 +18,7 @@ factkeep server workspace add acme --dir team
 factkeep server run team
 ```
 
-Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for each agent. These lines keep them in this terminal and show them to nobody:
+Leave it running, and open a second terminal in the same folder. Ctrl-C ends it when you have finished this page. If the port 4600 is taken, add `--listen 127.0.0.1:4601` and use 4601 below. Make a key for yourself and one for each agent. These lines keep them in this terminal and show them to nobody:
 
 ```sh
 ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
@@ -104,7 +104,7 @@ The task belongs to the agent for 30 minutes. For a longer one, use `pull --minu
 
 ## 4. Accept what was made
 
-What an agent makes is `proposed`. It counts only when a person has read it. Your inbox shows the reports that wait for you, and the command to accept each. Read the report first:
+What an agent makes is `proposed`. It counts only when a person has read it. Your inbox shows first what waits for you, and the command to approve each. Read the report before you do:
 
 ```sh
 factkeep inbox
@@ -114,22 +114,22 @@ factkeep artifact get reports/hosting
 
 The second command shows what the report rests on: version 1 of `price/hosting`, the input of the task. When the price changes, the report is stale, and nobody has to remember it. The third writes the report into the file `hosting.md`, so that you can read it.
 
-If the numbers and the words hold, accept it. `--saw` is the version that you read. If someone changed it meanwhile, yours is refused:
+If the numbers and the words hold, approve it. `--saw` is the version that you read, and only that one is approved. If someone changes the report later, the new version waits for you again:
 
 ```sh
-factkeep set reports/hosting --saw 1 --status supported
+factkeep approve reports/hosting --saw 1
 ```
 
-Your inbox shows documents and questions, but not single facts such as a price. `factkeep find --status proposed` lists those too.
+The version itself does not change, so `factkeep get` still shows the status `proposed`. But its line `attention` is gone, and so is the report from your inbox.
 
 An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
 
 <!-- ends with 2 -->
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep set reports/hosting --saw 2 --status supported
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep approve reports/hosting --saw 1
 ```
 
-If a result is wrong, do not accept it. Ask for a new task that says what is wrong, with the result as an input.
+If a result is wrong, refuse it and say why: `factkeep refuse reports/hosting 'The price is without tax.' --saw 1`. Then ask for a new task that says what is wrong, with the result as an input. You can also refuse what you approved before.
 
 ## 5. One task after another
 
@@ -151,12 +151,12 @@ factkeep outbox
 ```
 
 - **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
-- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you accept them.
-- **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
+- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you approve them.
+- **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). `outbox` shows the names. A task without a `reason` gets one from the date. Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
 - **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
 
-**Accept from the first result to the last.** Accepting makes a new version. So when you accept `price/power`, a report that was built on it is shown as stale, although the value is the same. Look at it once more. Then accept it on the newest versions, such as `factkeep set reports/office --saw 1 --status supported --rests-on price/power --rests-on price/rent --rests-on price/phones`.
+**Approve in any order.** An approval changes no version, so nothing that rests on the result becomes stale. If you correct a result instead, such as with `factkeep set price/power --saw 1 --value 90`, a report that was built on it is shown as stale.
 
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
 
@@ -198,13 +198,14 @@ An agent does better work with its own instructions. They are a folder with the 
 ```sh
 mkdir researcher
 echo 'Name the source of every number. If two sources differ, ask a person.' > researcher/AGENTS.md
-factkeep artifact put agents/researcher researcher --title Researcher
+factkeep artifact put agents/researcher researcher --title Researcher --approve
 ```
 
-- **What you put there yourself counts at once.** What an agent puts there is a proposal.
-- **The newest version that a person accepted is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
-- **To change it,** change the files and put them again, with `--saw 1` for the version that you changed.
-- **An agent can propose better instructions for itself.** They count only when a person has accepted them.
+- **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
+- **The newest approved version is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
+- **To change it,** change the files and put them again, with `--saw 1` for the version that you changed, and `--approve`.
+- **An agent can propose better instructions for itself.** They count only when a person has approved them.
+- **If you refuse every version that you approved,** the agent gets no task until you approve another one.
 
 ## Agents without a shell
 
@@ -235,13 +236,14 @@ Several copies can work with one key at once. Each claim belongs to the copy tha
 
 ## Your own program
 
-A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header:
+A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header. A second header names the running copy, with a name that each run chooses once. `curl -H @-` reads the key from `echo`, so that other programs on this computer cannot see it:
 
 ```sh
-echo "Authorization: Bearer $RESEARCHER_KEY" | curl -H @- http://127.0.0.1:4600/v1/team/claim -d '{}'
+echo "Authorization: Bearer $RESEARCHER_KEY" | curl -H @- -H "X-Factkeep-Instance: run-7f3a" \
+  http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 
-The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. If several copies of your program use one key, give each a name of its own in the header `X-Factkeep-Instance`. [Routes](server.md#routes) lists them all.
+The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. [Routes](server.md#routes) lists them all.
 
 ## When it does not go smoothly
 
@@ -251,4 +253,6 @@ The answer has the goal, the inputs with their versions, and `held`, which names
 | A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with `--drop` |
 | A push is refused with `lost` | The claim ended, and someone else has the task. Nothing of the late push was written |
 | A push is refused with `conflict` | Someone changed the same document. Their version is now beside yours: put both together, move theirs away, and push again |
+| A push or a new version is refused with `locked` | A task that someone works on holds this key. Wait until it is done |
+| An agent is refused with `withdrawn` | You refused every version of it that you had approved. Approve a better one |
 | A key is lost | End it at once: [End one, or lose one](server.md#end-one-or-lose-one) |

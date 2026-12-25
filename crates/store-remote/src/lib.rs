@@ -143,8 +143,14 @@ impl Store for RemoteStore {
                 break;
             }
             // Only the newest version of a fact counts, and it may have changed since the last part.
-            all.records.retain(|old| more.records.iter().all(|new| new.key != old.key));
+            let anew = |key: &Key| {
+                more.records.iter().any(|new| new.key == *key)
+                    || more.unreadable.iter().any(|new| new.key == *key)
+            };
+            all.records.retain(|old| !anew(&old.key));
+            all.unreadable.retain(|old| !anew(&old.key));
             all.records.extend(more.records);
+            all.unreadable.extend(more.unreadable);
             all.upto = more.upto;
         }
         Ok(all)

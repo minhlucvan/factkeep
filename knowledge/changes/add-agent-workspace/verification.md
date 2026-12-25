@@ -74,6 +74,22 @@ test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out;
 
 These tests were never red before their code, so breaking on purpose has to speak for them: the store over HTTP, the files by hash, the lost answer over the real engine, `work_beside_the_agent_or_behind_a_dot_is_not_lost`, and the tests that close the gaps below.
 
+After the merge of the changed task engine:
+
+```text
+commands::a_person_sees_what_waits: unrecognized subcommand 'approve'
+commands::an_agent_is_a_folder: an agent that nobody approved was pulled
+every_answer_knows_an_approval_from_its_date_on: `check` still said "someone must accept or refuse it"
+what_cannot_be_read_is_named_once_over_all_parts: left ["bad", "mended"], right ["bad"]
+```
+
+```text
+commands::a_decision_without_a_version_names_it: left "usage", right "invalid"
+commands::a_person_writes_and_approves_at_once: left "usage", right "forbidden"
+```
+
+The tests for `locked` and `withdrawn` were green at once. The engine already refused both, and the breaks below show that the tests notice it.
+
 ## Broken on purpose
 
 One thing at a time, in a copy. The first round:
@@ -133,6 +149,14 @@ red example without a kind: commands::the_examples_in_the_task_go_through
 red agents see what waits: commands::a_person_sees_what_waits
 red accepted work still waits: commands::a_person_sees_what_waits
 red files that are not here: an_artifact_names_only_files_that_are_here
+red a decision counts in every view: every_answer_knows_an_approval_from_its_date_on
+red decisions are not looked at: every_answer_knows_an_approval_from_its_date_on, what_factkeep_keeps_for_itself_stays_out_of_the_way
+red an unapproved agent is pulled: commands::an_agent_is_a_folder
+red refuse approves: commands::an_agent_is_a_folder, commands::an_agent_that_was_taken_back_hears_it
+red facts that wait are not shown: commands::a_person_sees_what_waits
+red what was unreadable stays: what_cannot_be_read_is_named_once_over_all_parts
+red the server lets nobody decide: commands::a_person_sees_what_waits, commands::an_agent_is_a_folder, commands::an_agent_that_was_taken_back_hears_it, commands::work_beside_the_agent_or_behind_a_dot_is_not_lost, team::a_decision_and_a_lock_are_kept_by_the_server
+red locked is an unknown refusal: team::a_decision_and_a_lock_are_kept_by_the_server
 ```
 
 ## By hand
@@ -223,7 +247,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Totals: 18 passed, 0 failed (18 items)
 verify passed
 
-836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored.
+836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored. After the merge of the changed task engine and the newest server, with `approve` and `refuse`: 907 passed, 0 failed, 68 ignored, `verify passed`.
 ```
 
 ## Not run
@@ -232,6 +256,6 @@ verify passed
 - A disk that is really full. A limit on the size of files stood in for it.
 - A real Factkeep server behind TLS, and a server on another computer.
 - The loop with a real agent program. `writer.sh` stood in for it.
-- The 47 tests that are ignored by default, such as measurements of speed.
+- The 68 tests that are ignored by default, such as measurements of speed.
 - `cargo deny`, which is not installed here, so the new licences in `deny.toml` were not checked.
 - `running::a_kill_loses_no_answered_write` failed once while all tests ran at the same time under load, and passed alone. It belongs to the server.

@@ -4,8 +4,8 @@
 mod common;
 
 use common::{Restless, World, block_on, found, get, key, noon, scope, words};
-use factkeep_app::{Error, Reason, Search, View};
-use factkeep_contract::{Kind, Status, Version};
+use factkeep_app::{Error, Facts, Reason, Search, View};
+use factkeep_contract::{Act, Dependency, Fact, Kind, Review, Status, Version};
 use serde_json::json;
 
 fn observed(value: i64) -> serde_json::Value {
@@ -278,7 +278,13 @@ fn questions_and_changes_can_move_between_threads() {
 fn what_factkeep_keeps_for_itself_stays_out_of_the_way() {
     let world = World::new();
     let due = json!({"value": 1, "kind": "asserted", "due": "2026-01-02T00:00:00Z"});
-    world.add("sys/tasks/a", due.clone());
+    let mut task = factkeep_contract::Fact::new(
+        1,
+        factkeep_contract::Kind::Asserted,
+        factkeep_contract::Status::Supported,
+    );
+    task.due = Some("2026-01-02T00:00:00Z".parse().unwrap());
+    world.put("sys/tasks/a", task);
     let mut above = due;
     above["rests_on"] = json!([{"key": "sys/tasks/a"}]);
     world.add("spend", above);
@@ -308,4 +314,39 @@ fn what_factkeep_keeps_for_itself_stays_out_of_the_way() {
         }
     }
     assert!(get(facts, "sys/tasks/a").is_some(), "a key that is named is always given");
+}
+
+/// Scenario: review: A proposal was approved
+#[test]
+fn every_answer_knows_an_approval_from_its_date_on() {
+    let world = World::new();
+    world.on("03-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let mut approval = Fact::new(
+        Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None }.to_value(),
+        Kind::Asserted,
+        Status::Supported,
+    );
+    approval.rests_on = vec![Dependency { key: key("team/may"), version: Version(1) }];
+    let decision = Review::decision_key(&key("team/may"));
+    world.on("05-01").put(decision.as_str(), approval);
+
+    let waits = |facts: &Facts<_>| {
+        let one = get(facts, "team/may").unwrap().reasons;
+        let scoped = block_on(facts.review(Some(&key("team")))).unwrap();
+        let all = block_on(facts.review(None)).unwrap();
+        assert_eq!(scoped, all);
+        assert_eq!(!one.is_empty(), all.iter().any(|finding| finding.key == key("team/may")));
+        one == [Reason::Proposed]
+    };
+    assert!(!waits(&world.facts));
+    assert!(waits(&world.as_of("04-01")), "it was approved later");
+    assert!(!waits(&world.as_of("06-01")));
+    assert!(waits(&world.public_by("04-01")), "it was approved later");
+    assert!(!waits(&world.public_by("06-01")));
+    // The decision is only looked at. It is no part of the answer.
+    assert_eq!(found(&world.facts, &Search::default()), ["team/may"]);
+    assert_eq!(found(&world.facts, &scope("team")), ["team/may"]);
+
+    world.set("team/may", 1, json!({"value": 2}));
+    assert!(waits(&world.facts), "nobody has approved version 2");
 }

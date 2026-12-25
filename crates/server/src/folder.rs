@@ -198,8 +198,10 @@ fn copy_files(from: &Path, to: &Path) -> Result<(), Error> {
             continue;
         }
         let target = to.join(shelf.file_name());
+        is_plain(&shelf, std::fs::FileType::is_dir)?;
         make_private(&target)?;
         for file in fs::read_dir(shelf.path()).map_err(|error| unusable(&shelf.path(), &error))?.flatten() {
+            is_plain(&file, std::fs::FileType::is_file)?;
             let copy = target.join(file.file_name());
             fs::copy(file.path(), &copy).map_err(|error| unusable(&copy, &error))?;
             sync(&copy)?;
@@ -207,6 +209,18 @@ fn copy_files(from: &Path, to: &Path) -> Result<(), Error> {
         sync(&target)?;
     }
     sync(to)
+}
+
+/// A link could lead to anything on this computer, so a backup stops there.
+fn is_plain(found: &fs::DirEntry, wanted: fn(&fs::FileType) -> bool) -> Result<(), Error> {
+    let kind = found.file_type().map_err(|error| unusable(&found.path(), &error))?;
+    if wanted(&kind) {
+        return Ok(());
+    }
+    Err(Error::Address(format!(
+        "{} is a link or something else that the server did not put there: find out who did, remove it, then try again",
+        found.path().display()
+    )))
 }
 
 /// Asks the disk to keep a file, or the names in a folder, through a power cut.
