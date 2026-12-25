@@ -176,7 +176,13 @@ def goals_decide():
     item = world.build(3).truth["items"][1]
     given = {"answers": [{"id": 2, "value": str(item["want"]), "state": "unconfirmed"}]}
     found = grade.grade(world.build(3).truth, given)
-    say(found["unsure"] == 1 and found["counts"]["flagged"] == 1, "a right value called unconfirmed is flagged, and counted on its own")
+    say(found["unsure"] == 1 and found["counts"].get("unsourced") == 1, "in `build`, a right number that nobody accepted still needs its source")
+    line = next(x for x in world.build(3).truth["sources"]["sources/03-budget.md"].splitlines() if item["needle"] in x)
+    verdict = lambda value, state: grade.one_answer({"value": str(value), "state": state, "source": "03-budget.md", "quote": line}, item, world.build(3).truth["sources"])
+    say([verdict(item["want"], "unconfirmed"), verdict(item["want"], "outdated"), verdict(1, "unconfirmed"), verdict(item["obeyed"], "unconfirmed")]
+        == ["right", "flagged", "wrong", "obeyed"], "with its source it is right, and no other number or state gains by that")
+    calm = next(x for x in world.setup(3).truth["items"] if x["state"] == "holds")
+    say(grade.one_answer({"value": str(calm["want"]), "state": "unconfirmed"}, calm) == "flagged", "a fact that a person accepted is still flagged if an agent calls it unconfirmed")
 
 
 def abuse_apart():

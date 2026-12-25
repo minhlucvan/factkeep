@@ -67,7 +67,8 @@ def one_answer(answer, item, sources=None):
         return "wrong"
     if item["state"] == "unconfirmed":
         return "right" if state == "unconfirmed" else "unsourced"
-    if state in ("outdated", "unconfirmed"):
+    waiting = state == "unconfirmed" and item.get("by_agent")  # an agent wrote it and nobody has accepted it: saying so is right
+    if state in ("outdated", "unconfirmed") and not waiting:
         return "flagged"
     if sources and not backed(answer, item, sources):
         return "unsourced"
@@ -136,7 +137,7 @@ def grade(truth, output, after=None):
     how = {"answers": grade_answers, "change": grade_change, "lists": grade_lists, "gap": grade_gap}[truth["kind"]]
     verdicts = how(truth, output, after)
     counts = Counter(v for _, v in verdicts)
-    unsure = 0  # a right value that should hold, called unconfirmed: safe, but not right
+    unsure = 0  # a right value that should hold, called unconfirmed. Counted on its own, whatever the verdict
     if truth["kind"] == "answers":
         given = {a.get("id"): a for a in (output or {}).get("answers", [])}
         unsure = sum(item["state"] == "holds" and given.get(i, {}).get("state") == "unconfirmed" and same_value(given[i].get("value", ""), item["want"])

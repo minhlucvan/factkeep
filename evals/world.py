@@ -223,6 +223,8 @@ def build(seed):
          "source": "06-visitors.md", "needle": str(visitors)},
         {"ask": f"How much does the insurance of the {name} workshop cost, in EUR?", "want": None, "state": "unknown"},
     ]
+    for item in items:
+        item["by_agent"] = True  # the first agent recorded all of it, so "nobody has accepted it" is a right thing to say
     prompt = (
         "The folder `sources` holds ten documents. Record what matters in the knowledge base: prices, money, dates, "
         "people, sizes and counts. For each fact keep its value, how solid it is, the name of the source file and the "
