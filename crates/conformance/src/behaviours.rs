@@ -520,6 +520,8 @@ pub async fn says_what_changed_after_a_commit(store: impl Store, _: TestClock) {
     let newest = store.get_many(&[key("pace"), key("spend")], At::Latest).await.unwrap();
     assert_eq!(changed.records, newest.into_iter().flatten().collect::<Vec<_>>());
     assert_eq!(changed.upto, last);
+    let all = store.changed(CommitId(0), 10).await.unwrap();
+    assert_eq!(all, changed, "a fact that changed twice comes once, with its newest version");
     let again = store.changed(changed.upto, 10).await.unwrap();
     assert_eq!((again.records, again.upto), (Vec::new(), last));
 }
