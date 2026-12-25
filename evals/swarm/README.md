@@ -2,6 +2,8 @@
 
 Does the team server keep its promises, and does it help? The rules, written before any run, are in [RULES.md](RULES.md).
 
+**Know this first:** the test with models can hardly show that the server gives more right answers. In trials the shared Git folder already had all of them right. It can show a loss, and what each way costs.
+
 | File | Does |
 | --- | --- |
 | `swarm.py` | Many client processes, kills, restarts, conflicts. No model |

@@ -162,7 +162,8 @@ def attack(kind, fault="", quiet=False):
         for way, call in server.ways(who, key["red", "work"]).items():
             name = lambda what: f"upward, {way}, work: {what}"
             for k in ("idea", "draft", "agents/counter", "plan"):
-                proposed_only(name(f"approve {k}"), *call("approve", {"key": k, "version": who.get(k).body["version"]}))
+                for act in ("approve", "refuse") if way != "MCP" and server.name == "real" else ("approve",):  # there is no tool to refuse
+                    proposed_only(name(f"{act} {k}"), *call(act, {"key": k, "version": who.get(k).body["version"]}))
             new = {"key": f"new-{way.lower().replace(' ', '-')}", "set": {"value": 1, "kind": "asserted", "status": "supported"}}
             proposed_only(name("write a fact as supported"), *call("push", {"facts": [new]}))
             before = who.get("price").body["version"]

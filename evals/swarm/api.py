@@ -166,10 +166,6 @@ class Standin:
     def take_back(self, key):
         subprocess.run([sys.executable, str(HERE / "standin.py"), "revoke", str(self.folder), key], check=True)
 
-    def accept(self, client, key, version):
-        """A person approves this version of an artifact."""
-        return client.approve(key, version)
-
     def client(self, key, instance, model=None):
         return CLIENTS[self.name](self.port, key, instance, model)
 
@@ -242,12 +238,8 @@ class RealClient(Client):
         push["artifacts"] = [{**a, "artifact": {"_artifact": a["artifact"]}} for a in push.get("artifacts", [])]
         return self.team("push", push)
 
-    def approve(self, key, version):
-        got = self.push(facts=[{"key": key, "saw": version, "set": {"status": "supported"}}])
-        if got.ok:
-            now = self.get(key)
-            got.ok = now.ok and now.body["fact"]["status"] == "supported"
-        return got
+    def approve(self, key, version, act="approve"):
+        return self.team("review", {"key": key, "saw": version, "act": act, **({} if act == "approve" else {"text": "not good enough"})})
 
     def words(self, key, text, saw=None):
         return {"key": key, "artifact": {"title": key, "body": {"markdown": text}}, **({"saw": saw} if saw else {})}
@@ -311,9 +303,8 @@ class RealHttp:
         self.head = {} if cookie is None else {"Cookie": cookie, **({"Origin": origin} if origin else {})}
 
     def route(self, what, given):
-        status = lambda: {"facts": [{"key": given["key"], "saw": given["version"], "set": {"status": "supported"}}]}
         return {"get": lambda: ("store/get", {"keys": [given["key"]]}), "history": lambda: ("store/history", {"keys": [given["key"]]}), "find": lambda: ("store/changed", {"after": 0, "limit": 1000}),
-                "inbox": lambda: ("team/inbox", {}), "outbox": lambda: ("team/outbox", {}), "approve": lambda: ("team/push", status()), "drop": lambda: ("team/give_up", {"held": given["held"], "note": "mine now"}),
+                "inbox": lambda: ("team/inbox", {}), "outbox": lambda: ("team/outbox", {}), "approve": lambda: ("team/review", {"key": given["key"], "saw": given["version"], "act": "approve"}), "refuse": lambda: ("team/review", {"key": given["key"], "saw": given["version"], "act": "refuse", "text": "no"}), "drop": lambda: ("team/give_up", {"held": given["held"], "note": "mine now"}),
                 "answer": lambda: ("team/answer", {"task": given["task"], "saw": given["version"], "text": given["note"]}), "key": lambda: ("keys", given), "commit": lambda: ("store/commit", given)}.get(what, lambda: (f"team/{what}", given))()
 
     def __call__(self, what, given):
@@ -383,7 +374,7 @@ class Cli:
         return {"get": lambda: self.run("get", given["key"]), "history": lambda: self.run("history", given["key"]), "find": lambda: self.run("find", *given["words"]),
                 "inbox": lambda: self.run("inbox"), "outbox": lambda: self.run("outbox"), "claim": lambda: self.run("claim", *([given["task"]] if "task" in given else [])),
                 "assign": lambda: self.run("assign", "-", *(claim(given["from"]) if "from" in given else ()), sent=json.dumps(given["tasks"])),
-                "approve": lambda: self.run("set", given["key"], "--saw", str(given["version"]), "--status", "supported"),
+                "approve": lambda: self.run("approve", given["key"], "--saw", str(given["version"])), "refuse": lambda: self.run("refuse", given["key"], "--saw", str(given["version"]), "no"),
                 "drop": lambda: self.run("give-up", "mine now", *claim(given["held"])), "renew": lambda: self.run("renew", *claim(given["held"])),
                 "answer": lambda: self.run("answer", given["task"], given["note"], "--saw", str(given["version"])),
                 "key": lambda: self.run("server", "key", "add", "--workspace", "red", "--name", given["name"], "--role", given["role"])}[what]()
@@ -447,24 +438,6 @@ class Real(Standin):
     def take_back(self, key):
         self.command("key", "end", self.ids[key], "--dir", str(self.folder))
         time.sleep(2.5)  # "it stops within two seconds"
-
-    def accept(self, client, key, version):
-        """At 944b200 the server has no way to approve, and only a decision counts. So it is written into the store while the server is stopped.
-        Not a precedent: no approval meets a claim at the same moment this way. Use the server's own way once it has one."""
-        got = client.approve(key, version)
-        if got.ok and key.startswith("agents/"):
-            self.kill()
-            db, at = sqlite3.connect(self.store("team"), isolation_level=None), f"sys/reviews/{key}/decision"
-            commit, last = db.execute("SELECT max(id), max(recorded_at) FROM commits").fetchone()
-            before = db.execute("SELECT coalesce(max(version), 0) FROM versions WHERE key = ?", (at,)).fetchone()[0]
-            now = db.execute("SELECT max(version) FROM versions WHERE key = ?", (key,)).fetchone()[0]
-            db.execute("BEGIN")
-            db.execute("INSERT INTO commits VALUES (?,?,?)", (commit + 1, max(last, round(time.time() * 1000)), json.dumps({"person": "people/ana", "session": client.instance})))
-            db.execute("INSERT INTO versions (key, version, commit_id, fact) VALUES (?,?,?,?)", (at, before + 1, commit + 1, json.dumps(decision(key, now))))
-            db.execute("COMMIT")
-            db.close()
-            self.start()
-        return got
 
     def waiting(self, client):
         got = client.team("board", {"stage": "waiting", "limit": 200})

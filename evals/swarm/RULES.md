@@ -115,3 +115,7 @@ Tokens, money and time stand beside any of these. Ten runs find only large diffe
    - This server offers no way to approve that I know of. So the harness stops the server, writes the decision into the store, and starts it again. An approval therefore never meets a claim at the same moment, and **the race found at a73bb26 is not tested** until the server has its own way.
    - Part 2 also goes by the command line, once more with `FACTKEEP_PERSON` set to a person, and tries to write the approval of an artifact and of an agent.
    - An artifact with files has the new form, `body.folder`.
+8. **26 December 2026, for the server at f7013c7, before its counted runs:**
+   - The server has a way to approve (`POST /v1/team/review`), so the harness uses it. The second point of change 7 is over, and an approval can meet a claim again.
+   - `swarm.py --approvals 300` approves 300 versions during a run and takes back each third. This is an extra test of the race. The ten counted runs keep one approval.
+   - **A limit of part 3, fixed now:** in trials both arms had 12 of 12 answers right, so the server can hardly win on right answers here. The report of part 3 says this in its first lines. The number of agents and conflicts does not grow afterwards to find a win. A harder test would be a second one, with rules of its own, agreed before any run.

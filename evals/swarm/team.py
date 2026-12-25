@@ -186,7 +186,7 @@ class Server:
     def write(self, key, text):
         old = self.boss.get(key)
         made = self.boss.push(artifacts=[self.boss.words(key, text, old.body["version"] if old.ok else None)])
-        if not made.ok or not self.server.accept(self.boss, key, made.body["written"][0]["version"]).ok:
+        if not made.ok or not self.boss.approve(key, made.body["written"][0]["version"]).ok:
             raise SystemExit(f"could not write {key}: {made.body}")
 
     def ready(self, agent):
