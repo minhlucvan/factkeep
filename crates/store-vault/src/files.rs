@@ -1,0 +1,238 @@
+//! Reads and writes files without following links or losing what was there.
+
+use std::fs::{self, File, TryLockError};
+use std::io::{ErrorKind, Write as _};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use factkeep_contract::StoreError;
+
+use crate::git::{COMMITTING, Git, failed};
+
+/// How long to wait for another program that uses the store. A commit runs hooks, which can be slow.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// Reads a real file. A link, a folder or nothing gives `None`.
+pub fn read(path: &Path) -> Result<Option<Vec<u8>>, StoreError> {
+    let unreadable = |error| failed(format!("{} cannot be read: {error}", path.display()));
+    match fs::symlink_metadata(path) {
+        Ok(about) if about.is_file() => match fs::read(path) {
+            Ok(content) => Ok(Some(content)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(unreadable(error)),
+        },
+        Ok(_) => Ok(None),
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Ok(None),
+        Err(error) => Err(unreadable(error)),
+    }
+}
+
+/// Refuses a path that would leave the vault through a link or enter another repository.
+pub fn check_folders(root: &Path, path: &str) -> Result<(), StoreError> {
+    let mut folder = root.to_owned();
+    for part in path.split('/').rev().skip(1).collect::<Vec<_>>().into_iter().rev() {
+        folder.push(part);
+        let shown = folder.display();
+        match fs::symlink_metadata(&folder) {
+            Ok(about) if about.is_symlink() => {
+                return Err(failed(format!(
+                    "{shown} is a symbolic link, and the store never writes through one: use another key"
+                )));
+            }
+            Ok(about) if !about.is_dir() => {
+                return Err(failed(format!(
+                    "{shown} is a file, so no folder can be made there: use another key"
+                )));
+            }
+            Ok(_) if folder.join(".git").exists() => {
+                return Err(failed(format!(
+                    "{shown} is a repository of its own: open a store there instead"
+                )));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(failed(format!("{shown} cannot be used: {error}"))),
+        }
+    }
+    Ok(())
+}
+
+fn temporary(path: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    path.with_file_name(format!(".factkeep-{}-{number}.tmp", std::process::id()))
+}
+
+/// Puts new content in place in one step. Without `old` the file must not exist yet; with it, it must still hold that.
+pub fn write(path: &Path, old: Option<&[u8]>, new: &[u8]) -> Result<(), StoreError> {
+    let shown = path.display();
+    let unwritable = |error: std::io::Error| failed(format!("{shown} cannot be written: {error}"));
+    let taken =
+        || failed(format!("{shown} is already there and is not this fact: move it or use another key"));
+    let temporary = temporary(path);
+    let placed = (|| {
+        let mut file = File::options().write(true).create_new(true).open(&temporary).map_err(unwritable)?;
+        file.write_all(new).and_then(|()| file.sync_all()).map_err(unwritable)?;
+        drop(file);
+        let Some(old) = old else {
+            // Linking, unlike renaming, never replaces a file that appeared meanwhile.
+            return match fs::hard_link(&temporary, path) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(taken()),
+                // Some file systems have no hard links.
+                Err(_) => match File::options().write(true).create_new(true).open(path) {
+                    Ok(mut file) => file.write_all(new).and_then(|()| file.sync_all()).map_err(unwritable),
+                    Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(taken()),
+                    Err(error) => Err(unwritable(error)),
+                },
+            };
+        };
+        let about = fs::symlink_metadata(path).map_err(unwritable)?;
+        if about.permissions().readonly() {
+            return Err(failed(format!("{shown} is read-only: allow writing to it first")));
+        }
+        fs::set_permissions(&temporary, about.permissions()).map_err(unwritable)?;
+        if read(path)?.as_deref() != Some(old) {
+            return Err(failed(format!("{shown} was edited just now: commit the edit, then try again")));
+        }
+        fs::rename(&temporary, path).map_err(unwritable)
+    })();
+    // After a rename there is nothing left to remove.
+    fs::remove_file(&temporary).ok();
+    placed
+}
+
+/// Remembers what a commit did to the files, so that all of it can be undone.
+#[derive(Default)]
+pub struct Undo {
+    files: Vec<(PathBuf, Option<Vec<u8>>, Vec<u8>)>,
+    folders: Vec<PathBuf>,
+}
+
+impl Undo {
+    pub fn write(
+        &mut self,
+        root: &Path,
+        path: &str,
+        old: Option<&[u8]>,
+        new: &[u8],
+    ) -> Result<(), StoreError> {
+        let full = root.join(path);
+        let missing: Vec<_> =
+            full.ancestors().skip(1).take_while(|folder| *folder != root && !folder.exists()).collect();
+        for folder in missing.into_iter().rev() {
+            match fs::create_dir(folder) {
+                Ok(()) => self.folders.push(folder.to_owned()),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(failed(format!("{} cannot be made: {error}", folder.display()))),
+            }
+        }
+        write(&full, old, new)?;
+        self.files.push((full, old.map(<[u8]>::to_vec), new.to_vec()));
+        Ok(())
+    }
+
+    /// Puts everything back. If someone changed a file meanwhile, their content is kept in the Git folder.
+    pub fn back(self, git: &Git) -> Result<Vec<PathBuf>, StoreError> {
+        let mut kept = Vec::new();
+        let mut failure = None;
+        for (path, old, new) in self.files.into_iter().rev() {
+            let mut restore = || {
+                let now = read(&path)?;
+                if let Some(now) = now.as_ref().filter(|now| **now != new) {
+                    kept.push(keep(git, &path, now)?);
+                }
+                let failure = |error| failed(format!("{} could not be put back: {error}", path.display()));
+                match (&old, &now) {
+                    (None, None) => Ok(()),
+                    (None, Some(_)) => fs::remove_file(&path).map_err(failure),
+                    (Some(old), now) => write(&path, now.as_deref(), old),
+                }
+            };
+            if let Err(error) = restore() {
+                failure = Some(error);
+            }
+        }
+        for folder in self.folders.into_iter().rev() {
+            // A folder that someone else has used meanwhile is not empty, and stays.
+            fs::remove_dir(folder).ok();
+        }
+        failure.map_or(Ok(kept), Err)
+    }
+}
+
+fn keep(git: &Git, path: &Path, content: &[u8]) -> Result<PathBuf, StoreError> {
+    let folder = git.dir.join("factkeep-kept");
+    let unkept = |error: std::io::Error| failed(format!("{} cannot be used: {error}", folder.display()));
+    fs::create_dir_all(&folder).map_err(unkept)?;
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    for number in 1.. {
+        let copy = folder.join(format!("{number}-{name}"));
+        match File::options().write(true).create_new(true).open(&copy) {
+            Ok(mut file) => {
+                file.write_all(content).map_err(unkept)?;
+                return Ok(copy);
+            }
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(unkept(error)),
+        }
+    }
+    Err(failed(format!("{} is full", folder.display())))
+}
+
+fn inside_own_commit(git: &Git) -> bool {
+    std::env::var_os(COMMITTING).is_some_and(|dir| Path::new(&dir) == git.dir)
+}
+
+/// Lets several programs read, as long as none writes. `None` if there is nothing to hold.
+pub fn lock_shared(git: &Git) -> Result<Option<File>, StoreError> {
+    if inside_own_commit(git) {
+        return Ok(None);
+    }
+    let path = git.dir.join("factkeep.lock");
+    let file = File::options().read(true).write(true).create(true).truncate(false).open(&path);
+    // A folder we may only read has no writers of ours either.
+    let Ok(file) = file.or_else(|_| File::open(&path)) else { return Ok(None) };
+    wait(&path, || file.try_lock_shared())?;
+    Ok(Some(file))
+}
+
+/// Keeps every other program out until the file is dropped.
+pub fn lock(git: &Git) -> Result<File, StoreError> {
+    if inside_own_commit(git) {
+        return Err(failed(
+            "a Git hook cannot write to the store while the store commits: write after the commit",
+        ));
+    }
+    let path = git.dir.join("factkeep.lock");
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(|error| failed(format!("{} cannot be used: {error}", path.display())))?;
+    wait(&path, || file.try_lock())?;
+    Ok(file)
+}
+
+fn wait(path: &Path, mut attempt: impl FnMut() -> Result<(), TryLockError>) -> Result<(), StoreError> {
+    let started = Instant::now();
+    loop {
+        match attempt() {
+            Ok(()) => return Ok(()),
+            Err(TryLockError::WouldBlock) if started.elapsed() < PATIENCE => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(failed(
+                    "another program is still writing to this store: try again when it is done",
+                ));
+            }
+            Err(TryLockError::Error(error)) => {
+                return Err(failed(format!("{} cannot be locked: {error}", path.display())));
+            }
+        }
+    }
+}

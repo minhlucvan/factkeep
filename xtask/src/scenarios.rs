@@ -5,13 +5,17 @@ use std::path::Path;
 use crate::{Finding, notes};
 
 /// Every scenario in a living spec needs a test marked `/// Scenario: <capability>: <name>`, and the reverse.
-/// A change that is still open may have tests before its spec is archived.
+/// A change that is still open may have tests before its spec is archived. It may also retire a requirement, if it
+/// names it and gives a reason: the owner allowed that on 25 December 2026.
 pub fn covered(root: &Path) -> io::Result<Vec<Finding>> {
-    let living = specified(&root.join("knowledge/specs"))?;
+    let mut living = specified(&root.join("knowledge/specs"))?;
     let mut known = living.clone();
     for folder in notes::folders(&root.join("knowledge/changes"))? {
         if folder.file_name().is_some_and(|name| name != "archive") {
             known.extend(specified(&folder.join("specs"))?);
+            for scenario in retired(root, &folder.join("specs"))? {
+                living.remove(&scenario);
+            }
         }
     }
     let mut tested = BTreeSet::new();
@@ -28,6 +32,41 @@ fn specified(folder: &Path) -> io::Result<BTreeSet<String>> {
         found.extend(titles(&capability, &std::fs::read_to_string(&file)?));
     }
     Ok(found)
+}
+
+/// The scenarios of every living requirement that this change removes with a reason.
+fn retired(root: &Path, change: &Path) -> io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for file in notes::files(change, "md")? {
+        let living = root.join("knowledge/specs").join(notes::relative(change, &file));
+        let delta = std::fs::read_to_string(&file)?;
+        let Some((_, removed)) = delta.split_once("## REMOVED Requirements\n") else { continue };
+        let removed = removed.split("\n## ").next().unwrap_or_default();
+        if !living.exists() {
+            continue;
+        }
+        let capability = file.parent().map(|parent| notes::relative(change, parent)).unwrap_or_default();
+        let living = std::fs::read_to_string(living)?;
+        for (name, body) in requirements(removed) {
+            let has_reason = body
+                .lines()
+                .any(|line| line.strip_prefix("**Reason**:").is_some_and(|reason| !reason.trim().is_empty()));
+            if has_reason {
+                let same = requirements(&living).into_iter().filter(|(living, _)| *living == name);
+                found.extend(same.flat_map(|(_, body)| titles(&capability, body)));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Each requirement's name and the text below it.
+fn requirements(spec: &str) -> Vec<(&str, &str)> {
+    let parts = spec.split("### Requirement:").skip(1);
+    parts
+        .map(|part| part.split_once('\n').unwrap_or((part, "")))
+        .map(|(name, body)| (name.trim(), body))
+        .collect()
 }
 
 fn titles(capability: &str, spec: &str) -> Vec<String> {
@@ -87,5 +126,40 @@ mod tests {
     fn reads_titles_and_markers() {
         assert_eq!(titles("store", "#### Scenario: One\n### Scenario: not one"), ["store: One"]);
         assert_eq!(marked("    /// Scenario: store: One\n// Scenario: store: Two"), ["store: One"]);
+    }
+
+    /// A promise may go only when an open change names it and says why.
+    #[test]
+    fn a_change_may_retire_a_promise_with_a_reason() {
+        let root = std::env::temp_dir().join(format!("factkeep-retire-{}", std::process::id()));
+        let write = |file: &str, text: &str| {
+            let file = root.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let untested = |delta: &str| {
+            write("knowledge/changes/a/specs/store/spec.md", delta);
+            covered(&root).unwrap().into_iter().map(|finding| finding.at).collect::<Vec<_>>()
+        };
+        write(
+            "knowledge/specs/store/spec.md",
+            "## Requirements\n\n### Requirement: Old\n#### Scenario: A\n\n### Requirement: Kept\n#### Scenario: B\n",
+        );
+        let both = ["knowledge/specs, store: A", "knowledge/specs, store: B"];
+        let with_reason = "## REMOVED Requirements\n\n### Requirement: Old\n**Reason**: It moved.\n";
+        let found = [
+            untested(with_reason),
+            untested("## REMOVED Requirements\n\n### Requirement: Old\n**Reason**:\n**Migration**: None.\n"),
+            untested("## REMOVED Requirements\n\n### Requirement: Old\n"),
+            untested("## MODIFIED Requirements\n\n### Requirement: Old\n**Reason**: It moved.\n"),
+            untested("## REMOVED Requirements\n\n### Requirement: Other\n**Reason**: It moved.\n"),
+        ];
+        write("knowledge/changes/archive/b/specs/store/spec.md", with_reason);
+        let archived = untested("");
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found[0], both[1..], "only the named promise goes");
+        for still_strict in found[1..].iter().chain([&archived]) {
+            assert_eq!(*still_strict, both);
+        }
     }
 }

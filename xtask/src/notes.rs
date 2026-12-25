@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use crate::Finding;
@@ -147,6 +147,20 @@ pub fn missing_runs(text: &str) -> Vec<&'static str> {
     ["Red", "Green", "Not run"].into_iter().filter(is_empty).collect()
 }
 
+/// The new specs of a change that do not say what they are for. Archiving would leave a placeholder there.
+pub fn without_purpose(root: &Path, change: &Path) -> io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for file in files(&change.join("specs"), "md")? {
+        let is_new = !root.join("knowledge/specs").join(relative(&change.join("specs"), &file)).exists();
+        let purpose = fs::read_to_string(&file)?;
+        let purpose = section(&purpose, "Purpose");
+        if is_new && (purpose.is_empty() || purpose.starts_with("<!--")) {
+            found.push(relative(root, &file));
+        }
+    }
+    Ok(found)
+}
+
 fn documents(root: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found = entries(root, fs::FileType::is_file)?;
     found.retain(|file| file.extension().is_some_and(|extension| extension == "md"));
@@ -290,10 +304,14 @@ pub fn private_paths(root: &Path) -> io::Result<Vec<Finding>> {
     let mut to_visit = vec![root.to_owned()];
     while let Some(folder) = to_visit.pop() {
         to_visit.extend(folders(&folder)?.into_iter().filter(|inner| {
-            !matches!(inner.components().next_back(), Some(Component::Normal(name))
-                if name == ".git" || name == "target" || name == "node_modules" || name == "worktrees")
+            let built = inner.ends_with("target") || inner.ends_with("node_modules");
+            !built && !inner.ends_with(".git") && !inner.ends_with(".claude/worktrees")
         }));
         for file in entries(&folder, fs::FileType::is_file)? {
+            // In a worktree `.git` is a file that names its home. Git never commits it.
+            if file.ends_with(".git") {
+                continue;
+            }
             let text = String::from_utf8_lossy(&fs::read(&file)?).into_owned();
             findings.extend(home_paths(&text).into_iter().map(|line| {
                 Finding::new(
@@ -348,6 +366,23 @@ mod tests {
     }
 
     #[test]
+    fn a_new_spec_must_say_what_it_is_for() {
+        let root = std::env::temp_dir().join(format!("factkeep-purpose-{}", std::process::id()));
+        let change = root.join("knowledge/changes/a");
+        let write = |file: PathBuf, text: &str| {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        write(root.join("knowledge/specs/old/spec.md"), "# Old\n");
+        write(change.join("specs/old/spec.md"), "# Old\n");
+        write(change.join("specs/good/spec.md"), "# Good\n\n## Purpose\n\nA reason.\n");
+        write(change.join("specs/bad/spec.md"), "# Bad\n\n## ADDED Requirements\n");
+        let found = without_purpose(&root, &change).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, ["knowledge/changes/a/specs/bad/spec.md"]);
+    }
+
+    #[test]
     fn links_in_code_are_examples() {
         let text = without_code("[[a]] `[[b]]`\n```\n[[c]]\n```\n[[d|name]]");
         assert_eq!(between(&text, "[[", "]]"), ["a", "d|name"]);
@@ -357,6 +392,21 @@ mod tests {
     fn finds_home_paths() {
         let line = format!("see {}ann/notes", concat!("/Us", "ers/"));
         assert_eq!(home_paths(&format!("fine\n{line}")), [2]);
+    }
+
+    #[test]
+    fn only_git_and_other_checkouts_may_show_a_home_path() {
+        let root = std::env::temp_dir().join(format!("factkeep-private-{}", std::process::id()));
+        let line = format!("gitdir: {}ann/x", concat!("/Us", "ers/"));
+        for file in [".git", ".claude/worktrees/one/a.md", "docs/worktrees/b.md", "docs/.git-notes"] {
+            let file = root.join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, &line).unwrap();
+        }
+        let mut found: Vec<_> = private_paths(&root).unwrap().into_iter().map(|finding| finding.at).collect();
+        found.sort();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, ["docs/.git-notes:1", "docs/worktrees/b.md:1"]);
     }
 
     #[test]

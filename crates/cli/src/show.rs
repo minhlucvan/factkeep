@@ -1,0 +1,302 @@
+//! Turns answers into text.
+//!
+//! Stored text may come from anyone, so nothing here prints it as it is: [`safe`] takes out what a terminal would
+//! obey, and every line of it is indented, so it cannot pass for a line of ours.
+
+use std::fmt::Write;
+use std::path::PathBuf;
+
+use factkeep_app::{Check, Explanation, Finding, Found, Moved, Reason, Report, Seen, Written};
+use factkeep_contract::{Fact, Key, Record};
+use serde_json::{Value, json};
+
+use crate::Said;
+
+const SHORT: usize = 60;
+
+/// One line of JSON. Its strings already escape most control characters. This adds the rest.
+pub fn json(value: &Value) -> String {
+    let mut text = String::new();
+    for letter in value.to_string().chars() {
+        if obeyed(letter) {
+            text += &format!("\\u{:04x}", u32::from(letter));
+        } else {
+            text.push(letter);
+        }
+    }
+    text.push('\n');
+    text
+}
+
+pub fn failure(report: &Report) -> String {
+    let mut text = format!("error: {}\n", safe(&report.message).replace("\\u{a}", "\n"));
+    if let Some(current) = &report.current {
+        text += "\nThe fact as it is now:\n";
+        text += &record(current);
+    }
+    text
+}
+
+/// What a terminal acts on, or what makes text read in another order than it is stored.
+fn obeyed(letter: char) -> bool {
+    letter.is_control()
+        || matches!(letter, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+fn safe(text: &str) -> String {
+    let mut out = String::new();
+    for letter in text.chars() {
+        if obeyed(letter) {
+            out.extend(letter.escape_unicode());
+        } else {
+            out.push(letter);
+        }
+    }
+    out
+}
+
+/// A value as text: strings without quotes, the rest as JSON.
+fn plain(value: &Value) -> String {
+    value.as_str().map_or_else(|| value.to_string(), str::to_owned)
+}
+
+fn short(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut cut: String = line.chars().take(SHORT).collect();
+    if cut.len() < line.len() {
+        cut.push('…');
+    }
+    safe(&cut)
+}
+
+/// The JSON word of a kind or a status.
+fn word(value: Value) -> String {
+    plain(&value)
+}
+
+fn names(keys: &[Key]) -> String {
+    keys.iter().map(Key::as_str).collect::<Vec<_>>().join(", ")
+}
+
+fn reason(reason: &Reason) -> String {
+    match reason {
+        Reason::Stale { sources } if sources.is_empty() => "marked stale".into(),
+        Reason::Stale { sources } => format!("stale, because of {}", names(sources)),
+        Reason::WeakSource { sources } => {
+            format!("rests on wrong, superseded or disputed {}", names(sources))
+        }
+        Reason::Unsupported => "supported, but with no evidence".into(),
+        Reason::Due { date } => format!("look again by {date}"),
+        Reason::Proposed => "proposed, so someone must accept or refuse it".into(),
+        Reason::Disputed => "disputed".into(),
+        Reason::Unreadable { problem } => format!("cannot be read: {}", safe(problem)),
+    }
+}
+
+fn reasons(all: &[Reason]) -> String {
+    all.iter().map(reason).collect::<Vec<_>>().join("; ")
+}
+
+/// Rows with columns as wide as their widest cell. The last column may be of any width.
+fn table(rows: &[Vec<String>]) -> String {
+    let mut widths: Vec<usize> = Vec::new();
+    for row in rows {
+        for (column, cell) in row.iter().enumerate() {
+            let width = cell.chars().count();
+            match widths.get_mut(column) {
+                Some(widest) => *widest = width.max(*widest),
+                None => widths.push(width),
+            }
+        }
+    }
+    let mut text = String::new();
+    for row in rows {
+        let cells = row.iter().zip(&widths).map(|(cell, width)| format!("{cell:<width$}"));
+        text += cells.collect::<Vec<_>>().join("  ").trim_end();
+        text.push('\n');
+    }
+    text
+}
+
+/// A name and its lines, all indented.
+fn part(text: &mut String, name: &str, content: &str) {
+    for (index, line) in content.lines().enumerate() {
+        let name = if index == 0 { name } else { "" };
+        text.push_str(format!("  {name:<9} {}", safe(line)).trim_end());
+        text.push('\n');
+    }
+}
+
+fn record(record: &Record) -> String {
+    let Record { key, version, recorded_at, fact, .. } = record;
+    let mut text =
+        format!("{key}  version {}, {}, {}\n", version.0, word(json!(fact.status)), word(json!(fact.kind)));
+    part(&mut text, "value", &plain(&fact.value));
+    part(&mut text, "text", &fact.text);
+    sources(&mut text, fact);
+    if let Some(valid) = fact.valid {
+        let end =
+            |end: Option<factkeep_contract::Timestamp>| end.map_or("open".into(), |end| end.to_string());
+        part(&mut text, "valid", &format!("{} to {}", end(valid.from), end(valid.until)));
+    }
+    if let Some(public) = fact.public_at {
+        part(&mut text, "public", &public.to_string());
+    }
+    if let Some(due) = fact.due {
+        part(&mut text, "due", &due.to_string());
+    }
+    part(&mut text, "recorded", &recorded_at.to_string());
+    text
+}
+
+fn sources(text: &mut String, fact: &Fact) {
+    for evidence in &fact.evidence {
+        part(text, "source", &evidence.source);
+        part(text, "quote", evidence.quote.as_deref().unwrap_or_default());
+    }
+    let links = fact.rests_on.iter().map(|link| format!("{}@{}", link.key, link.version.0));
+    part(text, "rests on", &links.collect::<Vec<_>>().join(", "));
+}
+
+fn seen(fact: &Seen) -> String {
+    let mut text = record(&fact.record);
+    part(&mut text, "attention", &reasons(&fact.reasons));
+    text
+}
+
+pub fn facts(found: &[&Seen], missing: &[&Key]) -> String {
+    let mut blocks: Vec<String> = found.iter().map(|fact| seen(fact)).collect();
+    blocks.extend(missing.iter().map(|key| format!("{key}  not in this view\n")));
+    blocks.join("\n")
+}
+
+pub fn found(found: &Found) -> String {
+    if found.facts.is_empty() {
+        return format!("no facts found\n{}", findings(&found.unreadable));
+    }
+    let row = |fact: &Seen| {
+        let Record { key, version, fact: content, .. } = &fact.record;
+        vec![
+            key.to_string(),
+            format!("v{}", version.0),
+            word(json!(content.status)),
+            short(&plain(&content.value)),
+            reasons(&fact.reasons),
+        ]
+    };
+    let mut text = table(&found.facts.iter().map(row).collect::<Vec<_>>());
+    if let Some(next) = &found.next {
+        let _ = writeln!(text, "{} of {}. For more, add --after {next}", found.facts.len(), found.total);
+    }
+    text + &findings(&found.unreadable)
+}
+
+pub fn explanation(explained: &Explanation) -> String {
+    let mut text = seen(&explained.fact);
+    if !explained.rests_on.is_empty() {
+        text += "\nRests on:\n";
+    }
+    for source in &explained.rests_on {
+        // A very long chain would otherwise run off every screen.
+        let indent = "  ".repeat(source.depth.min(20));
+        let now = match source.current {
+            None if source.reasons.is_empty() => "is gone".into(),
+            None => "now unreadable".into(),
+            Some(current) if current == source.used => "still current".into(),
+            Some(current) => format!("now at version {}", current.0),
+        };
+        let value = source.fact.as_ref().map_or("cannot be found".into(), |fact| short(&plain(&fact.value)));
+        let _ = writeln!(text, "{indent}{}@{}  {value}  ({now})", source.key, source.used.0);
+        for evidence in source.fact.iter().flat_map(|fact| &fact.evidence) {
+            let quote = evidence.quote.as_ref().map(|quote| format!(", \"{}\"", short(quote)));
+            let _ =
+                writeln!(text, "{indent}  source: {}{}", short(&evidence.source), quote.unwrap_or_default());
+        }
+        if !source.reasons.is_empty() {
+            let _ = writeln!(text, "{indent}  attention: {}", reasons(&source.reasons));
+        }
+        if source.repeated {
+            let _ = writeln!(text, "{indent}  its sources are listed above");
+        }
+    }
+    if !explained.used_by.is_empty() {
+        text += "\nUsed by:\n";
+        let row = |user: &factkeep_app::Dependent| {
+            vec![
+                format!("  {}", user.key),
+                format!("built on version {}", user.used.0),
+                reasons(&user.reasons),
+            ]
+        };
+        text += &table(&explained.used_by.iter().map(row).collect::<Vec<_>>());
+    }
+    if !explained.unreadable.is_empty() {
+        text += "\nThese may rest on it too:\n";
+        text += &findings(&explained.unreadable);
+    }
+    text
+}
+
+pub fn history(versions: &[Record]) -> String {
+    versions.iter().map(record).collect::<Vec<_>>().join("\n")
+}
+
+pub fn written(written: &Written) -> String {
+    let row = |fact: &factkeep_app::WrittenFact| {
+        let done = match (fact.changed, written.commit) {
+            (false, _) => "unchanged",
+            (true, None) => "would be written",
+            (true, Some(_)) => "written",
+        };
+        vec![fact.key.to_string(), format!("version {}", fact.version.0), done.into()]
+    };
+    table(&written.facts.iter().map(row).collect::<Vec<_>>())
+}
+
+pub fn moved(moved: &Moved) -> String {
+    let mut text = written(&moved.written);
+    if !moved.still_stale.is_empty() {
+        let _ = writeln!(text, "still stale, built on an older version: {}", names(&moved.still_stale));
+    }
+    text
+}
+
+fn findings(findings: &[Finding]) -> String {
+    let row = |finding: &Finding| vec![finding.key.to_string(), reasons(&finding.reasons)];
+    table(&findings.iter().map(row).collect::<Vec<_>>())
+}
+
+pub fn due(due: &[Finding]) -> String {
+    if due.is_empty() { "nothing is due\n".into() } else { findings(due) }
+}
+
+pub fn check(check: &Check) -> String {
+    if check.is_clean() {
+        return "nothing needs attention\n".into();
+    }
+    let mut text = String::new();
+    for problem in check.problems.iter().flatten() {
+        let line = problem.line.map(|line| format!(":{line}")).unwrap_or_default();
+        let _ = writeln!(text, "{}{line}  {}", safe(&problem.path), safe(&problem.problem));
+        part(&mut text, "fix", &problem.fix);
+    }
+    let problems = check.problems.as_ref().map_or(0, Vec::len);
+    text += &findings(&check.findings);
+    let _ = writeln!(text, "{} facts need attention, and {problems} problems in notes", check.findings.len());
+    text
+}
+
+pub fn built(files: &[String], dry_run: bool) -> String {
+    if files.is_empty() {
+        return "every list is up to date\n".into();
+    }
+    let done = if dry_run { "would change" } else { "changed" };
+    files.iter().map(|file| format!("{done} {}\n", safe(file))).collect()
+}
+
+pub fn init(made: &[PathBuf], dry_run: bool) -> Said {
+    let paths: Vec<String> = made.iter().map(|path| path.display().to_string()).collect();
+    let done = if dry_run { "would make" } else { "made" };
+    let text = paths.iter().map(|path| format!("{done} {}\n", safe(path))).collect();
+    Said::new(text, json!({"made": paths, "dry_run": dry_run}))
+}
