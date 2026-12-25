@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
-    At, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Write,
+    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Write,
 };
 
 use crate::git::{Git, Status, failed};
@@ -172,7 +172,7 @@ impl VaultStore {
             return Ok(Arc::clone(&edits.state));
         }
         let mut state = history.state.clone();
-        state.apply(changes.clone(), CommitId(history.last().0 + 1), now);
+        state.apply(changes.clone(), CommitId(history.last().0 + 1), now, &Author::default());
         let state = Arc::new(state);
         *known = Some(Edits { history: Arc::clone(history), changes, state: Arc::clone(&state) });
         Ok(state)
@@ -242,7 +242,12 @@ impl Store for VaultStore {
         })
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
-        store::commit(self, &writes, &expected)
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        store::commit(self, &writes, &expected, &by)
     }
 }

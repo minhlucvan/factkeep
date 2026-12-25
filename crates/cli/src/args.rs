@@ -5,16 +5,14 @@ use std::path::{Path, PathBuf};
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use factkeep_app::{Error, Fields, Source, first_moment, moment};
-use factkeep_contract::{Evidence, Key, Kind, Period, Status, Timestamp, Version};
+use factkeep_app::{Error, Fields, Place, Source, first_moment, moment};
+use factkeep_contract::{Evidence, InvalidKey, Key, Kind, Period, Status, Timestamp, Version};
 use serde_json::Value;
 
 /// Facts with evidence, history and freshness, for people and agents.
 #[derive(Debug, Parser)]
 #[command(name = "factkeep", version, max_term_width = 100)]
-#[command(after_help = "\
-Dates are a day such as 2026-12-25, which counts until its end, or a moment such as 2026-12-25T09:30:00Z.
-Exit codes: 0 done, 1 `check` found something, 2 the command could not do its work.")]
+#[command(override_help = include_str!("help.txt"))]
 pub struct Cli {
     /// The store: vault://FOLDER or sqlite://FILE. Else FACTKEEP_STORE, else the nearest .factkeep.toml
     #[arg(long, global = true, help_heading = "For every command", value_name = "ADDRESS")]
@@ -41,10 +39,11 @@ pub enum Command {
         dry: Dry,
     },
     /// Show facts, with why any of them needs attention
-    #[command(after_help = "Example: factkeep get team/spend team/pace")]
+    #[command(after_help = "Example: factkeep get team/spend outside/")]
     Get {
-        #[arg(required = true, value_name = "KEY", value_parser = Key::parse)]
-        keys: Vec<Key>,
+        /// A key, or with a slash at the end everything below it. Without a key, every fact
+        #[arg(value_name = "KEY")]
+        keys: Vec<Place>,
     },
     /// Find facts that hold every word in their key, value, text or evidence
     #[command(after_help = "Example: factkeep find march budget --scope team --status supported")]
@@ -52,11 +51,14 @@ pub enum Command {
         /// Case and accents do not matter. Without words, every fact fits
         words: Vec<String>,
         /// Only this key and everything below it
-        #[arg(long, value_name = "KEY", value_parser = Key::parse)]
+        #[arg(long, value_name = "KEY", value_parser = scope)]
         scope: Option<Key>,
         /// Only this status. `stale` also finds facts whose sources moved
         #[arg(long, value_parser = one_of::<Status>(STATUSES))]
         status: Option<Status>,
+        /// Only facts last written by an agent, model, session or person with this in its name
+        #[arg(long, value_name = "NAME")]
+        by: Option<String>,
         /// Only this kind
         #[arg(long, value_parser = one_of::<Kind>(KINDS))]
         kind: Option<Kind>,
@@ -83,7 +85,9 @@ pub enum Command {
     },
     /// Add a new fact. It is proposed unless you say otherwise
     #[command(after_help = "\
-Example: factkeep add team/pace --value 42 --kind derived --rests-on team/spend@3 --source 'spend per day'")]
+Example: factkeep add team/pace --value 42 --kind derived --rests-on team/spend@3 --source 'spend per day'
+A date is a day such as 2026-12-25, which counts until its end, or a moment such as 2026-12-25T09:30:00Z.
+A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION and FACTKEEP_PERSON.")]
     Add {
         /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
@@ -134,8 +138,9 @@ Example: factkeep add team/pace --value 42 --kind derived --rests-on team/spend@
     /// Write a batch of changes from JSON as one commit
     #[command(after_help = "\
 Without `saw` a change adds a fact. Example of a batch:
-  [{\"key\": \"team/spend\", \"saw\": 3, \"set\": {\"value\": 1250}},
-   {\"key\": \"team/pace\", \"set\": {\"value\": 42, \"kind\": \"derived\", \"rests_on\": [{\"key\": \"team/spend\"}]}}]
+  [{\"key\": \"team/spend\", \"saw\": 3, \"set\": {\"value\": 1250, \"source\": \"may.md\", \"quote\": \"1,250\"}},
+   {\"key\": \"team/pace\", \"set\": {\"value\": 42, \"kind\": \"derived\", \"rests_on\": [\"team/spend\"]}}]
+The names are those of the options of `add`, with _ for -.
 Example: factkeep apply changes.json")]
     Apply {
         /// The file, or - for standard input
@@ -147,7 +152,7 @@ Example: factkeep apply changes.json")]
     #[command(after_help = "Example: factkeep due team --within 14")]
     Due {
         /// Only this key and everything below it
-        #[arg(value_parser = Key::parse)]
+        #[arg(value_parser = scope)]
         scope: Option<Key>,
         /// Also those that come within this many days
         #[arg(long, value_name = "DAYS", default_value_t = 0)]
@@ -157,8 +162,17 @@ Example: factkeep apply changes.json")]
     #[command(after_help = "Example: factkeep check team")]
     Check {
         /// Only facts below this key. The notes of a vault are always all checked
-        #[arg(value_parser = Key::parse)]
+        #[arg(value_parser = scope)]
         scope: Option<Key>,
+    },
+    /// Offer the facts to an agent as tools. With a past date it offers only that view, to read
+    #[command(after_help = "\
+Example, to add it to Claude Code: claude mcp add factkeep -- factkeep serve --mcp
+Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
+    Serve {
+        /// Speak the Model Context Protocol over standard input and output
+        #[arg(long, required = true)]
+        mcp: bool,
     },
     /// Rewrite the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
@@ -324,6 +338,11 @@ pub fn input(file: &Path) -> Result<String, Error> {
     read.map_err(|error| Error::Invalid(format!("{} cannot be read: {error}", file.display())))
 }
 
+/// A scope means the same with a slash at the end and without it.
+fn scope(text: &str) -> Result<Key, InvalidKey> {
+    text.parse().map(Place::into_key)
+}
+
 fn version(text: &str) -> Result<Version, std::num::ParseIntError> {
     text.parse().map(Version)
 }
@@ -336,6 +355,22 @@ mod tests {
     fn the_arguments_fit_together() {
         use clap::CommandFactory;
         Cli::command().debug_assert();
+    }
+
+    /// The page is written by hand, so a new command or option must be put there.
+    #[test]
+    fn the_first_page_forgets_nothing() {
+        use clap::CommandFactory;
+        let mut program = Cli::command();
+        let help = program.render_long_help().to_string();
+        let shown = help.split_once("Commands").unwrap().1.split("\n\n").next().unwrap().to_owned();
+        for command in program.get_subcommands().filter(|command| command.get_name() != "help") {
+            let line = format!("\n  {} ", command.get_name());
+            assert!(shown.contains(&line), "the help has no command `{}`", command.get_name());
+        }
+        for name in program.get_arguments().filter_map(|option| option.get_long()) {
+            assert!(help.contains(&format!("--{name}")), "the help has no option `--{name}`");
+        }
     }
 
     #[test]

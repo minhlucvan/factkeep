@@ -185,10 +185,11 @@ impl<S: Store> Facts<S> {
         let Plan { writes, expected, mut facts } = plan;
         // The store checks this too, but a dry run never reaches the store.
         writes.iter().try_for_each(Write::check)?;
+        self.by.check()?;
         if dry_run {
             return Ok(Written { commit: None, recorded_at: None, facts });
         }
-        let done = match self.store.commit(writes, expected).await {
+        let done = match self.store.commit(writes, expected, self.by.clone()).await {
             Err(StoreError::Conflict { key, expected, .. }) => {
                 let current = self.current(std::slice::from_ref(&key)).await?.remove(&key).map(Box::new);
                 return Err(Error::Conflict { key, saw: expected, current });
@@ -296,6 +297,10 @@ fn merged(change: &Change, now: Option<&Fact>, links: Option<Vec<Dependency>>) -
                  or clear the source",
                 change.key
             )));
+        }
+        if fact.value != *value {
+            // Nobody has said when this one became public, and the date of the old one would show it too early.
+            fact.public_at = None;
         }
         fact.value = value.clone();
     }

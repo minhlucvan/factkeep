@@ -6,7 +6,7 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use factkeep_app::{Check, Explanation, Finding, Found, Moved, Reason, Report, Seen, Written};
+use factkeep_app::{Check, Explanation, Finding, Found, Moved, Read, Reason, Report, Seen, Written};
 use factkeep_contract::{Fact, Key, Record};
 use serde_json::{Value, json};
 
@@ -128,7 +128,7 @@ fn part(text: &mut String, name: &str, content: &str) {
 }
 
 fn record(record: &Record) -> String {
-    let Record { key, version, recorded_at, fact, .. } = record;
+    let Record { key, version, recorded_at, by, fact, .. } = record;
     let mut text =
         format!("{key}  version {}, {}, {}\n", version.0, word(json!(fact.status)), word(json!(fact.kind)));
     part(&mut text, "value", &plain(&fact.value));
@@ -146,6 +146,8 @@ fn record(record: &Record) -> String {
         part(&mut text, "due", &due.to_string());
     }
     part(&mut text, "recorded", &recorded_at.to_string());
+    let names = by.names().into_iter().filter_map(|(what, name)| Some(format!("{what} {}", name?)));
+    part(&mut text, "by", &names.collect::<Vec<_>>().join(", "));
     text
 }
 
@@ -164,9 +166,15 @@ fn seen(fact: &Seen) -> String {
     text
 }
 
-pub fn facts(found: &[&Seen], missing: &[&Key]) -> String {
-    let mut blocks: Vec<String> = found.iter().map(|fact| seen(fact)).collect();
-    blocks.extend(missing.iter().map(|key| format!("{key}  not in this view\n")));
+pub fn facts(read: &Read) -> String {
+    let mut blocks: Vec<String> = read.facts.iter().map(seen).collect();
+    blocks.extend(read.missing.iter().map(|place| format!("{place}  not in this view\n")));
+    blocks.extend(Some(findings(&read.unreadable)).filter(|text| !text.is_empty()));
+    if blocks.is_empty() {
+        return "no facts found\n".into();
+    }
+    let total = read.total.map(|total| format!("{total} {}\n", if total == 1 { "fact" } else { "facts" }));
+    blocks.extend(total);
     blocks.join("\n")
 }
 
@@ -271,8 +279,9 @@ pub fn due(due: &[Finding]) -> String {
 }
 
 pub fn check(check: &Check) -> String {
+    let empty = "there are no facts here, so none was checked: look at the store and the scope\n";
     if check.is_clean() {
-        return "nothing needs attention\n".into();
+        return if check.checked == 0 { empty } else { "nothing needs attention\n" }.into();
     }
     let mut text = String::new();
     for problem in check.problems.iter().flatten() {
@@ -283,6 +292,9 @@ pub fn check(check: &Check) -> String {
     let problems = check.problems.as_ref().map_or(0, Vec::len);
     text += &findings(&check.findings);
     let _ = writeln!(text, "{} facts need attention, and {problems} problems in notes", check.findings.len());
+    if check.checked == 0 {
+        text += empty;
+    }
     text
 }
 

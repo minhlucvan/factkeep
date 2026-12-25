@@ -1,0 +1,11 @@
+# Where your days end. Decide this and the words below early: they also apply to old versions.
+utc_offset = "+00:00"
+
+[status]
+idea = "proposed"
+agreed = "supported"
+outdated = "stale"
+
+[fields]
+evidence = "source"
+rests_on = "based_on"

@@ -12,7 +12,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior};
 /// Marks a file as ours: "Fact" in ASCII.
 const APPLICATION: i64 = 0x4661_6374;
 /// The file format. Raise it with every change to `schema.sql`.
-const FORMAT: i64 = 1;
+const FORMAT: i64 = 2;
 
 pub(crate) fn open(path: &Path, patience: Duration) -> Result<Connection, StoreError> {
     let usable = |error| {
@@ -70,7 +70,9 @@ pub(crate) fn check_format(connection: &Connection) -> Result<(), StoreError> {
             "the file has format {format}, from a newer Factkeep, and this one knows {FORMAT}: update Factkeep"
         )
     } else {
-        format!("the file has format {format}, which no Factkeep wrote: restore it from a backup")
+        format!(
+            "the file has format {format}, which no released Factkeep wrote: make a new store, or restore a backup"
+        )
     }))
 }
 

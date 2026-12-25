@@ -6,7 +6,9 @@
 use std::time::{Duration, Instant};
 
 use factkeep_conformance::{TestClock, block_on};
-use factkeep_contract::{At, CommitId, Expected, Fact, Key, Kind, Page, Status, Store, Version, Write};
+use factkeep_contract::{
+    At, Author, CommitId, Expected, Fact, Key, Kind, Page, Status, Store, Version, Write,
+};
 use factkeep_store_sqlite::SqliteStore;
 
 const FACTS: usize = 100_000;
@@ -22,7 +24,8 @@ fn write(key: &Key, value: u64) -> Write {
 fn commit(store: &SqliteStore, keys: &[Key], version: u64) {
     let seen = (version > 1).then(|| Version(version - 1));
     let expected = keys.iter().map(|key| Expected { key: key.clone(), version: seen }).collect();
-    block_on(store.commit(keys.iter().map(|key| write(key, version)).collect(), expected)).unwrap();
+    block_on(store.commit(keys.iter().map(|key| write(key, version)).collect(), expected, Author::default()))
+        .unwrap();
 }
 
 /// Prints the middle and the slowest 1% of many runs.

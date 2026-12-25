@@ -6,15 +6,75 @@ use factkeep_core::public_by;
 use crate::load::{Wanted, flat};
 use crate::words::{holds_all, plain};
 use crate::{
-    AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Reason, Search, Seen, SourceSeen,
-    View,
+    AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Read, Reason, Search, Seen,
+    SourceSeen, View,
 };
+
+/// How many facts folders may give at once. They come in full, and more would flood the reader.
+const MOST_IN_FOLDERS: usize = 50;
 
 impl<S: Store> Facts<S> {
     /// Reads facts in the order asked, with `None` for each that the view does not hold.
     pub async fn get(&self, keys: &[Key]) -> Result<Vec<Option<Seen>>, Error> {
         let loaded = self.load(Wanted::Keys(keys), false, 0).await?;
         Ok(keys.iter().map(|key| loaded.facts.get(key).cloned()).collect())
+    }
+
+    /// Reads the facts in some places, all from one moment. Without a place, it reads every fact.
+    pub async fn read_places(&self, places: &[Place]) -> Result<Read, Error> {
+        let one = |place: &Place| if let Place::One(key) = place { Some(key.clone()) } else { None };
+        let keys: Vec<Key> = places.iter().filter_map(one).collect();
+        let wanted = match places {
+            [Place::Folder(scope)] => Wanted::Scope(Some(scope)),
+            [_, ..] if keys.len() == places.len() => Wanted::Keys(&keys),
+            _ => Wanted::Scope(None),
+        };
+        let loaded = self.load(wanted, false, 0).await?;
+        if let Some((key, problem)) = keys.iter().find_map(|key| loaded.unreadable.get_key_value(key)) {
+            let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+            return Err(StoreError::Unreadable(vec![bad]).into());
+        }
+        let folder = |place: &Place| if let Place::Folder(key) = place { Some(key.clone()) } else { None };
+        let folders: Vec<Key> = places.iter().filter_map(folder).collect();
+        let in_folders = |key: &Key| places.is_empty() || folders.iter().any(|folder| key.is_within(folder));
+
+        let mut unreadable = loaded.unreadable(None);
+        unreadable.retain(|finding| in_folders(&finding.key));
+        let many = loaded.facts.keys().filter(|key| in_folders(key)).count();
+        if many > MOST_IN_FOLDERS {
+            let scope =
+                if let [folder] = &folders[..] { format!(" --scope {folder}") } else { String::new() };
+            return Err(Error::Invalid(format!(
+                "that is {many} facts, and `get` shows at most {MOST_IN_FOLDERS} from folders: list them with \
+                 `factkeep find{scope}`, then get those you need"
+            )));
+        }
+
+        let mut left = loaded.facts;
+        let mut facts = Vec::new();
+        let mut missing = Vec::new();
+        for place in places {
+            let fits = |key: &Key| match place {
+                Place::One(one) => key == one,
+                Place::Folder(folder) => key.is_within(folder),
+            };
+            let known = facts.iter().any(|seen: &Seen| fits(&seen.record.key));
+            let before = facts.len();
+            facts.extend(left.extract_if(.., |key, _| fits(key)).map(|(_, seen)| seen));
+            if !known && facts.len() == before && !unreadable.iter().any(|finding| fits(&finding.key)) {
+                missing.push(place.clone());
+            }
+        }
+        if places.is_empty() {
+            facts.extend(left.into_values());
+        }
+        match missing.first() {
+            Some(first) if missing.len() == places.len() => Err(Error::NotFound(first.clone().into_key())),
+            _ => {
+                let total = (keys.len() < places.len() || places.is_empty()).then_some(facts.len());
+                Ok(Read { facts, missing, total, unreadable })
+            }
+        }
     }
 
     /// Finds facts, at most `limit` of them.
@@ -26,6 +86,7 @@ impl<S: Store> Facts<S> {
         let loaded = self.load(Wanted::Scope(search.scope.as_ref()), false, 0).await?;
         let unreadable =
             if search.after.is_none() { loaded.unreadable(search.scope.as_ref()) } else { Vec::new() };
+        let by = search.by.as_deref().map(plain);
         let fits = |seen: &Seen| {
             let Record { key, fact, .. } = &seen.record;
             let moved = || seen.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
@@ -35,6 +96,13 @@ impl<S: Store> Facts<S> {
                 && search
                     .status
                     .is_none_or(|status| status == fact.status || (status == Status::Stale && moved()))
+                && by.as_ref().is_none_or(|by| {
+                    seen.record
+                        .by
+                        .names()
+                        .iter()
+                        .any(|(_, name)| name.is_some_and(|name| plain(name).contains(by)))
+                })
                 && holds_all(key, fact, &words)
         };
         let mut facts: Vec<Seen> = loaded.facts.into_values().filter(fits).collect();
@@ -114,28 +182,30 @@ impl<S: Store> Facts<S> {
 
     /// Lists the facts in a scope that need attention.
     pub async fn review(&self, scope: Option<&Key>) -> Result<Vec<Finding>, Error> {
-        self.findings(scope, 0).await
+        Ok(self.findings(scope, 0).await?.1)
     }
 
     /// Lists the facts in a scope whose date to look again has come, or comes within this many days. A fact that
     /// cannot be read is listed too, because its date is unknown.
     pub async fn due(&self, scope: Option<&Key>, within_days: u32) -> Result<Vec<Finding>, Error> {
-        let mut findings = self.findings(scope, within_days).await?;
+        let (_, mut findings) = self.findings(scope, within_days).await?;
         let due = |reason: &Reason| matches!(reason, Reason::Due { .. } | Reason::Unreadable { .. });
         findings.retain(|finding| finding.reasons.iter().any(due));
         Ok(findings)
     }
 
-    async fn findings(&self, scope: Option<&Key>, within_days: u32) -> Result<Vec<Finding>, Error> {
+    /// Says how many facts of the scope it looked at, and which need attention.
+    async fn findings(&self, scope: Option<&Key>, within_days: u32) -> Result<(usize, Vec<Finding>), Error> {
         let loaded = self.load(Wanted::Scope(scope), false, within_days).await?;
-        let inside = |seen: &Seen| {
-            !seen.reasons.is_empty() && scope.is_none_or(|scope| seen.record.key.is_within(scope))
-        };
         let mut findings = loaded.unreadable(scope);
-        let found = loaded.facts.into_values().filter(inside);
-        findings.extend(found.map(|seen| Finding { key: seen.record.key, reasons: seen.reasons }));
+        let inside = |seen: &Seen| scope.is_none_or(|scope| seen.record.key.is_within(scope));
+        let mut found: Vec<Seen> = loaded.facts.into_values().filter(inside).collect();
+        let checked = findings.len() + found.len();
+        found.retain(|seen| !seen.reasons.is_empty());
+        findings
+            .extend(found.into_iter().map(|seen| Finding { key: seen.record.key, reasons: seen.reasons }));
         findings.sort_by(|a, b| a.key.cmp(&b.key));
-        Ok(findings)
+        Ok((checked, findings))
     }
 }
 
@@ -147,6 +217,7 @@ impl Facts<AnyStore> {
             (AnyStore::Vault(vault), View::Latest) => Some(vault.problems()?),
             _ => None,
         };
-        Ok(Check { problems, findings: self.review(scope).await? })
+        let (checked, findings) = self.findings(scope, 0).await?;
+        Ok(Check { checked, problems, findings })
     }
 }

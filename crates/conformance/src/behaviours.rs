@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    At, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NESTING, Page, Period, Status, Store,
-    StoreError, Timestamp, Version, Write,
+    At, Author, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME, MAX_NESTING, Page,
+    Period, Status, Store, StoreError, Timestamp, Version, Write,
 };
 
 use crate::TestClock;
@@ -24,7 +24,7 @@ fn saw(name: &str, version: Option<u64>) -> Expected {
 }
 
 async fn put(store: &impl Store, name: &str, value: i64, seen: Option<u64>) -> CommitId {
-    store.commit(vec![write(name, value)], vec![saw(name, seen)]).await.unwrap().commit
+    store.commit(vec![write(name, value)], vec![saw(name, seen)], Author::default()).await.unwrap().commit
 }
 
 async fn value(store: &impl Store, name: &str, at: At) -> Option<serde_json::Value> {
@@ -42,7 +42,8 @@ pub async fn reads_back_in_order(store: impl Store, _: TestClock) {
     let mut pace = write("pace", 7);
     pace.fact.rests_on = vec![Dependency { key: key("spend"), version: Version(1) }];
     let writes = vec![write("spend", 5), pace.clone()];
-    let done = store.commit(writes, vec![saw("spend", None), saw("pace", None)]).await.unwrap();
+    let done =
+        store.commit(writes, vec![saw("spend", None), saw("pace", None)], Author::default()).await.unwrap();
     assert_eq!(done.versions, [Version(1), Version(1)]);
 
     let found = store.get_many(&[key("pace"), key("none"), key("spend")], At::Latest).await.unwrap();
@@ -58,7 +59,7 @@ pub async fn reads_back_in_order(store: impl Store, _: TestClock) {
 pub async fn refuses_a_commit_that_saw_an_old_version(store: impl Store, _: TestClock) {
     put(&store, "spend", 1, None).await;
     put(&store, "spend", 2, Some(1)).await;
-    let late = store.commit(vec![write("spend", 3)], vec![saw("spend", Some(1))]).await;
+    let late = store.commit(vec![write("spend", 3)], vec![saw("spend", Some(1))], Author::default()).await;
     let conflict =
         StoreError::Conflict { key: key("spend"), expected: Some(Version(1)), actual: Some(Version(2)) };
     assert_eq!(late, Err(conflict));
@@ -69,21 +70,22 @@ pub async fn refuses_a_commit_that_saw_an_old_version(store: impl Store, _: Test
 pub async fn writes_all_or_nothing(store: impl Store, _: TestClock) {
     put(&store, "b", 1, None).await;
     let batch = vec![write("a", 9), write("b", 9)];
-    assert!(store.commit(batch, vec![saw("a", None), saw("b", None)]).await.is_err());
+    assert!(store.commit(batch, vec![saw("a", None), saw("b", None)], Author::default()).await.is_err());
     assert_eq!(value(&store, "a", At::Latest).await, None);
     assert_eq!(value(&store, "b", At::Latest).await, Some(1.into()));
 }
 
 /// Scenario: store: The author did not read first
 pub async fn refuses_a_write_without_an_expected_version(store: impl Store, _: TestClock) {
-    let blind = store.commit(vec![write("spend", 1)], Vec::new()).await;
+    let blind = store.commit(vec![write("spend", 1)], Vec::new(), Author::default()).await;
     assert_eq!(blind, Err(StoreError::MissingExpectation(key("spend"))));
     assert_eq!(value(&store, "spend", At::Latest).await, None);
 }
 
 /// Scenario: store: One batch writes a key twice
 pub async fn refuses_two_writes_to_one_key(store: impl Store, _: TestClock) {
-    let twice = store.commit(vec![write("a", 1), write("a", 2)], vec![saw("a", None)]).await;
+    let twice =
+        store.commit(vec![write("a", 1), write("a", 2)], vec![saw("a", None)], Author::default()).await;
     assert_eq!(twice, Err(StoreError::DuplicateWrite(key("a"))));
     assert_eq!(value(&store, "a", At::Latest).await, None);
 }
@@ -92,7 +94,9 @@ pub async fn refuses_two_writes_to_one_key(store: impl Store, _: TestClock) {
 pub async fn checks_facts_that_were_only_read(store: impl Store, _: TestClock) {
     put(&store, "spend", 1, None).await;
     put(&store, "spend", 2, Some(1)).await;
-    let late = store.commit(vec![write("pace", 3)], vec![saw("pace", None), saw("spend", Some(1))]).await;
+    let late = store
+        .commit(vec![write("pace", 3)], vec![saw("pace", None), saw("spend", Some(1))], Author::default())
+        .await;
     assert!(matches!(late, Err(StoreError::Conflict { key: moved, .. }) if moved == key("spend")));
     assert_eq!(value(&store, "pace", At::Latest).await, None);
 }
@@ -147,7 +151,11 @@ pub async fn lets_one_of_many_writers_win(store: impl Store, _: TestClock) {
         let attempts: Vec<_> = (0..16)
             .map(|writer| {
                 scope.spawn(move || {
-                    pollster::block_on(store.commit(vec![write("claim", writer)], vec![saw("claim", None)]))
+                    pollster::block_on(store.commit(
+                        vec![write("claim", writer)],
+                        vec![saw("claim", None)],
+                        Author::default(),
+                    ))
                 })
             })
             .collect();
@@ -160,7 +168,7 @@ pub async fn lets_one_of_many_writers_win(store: impl Store, _: TestClock) {
 pub async fn stamps_each_commit(store: impl Store, clock: TestClock) {
     clock.set("2026-03-02T12:00:00Z");
     let expected = vec![saw("a", None), saw("b", None)];
-    let done = store.commit(vec![write("a", 1), write("b", 2)], expected).await.unwrap();
+    let done = store.commit(vec![write("a", 1), write("b", 2)], expected, Author::default()).await.unwrap();
     assert_eq!(done.recorded_at, time("2026-03-02T12:00:00Z"));
     for record in store.get_many(&[key("a"), key("b")], At::Latest).await.unwrap() {
         assert_eq!(record.unwrap().recorded_at, done.recorded_at);
@@ -172,7 +180,7 @@ pub async fn never_records_backwards(store: impl Store, clock: TestClock) {
     clock.set("2026-03-02T12:00:00Z");
     put(&store, "a", 1, None).await;
     clock.set("2026-03-02T11:00:00Z");
-    let late = store.commit(vec![write("b", 1)], vec![saw("b", None)]).await.unwrap();
+    let late = store.commit(vec![write("b", 1)], vec![saw("b", None)], Author::default()).await.unwrap();
     assert_eq!(late.recorded_at, time("2026-03-02T12:00:00Z"));
     assert_eq!(value(&store, "b", At::Time(time("2026-03-02T11:30:00Z"))).await, None);
 }
@@ -184,7 +192,7 @@ pub async fn reads_as_of_a_date(store: impl Store, clock: TestClock) {
     clock.set("2026-03-02T14:00:00Z");
     let mut wrong = write("spend", 1);
     wrong.fact.status = Status::Wrong;
-    store.commit(vec![wrong], vec![saw("spend", Some(1))]).await.unwrap();
+    store.commit(vec![wrong], vec![saw("spend", Some(1))], Author::default()).await.unwrap();
     for (moment, status) in
         [("2026-03-02T13:00:00Z", Status::Supported), ("2026-03-02T15:00:00Z", Status::Wrong)]
     {
@@ -220,7 +228,7 @@ pub async fn hides_what_was_not_recorded_yet(store: impl Store, clock: TestClock
     clock.set("2026-12-08T09:00:00Z");
     let mut late = write("flow", 5);
     late.fact.public_at = Some(time("2026-04-08T00:00:00Z"));
-    store.commit(vec![late], vec![saw("flow", None)]).await.unwrap();
+    store.commit(vec![late], vec![saw("flow", None)], Author::default()).await.unwrap();
     assert_eq!(value(&store, "flow", At::Time(time("2026-06-01T00:00:00Z"))).await, None);
 }
 
@@ -282,7 +290,11 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
         };
         let name = format!("deep/er/full-{index}");
         store
-            .commit(vec![Write { key: key(&name), fact: fact.clone() }], vec![saw(&name, None)])
+            .commit(
+                vec![Write { key: key(&name), fact: fact.clone() }],
+                vec![saw(&name, None)],
+                Author::default(),
+            )
             .await
             .unwrap();
         let back = store.get_many(&[key(&name)], At::Latest).await.unwrap().remove(0).unwrap();
@@ -290,7 +302,11 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
     }
     let bare = Fact::new(serde_json::Value::Null, Kind::Asserted, Status::Proposed);
     store
-        .commit(vec![Write { key: key("bare"), fact: bare.clone() }], vec![saw("bare", None)])
+        .commit(
+            vec![Write { key: key("bare"), fact: bare.clone() }],
+            vec![saw("bare", None)],
+            Author::default(),
+        )
         .await
         .unwrap();
     assert_eq!(store.get_many(&[key("bare")], At::Latest).await.unwrap().remove(0).unwrap().fact, bare);
@@ -310,7 +326,10 @@ pub async fn returns_numbers_exactly(store: impl Store, _: TestClock) {
     let whole = [u64::MAX, 0, 9_007_199_254_740_993];
     let numbers = serde_json::json!({"whole": whole, "smallest": i64::MIN, "fractions": fractions});
     let fact = Fact::new(numbers.clone(), Kind::Observed, Status::Supported);
-    store.commit(vec![Write { key: key("numbers"), fact }], vec![saw("numbers", None)]).await.unwrap();
+    store
+        .commit(vec![Write { key: key("numbers"), fact }], vec![saw("numbers", None)], Author::default())
+        .await
+        .unwrap();
     assert_eq!(value(&store, "numbers", At::Latest).await, Some(numbers));
 }
 
@@ -327,7 +346,8 @@ fn nested(levels: usize) -> Write {
 pub async fn refuses_a_value_that_is_too_deep(store: impl Store, _: TestClock) {
     for levels in [MAX_NESTING + 1, 200] {
         let batch = vec![write("spend", 1), nested(levels)];
-        let refused = store.commit(batch, vec![saw("spend", None), saw("deep", None)]).await;
+        let refused =
+            store.commit(batch, vec![saw("spend", None), saw("deep", None)], Author::default()).await;
         assert_eq!(refused, Err(StoreError::TooDeep(key("deep"))));
         assert_eq!(value(&store, "spend", At::Latest).await, None);
     }
@@ -336,7 +356,7 @@ pub async fn refuses_a_value_that_is_too_deep(store: impl Store, _: TestClock) {
 /// Scenario: store: A value is as deep as allowed
 pub async fn accepts_a_value_as_deep_as_allowed(store: impl Store, _: TestClock) {
     let deepest = nested(MAX_NESTING);
-    store.commit(vec![deepest.clone()], vec![saw("deep", None)]).await.unwrap();
+    store.commit(vec![deepest.clone()], vec![saw("deep", None)], Author::default()).await.unwrap();
     assert_eq!(value(&store, "deep", At::Latest).await, Some(deepest.fact.value));
 }
 
@@ -345,23 +365,83 @@ pub async fn adds_no_version_for_the_same_fact(store: impl Store, clock: TestClo
     clock.set("2026-03-02T12:00:00Z");
     let first = put(&store, "spend", 1, None).await;
     clock.set("2026-03-02T13:00:00Z");
-    let again = store.commit(vec![write("spend", 1)], vec![saw("spend", Some(1))]).await.unwrap();
+    let again =
+        store.commit(vec![write("spend", 1)], vec![saw("spend", Some(1))], Author::default()).await.unwrap();
     assert_eq!((again.commit, again.versions), (first, vec![Version(1)]));
     assert_eq!(again.recorded_at, time("2026-03-02T12:00:00Z"));
     assert_eq!(store.history(&[key("spend")], At::Latest).await.unwrap()[0].len(), 1);
-    let late = store.commit(vec![write("spend", 1)], vec![saw("spend", None)]).await;
+    let late = store.commit(vec![write("spend", 1)], vec![saw("spend", None)], Author::default()).await;
     assert!(matches!(late, Err(StoreError::Conflict { .. })), "a repeated fact must still name what it saw");
 }
 
 /// Scenario: store: Only one fact in a commit has changed
 pub async fn adds_versions_only_for_changed_facts(store: impl Store, _: TestClock) {
-    let empty = store.commit(Vec::new(), Vec::new()).await.unwrap();
+    let empty = store.commit(Vec::new(), Vec::new(), Author::default()).await.unwrap();
     assert_eq!((empty.commit, empty.versions), (CommitId(0), Vec::new()));
     store
-        .commit(vec![write("spend", 1), write("pace", 1)], vec![saw("spend", None), saw("pace", None)])
+        .commit(
+            vec![write("spend", 1), write("pace", 1)],
+            vec![saw("spend", None), saw("pace", None)],
+            Author::default(),
+        )
         .await
         .unwrap();
     let batch = vec![write("spend", 1), write("pace", 2)];
-    let done = store.commit(batch, vec![saw("spend", Some(1)), saw("pace", Some(1))]).await.unwrap();
+    let done = store
+        .commit(batch, vec![saw("spend", Some(1)), saw("pace", Some(1))], Author::default())
+        .await
+        .unwrap();
     assert_eq!(done.versions, [Version(1), Version(2)]);
+}
+
+fn agent(name: &str) -> Author {
+    Author { agent: Some(name.into()), ..Author::default() }
+}
+
+async fn put_by(
+    store: &impl Store,
+    value: i64,
+    seen: Option<u64>,
+    by: &Author,
+) -> Result<CommitId, StoreError> {
+    let done = store.commit(vec![write("spend", value)], vec![saw("spend", seen)], by.clone()).await?;
+    Ok(done.commit)
+}
+
+/// Scenario: store: Two agents write one fact
+pub async fn every_version_shows_its_author(store: impl Store, _: TestClock) {
+    let person = Some("Đặng Thu Hà: \"lead\" #1".to_owned());
+    let first =
+        Author { model: Some("small-2".into()), session: Some("s/1".into()), person, ..agent("importer") };
+    let commit = put_by(&store, 1, None, &first).await.unwrap();
+    put_by(&store, 2, Some(1), &agent("checker")).await.unwrap();
+
+    let keys = [key("spend")];
+    let versions = store.history(&keys, At::Latest).await.unwrap().remove(0);
+    let authors: Vec<_> = versions.into_iter().map(|record| record.by).collect();
+    assert_eq!(authors, [first.clone(), agent("checker")]);
+    let earlier = store.get_many(&keys, At::Commit(commit)).await.unwrap().remove(0).unwrap();
+    assert_eq!(earlier.by, first);
+}
+
+/// Scenario: store: Another writer repeats the same fact
+pub async fn repeating_a_fact_keeps_its_author(store: impl Store, _: TestClock) {
+    let commit = put_by(&store, 1, None, &agent("importer")).await.unwrap();
+    assert_eq!(put_by(&store, 1, Some(1), &agent("checker")).await, Ok(commit));
+    let now = store.get_many(&[key("spend")], At::Latest).await.unwrap().remove(0).unwrap();
+    assert_eq!((now.version, now.by), (Version(1), agent("importer")));
+}
+
+/// Scenario: store: A name could be mistaken for something else
+pub async fn refuses_a_name_that_misleads(store: impl Store, _: TestClock) {
+    let long = "a".repeat(MAX_NAME + 1);
+    for name in ["", " ", "a ", "\ta", "a\nFactkeep-Person: b", "a\u{1f}b", "a\u{85}b", &long] {
+        assert_eq!(
+            put_by(&store, 1, None, &agent(name)).await,
+            Err(StoreError::WrongName("agent")),
+            "{name:?}"
+        );
+    }
+    assert_eq!(value(&store, "spend", At::Latest).await, None);
+    put_by(&store, 1, None, &agent(&long[1..])).await.unwrap();
 }

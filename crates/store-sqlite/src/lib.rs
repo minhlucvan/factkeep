@@ -8,7 +8,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use factkeep_contract::{
-    At, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Version, Write,
+    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp,
+    Version, Write,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
@@ -22,14 +23,14 @@ const LAST_COMMIT: &str = "SELECT id, recorded_at FROM commits ORDER BY id DESC 
 const COMMIT_AT: &str =
     "SELECT id FROM commits WHERE recorded_at <= ?1 ORDER BY recorded_at DESC, id DESC LIMIT 1";
 const VERSION_AT: &str =
-    "SELECT version, commit_id, (SELECT recorded_at FROM commits WHERE id = commit_id), fact
-    FROM versions WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id DESC LIMIT 1";
+    "SELECT version, commit_id, recorded_at, author, fact
+    FROM versions JOIN commits ON commits.id = commit_id WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id DESC LIMIT 1";
 const VERSIONS_UP_TO: &str =
-    "SELECT version, commit_id, (SELECT recorded_at FROM commits WHERE id = commit_id), fact
-    FROM versions WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id";
+    "SELECT version, commit_id, recorded_at, author, fact
+    FROM versions JOIN commits ON commits.id = commit_id WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id";
 const KEYS_BETWEEN: &str = "SELECT key FROM versions INDEXED BY first_versions
     WHERE version = 1 AND key >= ?1 AND key < ?2 AND commit_id <= ?3 ORDER BY key LIMIT ?4";
-const ADD_COMMIT: &str = "INSERT INTO commits (id, recorded_at) VALUES (?1, ?2)";
+const ADD_COMMIT: &str = "INSERT INTO commits (id, recorded_at, author) VALUES (?1, ?2, ?3)";
 const ADD_VERSION: &str = "INSERT INTO versions (key, version, commit_id, fact) VALUES (?1, ?2, ?3, ?4)";
 
 /// Keeps every version in one SQLite file.
@@ -91,19 +92,21 @@ fn resolve(connection: &Connection, at: At) -> Result<i64, StoreError> {
 }
 
 /// The columns of [`VERSION_AT`] and [`VERSIONS_UP_TO`].
-type Stored = (i64, i64, i64, String);
+type Stored = (i64, i64, i64, String, String);
 
 fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
-    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
 }
 
-fn record(key: &Key, (version, commit, recorded_at, fact): Stored) -> Result<Record, StoreError> {
+fn record(key: &Key, (version, commit, recorded_at, author, fact): Stored) -> Result<Record, StoreError> {
+    let wrong = |error: serde_json::Error| damaged(&format!("`{key}`: {error}"));
     Ok(Record {
         key: key.clone(),
         version: Version(count(version)?),
         commit: CommitId(count(commit)?),
         recorded_at: moment(recorded_at)?,
-        fact: serde_json::from_str(&fact).map_err(|error| damaged(&format!("`{key}`: {error}")))?,
+        by: serde_json::from_str(&author).map_err(wrong)?,
+        fact: serde_json::from_str(&fact).map_err(wrong)?,
     })
 }
 
@@ -180,7 +183,16 @@ impl Store for SqliteStore {
         Ok(keys)
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        by.check()?;
+        let author = serde_json::to_string(&by).map_err(|error| {
+            StoreError::Backend(format!("the author could not be written as JSON: {error}"))
+        })?;
         let seen: HashSet<&Key> = expected.iter().map(|seen| &seen.key).collect();
         let mut written = HashSet::new();
         for write in &writes {
@@ -223,7 +235,7 @@ impl Store for SqliteStore {
                 StoreError::Backend(format!("`{key}` could not be written as JSON: {error}"))
             })?;
             if !changed {
-                add(&transaction, ADD_COMMIT, params![next, recorded_at.as_millis()])?;
+                add(&transaction, ADD_COMMIT, params![next, recorded_at.as_millis(), author])?;
                 changed = true;
             }
             let version = latest.map_or(0, |record| record.version.0) + 1;
@@ -298,12 +310,14 @@ mod tests {
         let other = Connection::open(&path).unwrap();
         other.execute_batch("BEGIN IMMEDIATE").unwrap();
         let (writes, expected) = write(1);
-        let error = block_on(store.commit(writes.clone(), expected.clone())).unwrap_err().to_string();
+        let error = block_on(store.commit(writes.clone(), expected.clone(), Author::default()))
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("another program") && error.contains("try again"), "{error}");
         let keys = [writes[0].key.clone()];
         assert_eq!(block_on(store.get_many(&keys, At::Latest)), Ok(vec![None]), "readers do not wait");
         other.execute_batch("ROLLBACK").unwrap();
-        block_on(store.commit(writes, expected)).unwrap();
+        block_on(store.commit(writes, expected, Author::default())).unwrap();
     }
 
     #[test]
@@ -316,7 +330,7 @@ mod tests {
         });
         let store = SqliteStore::open(&folder.path().join("facts.db"), clock).unwrap();
         let (writes, expected) = write(1);
-        let attempt = || block_on(store.commit(writes.clone(), expected.clone()));
+        let attempt = || block_on(store.commit(writes.clone(), expected.clone(), Author::default()));
         assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(attempt)).is_err());
         assert_eq!(attempt().unwrap().commit, CommitId(1));
     }

@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, moment, system_clock,
+    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, author_from, moment, system_clock,
 };
 use pollster::block_on;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
 use crate::{Said, show};
@@ -15,6 +15,7 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
     let here = std::env::current_dir()
         .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
     let clock = system_clock()?;
+    let author = author_from(|name| std::env::var(name).ok())?;
     let named = named_store(cli.store)?;
     if let Command::Init { dry } = &cli.command {
         if cli.as_of.is_some() || cli.public_by.is_some() {
@@ -43,7 +44,13 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
             return Err(Error::Invalid(problem.into()));
         }
     };
-    let facts = Facts::new(store, clock).at(view)?;
+    let facts = Facts::new(store, clock).by(author.clone());
+    if let Command::Serve { .. } = cli.command {
+        factkeep_mcp::serve(&facts, view, utc_offset, author)?;
+        // Standard output belongs to the protocol, so nothing is left to say.
+        return Ok(Said::new(String::new(), Value::Null));
+    }
+    let facts = facts.at(view)?;
     execute(&facts, cli.command, utc_offset)
 }
 
@@ -68,19 +75,13 @@ fn no_store() -> Error {
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
         Command::Init { .. } => return Err(Error::Invalid("`init` runs without a store".into())),
+        Command::Serve { .. } => return Err(Error::Invalid("`serve` answers no single question".into())),
         Command::Get { keys } => {
-            let answers = block_on(facts.get(&keys))?;
-            let missing: Vec<_> =
-                keys.iter().zip(&answers).filter(|(_, seen)| seen.is_none()).map(|(key, _)| key).collect();
-            if let Some(first) = missing.first().filter(|_| missing.len() == keys.len()) {
-                return Err(Error::NotFound((*first).clone()));
-            }
-            let found: Vec<_> = answers.iter().flatten().collect();
-            let json = json!({"facts": found, "missing": missing});
-            Said::new(show::facts(&found, &missing), json)
+            let read = block_on(facts.read_places(&keys))?;
+            Said::new(show::facts(&read), json!(read))
         }
-        Command::Find { words, scope, status, kind, limit, after } => {
-            let search = Search { words: words.join(" "), scope, status, kind, after };
+        Command::Find { words, scope, status, by, kind, limit, after } => {
+            let search = Search { words: words.join(" "), scope, status, kind, by, after };
             let found = block_on(facts.find(&search, limit))?;
             Said::new(show::found(&found), json!(found))
         }
@@ -115,7 +116,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             Said::new(show::moved(&moved), json!(moved))
         }
         Command::Apply { file, dry } => {
-            let written = block_on(facts.apply(&Change::batch(&input(&file)?)?, dry.run))?;
+            let written = block_on(facts.apply(&Change::batch(&input(&file)?, utc_offset)?, dry.run))?;
             Said::new(show::written(&written), json!(written))
         }
         Command::Due { scope, within } => {

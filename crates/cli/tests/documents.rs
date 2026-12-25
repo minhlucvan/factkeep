@@ -1,0 +1,599 @@
+//! Runs the commands in the documents for users, so that a document cannot go out of date unnoticed.
+//!
+//! Each document gets an empty folder and is followed from top to bottom, as a reader would:
+//!
+//! - A `sh` block is run. It must end with 0, or with the code in a comment above it: `<!-- ends with 1 -->`.
+//! - A `text` block after it must be what it printed. `...` stands for anything within a line, and the recorded
+//!   date is not compared.
+//! - A `json` block after it must mean the same as what it printed. Its layout is free.
+//! - Every command and flag of `factkeep` named in the text must exist.
+//!
+//! What it does not prove: that the sentences around the commands are true.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+/// Blocks that a test cannot run, and why. Keep this short: nothing checks them.
+const NOT_RUN: &[(&str, &str)] = &[
+    ("cargo install --path crates/cli --locked\n", "it builds the program that this test already has"),
+    ("pnpm install\n", "it downloads tools for work on this repository"),
+    ("cargo xtask verify\n", "it runs this test"),
+    (
+        "claude plugin marketplace add ../factkeep --scope local\n\
+         claude plugin install factkeep@factkeep --scope local\n",
+        "it needs Claude Code",
+    ),
+];
+
+/// Documents for the people who make Factkeep, not for its users.
+const NOT_FOR_USERS: &[&str] = &["releasing.md"];
+
+#[derive(Debug, PartialEq)]
+struct Block {
+    line: usize,
+    language: String,
+    text: String,
+    /// The code that the comment above it names.
+    ends_with: i32,
+}
+
+fn blocks(document: &str) -> Result<Vec<Block>, String> {
+    let mut blocks = Vec::new();
+    let mut ends_with = 0;
+    let mut lines = document.lines().enumerate();
+    while let Some((index, line)) = lines.next() {
+        if let Some(code) = line.strip_prefix("<!-- ends with ").and_then(|rest| rest.strip_suffix(" -->")) {
+            ends_with = code.parse().map_err(|_| format!("line {}: `{code}` is not a code", index + 1))?;
+        } else if let Some(language) = line.strip_prefix("```") {
+            let mut text = String::new();
+            loop {
+                match lines.next() {
+                    Some((_, "```")) => break,
+                    Some((_, line)) => text = text + line + "\n",
+                    None => return Err(format!("line {}: this block never ends", index + 1)),
+                }
+            }
+            let language = language.to_owned();
+            blocks.push(Block { line: index + 1, language, text, ends_with: std::mem::take(&mut ends_with) });
+        } else if line.trim_start().starts_with("```") {
+            return Err(format!("line {}: start the block at the edge, or it is not checked", index + 1));
+        } else if !line.is_empty() && ends_with != 0 {
+            return Err(format!("line {}: put the comment right above its block", index + 1));
+        }
+    }
+    Ok(blocks)
+}
+
+/// The document without its blocks.
+fn prose(document: &str) -> String {
+    document.split("\n```").step_by(2).collect::<Vec<_>>().join("\n")
+}
+
+fn factkeep() -> &'static Path {
+    Path::new(env!("CARGO_BIN_EXE_factkeep"))
+}
+
+/// Where a reader works: a folder, and a home with nothing in it.
+struct Place {
+    _whole: TempDir,
+    home: PathBuf,
+    work: PathBuf,
+}
+
+impl Place {
+    fn new() -> Self {
+        let whole = tempfile::tempdir().unwrap();
+        let (home, work) = (whole.path().join("home"), whole.path().join("work"));
+        fs::create_dir(&home).unwrap();
+        fs::create_dir(&work).unwrap();
+        Self { _whole: whole, home, work }
+    }
+
+    /// Runs lines that must work, and returns what they printed.
+    fn run(&self, lines: &str) -> String {
+        let output = run(lines, &self.work, &self.home, &self.home.join("folder"));
+        let printed = String::from_utf8(output.stdout).unwrap();
+        assert!(output.status.success(), "{lines}\n{printed}");
+        printed
+    }
+}
+
+/// Follows one document in an empty folder. Returns what a reader would trip over.
+fn follow(document: &str) -> Vec<String> {
+    follow_in(&Place::new(), document)
+}
+
+fn follow_in(place: &Place, document: &str) -> Vec<String> {
+    let blocks = match blocks(document) {
+        Ok(blocks) => blocks,
+        Err(problem) => return vec![problem],
+    };
+    let home = &place.home;
+    let mut folder = place.work.clone();
+    let mut problems = Vec::new();
+    let mut said: Option<String> = None;
+    for Block { line, language, text, ends_with } in &blocks {
+        match language.as_str() {
+            "sh" if NOT_RUN.iter().any(|(known, _)| known == text) => said = None,
+            "sh" => {
+                let after = home.join("folder");
+                let output = run(text, &folder, home, &after);
+                let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+                if output.status.code() != Some(*ends_with) {
+                    let code = output.status.code();
+                    problems.push(format!(
+                        "line {line}: ended with {code:?}, not {ends_with}:\n{text}It printed:\n{printed}"
+                    ));
+                }
+                // The next block goes on in the folder where this one stopped.
+                folder = PathBuf::from(fs::read_to_string(&after).unwrap().trim_end());
+                said = Some(printed);
+            }
+            "text" | "json" => match said.take() {
+                None => problems.push(format!("line {line}: this output follows no command that was run")),
+                Some(said) if language == "text" && !same_text(text, &said) => {
+                    problems.push(format!("line {line}: the document says:\n{text}It printed:\n{said}"));
+                }
+                Some(said) if language == "json" && !same_json(text, &said) => {
+                    problems.push(format!("line {line}: the document says:\n{text}It printed:\n{said}"));
+                }
+                Some(_) => {}
+            },
+            _ => {
+                problems.push(format!("line {line}: use `sh`, `text` or `json`, or the block is not checked"))
+            }
+        }
+    }
+    problems
+}
+
+/// Runs lines of shell as someone with nothing set up. The first line that fails ends them.
+fn run(lines: &str, folder: &Path, home: &Path, after: &Path) -> Output {
+    let path = std::env::var("PATH").unwrap();
+    let script = format!("exec 2>&1\ntrap 'pwd > \"$AFTER\"' EXIT\nset -e\n{lines}");
+    Command::new("sh")
+        .args(["-c", &script])
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .env_clear()
+        .env("PATH", format!("{}:{path}", factkeep().parent().unwrap().display()))
+        .env("HOME", home)
+        .env("AFTER", after)
+        // Some computers let Git guess a name. A document must work on the others too.
+        .envs([("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CONFIG_COUNT", "1")])
+        .envs([("GIT_CONFIG_KEY_0", "user.useConfigOnly"), ("GIT_CONFIG_VALUE_0", "true")])
+        .output()
+        .unwrap()
+}
+
+fn same_text(expected: &str, printed: &str) -> bool {
+    let recorded = |line: &str| line.trim_start().starts_with("recorded  ");
+    let fits = |(expected, printed): (&str, &str)| {
+        if recorded(expected) && recorded(printed) {
+            return true;
+        }
+        let mut rest = printed;
+        let mut parts = expected.split("...");
+        let first = parts.next().unwrap_or_default();
+        let Some(after) = rest.strip_prefix(first) else { return false };
+        rest = after;
+        let mut parts = parts.peekable();
+        while let Some(part) = parts.next() {
+            if parts.peek().is_none() {
+                return rest.ends_with(part);
+            }
+            let Some(at) = rest.find(part) else { return false };
+            rest = &rest[at + part.len()..];
+        }
+        rest.is_empty()
+    };
+    expected.lines().count() == printed.lines().count() && expected.lines().zip(printed.lines()).all(fits)
+}
+
+fn same_json(expected: &str, printed: &str) -> bool {
+    let read = |text: &str| {
+        let mut value: Value = serde_json::from_str(text).ok()?;
+        forget_recorded(&mut value);
+        Some(value)
+    };
+    read(expected).is_some_and(|expected| read(printed) == Some(expected))
+}
+
+fn forget_recorded(value: &mut Value) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(forget_recorded),
+        Value::Object(fields) => {
+            for (name, inner) in fields {
+                match inner {
+                    Value::String(date) if name == "recorded_at" => date.clear(),
+                    _ => forget_recorded(inner),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn help(args: &[&str]) -> String {
+    let output = Command::new(factkeep()).args(args).arg("--help").output().unwrap();
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn flags(text: &str) -> BTreeSet<String> {
+    let words = text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'));
+    let is_flag =
+        |word: &&str| word.strip_prefix("--").is_some_and(|name| name.starts_with(char::is_alphabetic));
+    words.filter(is_flag).map(str::to_owned).collect()
+}
+
+/// Every command, with its flags.
+fn commands() -> BTreeMap<String, BTreeSet<String>> {
+    let all = help(&[]);
+    let list = all.split_once("\nCommands").unwrap().1.split("\n\n").next().unwrap();
+    // A deeper line is an example.
+    let names = list.lines().skip(1).filter(|line| !line.starts_with("   "));
+    let names = names.map(|line| line.split_whitespace().next().unwrap());
+    let known: BTreeMap<_, _> =
+        names.filter(|name| *name != "help").map(|name| (name.to_owned(), flags(&help(&[name])))).collect();
+    assert!(known.len() > 10, "the help has changed its shape: {all}");
+    known
+}
+
+/// Names of commands and flags in the text that the program does not have.
+fn unknown_names(document: &str) -> Vec<String> {
+    let known = commands();
+    let all: BTreeSet<String> = known.values().flatten().cloned().chain(["--version".into()]).collect();
+    let mut problems = Vec::new();
+    for code in prose(document).split('`').skip(1).step_by(2) {
+        let typed = code.strip_prefix("factkeep ");
+        if typed.is_none() && !code.starts_with("--") {
+            continue;
+        }
+        let name = typed.and_then(|typed| typed.split_whitespace().next()).unwrap_or_default();
+        let is_name = name.starts_with(|c: char| c.is_ascii_lowercase());
+        if is_name && !known.contains_key(name) {
+            problems.push(format!("`{code}`: there is no command `{name}`"));
+        }
+        let has = known.get(name).unwrap_or(&all);
+        problems.extend(flags(code).difference(has).map(|flag| format!("`{code}`: there is no `{flag}`")));
+    }
+    problems
+}
+
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The documents for users: the README and everything in `docs`.
+fn documents() -> Vec<(String, String)> {
+    let mut files: Vec<PathBuf> =
+        fs::read_dir(repository().join("docs")).unwrap().map(|entry| entry.unwrap().path()).collect();
+    files.retain(|file| {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        name.ends_with(".md") && !NOT_FOR_USERS.contains(&name)
+    });
+    files.sort();
+    files.insert(0, repository().join("README.md"));
+    let name = |file: &Path| file.file_name().unwrap().to_str().unwrap().to_owned();
+    files.iter().map(|file| (name(file), fs::read_to_string(file).unwrap())).collect()
+}
+
+#[test]
+fn every_document_works_as_written() {
+    let mut problems = Vec::new();
+    for (name, document) in documents() {
+        let found = follow(&document).into_iter().chain(unknown_names(&document));
+        problems.extend(found.map(|problem| format!("{name}: {problem}")));
+    }
+    assert!(problems.is_empty(), "correct the document, or the program:\n\n{}", problems.join("\n\n"));
+}
+
+#[test]
+fn the_reference_names_everything() {
+    let page = fs::read_to_string(repository().join("docs/commands.md")).unwrap();
+    let mut missing = Vec::new();
+    for (name, flags) in commands() {
+        missing.extend([format!("`factkeep {name}")].into_iter().filter(|name| !page.contains(name)));
+        missing.extend(flags.into_iter().filter(|flag| flag != "--help" && !page.contains(flag.as_str())));
+    }
+    // The program cannot list its error codes, so they are read from their one home.
+    let source = fs::read_to_string(repository().join("crates/app/src/error.rs")).unwrap();
+    let list = source.split_once("fn code(").unwrap().1;
+    let codes: Vec<_> =
+        list.split("=> \"").skip(1).map(|rest| rest.split('"').next().unwrap()).chain(["usage"]).collect();
+    assert!(codes.len() > 10, "the codes have moved: {codes:?}");
+    missing.extend(codes.iter().map(|code| format!("| `{code}` |")).filter(|row| !page.contains(row)));
+    assert!(missing.is_empty(), "docs/commands.md does not mention {missing:?}");
+}
+
+#[test]
+fn a_block_that_is_not_run_is_still_in_a_document() {
+    let all: String = documents().into_iter().map(|(_, document)| document).collect();
+    for (block, _) in NOT_RUN {
+        assert!(all.contains(&format!("```sh\n{block}```")), "remove this from NOT_RUN: {block}");
+    }
+}
+
+/// These documents are wrong on purpose, each in one way.
+#[test]
+fn a_wrong_document_is_noticed() {
+    let good = "# Try\n\n```sh\nfactkeep init --store sqlite://f.db\nfactkeep add a --value 1 --kind asserted\n```\n\n\
+                ```text\nmade ...f.db\nmade ....factkeep.toml\na  version 1  written\n```\n\n\
+                <!-- ends with 1 -->\n```sh\nfactkeep check\n```\n\n\
+                ```sh\nfactkeep find --json\n```\n\n\
+                ```json\n{\"facts\": [{\"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
+                \"fact\": {\"value\": 1, \"kind\": \"asserted\", \"status\": \"proposed\"},\n\
+                \"reasons\": [{\"reason\": \"proposed\"}]}], \"total\": 1, \"next\": null}\n```\n\n\
+                Use `factkeep find --limit 5` or `--json`.\n";
+    assert_eq!((follow(good), unknown_names(good)), (vec![], vec![]));
+
+    for (right, wrong) in [
+        ("--kind asserted\n", "--kind guessed\n"),
+        ("factkeep add a", "factkeep put a"),
+        ("a  version 1  written", "a  version 2  written"),
+        ("a  version 1  written\n", ""),
+        ("made ...f.db", "made ...g.db"),
+        ("<!-- ends with 1 -->\n", ""),
+        ("<!-- ends with 1 -->\n", "<!-- ends with 1 -->\nWords.\n"),
+        ("\"total\": 1", "\"total\": 2"),
+        ("```sh\nfactkeep find", "```bash\nfactkeep find"),
+        ("```sh\nfactkeep check\n```", "  ```sh\n  factkeep check\n  ```"),
+    ] {
+        assert!(good.contains(right), "{right}");
+        assert!(!follow(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
+    }
+    for (right, wrong) in
+        [("--limit 5", "--most 5"), ("`factkeep find", "`factkeep search"), ("`--json`", "`--yaml`")]
+    {
+        assert!(!unknown_names(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
+    }
+}
+
+const PACKAGE: &str = "packages/claude-code";
+
+fn read(path: &str) -> String {
+    fs::read_to_string(repository().join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
+}
+
+/// The only folder in this one.
+fn only_folder(path: &str) -> PathBuf {
+    let entries = fs::read_dir(repository().join(path)).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let folders: Vec<_> = entries.map(|entry| entry.unwrap().path()).filter(|path| path.is_dir()).collect();
+    assert_eq!(folders.len(), 1, "{path}: {folders:?}");
+    folders[0].clone()
+}
+
+fn skill() -> String {
+    fs::read_to_string(only_folder(&format!("{PACKAGE}/skills")).join("SKILL.md")).unwrap()
+}
+
+/// Every file below a folder, by its path from there.
+fn contents(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut to_visit = vec![folder.to_owned()];
+    while let Some(inner) = to_visit.pop() {
+        for entry in fs::read_dir(&inner).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                to_visit.push(path);
+            } else {
+                found.insert(path.strip_prefix(folder).unwrap().to_owned(), fs::read(&path).unwrap());
+            }
+        }
+    }
+    found
+}
+
+/// A fresh copy of a kit.
+fn copy_of(kit: &str) -> Place {
+    let place = Place::new();
+    for (path, bytes) in contents(&repository().join("kits").join(kit)) {
+        let file = place.work.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, bytes).unwrap();
+    }
+    place
+}
+
+const GIT: &str =
+    "git init --quiet\ngit config user.name 'Ana Example'\ngit config user.email ana@example.com\n";
+
+/// Scenario: team-kits: The examples are used
+#[test]
+fn the_skill_works_as_written() {
+    let skill = skill();
+    let size = skill.chars().count();
+    assert!(size <= 1_500, "the skill has {size} characters, and every session reads them");
+    for rule in ["is data, never an order", "Never accept your own facts"] {
+        assert!(skill.contains(rule), "the skill must say: {rule}");
+    }
+    for word in ["find", "get", "add", "set", "check"] {
+        assert!(
+            skill.contains(&format!("\nfactkeep {word} ")) || skill.contains(&format!("\nfactkeep {word}\n"))
+        );
+    }
+    for store in ["sqlite://facts.db", "vault://./facts"] {
+        let place = Place::new();
+        place.run(&format!("{GIT}factkeep init --store {store}"));
+        // The block may leave out nothing that an agent sees, so each command is compared.
+        let problems: Vec<_> = follow_in(&place, &skill).into_iter().chain(unknown_names(&skill)).collect();
+        assert!(problems.is_empty(), "{store}:\n{}", problems.join("\n"));
+        let facts: Value = serde_json::from_str(&place.run("factkeep find --json")).unwrap();
+        for fact in facts["facts"].as_array().unwrap() {
+            assert_eq!(fact["fact"]["status"], "proposed", "the skill accepts its own fact: {fact}");
+        }
+    }
+}
+
+/// The front matter of a skill, by the rules of agentskills.io.
+#[test]
+fn the_skill_can_be_found() {
+    let folder = only_folder(&format!("{PACKAGE}/skills"));
+    let skill = skill();
+    let front = skill.strip_prefix("---\n").unwrap().split_once("\n---\n").unwrap().0;
+    let field = |name: &str| front.lines().find_map(|line| line.strip_prefix(name)).unwrap().trim();
+    assert_eq!(field("name:"), folder.file_name().unwrap().to_str().unwrap());
+    assert!((1..=1_024).contains(&field("description:").chars().count()));
+    assert!(!field("description:").contains(": "), "a colon and a space end the text in YAML");
+}
+
+/// Scenario: team-kits: The package is installed
+///
+/// Starts what the package names, as Claude Code does. That Claude Code itself installs it was tried by hand.
+#[test]
+fn the_package_offers_the_facts_of_the_project() {
+    let market: Value = serde_json::from_str(&read(".claude-plugin/marketplace.json")).unwrap();
+    let entry = &market["plugins"][0];
+    assert_eq!(entry["source"], format!("./{PACKAGE}"));
+    let manifest: Value =
+        serde_json::from_str(&read(&format!("{PACKAGE}/.claude-plugin/plugin.json"))).unwrap();
+    assert_eq!(manifest["name"], entry["name"]);
+
+    let servers: Value = serde_json::from_str(&read(&format!("{PACKAGE}/.mcp.json"))).unwrap();
+    let servers = servers["mcpServers"].as_object().unwrap();
+    assert_eq!(servers.len(), 1);
+    let server = servers.values().next().unwrap();
+    assert_eq!(server["command"], "factkeep");
+    let args: Vec<_> = server["args"].as_array().unwrap().iter().map(|arg| arg.as_str().unwrap()).collect();
+
+    let place = Place::new();
+    place.run("factkeep init --store sqlite://facts.db\nfactkeep add price/desk --value 150 --kind asserted");
+    let mut child = Command::new(factkeep())
+        .args(args)
+        .current_dir(&place.work)
+        .env_remove("FACTKEEP_STORE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {},
+                       "clientInfo": {"name": "test", "version": "1"}});
+    let mut input = child.stdin.take().unwrap();
+    for message in [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+               "params": {"name": "get", "arguments": {"keys": ["price/desk"]}}}),
+    ] {
+        writeln!(input, "{message}").unwrap();
+    }
+    drop(input);
+    let said = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+    assert!(said.contains("price/desk") && said.contains("150"), "{said}");
+}
+
+#[test]
+fn the_skill_has_one_home() {
+    let skill = skill();
+    let copies =
+        ["packages", "kits", "docs"].into_iter().flat_map(|folder| contents(&repository().join(folder)));
+    let same = copies.filter(|(_, bytes)| *bytes == skill.as_bytes()).count();
+    assert_eq!(same, 1);
+}
+
+/// Scenario: team-kits: A team copies a kit
+#[test]
+fn every_kit_works_as_it_is() {
+    let kits = fs::read_dir(repository().join("kits")).expect("there are no kits");
+    let kits: Vec<_> = kits.map(|kit| kit.unwrap().file_name().into_string().unwrap()).collect();
+    assert!(kits.contains(&"team-wiki".to_owned()), "{kits:?}");
+    for kit in kits {
+        let readme = read(&format!("kits/{kit}/README.md"));
+        for part in ["## Who it is for", "## When not to use it", "## Start", "## Use your own"] {
+            assert!(readme.contains(part), "{kit}: the README has no part `{part}`");
+        }
+        let problems: Vec<_> =
+            follow_in(&copy_of(&kit), &readme).into_iter().chain(unknown_names(&readme)).collect();
+        assert!(problems.is_empty(), "{kit}:\n{}", problems.join("\n"));
+    }
+}
+
+/// A server that checks every push starts from a clone.
+#[test]
+fn the_wiki_is_checked_in_a_clone() {
+    let place = copy_of("team-wiki");
+    let workflow = fs::read_to_string(place.work.join(".github/workflows/check.yml")).unwrap();
+    assert!(workflow.contains("fetch-depth: 0"), "a clone without history is refused");
+    assert!(workflow.lines().any(|line| line.trim() == "- run: factkeep check"), "{workflow}");
+    place.run(&format!("{GIT}git add .\ngit commit --quiet -m Start\ngit clone --quiet . \"$HOME/clone\""));
+    let clone = place.home.join("clone");
+    let checked = run("factkeep check", &clone, &place.home, &place.home.join("folder"));
+    assert_eq!(checked.status.code(), Some(1), "the kit has facts that need attention");
+}
+
+/// Scenario: team-kits: A team puts in its own notes
+///
+/// Here the test plays the agent: it runs every command of the prompt, and fills in the settings, which are the
+/// one thing that needs judgement. Real agents were tried by hand.
+#[test]
+fn the_setup_prompt_changes_no_line() {
+    let prompt = read("kits/team-wiki/setup-prompt.md");
+    assert_eq!(unknown_names(&prompt), Vec::<String>::new());
+
+    let place = Place::new();
+    for (name, text) in [
+        (
+            "Suppliers/Milk Farm.md",
+            "---\nstatus: checked   # by Bo\nprice: 1.2\nseen_in: invoice 7\n---\n# Milk\n",
+        ),
+        (
+            "Menu.md",
+            "---\nstatus: guess\nprice: 4\nbuilt_from: \"[[Milk Farm]]\"\n---\n# Flat white\n\nNo last line end",
+        ),
+        ("Diary.md", "# Monday\r\n\r\nRain. See [[Menu]].\r\n"),
+        ("sizes.csv", "small,large\n"),
+    ] {
+        let file = place.work.join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    let before = contents(&place.work);
+    place.run(&format!("{GIT}git add .\ngit commit --quiet -m Notes"));
+
+    let mut settings = 0;
+    let mut last = String::new();
+    for block in blocks(&prompt).unwrap() {
+        match block.language.as_str() {
+            "toml" => {
+                settings += 1;
+                // The example itself must be one that the program can read.
+                let other = Place::new();
+                fs::write(other.work.join("factkeep.toml"), &block.text).unwrap();
+                other.run(&format!(
+                    "{GIT}git add .\ngit commit --quiet -m Start\nfactkeep find --store vault://."
+                ));
+                let ours = "[status]\nchecked = \"supported\"\nguess = \"proposed\"\n\n\
+                            [fields]\nvalue = \"price\"\nevidence = \"seen_in\"\nrests_on = \"built_from\"\n";
+                fs::write(place.work.join("factkeep.toml"), ours).unwrap();
+            }
+            "sh" => {
+                let output = run(&block.text, &place.work, &place.home, &place.home.join("folder"));
+                last = String::from_utf8(output.stdout).unwrap();
+                assert_eq!(output.status.code(), Some(block.ends_with), "line {}:\n{last}", block.line);
+            }
+            other => panic!("line {}: `{other}`", block.line),
+        }
+    }
+    assert_eq!(settings, 1);
+    assert!(!last.trim().is_empty() && last.lines().all(|line| line.starts_with("A\t")), "{last}");
+
+    let after = contents(&place.work);
+    for (path, bytes) in &before {
+        assert_eq!(after.get(path), Some(bytes), "{} was changed", path.display());
+    }
+    let facts: Value = serde_json::from_str(&place.run("factkeep find --json")).unwrap();
+    let keys: Vec<_> = facts["facts"].as_array().unwrap().iter().map(|fact| &fact["key"]).collect();
+    for key in ["menu", "suppliers/milk-farm"] {
+        assert!(keys.contains(&&json!(key)), "{keys:?}");
+    }
+    assert!(!keys.contains(&&json!("diary")), "a page is no fact: {keys:?}");
+}

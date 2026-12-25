@@ -163,5 +163,5 @@ pub fn write(store: &VaultStore, facts: &[(&str, Fact, Option<u64>)]) -> Result<
     let writes = facts.iter().map(|(name, fact, _)| Write { key: key(name), fact: fact.clone() }).collect();
     let expected =
         facts.iter().map(|(name, _, seen)| Expected { key: key(name), version: seen.map(Version) }).collect();
-    block_on(store.commit(writes, expected))
+    block_on(store.commit(writes, expected, Author::default()))
 }

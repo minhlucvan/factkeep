@@ -1,0 +1,96 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{Dependency, Key, Timestamp, Version};
+
+/// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task {
+    /// What a person calls it.
+    pub title: String,
+    /// What to do, and what done looks like. An agent reads it as an order only because of who asked.
+    pub goal: String,
+    /// The agent it is for, such as `agents/researcher`. Without one, any agent may claim it.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+    /// Who asked for it. On a server this comes from the key, never from the request.
+    pub asked_by: String,
+    /// The task whose work asked for it, if one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Key>,
+    /// How many tasks above it asked for each other.
+    #[serde(default)]
+    pub depth: u32,
+    /// The tasks that must be done first. Their outputs become inputs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<Key>,
+    /// The facts and artifacts to work from. A claim fixes each version.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<Input>,
+    /// What nobody else may hold while this task is claimed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locks: Vec<Key>,
+    /// How often it was claimed since a person last looked at it.
+    #[serde(default)]
+    pub tries: u32,
+    /// Where it stands.
+    pub state: State,
+    /// What the task gave, at exact versions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outputs: Vec<Dependency>,
+    /// The last words about it: what was done, what is left, or the answer of a person.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// Something to work from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    /// The fact or artifact.
+    pub key: Key,
+    /// The version to use. Without one, the claim takes the newest and writes it here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+}
+
+/// Where a task stands.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    /// Nobody works on it.
+    Open,
+    /// One instance works on it until its time ends.
+    Claimed(Claim),
+    /// Only a person can say how it goes on. The text says why.
+    Waiting(String),
+    /// It was finished.
+    Done,
+    /// It will not be done. The text says why.
+    Dropped(String),
+}
+
+/// Who works on a task, and until when. The claim is known by the version of the task that it made.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Claim {
+    /// The name on the key, such as `agents/researcher` or `people/ana`.
+    pub by: String,
+    /// The running copy, so that a thousand with one name stay apart.
+    pub instance: String,
+    /// The version of the agent that works, if it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Dependency>,
+    /// When the claim ends by itself.
+    pub until: Timestamp,
+}
+
+/// Says that a task holds a key. It is the value of the fact `sys/locks/` and that key, under the name `_lock`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lock {
+    /// The task that holds it, or `None` if it is free.
+    pub task: Option<Key>,
+    /// When it ends by itself.
+    pub until: Timestamp,
+}

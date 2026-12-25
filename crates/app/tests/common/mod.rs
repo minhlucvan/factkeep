@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 use factkeep_app::{Facts, Fields, Finding, Reason, Search, Seen, View, Written};
 use factkeep_contract::{
-    At, Clock, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError, Timestamp,
-    Version, Write,
+    At, Author, Clock, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
+    Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 pub use pollster::block_on;
@@ -72,7 +72,8 @@ pub fn key(text: &str) -> Key {
 }
 
 pub fn given(fields: Value) -> Fields {
-    serde_json::from_value(fields).unwrap()
+    let batch = serde_json::json!([{"key": "any", "set": fields}]).to_string();
+    factkeep_app::Change::batch(&batch, 0).unwrap().remove(0).set
 }
 
 pub fn get<S: Store>(facts: &Facts<S>, name: &str) -> Option<Seen> {
@@ -110,7 +111,12 @@ impl Restless {
         let (_, clock) = clock();
         let store = MemoryStore::new(clock.clone());
         let write = Write { key: key("a"), fact: Fact::new(0, Kind::Observed, Status::Supported) };
-        block_on(store.commit(vec![write], vec![Expected { key: key("a"), version: None }])).unwrap();
+        block_on(store.commit(
+            vec![write],
+            vec![Expected { key: key("a"), version: None }],
+            Author::default(),
+        ))
+        .unwrap();
         Facts::new(Self { store, commits: AtomicU64::new(0), limit }, clock)
     }
 
@@ -124,7 +130,7 @@ impl Restless {
                 Expected { key: key("a"), version: Some(Version(done + 1)) },
                 Expected { key: key("b"), version: (done > 0).then_some(Version(done)) },
             ];
-            self.store.commit(vec![write("a"), write("b")], expected).await.unwrap();
+            self.store.commit(vec![write("a"), write("b")], expected, Author::default()).await.unwrap();
         }
     }
 }
@@ -148,7 +154,12 @@ impl Store for Restless {
         answer
     }
 
-    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
-        self.store.commit(writes, expected).await
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        self.store.commit(writes, expected, by).await
     }
 }

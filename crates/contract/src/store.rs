@@ -2,7 +2,8 @@ use std::future::Future;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Fact, Key, Record, Timestamp, Version};
+use crate::author::MAX_NAME;
+use crate::{Author, Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -105,6 +106,12 @@ pub enum StoreError {
     /// The store holds these facts, but cannot read them. It names every such key among those asked for.
     #[error("{}", unreadable(.0))]
     Unreadable(Vec<Unreadable>),
+    /// A name of the author cannot be used.
+    #[error(
+        "the {0} name of the author cannot be used: give 1 to {MAX_NAME} characters, with no line break and no \
+         space at the ends"
+    )]
+    WrongName(&'static str),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
@@ -131,7 +138,7 @@ fn unreadable(facts: &[Unreadable]) -> String {
 ///
 /// A store is opened with a [`Clock`](crate::Clock) and stamps each commit from it. If the clock goes back, it
 /// uses the date of the commit before, so that no commit appears in a view of a time before it was made. It calls
-/// [`Write::check`] for each write. Every store passes the same tests, in the `factkeep-conformance` crate.
+/// [`Write::check`] for each write and [`Author::check`] for the author. Every store passes the same tests, in the `factkeep-conformance` crate.
 pub trait Store: Send + Sync {
     /// Reads facts in the order asked, with `None` for each that does not exist.
     fn get_many(
@@ -160,9 +167,12 @@ pub trait Store: Send + Sync {
     ///
     /// A write that repeats the latest version exactly adds none and returns that version. If nothing changes at
     /// all, the result names the last commit, or commit 0 with the present time if there is none yet.
+    ///
+    /// Each new version shows `by`. If it is empty, a store may name whom its storage knows.
     fn commit(
         &self,
         writes: Vec<Write>,
         expected: Vec<Expected>,
+        by: Author,
     ) -> impl Future<Output = Result<Committed, StoreError>> + Send;
 }
