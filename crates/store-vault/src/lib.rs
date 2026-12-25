@@ -8,6 +8,7 @@ mod files;
 mod flow;
 mod git;
 mod history;
+mod index;
 mod links;
 mod lists;
 mod names;

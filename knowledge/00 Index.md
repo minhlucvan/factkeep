@@ -62,6 +62,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Specs
 
 - [[specs/agent-tasks/spec|agent-tasks]]: 66 scenarios
+- [[specs/agent-workspace/spec|agent-workspace]]: 14 scenarios
 - [[specs/artifact-reviews/spec|artifact-reviews]]: 6 scenarios
 - [[specs/artifacts/spec|artifacts]]: 18 scenarios
 - [[specs/asking/spec|asking]]: 24 scenarios
@@ -70,16 +71,17 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 40 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
-- [[specs/review/spec|review]]: 10 scenarios
+- [[specs/remote-store/spec|remote-store]]: 7 scenarios
+- [[specs/review/spec|review]]: 12 scenarios
 - [[specs/review-app/spec|review-app]]: 59 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 38 scenarios
+- [[specs/team-commands/spec|team-commands]]: 15 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
 
-- [[changes/add-agent-workspace/proposal|add-agent-workspace]]
 - [[changes/add-server/proposal|add-server]]
 - [[changes/add-team-app/proposal|add-team-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]

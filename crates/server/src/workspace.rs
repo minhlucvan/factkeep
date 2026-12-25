@@ -57,8 +57,8 @@ impl Workspace {
             .map_err(|error| Error::Address(format!("{}: {error}", place.display())))?;
         let files = Arc::new(files);
         let kept = Arc::clone(&files);
-        let team = Team::new(Arc::clone(&store), clock.clone())
-            .with_files(move |key, value| missing(&kept, key, value).map_or(Ok(()), Err));
+        let team =
+            Team::new(Arc::clone(&store), clock.clone()).with_files(move |_, value| all_here(&kept, value));
         let kept = Arc::clone(&files);
         let read = Box::new(move |sha: &str, size: u64| {
             let Some((file, found)) =
@@ -73,7 +73,7 @@ impl Workspace {
             file.take(size).read_to_end(&mut bytes)?;
             Ok(Some(bytes))
         });
-        // Only a key of a person can write below `sys/`, and its name goes on the commit: see `Guarded`.
+        // Only the team writes below `sys/`, and the name of the key goes on each commit: see `Guarded`.
         let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, "/v1/files/")));
         Ok(Self {
             store,
@@ -86,17 +86,12 @@ impl Workspace {
     }
 }
 
-/// Says what is wrong with an artifact, such as which of its files was not sent.
-fn missing(files: &Files, key: &Key, value: &Value) -> Option<String> {
-    let parts = match parts(value) {
-        Ok(parts) => parts,
-        Err(problem) => return Some(format!("`{key}`: {problem}")),
-    };
-    let gone = parts.into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
-    Some(format!(
-        "`{key}` names the file {} with the SHA-256 {}, which is not here: send its bytes first, then this again",
-        gone.name, gone.sha256
-    ))
+/// Refuses an artifact that names a file which was not sent.
+fn all_here(files: &Files, value: &Value) -> Result<(), String> {
+    let gone = parts(value)?.into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)));
+    gone.map_or(Ok(()), |gone| {
+        Err(format!("the file {} with the SHA-256 {} is not here", gone.name, gone.sha256))
+    })
 }
 
 /// A store that tells those who wait when something was written.

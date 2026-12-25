@@ -93,7 +93,10 @@ fn archive(root: &Path, change: Option<String>) -> Result<(), String> {
     }
     let unnamed = notes::without_purpose(root, &folder).map_err(|error| error.to_string())?;
     if !unnamed.is_empty() {
-        return Err(format!("{}: say what the capability is for, under `## Purpose`", unnamed.join(", ")));
+        return Err(format!(
+            "{}: say what the capability is for, under `## Purpose`, in at least 50 characters",
+            unnamed.join(", ")
+        ));
     }
     verify(root)?;
     let openspec = root.join("node_modules/.bin/openspec");
