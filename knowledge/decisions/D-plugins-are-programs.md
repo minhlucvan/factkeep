@@ -2,7 +2,7 @@
 id: D-plugins-are-programs
 type: decision
 date: 2026-12-25
-status: proposed
+status: active
 title: Plugins are separate programs that advise, and never decide what is true
 ---
 
@@ -39,7 +39,7 @@ These limits hold for what Factkeep accepts from a plugin. They are not a sandbo
 
 ## Why
 
-- The owner asked for plugins, and gave a step that reranks and filters search results as the example.
+- The owner asked for plugins, gave a step that reranks and filters search results as the example, and agreed to this plan on 25 December 2026.
 - Relevance and truth are different questions. A reranker can score an old price as a perfect match. Only the dates, sources and links in the store can show that it is old.
 - There are two real uses, selecting and intake, so one shared way to call them is worth having.
 - Separate programs keep the core pure and small, and a crash in one cannot damage a store.

@@ -19,6 +19,7 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 
 | Release | Adds | Proven by [journey](Journeys.md) |
 | --- | --- | --- |
+| 0.1.x Selectors | Plugins that rerank and filter what `find` returns: first a local model, then Jev as an option | 1, with and without one |
 | 0.2 Works and review | Documents, tables, pages, data and files that rest on facts, and a web app where people review them | 3 |
 | 0.3 Agent teams | Private and team spaces, shares, watches, tasks, messages | 4 |
 | 0.4 Apps | Accounts, Postgres, Redis, resolvers, TypeScript and Python SDKs | 7 |
@@ -27,4 +28,4 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 
 Release 0.1 is proven by journeys 1, 2, 5 and 6. The review app moved from fourth place to second, because the owner wants people to review what agents make early on.
 
-Plugins are proposed in [[D-plugins-are-programs]]. If the owner agrees, selectors come first, right after 0.1, because they change only `find`. They ship only if the evaluation shows more right answers with one than without. Processors stay in 0.5, and resolvers in 0.4.
+Plugins follow [[D-plugins-are-programs]]. Selectors come first, right after 0.1, because they change only `find`. They ship only if the evaluation shows more right answers with one than without. Processors stay in 0.5, and resolvers in 0.4.
