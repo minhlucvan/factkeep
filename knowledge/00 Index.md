@@ -18,6 +18,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Decisions
 
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
+- [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
@@ -47,7 +48,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Questions
 
-- [[Q-agents-around-the-clock]]: Should work on tasks come before schemas and plugins? (open)
+- [[Q-agents-around-the-clock]]: Should work on tasks come before schemas and plugins? (answered)
 - [[Q-connectors-are-folders]]: Can a connector be only a program that fills a folder? (open)
 - [[Q-first-plugin-kind]]: Should the first plugin kind be a processor, not a selector? (open)
 - [[Q-licence-before-contributors]]: Are the licence and the terms for contributors settled? (answered)

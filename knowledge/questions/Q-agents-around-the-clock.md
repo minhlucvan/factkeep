@@ -2,7 +2,7 @@
 id: Q-agents-around-the-clock
 type: question
 date: 2026-12-25
-status: open
+status: answered
 title: Should work on tasks come before schemas and plugins?
 ---
 

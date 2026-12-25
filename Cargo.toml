@@ -19,6 +19,7 @@ factkeep-mcp = { path = "crates/mcp" }
 factkeep-store-memory = { path = "crates/store-memory" }
 factkeep-store-sqlite = { path = "crates/store-sqlite" }
 factkeep-store-vault = { path = "crates/store-vault" }
+factkeep-team = { path = "crates/team" }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 pollster = "0.4"
 # The official MCP SDK. Without its defaults it needs neither `chrono` nor the macros.

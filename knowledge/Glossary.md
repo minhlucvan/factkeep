@@ -39,6 +39,13 @@ One word for each thing, in code, specs and talk.
 | Surface | What a projection gives, or any other place where facts are shown, such as the review app | output, frontend |
 | Refresh | To repeat every step that needs no judgement | sync, run |
 | Task | Something to do about some facts, that one agent claims | job, ticket |
+| Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |
+| Instance | One running copy of an agent | worker, process |
+| Claim | The right of one instance to work on a task until a time | lease |
+| Lock | What a claimed task holds, so that no other task changes it | mutex |
+| Inbox | The tasks that an agent can claim now, and those it holds | queue |
+| Outbox | The tasks that an agent asked for, and what it made that waits for approval | sent |
+| Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_work` | tag |
 | Kit | A folder that works as it is and that a team copies and changes | template, starter |
 | Package | The skill and the MCP server together, for one agent program | plugin |
