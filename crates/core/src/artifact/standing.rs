@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Act, CommitId, Record, Review, Status, Version};
+use factkeep_contract::{Act, CommitId, Key, Record, Review, Status, Version};
 
 /// Where a fact stands with the person who reviews it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
-    /// Nobody has decided on this version. An earlier decision is named if there is one.
+    /// No decision on this version counts. If there is one on another version, that one is named.
     Waiting(Option<Version>),
     /// A person accepted this version.
     Approved,
@@ -22,38 +22,60 @@ pub enum Standing {
 pub struct Stand<'a> {
     /// The result.
     pub standing: Standing,
-    /// The newest trusted decision, on this version or an earlier one.
+    /// The newest trusted decision on this version, or else on another one.
     pub decision: Option<&'a Record>,
     /// How many later decisions could not be trusted and were ignored.
     pub ignored: usize,
 }
 
-/// Works out where a record stands, given every version of its decision, oldest first.
+/// Works out where a record stands, given every version of it and of its decision, oldest first.
 ///
 /// `trusted` says whether a person really made a decision. Anyone who can write facts can write one that looks
 /// right, so do not pass a function that is always true.
+///
+/// Each version has its own decision, and one about another version does not change it. [`approval`] follows the same
+/// rule.
 pub fn standing<'a>(
     record: &Record,
+    versions: &[Record],
     decisions: &'a [Record],
     trusted: impl Fn(&Record) -> bool,
 ) -> Stand<'a> {
-    let decided = |decision: &Record| {
-        let act = Review::read(&decision.fact)?.ok()?.act;
-        let version = Review::version_of(decision, &record.key)?;
-        (act != Act::Comment && trusted(decision)).then_some((act, version))
+    let about = |decision: &Record| decided(decision, &record.key).filter(|_| trusted(decision));
+    let known = || {
+        let all = decisions.iter().enumerate().rev();
+        all.filter_map(|(place, one)| about(one).map(|(act, version)| (place, act, version)))
     };
-    let newest = decisions.iter().rev().enumerate().find_map(|(later, decision)| {
-        decided(decision).map(|(act, version)| (later, decision, act, version))
-    });
-    let Some((ignored, decision, act, version)) = newest else {
+    let own = known().find(|(.., version)| *version == record.version);
+    let Some((place, act, version)) = own.or_else(|| known().next()) else {
         return Stand { standing: Standing::Waiting(None), decision: None, ignored: decisions.len() };
     };
+    let decision = &decisions[place];
     let standing = match act {
         _ if version != record.version => Standing::Waiting(Some(version)),
-        Act::Approve => Standing::Approved,
-        _ => Standing::Refused,
+        Act::Refuse => Standing::Refused,
+        _ if holds(record, versions, decision.commit) => Standing::Approved,
+        _ => Standing::Waiting(None),
     };
+    let ignored = decisions[place + 1..].iter().filter(|one| about(one).is_none()).count();
     Stand { standing, decision: Some(decision), ignored }
+}
+
+/// What a decision says about which version. `None` if it is a comment, or no decision about this fact.
+fn decided(decision: &Record, of: &Key) -> Option<(Act, Version)> {
+    let act = Review::read(&decision.fact)?.ok()?.act;
+    let version = Review::version_of(decision, of)?;
+    (act != Act::Comment).then_some((act, version))
+}
+
+/// Whether an approval from this commit still counts. It ends if a later version with the same value is `wrong` or
+/// `superseded`.
+fn holds(record: &Record, versions: &[Record], since: CommitId) -> bool {
+    !versions.iter().any(|later| {
+        later.commit > since
+            && matches!(later.fact.status, Status::Wrong | Status::Superseded)
+            && later.fact.value == record.fact.value
+    })
 }
 
 /// Which version of something a person has approved, such as the agent that works.
@@ -67,32 +89,23 @@ pub enum Approval {
     TakenBack,
 }
 
-/// Finds the newest approved version, given every version and every decision, oldest first.
-///
-/// The last decision about a version counts. An approval also ends if a later version with the same value is `wrong`
-/// or `superseded`. `trusted` is as in [`standing`].
+/// Finds the newest approved version, given every version and every decision, oldest first. The rule and `trusted` are
+/// those of [`standing`].
 pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Record) -> bool) -> Approval {
+    let Some(key) = versions.first().map(|record| &record.key) else { return Approval::Never };
     let mut last: BTreeMap<Version, (Act, CommitId)> = BTreeMap::new();
     let mut ever = false;
-    let Some(key) = versions.first().map(|record| &record.key) else { return Approval::Never };
     for decision in decisions.iter().filter(|decision| trusted(decision)) {
-        let act = Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act);
-        if let (Some(act @ (Act::Approve | Act::Refuse)), Some(version)) =
-            (act, Review::version_of(decision, key))
-        {
+        if let Some((act, version)) = decided(decision, key) {
             ever |= act == Act::Approve;
             last.insert(version, (act, decision.commit));
         }
     }
-    let holds = |record: &&Record| {
-        let Some((Act::Approve, decided)) = last.get(&record.version) else { return false };
-        !versions.iter().any(|later| {
-            later.commit > *decided
-                && matches!(later.fact.status, Status::Wrong | Status::Superseded)
-                && later.fact.value == record.fact.value
-        })
+    let approved = |record: &&Record| {
+        last.get(&record.version)
+            .is_some_and(|(act, since)| *act == Act::Approve && holds(record, versions, *since))
     };
-    match versions.iter().rev().find(holds) {
+    match versions.iter().rev().find(approved) {
         Some(record) => Approval::Version(record.version),
         None if ever => Approval::TakenBack,
         None => Approval::Never,
@@ -109,10 +122,10 @@ mod tests {
     #[test]
     fn an_approval_counts_for_its_version() {
         let decisions = [decision("report", 1, Act::Approve, 2)];
-        let stand = standing(&record("report", 2, &[]), &decisions, |_| true);
+        let stand = standing(&record("report", 2, &[]), &[], &decisions, |_| true);
         assert_eq!((stand.standing, stand.ignored), (Standing::Approved, 0));
         assert_eq!(stand.decision, decisions.last());
-        let stand = standing(&record("report", 2, &[]), &[], |_| true);
+        let stand = standing(&record("report", 2, &[]), &[], &[], |_| true);
         assert_eq!(stand.standing, Standing::Waiting(None));
     }
 
@@ -120,7 +133,7 @@ mod tests {
     #[test]
     fn a_new_version_waits_again() {
         let decisions = [decision("report", 1, Act::Approve, 1)];
-        let stand = standing(&record("report", 2, &[]), &decisions, |_| true);
+        let stand = standing(&record("report", 2, &[]), &[], &decisions, |_| true);
         assert_eq!(stand.standing, Standing::Waiting(Some(Version(1))));
     }
 
@@ -141,10 +154,10 @@ mod tests {
             decision("report", 3, Act::Approve, 1),
             decision("report", 4, Act::Approve, 1),
         ];
-        let stand = standing(&record("report", 1, &[]), &decisions, |decision| decision.version.0 < 3);
+        let stand = standing(&record("report", 1, &[]), &[], &decisions, |decision| decision.version.0 < 3);
         assert_eq!((stand.standing, stand.ignored), (Standing::Refused, 2));
         assert_eq!(stand.decision, Some(&decisions[1]));
-        let none = standing(&record("report", 1, &[]), &decisions, |_| false);
+        let none = standing(&record("report", 1, &[]), &[], &decisions, |_| false);
         assert_eq!((none.standing, none.decision, none.ignored), (Standing::Waiting(None), None, 4));
     }
 
@@ -185,8 +198,34 @@ mod tests {
         ] {
             assert_eq!(approval(versions, &decisions, |_| true), expected, "{decisions:?}");
             assert_eq!(approval(versions, &decisions, |_| false), Approval::Never);
+            // Both must give the same answer for every version.
+            let stands =
+                |one: &&Record| standing(one, versions, &decisions, |_| true).standing == Standing::Approved;
+            let newest = versions.iter().rev().find(stands).map(|one| Approval::Version(one.version));
+            assert_eq!(
+                newest,
+                Some(expected).filter(|one| matches!(one, Approval::Version(_))),
+                "{decisions:?}"
+            );
         }
         assert_eq!(approval(&[], &said(&[(1, yes, 3)]), |_| true), Approval::Never);
+    }
+
+    /// Scenario: artifact-reviews: A decision about an older version comes later
+    #[test]
+    fn each_version_has_its_own_decision() {
+        let versions = [record("report", 1, &[]), record("report", 2, &[]), record("report", 3, &[])];
+        let decisions = [decision("report", 1, Act::Approve, 2), decision("report", 2, Act::Refuse, 1)];
+        let stand = |n: usize| standing(&versions[n], &versions, &decisions, |_| true);
+        assert_eq!((stand(0).standing, stand(0).decision), (Standing::Refused, Some(&decisions[1])));
+        assert_eq!((stand(1).standing, stand(1).decision), (Standing::Approved, Some(&decisions[0])));
+        assert_eq!(
+            (stand(2).standing, stand(2).decision),
+            (Standing::Waiting(Some(Version(1))), Some(&decisions[1]))
+        );
+        assert_eq!([0, 1, 2].map(|n| stand(n).ignored), [0, 0, 0]);
+        let first = standing(&versions[1], &versions, &decisions, |decision| decision.version.0 == 1);
+        assert_eq!((first.standing, first.ignored), (Standing::Approved, 1));
     }
 
     #[test]
@@ -196,7 +235,7 @@ mod tests {
         let comment = decision("report", 1, Act::Comment, 1);
         for strange in [other, comment, record("sys/reviews/report/decision", 1, &[("report", 1)])] {
             let decisions = [strange];
-            let stand = standing(&record("report", 1, &[]), &decisions, |_| true);
+            let stand = standing(&record("report", 1, &[]), &[], &decisions, |_| true);
             assert_eq!((stand.standing, stand.ignored), (Standing::Waiting(None), 1));
         }
     }
