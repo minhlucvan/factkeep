@@ -6,15 +6,75 @@ use factkeep_core::public_by;
 use crate::load::{Wanted, flat};
 use crate::words::{holds_all, plain};
 use crate::{
-    AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Reason, Search, Seen, SourceSeen,
-    View,
+    AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Read, Reason, Search, Seen,
+    SourceSeen, View,
 };
+
+/// How many facts folders may give at once. They come in full, and more would flood the reader.
+const MOST_IN_FOLDERS: usize = 50;
 
 impl<S: Store> Facts<S> {
     /// Reads facts in the order asked, with `None` for each that the view does not hold.
     pub async fn get(&self, keys: &[Key]) -> Result<Vec<Option<Seen>>, Error> {
         let loaded = self.load(Wanted::Keys(keys), false, 0).await?;
         Ok(keys.iter().map(|key| loaded.facts.get(key).cloned()).collect())
+    }
+
+    /// Reads the facts in some places, all from one moment. Without a place, it reads every fact.
+    pub async fn read_places(&self, places: &[Place]) -> Result<Read, Error> {
+        let one = |place: &Place| if let Place::One(key) = place { Some(key.clone()) } else { None };
+        let keys: Vec<Key> = places.iter().filter_map(one).collect();
+        let wanted = match places {
+            [Place::Folder(scope)] => Wanted::Scope(Some(scope)),
+            [_, ..] if keys.len() == places.len() => Wanted::Keys(&keys),
+            _ => Wanted::Scope(None),
+        };
+        let loaded = self.load(wanted, false, 0).await?;
+        if let Some((key, problem)) = keys.iter().find_map(|key| loaded.unreadable.get_key_value(key)) {
+            let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+            return Err(StoreError::Unreadable(vec![bad]).into());
+        }
+        let folder = |place: &Place| if let Place::Folder(key) = place { Some(key.clone()) } else { None };
+        let folders: Vec<Key> = places.iter().filter_map(folder).collect();
+        let in_folders = |key: &Key| places.is_empty() || folders.iter().any(|folder| key.is_within(folder));
+
+        let mut unreadable = loaded.unreadable(None);
+        unreadable.retain(|finding| in_folders(&finding.key));
+        let many = loaded.facts.keys().filter(|key| in_folders(key)).count();
+        if many > MOST_IN_FOLDERS {
+            let scope =
+                if let [folder] = &folders[..] { format!(" --scope {folder}") } else { String::new() };
+            return Err(Error::Invalid(format!(
+                "that is {many} facts, and `get` shows at most {MOST_IN_FOLDERS} from folders: list them with \
+                 `factkeep find{scope}`, then get those you need"
+            )));
+        }
+
+        let mut left = loaded.facts;
+        let mut facts = Vec::new();
+        let mut missing = Vec::new();
+        for place in places {
+            let fits = |key: &Key| match place {
+                Place::One(one) => key == one,
+                Place::Folder(folder) => key.is_within(folder),
+            };
+            let known = facts.iter().any(|seen: &Seen| fits(&seen.record.key));
+            let before = facts.len();
+            facts.extend(left.extract_if(.., |key, _| fits(key)).map(|(_, seen)| seen));
+            if !known && facts.len() == before && !unreadable.iter().any(|finding| fits(&finding.key)) {
+                missing.push(place.clone());
+            }
+        }
+        if places.is_empty() {
+            facts.extend(left.into_values());
+        }
+        match missing.first() {
+            Some(first) if missing.len() == places.len() => Err(Error::NotFound(first.clone().into_key())),
+            _ => {
+                let total = (keys.len() < places.len() || places.is_empty()).then_some(facts.len());
+                Ok(Read { facts, missing, total, unreadable })
+            }
+        }
     }
 
     /// Finds facts, at most `limit` of them.

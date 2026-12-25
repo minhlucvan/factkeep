@@ -54,5 +54,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/add-team-kits/proposal|add-team-kits]]
+- [[changes/cheap-command-line/proposal|cheap-command-line]]
 
 <!-- auto:end -->

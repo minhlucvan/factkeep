@@ -205,8 +205,10 @@ fn flags(text: &str) -> BTreeSet<String> {
 /// Every command, with its flags.
 fn commands() -> BTreeMap<String, BTreeSet<String>> {
     let all = help(&[]);
-    let list = all.split_once("Commands:\n").unwrap().1.split("\n\n").next().unwrap();
-    let names = list.lines().map(|line| line.split_whitespace().next().unwrap());
+    let list = all.split_once("\nCommands").unwrap().1.split("\n\n").next().unwrap();
+    // A deeper line is an example.
+    let names = list.lines().skip(1).filter(|line| !line.starts_with("   "));
+    let names = names.map(|line| line.split_whitespace().next().unwrap());
     let known: BTreeMap<_, _> =
         names.filter(|name| *name != "help").map(|name| (name.to_owned(), flags(&help(&[name])))).collect();
     assert!(known.len() > 10, "the help has changed its shape: {all}");

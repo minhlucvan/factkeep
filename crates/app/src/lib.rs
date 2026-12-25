@@ -23,8 +23,8 @@ pub use error::{Error, Report};
 pub use factkeep_store_vault::Problem;
 pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
 pub use shapes::{
-    Change, Check, Dependent, Explanation, Fields, Finding, Found, Moved, Reason, Search, Seen, Source,
-    SourceSeen, View, Written, WrittenFact,
+    Change, Check, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read, Reason, Search, Seen,
+    Source, SourceSeen, View, Written, WrittenFact,
 };
 
 /// The facts of one store, seen through one view.
