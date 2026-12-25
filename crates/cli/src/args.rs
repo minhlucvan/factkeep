@@ -1,12 +1,14 @@
 //! What can be typed.
 
 use std::io::Read;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use factkeep_app::{Error, Fields, Place, Source, first_moment, moment};
 use factkeep_contract::{Evidence, InvalidKey, Key, Kind, Period, Status, Timestamp, Version};
+use factkeep_server::Role;
 use serde_json::Value;
 
 /// Facts with evidence, history and freshness, for people and agents.
@@ -28,6 +30,109 @@ pub struct Cli {
     pub public_by: Option<String>,
     #[command(subcommand)]
     pub command: Command,
+}
+
+/// What can be done with a server. Each works on its folder, also while the server runs.
+#[derive(Debug, Subcommand)]
+pub enum ServerCommand {
+    /// Make the folder of a new server
+    #[command(after_help = "Example: factkeep server init ./team")]
+    Init {
+        /// A new folder
+        folder: PathBuf,
+    },
+    /// Run the server until Ctrl-C or a signal to stop. It logs to standard error
+    #[command(after_help = "Example: factkeep server run ./team")]
+    Run {
+        /// The folder of the server
+        folder: PathBuf,
+        /// The address and port to listen on
+        #[arg(long, default_value = "127.0.0.1:4600", value_name = "ADDRESS")]
+        listen: SocketAddr,
+        /// A proxy with TLS is in front, so listen also for other computers and mark the cookie as secure
+        #[arg(long)]
+        behind_tls_proxy: bool,
+        /// The largest file to take, in MB
+        #[arg(long, default_value_t = 100, value_name = "MB", value_parser = clap::value_parser!(u64).range(1..=10_000))]
+        max_file: u64,
+    },
+    /// Copy everything to a new folder that a server can run on, also while the server runs
+    #[command(after_help = "Example: factkeep server backup ./team ./team-2026-12-26")]
+    Backup {
+        /// The folder of the server
+        folder: PathBuf,
+        /// A new folder
+        to: PathBuf,
+    },
+    /// Make a workspace: the facts, files and tasks of one team
+    Workspace {
+        #[command(subcommand)]
+        command: WorkspaceCommand,
+    },
+    /// Make, list and end keys
+    Key {
+        #[command(subcommand)]
+        command: KeyCommand,
+    },
+}
+
+/// What can be done with workspaces.
+#[derive(Debug, Subcommand)]
+pub enum WorkspaceCommand {
+    /// Make an empty workspace
+    #[command(after_help = "Example: factkeep server workspace add acme --dir ./team")]
+    Add {
+        /// Its name, from a-z, 0-9 and -
+        name: String,
+        #[command(flatten)]
+        dir: Dir,
+    },
+}
+
+/// What can be done with keys.
+#[derive(Debug, Subcommand)]
+pub enum KeyCommand {
+    /// Make a key and print it. This is the only time that anyone sees it
+    #[command(
+        after_help = "Example: factkeep server key add --workspace acme --name agents/researcher --role work"
+    )]
+    Add {
+        /// The one workspace that it opens
+        #[arg(long)]
+        workspace: String,
+        /// Who gets it: agents/researcher or people/ana
+        #[arg(long, value_parser = Key::parse)]
+        name: Key,
+        /// read, work (write proposals and do tasks), approve or manage. An agent has at most work
+        #[arg(long, value_parser = one_of::<Role>(ROLES))]
+        role: Role,
+        /// How many days it lasts. Without this, until you end it
+        #[arg(long)]
+        days: Option<u32>,
+        #[command(flatten)]
+        dir: Dir,
+    },
+    /// List every key by its id, with its name, role and end. The keys themselves are nowhere
+    List {
+        #[command(flatten)]
+        dir: Dir,
+    },
+    /// End a key at once, also in a server that runs
+    #[command(after_help = "Example: factkeep server key end 3fa9c1d2 --dir ./team")]
+    End {
+        /// The id that `key list` shows
+        id: String,
+        #[command(flatten)]
+        dir: Dir,
+    },
+}
+
+/// Which server.
+#[derive(Debug, Args)]
+pub struct Dir {
+    /// The folder of the server
+    #[arg(long, default_value = ".", value_name = "FOLDER")]
+    pub dir: PathBuf,
 }
 
 #[derive(Debug, Subcommand)]
@@ -174,6 +279,12 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[arg(long, required = true)]
         mcp: bool,
     },
+    /// Run one server for teams of agents and people, who need only a key
+    #[command(after_help = "The guide is docs/server.md.")]
+    Server {
+        #[command(subcommand)]
+        command: ServerCommand,
+    },
     /// Rewrite the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
     Build {
@@ -243,6 +354,7 @@ pub enum Clear {
     Due,
 }
 
+const ROLES: &[&str] = &["read", "work", "approve", "manage"];
 const KINDS: &[&str] = &["observed", "extracted", "derived", "asserted"];
 const STATUSES: &[&str] = &["proposed", "supported", "stale", "disputed", "superseded", "wrong"];
 
@@ -260,6 +372,12 @@ impl Word for Kind {
 impl Word for Status {
     fn read(word: String) -> serde_json::Result<Self> {
         serde_json::from_value(Value::String(word))
+    }
+}
+
+impl Word for Role {
+    fn read(word: String) -> serde_json::Result<Self> {
+        serde_json::from_value(word.into())
     }
 }
 

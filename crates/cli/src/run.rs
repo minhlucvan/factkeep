@@ -9,7 +9,7 @@ use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
-use crate::{Said, show};
+use crate::{Said, server, show};
 
 pub fn run(cli: Cli) -> Result<Said, Error> {
     let here = std::env::current_dir()
@@ -17,6 +17,16 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
     let clock = system_clock()?;
     let author = author_from(|name| std::env::var(name).ok())?;
     let named = named_store(cli.store)?;
+    if let Command::Server { command } = cli.command {
+        if named.is_some() && std::env::var_os("FACTKEEP_STORE").is_none() {
+            let problem = "a server keeps its own stores: leave --store out";
+            return Err(Error::Invalid(problem.into()));
+        }
+        if cli.as_of.is_some() || cli.public_by.is_some() {
+            return Err(Error::PastView);
+        }
+        return server::run(command, clock);
+    }
     if let Command::Init { dry } = &cli.command {
         if cli.as_of.is_some() || cli.public_by.is_some() {
             return Err(Error::PastView);
@@ -75,6 +85,7 @@ fn no_store() -> Error {
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
         Command::Init { .. } => return Err(Error::Invalid("`init` runs without a store".into())),
+        Command::Server { .. } => return Err(Error::Invalid("`server` keeps its own stores".into())),
         Command::Serve { .. } => return Err(Error::Invalid("`serve` answers no single question".into())),
         Command::Get { keys } => {
             let read = block_on(facts.read_places(&keys))?;

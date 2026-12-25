@@ -26,7 +26,7 @@ factkeep-team = { path = "crates/team" }
 # Keys come from the random source of the system.
 getrandom = "0.4"
 hyper = { version = "1", features = ["http1", "server"] }
-hyper-util = { version = "0.1", features = ["server-graceful", "service", "tokio"] }
+hyper-util = { version = "0.1", features = ["http1", "server-graceful", "service", "tokio"] }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 pollster = "0.4"
 # The official MCP SDK. Without its defaults it needs neither `chrono` nor the macros.
@@ -34,6 +34,8 @@ rmcp = { version = "3.17", default-features = false, features = ["server", "tran
 rusqlite = { version = "0.44", features = ["bundled"] }
 # Keys and files are known by their SHA-256.
 sha2 = "0.11"
+# Asks the system for more open files, for the connections of the server.
+rustix = { version = "1", default-features = false, features = ["process", "std"] }
 serde = { version = "1", features = ["derive"] }
 # Without `float_roundtrip`, some fractions come back wrong in the last digit.
 serde_json = { version = "1", features = ["float_roundtrip"] }

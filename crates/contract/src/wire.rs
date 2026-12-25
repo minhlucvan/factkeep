@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{At, Author, Expected, Key, Page, Record, StoreError, Write};
+use crate::{At, Author, CommitId, Expected, Key, Page, Record, StoreError, Write};
 
 /// How many keys one question may name or list. Whoever needs more asks again, in pages.
 pub const MOST_KEYS: usize = 1_000;
@@ -33,6 +33,16 @@ pub struct Scan {
     /// Which past to read.
     #[serde(default)]
     pub at: At,
+}
+
+/// Asks for [`Store::changed`](crate::Store::changed), which is also the answer's shape.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Since {
+    /// Only what changed after this commit.
+    pub after: CommitId,
+    /// About how many, at most [`MOST_KEYS`].
+    pub limit: usize,
 }
 
 /// Asks for [`Store::commit`](crate::Store::commit).

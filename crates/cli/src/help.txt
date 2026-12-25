@@ -26,6 +26,7 @@ Commands. A key is like team/spend. With a slash at the end, team/ is everything
   init     --store vault://./knowledge: start a project in this folder
   build    Rewrite the generated lists in the notes of a vault
   serve    Offer the facts to an agent as MCP tools
+  server   Run one server for teams, who need only a key: init, run, workspace, key, backup
 
 Fields for add and set. In a batch they have the same names, with _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted

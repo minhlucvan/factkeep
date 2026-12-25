@@ -76,7 +76,7 @@ pub struct Committed {
 }
 
 /// What changed after a commit.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Changed {
     /// The newest version of each fact that changed, the oldest change first.
     pub records: Vec<Record>,

@@ -45,7 +45,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ),
     // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
     // `tokio-util` sends files without reading them whole. `sha2` and `getrandom` are for keys and files, and
-    // `rusqlite` keeps the keys, which are no facts.
+    // `rusqlite` keeps the keys, which are no facts. `rustix` asks the system for enough open files.
     (
         "factkeep-server",
         &[
@@ -61,6 +61,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "pollster",
             "rmcp",
             "rusqlite",
+            "rustix",
             "serde",
             "serde_json",
             "sha2",
