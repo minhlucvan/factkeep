@@ -1,0 +1,130 @@
+# Spec Delta
+
+## Purpose
+
+A page on the person's own computer where they see what agents made, follow any number to its source, comment, and approve or refuse an exact version.
+
+## ADDED Requirements
+
+### Requirement: Only the person who started it can use it
+The app SHALL answer only on this computer, and only requests for its own address that carry the secret of this start. Requests from another website MUST be refused. A refusal MUST show nothing of what is stored.
+
+#### Scenario: The app is started
+- **WHEN** the app starts twice
+- **THEN** it listens on 127.0.0.1 only, and each start has its own secret
+
+#### Scenario: A request has no secret
+- **WHEN** a request for data has no secret, or the wrong one
+- **THEN** it is refused, and the answer says how to open the app
+
+#### Scenario: A request names another host
+- **WHEN** a request with the right secret names `attacker.example` as its host
+- **THEN** it is refused
+
+#### Scenario: Another website posts to the app
+- **WHEN** a request to approve a work comes from another origin, with or without the secret
+- **THEN** it is refused and nothing is written
+
+### Requirement: The person sees what waits for them
+The app SHALL list every work with where it stands, and whether it still holds.
+
+#### Scenario: Works stand in different places
+- **WHEN** one work is new, one is refused, one is approved, and one is approved and rests on a fact that moved
+- **THEN** each is listed with its own state, and the last one says that it no longer holds
+
+### Requirement: Every cited place shows its source
+The app SHALL show, for each cited place, the source's key, value, version, recorded date, public date, evidence and whether it still holds.
+
+#### Scenario: A person points at a number
+- **GIVEN** a table cell that cites version 1 of `spend/search`
+- **WHEN** that fact gets version 2
+- **THEN** the cell shows the value and dates of version 1, and that version 2 exists
+
+### Requirement: Changes are shown
+The app SHALL compare a work with the last version the person decided on, or else with the version before it.
+
+#### Scenario: One cell and one sentence changed
+- **GIVEN** a report refused at version 1
+- **WHEN** version 2 changes one cell and one word
+- **THEN** only that cell and that word are marked, with what stood there before
+
+### Requirement: Comments stay with their place
+A comment SHALL be kept with its place, its version and its author. After a change it MUST be shown at the same place, or listed as lost with its old words.
+
+#### Scenario: The work changes under two comments
+- **GIVEN** a comment on a cell and a comment on a sentence
+- **WHEN** a new version changes the cell's value and rewrites the sentence
+- **THEN** the first is at the cell with the old and the new value, and the second is listed as lost with its old words
+
+#### Scenario: A person settles a comment
+- **WHEN** a person settles a comment
+- **THEN** it leaves the open comments and stays in the history
+
+### Requirement: A decision names the version that was seen
+The app SHALL record an approval or a refusal for the exact version shown. A refusal MUST have words or an open comment on that version.
+
+#### Scenario: A person refuses a number
+- **WHEN** a person refuses a work with a comment on one cell
+- **THEN** the refusal and the comment are written together, and an agent finds both in the store
+
+#### Scenario: A person refuses without a reason
+- **WHEN** a person refuses a work with no words and no open comment
+- **THEN** nothing is written, and the app asks what is wrong
+
+#### Scenario: A new version arrived while the person was reading
+- **WHEN** a person approves version 1 after version 2 was written
+- **THEN** nothing is written, and the app says that there is a newer version
+
+#### Scenario: A person approves a work that no longer holds
+- **WHEN** a person approves a work that rests on a fact that moved
+- **THEN** nothing is written, and the app names what moved
+
+### Requirement: Only the app's own decisions count
+The app SHALL seal each decision and comment it writes. It MUST ignore a decision without a right seal and MUST say that it did.
+
+#### Scenario: An agent writes an approval into the store
+- **WHEN** an agent writes an approval, with no seal or an invented one
+- **THEN** the work still waits, and the app says that one decision was not confirmed
+
+#### Scenario: An old approval is copied
+- **GIVEN** a work that was approved and then refused at the same version
+- **WHEN** an agent writes the old approval again, with its seal
+- **THEN** the work still stands as refused
+
+#### Scenario: An approved work is altered in the store
+- **WHEN** the content of an approved version is altered underneath the store
+- **THEN** its approval no longer counts
+
+#### Scenario: The seal key can be read by others
+- **WHEN** the key file can be read by other users of the computer
+- **THEN** the app refuses to start and says how to fix it
+
+### Requirement: Stored text cannot act
+The app SHALL send stored text only as data. An agent-made page SHALL be sent with rules that forbid scripts, forms, network and contact with the app.
+
+#### Scenario: Titles, values and documents hold scripts
+- **WHEN** a title, a value, a comment and a document hold script tags
+- **THEN** the app sends them as data of the type JSON, and its page allows no script but its own
+
+#### Scenario: A page holds a script
+- **WHEN** a person opens a page that holds a script and an address on another website
+- **THEN** it is sent sandboxed, with scripts and network forbidden, at an address that shows only this version
+
+#### Scenario: A file name tries to leave its folder
+- **WHEN** a request or a file's hash holds `..`, a slash or an encoded slash
+- **THEN** nothing outside the app's own files is sent
+
+#### Scenario: The bytes of a large file were changed
+- **WHEN** the bytes in the folder no longer match the hash in the fact
+- **THEN** they are not sent, and the app says so
+
+### Requirement: Large works stay usable
+The app SHALL open a work of 20,000 rows. It MUST offer a download in place of the content when a work is too large to show.
+
+#### Scenario: A table has 20,000 rows
+- **WHEN** a person opens it
+- **THEN** every row can be reached
+
+#### Scenario: A work is too large to show
+- **WHEN** a work is larger than 8 MB
+- **THEN** the app answers with its size and no content, and the content can be downloaded

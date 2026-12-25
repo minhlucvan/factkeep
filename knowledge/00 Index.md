@@ -17,6 +17,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
+- [[D-markdown-in-the-core]]: The core reads Markdown (active)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-rust-core]]: The core is written in Rust (active)
@@ -42,5 +43,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/add-review-app/proposal|add-review-app]]
+- [[changes/add-works/proposal|add-works]]
 
 <!-- auto:end -->
