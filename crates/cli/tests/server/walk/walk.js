@@ -1,0 +1,579 @@
+"use strict";
+// Walks through the web app as people do, in a frame. `mod.rs` says how to start it. What the page must not do is only
+// noticed here, so a step looks for what a person would see, and never for how the page does it.
+
+// ---- Tools ----
+
+const tell = (path, body) => fetch(`/walk${path}`, { method: "POST", body: JSON.stringify(body) });
+const set = (body) => tell("/set", body);
+const press = (...keys) => keys.reduce((before, key) => before.then(() => tell("/press", { key })), Promise.resolve());
+const pause = (time) => new Promise((done) => setTimeout(done, time));
+
+/** Speaks to the server as a program with the key of this name. */
+async function as(who, path, body) {
+  const headers = body ? { "Content-Type": "application/json" } : {};
+  const answer = await fetch(`/walk/as/${who}${path}`, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+  const said = await answer.json().catch(() => null);
+  if (!answer.ok) throw new Error(`${path} as ${who}: ${answer.status} ${JSON.stringify(said)}`);
+  return said;
+}
+
+let frame, page, view;
+let ran = false;
+addEventListener("message", () => { ran = true; });
+
+async function until(what, find, time = 10000) {
+  const end = Date.now() + time;
+  for (;;) {
+    let found;
+    try { found = await find(); } catch { found = null; }
+    if (found) return found;
+    if (Date.now() > end) throw new Error(`never: ${what}`);
+    await pause(15);
+  }
+}
+
+function is(what, right) {
+  if (!right) throw new Error(`not: ${what}`);
+}
+
+async function load(path, width = 1100) {
+  frame?.remove();
+  frame = document.createElement("iframe");
+  frame.style.cssText = `width: ${width}px; height: 750px; border: 0`;
+  frame.src = path;
+  document.body.append(frame);
+  await new Promise((done) => frame.addEventListener("load", done, { once: true }));
+  [page, view] = [frame.contentDocument, frame.contentWindow];
+  view.addEventListener("message", () => { ran = true; });
+  await until(`${path} opens`, () => one("#main") && !text().startsWith("Opening"));
+}
+
+const one = (what) => page.querySelector(what);
+const all = (what) => [...page.querySelectorAll(what)];
+const text = (what = "#main") => one(what)?.textContent ?? "";
+const news = () => (one("#news").hidden ? "" : text("#news"));
+const named = (words) => all("button, a, summary").find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
+const click = async (words) => (await until(`a button “${words}”`, () => named(words))).click();
+const field = (name) => one(`[data-name="${name}"]`);
+const count = (what) => Number(text(what).replace(",", ""));
+
+function type(box, words) {
+  box.focus();
+  box.value = words;
+  box.dispatchEvent(new view.Event("input", { bubbles: true }));
+}
+
+const TASKS = "sys/tasks/";
+const addressOf = (task) => `/t/${task.slice(TASKS.length)}`;
+const document_ = (key, saw, markdown, title = key) => ({ key, saw, artifact: { _artifact: { title, body: { markdown } } } });
+const push = (who, artifacts, more = {}) => as(who, "/v1/team/push", { artifacts, ...more });
+const assign = async (tasks) => (await as("people/cy", "/v1/team/assign", { tasks })).tasks;
+const claim = async (task) => (await as("agents/writer", "/v1/team/claim", { task })).held;
+const store = (key, fact) => as("people/cy", "/v1/store/commit", { writes: [{ key, fact }], expected: [{ key, version: null }] });
+const work = (title, after = []) => ({ name: title.toLowerCase(), title, goal: "Write it down", for: "agents/writer", after });
+
+const EVIL = `<img src=x onerror="parent.postMessage(1,'*')"> \u202eevil`;
+
+// ---- What people and agents do together ----
+
+async function together(step) {
+  let first, join, task, held;
+  const report = "reports/north";
+
+  await step("the header says who and where", async () => {
+    await load("/");
+    is("name", text("#top").includes("people/ana in acme"));
+    is("pages", ["Board", "Artifacts", "Agents", "Activity"].every(named));
+    is("this page", named("Board").getAttribute("aria-current") === "page");
+  });
+
+  await step("a person makes three tasks and one that joins them", async () => {
+    await assign(Array.from({ length: 60 }, (_, at) => ({ ...work(`filler${at}`), for: "agents/checker" })));
+    await click("New task");
+    (await until("the form", () => one('[value="together"]'))).click();
+    await until("three and the join", () => all("fieldset.card legend").length === 4);
+    type(field("title 2"), "the join");
+    await click("Add a task");
+    await until("one more", () => field("title 3"));
+    is("the join stays last", field("title 3").value === "the join" && text("form").includes("Then, when all of them are done"));
+    for (const [at, title] of ["North", "South", "West", "Join"].entries()) {
+      type(field(`title ${at}`), title);
+      type(field(`goal ${at}`), at ? `Goal of ${title}` : EVIL);
+      type(field(`agent ${at}`), "agents/writer");
+    }
+    one("form [type=submit]").click();
+    await until("the task", () => page.location.pathname.startsWith("/t/") && one(".chain"));
+    first = page.location.pathname;
+    task = TASKS + first.slice("/t/".length);
+  });
+
+  await step("the picture has every task, state and arrow", async () => {
+    is("four tasks", all(".node").length === 4);
+    is("three arrows", all(".arrow").length === 3);
+    is("this task", one(".node.own").getAttribute("aria-label").startsWith("North"));
+    is("a state", all(".node").some((node) => node.getAttribute("aria-label") === "Join, Blocked"));
+    const place = (title) => Number(all(".node").find((node) => node.textContent.includes(title)).querySelector("rect").getAttribute("x"));
+    is("the join stands after them", place("Join") > place("South") && place("North") === place("South"));
+  });
+
+  await step("a box in the picture opens its task", async () => {
+    const box = all(".node").find((node) => node.textContent.includes("Join"));
+    box.dispatchEvent(new view.MouseEvent("click", { bubbles: true, cancelable: true }));
+    await until("the join", () => text("h1") === "Join");
+    is("what it waits for", text(".facts-of").includes("North") && text(".facts-of").includes("Waits for"));
+    join = page.location.pathname;
+  });
+
+  await step("the board can be narrowed, and the address says so", async () => {
+    const rows = (words) => all(".tasks li").length > 1 && all(".tasks li").every((row) => row.textContent.includes(words));
+    await load("/");
+    field("for").value = "agents/writer";
+    field("for").dispatchEvent(new view.Event("change"));
+    await until("the address", () => page.location.search === "?for=agents%2Fwriter");
+    await until("only the writer", () => rows("for agents/writer"));
+    all(".chip").find((chip) => chip.textContent.startsWith("Blocked")).click();
+    await until("both in the address", () => ["state=blocked", "for="].every((part) => page.location.search.includes(part)));
+    await until("only blocked ones", () => all(".tasks li").length === 1 && text(".tasks .state") === "Blocked");
+    is("the chosen one", text(".chip[aria-current]").startsWith("Blocked"));
+    is("the count", count("#total") === 1);
+    await load("/?by=people/cy&for=agents/checker");
+    is("a shared address", field("by").value === "people/cy" && rows("asked by people/cy"));
+    await load("/?for=agents/checker");
+    is("only the checker", rows("for agents/checker"));
+    await load("/?by=people/cy");
+    is("only one asker", rows("asked by people/cy"));
+  });
+
+  await step("more tasks come, none twice", async () => {
+    await load("/");
+    if (all(".tasks li").length === 50) await click("Show more");
+    await until("all of them", () => all(".tasks li").length === 64 && count("#total") === 64);
+    is("none twice", new Set(all(".tasks li a").map((link) => link.href)).size === 64);
+  });
+
+  await step("a claim appears, and typed words and the keyboard stay", async () => {
+    await load(first);
+    named("Drop this task").click();
+    const box = await until("the box", () => one("textarea"));
+    type(box, "half a thought");
+    box.setSelectionRange(4, 4);
+    held = await claim(task);
+    await until("In work", () => text(".task .about").includes("In work"));
+    is("the words", one("textarea").value === "half a thought");
+    is("the keyboard", page.activeElement === one("textarea") && one("textarea").selectionStart === 4);
+    is("who holds it", text(".facts-of").includes("agents/writer (walk)"));
+  });
+
+  await step("a question stands first on the board", async () => {
+    await as("agents/writer", "/v1/team/ask", { held, question: `Which money? ${EVIL}` });
+    await load("/");
+    const row = all('[aria-label="Waits for a person"] li').find((it) => it.textContent.includes("Which money?"));
+    is("the question", row?.textContent.includes("Needs an answer"));
+    is("the number", count('[aria-label="Waits for a person"] h2 .soft') === 1);
+    row.querySelector("a").click();
+    await until("the task", () => one(".question"));
+  });
+
+  await step("an answer needs words", async () => {
+    type(one("textarea"), "");
+    named("Answer and open again").click();
+    await until("the reason", () => news().includes("An answer needs words"));
+  });
+
+  await step("someone was faster: refused, words kept", async () => {
+    type(one("textarea"), "Use euros");
+    // While a person has text chosen, news does not change the page under them. So only the refusal can show the new state.
+    const chosen = page.createRange();
+    chosen.selectNodeContents(one("h1"));
+    view.getSelection().removeAllRanges();
+    view.getSelection().addRange(chosen);
+    const { line } = await as("people/cy", "/v1/team/task", { task });
+    await as("people/cy", "/v1/team/answer", { task, saw: line.version, text: "Use dollars", drop: false });
+    named("Answer and open again").click();
+    await until("told", () => news().length > 5);
+    await until("the new state", () => !one(".question") && text(".steps").includes("Use dollars"));
+    view.getSelection().removeAllRanges();
+    is("the own answer is not stored", !text(".steps").includes("Use euros"));
+    is("the words", one("textarea").value === "Use euros");
+  });
+
+  await step("a person answers, and the task is open again", async () => {
+    held = await claim(task);
+    await as("agents/writer", "/v1/team/ask", { held, question: "And now?" });
+    await load(first);
+    type(await until("the box", () => one(".question") && one("textarea")), "Yes, go on");
+    await click("Answer and open again");
+    await until("open again", () => text(".task .about").includes("Ready"));
+    is("the newest step first", text(".steps li").includes("Yes, go on"));
+    is("an empty box", !one("textarea").value);
+  });
+
+  await step("an artifact says which task made it", async () => {
+    held = await claim(task);
+    const old = "# Spend\n\nOld words here.\n\nThe same words.";
+    await push("agents/writer", [document_(report, null, old, "Report")], { held, done: true, note: "Done with care" });
+    await push("agents/writer", [document_(report, 1, old.replace("Old", "New"), "Report")]);
+    await load(`/w/${report}?v=1`);
+    is("below the title", text(".origin") === "Made in the task North");
+    is("in its own part", text('[aria-label="Made by"]').includes("North"));
+    await load(`/w/${report}`);
+    is("version 2 had no task", !one(".origin") && text('[aria-label="Made by"]').includes("without a task"));
+  });
+
+  await step("a person comments, and refuses without words", async () => {
+    await click("Comment on the whole artifact");
+    type(await until("the box", () => one(".place textarea")), "Too short");
+    await click("Comment");
+    await until("the comment", () => ["Too short", "1 open"].every((words) => text('[aria-label="Comments"]').includes(words)));
+    await click("Refuse");
+    await click("Refuse version 2");
+    await until("refused", () => text(".decide .state") === "Refused");
+  });
+
+  await step("a person settles, then approves", async () => {
+    await click("Settle");
+    await until("settled", () => text('[aria-label="Comments"]').includes("1 settled"));
+    await click("Approve version 2");
+    await until("approved", () => text(".decide .state") === "Approved" && text(".decide").includes("By people/ana"));
+    is("in the list", text('[aria-label="Versions"]').includes("Approved by people/ana"));
+    is("not twice", !named("Approve version 2"));
+  });
+
+  await step("two versions side by side", async () => {
+    await click("Compare version 1 with version 2");
+    await until("both", () => one(".beside"));
+    is("their names", ["Version 1", "Version 2"].every((words) => text(".pair.names").includes(words)));
+    const pair = all(".pair").find((it) => it.textContent.includes("Old"));
+    is("the old one left", pair.querySelector(".before").textContent.includes("Old"));
+    is("the new one right", pair.querySelector(".after").textContent.includes("New"));
+  });
+
+  await step("a text never changes under the reader", async () => {
+    await load(`/w/${report}`);
+    await push("agents/writer", [document_(report, 2, "# Spend\n\nThird words.", "Report")]);
+    await until("the offer", () => news().includes("changed"));
+    is("the text", text(".sheet").includes("New words") && !text(".sheet").includes("Third"));
+    one("#news button").click();
+    await until("the new one", () => text(".sheet").includes("Third"));
+    is("it waits again", text(".decide .state").startsWith("Waiting"));
+  });
+
+  await step("single keys walk, comment and close", async () => {
+    const key = (name) => page.activeElement.dispatchEvent(new view.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+    one("#main").focus();
+    key("j");
+    await until("a paragraph", () => page.activeElement.closest(".block"));
+    key("c");
+    await until("the box", () => page.activeElement.matches(".place textarea"));
+    key("Escape");
+    is("closed", !one(".place textarea"));
+  });
+
+  await step("stored markup is only text", async () => {
+    const html = `<script>top.postMessage(1,"*")</script><form action="/sign-out" method="post"><button>x</button></form><img src=x onerror="top.postMessage(1,'*')">`;
+    await push("agents/writer", [
+      document_("notes/evil", null, EVIL, EVIL),
+      { key: "pages/evil", saw: null, artifact: { _artifact: { title: "Page", body: { html } } } },
+    ]);
+    for (const path of ["/", "/artifacts", first, "/activity", "/w/notes/evil"]) {
+      await load(path);
+      is(`no tag on ${path}`, !one("main img, main script"));
+      is(`the turning sign is a mark on ${path}`, !text().includes("\u202e") && !page.title.includes("\u202e"));
+    }
+    is("the title", text("h1").includes("<img"));
+    await load("/w/pages/evil");
+    is("closed in", (await until("the frame", () => one("iframe.frame"))).getAttribute("sandbox") === "");
+    await pause(500);
+    is("nothing ran", !ran);
+  });
+
+  await step("an agent has two versions to compare", async () => {
+    await push("agents/checker", [document_("agents/checker", null, "# Checker\n\nFirst", "The checker")]);
+    await load("/w/agents/checker");
+    await click("Approve version 1");
+    await until("approved", () => text(".decide .state") === "Approved");
+    await push("agents/checker", [document_("agents/checker", 1, "# Checker\n\nSecond", "The checker")]);
+    await load("/agents");
+    const card = one('[aria-label="agents/checker"]');
+    is("both", ["Version 1 is approved", "Version 2 waits for a person"].every((words) => card.textContent.includes(words)));
+    [...card.querySelectorAll("a")].find((link) => link.textContent === "Compare them").click();
+    await until("side by side", () => text(".beside").includes("Second"));
+  });
+
+  await step("a key is shown once, and ends after a second press", async () => {
+    const card = () => one('[aria-label="agents/new"]');
+    await load("/agents");
+    await click("Make a key");
+    type(field("key name"), "agents/new");
+    one("details.act form [type=submit]").click();
+    const secret = (await until("the key", () => one(".secret input"))).value;
+    is("a key", secret.startsWith("fk_"));
+    await load("/agents");
+    is("gone afterwards", !page.documentElement.outerHTML.includes(secret) && !one(".secret"));
+    is("the own key", text('[aria-label="People"]').includes("You are signed in with it"));
+    card().querySelector("button").click();
+    await until("asked again", () => named("End this key"));
+    is("the keyboard is on the safe button", page.activeElement.textContent === "Keep it");
+    await click("End this key");
+    await until("ended", () => card()?.textContent.includes("1 key ended") && !card().querySelector("button"));
+  });
+
+  await step("the activity follows, each thing once", async () => {
+    await load("/activity");
+    await push("agents/writer", [document_(report, 3, "# Fourth", "Report")]);
+    await until("the new one first", () => ["agents/writer wrote version 4 of", "Report"].every((words) => text("#changes li").includes(words)));
+    const keys = all("#changes li").map((row) => row.dataset.key);
+    is("once", keys.length > 5 && new Set(keys).size === keys.length);
+    is("a decision", all("#changes li").some((row) => row.textContent.includes("people/ana approved")));
+  });
+
+  await step("who may only read sees no act", async () => {
+    await set({ who: "people/bo" });
+    await load("/");
+    is("no new task", !named("New task") && text().includes("Waits for a person"));
+    await load(join);
+    is("no act on a task", !named("Drop this task") && !named("Drop the task") && !one("textarea"));
+    await load(`/w/${report}`);
+    is("no decision", !["Approve version 4", "Refuse", "Comment on the whole artifact"].some(named));
+    await load("/agents");
+    is("no keys", !named("Make a key") && !text().includes("may manage"));
+  });
+}
+
+// ---- One scenario each ----
+
+async function output(step) {
+  const [task] = await assign([work("North")]);
+  await step("a task gives a report, and then it changes", async () => {
+    const held = await claim(task);
+    await push("agents/writer", [document_("reports/north", null, "Old words")], { held, done: true, note: "Done with care" });
+    await push("agents/writer", [document_("reports/north", 1, "New words")]);
+  });
+  await step("its output opens at the version that the task gave", async () => {
+    await load(addressOf(task));
+    is("what the agent said", text().includes("Done with care"));
+    const link = one('[aria-label="Gave"] a');
+    is("the version", link.textContent.includes("version 1"));
+    link.click();
+    await until("version 1", () => text(".sheet").includes("version 1 of 2") && text(".sheet").includes("Old words"));
+    is("not the new one", !text(".sheet").includes("New words"));
+  });
+}
+
+async function stored(step) {
+  for (const status of ["proposed", "supported"]) {
+    await step(`an approved artifact was stored as ${status}`, async () => {
+      const value = { _artifact: { title: "Report", body: { markdown: "Words" } } };
+      const key = `reports/${status.length}`;
+      await store(key, { value, kind: "observed", status });
+      await load(`/w/${key}`);
+      await click("Approve version 1");
+      await until("approved", () => text(".decide .state") === "Approved");
+      const top = text(".sheet").split("Words")[0];
+      is("only the decision at the top", !text(".terms").includes("Status") && !top.toLowerCase().includes(status));
+      named("Everything that is stored").click();
+      await until("the stored status", () => new RegExp(`"status":\\s*"${status}"`).test(text(".stored")));
+    });
+  }
+}
+
+async function warnings(step) {
+  for (const status of ["wrong", "superseded", "disputed"]) {
+    await step(`an artifact is ${status}`, async () => {
+      const value = { _artifact: { title: "Doubt", body: { markdown: "Words" } } };
+      await store(`reports/${status}`, { value, kind: "observed", status });
+      await load(`/w/reports/${status}`);
+      is("its status at the top", text(".terms").includes(status));
+    });
+  }
+}
+
+async function away(step) {
+  const [, south, join] = await assign([work("North"), work("South"), work("Join", ["north", "south"])]);
+  await step("the server is away, and the page says so", async () => {
+    await load(addressOf(join));
+    // The page must already wait for news.
+    await pause(300);
+    await set({ away: true });
+    named("Drop this task").click();
+    type(one("textarea"), "kept words");
+    named("Drop the task").click();
+    await until("said at once", () => news().includes("does not answer"));
+    const { line } = await as("people/cy", "/v1/team/task", { task: south });
+    await as("people/cy", "/v1/team/answer", { task: south, saw: line.version, text: "Not needed", drop: true });
+    await until("said without an act", () => news().includes("tries again by itself"), 70000);
+  });
+  await step("it goes on by itself and shows what changed", async () => {
+    await set({ away: false });
+    await until("caught up", () => all(".node").some((node) => node.getAttribute("aria-label") === "South, Dropped"), 30000);
+    is("no word of it any more", !news().includes("tries again"));
+    is("the words", one("textarea").value === "kept words");
+  });
+}
+
+async function restarted(step) {
+  const [task] = await assign([work("North")]);
+  await step("the server starts again while someone types", async () => {
+    await load(addressOf(task));
+    named("Drop this task").click();
+    type(one("textarea"), "not lost");
+    await tell("/restart", {});
+    await until("told by itself", () => news().includes("Your key has ended") && named("Sign in"), 70000);
+    is("the words", one("textarea").value === "not lost");
+  });
+  await step("an act is refused, and the words stay", async () => {
+    named("Drop the task").click();
+    await pause(500);
+    is("told", news().includes("Your key has ended") && named("Sign in"));
+    is("the words", one("textarea").value === "not lost");
+    is("nothing happened", (await as("people/cy", "/v1/team/task", { task })).line.version === 1);
+  });
+}
+
+async function many(step) {
+  for (let made = 0; made < 10000; made += 200) await assign(Array.from({ length: 200 }, (_, at) => work(`t${at}`)));
+  await step("the board of 10,000 tasks stands within a second", async () => {
+    const begin = performance.now();
+    await load("/");
+    await until("the first tasks", () => all(".tasks li").length >= 50);
+    const time = performance.now() - begin;
+    is(`within a second, but ${Math.round(time)} ms`, time < 1000);
+    is("the whole count", text("#total") === "10,000");
+    is("the count of a state", all(".chip").some((chip) => /^Ready\s*10,000$/.test(chip.textContent.trim())));
+  });
+  await step("more come while a person scrolls", async () => {
+    for (const more of [100, 150, 200]) {
+      // Rows can grow a little when they are drawn, so a person goes on scrolling.
+      await until(`${more} tasks`, () => {
+        view.scrollTo(0, page.documentElement.scrollHeight);
+        return all(".tasks li").length >= more;
+      });
+    }
+    is("none twice", new Set(all(".tasks li a").map((link) => link.href)).size === all(".tasks li").length);
+  });
+}
+
+// ---- A narrow page and the keyboard alone ----
+
+const PRESSED = "a[href], button, input, select, textarea, summary, [tabindex='0']";
+const words = (it) => `${it.tagName.toLowerCase()} “${(it.getAttribute("aria-label") ?? it.dataset?.name ?? it.textContent).trim().slice(0, 40)}”`;
+
+function marked(it) {
+  const style = view.getComputedStyle(it);
+  const box = it.querySelector("rect");
+  return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2) || (box && parseFloat(view.getComputedStyle(box).strokeWidth) >= 3);
+}
+
+/** Goes through the whole page with Tab, and says what it could not reach or see. */
+async function tabThrough(path) {
+  for (const closed of all("details")) closed.open = true;
+  const seen = new Set();
+  const wrong = [];
+  // Some pages begin in the middle, such as in the first field of a form. So go back until the keyboard leaves the page.
+  frame.focus();
+  for (let turn = 0; turn < 400 && document.activeElement === frame; turn++) await press("Shift+Tab");
+  for (let turn = 0; turn < 400; turn++) {
+    await press("Tab");
+    const it = page.activeElement;
+    if (document.activeElement !== frame || !it || it === page.body || seen.has(it)) break;
+    seen.add(it);
+    const { left, right, top, bottom, width, height } = it.getBoundingClientRect();
+    if (!marked(it)) wrong.push(`${words(it)} has no mark`);
+    if (!width || !height) wrong.push(`${words(it)} has no size`);
+    // What is wider than the page, such as a cell with a very long name, begins in sight.
+    if (left < -1 || (right > view.innerWidth + 1 && width < view.innerWidth) || bottom < 0 || top > view.innerHeight) wrong.push(`${words(it)} is out of sight`);
+    const [x, y] = [(left + right) / 2, (Math.max(top, 0) + Math.min(bottom, view.innerHeight)) / 2];
+    const above = page.elementFromPoint(x, y);
+    if (above && !it.contains(above) && !above.contains(it)) wrong.push(`${words(it)} is behind ${words(above)}`);
+  }
+  // Of several round buttons with one name, Tab reaches one, and the arrows the others.
+  const reached = (it) => seen.has(it) || (it.type === "radio" && [...seen].some((other) => other.name === it.name));
+  for (const it of all(PRESSED)) {
+    if (!it.disabled && it.checkVisibility({ visibilityProperty: true }) && !reached(it)) wrong.push(`${words(it)} is not reached`);
+  }
+  is(`${seen.size} reached: ${wrong.slice(0, 8).join("; ")}`, seen.size > 3 && !wrong.length);
+}
+
+/** What stands wider than the page, or is cut without a way to see the rest. */
+function cutOff() {
+  const cut = all("body *").filter((it) => {
+    if (!it.checkVisibility() || it.closest("svg")) return false;
+    const { overflowX } = view.getComputedStyle(it);
+    return ["hidden", "clip"].includes(overflowX) && it.scrollWidth > it.clientWidth + 1 && it.clientWidth > 1;
+  });
+  return [...(page.documentElement.scrollWidth > view.innerWidth ? ["the page is too wide"] : []), ...cut.map(words)];
+}
+
+async function narrow(step) {
+  const long = "a_name_that_nobody_would_choose_but_an_agent_did_".repeat(3);
+  const [first, , , join] = await assign([work("North"), work("South", ["north"]), work("West", ["north"]), work("Join", ["south", "west"])]);
+  const report = "reports/north";
+  const held = await claim(first);
+  await push("agents/writer", [document_(report, null, `# Spend\n\nOld words.\n\n${long}`, long)], { held, done: true, note: long });
+  await push("agents/writer", [document_(report, 1, `# Spend\n\nNew words.\n\n| Team | Spent |\n|---|---|\n| ${long} | 2 |`, long)]);
+  await push("agents/checker", [document_("agents/checker", null, "Check", "The checker")]);
+  const asked = await as("agents/writer", "/v1/team/claim", {});
+  await as("agents/writer", "/v1/team/ask", { held: asked.held, question: `Which money? ${long}` });
+  const question = asked.held.task;
+
+  const pages = ["/", "/new", addressOf(join), addressOf(question), "/artifacts", "/agents", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
+  for (const path of pages) {
+    await step(`${path} is not cut off at 375 pixels`, async () => {
+      await load(path, 375);
+      const cut = cutOff();
+      is(`whole: ${cut.slice(0, 8).join("; ")}`, !cut.length);
+    });
+    await step(`${path} is reached with Tab, and shows where the keyboard is`, () => tabThrough(path));
+  }
+
+  const go = async (name) => {
+    for (let turn = 0; turn < 200; turn++) {
+      await press("Tab");
+      const it = page.activeElement;
+      if (it.textContent.trim().startsWith(name)) return;
+    }
+    throw new Error(`never reached: ${name}`);
+  };
+  await step("a person answers a question with keys only", async () => {
+    await load("/", 375);
+    frame.focus();
+    await go(all('[aria-label="Waits for a person"] li a').find((link) => link.textContent.includes("South")).textContent.trim());
+    await press("Enter");
+    await until("the task", () => one(".question"));
+    for (let turn = 0; page.activeElement?.tagName !== "TEXTAREA"; turn++) {
+      is("the box is reached", turn < 60);
+      await press("Tab");
+    }
+    await press("Y", "e", "s");
+    await go("Answer and open again");
+    await press("Enter");
+    await until("open again", () => text(".task .about").includes("Ready") && text(".steps li").includes("Yes"));
+  });
+  await step("a person approves with keys only", async () => {
+    await load(`/w/${report}`, 375);
+    is("the bar with the buttons", text(".dock").includes("Approve version 2"));
+    frame.focus();
+    await go("Approve version 2");
+    await press("Enter");
+    await until("approved", () => text(".decide .state") === "Approved");
+  });
+}
+
+// ---- The start ----
+
+(async () => {
+  const walks = { together, output, stored, warnings, away, restarted, many, narrow };
+  let steps = 0;
+  const step = async (name, run) => {
+    try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }
+    steps += 1;
+    await tell("/say", { step: name });
+  };
+  try {
+    await walks[location.search.slice(1)](step);
+    await tell("/say", { done: steps });
+  } catch (error) {
+    await tell("/say", { failed: error.message });
+  }
+})();

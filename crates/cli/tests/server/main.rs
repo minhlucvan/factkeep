@@ -11,3 +11,4 @@ mod people;
 mod running;
 mod team;
 mod tools;
+mod walk;
