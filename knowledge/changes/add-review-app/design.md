@@ -106,7 +106,7 @@ Rows and paragraphs are drawn in parts as the reader scrolls. A work above 8 MB,
 
 ## Starting it
 
-The command line calls this for `factkeep review`:
+`factkeep review` calls this, from `crates/cli/src/review.rs`:
 
 ```rust
 let app = factkeep_review::start(store /* Arc<impl Store> */, Options { port, by, store, utc_offset, seal_key, files })?;
@@ -114,16 +114,16 @@ println!("{}", app.link());
 app.wait();
 ```
 
-| Option | Suggested value |
+| Option | What the command gives |
 | --- | --- |
-| `port` | 0, a free port. A fixed port keeps the address of a work the same, but see "Who may ask". That choice is the owner's |
+| `port` | 0, a free port. A fixed port would keep the address of a work the same, but see "Who may ask" |
 | `by` | The person's name, shown beside their comments and written as the person on each of their commits. It must pass `Author::fits` |
-| `store` | A name that never changes and that no other store has, such as a random one kept beside the seal key. If it changes, every earlier approval stops counting |
+| `store` | The real path of the store, after links are followed. No other store has it, and nothing must be kept. If the store moves, its approvals stop counting. Rejected: a name kept in the store, because an agent could copy it to another one |
 | `utc_offset` | Minutes ahead of UTC: `store.utc_offset()?`, or else that of the project |
-| `seal_key` | A file in the user's own settings folder. Never inside the store or the repository |
+| `seal_key` | `factkeep/seal` in `$XDG_CONFIG_HOME` or `~/.config`, and in `%APPDATA%` on Windows |
 | `files` | The folder of large files, if there is one |
 
-The command line should also: open the link only when a person is at a terminal, never offer the app or its link through MCP, and refuse agents' writes below `reviews/*/decision` with a message that names the app. These stop mistakes, not attacks.
+The command refuses to start when its output is not a terminal, before it makes a key. Not built: MCP must never offer the app or its link, and writes below `reviews/*/decision` could be refused with a message that names the app. These stop mistakes, not attacks: an agent can make a terminal of its own.
 
 ## Decisions
 

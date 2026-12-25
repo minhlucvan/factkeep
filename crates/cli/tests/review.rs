@@ -1,0 +1,191 @@
+//! `factkeep review`, started the way a person starts it: at a terminal.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::Path;
+use std::process::{Child, Command, Output, Stdio};
+
+use serde_json::{Value, json};
+
+const FACTKEEP: &str = env!("CARGO_BIN_EXE_factkeep");
+
+/// A folder to work in and an empty home, so that no test touches the settings of a real person.
+struct Place(tempfile::TempDir);
+
+impl Place {
+    fn new() -> Self {
+        let place = Self(tempfile::tempdir().unwrap());
+        fs::create_dir(place.0.path().join("home")).unwrap();
+        fs::create_dir(place.work()).unwrap();
+        assert!(place.run(&["init", "--store", "sqlite://facts.db"]).status.success());
+        let work = json!({"work": {"title": "July", "body": {"markdown": "We spent 20."}}}).to_string();
+        assert!(place.run(&["add", "reports/july", "--kind", "derived", "--value", &work]).status.success());
+        place
+    }
+
+    fn work(&self) -> std::path::PathBuf {
+        self.0.path().join("work")
+    }
+
+    fn prepare(&self, program: &str) -> Command {
+        let mut command = Command::new(program);
+        command.current_dir(self.work()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        command
+            .env_clear()
+            .env("PATH", std::env::var("PATH").unwrap())
+            .env("HOME", self.0.path().join("home"));
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.prepare(FACTKEEP).args(args).output().unwrap()
+    }
+
+    /// Everything below the home folder, by name.
+    fn settings(&self) -> Vec<String> {
+        let found =
+            Command::new("find").arg(self.0.path().join("home")).args(["-type", "f"]).output().unwrap();
+        String::from_utf8(found.stdout).unwrap().lines().map(str::to_owned).collect()
+    }
+
+    /// Starts the app at a terminal that `script` makes, and waits for its link.
+    fn start(&self, args: &str) -> Running {
+        let typed = format!("exec '{FACTKEEP}' review {args}");
+        let mut command = self.prepare("script");
+        if cfg!(target_os = "macos") {
+            command.args(["-q", "/dev/null", "sh", "-c", &typed]);
+        } else {
+            command.args(["-qefc", &typed, "/dev/null"]);
+        }
+        let mut child = command.spawn().unwrap();
+        let mut seen = String::new();
+        let mut lines = BufReader::new(child.stdout.take().unwrap());
+        while !seen.contains("#open=") {
+            assert_ne!(lines.read_line(&mut seen).unwrap(), 0, "it ended without a link: {seen}");
+        }
+        let link = seen.split_whitespace().find(|word| word.contains("#open=")).unwrap();
+        let (address, secret) = link.trim_start_matches("http://").split_once("/#open=").unwrap();
+        Running { child, address: address.to_owned(), secret: secret.to_owned() }
+    }
+}
+
+struct Running {
+    child: Child,
+    address: String,
+    secret: String,
+}
+
+/// Also when a test fails, so that no app is left behind.
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.child.kill().ok();
+        self.child.wait().ok();
+    }
+}
+
+impl Running {
+    fn ask(&self, first: &str, body: &str) -> Value {
+        let mut stream = TcpStream::connect(&self.address).unwrap();
+        let Self { address, secret, .. } = self;
+        let length = body.len();
+        let request = format!(
+            "{first} HTTP/1.1\r\nHost: {address}\r\nOrigin: http://{address}\r\nAuthorization: Bearer {secret}\r\n\
+             Content-Type: application/json\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}"
+        );
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        serde_json::from_str(answer.split_once("\r\n\r\n").unwrap().1).unwrap()
+    }
+
+    fn standing(&self) -> Value {
+        self.ask("GET /api/home", "")["works"][0]["standing"].clone()
+    }
+
+    /// Closes the terminal, which ends the app.
+    fn stop(self) {
+        let address = self.address.clone();
+        drop(self);
+        for _ in 0..100 {
+            if TcpStream::connect(&address).is_err() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("the app went on after its terminal closed");
+    }
+}
+
+/// Scenario: review-app: A person starts the app at a terminal
+/// Scenario: review-app: The app is started again
+#[test]
+fn a_person_decides_and_the_next_start_still_knows() {
+    let place = Place::new();
+    let app = place.start("--by Mai");
+    assert_eq!(app.standing(), "waiting");
+    app.ask(
+        "POST /api/decide",
+        &json!({"key": "reports/july", "version": 1, "act": "approve", "words": ""}).to_string(),
+    );
+    assert_eq!(app.standing(), "approved");
+    app.stop();
+    let decision = place.run(&["get", "reviews/reports/july/decision", "--json"]);
+    let decision: Value = serde_json::from_slice(&decision.stdout).unwrap();
+    assert_eq!(decision["facts"][0]["by"], json!({"person": "Mai"}));
+    let keys = place.settings();
+    assert!(keys.len() == 1 && keys[0].ends_with("/.config/factkeep/seal"), "{keys:?}");
+
+    std::os::unix::fs::symlink(place.work(), place.0.path().join("link")).unwrap();
+    let app = place.start("--by Mai --store sqlite://../link/facts.db");
+    assert_eq!(app.standing(), "approved");
+    app.stop();
+
+    fs::copy(place.work().join("facts.db"), place.work().join("copy.db")).unwrap();
+    let app = place.start("--by Mai --store sqlite://copy.db");
+    assert_eq!(app.standing(), "waiting", "an approval counted in a copy of its store");
+    app.stop();
+}
+
+/// Scenario: review-app: A program starts the app
+#[test]
+fn the_link_is_not_given_to_a_program() {
+    let place = Place::new();
+    for args in [&["review", "--by", "Mai"][..], &["review", "--by", "Mai", "--json"]] {
+        let mut child = place.prepare(FACTKEEP).args(args).spawn().unwrap();
+        // Without this, an app that did start would keep the test waiting for ever.
+        for _ in 0..200 {
+            if child.try_wait().unwrap().is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        child.kill().unwrap();
+        let output = child.wait_with_output().unwrap();
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert_eq!((output.status.code(), output.stdout.len()), (Some(2), 0), "{message}");
+        assert!(message.contains("terminal") && !message.contains("#open="), "{message}");
+    }
+    assert_eq!(place.settings(), Vec::<String>::new());
+}
+
+/// Scenario: review-app: The command cannot know who decides
+#[test]
+fn a_start_that_makes_no_sense_is_refused() {
+    let place = Place::new();
+    for (args, expected) in [
+        (&["review"][..], "--by"),
+        (&["review", "--by", " Mai"], "one line"),
+        (&["review", "--by", "Mai", "--store", "memory://"], "forgets everything"),
+        (&["review", "--by", "Mai", "--as-of", "2026-01-01"], "read-only"),
+        (&["review", "--by", "Mai", "--files", "nowhere"], "nowhere"),
+    ] {
+        let output = place.run(args);
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert!(output.status.code() == Some(2) && message.contains(expected), "{args:?}: {message}");
+    }
+    assert!(!Path::new(&place.work().join("nowhere")).exists());
+}

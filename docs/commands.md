@@ -57,6 +57,7 @@ END
 | `factkeep history` | Shows every version of a fact, oldest first | no |
 | `factkeep due` | Lists facts whose date to look again has come | no |
 | `factkeep check` | Lists everything that needs attention | no |
+| `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 
 These options work with every command:
 
@@ -333,6 +334,19 @@ price/hosting      look again by 2026-03-31T21:59:59.999Z
 tax/sales          proposed, so someone must accept or refuse it
 3 facts need attention, and 0 problems in notes
 ```
+
+### review
+
+Starts the review app and prints its link. It runs until you press Ctrl+C. [Review what agents made](review.md) shows how to use it.
+
+```sh
+factkeep review --by Mai
+```
+
+- `--by` is your name. Each comment and decision carries it. Without it, `FACTKEEP_PERSON` is used.
+- `--files` is the folder of files that are too large for the store. Each file in it is named by its SHA-256.
+- It is refused when its output is not a terminal, because the link lets whoever has it decide in your name.
+- It does not work with a past date or with `memory://`.
 
 ## Dates
 

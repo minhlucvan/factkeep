@@ -24,6 +24,7 @@ const NOT_RUN: &[(&str, &str)] = &[
     ("cargo install --path crates/cli --locked\n", "it builds the program that this test already has"),
     ("pnpm install\n", "it downloads tools for work on this repository"),
     ("cargo xtask verify\n", "it runs this test"),
+    ("factkeep review --by Mai\n", "it needs a terminal and goes on until it is stopped: see review.rs"),
 ];
 
 /// Documents for the people who make Factkeep, not for its users.

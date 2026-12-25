@@ -219,6 +219,7 @@ dependencies = [
  "clap",
  "factkeep-app",
  "factkeep-contract",
+ "factkeep-review",
  "pollster",
  "serde_json",
  "tempfile",

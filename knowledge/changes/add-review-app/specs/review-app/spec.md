@@ -25,6 +25,26 @@ The app SHALL answer only on this computer, and only requests for its own addres
 - **WHEN** a request to approve a work comes from another origin, with or without the secret
 - **THEN** it is refused and nothing is written
 
+### Requirement: One command starts it
+`factkeep review` SHALL start the app over the store of the project and show its link. It MUST show the link only at a terminal, because the link lets whoever has it decide in the person's name. It MUST keep the seal key in the person's own settings folder.
+
+#### Scenario: A person starts the app at a terminal
+- **WHEN** a person types `factkeep review` with their name in a project with a work
+- **THEN** the link opens the app over that store, and what they decide carries their name
+
+#### Scenario: The app is started again
+- **GIVEN** a work approved in the app
+- **WHEN** the app stops and starts again, and the store is named by another path to the same place
+- **THEN** the approval still counts
+
+#### Scenario: A program starts the app
+- **WHEN** the command runs where its output is not a terminal
+- **THEN** it is refused before it makes a key, and says why
+
+#### Scenario: The command cannot know who decides
+- **WHEN** no name is given, the name cannot be a name, the store forgets everything, or a past date is given
+- **THEN** it is refused, and says what to do
+
 ### Requirement: No other program can stop it
 The app SHALL limit the size, the time and the number of requests that it takes before it knows who asks.
 

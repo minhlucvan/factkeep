@@ -24,7 +24,7 @@ None.
 ## Impact
 
 - A new crate, `factkeep-review`, with its own import rule. It uses the contract, the core and seven outside crates, listed with their licences in `design.md`.
-- The command line starts it. `design.md` says what to call. This change does not edit the command line.
+- The command line gets `factkeep review`, and may now use this crate.
 
 Out of scope:
 

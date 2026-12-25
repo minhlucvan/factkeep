@@ -18,6 +18,7 @@ path = "src/main.rs"
 clap.workspace = true
 factkeep-app.workspace = true
 factkeep-contract.workspace = true
+factkeep-review.workspace = true
 pollster.workspace = true
 serde_json.workspace = true
 

@@ -27,7 +27,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "toml",
         ],
     ),
-    ("factkeep", &["clap", "factkeep-app", "factkeep-contract", "pollster", "serde_json"]),
+    ("factkeep", &["clap", "factkeep-app", "factkeep-contract", "factkeep-review", "pollster", "serde_json"]),
     (
         "factkeep-review",
         &[

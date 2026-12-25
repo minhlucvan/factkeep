@@ -169,3 +169,21 @@ The reviewer has not looked at the fixes.
 - `factkeep review`: the command line does not have it yet. The example calls the same function.
 - `cargo deny`: it is not installed here. The licences of all 90 outside crates were read from `cargo metadata`, and `deny.toml` allows each. Its list of known flaws was not consulted.
 - Safari, Firefox, a real phone, a screen reader, Linux and Windows. On Windows nothing checks who can read the seal key.
+
+## The command
+
+Before `factkeep review` was there:
+
+```text
+test a_start_that_makes_no_sense_is_refused ... FAILED
+test the_link_is_not_given_to_a_program ... FAILED
+test a_person_decides_and_the_next_start_still_knows ... FAILED
+```
+
+The tests start the built program at a terminal that `script` makes, and speak to it over HTTP. 7 breaks, all caught: the link is given to a program; the store is named as typed; every store has one name; a past view is taken; any name is taken; the key is made in the project; a wrong folder of files is taken. The third was missed at first, so the test now also opens a copy of the store, where the approval must not count.
+
+`docs/review.md` was followed by hand in an empty folder with an empty home, in the same Chromium: the work waited, `20 dollars` led to its fact, and a refusal with a comment was found by `factkeep find --scope reviews`.
+
+Not run: `cargo deny`, which is not installed here. Read from `cargo metadata` and the licence files instead: `pulldown-cmark` is MIT, `sha2` is MIT or Apache-2.0, and each crate that they use can be had under MIT. `deny.toml` allows both. Known flaws and withdrawn versions were not checked.
+
+Not tried: the command on Linux and Windows.
