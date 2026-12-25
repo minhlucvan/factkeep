@@ -6,7 +6,12 @@ mod spread;
 mod staleness;
 #[cfg(test)]
 mod testing;
+mod work;
 
 pub use past::public_by;
 pub use review::{Finding, Reason, review};
 pub use staleness::stale;
+pub use work::{
+    Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, blocks, find, number,
+    problems, standing,
+};

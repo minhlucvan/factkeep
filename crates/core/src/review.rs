@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Key, Kind, Record, Status, Timestamp};
+use factkeep_contract::{Act, Key, Kind, Record, Review, Status, Timestamp};
 
 use crate::stale;
 
@@ -60,7 +60,7 @@ pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
         }
         reasons.extend(fact.due.filter(|due| *due <= now).map(Reason::Due));
         match fact.status {
-            Status::Proposed => reasons.push(Reason::Proposed),
+            Status::Proposed if !approved(record, &current) => reasons.push(Reason::Proposed),
             Status::Disputed => reasons.push(Reason::Disputed),
             _ => {}
         }
@@ -74,6 +74,16 @@ pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
         .collect()
 }
 
+/// Whether the latest decision about a record approves this version. It does not ask who wrote the decision: this
+/// only shortens a list of things to look at.
+fn approved(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
+    current.get(&Review::decision_key(&record.key)).is_some_and(|decision| {
+        let review = Review::read(&decision.fact).and_then(Result::ok);
+        review.is_some_and(|review| review.act == Act::Approve)
+            && Review::version_of(decision, &record.key) == Some(record.version)
+    })
+}
+
 /// Nobody relies on a retired fact, so it needs no attention itself.
 fn retired(status: Status) -> bool {
     matches!(status, Status::Wrong | Status::Superseded)
@@ -84,7 +94,7 @@ mod tests {
     use factkeep_contract::Evidence;
 
     use super::*;
-    use crate::testing::{key, record, time};
+    use crate::testing::{decision, key, record, time};
 
     fn sourced(name: &str, version: u64) -> Record {
         let mut sourced = record(name, version, &[]);
@@ -156,6 +166,21 @@ mod tests {
             fact.fact.due = Some(time(due));
             assert_eq!(reasons(&[fact], "a"), expected);
         }
+    }
+
+    /// Scenario: review: A proposal was approved
+    #[test]
+    fn an_approved_proposal_is_not_waiting() {
+        let proposal = |version| {
+            let mut proposal = sourced("report", version);
+            proposal.fact.status = Status::Proposed;
+            proposal
+        };
+        let approval = decision("report", 1, Act::Approve, 1);
+        assert!(reasons(&[proposal(1), approval.clone()], "report").is_empty());
+        assert_eq!(reasons(&[proposal(2), approval], "report"), [Reason::Proposed]);
+        let refusal = decision("report", 1, Act::Refuse, 1);
+        assert_eq!(reasons(&[proposal(1), refusal], "report"), [Reason::Proposed]);
     }
 
     /// Scenario: review: A person must decide

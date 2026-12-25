@@ -1,6 +1,8 @@
 //! Small records for tests.
 
-use factkeep_contract::{CommitId, Dependency, Fact, Key, Kind, Record, Status, Timestamp, Version};
+use factkeep_contract::{
+    Act, CommitId, Dependency, Fact, Key, Kind, Record, Review, Status, Timestamp, Version,
+};
 
 pub fn key(text: &str) -> Key {
     Key::parse(text).unwrap()
@@ -19,4 +21,14 @@ pub fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
         .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
         .collect();
     Record { key: key(name), version: Version(version), commit: CommitId(1), recorded_at: time(0), fact }
+}
+
+/// A version of the decision about `of`, resting on one version of it.
+pub fn decision(of: &str, version: u64, act: Act, about: u64) -> Record {
+    let mut decision = record("x", version, &[(of, about)]);
+    decision.key = Review::decision_key(&key(of));
+    decision.fact.kind = Kind::Asserted;
+    decision.fact.status = if act == Act::Refuse { Status::Disputed } else { Status::Supported };
+    decision.fact.value = Review { act, at: None, by: "Mai".into(), seal: None }.to_value();
+    decision
 }

@@ -26,3 +26,9 @@ One word for each thing, in code, specs and talk.
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
 | Resolver | Host code that recomputes a derived fact | hook |
+| Work | A document, page, table, data or file that rests on facts. It is a fact itself | artifact, asset |
+| Place | A passage, a cell or an element of a work | anchor, position |
+| Cite | To say which fact a place comes from | link, reference |
+| Lost | A place that is not in this version, or could be more than one | orphaned |
+| Decision | An approval or a refusal of one version | sign-off |
+| Seal | The mark on a decision that only the holder of the key can make | signature |
