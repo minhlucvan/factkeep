@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::client::{Folder, HELLO, Server, factkeep, run};
+use crate::client::{Counter, Folder, HELLO, Server, factkeep, run};
 
 /// Scenario: server: A second server is started
 #[test]
@@ -44,6 +44,7 @@ fn write_on(
     key: String,
     name: String,
     stop: Arc<AtomicBool>,
+    count: Counter,
 ) -> thread::JoinHandle<Vec<String>> {
     thread::spawn(move || {
         let mut done = Vec::new();
@@ -54,7 +55,10 @@ fn write_on(
             let fact = format!("load/{name}/{number}");
             let answer = std::panic::catch_unwind(|| post(&address, &key, &fact));
             match answer {
-                Ok(Some(200)) => done.push(fact),
+                Ok(Some(200)) => {
+                    done.push(fact);
+                    count.add();
+                }
                 _ => break,
             }
         }
@@ -94,12 +98,18 @@ fn a_kill_loses_no_answered_write() {
     let folder = Folder::new();
     let key = folder.key("acme", "agents/writer", "work").1;
     let mut answered = Vec::new();
-    for round in 0..5_u64 {
+    for round in 0..5 {
         let server = folder.serve();
-        let stop = Arc::new(AtomicBool::new(false));
+        let (stop, count) = (Arc::new(AtomicBool::new(false)), Counter::default());
         let writers: Vec<_> = (0..4)
             .map(|writer| {
-                write_on(server.address.clone(), key.clone(), format!("r{round}-{writer}"), Arc::clone(&stop))
+                write_on(
+                    server.address.clone(),
+                    key.clone(),
+                    format!("r{round}-{writer}"),
+                    Arc::clone(&stop),
+                    count.clone(),
+                )
             })
             .collect();
         // Half a file is on its way when the end comes.
@@ -109,7 +119,7 @@ fn a_kill_loses_no_answered_write() {
             HELLO.1
         );
         std::io::Write::write_all(&mut half, head.as_bytes()).unwrap();
-        thread::sleep(Duration::from_millis(150 + 70 * round));
+        count.reach(10 + 7 * round);
         drop(server);
         let before = answered.len();
         for writer in writers {
@@ -133,7 +143,8 @@ fn a_backup_is_whole() {
     let key = folder.key("acme", "agents/writer", "work").1;
     let server = folder.serve();
     let stop = Arc::new(AtomicBool::new(false));
-    let writer = write_on(server.address.clone(), key.clone(), "a".into(), Arc::clone(&stop));
+    let writer =
+        write_on(server.address.clone(), key.clone(), "a".into(), Arc::clone(&stop), Counter::default());
     // Each fact names a file that was sent just before it.
     let (address, own, ending) = (server.address.clone(), key.clone(), Arc::clone(&stop));
     let scripts = thread::spawn(move || {

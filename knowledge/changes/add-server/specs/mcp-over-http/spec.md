@@ -30,6 +30,6 @@ An agent without a shell SHALL be able to find a task, claim it, read its inputs
 - **THEN** the claim held the texts of the inputs, the task is done, and what was made is proposed and rests on the inputs
 
 #### Scenario: A late agent pushes
-- **GIVEN** a claim whose time is over and that another instance took
+- **GIVEN** a claim that ended, and a task that another instance has now
 - **WHEN** the first one pushes
 - **THEN** it is refused, told what to do, and nothing of it is written

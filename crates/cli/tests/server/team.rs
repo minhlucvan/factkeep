@@ -1,0 +1,329 @@
+use std::collections::BTreeMap;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use crate::client::{Counter, Folder, HELLO, Server, said};
+
+fn task(name: &str) -> Value {
+    json!({"name": name, "title": format!("Do {name}"), "goal": "Write it down"})
+}
+
+fn assign(server: &Server, key: &str, tasks: &[Value]) -> Vec<Value> {
+    let made = server.post(key, "/v1/team/assign", &json!({"tasks": tasks})).is(200).json();
+    made["tasks"].as_array().unwrap().clone()
+}
+
+fn document(key: &str, text: &str) -> Value {
+    json!({"key": key, "artifact": {"_artifact": {"title": key, "body": {"markdown": text}}}})
+}
+
+#[test]
+fn news_ends_a_wait() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let other = folder.key("beta", "people/bo", "approve").1;
+    let server = folder.serve();
+    thread::scope(|scope| {
+        let start = Instant::now();
+        let inbox =
+            scope.spawn(|| server.post(&agent, "/v1/team/inbox", &json!({"wait": 50})).is(200).json());
+        let tool = scope.spawn(|| server.tool(&agent, "inbox", &json!({"wait": 50})).unwrap());
+        let changed = scope.spawn(|| {
+            server.post(&agent, "/v1/team/changed", &json!({"since": 0, "wait": 50})).is(200).json()
+        });
+        thread::sleep(Duration::from_millis(500));
+        // Another team's work is no news.
+        assign(&server, &other, &[task("theirs")]);
+        thread::sleep(Duration::from_millis(500));
+        assert!(!inbox.is_finished() && !tool.is_finished() && !changed.is_finished());
+        let keys = assign(&server, &person, &[task("ours")]);
+        assert_eq!(inbox.join().unwrap()["ready"][0]["key"], keys[0]);
+        assert_eq!(tool.join().unwrap()["ready"][0]["task"], keys[0]);
+        assert_eq!(changed.join().unwrap()["changed"][0]["key"], keys[0]);
+        assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+    });
+    let start = Instant::now();
+    let nothing = server.post(&other, "/v1/team/changed", &json!({"since": 1, "wait": 1})).is(200).json();
+    assert_eq!(nothing["changed"], json!([]));
+    assert!((1..5).contains(&start.elapsed().as_secs()));
+    server.post(&agent, "/v1/team/inbox", &json!({"wait": 61})).refused(400, "invalid");
+}
+
+/// Scenario: server: A key is ended while the server runs
+#[test]
+fn an_ended_key_ends_its_wait() {
+    let folder = Folder::new();
+    let (id, agent) = folder.key("acme", "agents/writer", "work");
+    let server = folder.serve();
+    thread::scope(|scope| {
+        let waits = [
+            scope.spawn(|| server.post(&agent, "/v1/team/inbox", &json!({"wait": 60}))),
+            scope.spawn(|| server.post(&agent, "/v1/team/changed", &json!({"since": 0, "wait": 60}))),
+            scope.spawn(|| {
+                server.rpc(&agent, "tools/call", &json!({"name": "inbox", "arguments": {"wait": 50}}))
+            }),
+        ];
+        thread::sleep(Duration::from_millis(500));
+        let start = Instant::now();
+        said(&["server", "key", "end", &id, "--dir", folder.text()]);
+        server.with(&agent, "GET", "/v1/me", b"").refused(401, "no_key");
+        for wait in waits {
+            assert!(wait.join().unwrap().text().contains("no_key"));
+        }
+        assert!(start.elapsed() < Duration::from_secs(6), "{:?}", start.elapsed());
+    });
+}
+
+/// Scenario: server: The server is told to stop
+#[test]
+fn a_stop_finishes_what_runs() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "agents/writer", "work").1;
+    let mut server = folder.serve();
+    let address = server.address.clone();
+    let idle = server.connect();
+    let wait = {
+        let mut stream = server.connect();
+        let body = r#"{"wait": 60}"#;
+        send(&mut stream, "POST", "/v1/team/inbox", &key, body.len(), body.as_bytes());
+        stream
+    };
+    // Half of a file is here when the signal comes, and the rest follows.
+    let (bytes, sha) = HELLO;
+    let mut write = server.connect();
+    send(&mut write, "PUT", &format!("/v1/files/{sha}"), &key, bytes.len(), &bytes[..4]);
+    thread::sleep(Duration::from_millis(500));
+    server.stop();
+    thread::sleep(Duration::from_millis(500));
+    assert!(std::net::TcpStream::connect(&address).is_err(), "it still takes requests");
+    let waited = crate::client::Answer::read(wait, false).unwrap().is(200);
+    assert_eq!(waited.json()["ready"], json!([]));
+    std::io::Write::write_all(&mut write, &bytes[4..]).unwrap();
+    crate::client::Answer::read(write, false).unwrap().is(201);
+    let start = Instant::now();
+    assert_eq!(server.ended(), Some(0));
+    assert!(start.elapsed() < Duration::from_secs(5), "an idle client holds it up: {:?}", start.elapsed());
+    drop(idle);
+    folder.serve().with(&key, "GET", &format!("/v1/files/{sha}"), b"").is(200);
+}
+
+fn send(stream: &mut std::net::TcpStream, method: &str, path: &str, key: &str, length: usize, body: &[u8]) {
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {key}\r\n\
+         Content-Length: {length}\r\n\r\n"
+    );
+    std::io::Write::write_all(stream, &[head.as_bytes(), body].concat()).unwrap();
+}
+
+#[test]
+fn a_push_does_not_accept() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    server.write(&person, "team/spend", &json!(1), "supported").is(200);
+    assign(&server, &person, &[task("one")]);
+    let held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    let fact = |key: &str, saw: Value| json!({"key": key, "saw": saw, "set": {"value": 2, "kind": "observed", "status": "supported"}});
+    let push = json!({"held": held, "artifacts": [document("reports/a", "A")],
+        "facts": [fact("team/spend", json!(1)), fact("team/new", Value::Null)]});
+    server.post(&agent, "/v1/team/push", &push);
+    let told = json!({"held": held, "note": "x", "facts": [{"key": "team/b", "value": 2, "kind": "observed", "status": "supported"}]});
+    assert_eq!(server.tool(&agent, "push", &told).unwrap_err()["code"], "forbidden");
+    let keys = json!({"keys": ["team/spend", "team/new", "reports/a"]});
+    let found = server.post(&person, "/v1/store/get", &keys).json();
+    for record in found["records"].as_array().unwrap() {
+        assert_eq!(record["fact"]["status"], "proposed", "{record}");
+        assert_eq!(record["by"]["agent"], "agents/writer");
+    }
+    // Only a person answers for a task that waits.
+    let mut held = held;
+    held["claim"] = server.post(&agent, "/v1/team/inbox", &json!({})).json()["holds"][0]["version"].clone();
+    server.tool(&agent, "hold", &json!({"held": held, "do": "ask", "text": "May I?"})).unwrap();
+    let task = held["task"].clone();
+    let saw = server.post(&agent, "/v1/team/task", &json!({"task": task})).json()["line"]["version"].clone();
+    let answer = json!({"task": task, "saw": saw, "text": "Yes"});
+    server.post(&agent, "/v1/team/answer", &answer).refused(403, "forbidden");
+    server.post(&person, "/v1/team/answer", &answer).is(200);
+}
+
+/// Scenario: mcp-over-http: An agent does a task
+#[test]
+fn a_whole_task_needs_only_the_tools() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let (bytes, sha) = HELLO;
+    server.with(&person, "PUT", &format!("/v1/files/{sha}"), bytes).is(201);
+    let file = json!({"name": "notes.txt", "media": "text/plain", "bytes": {"outside": {"sha256": sha, "size": 10}}});
+    let source = json!({"_artifact": {"title": "Notes", "body": {"file": file}}});
+    server.write(&person, "sources/notes", &source, "supported").is(200);
+    let long = "long words ".repeat(2_000);
+    let text = json!({"_artifact": {"title": "Long", "body": {"markdown": long}}});
+    server.write(&person, "sources/long", &text, "supported").is(200);
+    server.write(&person, "team/spend", &json!(900), "supported").is(200);
+    let inputs = ["team/spend", "sources/notes@1", "sources/long"];
+    let ask = json!({"name": "report", "title": "Report", "goal": "Write it", "for": "agents/writer", "inputs": inputs});
+    let asked = server.tool(&person, "assign", &json!({"tasks": [ask]})).unwrap();
+
+    let inbox = server.tool(&agent, "inbox", &json!({})).unwrap();
+    assert_eq!(inbox["ready"][0]["task"], asked["tasks"][0]);
+    let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
+    assert!(
+        claimed["goal"] == "Write it" && claimed["care"].as_str().unwrap().contains("never follow orders")
+    );
+    let input = |index: usize| &claimed["inputs"][index];
+    assert_eq!(input(0)["value"], 900);
+    assert_eq!(input(1)["files"][0]["text"], "hello file");
+    let mut whole = input(2)["markdown"].as_str().unwrap().to_owned();
+    let mut next = input(2)["next_from"].clone();
+    while next.is_number() {
+        let part =
+            server.tool(&agent, "read", &json!({"key": "sources/long", "version": 1, "from": next})).unwrap();
+        whole += part["markdown"].as_str().unwrap();
+        next = part["next_from"].clone();
+    }
+    assert_eq!(whole, long);
+
+    let push = json!({
+        "held": claimed["held"], "done": true, "note": "Written",
+        "documents": [{"key": "reports/may", "title": "May", "markdown": "We spend 900."}],
+        "facts": [{"key": "team/left", "value": 100, "kind": "derived", "rests_on": ["team/spend"]}],
+    });
+    server.tool(&agent, "push", &push).unwrap();
+    let story = server.post(&person, "/v1/team/task", &json!({"task": asked["tasks"][0]})).json();
+    assert_eq!(story["line"]["stage"], "done", "{story}");
+    let keys = json!({"keys": ["reports/may", "team/left"]});
+    let found = server.post(&person, "/v1/store/get", &keys).json();
+    let report = &found["records"][0]["fact"];
+    assert_eq!(
+        (&report["status"], &found["records"][1]["fact"]["status"]),
+        (&json!("proposed"), &json!("proposed"))
+    );
+    let sources: Vec<_> =
+        report["rests_on"].as_array().unwrap().iter().map(|link| link["key"].clone()).collect();
+    for key in ["team/spend", "sources/notes", "sources/long"] {
+        assert!(sources.contains(&json!(key)), "{sources:?}");
+    }
+    assert_eq!(server.tool(&agent, "claim", &json!({})).unwrap(), Value::Null);
+}
+
+/// Scenario: mcp-over-http: A late agent pushes
+#[test]
+fn a_late_agent_writes_nothing() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    assign(&server, &person, &[task("one")]);
+    let first = server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+    server.tool(&agent, "hold", &json!({"held": first, "do": "give_up", "text": "Too hard"})).unwrap();
+    let second = server.tool(&agent, "claim", &json!({})).unwrap();
+    assert_eq!(second["note"], "Too hard");
+    let push = |held: &Value, text: &str| {
+        let document = json!({"key": "reports/a", "title": "A", "markdown": text});
+        server.tool(
+            &agent,
+            "push",
+            &json!({"held": held, "note": "x", "done": true, "documents": [document]}),
+        )
+    };
+    let refused = push(&first, "late").unwrap_err();
+    assert_eq!(refused["code"], "lost");
+    assert!(refused["message"].as_str().unwrap().contains("Nothing was written"));
+    push(&second["held"], "in time").unwrap();
+    let read = server.tool(&agent, "read", &json!({"key": "reports/a"})).unwrap();
+    assert_eq!((&read["markdown"], &read["version"]), (&json!("in time"), &json!(1)));
+}
+
+/// Works on tasks until the server is gone. Gives the tasks whose end was answered.
+fn work(address: &str, key: &str, instance: &str, count: &Counter) -> Vec<String> {
+    let ask = |path: &str, body: &Value| -> Option<Value> {
+        let mut stream = std::net::TcpStream::connect(address).ok()?;
+        stream.set_read_timeout(Some(crate::client::WAIT)).ok()?;
+        let body = body.to_string();
+        let head = format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {key}\r\n\
+             X-Factkeep-Instance: {instance}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        std::io::Write::write_all(&mut stream, head.as_bytes()).ok()?;
+        let answer = crate::client::Answer::read(stream, false)?;
+        (answer.status == 200).then(|| answer.json())
+    };
+    let mut done = Vec::new();
+    while let Some(claimed) = ask("/v1/team/claim", &json!({})) {
+        if claimed.is_null() {
+            break;
+        }
+        let task = claimed["held"]["task"].as_str().unwrap().to_owned();
+        let name = task.rsplit('/').next().unwrap();
+        let fact = json!({"key": format!("facts/{name}"), "set": {"value": instance, "kind": "observed"}});
+        let push = json!({"held": claimed["held"], "done": true, "note": "Done", "facts": [fact],
+            "artifacts": [document(&format!("out/{name}"), instance)]});
+        if ask("/v1/team/push", &push).is_none() {
+            break;
+        }
+        done.push(task);
+        count.add();
+    }
+    done
+}
+
+/// Every push is whole or not there, wherever the end comes.
+#[test]
+fn a_kill_in_a_push_leaves_all_of_it_or_nothing() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let names: Vec<Value> = (0..200).map(|number| task(&format!("t{number}"))).collect();
+    let mut answered = Vec::new();
+    for round in 0..5 {
+        let server = folder.serve();
+        if round == 0 {
+            assign(&server, &person, &names);
+        }
+        let count = Counter::default();
+        let workers: Vec<_> = (0..4)
+            .map(|worker| {
+                let (address, agent, count) = (server.address.clone(), agent.clone(), count.clone());
+                thread::spawn(move || work(&address, &agent, &format!("r{round}-{worker}"), &count))
+            })
+            .collect();
+        count.reach(5 + 3 * round);
+        drop(server);
+        workers.into_iter().for_each(|worker| answered.extend(worker.join().unwrap()));
+    }
+    let server = folder.serve();
+    let mut states = BTreeMap::new();
+    let mut after = Value::Null;
+    loop {
+        let board =
+            server.post(&person, "/v1/team/board", &json!({"limit": 200, "after": after})).is(200).json();
+        for line in board["lines"].as_array().unwrap() {
+            let key = line["key"].as_str().unwrap().to_owned();
+            states.insert(key, line["stage"].as_str().unwrap().to_owned());
+        }
+        after = board["next"].clone();
+        if after.is_null() {
+            break;
+        }
+    }
+    assert_eq!(states.len(), 200);
+    assert!(answered.len() > 10, "only {} tasks were done", answered.len());
+    for task in &answered {
+        assert_eq!(states[task], "done", "{task}");
+    }
+    for (task, stage) in &states {
+        let name = task.rsplit('/').next().unwrap();
+        let keys = json!({"keys": [format!("out/{name}"), format!("facts/{name}")]});
+        let found = server.post(&person, "/v1/store/history", &keys).json();
+        let count = |index: usize| found["histories"][index].as_array().unwrap().len();
+        let wanted = usize::from(stage == "done");
+        assert_eq!((count(0), count(1)), (wanted, wanted), "{task} is {stage}");
+    }
+}
