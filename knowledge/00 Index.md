@@ -37,5 +37,6 @@ Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) 
 
 ## Open changes
 
+- [[changes/add-past-views/proposal|add-past-views]]
 
 <!-- auto:end -->
