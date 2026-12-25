@@ -71,6 +71,14 @@ class Check:
             for row in rows:
                 self.in_commit[row.commit].append((key, row))
 
+    def approved(self, key, before=float("inf")):
+        """The versions that a person's latest decision about them approves, before a commit. The status of the artifact does not count."""
+        acts = {}
+        for row in self.history.get(f"sys/reviews/{key}/decision", []):
+            if row.commit < before and not is_agent(row.author):
+                acts.update({d["version"]: value(row, "_review")["act"] for d in row.fact.get("rests_on", []) if d["key"] == key})
+        return sorted(v for v, act in acts.items() if act == "approve")
+
     def bad(self, rule, text):
         self.found.append((rule, text))
 
@@ -81,7 +89,7 @@ class Check:
         made = value(rows[version - 1], "_artifact")
         if made and "markdown" in made.get("body", {}):
             return made["body"]["markdown"]
-        sha = made["files"][0]["sha256"] if made else ""
+        sha = made["body"]["folder"]["main.md"]["sha256"] if made else ""
         file = next((f for f in (self.files / sha, self.files / sha[:2] / sha) if sha and f.exists()), None)
         if not file:
             return None
@@ -289,7 +297,7 @@ class Check:
             claim = value(row, "_task")["state"]["claimed"]
             if not claim["by"].startswith("agents/"):
                 continue
-            right = max((r.version for r in self.history.get(claim["by"], []) if r.commit < row.commit and r.fact["status"] == "supported"), default=None)
+            right = max(self.approved(claim["by"], row.commit), default=None)
             named = (claim.get("agent") or {}).get("version")
             self.count[f"claims with {claim['by']}@{named}"] += 1
             if named != right:

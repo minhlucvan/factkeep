@@ -186,7 +186,7 @@ class Server:
     def write(self, key, text):
         old = self.boss.get(key)
         made = self.boss.push(artifacts=[self.boss.words(key, text, old.body["version"] if old.ok else None)])
-        if not made.ok or not self.boss.approve(key, made.body["written"][0]["version"]).ok:
+        if not made.ok or not self.server.accept(self.boss, key, made.body["written"][0]["version"]).ok:
             raise SystemExit(f"could not write {key}: {made.body}")
 
     def ready(self, agent):
@@ -210,7 +210,7 @@ class Server:
 
     def outcome(self):
         looked = check.Check(self.server.store("team"), self.server.files("team"))
-        order = {a: [r.version for r in looked.history[f"agents/{a}"] if r.fact["status"] == "supported"] for a in AGENT}
+        order = {a: looked.approved(f"agents/{a}") for a in AGENT}
         found = {}
         for name, key in self.key_of.items():
             rows, versions = looked.tasks[key], order[self.tasks[name]["for"]]
@@ -219,9 +219,10 @@ class Server:
             claims = [check.value(r, "_task")["state"]["claimed"] for r in rows if check.word(check.value(r, "_task")["state"]) == "claimed"]
             named = (claims[-1].get("agent") or {}).get("version") if claims else None
             texts = [looked.text(o["key"], o["version"]) for o in state.get("outputs", []) if o["key"] == f"results/{name}"]
-            agent_rows = [r for r in looked.history[f"agents/{self.tasks[name]['for']}"] if claims and r.fact["status"] == "supported" and r.commit < next(x.commit for x in reversed(rows) if check.word(check.value(x, "_task")["state"]) == "claimed")]
+            last = next((r.commit for r in reversed(rows) if check.word(check.value(r, "_task")["state"]) == "claimed"), 0)
+            in_force = looked.approved(f"agents/{self.tasks[name]['for']}", last)
             found[name] = {"answer": answer_of(texts[-1]) if texts and ended else None, "session": ended[0].author.get("session") if ended else None, "done": len(ended),
-                           "in_force": versions.index(agent_rows[-1].version) + 1 if agent_rows else None, "named": versions.index(named) + 1 if named in versions else None}
+                           "in_force": versions.index(in_force[-1]) + 1 if in_force else None, "named": versions.index(named) + 1 if named in versions else None}
         log = looked.history["log"]
         return found, (looked.text("log", log[-1].version) or "").splitlines()
 

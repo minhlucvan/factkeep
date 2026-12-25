@@ -207,14 +207,14 @@ def states(store):
     return {k: (v, check.word(json.loads(f)["value"]["_task"]["state"])) for k, v, f in rows}
 
 
-def person(client, key, text):
+def person(server, client, key, text):
     """Writes an artifact and approves it."""
     old = client.get(key)
     done = client.push(artifacts=[client.made(key, text, old.body["version"] if old.ok else None)])
     if not done.ok:
         raise SystemExit(f"a person could not write {key}: {done.status} {done.body}")
     version = done.body["written"][0]["version"]
-    if not client.approve(key, version).ok:
+    if not server.accept(client, key, version).ok:
         raise SystemExit(f"a person could not approve {key}")
 
 
@@ -243,12 +243,12 @@ def run(kind, seed, size=2000, clients=40, kills=60, restarts=3, minute=60.0, fa
 
     try:
         for agent in AGENTS:
-            person(boss, agent, "version one\n")
+            person(server, boss, agent, "version one\n")
         for i in range(10):
-            person(boss, f"in/{i}", f"input {i}\n")
-            person(boss, f"shared/{i}", "begin\n")
+            person(server, boss, f"in/{i}", f"input {i}\n")
+            person(server, boss, f"shared/{i}", "begin\n")
         for i in range(5):
-            person(boss, f"shared/locked-{i}", "begin\n")
+            person(server, boss, f"shared/locked-{i}", "begin\n")
         requests, pairs = plan(rng, size)
         for tasks in requests:
             made = boss.assign(tasks)
@@ -289,7 +289,7 @@ def run(kind, seed, size=2000, clients=40, kills=60, restarts=3, minute=60.0, fa
                     server.kill()
                     server.start()
                 else:
-                    again(person, boss, AGENTS[0], "version two\n")
+                    again(person, server, boss, AGENTS[0], "version two\n")
                 counted[f"done to it: {what}"] += 1
             time.sleep(0.05)
     finally:

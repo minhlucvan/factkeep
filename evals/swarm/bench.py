@@ -200,7 +200,7 @@ def main():
     try:
         server.start()
         ana = server.client(boss, "ana-1")
-        person(ana, WORKER, "version one\n"), person(ana, SINGLE, "version one\n"), person(ana, "in/0", "input 0\n")
+        person(server, ana, WORKER, "version one\n"), person(server, ana, SINGLE, "version one\n"), person(server, ana, "in/0", "input 0\n")
         agent = ana.get(WORKER).body["version"]
         server.kill()
         begun = time.monotonic()

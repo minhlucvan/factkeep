@@ -215,7 +215,7 @@ class Workspace:
                 self.may_write(who, made["key"])
                 if made.get("saw") != self.now.get(made["key"], (None,))[0] and FAULT != "lost":
                     moved.append(made["key"])
-                for file in made["artifact"]["files"]:
+                for file in made["artifact"]["body"]["folder"].values():
                     if not re.fullmatch("[0-9a-f]{64}", file["sha256"]) or not (self.files / file["sha256"]).exists():
                         raise No(400, "missing", "send the bytes of the file first")
                 rests = task["inputs"] if task and FAULT != "origin" else []
@@ -270,7 +270,9 @@ class Workspace:
                 raise No(404, "missing", "there is no such fact")
             if found[0] != ask["version"]:
                 raise No(409, "conflict", "it changed meanwhile")
-            return {"key": ask["key"], "version": self.commit(who, [(ask["key"], {**found[2], "status": "supported"})])[ask["key"]]}
+            review = {**self.fact({"_review": {"act": "approve", "by": who.name}}, "supported"), "rests_on": [{"key": ask["key"], "version": found[0] + 1}]}
+            changes = [(ask["key"], {**found[2], "status": "supported"}), (f"sys/reviews/{ask['key']}/decision", review)]
+            return {"key": ask["key"], "version": self.commit(who, changes)[ask["key"]]}
 
     def answer(self, who, ask):
         if ROLES.index(who.role) < 2:

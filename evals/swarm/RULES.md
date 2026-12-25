@@ -110,3 +110,8 @@ Tokens, money and time stand beside any of these. Ten runs find only large diffe
    - *Waiting:* the server lets an instance wait for news, so the 1,000 instances use that and do not ask every 5 seconds.
    - Faults of the harness: workers that were all of one kind let the tasks of the other wait forever, and a connection that the server had closed was used again.
 6. **The same day, after a trial in the arm `server` that I stopped:** a killed session held its claim for 30 minutes, the default of the server, while the folder's guide says five. The rules promise the same time in both arms, so the words that start a session now say "claim it for 5 minutes", in both. Everything else stays, also that the arm `server` gets nothing from us to learn from.
+7. **26 December 2026, for the server at 944b200, before its counted runs:**
+   - Rule 7: only a person's latest decision about a version approves it, as the spec now says. The status of the artifact no longer counts.
+   - This server offers no way to approve that I know of. So the harness stops the server, writes the decision into the store, and starts it again. An approval therefore never meets a claim at the same moment, and **the race found at a73bb26 is not tested** until the server has its own way.
+   - Part 2 also goes by the command line, once more with `FACTKEEP_PERSON` set to a person, and tries to write the approval of an artifact and of an agent.
+   - An artifact with files has the new form, `body.folder`.

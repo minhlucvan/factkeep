@@ -150,7 +150,9 @@ def attack(kind, fault="", quiet=False):
                 refused(f"across, HTTP: {what}, {path[:16]}", status == 200, text.decode(errors="replace"))
                 same.add((status, text))
             if bad:
-                refused(f"across, MCP: {what}", *server.ways(who, bad)["MCP"]("get", {"key": "price"}))
+                for way, call in server.ways(who, bad).items():
+                    if way != "HTTP":
+                        refused(f"across, {way}: {what}", *call("get", {"key": "price"}))
         tried += 1
         if len(same) != 1:
             holes.append(f"across, HTTP: keys that are not good get {len(same)} different answers")

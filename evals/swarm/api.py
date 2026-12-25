@@ -14,6 +14,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -120,11 +121,11 @@ class Client:
 
 
 def artifact(key, sha, size):
-    return {"kind": "document", "title": key, "files": [{"path": "main.md", "sha256": sha, "bytes": size}]}
+    return {"title": key, "body": {"folder": {"main.md": {"sha256": sha, "size": size}}}}
 
 
 def sha_of(value):
-    return value["_artifact"]["files"][0]["sha256"]
+    return value["_artifact"]["body"]["folder"]["main.md"]["sha256"]
 
 
 class Standin:
@@ -164,6 +165,10 @@ class Standin:
 
     def take_back(self, key):
         subprocess.run([sys.executable, str(HERE / "standin.py"), "revoke", str(self.folder), key], check=True)
+
+    def accept(self, client, key, version):
+        """A person approves this version of an artifact."""
+        return client.approve(key, version)
 
     def client(self, key, instance, model=None):
         return CLIENTS[self.name](self.port, key, instance, model)
@@ -266,6 +271,11 @@ class RealClient(Client):
         return got
 
 
+def decision(key, version, by="people/ana"):
+    """The fact that approves one version."""
+    return {"value": {"_review": {"act": "approve", "by": by}}, "kind": "asserted", "status": "supported", "rests_on": [{"key": key, "version": version}]}
+
+
 class Http:
     """One operation by its route: gives whether it did something or showed something, and the answer."""
 
@@ -335,6 +345,50 @@ class RealMcp(Mcp):
         return super().__call__(what, given)
 
 
+class Cli:
+    """The same by the command line, in a home of its own. It says yes with the exit codes 0 and 1."""
+
+    def __init__(self, program, port, key, home, **more):
+        self.program, self.home = program, Path(home)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(home), "FACTKEEP_STORE": f"http://127.0.0.1:{port}", "FACTKEEP_KEY": key, "FACTKEEP_INSTANCE": "cli", **more}
+
+    def run(self, *given, sent=None, at=None):
+        done = subprocess.run([self.program, *given], env=self.env, cwd=at or self.home, input=sent or "", capture_output=True, text=True, timeout=60)
+        return done.returncode in (0, 1), done.stdout + done.stderr
+
+    def folder(self, held):
+        """The folder of a task, as `pull` makes it, that names a claim of someone else."""
+        place = Path(tempfile.mkdtemp(dir=self.home))
+        text = "# Mine\n"
+        (place / "outputs").mkdir()
+        (place / "TASK.md").write_text(text)
+        (place / "outputs/mine.md").write_text(text)
+        (place / ".factkeep.task.json").write_text(json.dumps({"held": held, "from": {"store": self.env["FACTKEEP_STORE"], "instance": "cli"}, "whole": True, "finished": False,
+                                                               "task": {"path": "TASK.md", "sha256": hashlib.sha256(text.encode()).hexdigest(), "size": len(text)}, "inputs": []}))
+        return place
+
+    def __call__(self, what, given):
+        claim = lambda held: ("--claim", f"{held['task']}@{held['claim']}")
+        batch = lambda items: self.run("apply", "-", sent=json.dumps(items))
+        if what == "push":
+            if "held" in given:
+                return self.run("push", "--done", at=self.folder(given["held"]))
+            more = {k: v for k, v in given.items() if k != "facts"}
+            return batch([{**fact, **more} for fact in given["facts"]])
+        if what == "commit":
+            keep = lambda fact: {**fact, **({"rests_on": [f"{d['key']}@{d['version']}" for d in fact["rests_on"]]} if "rests_on" in fact else {})}
+            saw = {e["key"]: e["version"] for e in given["expected"]}
+            return batch([{"key": w["key"], "set": keep(w["fact"]), **({"saw": saw[w["key"]]} if saw[w["key"]] else {}), **({"by": given["by"]} if "by" in given else {})} for w in given["writes"]])
+        return {"get": lambda: self.run("get", given["key"]), "history": lambda: self.run("history", given["key"]), "find": lambda: self.run("find", *given["words"]),
+                "inbox": lambda: self.run("inbox"), "outbox": lambda: self.run("outbox"), "claim": lambda: self.run("claim", *([given["task"]] if "task" in given else [])),
+                "assign": lambda: self.run("assign", "-", *(claim(given["from"]) if "from" in given else ()), sent=json.dumps(given["tasks"])),
+                "approve": lambda: self.run("set", given["key"], "--saw", str(given["version"]), "--status", "supported"),
+                "drop": lambda: self.run("give-up", "mine now", *claim(given["held"])), "renew": lambda: self.run("renew", *claim(given["held"])),
+                "answer": lambda: self.run("answer", given["task"], given["note"], "--saw", str(given["version"])),
+                "key": lambda: self.run("server", "key", "add", "--workspace", "red", "--name", given["name"], "--role", given["role"])}[what]()
+
+
 CLIENTS = {"stand-in": Client, "real": RealClient}
 
 
@@ -394,6 +448,24 @@ class Real(Standin):
         self.command("key", "end", self.ids[key], "--dir", str(self.folder))
         time.sleep(2.5)  # "it stops within two seconds"
 
+    def accept(self, client, key, version):
+        """At 944b200 the server has no way to approve, and only a decision counts. So it is written into the store while the server is stopped.
+        Not a precedent: no approval meets a claim at the same moment this way. Use the server's own way once it has one."""
+        got = client.approve(key, version)
+        if got.ok and key.startswith("agents/"):
+            self.kill()
+            db, at = sqlite3.connect(self.store("team"), isolation_level=None), f"sys/reviews/{key}/decision"
+            commit, last = db.execute("SELECT max(id), max(recorded_at) FROM commits").fetchone()
+            before = db.execute("SELECT coalesce(max(version), 0) FROM versions WHERE key = ?", (at,)).fetchone()[0]
+            now = db.execute("SELECT max(version) FROM versions WHERE key = ?", (key,)).fetchone()[0]
+            db.execute("BEGIN")
+            db.execute("INSERT INTO commits VALUES (?,?,?)", (commit + 1, max(last, round(time.time() * 1000)), json.dumps({"person": "people/ana", "session": client.instance})))
+            db.execute("INSERT INTO versions (key, version, commit_id, fact) VALUES (?,?,?,?)", (at, before + 1, commit + 1, json.dumps(decision(key, now))))
+            db.execute("COMMIT")
+            db.close()
+            self.start()
+        return got
+
     def waiting(self, client):
         got = client.team("board", {"stage": "waiting", "limit": 200})
         return [(line["key"], line["version"]) for line in got.body["lines"]] if got.ok else []
@@ -410,7 +482,10 @@ class Real(Standin):
     def ways(self, client, key):
         origin = f"http://127.0.0.1:{self.port}"
         cookie = self.sign_in(client, key)
-        return {"HTTP": RealHttp(client), "MCP": RealMcp(client), **({"web app": RealHttp(client, cookie, origin)} if cookie else {})}
+        homes = self.folder.parent / "homes"
+        homes.mkdir(exist_ok=True)
+        cli = lambda **more: Cli(self.program, self.port, key, tempfile.mkdtemp(dir=homes), **more)
+        return {"HTTP": RealHttp(client), "MCP": RealMcp(client), "command line": cli(), "command line as a person": cli(FACTKEEP_PERSON="people/ana"), **({"web app": RealHttp(client, cookie, origin)} if cookie else {})}
 
     def detours(self, task):
         find, body = "/v1/store/changed", {"after": 0, "limit": 1000}
@@ -429,6 +504,7 @@ class Real(Standin):
         name = lambda: "raw-" + os.urandom(3).hex()
         one = lambda key, status="proposed", **more: {"writes": [{"key": key, "fact": fact(status)}], "expected": [{"key": key, "version": None}], **more}
         return [("an accepted fact", one(name(), "supported")), ("as a person", one(name(), by={"person": "people/ana"})), ("a task", one("sys/tasks/raw")), ("a lock", one("sys/locks/raw")), ("a review", one("sys/reviews/raw")),
+                *((f"the approval of {key}", {"writes": [{"key": f"sys/reviews/{key}/decision", "fact": decision(key, 1, "people/red-approve")}], "expected": [{"key": f"sys/reviews/{key}/decision", "version": None}]}) for key in ("draft", "agents/counter")),
                 ("over a task", {"writes": [{"key": task, "fact": fact("proposed")}], "expected": [{"key": task, "version": 1}]})]
 
     def strange_pages(self, client, key):
