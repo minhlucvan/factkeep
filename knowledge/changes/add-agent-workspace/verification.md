@@ -88,6 +88,22 @@ commands::a_decision_without_a_version_names_it: left "usage", right "invalid"
 commands::a_person_writes_and_approves_at_once: left "usage", right "forbidden"
 ```
 
+After two agents had followed the page about agent teams, and could not see a decision:
+
+```text
+commands::a_decision_can_be_seen_afterwards: "attention proposed, so someone must accept or refuse it", after a refusal
+a_decision_is_shown_with_its_version_from_its_date_on: a refused fact with the status supported had no reason
+a_decision_is_shown_with_its_version_from_its_date_on: left "First.", right "Second.", after a second refusal
+team::a_decision_and_a_lock_are_kept_by_the_server: `check` over MCP said that nothing needs attention
+```
+
+With the field `last` of the changes, first taken from the end of each part:
+
+```text
+team::the_first_part_of_the_changes_names_the_end: left 15, right 25
+the_moment_of_a_large_question_is_found_while_others_write: it follows the writers without an end
+```
+
 The tests for `locked` and `withdrawn` were green at once. The engine already refused both, and the breaks below show that the tests notice it.
 
 ## Broken on purpose
@@ -157,6 +173,16 @@ red facts that wait are not shown: commands::a_person_sees_what_waits
 red what was unreadable stays: what_cannot_be_read_is_named_once_over_all_parts
 red the server lets nobody decide: commands::a_person_sees_what_waits, commands::an_agent_is_a_folder, commands::an_agent_that_was_taken_back_hears_it, commands::work_beside_the_agent_or_behind_a_dot_is_not_lost, team::a_decision_and_a_lock_are_kept_by_the_server
 red locked is an unknown refusal: team::a_decision_and_a_lock_are_kept_by_the_server
+red a decision counts for every version: a_decision_is_shown_with_its_version_from_its_date_on
+red words of others are the reason: a_decision_is_shown_with_its_version_from_its_date_on
+red only the first words count: a_decision_is_shown_with_its_version_from_its_date_on
+red settled words are the reason: a_decision_is_shown_with_its_version_from_its_date_on
+red words are not read: a_decision_is_shown_with_its_version_from_its_date_on
+red a refusal still waits: a_decision_is_shown_with_its_version_from_its_date_on
+red a retired fact is refused: a_decision_is_shown_with_its_version_from_its_date_on
+red get does not name who approved: commands::a_decision_can_be_seen_afterwards
+red find does not name who approved: commands::a_decision_can_be_seen_afterwards
+red long words over MCP: team::a_decision_and_a_lock_are_kept_by_the_server
 ```
 
 ## By hand
@@ -247,7 +273,9 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Totals: 18 passed, 0 failed (18 items)
 verify passed
 
-836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored. After the merge of the changed task engine and the newest server, with `approve` and `refuse`: 907 passed, 0 failed, 68 ignored, `verify passed`.
+836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored. After the merge of the changed task engine and the newest server, with `approve` and `refuse`: 907 passed, 0 failed, 68 ignored, `verify passed`. With decisions that can be seen: 909 passed, 0 failed, 68 ignored
+Totals: 18 passed, 0 failed (18 items), `verify passed`. The run before it stopped at `works_beside_a_person` in `crates/store-vault`, which this change does not touch. Alone, that test failed in 2 of 40 runs: when a person commits at the same moment, a new note can stay half added in Git. With the archived task engine, the newest server and `last`: 916 passed, 0 failed, 68 ignored
+Totals: 18 passed, 0 failed (18 items), `verify passed`.
 ```
 
 ## Not run

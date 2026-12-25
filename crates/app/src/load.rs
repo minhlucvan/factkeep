@@ -2,10 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{At, Key, Page, Record, Review, Status, Store, StoreError, Unreadable, is_kept};
+use factkeep_contract::{
+    Act, At, Dependency, Key, Page, Record, Review, Status, Store, StoreError, Unreadable, Version, is_kept,
+};
 use factkeep_core::{public_by, review};
 
-use crate::{Error, Facts, Finding, Reason, Seen, View};
+use crate::{Decision, Error, Facts, Finding, Reason, Seen, View};
 
 const PAGE: usize = 1_000;
 const READINGS: usize = 10;
@@ -34,7 +36,7 @@ type Versions = BTreeMap<Key, Vec<Record>>;
 struct Read {
     versions: Versions,
     unreadable: BTreeMap<Key, String>,
-    /// What people decided about the proposals among them. It only helps to judge, and is no part of an answer.
+    /// What people decided about them, and what they said with a refusal.
     decisions: Versions,
 }
 
@@ -130,12 +132,30 @@ impl<S: Store> Facts<S> {
         Ok(Read { versions, unreadable, decisions })
     }
 
-    /// The decisions about every proposal. One that cannot be read decides nothing.
+    /// The decisions about these facts. One that cannot be read decides nothing.
     async fn decisions(&self, about: &Versions, at: At, history: bool) -> Result<Versions, Error> {
-        let proposed = |record: &Record| record.fact.status == Status::Proposed;
-        let open = about.iter().filter(|(key, all)| !is_kept(key) && all.iter().any(proposed));
+        // Most stores have none, and then no fact needs a second look.
+        let first = Page { after: None, limit: 1 };
+        if self.store.scan(Some(&Review::place()), first, at).await?.is_empty() {
+            return Ok(Versions::new());
+        }
+        let theirs = about.keys().filter(|key| !is_kept(key));
         let mut keys: Vec<Key> =
-            open.map(|(key, _)| Review::decision_key(key)).filter(|key| !about.contains_key(key)).collect();
+            theirs.map(Review::decision_key).filter(|key| !about.contains_key(key)).collect();
+        let mut decisions = self.readable(std::mem::take(&mut keys), at, history).await?;
+        let refused = decisions.values().flatten().filter(|record| act(record) == Some(Act::Refuse));
+        let refused: BTreeSet<Key> =
+            refused.flat_map(|record| &record.fact.rests_on).map(|about| about.key.clone()).collect();
+        for key in refused {
+            keys.extend(self.scan(Some(&Review::scope(&key)), at).await?);
+        }
+        keys.retain(|key| !decisions.contains_key(key));
+        decisions.extend(self.readable(keys, at, history).await?);
+        Ok(decisions)
+    }
+
+    /// Those of these facts that can be read.
+    async fn readable(&self, mut keys: Vec<Key>, at: At, history: bool) -> Result<Versions, Error> {
         while !keys.is_empty() {
             match self.versions(&keys, at, history).await {
                 Ok(found) => return Ok(keys.into_iter().zip(found).collect()),
@@ -180,9 +200,16 @@ impl<S: Store> Facts<S> {
             .into_iter()
             .map(|finding| (finding.key, finding.reasons.into_iter().map(Reason::from).collect()))
             .collect();
+        let mut decided = decided(&shown);
         let seen = |record: Record| {
-            let reasons = reasons.remove(&record.key).unwrap_or_default();
-            (record.key.clone(), Seen { record, reasons })
+            let mut reasons = reasons.remove(&record.key).unwrap_or_default();
+            let decision = decided.remove(&record.key);
+            let retired = matches!(record.fact.status, Status::Wrong | Status::Superseded);
+            if let Some(Decision { act: Act::Refuse, by, why }) = decision.as_ref().filter(|_| !retired) {
+                reasons.retain(|reason| *reason != Reason::Proposed);
+                reasons.push(Reason::Refused { by: by.clone(), why: why.clone() });
+            }
+            (record.key.clone(), Seen { record, reasons, decision })
         };
         Ok(Loaded { facts: shown.into_iter().map(seen).collect(), versions, unreadable })
     }
@@ -192,6 +219,44 @@ impl<S: Store> Facts<S> {
         factkeep_contract::Timestamp::from_millis(millis)
             .map_err(|_| Error::Invalid(format!("{days} days from now is too far: ask for fewer")))
     }
+}
+
+fn act(record: &Record) -> Option<Act> {
+    Review::read(&record.fact).and_then(Result::ok).map(|review| review.act)
+}
+
+/// What was decided about the shown version of each fact, by its key.
+fn decided(shown: &[Record]) -> BTreeMap<Key, Decision> {
+    let versions: BTreeMap<&Key, Version> =
+        shown.iter().map(|record| (&record.key, record.version)).collect();
+    let mut said: BTreeMap<&Dependency, Vec<&Record>> = BTreeMap::new();
+    let mut decisions = Vec::new();
+    for review in shown.iter().filter(|record| Review::is_review_key(&record.key)) {
+        let (Some(act), Some(about)) = (act(review), review.fact.rests_on.first()) else { continue };
+        if act == Act::Comment {
+            said.entry(about).or_default().push(review);
+        } else if review.key == Review::decision_key(&about.key)
+            && versions.get(&about.key) == Some(&about.version)
+        {
+            decisions.push((act, review, about));
+        }
+    }
+    let decision = |(act, review, about): (Act, &Record, &Dependency)| {
+        // The words of an approval are written together with it. A refusal rests on every open comment of that person:
+        // who refuses again adds only words, because the decision stays the same.
+        let with = |comment: &&&Record| match act {
+            Act::Refuse => {
+                comment.fact.status == Status::Proposed
+                    && (&comment.by.person, &comment.by.agent) == (&review.by.person, &review.by.agent)
+            }
+            _ => comment.commit == review.commit,
+        };
+        let words = said.get(about).into_iter().flatten().filter(with).max_by_key(|comment| comment.commit);
+        let why = words.map(|comment| comment.fact.text.clone());
+        let by = review.by.agent.clone().or_else(|| review.by.person.clone());
+        (about.key.clone(), Decision { act, by, why })
+    };
+    decisions.into_iter().map(decision).collect()
 }
 
 pub(crate) fn flat(versions: &Versions) -> Vec<Record> {

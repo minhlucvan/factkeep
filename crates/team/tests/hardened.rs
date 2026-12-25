@@ -592,7 +592,53 @@ fn a_damaged_row_stops_nobody() {
     assert_eq!(news.unreadable[0].key, key("notes/unrelated"));
 }
 
+/// A copy of the database is put back after a damage. No commit says so.
+/// Scenario: agent-tasks: An input cannot be read
+#[test]
+fn a_repaired_row_counts_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = common::in_a_file(&folder);
+    world.put("notes/in", fact(json!(5), Status::Supported));
+    let inputs = vec![Input { key: key("notes/in"), version: None, newest: false }];
+    let tasks = world.assign(vec![NewTask { inputs, ..new("one") }, new("two")]);
+    let file = folder.path().join("facts.db");
+    for name in ["notes/in", tasks[1].as_str()] {
+        let whole = set_row(&file, name, "{bad");
+        let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        let ready = || block_on(team.inbox(&agent("writer"))).unwrap().ready_total;
+        assert_eq!(ready(), 1, "{name} cannot be read");
+        set_row(&file, name, &whole);
+        assert_eq!(ready(), 2, "{name} can be read again");
+    }
+}
+
+/// The exact old text comes back, so there is nothing new to tell.
+/// Scenario: agent-tasks: An input cannot be read
+#[test]
+fn a_restored_file_counts_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = common::in_a_vault(&folder);
+    world.put("notes/in", fact(json!(5), Status::Supported));
+    let inputs = vec![Input { key: key("notes/in"), version: None, newest: false }];
+    let task = world.assign(vec![NewTask { inputs, ..new("one") }]).remove(0);
+    let ready = || block_on(world.team.inbox(&agent("writer"))).unwrap().ready_total;
+    assert_eq!(ready(), 1);
+    for name in ["notes/in", task.as_str()] {
+        let file = folder.path().join(format!("{name}.md"));
+        let whole = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, "---\nvalue: 5\nkind: nonsense\nstatus: supported\n---\n").unwrap();
+        assert_eq!(ready(), 0, "{name} cannot be read");
+        std::fs::write(&file, whole).unwrap();
+        assert_eq!(ready(), 1, "{name} can be read again");
+    }
+}
+
 fn damage(file: &std::path::Path, key: &str) {
+    set_row(file, key, "{bad");
+}
+
+/// Changes what a row holds, and gives what it held.
+fn set_row(file: &std::path::Path, key: &str, fact: &str) -> String {
     let store = rusqlite::Connection::open(file).unwrap();
     let mut names = store.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").unwrap();
     let triggers: Vec<(String, String)> =
@@ -600,10 +646,13 @@ fn damage(file: &std::path::Path, key: &str) {
     for (name, _) in &triggers {
         store.execute_batch(&format!("DROP TRIGGER {name}")).unwrap();
     }
-    assert_eq!(store.execute("UPDATE versions SET fact = '{bad' WHERE key = ?1", [key]).unwrap(), 1);
+    let before =
+        store.query_row("SELECT fact FROM versions WHERE key = ?1", [key], |row| row.get(0)).unwrap();
+    assert_eq!(store.execute("UPDATE versions SET fact = ?2 WHERE key = ?1", [key, fact]).unwrap(), 1);
     for (_, sql) in &triggers {
         store.execute_batch(sql).unwrap();
     }
+    before
 }
 
 /// A store that answers slowly and gives fewer changes at once than it was asked for, as one over a network may.

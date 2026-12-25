@@ -228,7 +228,7 @@ impl Store for SqliteStore {
         let last = CommitId(count(last_commit(&view)?.map_or(0, |(id, _)| id))?);
         let (mut records, mut unreadable) = (Vec::new(), Vec::new());
         if last <= after {
-            return Ok(Changed { records, unreadable, upto: after });
+            return Ok(Changed { records, unreadable, upto: after, last });
         }
         let first = first_row_after(&view, after)?;
         let mut query = view.prepare_cached(NEWEST_FROM_ROW).map_err(backend)?;
@@ -240,7 +240,7 @@ impl Store for SqliteStore {
             let stored = stored(row).map_err(backend)?;
             let commit = CommitId(count(stored.1)?);
             if commit != before && records.len() + unreadable.len() >= limit.max(1) {
-                return Ok(Changed { records, unreadable, upto: before });
+                return Ok(Changed { records, unreadable, upto: before, last });
             }
             before = commit;
             match record(&key, stored) {
@@ -248,7 +248,7 @@ impl Store for SqliteStore {
                 record => records.push(record?),
             }
         }
-        Ok(Changed { records, unreadable, upto: last })
+        Ok(Changed { records, unreadable, upto: last, last })
     }
 
     async fn commit(

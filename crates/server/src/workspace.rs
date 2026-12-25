@@ -194,11 +194,12 @@ impl Guarded {
     /// What changed, up to `limit` facts or as many as fit into an answer.
     pub(crate) fn read_changed(&self, after: CommitId, limit: usize) -> Result<Changed, Refused> {
         let _still = self.space.store.still.read().unwrap_or_else(PoisonError::into_inner);
-        let (mut all, mut size_now) =
-            (Changed { records: Vec::new(), unreadable: Vec::new(), upto: after }, 0);
-        while all.records.len() < limit && size_now < MOST_ANSWER {
-            let part = block_on(self.space.store.changed(all.upto, PART.min(limit - all.records.len())))?;
-            let last = part.upto == all.upto;
+        let ask = |from, room: usize| block_on(self.space.store.changed(from, PART.min(room)));
+        // `last` stays that of the first part. Whoever reads on stops there, so it must be the end of all parts.
+        let mut all = ask(after, limit)?;
+        let (mut from, mut size_now) = (after, size(&all.records));
+        while all.upto != from && all.records.len() < limit && size_now < MOST_ANSWER {
+            let part = ask(all.upto, limit - all.records.len())?;
             size_now += size(&part.records);
             all.records.extend(part.records);
             for lost in part.unreadable {
@@ -206,10 +207,8 @@ impl Guarded {
                     all.unreadable.push(lost);
                 }
             }
+            from = all.upto;
             all.upto = part.upto;
-            if last {
-                break;
-            }
         }
         Ok(all)
     }

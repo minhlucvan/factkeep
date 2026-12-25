@@ -27,8 +27,8 @@ pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::Problem;
 pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
 pub use shapes::{
-    Built, Change, Check, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read, Reason, Search,
-    Seen, Source, SourceSeen, View, Written, WrittenFact,
+    Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
+    Reason, Search, Seen, Source, SourceSeen, View, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
 

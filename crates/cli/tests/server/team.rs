@@ -620,6 +620,13 @@ fn a_decision_and_a_lock_are_kept_by_the_server() {
 
     server.post(&person, "/v1/team/review", &judge("refuse", "It invents numbers.")).is(200);
     server.post(&agent, "/v1/team/claim", &json!({"minutes": 30})).refused(403, "withdrawn");
+
+    // An agent over MCP reads the refusal too, but not a flood of words.
+    let long = format!("It invents numbers. {}", "x".repeat(15_000));
+    server.post(&person, "/v1/team/review", &judge("refuse", &long)).is(200);
+    let checked = server.tool(&agent, "check", &json!({"scope": "agents"})).unwrap().to_string();
+    assert!(checked.contains("refused") && checked.contains("people/ana"), "{checked}");
+    assert!(checked.contains("It invents numbers.") && checked.len() < 3_000, "{checked}");
 }
 
 /// Scenario: server: Someone writes what a task has locked
@@ -641,4 +648,34 @@ fn a_locked_fact_is_not_written_beside_the_task() {
     }
     server.tool(&agent, "push", &json!({"held": claimed["held"], "note": "x", "done": true})).unwrap();
     server.write(&person, "team/count", &json!(3), "supported").is(200);
+}
+
+/// Whoever reads in parts stops at `last`. If it were `upto`, they would stop after the first part.
+///
+/// Scenario: store: Someone asks in parts
+#[test]
+fn the_first_part_of_the_changes_names_the_end() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    for number in 0..25 {
+        server.write(&key, &format!("many/{number}"), &json!(number), "supported").is(200);
+    }
+    let changed = |after: &Value, limit: u32| {
+        server.post(&key, "/v1/store/changed", &json!({"after": after, "limit": limit})).is(200).json()
+    };
+    let whole = changed(&json!(0), 1_000);
+    assert_eq!((whole["records"].as_array().unwrap().len(), &whole["upto"]), (25, &whole["last"]));
+    let (mut after, mut seen) = (json!(0), 0);
+    // The store itself is asked for 10 at a time, so 15 takes more than one part of it.
+    for many in [15, 10] {
+        let part = changed(&after, 15);
+        assert_eq!(part["last"], whole["last"], "after {seen}");
+        assert_eq!(part["records"].as_array().unwrap().len(), many);
+        seen += many;
+        after = part["upto"].clone();
+    }
+    assert_eq!(after, whole["last"]);
+    let nothing = changed(&after, 15);
+    assert_eq!((&nothing["records"], &nothing["last"]), (&json!([]), &whole["last"]));
 }

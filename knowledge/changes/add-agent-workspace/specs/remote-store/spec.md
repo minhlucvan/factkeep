@@ -37,3 +37,8 @@ The client MUST NOT send a key over an open connection to another computer, to a
 #### Scenario: An answer would be too large
 - **WHEN** the server refuses a question because its answer is too large
 - **THEN** the client asks for fewer keys at a time, all at one moment, and only a single fact that is too large is an error
+
+#### Scenario: Others write while many facts are read
+- **GIVEN** programs that write to the server without a pause
+- **WHEN** a client reads more facts than fit into one question
+- **THEN** all parts show the moment at which it began, and it does not wait for the writers to stop

@@ -69,6 +69,8 @@ Then 53 lines of the page were broken, one at a time, with an unbroken walk afte
 
 "There are 10,000 tasks" and "The server started again" were looked at by hand. In the walk, the server only refused the cookie. The phone was a frame 375 pixels wide.
 
+With the engine, the server and the command line merged (`63d52af`), `cargo xtask verify` passed with 939 tests. The walk passed twice in a new workspace, and noticed the three breaks about live changes again.
+
 ## Not checked
 
 Safari, Firefox, a real phone, a screen reader, Linux and Windows.

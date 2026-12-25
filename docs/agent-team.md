@@ -18,12 +18,12 @@ factkeep server workspace add acme --dir team
 factkeep server run team
 ```
 
-Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for each agent. These lines keep them in this terminal and show them to nobody:
+Leave it running, and open a second terminal in the same folder. Ctrl-C ends it when you have finished this page. If the port 4600 is taken, add `--listen 127.0.0.1:4601` and use 4601 below. Make a key for yourself and one for each agent. These lines keep them in this terminal and show them to nobody:
 
 ```sh
-ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team | head -n 1)
-RESEARCHER_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --dir team | head -n 1)
-WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team | head -n 1)
+ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
+RESEARCHER_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --dir team)
+WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
 export ANA_KEY RESEARCHER_KEY WRITER_KEY
 ```
 
@@ -86,7 +86,7 @@ FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permiss
 cd ..
 ```
 
-**Or play the agent yourself,** to see what it does. The path below `outputs` is the key of the result:
+**Or play the agent yourself,** to see what it does. The path below `outputs` is the key of the result. Notes that nobody else needs go into `scratch`, which is never sent:
 
 ```sh
 cd hosting
@@ -104,7 +104,7 @@ The task belongs to the agent for 30 minutes. For a longer one, use `pull --minu
 
 ## 4. Accept what was made
 
-What an agent makes is `proposed`. It counts only when a person has read it. `inbox` shows a person first what waits for them:
+What an agent makes is `proposed`. It counts only when a person has read it. Your inbox shows first what waits for you, and the command to approve each. Read the report before you do:
 
 ```sh
 factkeep inbox
@@ -119,6 +119,8 @@ If the numbers and the words hold, approve it. `--saw` is the version that you r
 ```sh
 factkeep approve reports/hosting --saw 1
 ```
+
+The version itself does not change, so `factkeep get` still shows the status `proposed`. Beside it, the line `decision` says who approved it. The report is gone from your inbox.
 
 An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
 
@@ -150,7 +152,7 @@ factkeep outbox
 
 - **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
 - **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you approve them.
-- **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
+- **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). `outbox` shows the names. A task without a `reason` gets one from the date. Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
 - **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
 
@@ -169,10 +171,10 @@ FACTKEEP_KEY=$RESEARCHER_KEY factkeep ask "There are two bills for May. Which on
 cd ..
 ```
 
-Your `outbox` shows the question and the version of the task. Answer with that version:
+Your inbox shows the question, and the command to answer it. `--saw` is the version of the task:
 
 ```sh
-factkeep outbox
+factkeep inbox
 factkeep answer sys/tasks/power-2027-2c5ec3bc5818 "The later one, 90 EUR." --saw 3
 ```
 
@@ -210,8 +212,7 @@ factkeep artifact put agents/researcher researcher --title Researcher --approve
 An agent that has no shell uses the server over MCP. Any program that speaks MCP over HTTP and can send a header works. For Claude Code, go to the folder where the agent should work, and type:
 
 ```sh
-claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
-  --header 'Authorization: Bearer ${FACTKEEP_KEY}' --header 'X-Factkeep-Instance: ${COPY:-one}'
+claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Authorization: Bearer ${FACTKEEP_KEY}'
 ```
 
 **Keep the single quotes.** Then the settings of Claude Code hold only the name `FACTKEEP_KEY`, and not the key. Give the key when you start the agent:
@@ -231,14 +232,14 @@ The agent has the [tools for facts](for-agents.md#mcp-server) and six for the te
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, or gives a task up |
 
-The second header names the running copy. Several copies can work with one key at once, if each has a name of its own in `COPY`. Without that, they would share their claims.
+Several copies can work with one key at once. Each claim belongs to the copy that made it.
 
 ## Your own program
 
-A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header. A second header names the running copy, with a name that each run chooses once:
+A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header. A second header names the running copy, with a name that each run chooses once. `curl -H @-` reads the key from `echo`, so that other programs on this computer cannot see it:
 
 ```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" -H "X-Factkeep-Instance: run-7f3a" \
+echo "Authorization: Bearer $RESEARCHER_KEY" | curl -H @- -H "X-Factkeep-Instance: run-7f3a" \
   http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 

@@ -57,10 +57,12 @@ Open <http://127.0.0.1:4600> in a browser and sign in with your key.
 Every agent gets a key of its own. This keeps the key in the terminal that you are in, and shows it to nobody:
 
 ```sh
-FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team | head -n 1)
+FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team)
 export FACTKEEP_KEY
-curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/me
+echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1/me
 ```
+
+`curl -H @-` reads the key from `echo`. If the key stood in the `curl` line itself, other programs on this computer could see it.
 
 The answer names the workspace `acme`, the name `agents/researcher` and the role `work`. The server works. Go on with [A team of agents](agent-team.md), or read on to let other computers in.
 
@@ -151,11 +153,16 @@ sudo systemctl reload caddy
 curl https://facts.example.com/healthz
 ```
 
-Agents then use `https://facts.example.com/mcp`. Caddy needs no other setting. Another proxy works too, if it does this:
+Agents then use `https://facts.example.com/mcp`. Caddy needs no other setting for this.
+
+**Caddy does not limit how many connections one address may open.** It has no such setting without a plugin. The server cannot do it either, because behind a proxy every client has the address of the proxy. If anyone on the internet can reach your server, set such a limit in the firewall of the computer or of your provider. If only your team needs it, let the firewall pass only your own network or VPN. Caddy must still be able to get its certificate.
+
+Another proxy works too, if it does this:
 
 - **It passes on `Host`** as it came. Without it, nobody can sign in with a browser.
 - **It waits** at least 90 seconds for an answer, because a request can wait a minute for news.
 - **It takes large files**, up to the 100 MB that the server takes.
+- **It keeps the headers `Authorization` and `Cookie` out of its log**, because they hold keys. Caddy does this by itself.
 
 Give `--behind-tls-proxy` only if there is such a proxy. It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
 
@@ -170,7 +177,7 @@ A key opens one workspace, under one name and with one role. No request can say 
 | `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | Also make and end keys of the workspace in the browser |
 
-- **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person accepts it.
+- **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person approves it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
 - The server keeps only a SHA-256 of each key, so it cannot show one again.
 
@@ -184,16 +191,14 @@ Whoever has a key can use it. So:
 
 ### End one, or lose one
 
-List the keys. The first column is the id. These lines show them all, and then end every key of one name. To end only one, give its id to `factkeep server key end`.
+The first line shows all keys, with the id of each in the first column. The second ends every key of one name. To end only one, give its id instead: `factkeep server key end 3fa9c1d2 --dir team`.
 
 ```sh
 factkeep server key list --dir team
-for id in $(factkeep server key list --dir team | grep " agents/researcher " | cut -d " " -f 1); do
-  factkeep server key end "$id" --dir team
-done
+factkeep server key end --workspace acme --name agents/researcher --dir team
 ```
 
-The key stops within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
+They stop within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
 
 1. End it at once, with every other key of the same name.
 2. Look for its workspace and name in [the log](#the-log). After the end, its requests are in the log without a name, with the result 401.
@@ -235,6 +240,8 @@ Copied to team-copy
 
 You can do this while the server runs. A folder that is there already is refused, so give each copy a new name. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
 
+If the backup finds a link in the place of a file, it stops and says where. The server makes no links, so find out who put it there.
+
 For a copy each night at three o'clock, run `sudo crontab -u factkeep -e` and add this line. Move the copies to another computer, and delete old ones:
 
 `0 3 * * * /usr/local/bin/factkeep server backup /var/lib/factkeep/team /var/lib/factkeep/copy-$(date +\%F)`
@@ -256,7 +263,7 @@ factkeep server run team
 
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
-- **Restart programs that follow changes.** They remember a number that is too high now, and would hear nothing for a while.
+- **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
 
 **A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
 
@@ -279,12 +286,14 @@ Everything below `/v1` takes and gives JSON, with the header `Authorization: Bea
 
 ```sh
 FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/reader --role read --dir team)
-curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/store/get -d '{"keys": ["team/spend"]}'
 ```
 
-```text
-Keep this key now: nobody can see it again. Its id is ...
-{"records":[null]}
+```sh
+echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1/store/get -d '{"keys": ["team/spend"]}'
+```
+
+```json
+{"records": [null]}
 ```
 
 | Route | What it does |
@@ -300,17 +309,25 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 
 | Status | Code | What to do |
 | --- | --- | --- |
+| 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
+| 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
+| 403 | `withdrawn` | A person refused every version of this agent that they had approved. Ask them to approve one |
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |
+| 409 | `locked` | Another task holds what you push to. Wait until it is done, and push again |
 | 409 | `taken`, `not_ready` | Claim another task |
-| 413 | `too_large` | Send less. JSON can have 8 MB. The person who runs the server sets the limit for files with `--max-file` |
+| 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
+| 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
 | 429, 503 | `busy` | Wait as long as `Retry-After` says, then try again |
 
 ## Limits
 
+What the server protects, and what it leaves to you, is in [Security](../SECURITY.md#what-the-server-protects).
+
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
+- **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
+- **When all places are taken,** the server closes the client that has waited longest without a good key, so that a new one gets in.
 - **No limit for a workspace.** Each file has a limit, but many files can fill the disk. Watch it.
-- **Whoever can read the folder can read everything in it.** `server init` lets only you read it.
 - **No sign-in through another service.** Programs that need OAuth, such as a connector on claude.ai, cannot use it.
 - After a new start of the server, people sign in again. Agents notice nothing.

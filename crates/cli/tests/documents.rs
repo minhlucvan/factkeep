@@ -61,8 +61,7 @@ cd ..
         "it needs Claude Code and an account.",
     ),
     (
-        r#"claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
-  --header 'Authorization: Bearer ${FACTKEEP_KEY}' --header 'X-Factkeep-Instance: ${COPY:-one}'
+        r#"claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Authorization: Bearer ${FACTKEEP_KEY}'
 "#,
         "it needs Claude Code and an account.",
     ),

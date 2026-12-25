@@ -277,17 +277,30 @@ impl<S: Store> Team<S> {
         }
         // Whoever asked before this moment is served by this reading, because it starts after they asked.
         let all = self.wanted.load(Ordering::SeqCst);
+        let mut goal = None;
         loop {
             let from = self.index().upto;
             let news = self.store.changed(from, PART).await?;
             let upto = news.upto;
-            // A store may give fewer than it was asked for, so only a commit that stays the same is the last.
+            // What others write during the reading is for the next one, or it may never end.
+            let goal = *goal.get_or_insert(news.last);
             self.index().follow(from, news);
-            if upto == from {
-                *answered = all;
-                return Ok(());
+            // A store may give fewer than it was asked for, so that does not show the end.
+            if upto >= goal || upto == from {
+                break;
             }
         }
+        // A file that gets its old text back is no change, so nothing else would tell.
+        let lost = self.index().unreadable();
+        if !lost.is_empty() {
+            let (found, _) = self.readable(lost).await?;
+            let mut index = self.index();
+            for record in found.into_values() {
+                index.take(record);
+            }
+        }
+        *answered = all;
+        Ok(())
     }
 
     /// Reads the newest version of each of these that exists.
