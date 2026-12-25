@@ -1,11 +1,15 @@
 //! Invented facts and artifacts about a summer campaign.
 
+use std::collections::BTreeMap;
+use std::path::Path;
+
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, Bytes, Cite, Dependency, Evidence, Expected, Fact, File, Key, Kind,
-    Place, Review, Status, Store, Table, Version, Write,
+    Act, Artifact, At, Author, Body, Bytes, Cite, Dependency, Evidence, Expected, Fact, File, FileRef, Key,
+    Kind, Place, Review, Status, Store, Table, Version, Write,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 
 pub const REPORT: &str = "reports/summer-spend";
 
@@ -180,6 +184,43 @@ pub fn fill(store: &impl Store) {
     let mut forged = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     forged.rests_on = under(&[("notes/agency-terms", 1)]);
     put(store, "sys/reviews/notes/agency-terms/decision", forged);
+}
+
+/// An agent as a folder of files, in two versions. The bytes lie beside the store under their hash.
+pub fn agent(store: &impl Store, files: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(files)?;
+    let first = "# Reporter\n\nWrite the weekly report from the facts.\n\n- Name the source of every number.\n\n\
+                 | Report | Day |\n| - | - |\n| Spend | Monday |\n| Orders | Tuesday |\n";
+    let second = first.replace("weekly", "daily").replace("Tuesday", "Friday");
+    let check = "import sys\n\ndef check(total, parts):\n    return total == sum(parts)\n";
+    let page =
+        "<!doctype html><style>body{font:16px sans-serif}</style><h1>Report</h1><p>Here goes the text.</p>";
+    let dot = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><circle cx='20' cy='20' r='16' fill='#1d5cb8'/></svg>";
+    let versions: [&[(&str, &str)]; 2] = [
+        &[
+            ("AGENTS.md", first),
+            ("skills/check/check.py", check),
+            ("skills/check/SKILL.md", "Check the sum.\n"),
+            ("old.md", "Old.\n"),
+        ],
+        &[
+            ("AGENTS.md", &second),
+            ("logo.svg", dot),
+            ("skills/check/check.py", &check.replace("==", "<=")),
+            ("skills/check/SKILL.md", "Check the sum.\n"),
+            ("template.html", page),
+        ],
+    ];
+    for version in versions {
+        let mut folder = BTreeMap::new();
+        for (path, text) in version {
+            let sha256: String = Sha256::digest(text).iter().map(|byte| format!("{byte:02x}")).collect();
+            std::fs::write(files.join(&sha256), text)?;
+            folder.insert((*path).to_owned(), FileRef { sha256, size: text.len() as u64 });
+        }
+        put(store, "agents/reporter", artifact("Reporter", Body::Folder(folder), Vec::new(), &[]));
+    }
+    Ok(())
 }
 
 /// Enough of base64 for the demo, so that it needs no more crates.

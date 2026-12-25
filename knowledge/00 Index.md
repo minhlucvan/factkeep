@@ -61,23 +61,23 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
+- [[specs/artifact-reviews/spec|artifact-reviews]]: 5 scenarios
+- [[specs/artifacts/spec|artifacts]]: 18 scenarios
 - [[specs/asking/spec|asking]]: 23 scenarios
-- [[specs/changing-facts/spec|changing-facts]]: 24 scenarios
-- [[specs/command-line/spec|command-line]]: 22 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 26 scenarios
+- [[specs/command-line/spec|command-line]]: 24 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
-- [[specs/mcp-server/spec|mcp-server]]: 39 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 40 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
-- [[specs/review/spec|review]]: 9 scenarios
+- [[specs/review/spec|review]]: 10 scenarios
+- [[specs/review-app/spec|review-app]]: 59 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 29 scenarios
+- [[specs/store/spec|store]]: 34 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
 
-- [[changes/add-artifacts/proposal|add-artifacts]]
-- [[changes/add-review-app/proposal|add-review-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
-- [[changes/reserve-our-names/proposal|reserve-our-names]]
 
 <!-- auto:end -->
