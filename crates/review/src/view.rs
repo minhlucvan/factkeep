@@ -140,7 +140,7 @@ impl<S: Store> Desk<S> {
             .map(|record| {
                 let act =
                     decided.iter().rev().find(|(version, _)| *version == record.version).map(|(_, act)| act);
-                json!({"version": record.version, "recorded_at": record.recorded_at, "act": act})
+                json!({"version": record.version, "recorded_at": record.recorded_at, "act": act, "wrote": wrote(record)})
             })
             .collect();
         let mut view = json!({
@@ -319,6 +319,7 @@ impl<S: Store> Desk<S> {
             "words": first.fact.text,
             "version": version,
             "recorded_at": first.recorded_at,
+            "wrote": wrote(first),
             "open": self.is_open(history, versions),
             "at": review.at,
         });
@@ -364,7 +365,9 @@ impl<S: Store> Desk<S> {
                 "latest_recorded_at": latest.map(|record| record.recorded_at),
                 "moved": moved,
             });
-            if let Some(Record { fact, recorded_at, .. }) = used {
+            if let Some(used) = used {
+                let Record { fact, recorded_at, .. } = used;
+                seen["wrote"] = wrote(used);
                 seen["value"] = json!(shown_value(fact));
                 seen["kind"] = json!(fact.kind);
                 seen["text"] = json!(cut(&fact.text));
@@ -548,6 +551,11 @@ fn before(standing: Standing) -> Option<Version> {
 
 fn said_by(record: &Record) -> Option<String> {
     Review::read(&record.fact)?.ok().map(|review| review.by)
+}
+
+/// What the writer of a version said about itself, each name with what it is. Anyone can claim any name.
+fn wrote(record: &Record) -> Value {
+    record.by.names().into_iter().filter_map(|(what, name)| Some(json!([what, name?]))).collect()
 }
 
 fn reason(reason: &Reason) -> Value {

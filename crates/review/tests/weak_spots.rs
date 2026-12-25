@@ -15,7 +15,7 @@ use factkeep_contract::{
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
 use support::{
-    Desk, SENTENCE, clock, desk, key, latest, number, open, open_in, open_named, put, report, work,
+    Desk, SENTENCE, clock, desk, key, latest, number, open, open_in, open_named, put, put_by, report, work,
 };
 
 const REPORT: &str = "reports/july";
@@ -638,4 +638,90 @@ fn days_are_those_of_the_store() {
     let desk = desk();
     assert_eq!(desk.see(REPORT)["utc_offset"], 420);
     assert_eq!(desk.get("/api/home").json()["utc_offset"], 420);
+}
+
+fn person(name: &str) -> Author {
+    Author { person: Some(name.into()), ..Author::default() }
+}
+
+/// Scenario: review-app: The person writes through the app
+#[test]
+fn what_the_person_does_carries_their_name() {
+    let desk = desk();
+    assert_eq!(desk.decide(REPORT, 1, "refuse", "Wrong.").status, 200);
+    let comment = format!("reviews/{REPORT}/c1");
+    assert_eq!(desk.post("/api/settle", json!({"key": comment})).status, 200);
+    assert_eq!(desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "More."})).status, 200);
+    for name in ["decision", "c1", "c2"] {
+        let written = latest(&*desk.store, &format!("reviews/{REPORT}/{name}")).unwrap();
+        assert_eq!(written.by, person("Mai"), "{name}");
+    }
+}
+
+/// Scenario: review-app: An agent gives the person's name as the writer of an approval
+#[test]
+fn a_name_never_counts_as_approval() {
+    let desk = desk();
+    let mut approval = comment(REPORT, "Mai", "");
+    approval.value = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None }.to_value();
+    approval.status = Status::Supported;
+    put_by(&*desk.store, "reviews/reports/july/decision", approval, person("Mai"));
+    put_by(&*desk.store, "reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), person("Mai"));
+    let seen = desk.see(REPORT);
+    assert_eq!((&seen["standing"], &seen["ignored"]), (&json!("waiting"), &json!(1)));
+    assert_eq!(seen["comments"][0]["yours"], false);
+    assert_eq!(desk.get("/api/home").json()["works"][0]["standing"], "waiting");
+}
+
+/// Scenario: review-app: A person looks at who wrote a version
+#[test]
+fn every_version_says_who_wrote_it() {
+    let store = MemoryStore::new(clock());
+    let agent = Author {
+        agent: Some("report-writer".into()),
+        model: Some("<script>alert(1)</script>".into()),
+        session: Some("s1".into()),
+        person: Some("Mai".into()),
+    };
+    put(&store, "spend/search", number(41_200, "ads-july.csv"));
+    put_by(&store, "spend/search", number(39_800, "ads-july.csv"), person("Ann"));
+    put_by(&store, REPORT, report("41,200", SENTENCE, 1), agent.clone());
+    put_by(&store, REPORT, report("39,800", SENTENCE, 2), person("Ann"));
+    put_by(&store, "reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), agent);
+    let desk = open(store);
+    let seen = desk.see(REPORT);
+    let all = json!([
+        ["agent", "report-writer"],
+        ["model", "<script>alert(1)</script>"],
+        ["session", "s1"],
+        ["person", "Mai"]
+    ]);
+    assert_eq!(
+        (&seen["versions"][0]["wrote"], &seen["versions"][1]["wrote"]),
+        (&json!([["person", "Ann"]]), &all)
+    );
+    assert_eq!(seen["sources"]["spend/search"]["wrote"], json!([["person", "Ann"]]));
+    assert_eq!(seen["comments"][0]["wrote"], all);
+    assert_eq!(
+        desk.get(&format!("/api/work?key={REPORT}&version=1")).json()["sources"]["spend/search"]["wrote"],
+        json!([])
+    );
+}
+
+/// Scenario: review-app: The person's name cannot be a name
+#[test]
+fn a_name_that_no_store_takes_is_refused_at_the_start() {
+    let folder = tempfile::tempdir().unwrap();
+    for by in ["", " Mai", "Mai\nAnn", &"x".repeat(201)] {
+        let options = factkeep_review::Options {
+            port: 0,
+            by: by.into(),
+            store: "test".into(),
+            utc_offset: 0,
+            seal_key: folder.path().join("seal"),
+            files: None,
+        };
+        let problem = factkeep_review::start(Arc::new(MemoryStore::new(clock())), options).err();
+        assert!(problem.is_some_and(|problem| problem.to_string().contains("one line")), "{by:?}");
+    }
 }

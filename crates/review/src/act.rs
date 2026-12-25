@@ -40,6 +40,11 @@ pub struct Settled {
 }
 
 impl<S: Store> Desk<S> {
+    /// The person as the author of what they do here. It is only a name: the seal is what counts.
+    fn person(&self) -> Author {
+        Author { person: Some(self.by.clone()), ..Author::default() }
+    }
+
     pub async fn say(&self, said: Said) -> Result<Value, Refusal> {
         words(&said.words)?;
         for _ in 0..TRIES {
@@ -49,7 +54,7 @@ impl<S: Store> Desk<S> {
             let key = write.key.clone();
             match self
                 .store
-                .commit(vec![write], vec![Expected { key: key.clone(), version: None }], Author::default())
+                .commit(vec![write], vec![Expected { key: key.clone(), version: None }], self.person())
                 .await
             {
                 Err(StoreError::Conflict { .. }) => {}
@@ -127,7 +132,7 @@ impl<S: Store> Desk<S> {
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
             writes.push(Write { key, fact });
-            match self.store.commit(writes, expected, Author::default()).await {
+            match self.store.commit(writes, expected, self.person()).await {
                 // Something moved between reading and writing. Look again: the reason may be one the person must see.
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({})).map_err(Refusal::from),
@@ -169,8 +174,7 @@ impl<S: Store> Desk<S> {
             fact.status = Status::Superseded;
             self.seal.close(&key, next(Some(last.version)), &mut fact, review, record);
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
-            match self.store.commit(vec![Write { key: key.clone(), fact }], expected, Author::default()).await
-            {
+            match self.store.commit(vec![Write { key: key.clone(), fact }], expected, self.person()).await {
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({})).map_err(Refusal::from),
             }

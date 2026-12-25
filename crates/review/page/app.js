@@ -787,6 +787,9 @@ function warnings(view) {
   ].flat().filter(Boolean);
 }
 
+/** What a writer said about itself. It proves nothing, so it is never drawn like a decision. */
+const claims = (wrote) => list(wrote.map(([what, name]) => h("span", {}, `${what} `, h("bdi", {}, start(name, 60)))));
+
 const list = (items) => items.flatMap((item, index) => (index ? [", ", item] : [item]));
 
 function decisionCard(view) {
@@ -865,7 +868,7 @@ function sourceDetails(source) {
     source.moved && !source.gone && h("p", { class: "alert" }, newer ? [`The source moved to version ${source.latest}, `, when(source.latest_recorded_at), ". It is now ", h("strong", {}, h("bdi", {}, start(source.latest_value, 200))), "."] : "Something under this source moved, so it may be wrong."),
     ["wrong", "superseded", "disputed"].includes(source.status) && h("p", { class: "alert bad" }, `The source is marked ${source.status}.`),
     h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
-      row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)),
+      row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)), source.wrote.length > 0 && row("Says it is by", claims(source.wrote)),
       source.public_at && row("Public", when(source.public_at)), row("Known by", { observed: "reading a live system", extracted: "quoting a document", derived: "working it out from other facts", asserted: "someone's word" }[source.kind]),
       source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))), source.rests_on.length > 8 && ` and ${source.rests_on.length - 8} more`)),
     source.evidence?.length > 0 && evidence(source.evidence),
@@ -898,6 +901,7 @@ function commentRow(comment, view) {
   const changed = at?.cell && now !== null && then !== null && now !== then;
   return h("li", { class: comment.open ? null : "done" },
     h("p", { class: "top" }, h("span", {}, !comment.yours && h("strong", { class: "warn" }, "Not confirmed: "), h("bdi", {}, start(comment.by, 60))), h("span", {}, `version ${comment.version}, `, when(comment.recorded_at))),
+    !comment.yours && comment.wrote.length > 0 && h("p", { class: "soft small" }, "Says it is by ", claims(comment.wrote)),
     at && h("p", { class: "small" }, where, changed && [": then ", h("bdi", {}, start(then, 200)), ", now ", h("strong", {}, h("bdi", {}, start(now, 200)))]),
     at && !at.cell && then && h("p", { class: "quoted" }, h("bdi", {}, start(then, 300))),
     comment.lost && h("p", { class: "small soft" }, "This place is no longer in the work. ", comment.version !== view.version && go(view.key, comment.version, `Open version ${comment.version}`)),
@@ -923,10 +927,12 @@ function versionsCard(view) {
   const row = (version) => {
     const here = version.version === view.version;
     const name = `Version ${version.version}`;
+    const wrote = version.wrote.length > 0 && h("p", { class: "soft small" }, claims(version.wrote));
     return h("li", {}, h("p", { class: "top" }, here ? h("strong", {}, name) : go(view.key, version.version === view.latest ? null : version.version, name), when(version.recorded_at)),
-      version.act && h("p", { class: `state ${version.act === "approve" ? "approved" : "refused"}` }, version.act === "approve" ? "Approved" : "Refused"));
+      version.act && h("p", { class: `state ${version.act === "approve" ? "approved" : "refused"}` }, version.act === "approve" ? "Approved" : "Refused"), wrote);
   };
-  return h("section", { class: "card", "aria-label": "Versions" }, h("h2", {}, many(view.versions.length, "version")), h("ol", { class: "list" }, view.versions.slice(0, 50).map(row)));
+  const claimed = view.versions.some((version) => version.wrote.length) && h("p", { class: "soft small" }, "The names are what each writer said about itself. They approve nothing.");
+  return h("section", { class: "card", "aria-label": "Versions" }, h("h2", {}, many(view.versions.length, "version")), h("ol", { class: "list" }, view.versions.slice(0, 50).map(row)), claimed, view.versions.length > 50 && h("p", { class: "soft small" }, "The newest 50 are shown."));
 }
 
 // ---- Keys ----

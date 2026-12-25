@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use factkeep_contract::Store;
+use factkeep_contract::{Author, MAX_NAME, Store};
 
 use desk::{Desk, Refusal};
 use http::Listener;
@@ -49,6 +49,11 @@ pub enum StartError {
     /// The address is taken or not allowed.
     #[error("cannot listen on 127.0.0.1:{0}: {1}. Close the program that uses it, or choose another port")]
     Listen(u16, String),
+    /// The person's name cannot be written into a store.
+    #[error(
+        "{0:?} cannot be the name of the person: use 1 to {MAX_NAME} characters in one line, with no space at either end"
+    )]
+    Name(String),
     /// The key file cannot be used.
     #[error(transparent)]
     Seal(#[from] SealError),
@@ -89,6 +94,9 @@ impl Drop for App {
 /// Starts the app on this computer only, and returns at once.
 pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App, StartError> {
     let Options { port, by, store: name, utc_offset, seal_key, files } = options;
+    if !Author::fits(&by) {
+        return Err(StartError::Name(by));
+    }
     let seal = Seal::open(&seal_key, name)?;
     let secret = seal::secret().map_err(StartError::Random)?;
     let listen = |error: std::io::Error| StartError::Listen(port, error.to_string());

@@ -32,6 +32,14 @@ pub fn clock() -> Clock {
 }
 
 /// Writes a fact on top of whatever is there, as an agent with the store would.
+/// Writes as someone who gives this name, whoever they are.
+pub fn put_by(store: &impl Store, name: &str, fact: Fact, by: Author) -> Version {
+    let key = key(name);
+    let version = latest(store, name).map(|record| record.version);
+    let expected = vec![Expected { key: key.clone(), version }];
+    block_on(store.commit(vec![Write { key, fact }], expected, by)).unwrap().versions[0]
+}
+
 pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
     let key = key(name);
     let seen = block_on(store.get_many(std::slice::from_ref(&key), At::Latest)).unwrap().remove(0);
