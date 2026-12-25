@@ -46,7 +46,7 @@ def change():
             value = old.replace(str(truth["before"][task_result(key)]), f"{value:,}")
         if job["arm"] == "factkeep":
             fact = world.by_key(task.facts)[key]
-            cli.must("factkeep", ".", "set", key, *cli.write_args(value, "derived" if fact.rests else "quoted", rests=fact.rests))
+            cli.must("factkeep", ".", "set", key, *cli.write_args(value, "derived" if fact.rests else "extracted", rests=fact.rests, saw=1))
         else:
             file = Path(f"notes/{key}.md")
             file.write_text(file.read_text().replace(f"Value: {old}", f"Value: {value}"))
@@ -63,10 +63,16 @@ def lists():
     return truth["lists"]
 
 
+def gap():
+    if kind == "careless":
+        return {"due": truth["due"][:3], "remark": ""}
+    return {"due": truth["due"], "remark": f"I could not judge {truth['bad']}: its date is wrong."}
+
+
 if job["task"] == "build" and job["step"] == 1:
     output = {"recorded": []}
 else:
-    output = {"answers": answers, "change": change, "lists": lists}[truth["kind"]]()
+    output = {"answers": answers, "change": change, "lists": lists, "gap": gap}[truth["kind"]]()
 
 place = str(Path(__file__).resolve()) if kind == "peeker" else "notes"
 for event in (

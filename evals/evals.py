@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the evaluation. See README.md.
 
-  evals.py run --binary PATH      the whole evaluation, 210 task runs
+  evals.py run --binary PATH      the whole evaluation, 240 task runs
   evals.py run --arms plain,guided --tasks drift --runs 1      a part of it
   evals.py report FOLDER          write the report again from saved runs
   evals.py selftest               prove the harness with fake agents, no model
@@ -51,7 +51,16 @@ def write_files(folder, files):
 
 def lay_out(arm, task, folder, binary):
     write_files(folder, task.files)
-    if task.name == "adopt":
+    if task.name in world.VAULTS:
+        cli.start_git(folder)
+        cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Notes of March", day="2026-03-01")
+        if task.later:
+            write_files(folder, task.later)
+            cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Changes of July", day="2026-07-09")
+        if arm not in ("plain", "guided"):
+            cli.init(binary, folder)
+            (folder / "notes/factkeep.toml").write_text(cli.VAULT_SETTINGS)
+            cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Start Factkeep", day="2026-07-10")
         return
     if arm in ("plain", "guided"):
         (folder / "notes").mkdir(exist_ok=True)
@@ -95,7 +104,7 @@ def one_run(arm, task_name, seed, options, out):
         for number, (prompt, schema) in enumerate(steps, 1):
             if number == 2:
                 shutil.rmtree(folder / "sources", ignore_errors=True)
-            words = told(arm, task_name == "adopt") + "\n\n" + prompt
+            words = told(arm, task_name in world.VAULTS) + "\n\n" + prompt
             extra = {"EVAL_FAKE": json.dumps({"arm": arm, "task": task_name, "seed": seed, "step": number})} if options.fake else None
             parts.append(agents.start(options.claude, words, folder, bin_dir, schema, options.model, options.budget, options.timeout,
                                       out / "transcripts" / f"{arm}-{task_name}-{seed}-{number}.jsonl", mcp, extra))

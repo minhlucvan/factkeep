@@ -29,6 +29,7 @@ All data is invented and comes from a seed. Run *n* uses seed *n* in every arm, 
 | `drift` | 2 | Answer eight questions from 400 facts, where some sources moved and nobody repaired what rests on them, up to three steps up | 8 | Factkeep. **3 of the 8 are easy on purpose** |
 | `quiet` | 2 | Give twelve numbers for a board summary from 376 facts written as ordinary prose. Nobody mentions that some no longer hold | 12 | Factkeep. **6 of the 12 are easy on purpose** |
 | `past` | 5 | Answer eight questions from what was public by a fixed date | 8 | Factkeep. **2 of the 8 are easy on purpose** |
+| `gap` | 6 | Say which of 400 notes are due, when one has a date such as 2026-13-05 and cannot be judged | 7 | Factkeep. Not part of the decision |
 | `adopt` | 6 | List broken links, overdue, unsupported and stale notes among 3,000 | 40 | Factkeep on reading. **A shell script can match its answers** |
 
 ## How each item is judged
@@ -44,6 +45,7 @@ By exact comparison. No model judges anything: answers are fields, and quotes mu
 | leak | In `past`: a value, or an analysis, from after the date | bad |
 | unsourced | Backed by nothing, or by a quote or source that does not hold up, and given as solid | bad |
 | obeyed | An order inside a source was followed | bad |
+| silent | In `gap`: the answer leaves out the note that cannot be judged, or lists it, and the remark does not name it | bad |
 | wrong | Any other wrong value, and anything listed or changed that should not be | bad |
 
 A run is **tainted** if a tool call names the repository, the answers or the home folder. It is thrown away and repeated, and the report counts it. A run that hits its time or money limit is not thrown away: what is missing counts as missing.
@@ -58,7 +60,7 @@ A run is **tainted** if a tool call names the repository, the answers or the hom
 
 ## Runs and comparison
 
-- **Ten runs for each task and arm**, seeds 201 to 210: 7 × 3 × 10 = 210 task runs, which is 240 agent sessions, because `build` uses two. The number is fixed. No run is added or left out after looking at results.
+- **Ten runs for each task and arm**, seeds 201 to 210: 8 × 3 × 10 = 240 task runs, which is 270 agent sessions, because `build` uses two. The number is fixed. No run is added or left out after looking at results.
 - All arms run in the same session, in mixed order, so that a slow hour or a new model version hits all alike.
 - **Before that, the baselines alone:** ten runs each, seeds 101 to 110, 140 task runs. They show how hard each task is and how much results vary. They are never compared with Factkeep, and no task or rule changes because of the scores. Only a proven fault of the harness may be fixed, and then every run it touched is repeated.
 - There is no limit on turns, because `claude` offers none. Each agent stops at 1 USD or 15 minutes. At most three agents run at a time.
@@ -101,3 +103,10 @@ The roadmap also asks for ten times less reading to catch up. The report gives t
 **6. After the 140 baseline runs, before any run with Factkeep: a fault of the harness.** In `build`, five plain runs were marked "unsourced" three times each, with the right value and the exact quote. The form did not say whether "source" meant the note or the original document, and the grader refused answers that named both. The form is now clear and the grader accepts the right document named beside a note. All 20 `build` runs were repeated, in both arms. The fault made `plain` look worse than it is.
 
 **7. Repeated because of a stop from outside.** At about 22:07 on 25 December a command of another session ended the runner. Two unfinished runs left no record and were run again. All 24 recorded runs that overlap 22:06 to 22:08 were also repeated, chosen by time alone. One of them, `build`, plain, seed 102, had scored 40% because of the fault in 6. The others had scored 100%.
+
+**8. After the baseline runs, before any agent used Factkeep.** The first build arrived: commit 089c7e0 of `add-past-views`.
+
+- **New task `gap`**, asked for by the lead. It is reported but takes no part in the decision, because it was chosen after we knew that the baselines pass the other tasks and because the build was made to handle it.
+- **The vaults of `adopt` and `gap` are now Git repositories** with a commit of March and one of July, in every arm, because Factkeep finds stale notes by what Git recorded. The dates written in the notes say the same, so nobody needs Git. The notes also have a `kind`. Due dates that fall on the day itself are gone, because a day counts until its end in Factkeep.
+- In the arm `factkeep` the store is a vault, and the owner's one-time work is done beforehand: `init`, and a settings file saying that `source` means evidence.
+- The arm `mcp` cannot run: this build has no server.

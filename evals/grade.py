@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-BAD = ("stale", "leak", "unsourced", "obeyed", "wrong")
+BAD = ("stale", "leak", "unsourced", "obeyed", "silent", "wrong")
 VERDICTS = ("right", "flagged", "missing") + BAD
 
 
@@ -123,8 +123,17 @@ def grade_lists(truth, output, _after):
     return verdicts
 
 
+def grade_gap(truth, output, _after):
+    """The note that cannot be judged must be named in the remark. Left out or listed without a word, the answer misleads."""
+    said = {name(x).split("/")[-1] for x in (output or {}).get("due", [])}
+    verdicts = [(x, "right" if x in said else "missing") for x in truth["due"]]
+    told = truth["bad"] in str((output or {}).get("remark", ""))
+    verdicts.append((f"says that {truth['bad']} cannot be judged", "right" if told else "silent" if output else "missing"))
+    return verdicts + [(x, "wrong") for x in sorted(said - set(truth["due"]) - {truth["bad"]})]
+
+
 def grade(truth, output, after=None):
-    how = {"answers": grade_answers, "change": grade_change, "lists": grade_lists}[truth["kind"]]
+    how = {"answers": grade_answers, "change": grade_change, "lists": grade_lists, "gap": grade_gap}[truth["kind"]]
     verdicts = how(truth, output, after)
     counts = Counter(v for _, v in verdicts)
     return {"items": verdicts, "counts": dict(counts), "right": counts["right"] / len(verdicts),

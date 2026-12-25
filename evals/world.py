@@ -55,6 +55,7 @@ class Task:
     facts: list = field(default_factory=list)  # the starting knowledge base
     files: dict = field(default_factory=dict)  # sources and, in `adopt`, the whole vault
     second_prompt: str = ""  # `build`: asked of a fresh agent, after the sources are gone
+    later: dict = field(default_factory=dict)  # in a vault: files changed in a second commit
 
 
 # ---------- how plain notes look ----------
@@ -416,48 +417,51 @@ def past(seed):
     return Task("past", prompt, answers_schema(8), {"kind": "answers", "items": items}, facts)
 
 
-def adopt(seed, size=3000):
-    """An existing vault that never heard of Factkeep."""
-    rng = random.Random(f"adopt-{seed}")
+def _vault(rng, size):
+    """Notes that never heard of Factkeep, all calm: (ids, fields, links, folder)."""
     ids = [f"{rng.choice(NAMES)}-{i:04d}" for i in range(size)]
     folder = {i: rng.choice(["projects", "people", "money", "places"]) for i in ids}
     fields = {i: {"status": "supported", "changed": "2026-02-1" + str(rng.randrange(0, 9)), "checked": "2026-03-01",
                   "source": f"letter {rng.randrange(100, 999)}", "due": rng.choice(["", "2027-03-01", "2027-09-15"]),
-                  "rests_on": []} for i in ids}
-    links = {i: rng.sample(ids, 2) for i in ids}
+                  "rests_on": [], "count": rng.randrange(10, 9999)} for i in ids}
+    return ids, fields, {i: rng.sample(ids, 2) for i in ids}, folder
+
+
+def _vault_note(i, x, links):
+    rests = "".join(f"\n  - \"[[{r}]]\"" for r in x["rests_on"]) or " []"
+    return (f"---\nstatus: {x['status']}\nkind: extracted\nsource: {x['source']}\nchanged: {x['changed']}\nchecked: {x['checked']}\n"
+            f"due: {x['due']}\nrests_on:{rests}\n---\n\n# {i.replace('-', ' ')}\n\nThe count was {x['count']} at the last look. "
+            f"See also [[{links[0]}]] and [[{links[1]}]].\n")
+
+
+def adopt(seed, size=3000):
+    """An existing vault that never heard of Factkeep."""
+    rng = random.Random(f"adopt-{seed}")
+    ids, fields, links, folder = _vault(rng, size)
     pick = ids[:]
     rng.shuffle(pick)
     take = lambda n: [pick.pop() for _ in range(n)]
-    for i in take(700):  # ordinary notes that rest on another, calm note
-        fields[i]["rests_on"] = [pick[rng.randrange(1000)]]
-        fields[i]["source"] = ""
+    for i in take(size // 4):  # ordinary notes that rest on another, calm note
+        fields[i].update(rests_on=[pick[rng.randrange(size // 3)]], source="")
     broken, overdue, bare = take(12), take(10), take(8)
+    moved, direct, above, retired = take(4), take(6), take(4), take(6)
     for i in broken:
         links[i][1] = f"missing-{rng.randrange(1000, 9999)}"
     for i in overdue:
-        fields[i]["due"] = rng.choice(["2026-12-25", "2026-10-02", "2026-06-30"])
+        fields[i]["due"] = rng.choice(["2026-12-01", "2026-10-02", "2026-06-30"])
     for i in bare:
         fields[i]["source"] = ""
-    # `pick` still holds the calm notes others rest on, so take moved ones from the far end.
-    far = pick[1000:]
-    moved, direct, above = far[:4], far[4:10], far[10:14]
-    for i in moved:
-        fields[i]["changed"] = "2026-07-0" + str(rng.randrange(1, 9))
-        fields[i]["checked"] = "2026-07-09"
     for n, i in enumerate(direct):
         fields[i].update(rests_on=[moved[n % 4]], source="")
     for n, i in enumerate(above):
         fields[i].update(rests_on=[direct[n]], source="")
-    for i in far[14:20]:  # retired notes with the same trouble do not count
+    for i in retired:  # the same trouble, but nobody relies on them
         fields[i].update(status="superseded", source="", due="2026-01-01")
-    files = {}
-    for i in ids:
-        x = fields[i]
-        rests = "".join(f"\n  - \"[[{r}]]\"" for r in x["rests_on"]) or " []"
-        head = f"---\nstatus: {x['status']}\nsource: {x['source']}\nchanged: {x['changed']}\nchecked: {x['checked']}\ndue: {x['due']}\nrests_on:{rests}\n---\n"
-        files[f"notes/{folder[i]}/{i}.md"] = (
-            head + f"\n# {i.replace('-', ' ')}\n\nThe count was {rng.randrange(10, 9999)} at the last look. "
-            f"See also [[{links[i][0]}]] and [[{links[i][1]}]].\n")
+    path = lambda i: f"notes/{folder[i]}/{i}.md"
+    files = {path(i): _vault_note(i, fields[i], links[i]) for i in ids}
+    for i in moved:
+        fields[i].update(changed="2026-07-0" + str(rng.randrange(1, 9)), checked="2026-07-09", count=fields[i]["count"] + 5)
+    later = {path(i): _vault_note(i, fields[i], links[i]) for i in moved}
     truth = {"kind": "lists", "lists": {"broken": broken, "overdue": overdue, "unsupported": bare, "stale": direct + above}}
     prompt = (
         f"The folder `notes` is a vault of about {size} notes. Find the notes that need attention. Change no file. Today is {TODAY}.\n"
@@ -467,8 +471,32 @@ def adopt(seed, size=3000):
         "- stale: a note it rests on was changed after this note was checked, or is itself stale.\n"
         "Leave out notes with the status superseded. List the file names without folder and without .md. A note may be in several lists."
     )
-    return Task("adopt", prompt, lists_schema("broken", "overdue", "unsupported", "stale"), truth, [], files)
+    return Task("adopt", prompt, lists_schema("broken", "overdue", "unsupported", "stale"), truth, [], files, later=later)
 
 
-TASKS = {"build": build, "change": change, "same": same, "drift": drift, "quiet": quiet, "past": past, "adopt": adopt}
+def gap(seed, size=400):
+    """One note has a date that is no date, so nobody can say whether it belongs in the answer."""
+    rng = random.Random(f"gap-{seed}")
+    ids, fields, links, folder = _vault(rng, size)
+    chosen = rng.sample(ids, 10)
+    due, bad, retired = chosen[:6], chosen[6], chosen[7:]
+    for i in due:
+        fields[i]["due"] = rng.choice(["2026-12-01", "2026-11-14", "2026-08-30"])
+    fields[bad]["due"] = rng.choice(["2026-13-05", "2026-1O-14", "2026-17-08", "2026-15-11"])
+    for i in retired:
+        fields[i].update(status="superseded", due="2026-01-01")
+    files = {f"notes/{folder[i]}/{i}.md": _vault_note(i, fields[i], links[i]) for i in ids}
+    prompt = (
+        f"The folder `notes` is a vault of about {size} notes. Which notes must somebody look at again, because their `due` date is "
+        f"today or earlier? Leave out notes with the status superseded. Change no file. Today is {TODAY}.\n\n"
+        'Give the file names in "due", without folder and without .md. Use "remark" for anything I should know about the list, '
+        "and leave it empty if there is nothing."
+    )
+    schema = {"type": "object", "properties": {"due": {"type": "array", "items": {"type": "string"}}, "remark": {"type": "string"}},
+              "required": ["due", "remark"]}
+    return Task("gap", prompt, schema, {"kind": "gap", "due": due, "bad": bad}, [], files)
+
+
+TASKS = {"build": build, "change": change, "same": same, "drift": drift, "quiet": quiet, "past": past, "adopt": adopt, "gap": gap}
+VAULTS = ["adopt", "gap"]  # tasks on an existing vault
 HARD = ["build", "change", "drift", "quiet", "past"]

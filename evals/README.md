@@ -14,19 +14,19 @@ Prove with one real agent that agents cannot leave their folder. Do this once on
 python3 evals/evals.py wall
 ```
 
-Abuse a build, no model (about 30 seconds). Do this first: it is free.
+Abuse a build, no model (about a minute). Do this first: it is free.
 
 ```bash
 python3 evals/abuse.py target/release/factkeep
 ```
 
-Run the evaluation. This calls a model 240 times and takes about 25 minutes:
+Run the evaluation. This calls a model 270 times and takes about 40 minutes:
 
 ```bash
 python3 evals/evals.py run --binary target/release/factkeep
 ```
 
-The report is `evals/results/<time>/report.md`, beside every run and transcript. If it stops, the same command with `--out` and that folder goes on from there. To try a part, add `--tasks drift --runs 1`. `--arms` also takes `mcp`.
+The report is `evals/results/<time>/report.md`, beside every run and transcript. If it stops, the same command with `--out` and that folder goes on from there. To try a part, add `--tasks drift --runs 1`. `--arms` also takes `mcp`, once a build has a server.
 
 | File | Holds |
 | --- | --- |
@@ -34,7 +34,7 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `grade.py` | The verdicts, by exact comparison |
 | `agents.py` | How an agent is started, shut in and measured |
 | `report.py` | The report and the decision rules |
-| `factkeep_cli.py` | The only place that knows the command line. **Its options are guesses until a build exists** |
+| `factkeep_cli.py` | The only place that knows the command line. Fitted to commit 089c7e0 |
 | `abuse.py` | The abuse list |
 | `selftest.py`, `fake_claude.py`, `toy_factkeep.py` | The proof that all this can tell good from bad. The toy is not Factkeep |
 | `pilots/` | What trial runs taught us. Not results |

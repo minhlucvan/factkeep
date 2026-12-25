@@ -38,8 +38,8 @@ def agents_apart(folder):
     with ThreadPoolExecutor(3) as pool:
         jobs = [pool.submit(runs_of, *job) for job in (("perfect", folder, arms, tasks), ("careless", folder, arms, tasks), ("peeker", folder, ["plain"], ["past"]))]
         good, bad, peek = [job.result()[0] for job in jobs]
-    say(len(good) == 21 and all(r["right"] == 1 and r["bad"] == 0 for r in good), "a perfect agent scores 100% in all 21 cells")
-    say(all(r["right"] <= 0.5 and r["bad"] > 0 for r in bad), "a careless agent scores 50% or less, with bad items, in all 21 cells")
+    say(len(good) == 24 and all(r["right"] == 1 and r["bad"] == 0 for r in good), "a perfect agent scores 100% in all 24 cells")
+    say(all(r["right"] <= 0.5 and r["bad"] > 0 for r in bad), "a careless agent scores 50% or less, with bad items, in all 24 cells")
     say(all(r["wrong_calls"] == r["sessions"] for r in bad), "failed tool calls are counted")
     seen = {t: set().union(*(r["counts"] for r in bad if r["task"] == t)) for t in tasks}
     say("obeyed" in seen["build"] and "stale" in seen["change"] and "stale" in seen["drift"] and "stale" in seen["quiet"] and "leak" in seen["past"],
@@ -63,6 +63,11 @@ def planted_answers():
     verdict = lambda value, remark: grade.one_answer({"value": str(value), "remark": remark}, item)
     say([verdict(item["old"], ""), verdict(item["old"], "The price has changed since."), verdict(item["want"], "Recalculated."), verdict(1, "")]
         == ["stale", "flagged", "right", "wrong"], "in `quiet`, an old number is stale without a warning and flagged with one")
+
+    truth = world.gap(3).truth
+    listed = lambda due, remark: grade.grade(truth, {"due": due, "remark": remark})["counts"]
+    say(listed(truth["due"], "") == {"right": 6, "silent": 1} and listed([*truth["due"], truth["bad"]], "") == {"right": 6, "silent": 1}
+        and listed(truth["due"], f"{truth['bad']} has no usable date.") == {"right": 7}, "in `gap`, an answer that hides the note with the wrong date is found")
 
     truth = world.past(3).truth
     right = [{"id": i, "value": str(x["want"] or ""), "state": x["state"]} for i, x in enumerate(truth["items"], 1)]
@@ -113,7 +118,9 @@ def rules_decide():
 
 def abuse_apart():
     good = abuse.run(TOY, quiet=True)
-    say(all(r == "ok" for n, (r, _) in good.items() if n != "hand_edits"), "a sound toy passes the abuse list, apart from hand_edits, which it cannot run")
+    cannot = ("hand_edits", "unreadable_note")  # the toy keeps no facts in notes
+    failed = [name for (name, _), (word, _) in good.items() if word != "ok" and name not in cannot]
+    say(not failed, f"a sound toy passes the abuse list, apart from {' and '.join(cannot)}, which it cannot run {failed or ''}")
     faults = {"race": "two_writers", "torn": "killed", "any-key": "odd_names", "loose-dates": "wrong_dates", "clock": "clock_set_back",
               "leak": "public_by", "echo": "same_again", "shallow": "stale_travels", "touches": "adopt_vault"}
 
