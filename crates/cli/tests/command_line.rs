@@ -278,7 +278,6 @@ fn a_project_in_sqlite() {
 }
 
 #[test]
-#[ignore = "needs the real store"]
 fn a_project_in_a_vault() {
     a_project_from_start_to_finish("vault://./knowledge");
 }
