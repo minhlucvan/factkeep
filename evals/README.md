@@ -1,6 +1,6 @@
 # Evaluation
 
-Does an agent with Factkeep do better than the same agent with plain files and good instructions? The rules are in [DESIGN.md](DESIGN.md). Needs Python 3.12 or later and a signed-in `claude`. macOS or Linux.
+Does an agent with Factkeep do better than the same agent with plain files and good instructions? The rules are in [DESIGN.md](DESIGN.md). Needs Python and a signed-in `claude`. Tried only with Python 3.14 on macOS.
 
 Prove the harness, with fake agents and no model (about 30 seconds):
 
@@ -33,4 +33,4 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `selftest.py`, `fake_claude.py`, `toy_factkeep.py` | The proof that all this can tell good from bad. The toy is not Factkeep |
 | `pilots/` | What trial runs taught us. Not results |
 
-Agents work in a temporary folder. Their shell has no network and cannot read this repository. A run that still names it is thrown away.
+Agents work in a temporary folder. Their shell is told to run without network and without reading this repository. No run has tested that wall, so every tool call is also searched, and a run that names the repository or the home folder is thrown away.
