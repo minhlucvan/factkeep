@@ -31,12 +31,13 @@ pub(crate) async fn from_the_other_calls<S: Store + ?Sized>(
 
 fn part(all: impl Iterator<Item = Record>, after: CommitId, limit: usize) -> Changed {
     let mut records: Vec<Record> = all.filter(|record| record.commit > after).collect();
+    let last = records.iter().map(|record| record.commit).max().unwrap_or(after);
     records.sort_by(|a, b| (a.commit, &a.key).cmp(&(b.commit, &b.key)));
-    if let Some(last) = limit.checked_sub(1).and_then(|last| records.get(last)).map(|record| record.commit) {
-        records.retain(|record| record.commit <= last);
+    if let Some(end) = limit.checked_sub(1).and_then(|end| records.get(end)).map(|record| record.commit) {
+        records.retain(|record| record.commit <= end);
     }
     let upto = records.last().map_or(after, |record| record.commit);
-    Changed { records, unreadable: Vec::new(), upto }
+    Changed { records, unreadable: Vec::new(), upto, last }
 }
 
 async fn everything<S: Store + ?Sized>(store: &S) -> Result<Everything, StoreError> {
