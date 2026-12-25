@@ -73,6 +73,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/add-file-surface/proposal|add-file-surface]]
+- [[changes/add-server/proposal|add-server]]
 - [[changes/add-tasks/proposal|add-tasks]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/cheap-command-line/proposal|cheap-command-line]]

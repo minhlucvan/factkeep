@@ -21,7 +21,7 @@ A request SHALL be answered only with a key that is known and has not ended. The
 #### Scenario: A key is ended while the server runs
 - **GIVEN** a request that waits for news
 - **WHEN** its key is ended with the command
-- **THEN** the next request is refused, and the waiting one ends without news within a few seconds
+- **THEN** the next request is refused, and the waiting one gets the same refusal within a few seconds
 
 ### Requirement: A key is shown once
 A key SHALL hold 256 random bits and be printed once, when it is made. The server SHALL keep only its SHA-256, and MUST NOT write a key to a file, a log or an answer.
@@ -106,7 +106,7 @@ The backup command SHALL make a copy that a server can run on, with every file t
 - **THEN** a server starts on the copy, and every fact in it has its files
 
 ### Requirement: The log tells no secrets
-The server SHALL write one line for each request with the route, the result, the time and the name of the key. It MUST NOT write a key, a query, the key of a fact or any content.
+The server SHALL write one line for each request with the route, the result, the time and the name of the key. It MUST NOT write a key, a query, the key of a fact or any content. Only when the storage is damaged MAY a line name the fact that cannot be read.
 
 #### Scenario: Someone reads the log
 - **WHEN** requests with secret words in the address, the query, the headers and the body were made
