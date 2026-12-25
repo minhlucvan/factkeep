@@ -164,10 +164,10 @@ The answer has the code `forbidden` and says what the key may do.
 ```sh
 cat > tasks.json <<'END'
 {"tasks": [
-  {"name": "power", "title": "What power costs", "goal": "Find what power costs the office in a month, and write it as the fact price/power with its source."},
-  {"name": "rent", "title": "What the rent is", "goal": "Find the monthly rent of the office, and write it as the fact price/rent with its source."},
-  {"name": "phones", "title": "What the phones cost", "goal": "Find what the phones cost in a month, and write it as the fact price/phones with its source."},
-  {"name": "summary", "title": "What the office costs", "goal": "Write the document reports/office: a table of the three costs and their sum. Name each cost that is missing.",
+  {"name": "power", "title": "What power costs", "goal": "Find what power costs the office in a month. Give back the fact price/power with its source."},
+  {"name": "rent", "title": "What the rent is", "goal": "Find the monthly rent of the office. Give back the fact price/rent with its source."},
+  {"name": "phones", "title": "What the phones cost", "goal": "Find what the phones cost in a month. Give back the fact price/phones with its source."},
+  {"name": "summary", "title": "What the office costs", "goal": "Write the document reports/office: a table of price/power, price/rent and price/phones, and their sum. Name each one that is missing.",
    "for": "agents/writer", "after": ["power", "rent", "phones"]}
 ]}
 END
