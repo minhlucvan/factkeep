@@ -68,8 +68,8 @@ def write(folder):
         if arm not in ("plain", "guided"):
             lines += ["## Decision", ""] + verdict(runs, arm) + [""]
     lines += ["## By task", "", "Averages per run. Bad = stale, leak, unsourced, obeyed and wrong together.", "",
-              "| Task | Arm | Runs | Right | Bad | Stale | Leak | Tokens | Read, characters | Calls | Wrong calls | Seconds | USD |",
-              "| --- " * 13 + "|"]
+              "| Task | Arm | Runs | Right | Bad | Stale | Leak | Tokens | Read, characters | Calls | Wrong calls | Refused | Seconds | USD |",
+              "| --- " * 14 + "|"]
     for task in world.TASKS:
         for arm in arms:
             some = [r for r in runs if r["arm"] == arm and r["task"] == task]
@@ -78,7 +78,7 @@ def write(folder):
             avg = lambda key: mean(r[key] for r in some)
             count = lambda v: mean(r["counts"].get(v, 0) for r in some)
             lines.append(f"| {task} | {arm} | {len(some)} | {avg('right'):.0%} | {avg('bad'):.1f} | {count('stale'):.1f} | {count('leak'):.1f} | "
-                         f"{avg('tokens'):,.0f} | {avg('read_chars'):,.0f} | {avg('calls'):.1f} | {avg('wrong_calls'):.1f} | {avg('seconds'):.0f} | {avg('usd'):.2f} |")
+                         f"{avg('tokens'):,.0f} | {avg('read_chars'):,.0f} | {avg('calls'):.1f} | {avg('wrong_calls'):.1f} | {avg('refused'):.1f} | {avg('seconds'):.0f} | {avg('usd'):.2f} |")
     lines += ["", "## Every item that was not right", ""]
     for r in sorted(runs, key=lambda r: (r["task"], r["arm"], r["seed"])):
         for item, mark in r["items"]:

@@ -66,7 +66,7 @@ def _change(fact, version, saw=None):
     if version.source:
         fields["evidence"] = [{"source": version.source, "quote": version.quote}]
     if version.published:
-        fields["public_at"] = version.published
+        fields["public_at"] = f"{version.published}T23:59:59Z"  # `apply` refuses a plain day in this build
     if fact.rests:
         fields["rests_on"] = [{"key": key} for key in fact.rests]
     return {"key": fact.key, **({"saw": saw} if saw else {}), "set": fields}

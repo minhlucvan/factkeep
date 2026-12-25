@@ -40,13 +40,23 @@ def command(claude, model, schema, budget, mcp=None):
     return args + ["--allowedTools", ",".join(allowed)]
 
 
+def modern_bash():
+    """macOS has bash 3.2, in which Claude Code refuses some commands."""
+    for path in ("/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/usr/bin/bash", "/bin/bash"):
+        if Path(path).exists():
+            major = subprocess.run([path, "-c", "echo ${BASH_VERSINFO[0]}"], capture_output=True, text=True).stdout.strip()
+            if major.isdigit() and int(major) >= 5:
+                return path
+    raise SystemExit("Agents need bash 5 or later. On macOS: brew install bash")
+
+
 def environment(bin_dir, extra=None):
     """Without the variables of a session that may have started us, and without anyone's own shell set-up.
 
     With zsh, the agent's shell loads ~/.zshrc, and an alias for `ls` there once hid all notes from an agent."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
     env["PATH"] = os.pathsep.join([str(bin_dir), str(Path(sys.executable).parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
-    env["SHELL"] = "/bin/bash"
+    env["SHELL"] = modern_bash()
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
     return {**env, **(extra or {})}
 
@@ -61,6 +71,12 @@ def tainted(calls, folder):
         if call["tool"] == "Bash" and "command not found: factkeep" in call.get("result", ""):
             return "the agent could not find factkeep"
     return ""
+
+
+def refused(call):
+    """Claude Code itself did not run it. That says nothing about the product or the agent."""
+    text = call.get("result", "")
+    return "has been denied because Claude Code" in text or "Claude Code did not run this command" in text
 
 
 def measure(events, folder):
@@ -90,7 +106,8 @@ def measure(events, folder):
         "tokens": sum(tokens.values()), "token_kinds": tokens,
         "usd": result.get("total_cost_usd", 0),
         "calls": len(done),
-        "wrong_calls": sum(c.get("error", False) for c in done),
+        "wrong_calls": sum(c.get("error", False) and not refused(c) for c in done),
+        "refused": sum(refused(c) for c in done),
         "read_chars": sum(len(c.get("result", "")) for c in done),
         "tainted": tainted(done, folder),
     }

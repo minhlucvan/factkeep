@@ -1,6 +1,6 @@
 # Evaluation
 
-Does an agent with Factkeep do better than the same agent with plain files and good instructions? The rules are in [DESIGN.md](DESIGN.md). Needs Python and a signed-in `claude`. Tried only with Python 3.14 on macOS.
+Does an agent with Factkeep do better than the same agent with plain files and good instructions? The rules are in [DESIGN.md](DESIGN.md). Needs Python, bash 5 or later and a signed-in `claude`. Tried only with Python 3.14 on macOS.
 
 Prove the harness, with fake agents and no model (about 30 seconds):
 

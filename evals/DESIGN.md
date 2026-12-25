@@ -56,7 +56,7 @@ A run is **tainted** if a tool call names the repository, the answers or the hom
 2. Bad items per run. Stale and leak are also shown alone.
 3. Reading: characters returned by tools. This does not depend on caching.
 4. Tokens (input, cached and output together), money, time.
-5. Wrong tool calls: calls that returned an error or were refused.
+5. Wrong tool calls: calls that returned an error. Calls that Claude Code itself refused to run are counted apart, because they say nothing about the product.
 
 ## Runs and comparison
 
@@ -110,3 +110,5 @@ The roadmap also asks for ten times less reading to catch up. The report gives t
 - **The vaults of `adopt` and `gap` are now Git repositories** with a commit of March and one of July, in every arm, because Factkeep finds stale notes by what Git recorded. The dates written in the notes say the same, so nobody needs Git. The notes also have a `kind`. Due dates that fall on the day itself are gone, because a day counts until its end in Factkeep.
 - In the arm `factkeep` the store is a vault, and the owner's one-time work is done beforehand: `init`, and a settings file saying that `source` means evidence.
 - The arm `mcp` cannot run: this build has no server.
+
+**9. After a first pilot with Factkeep on seed 1.** Three faults of the harness, none of them about an answer. The old bash of macOS made Claude Code refuse some commands, so agents now get bash 5. Calls that Claude Code refuses are counted apart from wrong calls. The harness now gives `apply` a full moment as the public date, because this build refuses a plain day there; agents still meet that fault themselves.
