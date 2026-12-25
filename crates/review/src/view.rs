@@ -14,6 +14,7 @@ use factkeep_core::{
 };
 use serde_json::json;
 
+use crate::api::Answer;
 use crate::change::{Line, cells, cites_moved, kinds, lines, words_soon};
 use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, shown, unchecked, under};
 use crate::files::{self, Show};
@@ -109,6 +110,40 @@ impl<S: Store> Desk<S> {
             "facts_total": listed.len(),
             "cannot_read": cannot_read(&bad),
             "cannot_read_total": bad.len(),
+        }))
+    }
+
+    /// Where each artifact below a scope stands, and its newest version that can be relied on: one that a person
+    /// approved, or that says itself it is supported.
+    pub async fn standings(&self, scope: &Key) -> Result<Vec<Value>, Answer> {
+        let found = async {
+            let keys = self.keys(Some(scope)).await?;
+            let reviewed = self.reviewed(&keys, &mut Bad::new()).await?;
+            Ok(keys
+                .iter()
+                .zip(&reviewed)
+                .filter_map(|(key, reviewed)| self.standing(key, reviewed))
+                .collect())
+        };
+        found.await.map_err(|error: StoreError| Refusal::from(error).into())
+    }
+
+    fn standing(&self, key: &Key, reviewed: &Reviewed) -> Option<Value> {
+        let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
+        let stand = self.stand(newest, reviewed);
+        // The last decision about a version counts.
+        let decided: BTreeMap<Version, Act> = self.decided(reviewed).into_iter().collect();
+        let good = |record: &&Record| match decided.get(&record.version) {
+            Some(act) => *act == Act::Approve,
+            None => record.fact.status == Status::Supported,
+        };
+        Some(json!({
+            "key": key,
+            "title": title(&newest.fact),
+            "version": newest.version,
+            "recorded_at": newest.recorded_at,
+            "standing": standing_name(stand.standing),
+            "approved": reviewed.versions.iter().rev().find(good).map(|record| record.version),
         }))
     }
 

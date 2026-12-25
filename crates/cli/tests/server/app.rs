@@ -1,0 +1,444 @@
+//! The web app for a team: what the page asks for, and what each key gets.
+
+use serde_json::{Value, json};
+
+use crate::client::{Answer, Folder, HELLO, Server, commit};
+use crate::keys::origin;
+use crate::people::{get, sign_in};
+
+/// A browser that signed in with a key.
+struct Browser<'a> {
+    server: &'a Server,
+    cookie: String,
+}
+
+impl<'a> Browser<'a> {
+    fn new(server: &'a Server, key: &str) -> Self {
+        Self { server, cookie: sign_in(server, key) }
+    }
+
+    fn get(&self, path: &str) -> Answer {
+        get(self.server, &self.cookie, path)
+    }
+
+    fn post(&self, path: &str, body: &Value) -> Answer {
+        let headers = [("Cookie", self.cookie.as_str()), origin(&self.server.address)[0]];
+        let headers = [&headers[..], &[("Content-Type", "application/json")]].concat();
+        self.server.ask("POST", path, &headers, body.to_string().as_bytes())
+    }
+
+    fn artifact(&self, key: &str) -> Value {
+        self.get(&format!("/api/artifact?key={key}")).is(200).json()
+    }
+
+    fn decide(&self, view: &Value, act: &str, words: &str) -> Answer {
+        let body = json!({
+            "key": view["key"], "version": view["version"], "shown": view["shown"], "act": act, "words": words,
+        });
+        self.post("/api/decide", &body)
+    }
+}
+
+fn document(key: &str, saw: Option<u64>, text: &str) -> Value {
+    json!({"key": key, "saw": saw, "artifact": {"_artifact": {"title": key, "body": {"markdown": text}}}})
+}
+
+fn push(server: &Server, key: &str, made: &[Value]) -> Value {
+    server.post(key, "/v1/team/push", &json!({"artifacts": made})).is(200).json()
+}
+
+fn assign(server: &Server, key: &str, tasks: &Value) -> Vec<String> {
+    let made = server.post(key, "/v1/team/assign", &json!({"tasks": tasks})).is(200).json();
+    made["tasks"].as_array().unwrap().iter().map(|key| key.as_str().unwrap().to_owned()).collect()
+}
+
+fn task(name: &str, after: &[&str]) -> Value {
+    json!({"name": name, "title": format!("Do {name}"), "goal": "Write it down", "after": after})
+}
+
+/// Scenario: team-app: Someone is not signed in
+#[test]
+fn a_stranger_sees_nothing() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    push(&server, &agent, &[document("reports/secret", None, "Nobody knows")]);
+    let ana = Browser::new(&server, &person);
+    let open = json!({"key": "reports/secret", "version": 1});
+    let frame = ana.post("/api/frame", &open);
+    assert_eq!(frame.status, 400, "a document needs no frame: {}", frame.text());
+
+    for path in ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/activity", "/new"] {
+        let page = ana.get(path).is(200);
+        assert!(page.text().contains("/team.js"), "{path}");
+        let policy = page.header("content-security-policy").unwrap();
+        assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
+        assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
+        let stranger = server.ask("GET", path, &[], b"");
+        assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
+    }
+    for path in
+        ["/api/home", "/api/agents", "/api/activity", "/api/keys", "/api/artifact?key=reports%2Fsecret"]
+    {
+        ana.get(path);
+        let stranger = server.ask("GET", path, &[], b"");
+        assert!(stranger.status != 200 && !stranger.text().contains("secret"), "{path}: {}", stranger.text());
+    }
+    server.ask("POST", "/api/decide", &origin(&server.address), b"{}").refused(401, "no_key");
+}
+
+/// Scenario: team-app: Someone asks for another workspace
+#[test]
+fn one_workspace_never_shows_in_another() {
+    let folder = Folder::new();
+    let theirs = folder.key("beta", "agents/writer", "work").1;
+    let boss = folder.key("beta", "people/bo", "manage");
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    push(&server, &theirs, &[document("reports/hidden", None, "Not for you")]);
+    let hidden = assign(&server, &boss.1, &json!([task("hidden", &[])])).remove(0);
+    let bo = Browser::new(&server, &boss.1);
+    let view = bo.artifact("reports/hidden");
+
+    let ana = Browser::new(&server, &person);
+    for path in ["/api/home", "/api/agents", "/api/activity", "/api/keys"] {
+        let seen = ana.get(path).is(200).text();
+        assert!(
+            !seen.contains("hidden") && !seen.contains(&boss.0) && !seen.contains("people/bo"),
+            "{path}: {seen}"
+        );
+    }
+    for path in ["artifact", "file", "content", "made"] {
+        let path = format!("/api/{path}?key=reports%2Fhidden&version=1&path=a");
+        let status = ana.get(&path).status;
+        assert!(status == 404 || (path.contains("made") && status == 200), "{path}: {status}");
+        assert!(!ana.get(&path).text().contains("Not for you"));
+    }
+    assert_eq!(ana.post("/api/chain", &json!({"task": hidden})).status, 404);
+    assert_eq!(ana.decide(&view, "approve", "").status, 404);
+    assert_eq!(ana.post("/api/frame", &json!({"key": "reports/hidden", "version": 1})).status, 404);
+    ana.post("/api/keys/end", &json!({"id": boss.0})).refused(404, "not_found");
+    assert_eq!(bo.artifact("reports/hidden")["standing"], "waiting");
+    bo.get("/api/keys").is(200);
+}
+
+/// Scenario: team-app: The key ends while the page is open
+#[test]
+fn an_ended_key_can_do_nothing_more() {
+    let folder = Folder::new();
+    let (id, person) = folder.key("acme", "people/ana", "approve");
+    let boss = folder.key("acme", "people/bo", "manage").1;
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    push(&server, &agent, &[document("reports/a", None, "One")]);
+    let ana = Browser::new(&server, &person);
+    let view = ana.artifact("reports/a");
+    Browser::new(&server, &boss).post("/api/keys/end", &json!({"id": id})).is(200);
+    ana.decide(&view, "approve", "").refused(401, "no_key");
+    assert_ne!(ana.get("/api/home").status, 200);
+}
+
+/// Scenario: team-app: A person opens a task in a chain
+#[test]
+fn a_chain_has_all_its_arrows() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let tasks = json!([
+        task("first", &[]),
+        task("left", &["first"]),
+        task("right", &["first"]),
+        task("last", &["left", "right"]),
+    ]);
+    let keys = assign(&server, &person, &tasks);
+    let ana = Browser::new(&server, &person);
+    // Its brother is no ancestor and no follower, and a picture without it would tell a wrong story.
+    let chain = ana.post("/api/chain", &json!({"task": keys[1]})).is(200).json();
+    assert_eq!(chain["story"]["task"]["title"], "Do left");
+    let mut lines: Vec<_> =
+        chain["lines"].as_array().unwrap().iter().map(|line| line["key"].clone()).collect();
+    lines.sort_by_key(ToString::to_string);
+    let mut all: Vec<Value> = keys.iter().map(|key| json!(key)).collect();
+    all.sort_by_key(ToString::to_string);
+    assert_eq!(lines, all);
+    let arrow = |from: usize, to: usize| json!({"from": keys[from], "to": keys[to], "asked": false});
+    let arrows = chain["arrows"].as_array().unwrap();
+    for wanted in [arrow(0, 1), arrow(0, 2), arrow(1, 3), arrow(2, 3)] {
+        assert!(arrows.contains(&wanted), "{wanted} is not in {arrows:?}");
+    }
+    assert_eq!(arrows.len(), 4);
+}
+
+/// Scenario: team-app: A person approves on the server
+#[test]
+fn an_approval_has_the_name_of_the_key() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let ana_key = folder.key("acme", "people/ana", "approve").1;
+    let bo_key = folder.key("acme", "people/bo", "read").1;
+    let mut server = folder.serve();
+    push(&server, &agent, &[document("reports/weekly", None, "# Week 1")]);
+    let ana = Browser::new(&server, &ana_key);
+    let view = ana.artifact("reports/weekly");
+    assert_eq!((&view["standing"], &view["by"]), (&json!("waiting"), &json!("people/ana")));
+    ana.decide(&view, "approve", "").is(200);
+    // Nobody can put another name on it, not even who may approve.
+    push(&server, &agent, &[document("reports/weekly", Some(1), "# Week 2")]);
+    let view = ana.artifact("reports/weekly");
+    assert_eq!(
+        (&view["standing"], &view["before"], &view["since"]),
+        (&json!("waiting"), &json!(1), &json!(1))
+    );
+    let forged = json!({"_review": {"act": "approve", "by": "people/bo"}});
+    let body = json!({
+        "writes": [{"key": "sys/reviews/reports/weekly/decision", "fact": {
+            "value": forged, "kind": "asserted", "status": "supported",
+            "rests_on": [{"key": "reports/weekly", "version": 2}],
+        }}],
+        "expected": [{"key": "sys/reviews/reports/weekly/decision", "version": 1}],
+    });
+    server.post(&ana_key, "/v1/store/commit", &body).is(200);
+
+    server.stop();
+    assert_eq!(server.ended(), Some(0));
+    drop(server);
+    let server = folder.serve();
+    let bo = Browser::new(&server, &bo_key);
+    let view = bo.artifact("reports/weekly");
+    assert_eq!(view["standing"], "approved");
+    assert_eq!(view["decision"]["by"], "people/ana", "the name comes from the key");
+    let home = bo.get("/api/home").is(200).json();
+    assert_eq!(home["artifacts"][0]["standing"], "approved");
+}
+
+/// Scenario: team-app: An agent tries to approve
+#[test]
+fn only_who_may_approve_can() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let reader = folder.key("acme", "people/bo", "read").1;
+    let worker = folder.key("acme", "people/cy", "work").1;
+    let server = folder.serve();
+    push(&server, &agent, &[document("reports/a", None, "One")]);
+    for key in [&agent, &reader, &worker] {
+        let someone = Browser::new(&server, key);
+        let view = someone.artifact("reports/a");
+        assert_eq!(someone.decide(&view, "approve", "").status, 403);
+        assert_eq!(someone.decide(&view, "refuse", "No").status, 403);
+        let comment = json!({"key": "reports/a", "version": 1, "shown": view["shown"], "words": "Hm"});
+        assert_eq!(someone.post("/api/comment", &comment).status, 403);
+        for status in ["proposed", "supported"] {
+            let review = json!({"_review": {"act": "approve", "by": "people/ana"}});
+            let raw = commit("sys/reviews/reports/a/decision", &review, status);
+            server.post(key, "/v1/store/commit", &raw).refused(403, "forbidden");
+        }
+        assert_eq!(someone.artifact("reports/a")["standing"], "waiting");
+    }
+}
+
+/// Scenario: team-app: Someone wonders who made it
+#[test]
+fn an_artifact_names_the_task_that_made_it() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    push(
+        &server,
+        &agent,
+        &[document("agents/writer", None, "Write well"), document("notes/source", None, "Seen")],
+    );
+    ana.decide(&ana.artifact("agents/writer"), "approve", "").is(200);
+    let mut asked = task("weekly", &[]);
+    asked["inputs"] = json!([{"key": "notes/source"}]);
+    let key = assign(&server, &person, &json!([asked])).remove(0);
+    let claimed = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json();
+    let done = json!({"held": claimed["held"], "done": true, "artifacts": [document("reports/weekly", None, "# Week")]});
+    server.post(&agent, "/v1/team/push", &done).is(200);
+
+    let made = ana.get("/api/made?key=reports%2Fweekly").is(200).json();
+    let made = &made["made"][0];
+    assert_eq!((&made["version"], &made["task"]), (&json!(1), &json!(key)));
+    assert_eq!(made["title"], "Do weekly");
+    assert_eq!(made["agent"], json!({"key": "agents/writer", "version": 1}));
+    assert_eq!(made["inputs"][0]["key"], "notes/source");
+    assert_eq!(made["inputs"][0]["version"], 1);
+    assert_eq!(ana.get("/api/made?key=notes%2Fsource").is(200).json()["made"], json!([]));
+}
+
+/// Scenario: team-app: An artifact names large files
+/// Scenario: team-app: An agent's page tries to act
+#[test]
+fn files_of_the_workspace_are_shown_and_closed_in() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let other = folder.key("beta", "people/bo", "manage").1;
+    let server = folder.serve();
+    let (bytes, sha) = HELLO;
+    server.with(&agent, "PUT", &format!("/v1/files/{sha}"), bytes).is(201);
+    let size = bytes.len();
+    let files = json!({"title": "Kit", "body": {"folder": {"a/read.md": {"sha256": sha, "size": size}, "page.html": {"sha256": sha, "size": size}}}});
+    push(&server, &agent, &[json!({"key": "kits/a", "artifact": {"_artifact": files}})]);
+    let ana = Browser::new(&server, &person);
+    let file = ana.get("/api/file?key=kits%2Fa&version=1&path=a%2Fread.md").is(200).json();
+    assert_eq!((&file["show"], &file["blocks"][0]["text"]), (&json!("text"), &json!("hello file")));
+    let content = ana.get("/api/content?key=kits%2Fa&version=1&path=a%2Fread.md").is(200);
+    assert_eq!(content.body, bytes);
+    assert_eq!(content.header("content-disposition"), Some("attachment"));
+
+    let frame =
+        ana.post("/api/frame", &json!({"key": "kits/a", "version": 1, "path": "page.html"})).is(200).json();
+    let address = frame["frame"].as_str().unwrap();
+    let page = ana.get(address).is(200);
+    let policy = page.header("content-security-policy").unwrap();
+    assert!(policy.starts_with("sandbox; default-src 'none'") && !policy.contains("script"), "{policy}");
+    assert!(page.text().contains("hello file"));
+    // The address alone opens nothing, also not for someone of another team.
+    assert!(!server.ask("GET", address, &[], b"").text().contains("hello file"));
+    assert_eq!(Browser::new(&server, &other).get(address).status, 404);
+}
+
+/// Scenario: team-app: A person makes a key
+#[test]
+fn a_new_key_is_shown_once() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let made = ana
+        .post("/api/keys/add", &json!({"name": "agents/writer", "role": "work", "days": 30}))
+        .is(200)
+        .json();
+    let secret = made["secret"].as_str().unwrap();
+    assert_eq!(server.with(secret, "GET", "/v1/me", b"").is(200).json()["name"], "agents/writer");
+    assert_eq!(server.with(secret, "GET", "/v1/me", b"").json()["workspace"], "acme");
+    for path in ["/api/keys", "/api/agents", "/api/activity", "/"] {
+        assert!(!ana.get(path).is(200).text().contains(&secret[3..]), "{path}");
+    }
+    let keys = ana.get("/api/keys").json();
+    let line = keys["keys"].as_array().unwrap().iter().find(|key| key["id"] == made["key"]["id"]).unwrap();
+    assert!(line["name"] == "agents/writer" && line["role"] == "work" && !line["ends_at"].is_null());
+    assert!(server.log.lock().unwrap().iter().all(|line| !line.contains(&secret[3..])));
+    // An agent never gets more than work, and a request cannot name a workspace.
+    ana.post("/api/keys/add", &json!({"name": "agents/writer", "role": "approve"})).refused(400, "invalid");
+    let elsewhere = json!({"name": "people/bo", "role": "manage", "workspace": "beta"});
+    ana.post("/api/keys/add", &elsewhere).refused(400, "invalid");
+}
+
+/// Scenario: team-app: A person ends a key
+#[test]
+fn a_person_ends_a_key_but_not_their_own() {
+    let folder = Folder::new();
+    let (id, person) = folder.key("acme", "people/ana", "manage");
+    let (agent_id, agent) = folder.key("acme", "agents/writer", "work");
+    let (other, other_key) = folder.key("beta", "agents/writer", "work");
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    ana.post("/api/keys/end", &json!({"id": agent_id})).is(200);
+    server.with(&agent, "GET", "/v1/me", b"").refused(401, "no_key");
+    ana.post("/api/keys/end", &json!({"id": id})).refused(400, "invalid");
+    ana.post("/api/keys/end", &json!({"id": other})).refused(404, "not_found");
+    ana.post("/api/keys/end", &json!({"id": "nothing"})).refused(404, "not_found");
+    server.with(&other_key, "GET", "/v1/me", b"").is(200);
+    ana.get("/api/keys").is(200);
+}
+
+/// Scenario: team-app: A key may not manage
+#[test]
+fn only_a_manager_learns_of_keys() {
+    let folder = Folder::new();
+    let (id, _) = folder.key("acme", "people/ana", "manage");
+    let server = folder.serve();
+    for (name, role) in [("people/bo", "approve"), ("people/cy", "work"), ("people/di", "read")] {
+        let someone = Browser::new(&server, &folder.key("acme", name, role).1);
+        someone.get("/api/keys").refused(403, "forbidden");
+        someone
+            .post("/api/keys/add", &json!({"name": "people/eve", "role": "read"}))
+            .refused(403, "forbidden");
+        someone.post("/api/keys/end", &json!({"id": id})).refused(403, "forbidden");
+        assert!(!someone.get("/api/agents").is(200).text().contains(&id));
+    }
+}
+
+/// Scenario: team-app: A new version of an agent waits
+#[test]
+fn an_agent_has_an_approved_and_a_waiting_version() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    push(&server, &agent, &[document("agents/writer", None, "Write")]);
+    ana.decide(&ana.artifact("agents/writer"), "approve", "").is(200);
+    push(&server, &agent, &[document("agents/writer", Some(1), "Write well")]);
+    assign(&server, &person, &json!([task("a", &[])]));
+    server.post(&agent, "/v1/team/claim", &json!({})).is(200);
+    let agents = ana.get("/api/agents").is(200).json();
+    let writer = &agents["agents"][0];
+    assert_eq!(writer["key"], "agents/writer");
+    assert_eq!(
+        (&writer["approved"], &writer["version"], &writer["standing"]),
+        (&json!(1), &json!(2), &json!("waiting"))
+    );
+    assert_eq!(writer["works"][0]["title"], "Do a");
+    assert_eq!(writer["works"][0]["instance"], "default");
+    assert_eq!(writer["works_total"], 1);
+}
+
+/// Scenario: team-app: An agent works while someone looks
+#[test]
+fn the_activity_says_who_did_what() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let key = assign(&server, &person, &json!([task("a", &[])])).remove(0);
+    let ana = Browser::new(&server, &person);
+    let first = ana.get("/api/activity").is(200).json();
+    assert_eq!(first["changed"][0]["key"], json!(key));
+    assert_eq!(
+        (&first["changed"][0]["title"], &first["changed"][0]["state"]),
+        (&json!("Do a"), &json!("open"))
+    );
+    assert_eq!(first["changed"][0]["by"]["person"], "people/ana");
+    let claimed = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json();
+    push(&server, &agent, &[document("reports/a", None, "One")]);
+    let since = ana.get(&format!("/api/activity?since={}", first["upto"])).is(200).json();
+    let changed = since["changed"].as_array().unwrap();
+    assert_eq!(changed.len(), 2, "the newest stands first: {changed:?}");
+    assert_eq!((&changed[0]["key"], &changed[0]["title"]), (&json!("reports/a"), &json!("reports/a")));
+    assert_eq!(
+        (&changed[1]["state"], &changed[1]["by"]["agent"]),
+        (&json!("claimed"), &json!("agents/writer"))
+    );
+    assert_eq!(claimed["held"]["task"], json!(key));
+}
+
+/// Scenario: team-app: Names and goals hold markup
+#[test]
+fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    for path in ["/w/%3Cscript%3Ealert(1)%3C/script%3E", "/w/a%22onload=x", "/t/%3Cb%3E"] {
+        assert!(
+            !ana.get(path).text().contains("alert(1)") && !ana.get(path).text().contains("onload"),
+            "{path}"
+        );
+    }
+    for path in ["/", "/app.js", "/team.js", "/app.css", "/team.css", "/icon.svg"] {
+        let text = ana.get(path).is(200).text();
+        let addresses = text.matches("://").count();
+        let own = text.matches("http://www.w3.org/2000/svg").count();
+        assert_eq!(addresses, own, "{path} names another computer");
+        for danger in
+            ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"]
+        {
+            assert!(!text.contains(danger), "{path} has {danger}");
+        }
+    }
+}

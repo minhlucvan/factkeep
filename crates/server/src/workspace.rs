@@ -2,12 +2,14 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 
 use factkeep_app::Error;
 use factkeep_contract::{
     At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Status, Store, StoreError,
     Write,
 };
+use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
 use factkeep_team::shapes::{Role, Who};
@@ -22,6 +24,10 @@ pub(crate) struct Workspace {
     pub store: Arc<Told>,
     pub files: Arc<Files>,
     pub team: Team<Told>,
+    /// What everyone who looks at its artifacts in a browser shares.
+    pub room: Arc<Room>,
+    /// The last commit that the web app has heard of. It may be behind, and never ahead.
+    pub seen: AtomicU64,
 }
 
 impl Workspace {
@@ -34,7 +40,14 @@ impl Workspace {
         let kept = Arc::clone(&files);
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |key, value| missing(&kept, key, value).map_or(Ok(()), Err));
-        Ok(Self { store, files, team })
+        let kept = Arc::clone(&files);
+        let read = Box::new(move |sha: &str, size: u64| match Sha::parse(sha) {
+            Some(sha) => kept.small(&sha, size),
+            None => Ok(None),
+        });
+        // Only a key of a person can write below `sys/`, and its name goes on the commit: see `Guarded`.
+        let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, "/v1/files/")));
+        Ok(Self { store, files, team, room, seen: AtomicU64::new(0) })
     }
 }
 

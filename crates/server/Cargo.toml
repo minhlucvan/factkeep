@@ -15,6 +15,7 @@ axum.workspace = true
 factkeep-app.workspace = true
 factkeep-contract.workspace = true
 factkeep-mcp.workspace = true
+factkeep-review.workspace = true
 factkeep-store-sqlite.workspace = true
 factkeep-team.workspace = true
 getrandom.workspace = true

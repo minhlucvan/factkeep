@@ -1,8 +1,9 @@
 //! One server for many teams: facts, files and tasks over HTTP, for whoever has a key.
 //!
-//! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`]
-//! and [`mcp`] are the two ways in. A way in that is added there cannot forget these checks.
+//! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`],
+//! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
 
+mod app;
 mod body;
 mod caller;
 mod files;
