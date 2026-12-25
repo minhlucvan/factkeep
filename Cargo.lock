@@ -259,9 +259,11 @@ dependencies = [
 name = "factkeep-team"
 version = "0.0.0"
 dependencies = [
+ "factkeep-app",
  "factkeep-contract",
  "serde",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]

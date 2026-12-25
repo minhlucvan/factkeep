@@ -4,8 +4,10 @@
 //! It performs no input or output.
 
 mod author;
+mod changed;
 mod fact;
 mod key;
+mod shared;
 mod store;
 mod task;
 mod time;
@@ -13,6 +15,8 @@ mod time;
 pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
-pub use store::{At, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write};
+pub use store::{
+    At, Changed, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write,
+};
 pub use task::{Claim, Input, Lock, State, Task};
 pub use time::{Clock, InvalidTime, Timestamp};
