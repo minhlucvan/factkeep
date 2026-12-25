@@ -100,6 +100,7 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 | Use a folder of Markdown notes that you already have | [Existing notes](docs/existing-notes.md) |
 | Start a wiki for a team from a folder that works | [Team wiki](kits/team-wiki/README.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
+| Read what agents made, and approve or refuse it | [Review](docs/review.md) |
 | Let an AI agent use it | [For agents](docs/for-agents.md) |
 | Run a server for a team | [A server for a team](docs/server.md) |
 | Give tasks to several agents, and accept what they make | [A team of agents](docs/agent-team.md) |
@@ -108,7 +109,6 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 ## What it does not do yet
 
 - There is no download and no package. You build it from this repository.
-- There is no app to review facts in a browser. It is being built.
 - It has no accounts. Anyone who can read the store can read every fact in it. Use one store for each customer.
 - It keeps a source and its quote, but it does not open the source to compare them.
 - It does not change a stale fact by itself, and it never calls an AI model.

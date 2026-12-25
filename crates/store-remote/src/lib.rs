@@ -1,0 +1,141 @@
+//! Facts on a server, as a store like the others.
+//!
+//! [`RemoteStore`] is the store. [`Client`] asks a server anything, and is the only place that sends a key.
+
+mod client;
+
+use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Refusal, Scan, Since};
+use factkeep_contract::{
+    At, Author, Changed, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+};
+
+pub use client::Client;
+
+/// The facts of the workspace that a key opens.
+#[derive(Clone, Debug)]
+pub struct RemoteStore {
+    client: Client,
+}
+
+impl RemoteStore {
+    /// The store behind this client. It asks nothing yet.
+    pub fn new(client: Client) -> Self {
+        Self { client }
+    }
+
+    /// The client, for what is no store.
+    pub fn client(&self) -> &Client {
+        &self.client
+    }
+
+    /// A question in several parts needs one moment for all of them, or the parts would not fit together.
+    fn one_moment(&self, at: At) -> Result<At, StoreError> {
+        if at != At::Latest {
+            return Ok(at);
+        }
+        let mut after = CommitId(0);
+        loop {
+            let Changed { upto, .. } = self.changed_part(after, MOST_KEYS)?;
+            if upto == after {
+                return Ok(At::Commit(after));
+            }
+            after = upto;
+        }
+    }
+
+    fn changed_part(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        self.client.ask("/v1/store/changed", &Since { after, limit }).map_err(store_error)
+    }
+
+    /// Asks for keys in parts. Each part must have an answer for each key.
+    fn in_parts<T>(
+        &self,
+        keys: &[Key],
+        at: At,
+        ask: impl Fn(&Get) -> Result<Vec<T>, Box<Refusal>>,
+    ) -> Result<Vec<T>, StoreError> {
+        let at = if keys.len() > MOST_KEYS { self.one_moment(at)? } else { at };
+        let mut all = Vec::with_capacity(keys.len());
+        // Without keys it still asks once, because the point in the past may be unknown.
+        for part in keys.chunks(MOST_KEYS).chain(keys.is_empty().then_some(keys)) {
+            let found = ask(&Get { keys: part.to_vec(), at }).map_err(store_error)?;
+            if found.len() != part.len() {
+                return Err(StoreError::Backend(format!(
+                    "{} gave {} answers for {} keys: is it a Factkeep server of this version?",
+                    self.client.address(),
+                    found.len(),
+                    part.len()
+                )));
+            }
+            all.extend(found);
+        }
+        Ok(all)
+    }
+}
+
+/// The error a local store would have given, as far as the server said it.
+fn store_error(refusal: Box<Refusal>) -> StoreError {
+    match refusal.store {
+        Some(error) => error,
+        None if matches!(&*refusal.code, "no_key" | "forbidden") => StoreError::NotAllowed(refusal.message),
+        None => StoreError::Backend(refusal.message),
+    }
+}
+
+impl Store for RemoteStore {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.in_parts(keys, at, |get| Ok(self.client.ask::<_, Records>("/v1/store/get", get)?.records))
+    }
+
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.in_parts(keys, at, |get| {
+            Ok(self.client.ask::<_, Histories>("/v1/store/history", get)?.histories)
+        })
+    }
+
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        let at = if page.limit > MOST_KEYS { self.one_moment(at)? } else { at };
+        let Page { mut after, limit } = page;
+        let mut all = Vec::new();
+        loop {
+            let part = (limit - all.len()).min(MOST_KEYS);
+            let page = Page { after, limit: part };
+            let ask = Scan { scope: scope.cloned(), page, at };
+            let Keys { keys } = self.client.ask("/v1/store/scan", &ask).map_err(store_error)?;
+            let last = keys.last().cloned();
+            all.extend(keys);
+            // A server may give fewer than asked, so only an empty part is the end.
+            if last.is_none() || all.len() >= limit {
+                return Ok(all);
+            }
+            after = last;
+        }
+    }
+
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        // These need no server, and a value that is too deep could not even be sent.
+        writes.iter().try_for_each(Write::check)?;
+        by.check()?;
+        self.client.tell("/v1/store/commit", &Commit { writes, expected, by }).map_err(store_error)
+    }
+
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        let mut all = self.changed_part(after, limit.min(MOST_KEYS))?;
+        while all.records.len() < limit {
+            let more = self.changed_part(all.upto, (limit - all.records.len()).min(MOST_KEYS))?;
+            if more.upto == all.upto {
+                break;
+            }
+            // Only the newest version of a fact counts, and it may have changed since the last part.
+            all.records.retain(|old| more.records.iter().all(|new| new.key != old.key));
+            all.records.extend(more.records);
+            all.upto = more.upto;
+        }
+        Ok(all)
+    }
+}

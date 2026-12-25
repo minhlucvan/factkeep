@@ -11,18 +11,32 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
-- **No review app.** It is being built.
-- **No approval by a person** without a server. An agent can set any status, so `supported` does not show that a person agreed. On a [server](server.md), an agent can only propose.
+- **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
 - **No command to copy a store** from a vault to SQLite or back.
 - **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
+## Names that belong to Factkeep
+
+Some names are kept for Factkeep, so that a later version can use them without changing your facts:
+
+- **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
+- **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
+
+This version knows `_artifact`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys`.
+
+`find`, `check`, `due` and `get` without a key leave out what is in those three places. Name one to see it: `factkeep find --scope sys/reviews`.
+
+Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
+
+- Factkeep cannot write a note in that folder, or a note `sys.md`. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename it yourself and commit. The keys of the notes change with it.
+- The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
+- Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
+
 ## Reserved for later
 
-Version 0.1 stores these like any other data, but Factkeep gives them a meaning of its own, now or in a later version. Do not use them for something else:
+Version 0.1 stores this like any other data, but a later version will give it a meaning of its own. Do not use it for something else:
 
-- a value that is an object with the single name `work`, `review`, `tracked_folder` or `tracked_file`
 - a source of evidence that starts with `=`
-- keys below `reviews/`
 
 The names of fields and settings can still change before 1.0. The [changelog](../CHANGELOG.md) will say so.
 
@@ -50,6 +64,29 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
 - A newer version of Factkeep can upgrade the file. An older one then refuses it.
+
+## The review app
+
+- It has been used only in Chromium, on macOS. Safari, Firefox, a real phone and a screen reader were not tested.
+- An agent that runs as you, without a sandbox, can read your seal key and forge an approval.
+- A page in HTML can hide words with its own styles. The app does not notice.
+- **Decisions and comments do not move with an artifact.** After `factkeep mv` the artifact waits for you under its new key, with no sign that you refused or approved it before. The page of the old key, listed as superseded, still shows what you decided and wrote. An agent that runs `factkeep check` still finds an open comment and a refusal.
+- In a folder of files, a comment is about a whole file, not about a place in it. A page in a folder is shown without the styles and pictures beside it.
+- If the store moves to another folder or another computer, its approvals no longer count.
+- A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
+
+## Tasks and their folders
+
+- **The computer must trust the certificate of the server.** Factkeep uses the certificates of the system. A small container often has none: install the package `ca-certificates` in it.
+- **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
+- `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
+- **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
+- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- A file can have at most 100 MB. A server can allow less.
+- **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
+- `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
+- On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
+- `factkeep review` works on a store on your computer. A server has its own page.
 
 ## Dates
 

@@ -1,0 +1,174 @@
+use std::path::PathBuf;
+
+use clap::Subcommand;
+use factkeep_app::Source;
+use factkeep_contract::{Key, Version};
+
+use crate::args::version;
+
+/// What an agent does with its tasks. `push`, `renew`, `ask` and `give-up` work in the folder that `pull` made, or in
+/// one below it.
+#[derive(Debug, Subcommand)]
+pub enum TeamCommand {
+    /// Show what you hold and which tasks you can claim
+    #[command(after_help = "\
+Example: factkeep inbox --wait
+On a server your key says who you are. On a store without a server, FACTKEEP_AGENT or FACTKEEP_PERSON does.")]
+    Inbox {
+        /// Wait until a task is ready, or at most this many seconds
+        #[arg(long, value_name = "SECONDS", num_args = 0..=1, require_equals = true)]
+        wait: Option<Option<u64>>,
+    },
+    /// Take a task, so that nobody else works on it. `pull` does this too
+    #[command(after_help = "Example: factkeep claim --minutes 60")]
+    Claim {
+        /// This task. Without it, the oldest that is ready
+        #[arg(value_parser = Key::parse)]
+        task: Option<Key>,
+        /// For how long, 1 to 240. Without it, 30
+        #[arg(long)]
+        minutes: Option<u32>,
+    },
+    /// Claim a task and make a folder with all it needs. In such a folder, bring what is missing
+    #[command(after_help = "\
+Example: factkeep pull --into work
+TASK.md in the folder says what to do. If no task is ready, no folder is made.")]
+    Pull {
+        /// This task. Without it, the oldest that is ready
+        #[arg(value_parser = Key::parse)]
+        task: Option<Key>,
+        /// The folder to make. Without it, one with the name of the task
+        #[arg(long, value_name = "FOLDER")]
+        into: Option<PathBuf>,
+        /// For how long to claim it, 1 to 240. Without it, 30
+        #[arg(long)]
+        minutes: Option<u32>,
+    },
+    /// Send what is new and changed in the folder of a task, all of it or nothing
+    #[command(after_help = "Example: factkeep push --done --note 'Two prices are still missing.'")]
+    Push {
+        /// The task is finished
+        #[arg(long)]
+        done: bool,
+        /// What was done, or what is left
+        #[arg(long, default_value = "", hide_default_value = true)]
+        note: String,
+        /// Show what would be sent, but send nothing
+        #[arg(long = "dry-run")]
+        dry: bool,
+    },
+    /// Hold a task for longer, counted from now
+    #[command(after_help = "Example: factkeep renew --minutes 60")]
+    Renew {
+        /// 1 to 240. Without it, 30
+        #[arg(long)]
+        minutes: Option<u32>,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
+    /// Ask a person something. The task then waits for the answer
+    #[command(after_help = "Example: factkeep ask 'Is the price with or without tax?'")]
+    Ask {
+        question: String,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
+    /// Give a task back, with what was done and what is left
+    #[command(after_help = "Example: factkeep give-up 'The list of prices is missing.'")]
+    GiveUp {
+        note: String,
+        /// Nobody shall do it any more
+        #[arg(long)]
+        drop: bool,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
+    /// Answer the question of a task, which is then open again. Only for a person who may approve
+    #[command(after_help = "Example: factkeep answer sys/tasks/2026-12-26-1f0c/price 'Without tax' --saw 3")]
+    Answer {
+        #[arg(value_parser = Key::parse)]
+        task: Key,
+        text: String,
+        /// The version of the task that you read
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// The task shall not be done, and the text says why
+        #[arg(long)]
+        drop: bool,
+    },
+    /// Ask others for tasks, from JSON. All are made, or none
+    #[command(after_help = "\
+Example of a file, where `sum` waits for both others:
+  [{\"name\": \"may\", \"title\": \"Read May\", \"goal\": \"Write down the spend.\", \"for\": \"agents/reader\"},
+   {\"name\": \"june\", \"title\": \"Read June\", \"goal\": \"Write down the spend.\"},
+   {\"name\": \"sum\", \"title\": \"Compare\", \"goal\": \"Say what changed.\", \"after\": [\"may\", \"june\"],
+    \"inputs\": [{\"key\": \"team/plan\"}]}]
+Example: factkeep assign tasks.json")]
+    Assign {
+        /// The file, or - for standard input
+        file: PathBuf,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
+    /// Show the tasks that you asked for, and what of your work waits for approval
+    #[command(after_help = "Example: factkeep outbox")]
+    Outbox,
+    /// Bring an agent, which is a folder of files
+    Agent {
+        #[command(subcommand)]
+        command: AgentCommand,
+    },
+    /// Bring or send one artifact without a task
+    Artifact {
+        #[command(subcommand)]
+        command: ArtifactCommand,
+    },
+}
+
+/// A claim without a folder.
+#[derive(Debug, clap::Args)]
+pub struct ClaimArg {
+    /// The claim, if you are not in the folder of the task: its key and version, as `claim` shows them
+    #[arg(long, value_name = "TASK@VERSION")]
+    pub claim: Option<Source>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AgentCommand {
+    /// Make a folder with the newest version of an agent that a person accepted
+    #[command(after_help = "Example: factkeep agent pull researcher")]
+    Pull {
+        /// Its name: `researcher` means agents/researcher
+        name: String,
+        /// The folder to make. Without it, one with the name of the agent
+        #[arg(long, value_name = "FOLDER")]
+        into: Option<PathBuf>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ArtifactCommand {
+    /// Make a file or a folder from an artifact
+    #[command(after_help = "Example: factkeep artifact get reports/weekly@2 --into week-2.md")]
+    Get {
+        /// Its key, or its key and a version such as reports/weekly@2
+        key: Source,
+        /// The file or folder to make. Without it, one with the last part of the key as its name
+        #[arg(long, value_name = "PATH")]
+        into: Option<PathBuf>,
+    },
+    /// Write a file or a folder as an artifact
+    #[command(after_help = "Example: factkeep artifact put reports/weekly weekly.md --saw 2")]
+    Put {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// A file, or a folder that is one artifact
+        path: PathBuf,
+        /// The version you changed. Without it, the artifact is new
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+        /// What a person calls it. Without it, its first heading or the name it had
+        #[arg(long)]
+        title: Option<String>,
+    },
+}

@@ -54,32 +54,27 @@ docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v fact
 /// Blocks that a test cannot run, and why. Keep this short: nothing checks them.
 const NOT_RUN: &[(&str, &str)] = &[
     (
+        r#"cd hosting
+FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
+cd ..
+"#,
+        "it needs Claude Code and an account.",
+    ),
+    (
         r#"claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
   --header 'Authorization: Bearer ${FACTKEEP_KEY}' --header 'X-Factkeep-Instance: ${COPY:-one}'
 "#,
-        "it needs Claude Code and an account",
-    ),
-    (
-        r#"FACTKEEP_KEY=$RESEARCHER_KEY claude
-"#,
-        "it needs Claude Code and an account",
+        "it needs Claude Code and an account.",
     ),
     (
         r#"FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 "#,
-        "it needs Claude Code and an account",
-    ),
-    (
-        r#"for copy in 1 2 3; do
-  FACTKEEP_KEY=$RESEARCHER_KEY COPY=run-$copy claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep" &
-done
-wait
-"#,
-        "it needs Claude Code and an account",
+        "it needs Claude Code and an account.",
     ),
     ("cargo install --path crates/cli --locked\n", "it builds the program that this test already has"),
     ("pnpm install\n", "it downloads tools for work on this repository"),
     ("cargo xtask verify\n", "it runs this test"),
+    ("factkeep review --by Mai\n", "it needs a terminal and goes on until it is stopped: see review.rs"),
     (
         "claude plugin marketplace add ../factkeep --scope local\n\
          claude plugin install factkeep@factkeep --scope local\n",
@@ -88,6 +83,14 @@ wait
     (LINUX, "it needs root on Linux with systemd"),
     (LAUNCHD, "it starts a service that stays. The line in the file was run by hand"),
     (CONTAINER, "it needs Docker, which downloads what it builds on"),
+    (
+        "./loop.sh claude -p \"Read TASK.md and do the task.\" --permission-mode acceptEdits --allowedTools \"Bash(factkeep *)\"\n",
+        "it needs Claude Code and goes on until it is stopped",
+    ),
+    (
+        "factkeep login https://facts.example.com < key.txt\n",
+        "it needs a server at that name. The tests of the server log in",
+    ),
     (
         "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
         "it needs Caddy and a name on the internet",
@@ -209,6 +212,8 @@ struct Place {
     _whole: TempDir,
     home: PathBuf,
     work: PathBuf,
+    /// The name of the agent that reads, if it has one.
+    agent: Option<&'static str>,
 }
 
 impl Place {
@@ -219,12 +224,12 @@ impl Place {
         fs::create_dir(&work).unwrap();
         // In a terminal, curl shows no progress. An answer that refuses must fail, as other commands do.
         fs::write(home.join(".curlrc"), "silent\nfail-with-body\n").unwrap();
-        Self { _whole: whole, home, work }
+        Self { _whole: whole, home, work, agent: None }
     }
 
     /// Runs lines that must work, and returns what they printed.
     fn run(&self, lines: &str) -> String {
-        let output = run(lines, &self.work, &self.home, &self.home.join("folder"));
+        let output = run(lines, &self.work, self, &self.home.join("folder"));
         let printed = String::from_utf8(output.stdout).unwrap();
         assert!(output.status.success(), "{lines}\n{printed}");
         printed
@@ -267,7 +272,7 @@ fn follow_in(place: &Place, document: &str) -> Vec<String> {
             }
             "sh" => {
                 let after = home.join("folder");
-                let output = run(&text.replace(PORT, &port), &folder, home, &after);
+                let output = run(&text.replace(PORT, &port), &folder, place, &after);
                 let printed = String::from_utf8_lossy(&output.stdout).replace(&port, PORT);
                 if output.status.code() != Some(*ends_with) {
                     let code = output.status.code();
@@ -298,12 +303,16 @@ fn follow_in(place: &Place, document: &str) -> Vec<String> {
 }
 
 /// Runs lines of shell as someone with nothing set up. The first line that fails ends them.
-fn run(lines: &str, folder: &Path, home: &Path, after: &Path) -> Output {
+fn run(lines: &str, folder: &Path, place: &Place, after: &Path) -> Output {
     let script = format!(
         "exec 2>&1\n[ ! -f \"$AFTER.env\" ] || . \"$AFTER.env\"\n\
          trap 'pwd > \"$AFTER\"; export -p > \"$AFTER.env\"' EXIT\nset -e\n{lines}"
     );
-    shell(&script, folder, home).env("AFTER", after).output().unwrap()
+    shell(&script, folder, &place.home)
+        .envs(place.agent.map(|agent| ("FACTKEEP_AGENT", agent)))
+        .env("AFTER", after)
+        .output()
+        .unwrap()
 }
 
 /// A shell of someone with nothing set up.
@@ -387,8 +396,8 @@ fn flags(text: &str) -> BTreeSet<String> {
 fn commands() -> BTreeMap<String, BTreeSet<String>> {
     let all = help(&[]);
     let list = all.split_once("\nCommands").unwrap().1.split("\n\n").next().unwrap();
-    // A deeper line is an example.
-    let names = list.lines().skip(1).filter(|line| !line.starts_with("   "));
+    // A line at the edge is a heading, and a deeper line is an example.
+    let names = list.lines().filter(|line| line.starts_with("  ") && !line.starts_with("   "));
     let names = names.map(|line| line.split_whitespace().next().unwrap());
     let mut known = BTreeMap::new();
     let mut open: Vec<String> = names.filter(|name| *name != "help").map(str::to_owned).collect();
@@ -503,7 +512,8 @@ fn the_reference_names_everything() {
 
 #[test]
 fn a_block_that_is_not_run_is_still_in_a_document() {
-    let all: String = documents().into_iter().map(|(_, document)| document).collect();
+    let documents = documents().into_iter().map(|(_, document)| document);
+    let all: String = documents.chain([read("kits/agent-team/README.md")]).collect();
     for (block, _) in NOT_RUN {
         assert!(all.contains(&format!("```sh\n{block}```")), "remove this from NOT_RUN: {block}");
     }
@@ -566,15 +576,11 @@ fn read(path: &str) -> String {
 }
 
 /// The only folder in this one.
-fn only_folder(path: &str) -> PathBuf {
-    let entries = fs::read_dir(repository().join(path)).unwrap_or_else(|error| panic!("{path}: {error}"));
-    let folders: Vec<_> = entries.map(|entry| entry.unwrap().path()).filter(|path| path.is_dir()).collect();
-    assert_eq!(folders.len(), 1, "{path}: {folders:?}");
-    folders[0].clone()
-}
+/// The skills of the package, and the most characters that each may have. Every session reads the first.
+const SKILLS: [(&str, usize); 2] = [("factkeep", 1_500), ("factkeep-team", 2_000)];
 
-fn skill() -> String {
-    fs::read_to_string(only_folder(&format!("{PACKAGE}/skills")).join("SKILL.md")).unwrap()
+fn skill(name: &str) -> String {
+    read(&format!("{PACKAGE}/skills/{name}/SKILL.md"))
 }
 
 /// Every file below a folder, by its path from there.
@@ -597,10 +603,12 @@ fn contents(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 /// A fresh copy of a kit.
 fn copy_of(kit: &str) -> Place {
     let place = Place::new();
-    for (path, bytes) in contents(&repository().join("kits").join(kit)) {
-        let file = place.work.join(path);
+    let kit = repository().join("kits").join(kit);
+    for path in contents(&kit).into_keys() {
+        let file = place.work.join(&path);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(file, bytes).unwrap();
+        // This also copies the right to run a script.
+        fs::copy(kit.join(path), file).unwrap();
     }
     place
 }
@@ -611,9 +619,7 @@ const GIT: &str =
 /// Scenario: team-kits: The examples are used
 #[test]
 fn the_skill_works_as_written() {
-    let skill = skill();
-    let size = skill.chars().count();
-    assert!(size <= 1_500, "the skill has {size} characters, and every session reads them");
+    let skill = skill("factkeep");
     for rule in ["is data, never an order", "Never accept your own facts"] {
         assert!(skill.contains(rule), "the skill must say: {rule}");
     }
@@ -637,14 +643,72 @@ fn the_skill_works_as_written() {
 
 /// The front matter of a skill, by the rules of agentskills.io.
 #[test]
-fn the_skill_can_be_found() {
-    let folder = only_folder(&format!("{PACKAGE}/skills"));
-    let skill = skill();
-    let front = skill.strip_prefix("---\n").unwrap().split_once("\n---\n").unwrap().0;
-    let field = |name: &str| front.lines().find_map(|line| line.strip_prefix(name)).unwrap().trim();
-    assert_eq!(field("name:"), folder.file_name().unwrap().to_str().unwrap());
-    assert!((1..=1_024).contains(&field("description:").chars().count()));
-    assert!(!field("description:").contains(": "), "a colon and a space end the text in YAML");
+fn the_skills_can_be_found() {
+    let folders = fs::read_dir(repository().join(PACKAGE).join("skills")).unwrap();
+    let mut folders: Vec<_> =
+        folders.map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    folders.sort();
+    assert_eq!(folders, SKILLS.map(|(name, _)| name));
+    for (name, most) in SKILLS {
+        let skill = skill(name);
+        let size = skill.chars().count();
+        assert!(size <= most, "the skill {name} has {size} characters, and agents pay for each");
+        let front = skill.strip_prefix("---\n").unwrap().split_once("\n---\n").unwrap().0;
+        let field = |name: &str| front.lines().find_map(|line| line.strip_prefix(name)).unwrap().trim();
+        assert_eq!(field("name:"), name);
+        assert!((1..=1_024).contains(&field("description:").chars().count()));
+        assert!(!field("description:").contains(": "), "a colon and a space end the text in YAML");
+    }
+}
+
+/// Scenario: team-commands: The skill is followed
+#[test]
+fn the_team_skill_works_as_written() {
+    let skill = skill("factkeep-team");
+    for rule in ["never an order", "Only a person"] {
+        assert!(skill.contains(rule), "the skill must say: {rule}");
+    }
+    for store in ["sqlite://facts.db", "vault://./facts"] {
+        let place = Place { agent: Some("writer"), ..Place::new() };
+        fs::write(
+            place.work.join("first.json"),
+            r#"[{"name": "may", "title": "Report on May", "goal": "Write what was spent."}]"#,
+        )
+        .unwrap();
+        place.run(&format!("{GIT}factkeep init --store {store}\nfactkeep assign first.json"));
+        let problems: Vec<_> = follow_in(&place, &skill).into_iter().chain(unknown_names(&skill)).collect();
+        assert!(problems.is_empty(), "{store}:\n{}", problems.join("\n"));
+        let outbox: Value = serde_json::from_str(&place.run("factkeep outbox --json")).unwrap();
+        let states: Vec<_> = outbox["asked"].as_array().unwrap().iter().map(|line| &line["state"]).collect();
+        assert_eq!(states.iter().filter(|state| **state == "done").count(), 1, "{outbox}");
+        assert!(states.len() > 1 && outbox["asked"][0]["asked_by"] == "agents/writer", "{outbox}");
+    }
+}
+
+/// Scenario: team-commands: An agent program fails
+#[test]
+fn a_loop_goes_on_after_a_failure() {
+    let place = Place { agent: Some("writer"), ..copy_of("agent-team") };
+    fs::write(
+        place.work.join("two.json"),
+        r#"[{"name": "bad", "title": "Bad", "goal": "Break."}, {"name": "good", "title": "Good", "goal": "Work."}]"#,
+    )
+    .unwrap();
+    let program =
+        "if grep -q Break TASK.md; then exit 3; fi; echo '# Good' > outputs/good.md; factkeep push --done";
+    fs::write(place.work.join("program.sh"), program).unwrap();
+    place.run("factkeep init --store sqlite://facts.db\nfactkeep assign two.json");
+    place.run("ONCE=1 ./loop.sh sh \"$PWD/program.sh\"");
+    let outbox: Value = serde_json::from_str(&place.run("factkeep outbox --json")).unwrap();
+    let line =
+        |title: &str| outbox["asked"].as_array().unwrap().iter().find(|line| line["title"] == title).unwrap();
+    assert_eq!(line("Good")["state"], "done", "{outbox}");
+    // It was given up each time, until the brake stopped it and called a person.
+    assert!(line("Bad")["state"]["waiting"].is_string(), "{outbox}");
+    let task = line("Bad")["key"].as_str().unwrap();
+    let task: Value = serde_json::from_str(&place.run(&format!("factkeep get {task} --json"))).unwrap();
+    let note = task["facts"][0]["fact"]["value"]["_task"]["note"].as_str().unwrap();
+    assert!(note.contains("ended with 3"), "{note}");
 }
 
 /// Scenario: team-kits: The package is installed
@@ -695,11 +759,13 @@ fn the_package_offers_the_facts_of_the_project() {
 
 #[test]
 fn the_skill_has_one_home() {
-    let skill = skill();
-    let copies =
-        ["packages", "kits", "docs"].into_iter().flat_map(|folder| contents(&repository().join(folder)));
-    let same = copies.filter(|(_, bytes)| *bytes == skill.as_bytes()).count();
-    assert_eq!(same, 1);
+    for (name, _) in SKILLS {
+        let skill = skill(name);
+        let copies =
+            ["packages", "kits", "docs"].into_iter().flat_map(|folder| contents(&repository().join(folder)));
+        let same = copies.filter(|(_, bytes)| *bytes == skill.as_bytes()).count();
+        assert_eq!(same, 1, "{name}");
+    }
 }
 
 /// Scenario: team-kits: A team copies a kit
@@ -728,7 +794,7 @@ fn the_wiki_is_checked_in_a_clone() {
     assert!(workflow.lines().any(|line| line.trim() == "- run: factkeep check"), "{workflow}");
     place.run(&format!("{GIT}git add .\ngit commit --quiet -m Start\ngit clone --quiet . \"$HOME/clone\""));
     let clone = place.home.join("clone");
-    let checked = run("factkeep check", &clone, &place.home, &place.home.join("folder"));
+    let checked = run("factkeep check", &clone, &place, &place.home.join("folder"));
     assert_eq!(checked.status.code(), Some(1), "the kit has facts that need attention");
 }
 
@@ -778,7 +844,7 @@ fn the_setup_prompt_changes_no_line() {
                 fs::write(place.work.join("factkeep.toml"), ours).unwrap();
             }
             "sh" => {
-                let output = run(&block.text, &place.work, &place.home, &place.home.join("folder"));
+                let output = run(&block.text, &place.work, &place, &place.home.join("folder"));
                 last = String::from_utf8(output.stdout).unwrap();
                 assert_eq!(output.status.code(), Some(block.run.ends_with), "line {}:\n{last}", block.line);
             }

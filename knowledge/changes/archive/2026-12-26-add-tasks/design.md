@@ -23,7 +23,7 @@ A task is a fact, so versions, history and "one of two writers wins" exist alrea
 
 ## Risks / Trade-offs
 
-- [Many instances want the oldest task at once] → each tries the next one after a conflict. Measured with 50 threads.
+- [Many instances want the oldest task at once] → each tries the next one after a conflict. Tested with 50 threads.
 - [The clocks of two computers differ] → a claim may end early or late by that much. The version still protects the result.
 - [The first question after a start reads the whole store] → once for each program. Measured.
-- [The ready body of `changed` reads a whole vault for each question] → a vault suits a small team. Measured, and said in the guide.
+- [The ready body of `changed` reads a whole vault for each question] → a vault suits a small team. How slow has not been measured. A team should use SQLite.

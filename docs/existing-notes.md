@@ -308,7 +308,7 @@ factkeep set hosting --saw 3 --value 18
 ```
 
 ```text
-error: the storage failed: hosting.md has changes that are not committed, and `hosting` depends on them: commit them first, then try again
+error: hosting.md has changes that are not committed, and `hosting` depends on them: commit them first, then try again
 ```
 
 Commit your edit first, then try again:

@@ -1,0 +1,112 @@
+//! A small web app on the person's own computer, over any store. They see what agents made, follow any number to
+//! its source, comment, and approve or refuse.
+//!
+//! Everything in the store may have been written by a hostile agent, so the app treats all of it as text.
+
+mod act;
+mod change;
+mod desk;
+mod files;
+mod folder;
+mod http;
+mod seal;
+mod server;
+mod view;
+
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use factkeep_contract::{Author, MAX_NAME, Store};
+
+use desk::{Desk, Refusal};
+use http::Listener;
+use seal::Seal;
+pub use seal::SealError;
+use server::Door;
+
+/// How to start the app.
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// Where to listen on this computer. Use 0, which takes a free port that no other program can know beforehand.
+    /// A program that had a fixed port before the app did can keep a hold on that address in the browser.
+    pub port: u16,
+    /// The person's name, shown beside what they write.
+    pub by: String,
+    /// A name for this store that never changes and that no other store has. An approval counts only in its own store.
+    pub store: String,
+    /// How many minutes the person's days are ahead of UTC. A store may say it itself, and that comes first.
+    pub utc_offset: i32,
+    /// The file with the key that seals decisions. It is made if it does not exist. Keep it outside the store.
+    pub seal_key: PathBuf,
+    /// The folder of large files, each named by its SHA-256, if there is one.
+    pub files: Option<PathBuf>,
+}
+
+/// Why the app did not start.
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    /// The address is taken or not allowed.
+    #[error("cannot listen on 127.0.0.1:{0}: {1}. Close the program that uses it, or choose another port")]
+    Listen(u16, String),
+    /// The person's name cannot be written into a store.
+    #[error(
+        "{0:?} cannot be the name of the person: use 1 to {MAX_NAME} characters in one line, with no space at either end"
+    )]
+    Name(String),
+    /// The key file cannot be used.
+    #[error(transparent)]
+    Seal(#[from] SealError),
+    /// The system gave no random bytes.
+    #[error("the system gave no random bytes for the secret: {0}")]
+    Random(std::io::Error),
+}
+
+/// The running app. It stops when this is dropped.
+pub struct App {
+    link: String,
+    listener: Arc<Listener>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl App {
+    /// The link to open. It holds this start's secret, so give it only to the person.
+    pub fn link(&self) -> &str {
+        &self.link
+    }
+
+    /// Goes on until the program is stopped.
+    pub fn wait(mut self) {
+        // If the thread failed, it has said so itself.
+        self.thread.take().into_iter().for_each(|thread| drop(thread.join()));
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        if let Some(thread) = self.thread.take() {
+            self.listener.stop();
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Starts the app on this computer only, and returns at once.
+pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App, StartError> {
+    let Options { port, by, store: name, utc_offset, seal_key, files } = options;
+    if !Author::fits(&by) {
+        return Err(StartError::Name(by));
+    }
+    let seal = Seal::open(&seal_key, name)?;
+    let secret = seal::secret().map_err(StartError::Random)?;
+    let listen = |error: std::io::Error| StartError::Listen(port, error.to_string());
+    let listener = Listener::new(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).map_err(listen)?;
+    let address = listener.address().map_err(listen)?.to_string();
+    let link = format!("http://{address}/#open={secret}");
+    let (listener, door) = (Arc::new(listener), Door { address, secret });
+    let desk = Desk { store, seal, by, utc_offset, files, tickets: Mutex::default() };
+    let serving = Arc::clone(&listener);
+    let thread = std::thread::spawn(move || server::serve(&serving, &door, &desk));
+    Ok(App { link, listener, thread: Some(thread) })
+}

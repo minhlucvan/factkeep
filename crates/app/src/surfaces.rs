@@ -29,7 +29,7 @@ impl Surfaces {
         let named = Address::parse(&project.store, &project.folder).ok()?;
         let notes = match store {
             Address::Vault(folder) => Some(folder.clone()),
-            Address::Memory | Address::Sqlite(_) => None,
+            Address::Memory | Address::Sqlite(_) | Address::Remote(_) => None,
         };
         let output = Output::new(project.folder.clone(), notes);
         (named == *store).then(|| Self {

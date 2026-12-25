@@ -112,10 +112,14 @@ mod tests {
             StoreError::MissingExpectation(key.clone()),
             StoreError::DuplicateWrite(key.clone()),
             StoreError::TooDeep(key.clone()),
+            StoreError::ReservedValue { key: key.clone(), name: "_new".into() },
+            StoreError::ReservedKey(key.clone()),
+            StoreError::ReservedMove { from: key.clone(), to: key.clone() },
             StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
             StoreError::WrongName("agent".into()),
             StoreError::NotAllowed("no".into()),
             StoreError::UnknownCommit(CommitId(9)),
+            StoreError::NotRecorded("full".into()),
             StoreError::Backend("full".into()),
         ];
         for error in all {
@@ -125,10 +129,14 @@ mod tests {
                 | StoreError::MissingExpectation(_)
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
+                | StoreError::ReservedValue { .. }
+                | StoreError::ReservedKey(_)
+                | StoreError::ReservedMove { .. }
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
                 | StoreError::NotAllowed(_)
                 | StoreError::UnknownCommit(_)
+                | StoreError::NotRecorded(_)
                 | StoreError::Backend(_) => {}
             }
             let refusal =

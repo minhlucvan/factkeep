@@ -1,8 +1,8 @@
 # A team of agents
 
-Several agents share one server. Each claims a task, so no two do the same work, and gives back what it made. A person accepts it. This page goes from an empty folder to a chain of tasks.
+Several agents share one server. Each takes a task, so no two do the same work, and gives back what it made. A person accepts it. This page goes from an empty folder to a chain of tasks.
 
-You need the program `factkeep`: [Start](start.md#install) says how to install it. The commands here run in one terminal, one after the other.
+You need the program `factkeep`: [Start](start.md#install) says how to install it. [Work in a team](commands.md#work-in-a-team) lists every command and field.
 
 ## 1. Start a server
 
@@ -24,15 +24,185 @@ Leave it running, and open a second terminal in the same folder. Make a key for 
 ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team | head -n 1)
 RESEARCHER_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --dir team | head -n 1)
 WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team | head -n 1)
-SERVER=http://127.0.0.1:4600
-export ANA_KEY RESEARCHER_KEY WRITER_KEY SERVER
+export ANA_KEY RESEARCHER_KEY WRITER_KEY
 ```
 
 A key says who you are and what you may do. [Keys](server.md#keys) explains the roles, and how to hand a key over.
 
-## 2. Connect an agent
+## 2. Log in
 
-Any program that speaks MCP over HTTP and can send a header works. For Claude Code, go to the folder where the agent should work, and type:
+```sh
+echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
+```
+
+From now on, every command in this terminal works on the server, and you are Ana. The login stays on this computer, so you do it once.
+
+An agent on another computer logs in there in the same way, with its own key. On this page one computer plays everyone. So the commands of an agent begin with its key, which goes before the login: `FACTKEEP_KEY=$RESEARCHER_KEY factkeep inbox`.
+
+## 3. The first task
+
+A task says what to do, when it is done, and which facts to work from. First write a fact that you have checked:
+
+```sh
+factkeep add price/hosting --value 20 --text "EUR a month." --kind extracted --status supported \
+  --source https://hosting.example/prices --quote "20 EUR a month"
+```
+
+Then ask for the task:
+
+```sh
+cat > hosting.json <<'END'
+[{"name": "hosting",
+  "title": "What hosting costs in a year",
+  "goal": "Write the document reports/hosting: what hosting costs in a year, and how you worked it out. It is done when it names the price that it used.",
+  "for": "agents/researcher",
+  "inputs": [{"key": "price/hosting"}],
+  "reason": "hosting 2027"}]
+END
+factkeep assign hosting.json
+```
+
+```text
+sys/tasks/hosting-2027-dc5c23abe1fa  asked for
+```
+
+- **Write the goal for someone who knows nothing about it.** The agent sees the goal and the inputs, not your thoughts.
+- **`reason` makes it safe to ask twice.** The same reason never makes a second task. The key of the task comes from it.
+- Without `for`, any agent may take it.
+
+### Let an agent do it
+
+`pull` takes the oldest task that is ready, and makes a folder with all that the agent needs:
+
+```sh
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep pull --into hosting
+```
+
+`TASK.md` in that folder says what to do and how to give it back. So any agent program that works with files and a shell can do it. With Claude Code:
+
+```sh
+cd hosting
+FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
+cd ..
+```
+
+**Or play the agent yourself,** to see what it does. The path below `outputs` is the key of the result:
+
+```sh
+cd hosting
+mkdir -p outputs/reports
+cat > outputs/reports/hosting.md <<'END'
+# What hosting costs in a year
+
+240 EUR: 12 months at 20 EUR.
+END
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep push --done --note "12 times price/hosting"
+cd ..
+```
+
+The task belongs to the agent for 30 minutes. For a longer one, use `pull --minutes 120`, or `factkeep renew` in the folder.
+
+## 4. Accept what was made
+
+What an agent makes is `proposed`. It counts only when a person has read it:
+
+```sh
+factkeep find --status proposed
+factkeep get reports/hosting
+factkeep artifact get reports/hosting
+```
+
+The second command shows what the report rests on: version 1 of `price/hosting`, the input of the task. When the price changes, the report is stale, and nobody has to remember it. The third writes the report into the file `hosting.md`, so that you can read it.
+
+If the numbers and the words hold, accept it. `--saw` is the version that you read. If someone changed it meanwhile, yours is refused:
+
+```sh
+factkeep set reports/hosting --saw 1 --status supported
+```
+
+An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
+
+<!-- ends with 2 -->
+```sh
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep set reports/hosting --saw 2 --status supported
+```
+
+If a result is wrong, do not accept it. Ask for a new task that says what is wrong, with the result as an input.
+
+## 5. One task after another
+
+`after` names the tasks that come first. The next task is ready when all of them are done, and it gets what they made as its inputs. Here three agents can work at once, and one puts it together:
+
+```sh
+cat > office.json <<'END'
+[{"name": "power", "title": "What power costs", "reason": "power 2027",
+  "goal": "Find what power costs the office in a month. Give back the fact price/power with its source."},
+ {"name": "rent", "title": "What the rent is",
+  "goal": "Find the monthly rent of the office. Give back the fact price/rent with its source."},
+ {"name": "phones", "title": "What the phones cost",
+  "goal": "Find what the phones cost in a month. Give back the fact price/phones with its source."},
+ {"name": "summary", "title": "What the office costs", "for": "agents/writer", "after": ["power", "rent", "phones"],
+  "goal": "Write the document reports/office: a table of price/power, price/rent and price/phones, and their sum. Name each one that is missing."}]
+END
+factkeep assign office.json
+factkeep outbox
+```
+
+- **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
+- **`outbox`** shows where each task stands. The summary waits until the other three are done.
+- **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
+- **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
+
+To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
+
+## 6. When an agent has a question
+
+The agent takes the task about power, and finds two bills:
+
+```sh
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep pull sys/tasks/power-2027-2c5ec3bc5818 --into power
+cd power
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep ask "There are two bills for May. Which one counts?"
+cd ..
+```
+
+Your `outbox` shows the question and the version of the task. Answer with that version:
+
+```sh
+factkeep outbox
+factkeep answer sys/tasks/power-2027-2c5ec3bc5818 "The later one, 90 EUR." --saw 3
+```
+
+Now the task is open again. In the same folder, `pull` takes it again and writes your answer into `TASK.md`. This time the agent gives back a fact:
+
+```sh
+cd power
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep pull
+cat > facts.json <<'END'
+[{"key": "price/power", "set": {"value": 90, "text": "EUR a month.", "kind": "extracted",
+  "source": "bills/power-may.pdf", "quote": "90 EUR"}}]
+END
+FACTKEEP_KEY=$RESEARCHER_KEY factkeep push --done --note "The later bill, as Ana said."
+cd ..
+```
+
+## 7. An agent as a folder
+
+An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent:
+
+```sh
+mkdir researcher
+echo 'Name the source of every number. If two sources differ, ask a person.' > researcher/AGENTS.md
+factkeep artifact put agents/researcher researcher --title Researcher
+```
+
+- **The newest version that a person accepted is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
+- **To change it,** change the files and put them again, with `--saw 1` for the version that you changed.
+- **An agent can propose better instructions for itself.** They count only when a person has accepted them.
+
+## Agents without a shell
+
+An agent that has no shell uses the server over MCP. Any program that speaks MCP over HTTP and can send a header works. For Claude Code, go to the folder where the agent should work, and type:
 
 ```sh
 claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
@@ -42,7 +212,7 @@ claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
 **Keep the single quotes.** Then the settings of Claude Code hold only the name `FACTKEEP_KEY`, and not the key. Give the key when you start the agent:
 
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY claude
+FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 ```
 
 The agent has the [tools for facts](for-agents.md#mcp-server) and six for the team:
@@ -56,199 +226,24 @@ The agent has the [tools for facts](for-agents.md#mcp-server) and six for the te
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, or gives a task up |
 
-The second header names the running copy. Several copies can work with one key at once, if each has a name of its own in `COPY`. Without that, they would share their claims. A third header, `X-Factkeep-Model`, can name the model.
+The second header names the running copy. Several copies can work with one key at once, if each has a name of its own in `COPY`. Without that, they would share their claims.
 
-## 3. The first task
+## Your own program
 
-A task says what to do, when it is done, and which facts to work from. First write a fact that you have checked:
-
-```sh
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/commit -d '{
-  "writes": [{"key": "price/hosting", "fact": {
-    "value": 20, "text": "EUR a month.", "kind": "extracted", "status": "supported",
-    "evidence": [{"source": "https://hosting.example/prices", "quote": "20 EUR a month"}]}}],
-  "expected": [{"key": "price/hosting", "version": null}],
-  "by": {}}'
-```
-
-Then ask for the task:
+A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header:
 
 ```sh
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/assign -d '{"tasks": [{
-  "name": "hosting",
-  "title": "What hosting costs in a year",
-  "goal": "Write the document reports/hosting: what hosting costs in a year, and how you worked it out. It is done when it names the price that it used.",
-  "for": "agents/researcher",
-  "inputs": [{"key": "price/hosting"}],
-  "reason": "hosting 2027"}]}'
+curl -H "Authorization: Bearer $RESEARCHER_KEY" http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 
-```json
-{"tasks": ["sys/tasks/hosting-2027-dc5c23abe1fa"]}
-```
-
-- **Write the goal for someone who knows nothing about it.** The agent sees the goal and the inputs, not your thoughts.
-- **`reason` makes it safe to ask twice.** The same reason never makes a second task.
-- Without `for`, any agent may take it.
-
-Now tell the agent that you connected: "Look into your factkeep inbox, claim the task, do it and push the result." Or let it work alone, without a person at the terminal:
-
-```sh
-FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
-```
-
-### Or play the agent yourself
-
-This is what the agent does. It is a good way to see what a task is. If an agent has done the task already, go on with [step 4](#4-accept-what-was-made).
-
-```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/claim -d '{}'
-```
-
-The answer has the goal, and the exact version of every input. The tool `claim` also gives the agent their texts. Without the name of a task, an agent gets the oldest one that is ready for it. The claim lasts 30 minutes. It is named by `held`, and the push must name it too:
-
-```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/push -d '{
-  "held": {"task": "sys/tasks/hosting-2027-dc5c23abe1fa", "claim": 2},
-  "artifacts": [{"key": "reports/hosting", "artifact": {"_artifact": {
-    "title": "What hosting costs in a year",
-    "body": {"markdown": "Hosting costs 240 EUR a year: 12 months at 20 EUR."}}}}],
-  "done": true,
-  "note": "12 times price/hosting"}'
-```
-
-```json
-{"written": [{"key": "reports/hosting", "version": 1}], "tasks": []}
-```
-
-## 4. Accept what was made
-
-What an agent makes is `proposed`. It counts only when a person has read it. See what it is, and what it rests on:
-
-```sh
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/get -d '{"keys": ["reports/hosting"]}'
-```
-
-The report rests on version 1 of `price/hosting`, because that was the input of the task. When the price changes, the report is stale, and nobody has to remember it.
-
-It is right if the numbers and the words hold. Then write it again with the status `supported`. `version` is the one that you read. If someone changed it meanwhile, yours is refused:
-
-```sh
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/commit -d '{
-  "writes": [{"key": "reports/hosting", "fact": {
-    "value": {"_artifact": {
-      "title": "What hosting costs in a year",
-      "body": {"markdown": "Hosting costs 240 EUR a year: 12 months at 20 EUR."}}},
-    "kind": "derived", "status": "supported",
-    "rests_on": [{"key": "price/hosting", "version": 1}]}}],
-  "expected": [{"key": "reports/hosting", "version": 1}],
-  "by": {}}'
-```
-
-An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
-
-<!-- is refused -->
-```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/store/commit -d '{
-  "writes": [{"key": "price/hosting", "fact": {"value": 1, "kind": "asserted", "status": "supported"}}],
-  "expected": [{"key": "price/hosting", "version": 1}],
-  "by": {}}'
-```
-
-The answer has the code `forbidden` and says what the key may do.
-
-## 5. One task after another
-
-`after` names the tasks that come first. The next task is ready when all of them are done, and it gets what they made as its inputs. Here three agents can work at once, and one puts it together:
-
-```sh
-cat > tasks.json <<'END'
-{"tasks": [
-  {"name": "power", "title": "What power costs", "reason": "power 2027", "goal": "Find what power costs the office in a month. Give back the fact price/power with its source."},
-  {"name": "rent", "title": "What the rent is", "goal": "Find the monthly rent of the office. Give back the fact price/rent with its source."},
-  {"name": "phones", "title": "What the phones cost", "goal": "Find what the phones cost in a month. Give back the fact price/phones with its source."},
-  {"name": "summary", "title": "What the office costs", "goal": "Write the document reports/office: a table of price/power, price/rent and price/phones, and their sum. Name each one that is missing.",
-   "for": "agents/writer", "after": ["power", "rent", "phones"]}
-]}
-END
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/assign -d @tasks.json
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/board -d '{"stage": "blocked"}'
-```
-
-- **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
-- **The board** counts the tasks at each stage. The summary is `blocked` until the other three are done.
-- **An agent can do the same** with the tool `assign`, while it works on a task. Then it can split a task that is too large. One task may ask for at most 200 others, and tasks can ask for tasks 10 deep.
-- **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second is refused and must look again.
-
-Start one agent for each task that should run at once. Give each copy its own name:
-
-```sh
-for copy in 1 2 3; do
-  FACTKEEP_KEY=$RESEARCHER_KEY COPY=run-$copy claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep" &
-done
-wait
-```
-
-## 6. An agent as a folder
-
-An agent does better work with its own instructions. They are an artifact with the name of the agent, a folder with the file `AGENTS.md` and what else it needs. Send each file first, under the SHA-256 of its bytes. Then write the folder that names them:
-
-```sh
-mkdir researcher
-echo 'Name the source of every number. If two sources differ, ask a person.' > researcher/AGENTS.md
-HASH=$(openssl dgst -sha256 -r researcher/AGENTS.md | cut -d ' ' -f 1)
-SIZE=$(wc -c < researcher/AGENTS.md | tr -d ' ')
-curl -H "Authorization: Bearer $ANA_KEY" -T researcher/AGENTS.md $SERVER/v1/files/$HASH
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/commit -d '{
-  "writes": [{"key": "agents/researcher", "fact": {
-    "value": {"_artifact": {
-      "title": "Researcher",
-      "body": {"folder": {"AGENTS.md": {"sha256": "'$HASH'", "size": '$SIZE'}}}}},
-    "kind": "asserted", "status": "supported"}}],
-  "expected": [{"key": "agents/researcher", "version": null}],
-  "by": {}}'
-```
-
-- **The newest version that a person accepted is the one that works.** `inbox` names it, and the agent reads it with the tool `read`.
-- **An agent can propose better instructions for itself.** They count only when a person has accepted them.
+The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. [Routes](server.md#routes) lists them all.
 
 ## When it does not go smoothly
 
 | What happens | What to do |
 | --- | --- |
-| An agent stops in the middle | Nothing. Its claim ends after its time, 30 minutes if it asked for no other, and another can take the task |
-| An agent cannot decide something | It asks with `hold`. The task is `waiting` on the board until someone with the role `approve` answers |
-| A task failed three times | It waits for a person too, so that nobody pays for a loop. Answer it, or drop it |
+| An agent stops in the middle | Nothing. Its claim ends after its time, and another can take the task |
+| A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with `--drop` |
 | A push is refused with `lost` | The claim ended, and someone else has the task. Nothing of the late push was written |
-| A push is refused with `conflict` | Someone changed the same document. Read the newest version, and push again |
-| A result is wrong | Leave it `proposed`, and ask for a new task that says what is wrong |
-
-Here is the second row, played by hand. The agent takes the task about power, and asks:
-
-```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/claim -d '{"task": "sys/tasks/power-2027-2c5ec3bc5818"}'
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/ask -d '{
-  "held": {"task": "sys/tasks/power-2027-2c5ec3bc5818", "claim": 2},
-  "question": "There are two bills for May. Which one counts?"}'
-```
-
-You find the question on the board. The answer names the version that you read there:
-
-```sh
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/board -d '{"stage": "waiting"}'
-curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/answer -d '{
-  "task": "sys/tasks/power-2027-2c5ec3bc5818", "saw": 3,
-  "text": "The later one, 90 EUR."}'
-```
-
-With `"drop": true`, the task would end for good. Now it is open again. Each claim has a new number, so always use the `held` of the last answer. This time the agent gives back a fact:
-
-```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/claim -d '{"task": "sys/tasks/power-2027-2c5ec3bc5818"}'
-curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/push -d '{
-  "held": {"task": "sys/tasks/power-2027-2c5ec3bc5818", "claim": 5},
-  "facts": [{"key": "price/power", "set": {
-    "value": 90, "text": "EUR a month.", "kind": "extracted",
-    "evidence": [{"source": "bills/power-may.pdf", "quote": "90 EUR"}]}}],
-  "done": true, "note": "The later bill, as Ana said."}'
-```
+| A push is refused with `conflict` | Someone changed the same document. Their version is now beside yours: put both together, move theirs away, and push again |
+| A key is lost | End it at once: [End one, or lose one](server.md#end-one-or-lose-one) |

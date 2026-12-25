@@ -1,0 +1,55 @@
+# Spec Delta
+
+## Purpose
+
+What an agent types, from its key to its outbox.
+
+## ADDED Requirements
+
+### Requirement: A skill is enough to begin
+The package SHALL hold a skill of at most 2,000 characters that takes an agent through a whole task, and hands out others.
+
+#### Scenario: The skill is followed
+- **WHEN** an agent types the examples of the skill in their order
+- **THEN** each one works, and the task is done
+
+### Requirement: A key is enough
+After `login` with a key, every command SHALL work in any folder without another setting. The key MUST be read from standard input or the environment, and be kept in a file that only its owner can read.
+
+#### Scenario: An agent starts on a new computer
+- **WHEN** someone runs `login` with an address and a key in an empty home folder, and then `inbox`
+- **THEN** the inbox of that key is shown
+
+#### Scenario: A key as an argument
+- **WHEN** a key is given on the command line
+- **THEN** it is refused, and the error says where to put it
+
+### Requirement: The whole way of a task
+An agent SHALL be able to see, claim, pull, renew, push, ask about and give up a task, and to ask others for tasks, with a server and with a local store. Every one of these commands SHALL take `--json`.
+
+#### Scenario: One task from asking to done
+- **WHEN** one agent assigns a task, and another pulls it, writes a file and runs `push --done`
+- **THEN** the outbox of the first shows it as done, and the artifact can be read with its source
+
+#### Scenario: Tasks in a sequence and in a fan-out
+- **WHEN** a file with three tasks and one that comes after them is assigned
+- **THEN** three are ready at once, and the last is ready only when they are done
+
+#### Scenario: Waiting for work
+- **WHEN** `inbox --wait` runs and a task becomes ready
+- **THEN** the command ends and shows it
+
+#### Scenario: Only a person can decide
+- **WHEN** an agent asks a question about its task
+- **THEN** the task waits, only a person can answer, and the next pull brings the answer
+
+#### Scenario: An agent is a folder
+- **WHEN** `agent pull` names an agent that has an accepted version and a newer proposal
+- **THEN** its files come in the accepted version, and an agent without one is refused
+
+### Requirement: A loop needs little
+The example SHALL start one agent program for each claimed task, and end the claim of a program that fails.
+
+#### Scenario: An agent program fails
+- **WHEN** the program of a task ends with an error
+- **THEN** the task is given up with the reason, and the loop goes on with the next

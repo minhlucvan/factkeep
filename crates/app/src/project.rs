@@ -104,9 +104,11 @@ impl Project {
                     "`memory://` forgets everything when the command ends: use `vault://` or `sqlite://`";
                 return Err(Error::Address(problem.into()));
             }
-            Address::Sqlite(place) | Address::Vault(place) => place.clone(),
+            Address::Sqlite(place) | Address::Vault(place) => Some(place.clone()),
+            // A server is there already, and only its people make a store in it.
+            Address::Remote(_) => None,
         };
-        let mut made = if place.exists() { Vec::new() } else { vec![place] };
+        let mut made: Vec<PathBuf> = place.into_iter().filter(|place| !place.exists()).collect();
         made.push(file.clone());
         if dry_run {
             return Ok(made);
@@ -116,7 +118,11 @@ impl Project {
         let text = toml::to_string(&settings).map_err(|error| failed(error.to_string()))?;
         // The store comes first, so a project file never names one that could not be made.
         let missing: Vec<_> = made[0].ancestors().take_while(|folder| !folder.exists()).collect();
-        if let Err(error) = AnyStore::create(&address, clock) {
+        let ready = match address {
+            Address::Remote(_) => Ok(()),
+            _ => AnyStore::create(&address, clock).map(|_| ()),
+        };
+        if let Err(error) = ready {
             for folder in missing {
                 // Only an empty folder goes, so nothing that someone else put there is lost.
                 std::fs::remove_dir(folder).ok();
