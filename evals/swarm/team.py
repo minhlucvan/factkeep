@@ -171,7 +171,7 @@ class Server:
         self.keys = {a: self.server.key("team", f"agents/{a}", "work") for a in AGENT}
         boss = self.server.key("team", "people/ana", "approve")
         self.server.start()
-        self.boss = api.Client(self.server.port, boss, "ana-1")
+        self.boss = self.server.client(boss, "ana-1")
         self.write("log", "")
         for agent, texts in AGENT.items():
             self.write(f"agents/{agent}", texts[0])
@@ -185,12 +185,12 @@ class Server:
 
     def write(self, key, text):
         old = self.boss.get(key)
-        made = self.boss.push(artifacts=[self.boss.made(key, text, old.body["version"] if old.ok else None)])
+        made = self.boss.push(artifacts=[self.boss.words(key, text, old.body["version"] if old.ok else None)])
         if not made.ok or not self.boss.approve(key, made.body["written"][0]["version"]).ok:
-            raise SystemExit(f"could not write {key}")
+            raise SystemExit(f"could not write {key}: {made.body}")
 
     def ready(self, agent):
-        return api.Client(self.server.port, self.keys[agent], "looks").inbox().body["ready_total"]
+        return self.server.client(self.keys[agent], "looks").inbox().body["ready_total"]
 
     def done(self):
         return {n for n, k in self.key_of.items() if self.boss.get(k).body["fact"]["value"]["_task"]["state"] == "done"}
@@ -209,7 +209,7 @@ class Server:
         return folder, "Your team works on a Factkeep server. You reach it with the tools of the MCP server `factkeep`.", {"mcp": mcp, "extra_env": env}
 
     def outcome(self):
-        looked = check.Check(self.server.store("team"), self.server.file("team", "x").parent)
+        looked = check.Check(self.server.store("team"), self.server.files("team"))
         order = {a: [r.version for r in looked.history[f"agents/{a}"] if r.fact["status"] == "supported"] for a in AGENT}
         found = {}
         for name, key in self.key_of.items():

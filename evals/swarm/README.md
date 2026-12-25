@@ -16,4 +16,10 @@ Does the team server keep its promises, and does it help? The rules, written bef
 python3 evals/swarm/selftest.py
 ```
 
-It needs Python 3.11 or later and nothing else, and takes about two minutes. `api.py` does not know the real server yet, so `swarm.py`, `bench.py` and `rights.py` need `--server stand-in` until then, and the arm `server` of `team.py` cannot run.
+It needs Python 3.11 or later and nothing else, and takes about two minutes. Then the real server:
+
+```bash
+FACTKEEP_BIN=target/release/factkeep python3 evals/swarm/swarm.py --seed 1
+```
+
+`bench.py` and `rights.py` start in the same way.

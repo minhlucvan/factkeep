@@ -79,8 +79,11 @@ class Check:
         if not 0 < version <= len(rows):
             return None
         made = value(rows[version - 1], "_artifact")
-        file = self.files / made["files"][0]["sha256"] if made else None
-        if not file or not file.exists():
+        if made and "markdown" in made.get("body", {}):
+            return made["body"]["markdown"]
+        sha = made["files"][0]["sha256"] if made else ""
+        file = next((f for f in (self.files / sha, self.files / sha[:2] / sha) if sha and f.exists()), None)
+        if not file:
             return None
         data = file.read_bytes()
         if sha256(data).hexdigest() != file.name:
@@ -107,6 +110,7 @@ class Check:
 
     # 2 and 3
     def states(self):
+        self.late = []
         self.claims = []  # (task, first claim row, end of holding, holder, claim row used to work)
         for key, rows in self.tasks.items():
             before, holding = None, None
@@ -135,10 +139,13 @@ class Check:
                         self.count["claims"] += 1
                         self.count["claims after one that ended"] += was == "claimed"
                 elif was == "claimed" and state in ("open", "done"):
-                    if not by_holder:
+                    answered = state == "open" and "person" in row.author and not running and before[1].get("tries", 0) >= 3
+                    self.count["answered after three claims"] += answered
+                    if not by_holder and not answered:
                         self.bad(3, f"{key} was ended by {row.author}, but {old['instance']} held it")
-                    if not running:
-                        self.bad(3, f"{key} became {state} after its claim was over: a late instance wrote")
+                    if by_holder and not running:  # allowed if nobody took over, neither the task nor one of its locks
+                        self.count["ended late, nobody had taken over"] += 1
+                        self.late.append((key, moment(old["until"]), row))
                 elif state == "done":
                     self.bad(3, f"{key} became done without a claim")
                 elif state == "waiting" and task.get("tries", 0) < 3 and not any(self.dropped(a, row.commit) for a in task.get("after", [])):
@@ -168,6 +175,11 @@ class Check:
         for key, row, end, who in self.claims:
             for lock in value(row, "_task").get("locks", []):
                 held[lock].append((row.at, end, key, who, row.commit))
+        for key, over, row in self.late:
+            for lock in value(row, "_task").get("locks", []):
+                for start, _, other, who, commit in held[lock]:
+                    if other != key and over <= start and commit < row.commit:
+                        self.bad(3, f"{key} was ended late, after {other} had taken its lock {lock}")
         for lock, times in held.items():
             times.sort(key=lambda t: (t[0], t[4]))
             until, holder = 0, None

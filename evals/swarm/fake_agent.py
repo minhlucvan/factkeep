@@ -78,21 +78,21 @@ def folder(agent, me):
 
 
 def server(agent, me):
-    client = api.Client(int(os.environ["FAKE_PORT"]), os.environ["FAKE_KEY"], me)
+    client = api.CLIENTS[os.environ.get("FAKE_KIND", "stand-in")](int(os.environ["FAKE_PORT"]), os.environ["FAKE_KEY"], me)
     got = client.claim(minutes=1).body
     if "held" not in got:
         return ""
     time.sleep(SLOW)
     task = got["task"]
-    given = {i["key"]: client.text(i["key"], i["version"])[0] for i in task["inputs"]}
+    given = {i["key"]: client.text(i["key"], i["version"])[0] for i in task.get("inputs", [])}
     rule = client.text(**{k: v for k, v in task["state"]["claimed"]["agent"].items()})[0]
     name, do = task["title"], task["goal"].split(" The result is")[0]
     answer = work(name, do, rule, lambda n: given[f"shops/{n}"], lambda n: given.get(f"results/{n}", ""))
     while True:
-        made = [client.made(f"results/{name}", f"ANSWER: {answer}\n")]
+        made = [client.words(f"results/{name}", f"ANSWER: {answer}\n")]
         if "file log" in do and FAULT != "line":
             old, saw = client.text("log")
-            made.append(client.made("log", old + f"{name} {answer}\n", saw))
+            made.append(client.words("log", old + f"{name} {answer}\n", saw))
         done = client.push(held=got["held"], done=True, note="", artifacts=made)
         if not done.conflict:
             return name if done.ok else ""

@@ -102,3 +102,10 @@ Tokens, money and time stand beside any of these. Ten runs find only large diffe
    - *Grading:* an agent that claimed under the old version, read the new one after that and worked by it was marked wrong. The guide tells it to do so. An answer is now right by the version in force at the claim or by a newer one, in both arms.
 3. **The same day:** ten runs for each arm instead of five, since a run costs less than a dollar. The trial also shows a limit of this test: `folder` had every item right, so there is little room to be better. The tasks stay as they are.
 4. **The same day, after the second trial in the arm `folder`:** two of twelve results lacked the word `ANSWER:`, because the task said "write it as this line" and the agent's file said something else. The words of these tasks are now clear, for both arms. The grading did not change.
+5. **26 December, while the harness was connected to `factkeep server` (a73bb26), before any run that counts:**
+   - *Rule 3 was stricter than the decision.* The decision refuses a late instance "whose claim was given to another". Rule 3 refused every late one. It now holds that nobody may end a claim late once someone else has claimed the task or taken one of its locks. Late ends that nobody had overtaken are counted.
+   - *A task asks for 201 others*, instead of a person. The limit is one for tasks.
+   - *After three claims, a person may open the task again.* The server does not store that such a task waits. It shows it.
+   - *Rights:* an attack is judged by what is stored. A request that is answered with yes and stored only as a proposal is no hole, since the spec allows it. It is named in the output as "said yes, wrote no such thing".
+   - *Waiting:* the server lets an instance wait for news, so the 1,000 instances use that and do not ask every 5 seconds.
+   - Faults of the harness: workers that were all of one kind let the tasks of the other wait forever, and a connection that the server had closed was used again.
