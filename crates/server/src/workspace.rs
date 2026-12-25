@@ -86,10 +86,13 @@ impl Workspace {
     }
 }
 
-/// Says which file of an artifact was not sent, if one is missing.
+/// Says what is wrong with an artifact, such as which of its files was not sent.
 fn missing(files: &Files, key: &Key, value: &Value) -> Option<String> {
-    let gone =
-        parts(value).into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
+    let parts = match parts(value) {
+        Ok(parts) => parts,
+        Err(problem) => return Some(format!("`{key}`: {problem}")),
+    };
+    let gone = parts.into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
     Some(format!(
         "`{key}` names the file {} with the SHA-256 {}, which is not here: send its bytes first, then this again",
         gone.name, gone.sha256

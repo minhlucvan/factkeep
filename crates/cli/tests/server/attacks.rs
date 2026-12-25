@@ -309,16 +309,12 @@ fn a_document_shows_only_its_first_files() {
     let server = folder.serve();
     let (bytes, sha) = HELLO;
     server.with(&key, "PUT", &format!("/v1/files/{sha}"), bytes).is(201);
-    let file = |number: usize| json!({"name": format!("{number}.txt"), "media": "text/plain", "bytes": {"outside": {"sha256": sha, "size": 10}}});
-    let files: Vec<_> = (0..50).map(file).collect();
-    server
-        .write(
-            &key,
-            "sources/many",
-            &json!({"_artifact": {"title": "x", "body": {"files": files}}}),
-            "supported",
-        )
-        .is(200);
+    let file = |number: usize| (format!("{number}.txt"), json!({"sha256": sha, "size": 10}));
+    let files: serde_json::Map<_, _> = (0..50).map(file).collect();
+    let made = |body: Value| json!({"_artifact": {"title": "x", "body": body}});
+    server.write(&key, "sources/many", &made(json!({"folder": files})), "supported").is(200);
+    // What is no artifact, though it says so, is not kept.
+    server.write(&key, "sources/odd", &made(json!({"files": files})), "supported").refused(403, "forbidden");
     let read = server.tool(&key, "read", &json!({"key": "sources/many"})).unwrap();
     let shown = read["files"].as_array().unwrap();
     let texts = shown.iter().filter(|file| file["text"].is_string()).count();
