@@ -233,8 +233,8 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 
 | Page | What it is for |
 | --- | --- |
-| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
-| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Single facts that wait for you are only here, under "needs attention" at the end |
+| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts and facts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
+| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
 | **Activity** | Who did what, the newest first |
 

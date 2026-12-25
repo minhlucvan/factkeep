@@ -172,6 +172,49 @@ fn a_chain_has_all_its_arrows() {
     assert_eq!(arrows.len(), 4);
 }
 
+/// Scenario: team-app: A fact waits
+#[test]
+fn the_board_and_the_inbox_name_the_same_facts() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let propose = |saw: Option<u64>, value: u64| {
+        let fact = json!({"value": value, "kind": "observed", "status": "proposed"});
+        let facts = json!({"facts": [{"key": "prices/north", "saw": saw, "set": fact}]});
+        server.post(&agent, "/v1/team/push", &facts).is(200);
+    };
+    let decide = |saw: u64, act: &str| {
+        let given = json!({"key": "prices/north", "saw": saw, "act": act, "text": "Words"});
+        server.post(&person, "/v1/team/review", &given).is(200);
+    };
+    let waiting = || {
+        let home = ana.get("/api/home").is(200).json();
+        let inbox = server.post(&person, "/v1/team/inbox", &json!({})).is(200).json()["person"].clone();
+        let versions = |named: &Value| -> Vec<u64> {
+            named.as_array().unwrap().iter().map(|one| one["version"].as_u64().unwrap()).collect()
+        };
+        assert_eq!(home["waiting_total"], inbox["facts_total"]);
+        assert_eq!(versions(&home["waiting"]), versions(&inbox["facts"]));
+        versions(&home["waiting"])
+    };
+    assert_eq!(waiting(), [0; 0]);
+    propose(None, 1);
+    assert_eq!(waiting(), [1]);
+    decide(1, "approve");
+    assert_eq!(waiting(), [0; 0]);
+    // A new version waits again, also when a person then decides about the old one.
+    propose(Some(1), 2);
+    decide(1, "refuse");
+    assert_eq!(waiting(), [2]);
+    decide(2, "refuse");
+    assert_eq!(waiting(), [0; 0]);
+    // What is supported needs nobody.
+    server.write(&person, "prices/south", &json!(3), "supported").is(200);
+    assert_eq!(waiting(), [0; 0]);
+}
+
 /// Scenario: team-app: Very many tasks stand beside a chain
 #[test]
 fn a_chain_names_only_a_part_of_what_stands_beside_it() {
@@ -363,7 +406,14 @@ fn a_new_key_is_shown_once() {
     assert!(line["name"] == "agents/writer" && line["role"] == "work" && !line["ends_at"].is_null());
     assert!(server.log.lock().unwrap().iter().all(|line| !line.contains(&secret[3..])));
     // An agent never gets more than work, and a request cannot name a workspace.
-    ana.post("/api/keys/add", &json!({"name": "agents/writer", "role": "approve"})).refused(400, "invalid");
+    let refused = ana.post("/api/keys/add", &json!({"name": "agents/writer", "role": "approve"}));
+    refused.refused(400, "invalid");
+    // The page shows this too, and there it would help nobody to read about an option of the command line.
+    assert!(
+        !refused.text().contains("--") && refused.text().contains("`work` or `read`"),
+        "{}",
+        refused.text()
+    );
     let elsewhere = json!({"name": "people/bo", "role": "manage", "workspace": "beta"});
     ana.post("/api/keys/add", &elsewhere).refused(400, "invalid");
 }
