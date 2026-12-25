@@ -1,0 +1,346 @@
+//! What the changes promise, over a store in memory.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod common;
+
+use common::{Restless, World, block_on, get, given, key, noon, stale};
+use factkeep_app::{Change, Error, Written};
+use factkeep_contract::{Dependency, MAX_NESTING, Status, Version};
+use serde_json::{Value, json};
+
+fn stated(value: i64) -> Value {
+    json!({"value": value, "kind": "asserted", "status": "supported"})
+}
+
+fn built_on(names: &[&str]) -> Value {
+    let sources: Vec<_> = names.iter().map(|name| json!({"key": name})).collect();
+    json!({"value": 1, "kind": "derived", "status": "supported", "rests_on": sources})
+}
+
+fn sources(world: &World, name: &str) -> Vec<(String, u64)> {
+    let links = world.seen(name).record.fact.rests_on;
+    links.into_iter().map(|Dependency { key, version }| (key.to_string(), version.0)).collect()
+}
+
+fn apply(world: &World, batch: &Value) -> Result<Written, Error> {
+    block_on(world.facts.apply(&Change::batch(&batch.to_string())?, false))
+}
+
+/// Scenario: changing-facts: An agent adds a fact
+#[test]
+fn a_new_fact_is_proposed_and_says_its_kind() {
+    let world = World::new();
+    let written = world.add("spend", json!({"value": null, "kind": "observed"}));
+    assert_eq!((written.facts[0].version, written.facts[0].changed), (Version(1), true));
+    assert_eq!(world.seen("spend").record.fact.status, Status::Proposed);
+    assert_eq!(world.seen("spend").record.fact.value, Value::Null);
+    for (fields, missing) in [(json!({"value": 1}), "kind"), (json!({"kind": "derived"}), "value")] {
+        let refused = block_on(world.facts.add(key("other"), given(fields), false)).unwrap_err();
+        assert!(refused.to_string().contains(missing), "{refused}");
+    }
+    assert_eq!(world.everything().len(), 1);
+}
+
+/// Scenario: changing-facts: The key already has a fact
+#[test]
+fn adding_twice_is_refused() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    let refused = block_on(world.facts.add(key("spend"), given(stated(2)), false)).unwrap_err();
+    let report = refused.report();
+    assert_eq!((report.code, report.current.unwrap().fact.value), ("exists", json!(1)));
+    assert_eq!(world.seen("spend").record.version, Version(1));
+}
+
+/// Scenario: changing-facts: One field is set
+#[test]
+fn other_fields_stay() {
+    let world = World::new();
+    let whole = json!({
+        "value": 1, "kind": "extracted", "status": "supported", "text": "words", "due": noon("05-01"),
+        "evidence": [{"source": "report.pdf", "quote": "one"}],
+        "valid": {"from": noon("01-01"), "until": noon("02-01")}, "public_at": noon("03-01"),
+    });
+    world.add("spend", whole);
+    let mut expected = world.seen("spend").record.fact;
+
+    world.set("spend", 1, json!({"value": 2}));
+    expected.value = json!(2);
+    assert_eq!(world.seen("spend").record.fact, expected);
+
+    world.set("spend", 2, json!({"due": null, "valid": {"until": noon("03-01")}}));
+    expected.due = None;
+    expected.valid.as_mut().unwrap().until = Some(noon("03-01"));
+    assert_eq!(world.seen("spend").record.fact, expected);
+
+    world.set("spend", 3, json!({"valid": null, "text": "", "evidence": []}));
+    let bare = world.seen("spend").record.fact;
+    assert_eq!((bare.valid, bare.text.as_str(), bare.evidence.len()), (None, "", 0));
+
+    let again = world.set("spend", 4, json!({"value": 2}));
+    assert_eq!((again.facts[0].version, again.facts[0].changed), (Version(4), false));
+    let backwards = given(json!({"valid": {"from": noon("03-01"), "until": noon("02-01")}}));
+    assert!(block_on(world.facts.set(key("spend"), Version(4), backwards, false)).is_err());
+}
+
+/// Scenario: changing-facts: The author saw an old version
+#[test]
+fn a_late_author_gets_the_current_record() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.set("spend", 1, json!({"value": 2}));
+    let late = block_on(world.facts.set(key("spend"), Version(1), given(json!({"value": 3})), false));
+    let report = late.unwrap_err().report();
+    assert_eq!(report.code, "conflict");
+    let current = report.current.unwrap();
+    assert_eq!((current.version, current.fact.value), (Version(2), json!(2)));
+    assert_eq!(world.seen("spend").record.version, Version(2));
+    let missing = block_on(world.facts.set(key("none"), Version(1), given(json!({"value": 3})), false));
+    assert_eq!(missing, Err(Error::NotFound(key("none"))));
+}
+
+/// Scenario: changing-facts: A source is named without a version
+#[test]
+fn a_source_is_taken_at_its_version_now() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.set("spend", 1, json!({"value": 2}));
+    world.add("pace", built_on(&["spend"]));
+    assert_eq!(sources(&world, "pace"), [("spend".into(), 2)]);
+    let old = json!({"value": 1, "kind": "derived", "rests_on": [{"key": "spend", "version": 1}]});
+    world.add("old", old);
+    assert_eq!(sources(&world, "old"), [("spend".into(), 1)]);
+}
+
+/// Scenario: changing-facts: A source does not exist
+#[test]
+fn sources_must_exist() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.set("spend", 1, json!({"value": 2}));
+    for source in [
+        json!({"key": "none"}),
+        json!({"key": "spend", "version": 9}),
+        json!({"key": "spend", "version": 0}),
+        json!({"key": "pace"}),
+        json!({"key": "pace", "version": 1}),
+    ] {
+        let fields = given(json!({"value": 1, "kind": "derived", "rests_on": [source]}));
+        assert!(block_on(world.facts.add(key("pace"), fields, false)).is_err(), "{source}");
+    }
+    assert_eq!(world.everything().len(), 1);
+}
+
+/// Scenario: changing-facts: A source moves while a fact is written
+#[test]
+fn a_fact_is_never_born_stale() {
+    // The other agent changes `a` right after it is read.
+    let facts = Restless::facts(1);
+    let fields = given(json!({"value": 1, "kind": "derived", "rests_on": [{"key": "a"}]}));
+    let report = block_on(facts.add(key("pace"), fields.clone(), false)).unwrap_err().report();
+    assert_eq!((report.code, report.current.unwrap().version), ("conflict", Version(2)));
+    assert_eq!(get(&facts, "pace"), None);
+    block_on(facts.add(key("pace"), fields, false)).unwrap();
+    assert!(get(&facts, "pace").unwrap().record.fact.rests_on[0].version == Version(2));
+}
+
+/// Scenario: changing-facts: A source is linked to a fact
+#[test]
+fn linking_adds_or_brings_up_to_date() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.add("days", stated(1));
+    world.add("pace", built_on(&["spend"]));
+    world.set("spend", 1, json!({"value": 2}));
+    let link = |source: &str| block_on(world.facts.link(&key("pace"), source.parse().unwrap(), false));
+    link("days").unwrap();
+    assert_eq!(sources(&world, "pace"), [("spend".into(), 1), ("days".into(), 1)]);
+    link("spend").unwrap();
+    assert_eq!(sources(&world, "pace"), [("spend".into(), 2), ("days".into(), 1)]);
+    assert!(link("pace").is_err());
+    assert_eq!(link("none"), Err(Error::NotFound(key("none"))));
+}
+
+/// Scenario: changing-facts: A batch builds on itself
+#[test]
+fn facts_in_a_batch_may_rest_on_each_other() {
+    let world = World::new();
+    let batch = json!([{"key": "pace", "set": built_on(&["spend"])}, {"key": "spend", "set": stated(1)}]);
+    apply(&world, &batch).unwrap();
+    assert_eq!(sources(&world, "pace"), [("spend".into(), 1)]);
+    assert_eq!(world.seen("pace").record.commit, world.seen("spend").record.commit);
+
+    // `spend` repeats itself and keeps version 1, so what rests on it must say 1 and not 2.
+    let batch = json!([
+        {"key": "spend", "saw": 1, "set": {"value": 1}},
+        {"key": "days", "set": built_on(&["spend"])},
+    ]);
+    apply(&world, &batch).unwrap();
+    assert_eq!(sources(&world, "days"), [("spend".into(), 1)]);
+}
+
+/// Scenario: changing-facts: One change in a batch cannot be made
+#[test]
+fn a_batch_is_whole_or_nothing() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.set("spend", 1, json!({"value": 2}));
+    let before = world.everything();
+    let batch = json!([{"key": "new", "set": stated(1)}, {"key": "spend", "saw": 1, "set": {"value": 3}}]);
+    assert_eq!(apply(&world, &batch).unwrap_err().report().code, "conflict");
+    let twice = json!([{"key": "new", "set": stated(1)}, {"key": "new", "set": stated(2)}]);
+    assert_eq!(apply(&world, &twice).unwrap_err().report().code, "invalid");
+    for wrong in [json!([]), json!([{"key": "new", "set": {"valeu": 1}}]), json!({"key": "new"})] {
+        assert_eq!(apply(&world, &wrong).unwrap_err().report().code, "invalid");
+    }
+    assert_eq!(world.everything(), before);
+}
+
+/// Scenario: changing-facts: A batch runs in a circle
+#[test]
+fn a_circle_without_versions_is_refused() {
+    let world = World::new();
+    let batch = json!([{"key": "a", "set": built_on(&["b"])}, {"key": "b", "set": built_on(&["a"])}]);
+    assert_eq!(apply(&world, &batch).unwrap_err().report().code, "invalid");
+    assert!(world.everything().is_empty());
+
+    // With versions it is clear what each rests on, unless one names a version that never comes.
+    let on = |name: &str, version: u64| json!({"value": 1, "kind": "derived", "rests_on": [{"key": name, "version": version}]});
+    let batch = json!([{"key": "a", "set": on("b", 1)}, {"key": "b", "set": on("a", 1)}]);
+    apply(&world, &batch).unwrap();
+    let batch = json!([{"key": "c", "set": on("d", 2)}, {"key": "d", "set": stated(1)}]);
+    assert!(apply(&world, &batch).is_err());
+    let batch = json!([{"key": "c", "set": on("a", 2)}, {"key": "a", "saw": 1, "set": {"value": 1}}]);
+    assert!(apply(&world, &batch).is_err(), "`a` repeats itself, so it gets no version 2");
+}
+
+/// Scenario: changing-facts: A fact with facts above it is moved
+#[test]
+fn a_move_keeps_the_chain_sound() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.add("pace", built_on(&["spend"]));
+    world.add("alert", built_on(&["pace"]));
+    let moved = block_on(world.facts.rename(&key("spend"), &key("costs/spend"), false)).unwrap();
+
+    assert_eq!(moved.written.facts.len(), 4);
+    assert!(moved.still_stale.is_empty());
+    let commit = moved.written.commit.unwrap();
+    assert!(world.everything().iter().all(|seen| seen.record.commit == commit));
+    assert_eq!(sources(&world, "pace"), [("costs/spend".into(), 1)]);
+    assert_eq!(sources(&world, "alert"), [("pace".into(), 2)]);
+    assert_eq!(world.seen("costs/spend").record.fact.value, 1);
+    let old = world.seen("spend").record.fact;
+    assert_eq!(old.status, Status::Superseded);
+    assert!(old.text.contains("costs/spend"));
+    assert!(block_on(world.facts.review(None)).unwrap().is_empty());
+    assert_eq!(block_on(world.facts.history(&key("spend"))).unwrap().len(), 2);
+}
+
+/// Scenario: changing-facts: A stale fact rests on the moved one
+#[test]
+fn a_move_does_not_hide_staleness() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.add("pace", built_on(&["spend"]));
+    world.set("spend", 1, json!({"value": 2}));
+    let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), false)).unwrap();
+    assert_eq!(moved.still_stale, [key("pace")]);
+    assert_eq!(stale(&block_on(world.facts.review(None)).unwrap()), ["pace"]);
+}
+
+/// Whatever rests on whatever, a move makes nothing stale and hides nothing stale.
+#[test]
+fn a_move_changes_no_verdict_on_random_facts() {
+    let mut state = 20_261_225_u64;
+    let mut pick = |below: usize| {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) as usize % below
+    };
+    let names = ["a", "b", "c", "d", "e", "f"];
+    let mut were_stale = 0;
+    for _ in 0..500 {
+        let world = World::new();
+        for name in names {
+            world.add(name, stated(1));
+        }
+        for round in 2..14 {
+            let name = names[pick(6)];
+            let others: Vec<_> = names.iter().filter(|other| **other != name && pick(3) == 0).collect();
+            let sources: Vec<_> = others.iter().map(|other| json!({"key": other})).collect();
+            let saw = world.seen(name).record.version.0;
+            world.set(name, saw, json!({"value": round, "rests_on": sources}));
+        }
+        let from = names[pick(6)];
+        let verdict = |world: &World| stale(&block_on(world.facts.review(None)).unwrap());
+        let mut before = verdict(&world);
+        for name in before.iter_mut().filter(|name| *name == from) {
+            *name = "z".into();
+        }
+        before.sort();
+        were_stale += before.len();
+        block_on(world.facts.rename(&key(from), &key("z"), false)).unwrap();
+        assert_eq!(verdict(&world), before, "moving {from}");
+    }
+    assert!((500..2_900).contains(&were_stale), "{were_stale} stale facts say too little");
+}
+
+/// Scenario: changing-facts: The new key is taken
+#[test]
+fn a_move_never_replaces() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.add("costs", stated(2));
+    let before = world.everything();
+    let to = |to: &str| block_on(world.facts.rename(&key("spend"), &key(to), false)).unwrap_err();
+    assert_eq!(to("costs").report().code, "exists");
+    assert_eq!(to("spend").report().code, "exists");
+    assert_eq!(world.everything(), before);
+    let missing = block_on(world.facts.rename(&key("none"), &key("new"), false));
+    assert_eq!(missing, Err(Error::NotFound(key("none"))));
+}
+
+/// Scenario: changing-facts: A change is only tried
+#[test]
+fn a_dry_run_checks_and_writes_nothing() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.set("spend", 1, json!({"value": 2}));
+    let before = world.everything();
+    let tried = block_on(world.facts.add(key("pace"), given(built_on(&["spend"])), true)).unwrap();
+    assert_eq!((tried.commit, tried.facts[0].version), (None, Version(1)));
+    let late = block_on(world.facts.set(key("spend"), Version(1), given(json!({"value": 3})), true));
+    assert_eq!(late.unwrap_err().report().code, "conflict");
+    let deep = (0..MAX_NESTING).fold(json!([]), |inner, _| json!([inner]));
+    for dry_run in [true, false] {
+        let fields = given(json!({"value": deep, "kind": "observed"}));
+        let refused = block_on(world.facts.add(key("deep"), fields, dry_run));
+        assert_eq!(refused.unwrap_err().report().code, "invalid", "dry run: {dry_run}");
+    }
+    let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), true)).unwrap();
+    assert_eq!((moved.written.commit, moved.written.facts.len()), (None, 2));
+    assert_eq!(world.everything(), before);
+}
+
+/// Scenario: changing-facts: Someone writes in a past view
+#[test]
+fn past_views_refuse_every_change() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.add("days", stated(1));
+    let before = world.everything();
+    let batch = Change::batch(&json!([{"key": "new", "set": stated(1)}]).to_string()).unwrap();
+    for past in [world.as_of("06-01"), world.public_by("06-01")] {
+        for dry_run in [false, true] {
+            let refused = [
+                block_on(past.add(key("new"), given(stated(1)), dry_run)),
+                block_on(past.set(key("spend"), Version(1), given(json!({"value": 2})), dry_run)),
+                block_on(past.link(&key("spend"), "days".parse().unwrap(), dry_run)),
+                block_on(past.apply(&batch, dry_run)),
+                block_on(past.rename(&key("spend"), &key("costs"), dry_run)).map(|moved| moved.written),
+            ];
+            assert!(refused.iter().all(|result| *result == Err(Error::PastView)), "{refused:?}");
+        }
+    }
+    assert_eq!(world.everything(), before);
+}
