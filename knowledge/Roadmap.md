@@ -7,7 +7,7 @@ Each step is one change or a few, and each release has a gate it must pass.
 The first user is a large existing Markdown vault. See [[D-wiki-command-line-first]].
 
 1. Store contract and stale facts. **Done.**
-2. Past views: the three dates, and a view that cannot show later facts.
+2. Past views, evidence and review. **Done.**
 3. Markdown vault store: reads existing notes, and rewrites only the parts it manages.
 4. Command line: `check` first, because it is useful on a vault that never adopts the rest. Then `init`, `add`, `set`, `find`, `due`, `explain`, `build`, `mv`, `link`.
 5. SQLite store.

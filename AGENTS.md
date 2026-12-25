@@ -7,7 +7,7 @@ A fact layer for AI agents, in Rust, over any storage. People and agents both fo
 
 1. Never let one account read or change another account's facts.
 2. Never overwrite or delete a stored version. A correction adds one.
-3. Never show a fact in a past view if it was recorded or made public later.
+3. Never show a fact in a past view before its date in that view: the recorded date for "as of", the public date for "public by". If the public date is unknown, use the recorded date.
 4. Never put client names, private numbers or home folder paths in this repository. Examples are invented.
 5. Never weaken a check, a scenario or this section to make a change pass. Ask the owner.
 6. Never push, publish a package or open a pull request without the owner's word.
@@ -39,7 +39,7 @@ A fix that changes no promised behaviour needs only a failing test first.
 | Fact | Home |
 | --- | --- |
 | Shapes and the store trait | `crates/contract` |
-| What the system promises | `knowledge/specs`, written only by `openspec archive` |
+| What the system promises | `knowledge/specs`, written only by `cargo xtask archive` |
 | Which crate may use which | `xtask/src/boundaries.rs` |
 | Words | [Glossary](knowledge/Glossary.md) |
 | Why, and what would reverse it | `knowledge/decisions` |

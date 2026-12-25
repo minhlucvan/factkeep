@@ -1,14 +1,21 @@
 //! The behaviour every store must show, as one shared test suite.
 //!
 //! A store runs all of it with one line in its own tests:
-//! `factkeep_conformance::store_tests!(MyStore::new());`
+//! `factkeep_conformance::store_tests!(|clock| (MyStore::new(clock), ()));`
 
 mod behaviours;
+mod clock;
+
+use factkeep_contract::Clock;
 
 pub use behaviours::*;
+pub use clock::TestClock;
 pub use pollster::block_on;
 
-/// Makes one test per behaviour. The expression must return a new, empty store each time.
+/// Makes one test per behaviour.
+///
+/// The closure gets a [`Clock`](factkeep_contract::Clock) and returns a new, empty store with anything that must
+/// live as long as it does, such as a temporary folder. If there is nothing, return `()`.
 #[macro_export]
 macro_rules! store_tests {
     ($make:expr) => {
@@ -24,16 +31,35 @@ macro_rules! store_tests {
             lists_a_scope_by_whole_segments
             lists_in_pages
             lets_one_of_many_writers_win
+            stamps_each_commit
+            never_records_backwards
+            reads_as_of_a_date
+            includes_every_commit_of_that_moment
+            is_empty_before_the_first_commit
+            hides_what_was_not_recorded_yet
+            returns_every_version
+            returns_a_history_as_of_a_commit
+            returns_everything_an_author_wrote
+            adds_no_version_for_the_same_fact
+            adds_versions_only_for_changed_facts
         );
     };
     (@each $make:expr; $($behaviour:ident)*) => {
         $(
             #[test]
             fn $behaviour() {
-                $crate::block_on($crate::$behaviour($make));
+                let clock = $crate::TestClock::new();
+                let (store, _guard) = $crate::open(clock.clock(), $make);
+                $crate::block_on($crate::$behaviour(store, clock));
             }
         )*
     };
+}
+
+/// Calls a store's opening closure. Used by [`store_tests!`].
+#[doc(hidden)]
+pub fn open<S, G>(clock: Clock, make: impl FnOnce(Clock) -> (S, G)) -> (S, G) {
+    make(clock)
 }
 
 #[cfg(test)]

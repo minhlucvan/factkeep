@@ -17,9 +17,9 @@ Start each one from `templates/`. `cargo xtask check` enforces the fields, statu
 
 | Folder | Holds | Written by |
 | --- | --- | --- |
-| `specs/` | What the system promises now | `openspec archive` only |
+| `specs/` | What the system promises now | `cargo xtask archive` only |
 | `changes/` | Work being planned or built | the skill `factkeep-change` |
-| `changes/archive/` | Finished changes, with their red and green runs | `openspec archive` only |
+| `changes/archive/` | Finished changes, with their red and green runs | `cargo xtask archive` only |
 | `schemas/` | The steps of a change | people |
 
 ## The loop

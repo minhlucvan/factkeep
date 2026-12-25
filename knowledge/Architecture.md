@@ -19,19 +19,20 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Part | Where | Now |
 | --- | --- | --- |
 | Contract | `crates/contract` | built |
-| Core | `crates/core` | staleness built |
-| Conformance | `crates/conformance` | 11 behaviours |
+| Core | `crates/core` | staleness, past views and review built |
+| Conformance | `crates/conformance` | built |
 | Memory store | `crates/store-memory` | built |
 | Repository checks | `xtask` | built |
-| Vault and SQLite stores | `crates/store-vault`, `crates/store-sqlite` | planned, 0.1 |
-| Command line and MCP server | `crates/cli` | planned, 0.1 |
+| Vault and SQLite stores | `crates/store-vault`, `crates/store-sqlite` | being built, 0.1 |
+| App: the operations, over any store | `crates/app` | being built, 0.1 |
+| Command line | `crates/cli` | being built, 0.1 |
 | TypeScript and Python SDKs | bindings over the same core | planned |
 
 A planned crate gets its folder in the change that needs it, not before.
 
 ## Rules that hold it together
 
-- **One store contract, three calls.** Reading, listing and committing. All stores are equal: if one cannot do something, it is not in the contract. See [[D-every-store-is-equal]].
+- **One store contract, four calls.** Reading, reading history, listing and committing. All stores are equal: if one cannot do something, it is not in the contract. See [[D-one-store-contract]].
 - **The core does no input or output.** Dates, files and models arrive as arguments. This makes the same answer possible over every store and in every language.
 - **History is only added to.** See [[D-commits-add-versions]].
 - **An account is a wall, not a filter.** See [[D-accounts-stay-separate]].
@@ -43,6 +44,5 @@ The import rules live in `xtask/src/boundaries.rs`, and `cargo xtask check` appl
 
 These are left out on purpose until the change that needs them. The contract is not stable before 1.0.
 
-- A record has a commit but no dates. The three dates (true, public, recorded) come with past views.
-- A fact has no evidence field. It comes with the first command that adds facts.
+- Evidence is a source and a quote. Nothing compares the quote with the source yet.
 - A store has no account. Until accounts arrive, use one store per account.

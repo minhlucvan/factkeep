@@ -16,5 +16,13 @@ One word for each thing, in code, specs and talk.
 | Account | A customer or tenant. Nothing crosses it | workspace |
 | Space | The part of an account one agent, team or project writes to | bucket |
 | Share | A read-only pointer from one space to another | copy, export |
-| Past view | What was known at an earlier point, read-only | snapshot, backup |
+| Valid date | When a fact was true | effective date |
+| Public date | When anyone could have known it | published, released |
+| Recorded date | When the store wrote it down. Only the store sets it | created, timestamp |
+| Past view | The facts of an earlier point, read-only | snapshot, backup |
+| As of | A past view by recorded date: what we knew | |
+| Public by | A past view by public date: what anyone could know | |
+| Evidence | A source, and its exact words if it has words | citation |
+| Due | When someone must look again | expiry |
+| Review | The list of facts that need attention, with reasons | audit |
 | Resolver | Host code that recomputes a derived fact | hook |

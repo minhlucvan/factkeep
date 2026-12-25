@@ -139,7 +139,7 @@ pub fn evidence(root: &Path) -> io::Result<Vec<Finding>> {
     Ok(findings)
 }
 
-fn missing_runs(text: &str) -> Vec<&'static str> {
+pub fn missing_runs(text: &str) -> Vec<&'static str> {
     let is_empty = |heading: &&str| {
         let body = section(text, heading);
         body.is_empty() || body.starts_with("<!--")

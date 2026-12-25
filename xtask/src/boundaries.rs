@@ -8,16 +8,39 @@ use crate::{Finding, notes};
 
 /// Which crates each crate may use. This is the one home of the import rules.
 const MAY_USE: &[(&str, &[&str])] = &[
-    ("factkeep-contract", &["serde", "serde_json", "thiserror"]),
+    ("factkeep-contract", &["jiff", "serde", "serde_json", "thiserror"]),
     ("factkeep-core", &["factkeep-contract"]),
     ("factkeep-store-memory", &["factkeep-contract"]),
+    ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
+    ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),
+    (
+        "factkeep-app",
+        &[
+            "factkeep-contract",
+            "factkeep-core",
+            "factkeep-store-memory",
+            "factkeep-store-sqlite",
+            "factkeep-store-vault",
+            "serde",
+            "serde_json",
+            "thiserror",
+            "toml",
+        ],
+    ),
+    ("factkeep", &["clap", "factkeep-app", "factkeep-contract", "pollster", "serde_json"]),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
     ("xtask", &["serde_json"]),
 ];
 
 /// Extra crates allowed in tests only.
-const MAY_USE_IN_TESTS: &[(&str, &[&str])] =
-    &[("factkeep-core", &["serde_json"]), ("factkeep-store-memory", &["factkeep-conformance"])];
+const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
+    ("factkeep-core", &["serde_json"]),
+    ("factkeep-store-memory", &["factkeep-conformance"]),
+    ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),
+    ("factkeep-store-vault", &["factkeep-conformance", "tempfile"]),
+    ("factkeep-app", &["pollster", "tempfile"]),
+    ("factkeep", &["tempfile"]),
+];
 
 const PURE: &[&str] = &["crates/contract/src", "crates/core/src"];
 const IMPURE: &[&str] =

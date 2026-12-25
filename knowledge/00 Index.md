@@ -13,8 +13,9 @@ Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) 
 
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
-- [[D-every-store-is-equal]]: Every store is equal (active)
+- [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
+- [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
@@ -32,11 +33,12 @@ Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) 
 
 ## Specs
 
+- [[specs/past-views/spec|past-views]]: 11 scenarios
+- [[specs/review/spec|review]]: 7 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 12 scenarios
+- [[specs/store/spec|store]]: 23 scenarios
 
 ## Open changes
 
-- [[changes/add-past-views/proposal|add-past-views]]
 
 <!-- auto:end -->

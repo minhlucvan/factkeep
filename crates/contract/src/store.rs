@@ -2,12 +2,24 @@ use std::future::Future;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Fact, Key, Record, Version};
+use crate::{Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CommitId(pub u64);
+
+/// Which past to read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum At {
+    /// Everything recorded so far.
+    #[default]
+    Latest,
+    /// Everything up to and including this commit.
+    Commit(CommitId),
+    /// Everything recorded on or before this moment. No commits by then means no facts, not an error.
+    Time(Timestamp),
+}
 
 /// One fact to add a version of.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +46,8 @@ pub struct Expected {
 pub struct Committed {
     /// The new commit.
     pub commit: CommitId,
+    /// When the store recorded it.
+    pub recorded_at: Timestamp,
     /// The new version of each write, in the order given.
     pub versions: Vec<Version>,
 }
@@ -74,26 +88,38 @@ pub enum StoreError {
     Backend(String),
 }
 
-/// Where facts are kept. Every store passes the same tests, in the `factkeep-conformance` crate.
+/// Where facts are kept.
+///
+/// A store is opened with a [`Clock`](crate::Clock) and stamps each commit from it. If the clock goes back, it
+/// uses the date of the commit before, so that no commit appears in a view of a time before it was made. Every store passes the same tests, in the `factkeep-conformance` crate.
 pub trait Store: Send + Sync {
     /// Reads facts in the order asked, with `None` for each that does not exist.
-    /// `at` reads an earlier commit; `None` reads the latest.
     fn get_many(
         &self,
         keys: &[Key],
-        at: Option<CommitId>,
+        at: At,
     ) -> impl Future<Output = Result<Vec<Option<Record>>, StoreError>> + Send;
+
+    /// Reads every version of each key, oldest first, in the order asked. A key with no fact has no versions.
+    fn history(
+        &self,
+        keys: &[Key],
+        at: At,
+    ) -> impl Future<Output = Result<Vec<Vec<Record>>, StoreError>> + Send;
 
     /// Lists keys in order. `scope` keeps that key and everything below it.
     fn scan(
         &self,
         scope: Option<&Key>,
         page: Page,
-        at: Option<CommitId>,
+        at: At,
     ) -> impl Future<Output = Result<Vec<Key>, StoreError>> + Send;
 
     /// Writes everything, or nothing if any expected version has moved.
     /// It adds versions and never overwrites one.
+    ///
+    /// A write that repeats the latest version exactly adds none and returns that version. If nothing changes at
+    /// all, the result names the last commit, or commit 0 with the present time if there is none yet.
     fn commit(
         &self,
         writes: Vec<Write>,

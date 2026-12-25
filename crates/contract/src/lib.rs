@@ -6,7 +6,9 @@
 mod fact;
 mod key;
 mod store;
+mod time;
 
-pub use fact::{Dependency, Fact, Kind, Record, Status, Version};
+pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
-pub use store::{CommitId, Committed, Expected, Page, Store, StoreError, Write};
+pub use store::{At, CommitId, Committed, Expected, Page, Store, StoreError, Write};
+pub use time::{Clock, InvalidTime, Timestamp};
