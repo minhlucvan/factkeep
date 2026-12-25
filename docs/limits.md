@@ -100,7 +100,8 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions. In a vault, a commit that names no agent belongs to the Git user, so a decision written that way counts as a person's. Let only the server commit there.
 - A claim lasts at most 240 minutes. The clocks of two computers may differ by up to 5 minutes. If they differ more, a claim can end too early.
 - A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for. A push has at most 1,000 facts and artifacts. A key has at most 500 characters.
-- **An agent chooses the name of its instance.** An agent that asks for a task without naming its claim is counted by that name. If it invents a new one each time, the limit of 10 tasks that ask for each other does not stop it. Then only the limit of 1,000 unfinished tasks does.
+- **An agent may choose the name of its instance.** An agent that asks for a task without naming its claim is counted by that name. If it invents a new one each time, the limit of 10 tasks that ask for each other does not stop it. Then only the limit of 1,000 unfinished tasks does. The same happens on the command line without a server if your own settings folder cannot be written.
+- **Without a chosen name, all instances of an agent count as one.** So one of them can reach the limit of 10 because of what another one did in the last 24 hours. Give each run a name of its own to avoid that.
 - A program keeps a list of all tasks in memory, and reads all of them when it starts.
 
 ## Dates

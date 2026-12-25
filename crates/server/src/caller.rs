@@ -260,6 +260,8 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         name: line.name.clone(),
         role: line.role,
         instance: instance.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
+        // The strict answer for everyone, until the server tells them apart.
+        chosen: false,
         model: said(MODEL)?,
     };
     let turn = Arc::new(Turn::take(server.load_of(&line.id)).await?);
