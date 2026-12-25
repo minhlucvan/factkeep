@@ -147,14 +147,15 @@ pub fn missing_runs(text: &str) -> Vec<&'static str> {
     ["Red", "Green", "Not run"].into_iter().filter(is_empty).collect()
 }
 
-/// The new specs of a change that do not say what they are for. Archiving would leave a placeholder there.
+/// The new specs of a change that do not say what they are for. Archiving would leave a placeholder there, and
+/// OpenSpec refuses fewer than 50 characters, but only after it has moved the change.
 pub fn without_purpose(root: &Path, change: &Path) -> io::Result<Vec<String>> {
     let mut found = Vec::new();
     for file in files(&change.join("specs"), "md")? {
         let is_new = !root.join("knowledge/specs").join(relative(&change.join("specs"), &file)).exists();
         let purpose = fs::read_to_string(&file)?;
         let purpose = section(&purpose, "Purpose");
-        if is_new && (purpose.is_empty() || purpose.starts_with("<!--")) {
+        if is_new && (purpose.trim().chars().count() < 50 || purpose.starts_with("<!--")) {
             found.push(relative(root, &file));
         }
     }
@@ -376,11 +377,18 @@ mod tests {
         };
         write(root.join("knowledge/specs/old/spec.md"), "# Old\n");
         write(change.join("specs/old/spec.md"), "# Old\n");
-        write(change.join("specs/good/spec.md"), "# Good\n\n## Purpose\n\nA reason.\n");
+        write(
+            change.join("specs/good/spec.md"),
+            "# Good\n\n## Purpose\n\nA reason that is long enough for the strict check of OpenSpec.\n",
+        );
+        write(change.join("specs/short/spec.md"), "# Short\n\n## Purpose\n\nA reason.\n");
         write(change.join("specs/bad/spec.md"), "# Bad\n\n## ADDED Requirements\n");
         let found = without_purpose(&root, &change).unwrap();
         fs::remove_dir_all(&root).unwrap();
-        assert_eq!(found, ["knowledge/changes/a/specs/bad/spec.md"]);
+        assert_eq!(
+            found,
+            ["knowledge/changes/a/specs/bad/spec.md", "knowledge/changes/a/specs/short/spec.md"]
+        );
     }
 
     #[test]
