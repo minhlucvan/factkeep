@@ -558,6 +558,7 @@ The message can change between releases. The code does not. `current` is there w
 | `not_found` | There is no such fact in this view | Search for it with `find` |
 | `exists` | The key already has a fact | Use `set`, or another key |
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
+| `locked` | A task of an agent team works on this fact | Wait until the task in the message is finished |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |
 | `busy` | The store kept changing while it was read | Try again |

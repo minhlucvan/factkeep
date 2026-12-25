@@ -51,7 +51,7 @@ pub fn mark(value: &Value) -> Option<&'static str> {
     VALUES.iter().copied().find(|name| fields.contains_key(*name))
 }
 
-fn is_ours(key: &Key) -> bool {
+pub(crate) fn is_ours(key: &Key) -> bool {
     key.is_within(&Key::known("sys".into()))
 }
 

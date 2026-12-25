@@ -23,7 +23,8 @@ pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
 pub use store::{
-    At, Changed, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write,
+    At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, Page, Store, StoreError, Unreadable,
+    Write,
 };
-pub use task::{Claim, Input, Lock, State, Task};
+pub use task::{Claim, Holder, Input, Lock, State, Task};
 pub use time::{Clock, InvalidTime, Timestamp};

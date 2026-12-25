@@ -166,7 +166,7 @@ impl<S: Store> World<S> {
     /// Says something about one version, as a person who may approve.
     pub fn judge(&self, name: &str, saw: u64, act: Act) {
         let text = if act == Act::Approve { String::new() } else { "Not yet".into() };
-        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None };
+        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None, unmoved: Vec::new() };
         block_on(self.team.review(&ana(), &judge)).unwrap();
     }
 

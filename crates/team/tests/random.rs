@@ -174,7 +174,14 @@ impl<S: Store> Caller<'_, S> {
             (14, _) => {
                 let act = if random.below(3) == 0 { Act::Refuse } else { Act::Approve };
                 let saw = Version(1 + random.below(6));
-                let judge = Judge { key: key("agents/writer"), saw, act, text: "Because".into(), at: None };
+                let judge = Judge {
+                    key: key("agents/writer"),
+                    saw,
+                    act,
+                    text: "Because".into(),
+                    at: None,
+                    unmoved: Vec::new(),
+                };
                 block_on(team.review(&ana(), &judge)).map(drop)
             }
             _ => {

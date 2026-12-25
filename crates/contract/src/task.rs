@@ -20,6 +20,9 @@ pub struct Task {
     pub asked_by: String,
     /// When it was asked for. The oldest is claimed first.
     pub asked_at: Timestamp,
+    /// Its place in the request it came in, from 0. Of two with the same time, the smaller number is claimed first.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub number: u32,
     /// The task whose work asked for it, if one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Key>,
@@ -41,6 +44,9 @@ pub struct Task {
     /// How often it was claimed since a person last looked at it.
     #[serde(default)]
     pub tries: u32,
+    /// Who held it lately, so that nobody hides how deep their work is by ending it first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_by: Vec<Holder>,
     /// How many tasks its own work has asked for.
     #[serde(default)]
     pub asked: u32,
@@ -52,6 +58,24 @@ pub struct Task {
     /// The last words about it: what was done, what is left, or the answer of a person.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+}
+
+/// So that a task that was asked for alone has no number.
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_first(number: &u32) -> bool {
+    *number == 0
+}
+
+/// Someone who held a task.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Holder {
+    /// The name on the key, such as `agents/researcher`.
+    pub by: String,
+    /// The running copy.
+    pub instance: String,
+    /// When it claimed the task, or last renewed the claim.
+    pub at: Timestamp,
 }
 
 impl Task {
@@ -72,6 +96,11 @@ impl Task {
 impl Lock {
     /// Every lock is below this key.
     pub const SCOPE: &str = "sys/locks";
+
+    /// Where the lock of a key is kept.
+    pub fn key(of: &Key) -> Key {
+        Key::known(format!("{}/{of}", Self::SCOPE))
+    }
 
     /// Reads the lock that a fact holds, if it holds one.
     pub fn read(fact: &Fact) -> Option<Self> {

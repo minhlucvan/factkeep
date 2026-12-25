@@ -9,6 +9,7 @@ mod author;
 mod change;
 mod error;
 mod load;
+mod locks;
 mod output;
 mod project;
 mod shapes;
@@ -25,6 +26,7 @@ pub use change::Prepared;
 pub use error::{Error, Report};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::Problem;
+pub use locks::unlocked;
 pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
 pub use shapes::{
     Built, Change, Check, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read, Reason, Search,

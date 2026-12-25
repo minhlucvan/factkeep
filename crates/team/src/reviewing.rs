@@ -4,15 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Record, Review, State, Status, Store,
-    Task, Write, is_kept,
+    Task, Version, Write, is_kept,
 };
 use factkeep_core::{blocks, find};
 
-use crate::Error;
 use crate::asking::too_long;
-use crate::index::is_below;
+use crate::index::{by_a_person, is_below};
 use crate::shapes::{Judge, Origin, Role, Who};
 use crate::team::{ROUNDS, Team};
+use crate::{Error, Moved};
 
 /// How many keys one listing gives.
 const PAGE: usize = 1_000;
@@ -21,15 +21,15 @@ impl<S: Store> Team<S> {
     /// Approves or refuses one exact version, or says something about it. A decision needs `approve`, and a comment
     /// `work`. Gives the decision, or the comment.
     pub async fn review(&self, who: &Who, judge: &Judge) -> Result<Dependency, Error> {
-        let Judge { key, saw, act, text, at } = judge;
+        let Judge { key, saw, act, text, at, unmoved } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version")?,
             Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
         }
         too_long(text, "the text")?;
         let text = text.trim();
-        if text.is_empty() && *act != Act::Approve {
-            return Err(Error::Invalid("the text is empty: say what is wrong, or what you mean".into()));
+        if text.is_empty() && *act == Act::Comment {
+            return Err(Error::Invalid("the text is empty: say what you mean".into()));
         }
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
@@ -58,7 +58,14 @@ impl<S: Store> Team<S> {
                 text.clone_into(&mut fact.text);
                 fact
             };
-            let (mut writes, mut expected) = (Vec::new(), Vec::new());
+            let (mut writes, mut expected) = (Vec::new(), self.still(unmoved).await?);
+            if *act == Act::Refuse && text.is_empty() {
+                expected.push(self.open_comment(who, key, *saw).await?.ok_or_else(|| {
+                    Error::Invalid(
+                        "the text is empty: say what is wrong, or comment on this version first".into(),
+                    )
+                })?);
+            }
             if *act != Act::Comment {
                 let (status, words) = match act {
                     Act::Refuse => (
@@ -91,23 +98,89 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// The first number that no comment has.
-    async fn free_comment(&self, of: &Key) -> Result<Key, Error> {
-        let scope = Review::scope(of);
-        let mut taken = BTreeSet::new();
-        let mut after = None;
-        loop {
-            let page = Page { after, limit: PAGE };
-            let keys = self.store().scan(Some(&scope), page, At::Latest).await?;
-            after = keys.last().cloned();
-            let last = keys.len() < PAGE;
-            taken.extend(keys);
-            if last {
-                break;
+    /// Settles a comment, so that it is no longer open. Needs `approve`. Gives the version that says so.
+    ///
+    /// The person writes that version, so it repeats only what a person said.
+    pub async fn settle(&self, who: &Who, comment: &Key) -> Result<Dependency, Error> {
+        self.may(who, Role::Approve, "settling a comment")?;
+        for _ in 0..ROUNDS {
+            let versions = self.store().history(std::slice::from_ref(comment), At::Latest).await?.pop();
+            let versions = versions.unwrap_or_default();
+            let (Some(first), Some(last)) = (versions.first(), versions.last()) else {
+                return Err(Error::NotFound(comment.clone()));
+            };
+            let said = Review::read(&first.fact).and_then(Result::ok).filter(|said| said.act == Act::Comment);
+            let Some(said) = said.filter(|_| Review::is_review_key(comment)) else {
+                return Err(Error::Invalid(format!("`{comment}` is not a comment: name one that is")));
+            };
+            let mut fact = first.fact.clone();
+            fact.status = Status::Superseded;
+            if !by_a_person(first) {
+                let empty = Review { at: None, by: who.name.to_string(), seal: None, ..said };
+                fact = Fact::new(empty.to_value(), Kind::Asserted, Status::Superseded);
+                fact.rests_on.clone_from(&first.fact.rests_on);
+                fact.text = "Settled. No person wrote this comment. Its first version has the words.".into();
+            }
+            let write = Write { key: comment.clone(), fact };
+            let expected = Expected { key: comment.clone(), version: Some(last.version) };
+            if let Some(done) = self.commit(who, vec![write], vec![expected]).await? {
+                return Ok(Dependency { key: comment.clone(), version: done.versions[0] });
             }
         }
+        Err(Error::Busy)
+    }
+
+    /// Refuses if one of these has moved. Else gives what the commit must expect.
+    async fn still(&self, unmoved: &[Dependency]) -> Result<Vec<Expected>, Error> {
+        let known = self.newest(unmoved.iter().map(|one| one.key.clone()).collect()).await?;
+        let now = |one: &Dependency| known.get(&one.key).map(|record| record.version);
+        let moved = unmoved.iter().filter(|one| now(one) != Some(one.version));
+        let moved: Vec<Moved> =
+            moved.map(|one| Moved { key: one.key.clone(), saw: Some(one.version), now: now(one) }).collect();
+        if !moved.is_empty() {
+            return Err(Error::Conflict(moved));
+        }
+        Ok(unmoved.iter().map(|one| Expected { key: one.key.clone(), version: Some(one.version) }).collect())
+    }
+
+    /// An open comment of this person on this version, which must stay open until the commit.
+    async fn open_comment(&self, who: &Who, of: &Key, saw: Version) -> Result<Option<Expected>, Error> {
+        let keys: Vec<Key> = self.reviews(of).await?.into_iter().collect();
+        let histories = self.store().history(&keys, At::Latest).await?;
+        let theirs = |versions: &&Vec<Record>| {
+            versions.first().is_some_and(|first| {
+                let said = Review::read(&first.fact).and_then(Result::ok);
+                said.is_some_and(|said| said.act == Act::Comment)
+                    && first.by.person.as_deref() == Some(who.name.as_str())
+                    && by_a_person(first)
+                    && Review::version_of(first, of) == Some(saw)
+            }) && !is_settled(versions)
+        };
+        let last = histories.iter().find(theirs).and_then(|versions| versions.last());
+        Ok(last.map(|last| Expected { key: last.key.clone(), version: Some(last.version) }))
+    }
+
+    /// The first number that no comment has.
+    async fn free_comment(&self, of: &Key) -> Result<Key, Error> {
+        let taken = self.reviews(of).await?;
         let free = (1..).map(|number| Review::comment_key(of, number)).find(|key| !taken.contains(key));
         free.ok_or(Error::Busy)
+    }
+
+    /// The decision and the comments about a fact, and about those below it.
+    async fn reviews(&self, of: &Key) -> Result<BTreeSet<Key>, Error> {
+        let scope = Review::scope(of);
+        let mut found = BTreeSet::new();
+        let mut after = None;
+        loop {
+            let keys = self.store().scan(Some(&scope), Page { after, limit: PAGE }, At::Latest).await?;
+            after = keys.last().cloned();
+            let last = keys.len() < PAGE;
+            found.extend(keys);
+            if last {
+                return Ok(found);
+            }
+        }
     }
 
     /// Which task made each version of an artifact, the newest first. A version that no task made is left out. Needs
@@ -147,6 +220,11 @@ impl<S: Store> Team<S> {
         };
         Ok(versions.iter().rev().filter_map(origin).collect())
     }
+}
+
+/// Whether a person has settled a comment.
+fn is_settled(versions: &[Record]) -> bool {
+    versions.iter().any(|record| record.fact.status != Status::Proposed && by_a_person(record))
 }
 
 /// Refuses a place that is not in this version, because nobody could find it again.

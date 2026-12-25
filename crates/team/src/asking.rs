@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Expected, Input, Key, State, Store, Task, Timestamp, Write};
+use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, Store, Task, Timestamp, Write};
 use factkeep_core::{Brake, MOST_ASKED, MOST_DEPTH, brake, circle};
 use sha2::{Digest, Sha256};
 
@@ -33,7 +33,8 @@ pub(crate) struct Making {
 
 /// The task that new ones follow from.
 struct Origin {
-    key: Key,
+    /// Not known if the agent does not say it. A guess would look like the truth.
+    key: Option<Key>,
     depth: u32,
     /// How many it asked for before.
     asked: u32,
@@ -90,11 +91,12 @@ impl<S: Store> Team<S> {
         }
         check(new)?;
         let origin = match parent {
-            Some((key, task)) => Some(Origin { key: key.clone(), depth: task.depth, asked }),
+            Some((key, task)) => Some(Origin { key: Some(key.clone()), depth: task.depth, asked }),
             None => self.origin(who).await?,
         };
         let now = self.now();
-        let keys = keys(who, new, origin.as_ref().map(|origin| &origin.key), now, self.next_request())?;
+        let keys =
+            keys(who, new, origin.as_ref().and_then(|origin| origin.key.as_ref()), now, self.next_request())?;
         let named: BTreeMap<&str, &Key> = new.iter().map(|task| task.name.as_str()).zip(&keys).collect();
 
         // Everything that the request names must exist.
@@ -127,7 +129,7 @@ impl<S: Store> Team<S> {
         let known = self.newest(wanted).await?;
 
         let mut making = Making { keys: keys.clone(), ..Making::default() };
-        for ((task, key), after) in new.iter().zip(&keys).zip(after) {
+        for (number, ((task, key), after)) in new.iter().zip(&keys).zip(after).enumerate() {
             let state =
                 |key: &Key| known.get(key).map(|record| Task::read(&record.fact).map(|task| task.state));
             match state(key) {
@@ -172,13 +174,15 @@ impl<S: Store> Team<S> {
                 agent: task.agent.clone(),
                 asked_by: who.name.to_string(),
                 asked_at: now,
-                parent: origin.as_ref().map(|origin| origin.key.clone()),
+                number: count(number),
+                parent: origin.as_ref().and_then(|origin| origin.key.clone()),
                 depth: origin.as_ref().map_or(0, |origin| origin.depth + 1),
                 after,
                 inputs: task.inputs.iter().map(input).collect(),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,
+                held_by: Vec::new(),
                 asked: 0,
                 state: State::Open,
                 outputs: Vec::new(),
@@ -200,8 +204,12 @@ impl<S: Store> Team<S> {
             Some(Brake::Number) => return Err(too_many(asked, more)),
         }
         // An agent that names no claim is counted here only, because the task it finished counts no more.
-        let unfinished =
-            if is_agent(who) && more > 0 { self.index().unfinished(who.name.as_str()) } else { 0 };
+        let unfinished = if is_agent(who) && more > 0 {
+            self.refresh().await?;
+            self.index().unfinished(who.name.as_str())
+        } else {
+            0
+        };
         if unfinished + more > MOST_UNFINISHED {
             return Err(Error::Invalid(format!(
                 "one agent may have {MOST_UNFINISHED} unfinished tasks that it asked for, and `{}` has {unfinished}: \
@@ -222,8 +230,7 @@ impl<S: Store> Team<S> {
         Ok(known.iter().filter_map(|key| index.line(key, now)).collect())
     }
 
-    /// What the tasks of an agent follow from if it names no claim. Without this, it could always start again at
-    /// depth 0.
+    /// How deep the tasks of an agent are if it names no claim. Without this, it could always start again at depth 0.
     async fn origin(&self, who: &Who) -> Result<Option<Origin>, Error> {
         if !is_agent(who) {
             return Ok(None);
@@ -235,8 +242,7 @@ impl<S: Store> Team<S> {
                 "you work on `{task}`: name that claim when you ask for tasks, so that everyone can follow them"
             )));
         }
-        let last = index.last_work(who.name.as_str(), now);
-        Ok(last.map(|(key, depth)| Origin { key, depth, asked: 0 }))
+        Ok(index.deepest(who, now).map(|depth| Origin { key: None, depth, asked: 0 }))
     }
 }
 
@@ -265,7 +271,7 @@ pub(crate) fn count(number: usize) -> u32 {
 
 /// Whether the name on the key is that of an agent.
 pub(crate) fn is_agent(who: &Who) -> bool {
-    who.name.as_str() == "agents" || is_below(&who.name, "agents")
+    is_below(&who.name, "agents")
 }
 
 /// Gives each task its key: from its reason, or else from the day, the request and its name.
@@ -353,6 +359,12 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
                     "has {has} {what}, and at most {most} are allowed: split it into several"
                 ));
             }
+        }
+        let named = task.agent.iter().chain(&task.locks).chain(task.inputs.iter().map(|input| &input.key));
+        let mut named = named.map(Key::as_str).chain(task.after.iter().map(String::as_str));
+        if let Some(long) = named.find(|name| name.len() > MAX_KEY) {
+            let start = short(long);
+            return wrong(format!("names `{start}…`, and a key has at most {MAX_KEY} characters"));
         }
         if let Some(agent) = &task.agent
             && !is_below(agent, "agents")
