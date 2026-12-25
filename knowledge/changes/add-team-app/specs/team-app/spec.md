@@ -73,6 +73,14 @@ The app SHALL show artifacts as the review app does, with the task, the agent's 
 - **WHEN** a person with a key that may approve writes a version as `supported`
 - **THEN** it waits like any other, until a person decides on that exact version
 
+#### Scenario: An approved artifact was stored as a proposal
+- **WHEN** a person opens an artifact that is stored as `proposed` or `supported`
+- **THEN** its top names only the decision, and the stored status stands with everything that is stored
+
+#### Scenario: An artifact warns about itself
+- **WHEN** an artifact is stored as `wrong`, `superseded` or `disputed`
+- **THEN** its top shows that status too
+
 #### Scenario: An agent tries to approve
 - **WHEN** a key of an agent, or one that may only read or work, sends a decision, a comment or a fact that looks like one
 - **THEN** it is refused, and the artifact still waits

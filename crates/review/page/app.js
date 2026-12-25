@@ -328,7 +328,7 @@ function drawArtifact(view) {
       when(view.recorded_at),
       view.cites?.some((cite) => cite.spot && !cite.spot.element) && h("span", {}, h("span", { class: "sample" }, "Underlined"), " places have a source")),
     host.origin(view),
-    termsOf(view.terms),
+    termsOf(view),
     old && h("p", { class: "changes" }, h("span", {}, `You are reading an old version.`), go(view.key, null, `Open version ${view.latest}`)),
     changeBar(view, sheet),
     alsoChanged(view),
@@ -347,9 +347,12 @@ function drawArtifact(view) {
 const KNOWN = { observed: "reading a live system", extracted: "quoting a document", derived: "working it out from other facts", asserted: "someone's word" };
 const during = ({ from, until }) => [from && ["from ", dated(from)], from && until && " ", until && ["until ", dated(until)]];
 
-/** What a fact says about itself besides its value. An approval covers all of it. */
-const termsOf = ({ status, kind, valid, public_at, due }) => h("dl", { class: "terms", "aria-label": "What it says about itself" }, [
-  ["Status", status], ["Known by", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
+/** What a fact says about itself besides its value. An approval covers all of it.
+
+    An artifact stays `proposed` after a person approved it, so beside the decision that word would only confuse. It
+    stands under “Everything that is stored”. A word that warns is always here. */
+const termsOf = ({ kind: is, terms: { status, kind, valid, public_at, due } }) => h("dl", { class: "terms", "aria-label": "What it says about itself" }, [
+  (is === "fact" || !["proposed", "supported"].includes(status)) && ["Status", status], ["Known by", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
   public_at && ["Public since", dated(public_at)], due && ["Look again by", dated(due)],
 ].filter(Boolean).map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 
