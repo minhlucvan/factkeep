@@ -139,6 +139,12 @@ fn a_link_is_no_file() {
     let (bytes, sha) = HELLO;
     let path = format!("/v1/files/{sha}");
     server.with(&key, "PUT", &path, bytes).is(201);
+    // A document that names another size than the file has is not shown as if it were right.
+    let odd =
+        json!({"_artifact": {"title": "Odd", "body": {"folder": {"a.txt": {"sha256": sha, "size": 99}}}}});
+    server.write(&key, "sources/odd", &odd, "proposed").is(200);
+    let read = server.tool(&key, "read", &json!({"key": "sources/odd"})).unwrap();
+    assert!(read["files"][0]["problem"].as_str().unwrap().contains("99"), "{read}");
     let kept = folder.path.join("workspaces/acme/files").join(&sha[..2]);
     let secret = folder.path.join("secret.txt");
     std::fs::write(&secret, "not yours").unwrap();
