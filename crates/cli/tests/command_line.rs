@@ -1,0 +1,283 @@
+//! The built program, run the way a person, an agent or a script runs it.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+fn command(folder: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
+    command.args(args).current_dir(folder).env_remove("FACTKEEP_STORE").stdin(Stdio::null());
+    for (name, value) in [("AUTHOR", "Test"), ("COMMITTER", "Test")] {
+        command.env(format!("GIT_{name}_NAME"), value).env(format!("GIT_{name}_EMAIL"), "test@example.com");
+    }
+    command
+}
+
+fn run(folder: &Path, args: &[&str]) -> Output {
+    command(folder, args).output().unwrap()
+}
+
+fn out(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).unwrap()
+}
+
+fn err(output: &Output) -> String {
+    String::from_utf8(output.stderr.clone()).unwrap()
+}
+
+fn code(output: &Output) -> i32 {
+    output.status.code().unwrap()
+}
+
+/// Runs a command that must work, and reads its JSON.
+fn json(folder: &Path, args: &[&str]) -> Value {
+    let output = run(folder, &[args, &["--json"]].concat());
+    assert_eq!(code(&output), 0, "{args:?}: {}", err(&output));
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+fn folder() -> TempDir {
+    tempfile::tempdir().unwrap()
+}
+
+/// Scenario: command-line: The version is asked
+#[test]
+fn says_its_version() {
+    let output = run(folder().path(), &["--version"]);
+    assert_eq!((code(&output), out(&output)), (0, format!("factkeep {}\n", env!("CARGO_PKG_VERSION"))));
+}
+
+/// Scenario: command-line: The command runs in a folder below
+#[test]
+fn finds_the_project_file_above() {
+    let folder = folder();
+    let below = folder.path().join("a/b");
+    fs::create_dir_all(&below).unwrap();
+    fs::write(folder.path().join(".factkeep.toml"), "store = \"sqlite://./missing.db\"\n").unwrap();
+    let message = err(&run(&below, &["find"]));
+    let expected = fs::canonicalize(folder.path()).unwrap().join("missing.db");
+    assert!(message.contains(&expected.display().to_string()), "{message}");
+
+    fs::write(folder.path().join(".factkeep.toml"), "store = \"memory://\"\n").unwrap();
+    assert_eq!(json(&below, &["find"])["total"], 0);
+}
+
+/// Scenario: command-line: Several stores are named
+#[test]
+fn the_nearest_name_wins() {
+    let folder = folder();
+    fs::write(folder.path().join(".factkeep.toml"), "store = \"file://one\"\n").unwrap();
+    let said = |env: Option<&str>, args: &[&str]| {
+        let mut command = command(folder.path(), args);
+        env.map(|store| command.env("FACTKEEP_STORE", store));
+        err(&command.output().unwrap())
+    };
+    assert!(said(None, &["find"]).contains("`file`"));
+    assert!(said(Some("env://two"), &["find"]).contains("`env`"));
+    assert!(said(Some("env://two"), &["find", "--store", "flag://three"]).contains("`flag`"));
+    assert_eq!(said(Some("env://two"), &["--store", "memory://", "find"]), "");
+}
+
+#[test]
+fn no_store_is_an_error_that_helps() {
+    let output = run(folder().path(), &["find"]);
+    assert_eq!(code(&output), 2);
+    assert!(err(&output).contains("factkeep init --store"), "{}", err(&output));
+}
+
+/// Scenario: command-line: The project file has a mistake
+#[test]
+fn a_wrong_project_file_stops_the_command() {
+    let folder = folder();
+    for (text, wrong) in [
+        ("store = \"memory://\"\ncolour = \"red\"\n", "colour"),
+        ("utc_offset = \"+07:00\"\n", "store"),
+        ("store = \"memory://\"\nutc_offset = \"7\"\n", "utc_offset"),
+        ("store = \n", ".factkeep.toml"),
+    ] {
+        fs::write(folder.path().join(".factkeep.toml"), text).unwrap();
+        let output = run(folder.path(), &["find", "--json"]);
+        let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+        assert_eq!((code(&output), &error["code"]), (2, &json!("project")));
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains(wrong) && message.contains(".factkeep.toml"), "{message}");
+    }
+}
+
+/// Scenario: command-line: The address is wrong
+#[test]
+fn a_wrong_address_makes_nothing() {
+    let folder = folder();
+    for (address, help) in [
+        ("postgres://db", "vault://"),
+        ("facts.db", "sqlite://"),
+        ("sqlite://", "path"),
+        ("vault://~/notes", "whole path"),
+        ("sqlite://typo.db", "factkeep init"),
+        ("vault://typo", "factkeep init"),
+    ] {
+        let output = run(folder.path(), &["find", "--store", address]);
+        assert_eq!(code(&output), 2);
+        assert!(err(&output).contains(help), "{address}: {}", err(&output));
+    }
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+}
+
+/// Scenario: command-line: A project is started twice
+#[test]
+fn init_never_replaces_a_project_file() {
+    let folder = folder();
+    let file = folder.path().join(".factkeep.toml");
+    fs::write(&file, "store = \"memory://\"\n").unwrap();
+    let output = run(folder.path(), &["init", "--store", "sqlite://facts.db"]);
+    assert_eq!(code(&output), 2);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "store = \"memory://\"\n");
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn init_can_be_tried_and_needs_a_lasting_store() {
+    let folder = folder();
+    let made = json(folder.path(), &["init", "--store", "vault://./notes", "--dry-run"]);
+    assert_eq!(made["made"].as_array().unwrap().len(), 2);
+    for wrong in [
+        &["init"][..],
+        &["init", "--store", "memory://"],
+        &["init", "--store", "vault://n", "--as-of", "2026-01-01"],
+    ] {
+        assert_eq!(code(&run(folder.path(), wrong)), 2, "{wrong:?}");
+    }
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+}
+
+/// Scenario: command-line: An agent asks for JSON
+#[test]
+fn json_is_one_document() {
+    let folder = folder();
+    let store = ["--store", "memory://"];
+    for args in [
+        &["find", "words"][..],
+        &["check"],
+        &["due", "--within", "3"],
+        &["add", "spend", "--value", "-5", "--kind", "observed"],
+        &["add", "spend", "--value", "1", "--kind", "observed", "--dry-run"],
+    ] {
+        let output = run(folder.path(), &[args, &store, &["--json"]].concat());
+        assert_eq!((code(&output), err(&output).as_str()), (0, ""), "{args:?}");
+        assert!(serde_json::from_slice::<Value>(&output.stdout).unwrap().is_object());
+        assert_eq!(out(&output).lines().count(), 1);
+    }
+}
+
+/// Scenario: command-line: A command fails in JSON
+#[test]
+fn failures_are_json_too() {
+    let folder = folder();
+    for (args, expected) in [
+        (&["get", "none"][..], "not_found"),
+        (&["add", "spend", "--value", "1"], "invalid"),
+        (&["get", "Not A Key"], "usage"),
+        (&["fly"], "usage"),
+        (&["set", "spend", "--value", "1"], "usage"),
+        (&["apply", "missing.json"], "invalid"),
+        (&["build"], "not_a_vault"),
+        (&["add", "spend", "--value", "1", "--as-of", "2026-01-01"], "past_view"),
+    ] {
+        let output = run(folder.path(), &[args, &["--store", "memory://", "--json"]].concat());
+        assert_eq!((code(&output), out(&output).as_str()), (2, ""), "{args:?}");
+        let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+        assert_eq!(error["code"], expected, "{args:?}: {error}");
+        assert!(!error["message"].as_str().unwrap().is_empty());
+    }
+}
+
+/// Scenario: command-line: The reader stops early
+#[cfg(unix)]
+#[test]
+fn a_closed_pipe_is_no_crash() {
+    let folder = folder();
+    let program = env!("CARGO_BIN_EXE_factkeep");
+    for args in ["--store memory:// find", "--help", "find --help"] {
+        // The reader is gone before the program starts to write.
+        let line = format!("{{ sleep 0.2; '{program}' {args}; echo \"ended $?\" >&2; }} | true");
+        let output = Command::new("sh").args(["-c", &line]).current_dir(folder.path()).output().unwrap();
+        assert_eq!(err(&output), "ended 0\n", "{args}");
+    }
+}
+
+#[test]
+fn a_check_that_cannot_run_ends_with_2() {
+    assert_eq!(code(&run(folder().path(), &["check", "--store", "sqlite://missing.db"])), 2);
+    assert_eq!(code(&run(folder().path(), &["check", "--store", "memory://"])), 0);
+}
+
+/// Scenario: command-line: Two past views are asked for
+#[test]
+fn one_past_view_at_most() {
+    let folder = folder();
+    for args in [
+        &["find", "--as-of", "2026-01-01", "--public-by", "2026-01-01"][..],
+        &["--as-of", "2026-01-01", "find", "--public-by", "2026-01-01"],
+    ] {
+        let output = run(folder.path(), &[args, &["--store", "memory://"]].concat());
+        assert_eq!(code(&output), 2);
+        assert!(err(&output).contains("--public-by"), "{}", err(&output));
+    }
+}
+
+/// Every step is its own process, so this shows that facts last, over any address.
+fn a_project_from_start_to_finish(address: &str) {
+    let folder = folder();
+    let here = folder.path();
+    if address.starts_with("vault") {
+        assert!(Command::new("git").args(["init", "--quiet"]).current_dir(here).status().unwrap().success());
+    }
+    json(here, &["init", "--store", address]);
+    assert!(here.join(".factkeep.toml").is_file());
+    assert_eq!(json(here, &["find"])["total"], 0);
+
+    let spend = ["add", "team/spend", "--value", "100", "--kind", "observed", "--status", "supported"];
+    json(here, &[&spend[..], &["--source", "ledger", "--quote", "EUR 100"]].concat());
+    let pace = ["add", "team/pace", "--value", "50", "--kind", "derived", "--status", "supported"];
+    json(here, &[&pace[..], &["--rests-on", "team/spend"]].concat());
+    assert_eq!(code(&run(here, &["check"])), 0, "{}", out(&run(here, &["check"])));
+
+    json(here, &["set", "team/spend", "--saw", "1", "--value", "120"]);
+    let late = run(here, &["set", "team/spend", "--saw", "1", "--value", "130", "--json"]);
+    let refused: Value = serde_json::from_slice(&late.stderr).unwrap();
+    assert_eq!((code(&late), &refused["code"]), (2, &json!("conflict")));
+    assert_eq!(refused["current"]["fact"]["value"], 120);
+    let check = run(here, &["check", "--json"]);
+    assert_eq!(code(&check), 1);
+    let check: Value = serde_json::from_slice(&check.stdout).unwrap();
+    assert_eq!(check["findings"][0]["reasons"][0]["sources"], json!(["team/spend"]));
+
+    let explained = json(here, &["explain", "team/pace"]);
+    assert_eq!(explained["rests_on"][0]["fact"]["value"], 100);
+    json(here, &["link", "team/pace", "team/spend"]);
+    json(here, &["mv", "team/spend", "costs/spend"]);
+    assert_eq!(code(&run(here, &["check"])), 0, "{}", out(&run(here, &["check"])));
+    assert_eq!(json(here, &["history", "team/spend"])["versions"].as_array().unwrap().len(), 3);
+
+    let batch = here.join("batch.json");
+    fs::write(&batch, r#"[{"key": "team/days", "set": {"value": 30, "kind": "asserted"}}]"#).unwrap();
+    json(here, &["apply", "batch.json"]);
+    assert_eq!(json(here, &["find", "--status", "proposed"])["facts"][0]["key"], "team/days");
+    assert_eq!(json(here, &["find", "--as-of", "2020-01-01"])["total"], 0);
+    assert_eq!(json(here, &["find", "--public-by", "2020-01-01"])["total"], 0);
+}
+
+#[test]
+fn a_project_in_sqlite() {
+    a_project_from_start_to_finish("sqlite://facts.db");
+}
+
+#[test]
+#[ignore = "needs the real store"]
+fn a_project_in_a_vault() {
+    a_project_from_start_to_finish("vault://./knowledge");
+}
