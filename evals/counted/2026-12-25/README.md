@@ -72,7 +72,7 @@ No arm gave a stale number or a leak.
 
 ## What cost Factkeep its reading, from the transcripts
 
-Out of 90 task runs with Factkeep:
+Out of 80 task runs, or 90 sessions, with Factkeep:
 
 - Every session read a help page. Results with help in them made up about 1,800 to 5,700 characters per session.
 - All 10 second sessions of `build` called `factkeep get --json` without a key, to see everything. It is an error.
