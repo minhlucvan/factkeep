@@ -243,7 +243,7 @@ echo "Authorization: Bearer $RESEARCHER_KEY" | curl -H @- -H "X-Factkeep-Instanc
   http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 
-The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. [Routes](server.md#routes) lists them all.
+The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. [Routes](server.md#the-routes) lists them all.
 
 ## When it does not go smoothly
 

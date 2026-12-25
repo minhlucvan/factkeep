@@ -84,7 +84,7 @@ fn who(author: &Author, instance: &str) -> Result<Who, Problem> {
             "`{name}` cannot be the name of a worker: use letters from a to z, digits and `-`"
         ))
     })?;
-    Ok(Who { name, role, instance: instance.to_owned(), model: author.model.clone() })
+    Ok(Who { name, role, instance: instance.to_owned(), chosen: true, model: author.model.clone() })
 }
 
 impl Office {

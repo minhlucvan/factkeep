@@ -164,7 +164,14 @@ fn a_claim_is_renewed<S: Store>(world: World<S>) {
     assert_ne!(first.held, second.held);
     world.later(20);
     assert!(world.claim(&agent("reader")).is_none(), "neither the task nor its lock is free");
-    assert!(matches!(world.push(&me, &done(&first.held)), Err(Error::Lost { .. })));
+    // The old number changes nothing. But the claim still stands, so the answer gives the new one and says nothing of
+    // a loss, or an agent would throw its work away.
+    let before = world.last();
+    let Err(Error::Invalid(said)) = world.push(&me, &done(&first.held)) else {
+        panic!("an old number counts")
+    };
+    assert!(said.contains(&format!("\"claim\": {}", second.held.claim.0)), "{said}");
+    assert_eq!(world.last(), before);
     world.push(&me, &done(&second.held)).unwrap();
 }
 

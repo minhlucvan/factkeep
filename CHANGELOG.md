@@ -17,16 +17,20 @@ The first release, 0.1.0.
 - A store contract, a store in memory, and one shared test suite that every store must pass.
 - A skill that teaches an agent the daily commands, and a package for Claude Code with the skill and the MCP server.
 - A team wiki to copy and change, with a prompt that sets it up on notes a team already has.
-- TODO(lead): the store in a folder of Markdown notes, once merged.
-- TODO(lead): the store in one SQLite file, once merged.
-- TODO(lead): the `factkeep` command and the list of what it can do, once merged.
-- TODO(lead): the MCP server, or remove this line if it is not in 0.1.0.
+- A store in a folder of Markdown notes, a vault. Git keeps its history, and people read and edit the notes as before. It works on a folder that you already have, and changes only the parts of a note that belong to a fact.
+- A store in one SQLite file.
+- The `factkeep` command. It adds, changes and moves facts, finds and explains them, shows their history, and lists what is stale or due. A batch is written all or nothing. `--json` gives every answer as JSON. `factkeep --help` lists all commands.
+- An MCP server over one store: `factkeep serve --mcp`, with the tools `find`, `get`, `explain`, `history`, `check` and `write`. It can show one fixed past, and then it cannot write.
+- Artifacts: documents, tables, pages, data and files that agents make, each resting on exact versions of facts. A person approves or refuses one version, with a command or in the browser with `factkeep review`.
 - Commands for a team of agents: log in with a key, look into the inbox, pull a task as a folder of plain files, push what changed, and give tasks to others. They work on a server and on a store of your own.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - A second skill, `factkeep-team`, and a kit with a loop that starts one agent program for each task.
-- A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP.
+- A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP. Each team has a workspace of its own. A key has a name and a role, and an agent can only propose.
+- Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
 
 ### Known limits
 
-- A store has no accounts yet. Use one store for each account.
+- Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
+- The page of the server in the browser shows only that you are signed in. People approve on the command line.
+- The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.

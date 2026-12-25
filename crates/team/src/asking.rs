@@ -192,13 +192,21 @@ impl<S: Store> Team<S> {
             making.expected.push(Expected { key: key.clone(), version: None });
         }
         let more = making.writes.len();
+        // Then the depth can come from another program of the same agent.
+        let by_name = !who.chosen && origin.as_ref().is_some_and(|origin| origin.key.is_none());
         let (depth, asked) = origin.map_or((0, 0), |origin| (origin.depth, origin.asked));
         match brake(depth, asked, more) {
             None => {}
             Some(Brake::Depth) => {
+                let way_out = if by_name {
+                    ". If this is other work: all programs of one agent without a name of their own count as one. \
+                     Send `X-Factkeep-Instance` with a name that each run chooses once, such as `run-7f3a`"
+                } else {
+                    ""
+                };
                 return Err(Error::Invalid(format!(
                     "tasks have asked for each other {MOST_DEPTH} deep: a person must decide whether this goes on. \
-                 Ask one with a question about your task"
+                     Ask one with a question about your task{way_out}"
                 )));
             }
             Some(Brake::Number) => return Err(too_many(asked, more)),
