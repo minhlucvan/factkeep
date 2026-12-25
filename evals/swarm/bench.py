@@ -107,7 +107,7 @@ async def measure(ways, port, worker_key, single_key, boss, waiting, seconds, ev
     stop = asyncio.Event()
 
     async def finish(line, got):
-        status, body, ms = await line.ask("POST", ways.PUSH, {"held": got["held"], "done": True, "note": ""})
+        status, body, ms = await line.ask("POST", ways.PUSH, {"held": got["held"], "done": True, "note": "nothing to hand in"})
         pushes.append(ms)
         if status != 200:
             wrong.append(body)

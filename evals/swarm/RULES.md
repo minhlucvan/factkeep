@@ -119,3 +119,4 @@ Tokens, money and time stand beside any of these. Ten runs find only large diffe
    - The server has a way to approve (`POST /v1/team/review`), so the harness uses it. The second point of change 7 is over, and an approval can meet a claim again.
    - `swarm.py --approvals 300` approves 300 versions during a run and takes back each third. This is an extra test of the race. The ten counted runs keep one approval.
    - **A limit of part 3, fixed now:** in trials both arms had 12 of 12 answers right, so the server can hardly win on right answers here. The report of part 3 says this in its first lines. The number of agents and conflicts does not grow afterwards to find a win. A harder test would be a second one, with rules of its own, agreed before any run.
+9. **26 December 2026, for the server at fcf7ccf, before its counted runs:** a task can no longer end without a result or a word, so `bench.py` ends its empty tasks with a note.
