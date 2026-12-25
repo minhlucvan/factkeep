@@ -7,7 +7,7 @@ use factkeep_store_vault::Problem;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::Error;
+use crate::{Error, first_moment, moment};
 
 /// Which facts every question is asked of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -209,11 +209,9 @@ impl FromStr for Source {
 
 /// The parts of a fact to write. What is left out stays as it was. In JSON, `null` empties `valid`,
 /// `public_at` and `due`; an empty text or list empties the others.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields, default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fields {
     /// The value. In JSON, `null` is a value too.
-    #[serde(deserialize_with = "given")]
     pub value: Option<Value>,
     /// Words that explain it, in Markdown.
     pub text: Option<String>,
@@ -226,42 +224,102 @@ pub struct Fields {
     /// Where it comes from, in place of what was there.
     pub evidence: Option<Vec<Evidence>>,
     /// When it was true. An end that is left out stays as it was.
-    #[serde(deserialize_with = "given")]
     pub valid: Option<Option<Period>>,
     /// When anyone could have known it.
-    #[serde(deserialize_with = "given")]
     pub public_at: Option<Option<Timestamp>>,
     /// When someone must look at it again.
-    #[serde(deserialize_with = "given")]
     pub due: Option<Option<Timestamp>>,
 }
 
-/// Keeps "it was null" apart from "it was left out".
-fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(input: D) -> Result<Option<T>, D::Error> {
-    T::deserialize(input).map(Some)
-}
-
 /// One change in a batch.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     /// The fact to write.
     pub key: Key,
     /// The version its author saw. Leave it out to add a new fact.
-    #[serde(default)]
     pub saw: Option<Version>,
     /// What to write.
     pub set: Fields,
 }
 
 impl Change {
-    /// Reads a batch from JSON, such as `[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]`.
-    pub fn batch(json: &str) -> Result<Vec<Self>, Error> {
-        serde_json::from_str(json).map_err(|error| {
+    /// Reads a batch from JSON, such as `[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]`. A date may be a
+    /// day, and days are `utc_offset` minutes ahead of UTC.
+    pub fn batch(json: &str, utc_offset: i32) -> Result<Vec<Self>, Error> {
+        let wrong = |error: String| {
             let example = r#"[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]"#;
             Error::Invalid(format!("the batch cannot be read: {error}. It looks like {example}"))
-        })
+        };
+        let typed: Vec<TypedChange> = serde_json::from_str(json).map_err(|error| wrong(error.to_string()))?;
+        let read = |change: TypedChange| {
+            let key = change.key.clone();
+            change.read(utc_offset).map_err(|error| wrong(format!("`{key}`: {error}")))
+        };
+        typed.into_iter().map(read).collect()
     }
+}
+
+/// A [`Change`] as it is typed, with dates that may be days.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TypedChange {
+    key: Key,
+    #[serde(default)]
+    saw: Option<Version>,
+    set: TypedFields,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct TypedFields {
+    #[serde(deserialize_with = "given")]
+    value: Option<Value>,
+    text: Option<String>,
+    kind: Option<Kind>,
+    status: Option<Status>,
+    rests_on: Option<Vec<Source>>,
+    evidence: Option<Vec<Evidence>>,
+    #[serde(deserialize_with = "given")]
+    valid: Option<Option<TypedPeriod>>,
+    #[serde(deserialize_with = "given")]
+    public_at: Option<Option<String>>,
+    #[serde(deserialize_with = "given")]
+    due: Option<Option<String>>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct TypedPeriod {
+    from: Option<String>,
+    until: Option<String>,
+}
+
+impl TypedChange {
+    fn read(self, utc_offset: i32) -> Result<Change, Error> {
+        let TypedFields { value, text, kind, status, rests_on, evidence, valid, public_at, due } = self.set;
+        let end = |date: Option<String>| date.map(|date| moment(&date, utc_offset)).transpose();
+        let start = |date: Option<String>| date.map(|date| first_moment(&date, utc_offset)).transpose();
+        let period = |valid: TypedPeriod| -> Result<Period, Error> {
+            Ok(Period { from: start(valid.from)?, until: end(valid.until)? })
+        };
+        let set = Fields {
+            value,
+            text,
+            kind,
+            status,
+            rests_on,
+            evidence,
+            valid: valid.map(|valid| valid.map(period).transpose()).transpose()?,
+            public_at: public_at.map(end).transpose()?,
+            due: due.map(end).transpose()?,
+        };
+        Ok(Change { key: self.key, saw: self.saw, set })
+    }
+}
+
+/// Keeps "it was null" apart from "it was left out".
+fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(input: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(input).map(Some)
 }
 
 /// The result of a change.
