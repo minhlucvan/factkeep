@@ -246,7 +246,8 @@ fn a_project_from_start_to_finish(address: &str) {
     json(here, &[&pace[..], &["--rests-on", "team/spend"]].concat());
     assert_eq!(code(&run(here, &["check"])), 0, "{}", out(&run(here, &["check"])));
 
-    json(here, &["set", "team/spend", "--saw", "1", "--value", "120"]);
+    let more = ["set", "team/spend", "--saw", "1", "--value", "120"];
+    json(here, &[&more[..], &["--source", "ledger", "--quote", "EUR 120"]].concat());
     let late = run(here, &["set", "team/spend", "--saw", "1", "--value", "130", "--json"]);
     let refused: Value = serde_json::from_slice(&late.stderr).unwrap();
     assert_eq!((code(&late), &refused["code"]), (2, &json!("conflict")));

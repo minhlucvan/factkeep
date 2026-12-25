@@ -53,10 +53,11 @@ fn a_whole_day_of_work() {
         "add spend --value 100 --kind observed --status supported --source ledger --quote 'EUR 100'",
     );
     said(&facts, "add pace --value 50 --kind derived --status supported --rests-on spend");
-    said(&facts, "set spend --saw 1 --value 120 --text '- first line'");
+    assert!(typed(&facts, "set spend --saw 1 --value 120").is_err(), "its quote says 100");
+    said(&facts, "set spend --saw 1 --value 120 --text '- first line' --source ledger --quote 'EUR 120'");
     let spend = fact(&facts, "spend");
     assert_eq!((&spend["version"], &spend["fact"]["value"]), (&json!(2), &json!(120)));
-    assert_eq!(spend["fact"]["evidence"], json!([{"source": "ledger", "quote": "EUR 100"}]));
+    assert_eq!(spend["fact"]["evidence"], json!([{"source": "ledger", "quote": "EUR 120"}]));
     assert_eq!(spend["fact"]["text"], "- first line");
 
     let checked = said(&facts, "check");

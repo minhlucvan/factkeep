@@ -70,12 +70,14 @@ pub enum Command {
     /// Show what a fact was built from, what moved since, and what rests on it
     #[command(after_help = "Example: factkeep explain team/pace")]
     Explain {
+        /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
     },
     /// Show every version of a fact, oldest first
     #[command(after_help = "Example: factkeep history team/spend")]
     History {
+        /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
     },
@@ -83,6 +85,7 @@ pub enum Command {
     #[command(after_help = "\
 Example: factkeep add team/pace --value 42 --kind derived --rests-on team/spend@3 --source 'spend per day'")]
     Add {
+        /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
         #[command(flatten)]
@@ -93,6 +96,7 @@ Example: factkeep add team/pace --value 42 --kind derived --rests-on team/spend@
     /// Change the given fields of a fact. The rest stays as it was
     #[command(after_help = "Example: factkeep set team/spend --saw 3 --value 1250")]
     Set {
+        /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
         /// The version you read. If the fact has moved since, nothing is written
@@ -109,6 +113,7 @@ Example: factkeep add team/pace --value 42 --kind derived --rests-on team/spend@
     /// Make a fact rest on a source too, at the version the source has now
     #[command(after_help = "Example: factkeep link team/pace team/working-days")]
     Link {
+        /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
         /// A key, or a key and a version such as team/spend@3

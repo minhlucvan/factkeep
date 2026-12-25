@@ -288,6 +288,15 @@ fn merged(change: &Change, now: Option<&Fact>, links: Option<Vec<Dependency>>) -
         }
     };
     if let Some(value) = &set.value {
+        // A quote proves the value it was written with, and would go on to vouch for this one.
+        let quoted = fact.evidence.iter().any(|evidence| evidence.quote.is_some());
+        if quoted && set.evidence.is_none() && fact.value != *value {
+            return Err(Error::Invalid(format!(
+                "the quote kept with `{}` is for its old value: give the source and quote for the new one, \
+                 or clear the source",
+                change.key
+            )));
+        }
         fact.value = value.clone();
     }
     if let Some(text) = &set.text {

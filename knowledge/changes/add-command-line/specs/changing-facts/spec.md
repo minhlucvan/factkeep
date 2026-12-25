@@ -30,6 +30,19 @@ Setting a fact SHALL need the version its author saw, SHALL change only the give
 - **WHEN** an agent that saw version 1 sets it
 - **THEN** it is refused, nothing is written, and the agent gets the record of version 2
 
+### Requirement: A quote belongs to one value
+A quote proves the value it was written with. Changing the value of a fact that has a quote MUST be refused unless the author gives the evidence again or clears it.
+
+#### Scenario: The value changes and the quote does not
+- **GIVEN** a price of 20 with the quote "$20 a month"
+- **WHEN** someone sets the price to 25 and says nothing about the evidence
+- **THEN** the change is refused, the price stays 20, and the author is told to give the evidence again
+
+#### Scenario: The value and its evidence change together
+- **GIVEN** the same price
+- **WHEN** someone sets it to 25 with a new quote, or clears the evidence, or sets it to 20 again
+- **THEN** the change is accepted
+
 ### Requirement: Sources are exact
 A source named without a version SHALL be stored at its version at that moment. A source or version that does not exist, and a fact that rests on itself, MUST be refused. If a source used at its current version moves before the fact is written, the change MUST be refused.
 

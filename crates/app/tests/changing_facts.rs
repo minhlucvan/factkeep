@@ -58,7 +58,7 @@ fn other_fields_stay() {
     let world = World::new();
     let whole = json!({
         "value": 1, "kind": "extracted", "status": "supported", "text": "words", "due": noon("05-01"),
-        "evidence": [{"source": "report.pdf", "quote": "one"}],
+        "evidence": [{"source": "report.pdf"}],
         "valid": {"from": noon("01-01"), "until": noon("02-01")}, "public_at": noon("03-01"),
     });
     world.add("spend", whole);
@@ -81,6 +81,28 @@ fn other_fields_stay() {
     assert_eq!((again.facts[0].version, again.facts[0].changed), (Version(4), false));
     let backwards = given(json!({"valid": {"from": noon("03-01"), "until": noon("02-01")}}));
     assert!(block_on(world.facts.set(key("spend"), Version(4), backwards, false)).is_err());
+}
+
+/// Scenario: changing-facts: The value changes and the quote does not
+/// Scenario: changing-facts: The value and its evidence change together
+#[test]
+fn a_quote_does_not_outlive_its_value() {
+    let evidence = |quote: &str| json!([{"source": "https://example.com", "quote": quote}]);
+    let world = World::new();
+    world.add("price", json!({"value": 20, "kind": "extracted", "evidence": evidence("$20 a month")}));
+    let set = |saw, fields| block_on(world.facts.set(key("price"), Version(saw), given(fields), false));
+
+    let refused = set(1, json!({"value": 25})).unwrap_err().to_string();
+    assert!(
+        refused.contains("`price`") && refused.contains("quote") && refused.contains("source"),
+        "{refused}"
+    );
+    assert_eq!(world.seen("price").record.version, Version(1));
+
+    set(1, json!({"value": 20, "status": "supported"})).unwrap();
+    set(2, json!({"value": 25, "evidence": evidence("$25 a month")})).unwrap();
+    set(3, json!({"value": 30, "evidence": []})).unwrap();
+    set(4, json!({"value": 35})).unwrap();
 }
 
 /// Scenario: changing-facts: The author saw an old version

@@ -74,6 +74,16 @@ Tests that already passed prove nothing here. The breaks below show that the `in
 
 The nesting limit came with a later merge. `a_dry_run_checks_and_writes_nothing` was given a value that is too deep, and failed because a dry run accepted it, until the same check ran there.
 
+A later finding, from using the command by hand: a price moved from 20 to 25 still showed the quote "$20 a month", marked as supported, and `check` found nothing. The new test, before the fix:
+
+```text
+test a_quote_does_not_outlive_its_value ... FAILED
+called `Result::unwrap_err()` on an `Ok` value: Written { commit: Some(CommitId(2)), ... version: Version(2), changed: true }] }
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+```
+
+The example in `other_fields_stay` had the same fault: it kept the quote "one" beside the value 2. Its evidence has no quote now. `a_whole_day_of_work` and the end-to-end test had it too, with "EUR 100" beside 120, and now give the new quote.
+
 ## Green
 
 After merging the SQLite store:
