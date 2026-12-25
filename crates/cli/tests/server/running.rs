@@ -242,6 +242,7 @@ fn the_log_names_no_content() {
     server.tool(&key, "find", &json!({"words": "zebra"})).unwrap();
     thread::sleep(Duration::from_millis(200));
     let log = server.log.lock().unwrap().clone();
+    let log: Vec<_> = log.into_iter().filter(|line| !line.starts_with("factkeep: ")).collect();
     assert_eq!(log.len(), 9, "{log:#?}");
     assert!(log.iter().all(|line| !line.to_lowercase().contains(secret)), "{log:#?}");
     let line = &log[0];

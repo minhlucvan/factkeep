@@ -95,6 +95,7 @@ fn an_address_is_a_hash_and_nothing_else() {
         for method in ["GET", "PUT"] {
             let answer = server.with(&agent, method, &address(&wrong), bytes);
             assert!(matches!(answer.status, 400 | 404), "{method} {wrong}: {}", answer.text());
+            assert!(answer.status == 400 || wrong.contains(['.', '%']), "{method} {wrong}");
             assert!(!contains(&answer.body, "SQLite") && !contains(&answer.body, "hello"), "{wrong}");
         }
     }

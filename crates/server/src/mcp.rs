@@ -11,7 +11,7 @@ use axum::extract::{Request, State};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use factkeep_app::Facts;
-use factkeep_contract::Author;
+use factkeep_contract::{Author, Clock};
 use factkeep_mcp::{Tools, Writes, instructions};
 use factkeep_team::shapes::Role;
 use rmcp::model::{
@@ -22,9 +22,11 @@ use rmcp::service::{RequestContext, RoleServer};
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ServerHandler, service};
+use serde_json::Value;
 
 use crate::caller::Caller;
 use crate::refused::Refused;
+use crate::routes::few;
 use crate::workspace::Guarded;
 use crate::{Server, body, tools};
 
@@ -42,7 +44,7 @@ pub(crate) async fn handle(
 ) -> Result<Response, Refused> {
     let (mut parts, body) = request.into_parts();
     // Read here, so that the limits for size and time are the same as everywhere.
-    let body = body::whole(body).await?;
+    let body = body::whole(body, body::MOST_JSON).await?;
     parts.extensions.insert(caller);
     let service = server.mcp.get_or_init(|| service(&server)).clone();
     Ok(service.handle(Request::from_parts(parts, Body::from(body))).await.into_response())
@@ -79,13 +81,24 @@ fn caller(context: &RequestContext<service::RoleServer>) -> Result<Caller, Error
 }
 
 /// The tools for the facts, over the store that knows what this caller may write.
-fn facts(server: &Server, caller: &Caller) -> Tools<Guarded> {
+fn facts(clock: &Clock, caller: &Caller) -> Tools<Guarded> {
     let writes = match caller.who.role {
         Role::Read => Writes::Nothing,
         Role::Work => Writes::Proposals,
         Role::Approve | Role::Manage => Writes::All,
     };
-    Tools::new(Facts::new(caller.store(), server.clock().clone()), writes, Author::default())
+    Tools::new(Facts::new(caller.store(), clock.clone()), writes, Author::default())
+}
+
+/// What is wrong with our storage goes into the log, not to the agent.
+fn ours(refusal: String) -> String {
+    let said: Value = serde_json::from_str(&refusal).unwrap_or_default();
+    match said["code"].as_str() {
+        Some("storage" | "address" | "project") => {
+            Refused::broken(said["message"].as_str().unwrap_or_default()).json()
+        }
+        _ => refusal,
+    }
 }
 
 impl ServerHandler for Handler {
@@ -102,7 +115,14 @@ impl ServerHandler for Handler {
     ) -> Result<ListToolsResult, ErrorData> {
         let caller = caller(&context)?;
         let mut all = tools::list(caller.who.role);
-        all.extend(facts(&self.server, &caller).list());
+        all.extend(facts(self.server.clock(), &caller).list().into_iter().map(|mut tool| {
+            if tool.name == "write" && caller.who.role >= Role::Work {
+                let own = tool.description.as_deref().unwrap_or_default();
+                tool.description =
+                    Some(format!("{own} If you hold a task, give its facts to `push` instead.").into());
+            }
+            tool
+        }));
         Ok(ListToolsResult::with_all_items(all))
     }
 
@@ -117,9 +137,15 @@ impl ServerHandler for Handler {
             tools::call(&self.server, &caller, &name, given).await.map_err(|refused| refused.json())
         } else {
             let (tool, asked) = (name.clone(), caller.clone());
-            let call = move |server: &Server| Ok(facts(server, &asked).call(&tool, given));
-            match self.server.blocking(call).await {
-                Ok(Some(done)) => done,
+            let clock = self.server.clock().clone();
+            let call = move |caller: &Caller| {
+                if let Some(Value::Array(changes)) = given.get("changes") {
+                    few(changes.len())?;
+                }
+                Ok(facts(&clock, caller).call(&tool, given))
+            };
+            match asked.run(&self.server, call).await {
+                Ok(Some(done)) => done.map_err(ours),
                 Ok(None) => {
                     let help = format!("there is no tool `{name}` for your key: list the tools");
                     return Err(ErrorData::invalid_params(help, None));

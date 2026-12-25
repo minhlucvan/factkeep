@@ -16,7 +16,6 @@ fn no_way_leads_to_another_workspace() {
     let (bytes, sha) = HELLO;
     server.with(&theirs, "PUT", &format!("/v1/files/{sha}"), bytes).is(201);
     server.write(&theirs, "plan/zebra", &json!("zebra price 7311"), "supported").is(200);
-    server.write(&theirs, "sys/reviews/zebra", &json!("zebra"), "supported").is(200);
     // They have a task that someone works on, and one that anyone may claim.
     let task = |name: &str| json!({"name": name, "title": "zebra", "goal": "zebra", "inputs": [{"key": "plan/zebra"}]});
     let asked =
@@ -188,4 +187,142 @@ fn a_huge_body_is_refused() {
     let long = "x".repeat(200_000);
     let answer = server.ask("GET", "/v1/me", &[("X-Long", &long)], b"");
     assert_eq!(answer.status, 431);
+}
+
+fn begin(
+    server: &crate::client::Server,
+    method: &str,
+    path: &str,
+    more: &str,
+    body: &[u8],
+    now: usize,
+) -> std::net::TcpStream {
+    let mut stream = server.connect();
+    let length = body.len();
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{more}Content-Length: {length}\r\n\r\n"
+    );
+    stream.write_all(&[head.as_bytes(), &body[..now]].concat()).unwrap();
+    stream
+}
+
+/// Scenario: server: A key ends while its request is still coming
+#[test]
+fn a_key_that_ends_meanwhile_writes_nothing() {
+    let folder = Folder::new();
+    let (id, agent) = folder.key("acme", "agents/writer", "work");
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let (bytes, sha) = HELLO;
+    let fact = json!({"value": 1, "kind": "observed", "status": "proposed"});
+    let commit = json!({"writes": [{"key": "team/late", "fact": fact}], "expected": [{"key": "team/late"}]});
+    let commit = commit.to_string().into_bytes();
+    let own = format!("Authorization: Bearer {agent}\r\n");
+    let file = format!("/v1/files/{sha}");
+    let asks = [("POST", "/v1/store/commit", &commit[..]), ("PUT", &file, bytes)];
+    let open: Vec<_> =
+        asks.iter().map(|(method, path, body)| begin(&server, method, path, &own, body, 5)).collect();
+    thread::sleep(Duration::from_millis(300));
+    crate::client::said(&["server", "key", "end", &id, "--dir", folder.text()]);
+    thread::sleep(Duration::from_millis(1200));
+    for (mut stream, (_, path, body)) in open.into_iter().zip(asks) {
+        stream.write_all(&body[5..]).unwrap();
+        assert_eq!(Answer::read(stream, false).unwrap().status, 401, "{path}");
+    }
+    let found = server.post(&person, "/v1/store/get", &json!({"keys": ["team/late"]})).json();
+    assert_eq!(found["records"], json!([null]));
+    server.with(&person, "GET", &file, b"").is(404);
+}
+
+/// Scenario: server: A request is cheap to send and dear to answer
+#[test]
+fn dear_requests_are_refused() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let tasks: Vec<_> = (0..6_000)
+        .map(|number| json!({"name": format!("t{number}"), "title": "x", "goal": "x", "after": [format!("t{}", number + 1)]}))
+        .collect();
+    let start = Instant::now();
+    server.post(&key, "/v1/team/assign", &json!({"tasks": tasks})).refused(400, "invalid");
+    assert_eq!(server.tool(&key, "assign", &json!({"tasks": tasks})).unwrap_err()["code"], "invalid");
+    let facts: Vec<_> = (0..1_001).map(|number| json!({"key": format!("a/{number}"), "value": 1})).collect();
+    assert_eq!(server.tool(&key, "write", &json!({"changes": facts})).unwrap_err()["code"], "invalid");
+    assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+
+    server.write(&key, "team/a", &json!(1), "supported").is(200);
+    let twice = json!({"keys": ["team/a", "team/a"]});
+    server.post(&key, "/v1/store/get", &twice).refused(400, "invalid");
+    server.post(&key, "/v1/store/history", &twice).refused(400, "invalid");
+
+    let large = json!("x".repeat(7 * 1024 * 1024));
+    let keys: Vec<_> = (0..10).map(|number| format!("large/{number}")).collect();
+    keys.iter().for_each(|key_of| drop(server.write(&key, key_of, &large, "supported").is(200)));
+    server.post(&key, "/v1/store/get", &json!({"keys": keys})).refused(413, "too_large");
+    server.post(&key, "/v1/store/history", &json!({"keys": keys})).refused(413, "too_large");
+    server.post(&key, "/v1/store/get", &json!({"keys": keys[..2]})).is(200);
+    // Whoever follows gets the rest with the next question.
+    let part = server.post(&key, "/v1/store/changed", &json!({"after": 0, "limit": 1000})).is(200).json();
+    let seen = part["records"].as_array().unwrap().len();
+    let rest = json!({"after": part["upto"], "limit": 1000});
+    let rest = server.post(&key, "/v1/store/changed", &rest).is(200).json();
+    assert_eq!(seen + rest["records"].as_array().unwrap().len(), 11);
+}
+
+/// Someone without a key can send only a small form, and only for a moment.
+#[test]
+fn a_form_is_small_and_quick() {
+    let folder = Folder::new();
+    let server = folder.serve();
+    let origin = "Origin: http://x\r\n";
+    let body = [b'x'; 5_000];
+    let huge = begin(&server, "POST", "/sign-in", origin, &body, 0);
+    assert_eq!(Answer::read(huge, false).unwrap().status, 413);
+    let start = Instant::now();
+    let slow = begin(&server, "POST", "/sign-in", origin, &body[..100], 10);
+    assert_eq!(Answer::read(slow, false).unwrap().status, 429);
+    assert!(start.elapsed() < Duration::from_secs(8), "{:?}", start.elapsed());
+}
+
+/// Downloads that nobody takes hold no more than the places of their own key.
+#[test]
+fn downloads_have_a_limit_for_each_key() {
+    let folder = Folder::new();
+    let reader = folder.key("acme", "people/ana", "work").1;
+    let other = folder.key("acme", "people/bo", "work").1;
+    let server = folder.serve();
+    let bytes = vec![7_u8; 20 * 1024 * 1024];
+    let sha = "92bfec7ec8cf2f28a714e46dcce73e643a632e5613aea37245cf56c9689f9ff9";
+    let path = format!("/v1/files/{sha}");
+    server.with(&reader, "PUT", &path, &bytes).is(201);
+    let own = format!("Authorization: Bearer {reader}\r\n");
+    let held: Vec<_> = (0..64).map(|_| begin(&server, "GET", &path, &own, b"", 0)).collect();
+    thread::sleep(Duration::from_millis(1500));
+    server.with(&reader, "GET", &path, b"").refused(429, "busy");
+    assert_eq!(server.with(&other, "GET", &path, b"").is(200).body.len(), bytes.len());
+    drop(held);
+}
+
+/// One document that names a file again and again does not make the server read it again and again.
+#[test]
+fn a_document_shows_only_its_first_files() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let (bytes, sha) = HELLO;
+    server.with(&key, "PUT", &format!("/v1/files/{sha}"), bytes).is(201);
+    let file = |number: usize| json!({"name": format!("{number}.txt"), "media": "text/plain", "bytes": {"outside": {"sha256": sha, "size": 10}}});
+    let files: Vec<_> = (0..50).map(file).collect();
+    server
+        .write(
+            &key,
+            "sources/many",
+            &json!({"_artifact": {"title": "x", "body": {"files": files}}}),
+            "supported",
+        )
+        .is(200);
+    let read = server.tool(&key, "read", &json!({"key": "sources/many"})).unwrap();
+    let shown = read["files"].as_array().unwrap();
+    let texts = shown.iter().filter(|file| file["text"].is_string()).count();
+    assert_eq!((shown.len(), texts), (50, 20), "{read}");
 }

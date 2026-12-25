@@ -2,12 +2,14 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use axum::extract::{Request, State};
 use axum::http::header::{CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, LOCATION, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Clock, Timestamp};
+use tokio::sync::Semaphore;
 
 use crate::Server;
 use crate::body;
@@ -25,9 +27,15 @@ const WRONG: &str =
     "<p role=\"alert\">This key is not good. Look for a missing letter, or ask for a new key.</p>";
 
 /// Who is signed in. It is kept in memory: after a new start of the server, people sign in again.
+/// How many browsers sign in at once, and how long each may take to send its form.
+const STARTING: usize = 64;
+const FORM: Duration = Duration::from_secs(5);
+
 pub(crate) struct Sessions {
     /// Under the hash of the cookie.
     open: Mutex<HashMap<String, Session>>,
+    /// Whoever signs in has no key yet, so all of them together get few places and little time.
+    starting: Semaphore,
     secure: bool,
 }
 
@@ -38,7 +46,7 @@ struct Session {
 
 impl Sessions {
     pub(crate) fn new(secure: bool) -> Self {
-        Self { open: Mutex::default(), secure }
+        Self { open: Mutex::default(), starting: Semaphore::new(STARTING), secure }
     }
 
     /// With this start, a browser takes the cookie only from this very host and only over TLS.
@@ -110,7 +118,12 @@ pub(crate) async fn sign_in(
     request: Request,
 ) -> Result<Response, Refused> {
     check_origin(request.headers(), server.secure)?;
-    let form = body::whole(request.into_body()).await?;
+    let _place =
+        server.sessions.starting.try_acquire().map_err(|_| {
+            Refused::busy("too many people sign in at this moment: try again in a few seconds")
+        })?;
+    let form = tokio::time::timeout(FORM, body::whole(request.into_body(), body::MOST_FORM)).await;
+    let form = form.map_err(|_| Refused::busy("the form came too slowly: try again"))??;
     let form = String::from_utf8_lossy(&form);
     // A key has only letters, digits and `_`, so nothing in it is encoded. Someone may paste spaces around it.
     let given = form.split('&').find_map(|pair| pair.strip_prefix("key="));

@@ -166,14 +166,13 @@ fn tasks_and_locks_are_not_written_as_facts() {
     let agent = folder.key("acme", "agents/writer", "work").1;
     let owner = folder.key("acme", "people/ana", "manage").1;
     let server = folder.serve();
-    for key in ["sys/tasks/one", "sys/locks/team/spend"] {
+    for key in ["sys", "sys/tasks/one", "sys/locks/team/spend", "sys/reviews/one"] {
         for who in [&agent, &owner] {
             server.write(who, key, &json!(1), "proposed").refused(403, "forbidden");
             let write = json!({"changes": [{"key": key, "value": 1, "kind": "observed"}]});
             assert_eq!(server.tool(who, "write", &write).unwrap_err()["code"], "forbidden");
         }
     }
-    server.write(&agent, "sys/reviews/one", &json!(1), "proposed").refused(403, "forbidden");
 }
 
 #[test]
@@ -218,4 +217,59 @@ fn an_agent_gets_no_strong_key() {
     }
     assert!(!run(&["server", "workspace", "add", "acme", "--dir", folder.text()]).status.success());
     assert!(!run(&["server", "init", folder.text()]).status.success(), "the folder is not empty");
+}
+
+#[test]
+fn a_lost_key_is_ended_by_its_name() {
+    let folder = Folder::new();
+    let lost = [1, 2].map(|_| folder.key("acme", "agents/writer", "work").1);
+    let other = folder.key("acme", "agents/checker", "work").1;
+    let there = folder.key("beta", "agents/writer", "work").1;
+    let server = folder.serve();
+    let end =
+        ["server", "key", "end", "--workspace", "acme", "--name", "agents/writer", "--dir", folder.text()];
+    assert_eq!(said(&end).lines().count(), 2);
+    for key in &lost {
+        server.with(key, "GET", "/v1/me", b"").refused(401, "no_key");
+    }
+    for key in [&other, &there] {
+        server.with(key, "GET", "/v1/me", b"").is(200);
+    }
+    assert!(!run(&end).status.success(), "there is nothing left to end");
+    assert!(!run(&["server", "key", "end", "--dir", folder.text()]).status.success());
+}
+
+#[test]
+fn a_script_can_take_the_key() {
+    let folder = Folder::new();
+    let add = ["server", "key", "add", "--workspace", "acme", "--name", "agents/x", "--role", "work"];
+    let output = run(&[&add[..], &["--dir", folder.text()]].concat());
+    let text = String::from_utf8(output.stdout).unwrap();
+    let key = text.strip_suffix('\n').unwrap();
+    assert!(key.starts_with("fk_") && !key.contains(char::is_whitespace), "more than the key");
+    assert!(String::from_utf8(output.stderr).unwrap().contains("nobody can see it again"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_was_there_becomes_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(temp.path(), PermissionsExt::from_mode(0o755)).unwrap();
+    said(&["server", "init", temp.path().to_str().unwrap()]);
+    assert_eq!(std::fs::metadata(temp.path()).unwrap().permissions().mode() & 0o777, 0o700);
+}
+
+#[test]
+fn whoever_follows_hears_of_a_restore() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    server.write(&key, "team/spend", &json!(1), "supported").is(200);
+    for after in [0, 1] {
+        server.post(&key, "/v1/store/changed", &json!({"after": after, "limit": 9})).is(200);
+        server.post(&key, "/v1/team/changed", &json!({"since": after})).is(200);
+    }
+    server.post(&key, "/v1/store/changed", &json!({"after": 2, "limit": 9})).refused(404, "unknown_commit");
+    server.post(&key, "/v1/team/changed", &json!({"since": 2, "wait": 30})).refused(404, "unknown_commit");
 }

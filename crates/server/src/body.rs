@@ -12,7 +12,9 @@ use crate::refused::Refused;
 
 /// The most that a request with JSON may hold.
 pub(crate) const MOST_JSON: usize = 8 * 1024 * 1024;
-/// A client may take this long, and a second more for each [`SLOWEST`] bytes.
+/// The most that the form for a key may hold.
+pub(crate) const MOST_FORM: usize = 4 * 1024;
+/// A client may take this long, and a second more for each [`SLOWEST`] bytes. No single piece may take longer.
 const PATIENCE: Duration = Duration::from_secs(20);
 const SLOWEST: u64 = 16 * 1024;
 
@@ -36,7 +38,8 @@ impl Coming {
     /// The next piece, or `None` at the end.
     pub(crate) async fn next(&mut self) -> Result<Option<Bytes>, Refused> {
         loop {
-            let deadline = self.started + PATIENCE + Duration::from_secs(self.so_far / SLOWEST);
+            let earned = self.started + PATIENCE + Duration::from_secs(self.so_far / SLOWEST);
+            let deadline = earned.min(Instant::now() + PATIENCE);
             let frame = std::future::poll_fn(|cx| Pin::new(&mut self.body).poll_frame(cx));
             let frame = tokio::time::timeout_at(deadline, frame).await.map_err(|_| {
                 Refused::new(
@@ -60,17 +63,17 @@ impl Coming {
 }
 
 fn too_large(most: u64) -> Refused {
-    let most = most / (1024 * 1024);
-    Refused::new(
-        StatusCode::PAYLOAD_TOO_LARGE,
-        "too_large",
-        format!("this is more than {most} MB: send less"),
-    )
+    let most = if most < 1024 * 1024 {
+        format!("{} KB", most / 1024)
+    } else {
+        format!("{} MB", most / (1024 * 1024))
+    };
+    Refused::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", format!("this is more than {most}: send less"))
 }
 
-/// Reads a whole body of JSON as bytes.
-pub(crate) async fn whole(body: Body) -> Result<Vec<u8>, Refused> {
-    let mut coming = Coming::new(body, MOST_JSON as u64)?;
+/// Reads a whole body of at most this many bytes.
+pub(crate) async fn whole(body: Body, most: usize) -> Result<Vec<u8>, Refused> {
+    let mut coming = Coming::new(body, most as u64)?;
     let mut all = Vec::new();
     while let Some(piece) = coming.next().await? {
         all.extend_from_slice(&piece);
@@ -80,7 +83,7 @@ pub(crate) async fn whole(body: Body) -> Result<Vec<u8>, Refused> {
 
 /// Reads a body as JSON. An empty one counts as `{}`.
 pub(crate) async fn json<T: DeserializeOwned>(body: Body) -> Result<T, Refused> {
-    let bytes = whole(body).await?;
+    let bytes = whole(body, MOST_JSON).await?;
     let bytes = if bytes.is_empty() { b"{}".as_slice() } else { &bytes };
     serde_json::from_slice(bytes)
         .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
