@@ -13,7 +13,8 @@ workspace = true
 [dependencies]
 factkeep-contract.workspace = true
 rusqlite.workspace = true
-serde_json.workspace = true
+# Without `float_roundtrip`, some fractions come back wrong in the last digit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
 factkeep-conformance.workspace = true

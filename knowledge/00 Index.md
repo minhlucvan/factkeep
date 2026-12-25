@@ -43,5 +43,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/add-sqlite-store/proposal|add-sqlite-store]]
 
 <!-- auto:end -->
