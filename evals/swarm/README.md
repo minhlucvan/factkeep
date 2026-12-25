@@ -1,0 +1,19 @@
+# A swarm of agents on one server
+
+Does the team server keep its promises, and does it help? The rules, written before any run, are in [RULES.md](RULES.md).
+
+| File | Does |
+| --- | --- |
+| `swarm.py` | Many client processes, kills, restarts, conflicts. No model |
+| `check.py` | Reads the store file and judges the whole history, with code of its own |
+| `bench.py` | 100,000 finished tasks and 1,000 instances that wait |
+| `rights.py` | The attack on rights |
+| `team.py` | Ten instances with a real model, on a shared Git folder or on the server |
+| `api.py` | The only place that knows the server's routes and files |
+| `standin.py`, `fake_agent.py`, `selftest.py` | A small server and a worker of our own, with faults that can be switched on. They prove the harness and say nothing about Factkeep |
+
+```bash
+python3 evals/swarm/selftest.py
+```
+
+It needs Python 3.11 or later and nothing else, and takes about two minutes. `api.py` does not know the real server yet, so `swarm.py`, `bench.py` and `rights.py` need `--server stand-in` until then, and the arm `server` of `team.py` cannot run.
