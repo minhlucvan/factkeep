@@ -49,7 +49,7 @@ It prints a link. Open it in a browser on the same computer. The app runs until 
 
 - **Keep the link to yourself.** Whoever has it can decide in your name. Do not paste it in a chat or give it to an agent.
 - **Each start has a new link.** An old one does not work again, so do not save it as a bookmark.
-- **Nothing leaves your computer.** The app answers only on this computer.
+- **Nothing leaves your computer.** The app answers only on this computer. For a team, use the [web app of a server](server.md#the-web-app).
 
 ## Decide
 
@@ -58,6 +58,8 @@ The first page lists every artifact and what waits for you. Open "What our websi
 1. **Follow a number.** Underlined words have a source. Press `20 dollars` to see the fact, its version, its dates and the exact words that prove it.
 2. **Comment.** Press a number or a cell, or select words, and write what is wrong.
 3. **Approve or refuse.** Your decision is about exactly what you see. If someone changes that version or one of its sources while you read, the app saves nothing and asks you to open it again. If the agent changes the artifact, the new version waits for you again, and the app marks what changed.
+
+To see two versions beside each other, press "Side by side", or "Compare" next to an older version.
 
 You do not have to save anything. Each comment and decision is stored at once, next to the facts. Times are in UTC until you set your `utc_offset`: see [Commands](commands.md#where-the-facts-are).
 

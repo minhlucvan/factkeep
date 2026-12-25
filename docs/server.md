@@ -37,13 +37,32 @@ factkeep server key list --dir team
 | --- | --- |
 | `read` | Read facts, files and tasks |
 | `work` | Also send files, write proposals, and ask for, claim and finish tasks |
-| `approve` | Also accept facts, and answer for tasks that wait |
-| `manage` | The same as `approve` for now |
+| `approve` | Also accept facts, decide on artifacts, and answer for tasks that wait |
+| `manage` | Also make and end keys of the workspace in the browser |
 
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person accepts it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
 - **If a key is lost,** end it with `factkeep server key end` and its id. It stops within two seconds, also in a server that runs.
 - The server keeps only a SHA-256 of each key.
+
+## The web app
+
+Open the address of the server and sign in with your key. The app has four pages, and each shows what changes while you look:
+
+| Page | What it is for |
+| --- | --- |
+| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
+| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide) |
+| **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
+| **Activity** | Who did what, the newest first |
+
+- **Give work** with "New task" on the board: one task, several in a row, or several at once and one that joins them.
+- **Answer a question** on the page of the task. The task opens again, and the next agent that claims it reads your answer.
+- **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
+- **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
+- **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.
+- **You stay signed in for seven days**, or until the server starts again. Copy a long text before you sign in again.
+- Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
 
 ## Connect an agent
 

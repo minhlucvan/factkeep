@@ -25,6 +25,7 @@ The first release, 0.1.0.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - A second skill, `factkeep-team`, and a kit with a loop that starts one agent program for each task.
 - A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP.
+- A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
 
 ### Known limits
 

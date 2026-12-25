@@ -104,6 +104,37 @@ fn only_what_changed_is_marked() {
     assert_eq!((&old["version"], &old["latest"], &old["since"]), (&json!(1), &json!(2), &Value::Null));
 }
 
+/// The page puts each part of the old version beside its place in the new one. That works only if every part of the
+/// old one is in the new view once and in order, as itself, as changed or as gone.
+///
+/// Scenario: review-app: A person compares two versions
+#[test]
+fn every_old_part_has_one_place_beside_the_new_one() {
+    let old = "# Title\n\nSame.\n\nWill go.\n\nWas 1 here.\n\n- a\n- b\n- c\n\n| A | B |\n|---|---|\n| x | 1 |\n\nEnd.";
+    let edits = [
+        "# Title\n\nSame.\n\nWas 2 here.\n\nIs new.\n\n- a\n- c\n- d\n\n| A | B |\n|---|---|\n| x | 2 |\n\nEnd.",
+        "End.\n\nSame.\n\n# Title\n\nWill go.\n\nWill go.",
+        "Everything else.",
+        old,
+    ];
+    for new in edits {
+        let store = MemoryStore::new(clock());
+        put(&store, "reports/a", artifact("A", document("1", old), vec![], &[]));
+        put(&store, "reports/a", artifact("A", document("1", new), vec![], &[]));
+        let desk = open(store);
+        let before = desk.get("/api/artifact?key=reports/a&version=1").json();
+        let after = desk.get("/api/artifact?key=reports/a&since=1").json();
+        let shape = |block: &Value| (block["shape"].clone(), block["text"].clone());
+        let was: Vec<_> = before["blocks"].as_array().unwrap().iter().map(shape).collect();
+        let place = |block: &Value| {
+            let text = if block["was"].is_null() { &block["text"] } else { &block["was"]["text"] };
+            (block["change"] != "new").then(|| (block["shape"].clone(), text.clone()))
+        };
+        let places: Vec<_> = after["blocks"].as_array().unwrap().iter().filter_map(place).collect();
+        assert_eq!(places, was, "{new}");
+    }
+}
+
 /// Scenario: review-app: The artifact changes under two comments
 #[test]
 fn comments_stay_or_are_listed_as_lost() {
