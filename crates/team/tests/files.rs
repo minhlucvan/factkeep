@@ -141,3 +141,15 @@ fn only_old_halves_are_cleared_away() {
     Files::open(folder.path()).unwrap();
     assert!(new.exists() && !old.exists());
 }
+
+#[test]
+fn an_artifact_names_only_files_that_are_here() {
+    let folder = tempfile::tempdir().unwrap();
+    let files = Files::open(folder.path()).unwrap();
+    let kept = files.put(&mut &b"a"[..], None, LIMIT).unwrap();
+    let artifact = |sha256: Hash| serde_json::json!({"_artifact": {"title": "Site", "body": {"folder": {"a.bin": {"sha256": sha256, "size": 1}}}}});
+    assert_eq!(files.check(&artifact(kept.sha256)), Ok(()));
+    let absent = Hash::of(b"b");
+    assert!(files.check(&artifact(absent)).unwrap_err().contains(&absent.to_string()));
+    assert_eq!(files.check(&serde_json::json!({"sha256": absent})), Ok(()));
+}

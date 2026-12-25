@@ -192,3 +192,24 @@ fn more_keys_than_one_question_may_have() {
     let changed = block_on(store.changed(factkeep_contract::CommitId(0), 5_000)).unwrap();
     assert_eq!(changed.upto, factkeep_contract::CommitId(3));
 }
+
+/// A question in parts must not mix what the store held before and after someone else's commit.
+#[test]
+fn every_part_of_a_large_question_asks_about_one_moment() {
+    let moments = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&moments);
+    let address = small(move |asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let answer = if asked.line.contains("/changed") {
+            json!({"records": [], "upto": 7})
+        } else {
+            kept.lock().unwrap().push(ask["at"].clone());
+            json!({"records": vec![Value::Null; ask["keys"].as_array().unwrap().len()]})
+        };
+        ("200 OK".into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let keys: Vec<Key> = (0..2_500).map(|number| key(&format!("many/{number}"))).collect();
+    assert_eq!(block_on(store.get_many(&keys, At::Latest)).unwrap().len(), 2_500);
+    assert_eq!(*moments.lock().unwrap(), vec![json!({"commit": 7}); 3]);
+}
