@@ -1,6 +1,6 @@
 # Verification
 
-Not finished: two tests wait for the additions to the task engine, and with them the board and "Made by" in a browser.
+Not finished: the board cannot be narrowed by asker until the task engine can. A claim uses only a version of an agent that was written as `supported`, not yet one that a person approved in the app. Both are part of the change of the task engine.
 
 ## Red
 
@@ -28,7 +28,7 @@ Each line was changed alone, and the tests ran again. Of 13 changes, 8 were noti
 
 ## In a browser
 
-The browser of the desktop app (Chromium), with a server in a debug build and an invented workspace with 10,007 tasks. The board asked without its two new fields, which the engine did not know yet.
+The browser of the desktop app (Chromium), with a server in a debug build and an invented workspace with 10,007 tasks.
 
 - The board stood after 50 ms, and drew more tasks while scrolling. The server answered the first page of the board in 21 to 39 ms, and in 541 ms the very first time.
 - A change by an agent appeared on the open activity by itself. Words in an open answer and the place of the cursor stayed.
@@ -38,6 +38,17 @@ The browser of the desktop app (Chromium), with a server in a debug build and an
 - When requests failed, the page said so, tried again and went on. When the server started again, it asked the person to sign in.
 
 This found faults that no test had: a fault of the page was reported as a lost server, times were in UTC without saying so, a reader was told that something waits for their decision, and pressing Enter twice ended a key. All are fixed.
+
+A second look, after the lead used the app:
+
+- The board stood with 10,012 tasks, and choosing `agents/writer` left 3,353.
+- A report names the task that made it below its title and leads there.
+- At 375 pixels the bar with Approve and Refuse goes away while the box with the same buttons is visible, and comes back after it.
+- A script that failed while it started left the page of the local app, which said that the key is wrong. No test noticed, because no test runs the script of the page. So a change to it needs a look in a browser.
+
+## Approved means one thing
+
+Before the change `what_an_approver_writes_as_supported_is_approved_everywhere` failed with `left: ("waiting", Number(1))`, `right: ("approved", Number(1))`.
 
 ## Not checked
 

@@ -204,7 +204,7 @@ fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
 }
 
 /// One field of an address, as a browser writes it. A value that is not text counts as missing.
-fn field(query: &str, name: &str) -> Option<String> {
+pub fn field(query: &str, name: &str) -> Option<String> {
     let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
     let (_, value) = pairs.find(|(found, _)| *found == name)?;
     let mut bytes = Vec::with_capacity(value.len());

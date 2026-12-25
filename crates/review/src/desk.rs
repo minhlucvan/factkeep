@@ -10,7 +10,7 @@ use factkeep_contract::{
     Act, At, Expected, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable, Version,
     is_kept,
 };
-use factkeep_core::{Finding, Reason, Stand, review, standing};
+use factkeep_core::{Finding, Reason, Stand, Standing, review, standing};
 
 use crate::files::Files;
 use crate::seal::{Trust, digest, secret};
@@ -295,7 +295,19 @@ impl<S: Store> Desk<S> {
     }
 
     pub(crate) fn stand<'a>(&self, record: &Record, reviewed: &'a Reviewed) -> Stand<'a> {
-        standing(record, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed))
+        let stand =
+            standing(record, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed));
+        let Standing::Waiting(before) = stand.standing else { return stand };
+        let accepted = |one: &&Record| self.room.trust.accepts(one);
+        // A decision about this very version counts more than how it was written.
+        let decided = self.decided(reviewed);
+        let last = decided.iter().rev().find(|(version, ..)| *version == record.version);
+        if accepted(&record) && last.is_some_and(|(_, act, _)| *act == Act::Approve) {
+            return Stand { standing: Standing::Approved, ..stand };
+        }
+        let earlier = reviewed.versions.iter().filter(|one| one.version < record.version);
+        let before = before.max(earlier.filter(accepted).map(|one| one.version).max());
+        Stand { standing: Standing::Waiting(before), ..stand }
     }
 
     /// Changes when anything a person sees about this fact may have changed.

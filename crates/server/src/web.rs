@@ -107,6 +107,7 @@ fn data(
     let found = match (post, path) {
         (true, "/api/chain") => app::chain(caller, read(sent)?),
         (false, "/api/agents") => app::agents(caller, &desk),
+        (false, "/api/made") => app::made(caller, query),
         (false, "/api/activity") => app::activity(caller, since(query)?),
         (false, "/api/keys") => app::keys(server, caller),
         (true, "/api/keys/add") => app::add_key(server, caller, &read(sent)?),

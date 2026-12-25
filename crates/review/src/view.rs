@@ -113,8 +113,7 @@ impl<S: Store> Desk<S> {
         }))
     }
 
-    /// Where each artifact below a scope stands, and its newest version that can be relied on: one that a person
-    /// approved, or that says itself it is supported.
+    /// Where each artifact below a scope stands, and its newest approved version.
     pub async fn standings(&self, scope: &Key) -> Result<Vec<Value>, Answer> {
         let found = async {
             let keys = self.keys(Some(scope)).await?;
@@ -134,10 +133,7 @@ impl<S: Store> Desk<S> {
         // The last decision about a version counts.
         let decided: BTreeMap<Version, Act> =
             self.decided(reviewed).into_iter().map(|(version, act, _)| (version, act)).collect();
-        let good = |record: &&Record| match decided.get(&record.version) {
-            Some(act) => *act == Act::Approve,
-            None => record.fact.status == Status::Supported,
-        };
+        let good = |record: &&Record| decided.get(&record.version) == Some(&Act::Approve);
         Some(json!({
             "key": key,
             "title": title(&newest.fact),
@@ -253,7 +249,7 @@ impl<S: Store> Desk<S> {
         let earlier = |version: &Version| *version < record.version;
         let since = since
             .filter(earlier)
-            .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
+            .or_else(|| decided.iter().map(|(version, ..)| *version).filter(earlier).max())
             .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
         view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
@@ -498,8 +494,8 @@ impl<S: Store> Desk<S> {
         Ok((Value::Object(found), under(record, &contents)))
     }
 
-    /// The versions that a person really decided on, oldest first, and who it was.
-    fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
+    /// The versions that a person really decided on and who it was, the last word about each version last.
+    pub(crate) fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
         let decided = |decision: &Record| {
             let first = reviewed.versions.first()?;
             let act = Review::read(&decision.fact)?.ok()?.act;
@@ -509,7 +505,12 @@ impl<S: Store> Desk<S> {
                 self.room.trust.by(decision),
             ))
         };
-        reviewed.decisions.iter().filter_map(decided).collect()
+        let accepted = reviewed.versions.iter().filter(|record| self.room.trust.accepts(record));
+        let mut all: Vec<_> =
+            accepted.map(|record| (record.version, Act::Approve, record.by.person.clone())).collect();
+        // A decision about a version comes after the version itself, so the last one for each version counts.
+        all.extend(reviewed.decisions.iter().filter_map(decided));
+        all
     }
 
     /// One fact with all its versions. There is always at least one.

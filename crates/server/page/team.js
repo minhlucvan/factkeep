@@ -34,7 +34,11 @@ Object.assign(host, {
   offset: (date) => -date.getTimezoneOffset(),
   who: (by) => (by === me.name ? "you" : by ?? "someone"),
   nav,
+  // Without it the artifact can still be read, so a failure here is no failure of the page.
+  also: (name) => ask(`/api/made?${new URLSearchParams({ key: name })}`).catch(() => null),
   cards: (view) => [madeCard(view)],
+  origin: fromTask,
+  shows: (item) => item.source === maker(state.view)?.task,
   signedOut,
   place,
   start: async () => {
@@ -204,17 +208,19 @@ function askOf(query, after, limit = PART) {
   const wanted = { limit, ...(after ? { after } : {}) };
   if (query.get("state")) wanted.stage = query.get("state");
   if (query.get("for")) wanted.for = query.get("for");
-  if (query.get("by")) wanted.asked_by = query.get("by");
   return wanted;
 }
 
 async function askBoard(query) {
-  const [tasks, waiting, home] = await Promise.all([
-    post("/v1/team/board", { ...askOf(query), names: true }),
+  const [tasks, waiting, home, { agents }] = await Promise.all([
+    post("/v1/team/board", askOf(query)),
     post("/v1/team/board", { stage: "waiting", limit: 100 }),
     ask("/api/home"),
+    ask("/api/agents"),
   ]);
-  return { tasks, waiting, home };
+  // An agent that nobody described is known only from its tasks.
+  const names = new Set([...agents.map((agent) => agent.key), ...tasks.lines.map((line) => line.for)]);
+  return { tasks, waiting, home, agents: [...names].filter((name) => name?.startsWith("agents/")).sort() };
 }
 
 const waits = ({ home }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
@@ -255,27 +261,26 @@ const boardAddress = (query, name, value) => {
 };
 
 function tasksPart(view, query) {
-  const { counts, agents = {}, askers = {} } = view.tasks;
+  const { counts } = view.tasks;
   const wanted = query.get("state") ?? "";
   const all = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const chip = (name, words, count) => h("a", { class: "chip", href: boardAddress(query, "state", name), onclick: follow, "aria-current": wanted === name ? "true" : null }, words, " ", h("span", { class: "soft" }, count.toLocaleString("en-GB")));
   const choose = (name, words, names) => {
     const chosen = query.get(name) ?? "";
-    // A name from the address may have no open task any more, and must still be shown as chosen.
-    const known = Object.entries(names);
-    if (chosen && !Object.hasOwn(names, chosen)) known.unshift([chosen, 0]);
+    // A name from the address may be no known agent, and must still be shown as chosen.
+    const known = chosen && !names.includes(chosen) ? [chosen, ...names] : names;
     return field(words, h("select", { "data-name": name, onchange: (event) => {
       history.pushState(null, "", boardAddress(query, name, event.target.value));
       open(false, () => document.querySelector(`select[data-name="${name}"]`));
-    } }, h("option", { value: "" }, "Anyone"), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
+    } }, h("option", { value: "" }, "Anyone"), known.map((one) => h("option", { value: one, selected: one === chosen }, one))));
   };
   const rows = h("ul", { class: "rows tasks" });
-  const narrowed = wanted || query.get("for") || query.get("by");
+  const narrowed = wanted || query.get("for");
   Object.assign(board, { lines: view.tasks.lines, next: view.tasks.next ?? null, rows, query: String(query) });
   rows.append(...board.lines.map(taskRow));
   const part = h("section", { "aria-label": "Tasks" }, h("h2", {}, "Tasks ", h("span", { class: "soft", id: "total" }, view.tasks.total.toLocaleString("en-GB"))),
     h("nav", { class: "chips", "aria-label": "How far they are" }, chip("", "All", all), Object.entries(STAGES).map(([name, words]) => chip(name, words, counts[name] ?? 0))),
-    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers)),
+    h("div", { class: "choices" }, choose("for", "For the agent", view.agents)),
     board.lines.length ? rows : h("p", { class: "empty" }, narrowed ? "No task fits this choice." : decides ? "No tasks yet. Make one, and an agent with a key can claim it." : "No tasks yet."));
   moreRows(part);
   return part;
@@ -532,9 +537,11 @@ function drawNew(view) {
 async function make(event, items) {
   const inputs = (form.inputs ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((name) => ({ key: name }));
   const last = items.length - 1;
-  const after = (index) => form.shape === "sequence" && index ? [`t${index}`] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => `t${other + 1}`) : [];
+  // The board goes by the name, so t02 must come before t10.
+  const called = (index) => `t${String(index + 1).padStart(2, "0")}`;
+  const after = (index) => form.shape === "sequence" && index ? [called(index - 1)] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => called(other)) : [];
   const tasks = items.map(({ title, goal, agent }, index) => ({
-    name: `t${index + 1}`, title: title.trim(), goal, after: after(index),
+    name: called(index), title: title.trim(), goal, after: after(index),
     ...(agent.trim() ? { for: agent.trim() } : {}), ...(after(index).length ? {} : { inputs }),
   }));
   const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/v1/team/assign", { tasks });
@@ -688,22 +695,21 @@ async function freshActivity() {
 
 // ---- Who made an artifact ----
 
-const makers = new Map();
+/** The task that gave the shown version, if one did. The server has checked it. */
+const maker = (view) => state.also?.made.find((one) => one.version === view.version);
+
+function fromTask(view) {
+  const found = maker(view);
+  return found && h("p", { class: "origin" }, "Made in the task ", taskLink(found.task, found.title));
+}
 
 function madeCard(view) {
-  if (view.kind === "fact") return null;
-  const card = h("section", { class: "card", "aria-label": "Made by", hidden: true });
-  const slot = `${view.key} ${view.latest}`;
-  if (!makers.has(slot)) makers.set(slot, ask(`/api/made?${new URLSearchParams({ key: view.key })}`));
-  makers.get(slot).then(({ made }) => {
-    const found = made.find((one) => one.version === view.version);
-    const by = view.versions.find((version) => version.version === view.version)?.wrote ?? [];
-    add(card, [h("h2", {}, "Made by"), found ? [
-      h("p", {}, taskLink(found.task, found.title)),
-      h("p", { class: "small" }, found.agent ? ["Worked: ", exact(found.agent)] : by.length > 0 && claims(by)),
-      found.inputs.length > 0 && [h("p", { class: "soft small" }, "From these inputs:"), h("ul", { class: "plain-list small" }, found.inputs.map((input) => h("li", {}, exact(input))))],
-    ] : h("p", { class: "small" }, by.length ? claims(by) : "someone", ", without a task")]);
-    card.hidden = false;
-  }, () => makers.delete(slot));
-  return card;
+  if (view.kind === "fact" || !state.also) return null;
+  const found = maker(view);
+  const by = view.versions.find((version) => version.version === view.version)?.wrote ?? [];
+  return h("section", { class: "card", "aria-label": "Made by" }, h("h2", {}, "Made by"), found ? [
+    h("p", {}, taskLink(found.task, found.title)),
+    h("p", { class: "small" }, found.agent ? ["Worked: ", exact(found.agent)] : by.length > 0 && claims(by)),
+    found.inputs.length > 0 && [h("p", { class: "soft small" }, "From these inputs:"), h("ul", { class: "plain-list small" }, found.inputs.map((input) => h("li", {}, exact(input))))],
+  ] : h("p", { class: "small" }, by.length ? claims(by) : "someone", ", without a task"));
 }

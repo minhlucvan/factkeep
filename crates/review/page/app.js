@@ -18,8 +18,14 @@ const host = {
   place: () => null,
   /** What stands in the header after the way home. */
   nav: () => [],
+  /** What else has to be known before an artifact is drawn. It ends up in `state.also`. */
+  also: async () => null,
   /** More cards beside an artifact. */
   cards: () => [],
+  /** Something below the title of an artifact. */
+  origin: () => null,
+  /** Whether this evidence of an artifact is shown in another place. */
+  shows: () => false,
   signedOut: () => {},
   start: () => {
     setInterval(pulse, 3000);
@@ -82,6 +88,9 @@ const many = (count, one, more) => `${count} ${count === 1 ? one : more ?? one +
     zone it would be another day. */
 const dates = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const when = (text) => h("time", { datetime: text, title: text }, dates.format(new Date(Date.parse(text) + host.offset(new Date(text)) * 60000)));
+
+/** A date that a fact gives is the end of a day or its beginning, where the store is. Elsewhere it is another day. */
+const dated = (text) => h("time", { datetime: text, title: text }, dates.format(new Date(Date.parse(text) + (state.view.utc_offset ?? 0) * 60000)));
 
 const address = (name, version) => `/w/${name}${version ? `?v=${version}` : ""}`;
 const go = (name, version, ...children) =>
@@ -158,12 +167,12 @@ async function open(fresh, focus = () => fresh ? $("main") : null) {
     const query = new URLSearchParams({ key: name ?? "" });
     if (asked.has("v")) query.set("version", asked.get("v"));
     if (asked.has("since")) query.set("since", asked.get("since"));
-    const view = await (place ? place.ask() : ask(name ? `/api/artifact?${query}` : "/api/home"));
+    const [view, also] = await Promise.all([place ? place.ask() : ask(name ? `/api/artifact?${query}` : "/api/home"), name && host.also(name)]);
     // Two versions side by side need the whole of the older one.
     const old = name && asked.has("side") && view.since ? await ask(`/api/artifact?${new URLSearchParams({ key: name, version: view.since })}`) : null;
     if (turn !== state.turn) return;
     $("news").hidden = true;
-    Object.assign(state, { view, mark: view.mark ?? null, stopped: false });
+    Object.assign(state, { view, also, mark: view.mark ?? null, stopped: false });
     urls.forEach((url) => URL.revokeObjectURL(url));
     urls = [];
     state.old = old;
@@ -318,6 +327,7 @@ function drawArtifact(view) {
     h("p", { class: "about" }, key(view.key), h("span", {}, `${view.kind}, version ${view.version}${old ? ` of ${view.latest}` : ""}`),
       when(view.recorded_at),
       view.cites?.some((cite) => cite.spot && !cite.spot.element) && h("span", {}, h("span", { class: "sample" }, "Underlined"), " places have a source")),
+    host.origin(view),
     termsOf(view.terms),
     old && h("p", { class: "changes" }, h("span", {}, `You are reading an old version.`), go(view.key, null, `Open version ${view.latest}`)),
     changeBar(view, sheet),
@@ -335,12 +345,12 @@ function drawArtifact(view) {
 }
 
 const KNOWN = { observed: "reading a live system", extracted: "quoting a document", derived: "working it out from other facts", asserted: "someone's word" };
-const during = ({ from, until }) => [from && ["from ", when(from)], from && until && " ", until && ["until ", when(until)]];
+const during = ({ from, until }) => [from && ["from ", dated(from)], from && until && " ", until && ["until ", dated(until)]];
 
 /** What a fact says about itself besides its value. An approval covers all of it. */
 const termsOf = ({ status, kind, valid, public_at, due }) => h("dl", { class: "terms", "aria-label": "What it says about itself" }, [
   ["Status", status], ["Known by", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
-  public_at && ["Public since", when(public_at)], due && ["Look again by", when(due)],
+  public_at && ["Public since", dated(public_at)], due && ["Look again by", dated(due)],
 ].filter(Boolean).map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 
 /** What changed besides the text. It stands above the artifact, because the text gives no sign of it. */
@@ -358,9 +368,10 @@ const leftOut = (view) => view.left_out?.length > 0 && h("p", { class: "alert ba
 
 /** The words and the evidence that the agent gave with an artifact. An approval covers them too. */
 function behind(view) {
-  if (view.kind === "fact" || !(view.text || view.evidence.length)) return null;
+  const given = view.evidence.filter((item) => !host.shows(item));
+  if (view.kind === "fact" || !(view.text || given.length)) return null;
   return h("section", { class: "behind", "aria-label": "What the agent added" }, h("h2", {}, "What the agent added"),
-    view.text && h("p", { class: "words" }, view.text), view.evidence.length > 0 && evidence(view.evidence, Infinity));
+    view.text && h("p", { class: "words" }, view.text), given.length > 0 && evidence(given, Infinity));
 }
 
 /** The whole fact as it is stored, for whoever wants to see what the page leaves out or draws in its own way. */
@@ -924,6 +935,7 @@ function drawSide() {
   const side = document.querySelector("aside");
   if (!side || !view?.key) return;
   side.replaceChildren(...[place && placeCard(view, place), decisionCard(view), ...host.cards(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()].filter(Boolean));
+  hideDock();
 }
 
 const help = () => h("p", { class: "keys" }, h("kbd", {}, "Tab"), " next number, ", h("kbd", {}, "j"), " ", h("kbd", {}, "k"), " next or last paragraph, ",
@@ -973,6 +985,7 @@ function decisionCard(view) {
   const card = h("section", { class: "card decide", "aria-label": "Decision", tabindex: "-1" });
   const about = decision && decision.version === view.version
     ? h("p", { class: "soft small" }, `By ${decision.by}, `, when(decision.recorded_at))
+    : standing === "approved" ? h("p", { class: "soft small" }, `Written as approved by ${view.versions.find(({ version }) => version === view.version)?.act_by}`)
     : decision && h("p", { class: "soft small" }, `Version ${decision.version} was ${decision.act === "approve" ? "approved" : "refused"}, `, when(decision.recorded_at));
   add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : standingName(standing)), about]);
   const alerts = warnings(view);
@@ -998,6 +1011,18 @@ function refuse() {
   const box = document.querySelector(".decide textarea");
   box?.scrollIntoView({ block: "center" });
   box?.focus();
+}
+
+let docked;
+
+/** The same buttons twice on one screen would only make the reader wonder. */
+function hideDock() {
+  docked?.disconnect();
+  const foot = document.querySelector(".dock");
+  const card = document.querySelector(".card.decide");
+  if (!foot || !card) return;
+  docked = new IntersectionObserver((seen) => { foot.hidden = seen.at(-1).isIntersecting; });
+  docked.observe(card);
 }
 
 /** On a phone the decision stays in reach at the foot of the page. */
@@ -1045,7 +1070,7 @@ function sourceDetails(source) {
     h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
       row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)), source.wrote.length > 0 && row(host.proved ? "By" : "Says it is by", claims(source.wrote)),
       row("Status", source.terms.status), row("Known by", KNOWN[source.terms.kind] ?? source.terms.kind), source.terms.valid && row("True", during(source.terms.valid)),
-      source.terms.public_at && row("Public", when(source.terms.public_at)), source.terms.due && row("Look again", "by ", when(source.terms.due)),
+      source.terms.public_at && row("Public", dated(source.terms.public_at)), source.terms.due && row("Look again", "by ", dated(source.terms.due)),
       source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))), source.rests_on.length > 8 && ` and ${source.rests_on.length - 8} more`)),
     source.evidence?.length > 0 && evidence(source.evidence),
     source.text && h("p", { class: "words small" }, start(source.text, 600)),

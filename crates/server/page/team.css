@@ -102,3 +102,4 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
   .facts-of > div { grid-template-columns: 5.5rem minmax(0, 1fr); }
   .activity .top { flex-direction: column; gap: 0; }
 }
+.origin { margin: .1rem 0 .6rem; }

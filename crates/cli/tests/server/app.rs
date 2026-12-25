@@ -242,6 +242,7 @@ fn only_who_may_approve_can() {
 }
 
 /// Scenario: team-app: Someone wonders who made it
+/// Scenario: team-app: Something only names a task
 #[test]
 fn an_artifact_names_the_task_that_made_it() {
     let folder = Folder::new();
@@ -249,12 +250,9 @@ fn an_artifact_names_the_task_that_made_it() {
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     let ana = Browser::new(&server, &person);
-    push(
-        &server,
-        &agent,
-        &[document("agents/writer", None, "Write well"), document("notes/source", None, "Seen")],
-    );
-    ana.decide(&ana.artifact("agents/writer"), "approve", "").is(200);
+    let writer = json!({"_artifact": {"title": "Writer", "body": {"markdown": "Write well"}}});
+    server.write(&person, "agents/writer", &writer, "supported").is(200);
+    push(&server, &agent, &[document("notes/source", None, "Seen")]);
     let mut asked = task("weekly", &[]);
     asked["inputs"] = json!([{"key": "notes/source"}]);
     let key = assign(&server, &person, &json!([asked])).remove(0);
@@ -269,6 +267,12 @@ fn an_artifact_names_the_task_that_made_it() {
     assert_eq!(made["agent"], json!({"key": "agents/writer", "version": 1}));
     assert_eq!(made["inputs"][0]["key"], "notes/source");
     assert_eq!(made["inputs"][0]["version"], 1);
+    // Naming a task as evidence is no proof that it made this.
+    let mut other = commit("reports/other", &writer, "proposed");
+    other["writes"][0]["fact"]["evidence"] = json!([{"source": key}]);
+    server.post(&agent, "/v1/store/commit", &other).is(200);
+    assert_eq!(ana.artifact("reports/other")["evidence"][0]["source"], json!(key));
+    assert_eq!(ana.get("/api/made?key=reports%2Fother").is(200).json()["made"], json!([]));
     assert_eq!(ana.get("/api/made?key=notes%2Fsource").is(200).json()["made"], json!([]));
 }
 
@@ -535,9 +539,8 @@ fn several_tasks_are_made_together_or_not_at_all() {
     assert_eq!(last["story"]["line"]["blocked_by"].as_array().unwrap().len(), 3);
 }
 
-/// Scenario: team-app: Someone looks for one agent's tasks
 #[test]
-fn the_board_can_be_narrowed() {
+fn the_board_can_be_narrowed_to_one_agent() {
     let folder = Folder::new();
     let ana_key = folder.key("acme", "people/ana", "approve").1;
     let bo_key = folder.key("acme", "people/bo", "approve").1;
@@ -554,8 +557,44 @@ fn the_board_can_be_narrowed() {
         lines.iter().map(|line| line["title"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
     };
     assert_eq!(titles(json!({"for": "agents/writer"})), ["Do own"]);
-    assert_eq!(titles(json!({"asked_by": "people/bo"})), ["Do theirs"]);
-    let named = ana.post("/v1/team/board", &json!({"names": true})).is(200).json();
-    assert_eq!(named["agents"], json!({"agents/writer": 1}));
-    assert_eq!(named["askers"], json!({"people/ana": 2, "people/bo": 1}));
+}
+
+/// Scenario: team-app: Someone who may approve writes an artifact as supported
+#[test]
+fn what_an_approver_writes_as_supported_is_approved_everywhere() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let body = json!({"_artifact": {"title": "Reader", "body": {"markdown": "Read"}}});
+    server.write(&person, "agents/reader", &body, "supported").is(200);
+    server.write(&person, "agents/later", &body, "proposed").is(200);
+    let stands = |key: &str| {
+        let page = ana.artifact(key);
+        let home = ana.get("/api/home").is(200).json();
+        let agents = ana.get("/api/agents").is(200).json();
+        let find =
+            |all: &Value| all.as_array().unwrap().iter().find(|one| one["key"] == key).unwrap().clone();
+        let (listed, agent) = (find(&home["artifacts"]), find(&agents["agents"]));
+        assert_eq!((&listed["standing"], &agent["standing"]), (&page["standing"], &page["standing"]));
+        (page["standing"].as_str().unwrap().to_owned(), agent["approved"].clone())
+    };
+    assert_eq!(stands("agents/reader"), ("approved".into(), json!(1)));
+    assert_eq!(ana.artifact("agents/reader")["versions"][0]["act_by"], "people/ana");
+    assert_eq!(stands("agents/later"), ("waiting".into(), Value::Null));
+    // A new proposal waits, is compared with what was approved, and leaves the older one approved.
+    push(&server, &agent, &[document("agents/reader", Some(1), "Read more")]);
+    assert_eq!(stands("agents/reader"), ("waiting".into(), json!(1)));
+    let view = ana.artifact("agents/reader");
+    assert_eq!((&view["before"], &view["since"]), (&json!(1), &json!(1)));
+    // What a person decides later about the version counts more than how it was written.
+    server.write(&person, "agents/other", &body, "supported").is(200);
+    ana.decide(&ana.artifact("agents/other"), "refuse", "No").is(200);
+    assert_eq!(stands("agents/other"), ("refused".into(), Value::Null));
+    push(&server, &agent, &[document("agents/other", Some(1), "Better")]);
+    ana.decide(&ana.artifact("agents/other"), "approve", "").is(200);
+    assert_eq!(stands("agents/other"), ("approved".into(), json!(2)));
+    let first = ana.get("/api/artifact?key=agents%2Fother&version=1").is(200).json();
+    assert_ne!(first["standing"], "approved");
 }

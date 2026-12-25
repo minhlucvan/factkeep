@@ -63,11 +63,15 @@ A key that may approve SHALL answer a question, reopen and drop a task, and make
 - **THEN** all four are made or none, and the last waits for the three
 
 ### Requirement: Artifacts are reviewed in the app
-The app SHALL show artifacts as the review app does, with the task, the agent's version and the inputs that made each version. A decision or comment SHALL carry the name on the person's key.
+The app SHALL show artifacts as the review app does, with the task, the agent's version and the inputs that made each version. A decision or comment SHALL carry the name on the person's key. A version that a person with a key that may approve wrote as `supported` SHALL count as approved, until a person decides otherwise about that version.
 
 #### Scenario: A person approves on the server
 - **WHEN** a person with a key that may approve accepts a version
 - **THEN** it is approved under the name on their key, also for others and after a new start of the server
+
+#### Scenario: Someone who may approve writes an artifact as supported
+- **WHEN** a person with a key that may approve writes a version as `supported`
+- **THEN** the artifact, the lists and the agents all name that version as approved, and a later version still waits
 
 #### Scenario: An agent tries to approve
 - **WHEN** a key of an agent, or one that may only read or work, sends a decision, a comment or a fact that looks like one
@@ -75,7 +79,11 @@ The app SHALL show artifacts as the review app does, with the task, the agent's 
 
 #### Scenario: Someone wonders who made it
 - **WHEN** a person opens an artifact that a task gave
-- **THEN** they see that task, the version of the agent that worked, and the inputs at their versions
+- **THEN** they see that task by its title and can open it, the version of the agent that worked, and the inputs at their versions
+
+#### Scenario: Something only names a task
+- **WHEN** an agent writes an artifact that names a task as its evidence, and that task did not give it
+- **THEN** the app shows the name as evidence, and does not say that the task made it
 
 #### Scenario: An artifact names large files
 - **WHEN** a person opens a folder, a picture or a page whose bytes are files of the workspace
