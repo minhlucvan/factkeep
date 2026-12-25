@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use support::{SENTENCE, cell, clock, desk, document, key, latest, number, open, passage, put, report, work};
 
 const REPORT: &str = "reports/july";
-const DECISION: &str = "reviews/reports/july/decision";
+const DECISION: &str = "sys/reviews/reports/july/decision";
 
 /// Scenario: review-app: Works stand in different places
 #[test]
@@ -132,7 +132,7 @@ fn comments_stay_or_are_listed_as_lost() {
 fn a_settled_comment_stays_in_the_history() {
     let desk = desk();
     desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Fine now?"}));
-    let name = "reviews/reports/july/c1";
+    let name = "sys/reviews/reports/july/c1";
     assert_eq!(desk.see(REPORT)["comments"][0]["open"], true);
 
     // An agent cannot settle what a person asked.
@@ -164,8 +164,8 @@ fn a_refusal_and_its_comment_reach_the_agent() {
     let reasons =
         |name: &str| to_do.iter().find(|finding| finding.key == key(name)).map(|f| f.reasons.clone());
     assert_eq!(reasons(DECISION), Some(vec![Reason::Disputed]));
-    assert_eq!(reasons("reviews/reports/july/c1"), Some(vec![Reason::Proposed]));
-    let comment = latest(&*desk.store, "reviews/reports/july/c1").unwrap();
+    assert_eq!(reasons("sys/reviews/reports/july/c1"), Some(vec![Reason::Proposed]));
+    let comment = latest(&*desk.store, "sys/reviews/reports/july/c1").unwrap();
     assert_eq!(comment.commit, latest(&*desk.store, DECISION).unwrap().commit);
     assert_eq!(comment.fact.text, "Leave out refunds.");
     assert_eq!(Review::version_of(&comment, &key(REPORT)), Some(Version(1)));
@@ -197,7 +197,7 @@ fn an_old_version_cannot_be_approved() {
         assert!(late.text().contains("version 2"), "{}", late.text());
     }
     assert!(latest(&*desk.store, DECISION).is_none());
-    assert!(latest(&*desk.store, "reviews/reports/july/c1").is_none());
+    assert!(latest(&*desk.store, "sys/reviews/reports/july/c1").is_none());
 }
 
 /// Scenario: review-app: A person approves a work that no longer holds
@@ -252,7 +252,7 @@ fn a_copied_approval_does_not_count() {
     put(&*desk.store, "reports/copy", report("41,200", SENTENCE, 1));
     let mut moved = approval;
     moved.rests_on[0].key = key("reports/copy");
-    put(&*desk.store, "reviews/reports/copy/decision", moved);
+    put(&*desk.store, "sys/reviews/reports/copy/decision", moved);
     assert_eq!(desk.see("reports/copy")["standing"], "waiting");
 }
 

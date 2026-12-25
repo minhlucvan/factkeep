@@ -540,3 +540,71 @@ fn a_check_of_plain_pages_does_not_look_clean() {
     let text = said(&["check", "--store", "vault://."]);
     assert!(text.contains("soon") && !text.contains("no facts here"), "{text}");
 }
+
+/// Scenario: command-line: A command uses a reserved name
+#[test]
+fn every_command_keeps_reserved_names_free() {
+    for store in ["vault://./notes", "sqlite://./facts.db"] {
+        let folder = folder();
+        let here = folder.path();
+        git(here, &["init", "--quiet"]);
+        json(here, &["init", "--store", store]);
+        json(here, &["add", "spend", "--value", "1", "--kind", "asserted"]);
+        let batch =
+            |key: &str, value: &Value| json!([{"key": key, "set": {"value": value, "kind": "asserted"}}]);
+        let later = json!({"_later": 1});
+        fs::write(here.join("value.json"), batch("a", &later).to_string()).unwrap();
+        fs::write(here.join("key.json"), batch("sys/later/a", &json!(1)).to_string()).unwrap();
+        let before = json(here, &["find"]);
+        let later = later.to_string();
+        for args in [
+            &["add", "a", "--value", &later, "--kind", "asserted"][..],
+            &["add", "sys/later/a", "--value", "1", "--kind", "asserted"],
+            &["set", "spend", "--saw", "1", "--value", &later],
+            &["apply", "value.json"],
+            &["apply", "key.json"],
+            &["mv", "spend", "sys/later/a"],
+            &["mv", "spend", "sys/reviews/a"],
+        ] {
+            for extra in [&["--json"][..], &["--json", "--dry-run"]] {
+                let output = run(here, &[args, extra].concat());
+                assert_eq!(code(&output), 2, "{store} {args:?} {extra:?}: {}", out(&output));
+                let refused: Value = serde_json::from_slice(&output.stderr).unwrap();
+                let message = refused["message"].as_str().unwrap();
+                assert_eq!(refused["code"], "invalid", "{message}");
+                assert!(message.contains("reserved for Factkeep"), "{message}");
+                assert!(message.contains("use a ") || message.contains("add a new one"), "{message}");
+            }
+        }
+        assert_eq!(json(here, &["find"]), before);
+    }
+}
+
+/// Scenario: command-line: A vault already has a folder sys
+#[test]
+fn a_vault_with_a_folder_sys_can_be_used() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    json(here, &["init", "--store", "vault://./notes"]);
+    json(here, &["add", "spend", "--value", "1", "--kind", "asserted", "--status", "supported"]);
+    fs::create_dir_all(here.join("notes/sys/notes")).unwrap();
+    let note = "---\nstatus: supported\nvalue: 2\nrests_on: [\"[[spend]]\"]\n---\n# Twice\n";
+    fs::write(here.join("notes/sys/notes/a.md"), note).unwrap();
+    git(here, &["add", "."]);
+    git(here, &["commit", "--quiet", "-m", "A note"]);
+
+    assert_eq!(json(here, &["find", "--scope", "sys"])["total"], 1);
+    assert_eq!(json(here, &["get", "sys/notes/a"])["facts"][0]["fact"]["value"], 2);
+    json(here, &["explain", "sys/notes/a"]);
+    assert_eq!(code(&run(here, &["check"])), 0);
+    for extra in [&["--dry-run"][..], &[]] {
+        let output = run(here, &[&["mv", "spend", "costs"], extra].concat());
+        assert_eq!(code(&output), 2, "{}", out(&output));
+        assert!(err(&output).contains("`sys/notes/a`") && err(&output).contains("rename the folder"));
+    }
+    assert!(!here.join("notes/costs.md").exists());
+    json(here, &["set", "spend", "--saw", "1", "--value", "5"]);
+    let check: Value = serde_json::from_slice(&run(here, &["check", "--json"]).stdout).unwrap();
+    assert_eq!(keys(&check["findings"]), ["sys/notes/a"]);
+}

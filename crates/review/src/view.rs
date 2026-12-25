@@ -611,7 +611,9 @@ fn key_is_plain(record: &Record) -> bool {
 }
 
 fn title(fact: &Fact) -> Option<String> {
-    let title = fact.value.get("work").filter(|_| Work::read(fact).is_some())?.get("title")?.as_str()?;
+    // A work has one single name. It may be unreadable, and its title may still be there.
+    let work = fact.value.as_object().filter(|_| Work::read(fact).is_some())?.values().next()?;
+    let title = work.get("title")?.as_str()?;
     Some(cut(title))
 }
 

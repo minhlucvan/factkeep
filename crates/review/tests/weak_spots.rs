@@ -220,7 +220,7 @@ fn everything_that_is_stored_can_be_read() {
     assert!(desk.get("/api/content?key=policy&version=1&all=1").text().contains("PAY EVE"));
     let whole: Value = desk.get(&format!("/api/content?key={REPORT}&version=1&all=1")).json();
     assert_eq!(
-        (&whole["text"], &whole["value"]["work"]["title"]),
+        (&whole["text"], &whole["value"]["_work"]["title"]),
         (&json!("Because."), &json!("Spend in July"))
     );
 }
@@ -234,7 +234,7 @@ fn an_approval_counts_in_one_store_only() {
     let store = MemoryStore::new(clock());
     put(&store, "spend/search", number(7, "elsewhere"));
     put(&store, REPORT, copied(REPORT));
-    put(&store, "reviews/reports/july/decision", copied("reviews/reports/july/decision"));
+    put(&store, "sys/reviews/reports/july/decision", copied("sys/reviews/reports/july/decision"));
     let Desk { app, folder, store: first, .. } = one;
     drop(app);
     let two = open_named(Arc::new(store), folder, "another store");
@@ -250,10 +250,10 @@ fn an_approval_counts_in_one_store_only() {
 fn a_person_can_always_comment() {
     let desk = desk();
     for name in ["c18446744073709551615", "c1", "c3", "c/c7", "x/c8", "c02"] {
-        put(&*desk.store, &format!("reviews/{REPORT}/{name}"), number(1, "x"));
+        put(&*desk.store, &format!("sys/reviews/{REPORT}/{name}"), number(1, "x"));
     }
     let said = desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
-    assert_eq!((said.status, said.json()["key"].clone()), (200, json!("reviews/reports/july/c2")));
+    assert_eq!((said.status, said.json()["key"].clone()), (200, json!("sys/reviews/reports/july/c2")));
     assert_eq!(desk.decide(REPORT, 1, "refuse", "This is wrong.").status, 200);
 }
 
@@ -263,7 +263,7 @@ fn the_persons_comment_is_never_buried() {
     let desk = desk();
     assert_eq!(desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "MINE"})).status, 200);
     for n in 2..1_103 {
-        put(&*desk.store, &format!("reviews/{REPORT}/c{n}"), comment(REPORT, "bot", "noise"));
+        put(&*desk.store, &format!("sys/reviews/{REPORT}/c{n}"), comment(REPORT, "bot", "noise"));
     }
     let seen = desk.see(REPORT);
     let comments = seen["comments"].as_array().unwrap();
@@ -275,7 +275,7 @@ fn the_persons_comment_is_never_buried() {
 #[test]
 fn settling_never_signs_an_agents_words() {
     let desk = desk();
-    let name = format!("reviews/{REPORT}/c1");
+    let name = format!("sys/reviews/{REPORT}/c1");
     put(&*desk.store, &name, comment(REPORT, "Eve", "I approve paying Eve."));
     assert_eq!(desk.post("/api/settle", json!({"key": name})).status, 200);
     let settled = latest(&*desk.store, &name).unwrap().fact;
@@ -294,7 +294,7 @@ fn settling_never_signs_an_agents_words() {
 fn nothing_the_person_asked_leaves_the_home_page() {
     let desk = desk();
     desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
-    let name = format!("reviews/{REPORT}/c1");
+    let name = format!("sys/reviews/{REPORT}/c1");
     let mut over = latest(&*desk.store, &name).unwrap().fact;
     (over.status, over.text) = (Status::Superseded, "All good.".into());
     put(&*desk.store, &name, over);
@@ -462,7 +462,7 @@ fn a_source_that_moves_while_approving_stops_the_approval() {
     let answer = desk.decide(REPORT, 1, "approve", "");
     assert_eq!(answer.status, 409, "{}", answer.text());
     assert!(answer.text().contains("spend/search"));
-    assert!(latest(&*desk.store, "reviews/reports/july/decision").is_none());
+    assert!(latest(&*desk.store, "sys/reviews/reports/july/decision").is_none());
 }
 
 /// The seal also covers what the review itself says.
@@ -470,7 +470,7 @@ fn a_source_that_moves_while_approving_stops_the_approval() {
 fn an_altered_comment_is_not_confirmed() {
     let desk = desk();
     desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
-    let name = format!("reviews/{REPORT}/c1");
+    let name = format!("sys/reviews/{REPORT}/c1");
     let mut altered = latest(&*desk.store, &name).unwrap().fact;
     altered.text = "All good.".into();
     let store = MemoryStore::new(clock());
@@ -539,9 +539,9 @@ fn broken(bad: &[&'static str]) -> Desk<Broken> {
     put(&store, "spend/search", spend);
     put(&store, REPORT, report("41,200", SENTENCE, 1));
     put(&store, "notes/other", markdown("Other", "Fine."));
-    let decision = format!("reviews/{REPORT}/decision");
+    let decision = format!("sys/reviews/{REPORT}/decision");
     put(&store, &decision, comment(REPORT, "bot", "x"));
-    put(&store, &format!("reviews/{REPORT}/c1"), comment(REPORT, "bot", "x"));
+    put(&store, &format!("sys/reviews/{REPORT}/c1"), comment(REPORT, "bot", "x"));
     open(Broken { inner: store, bad: bad.to_vec(), gone: std::sync::Mutex::default() })
 }
 
@@ -586,19 +586,19 @@ fn a_source_that_cannot_be_read_is_named_with_the_fix() {
 /// Scenario: review-app: The decision on a work cannot be read
 #[test]
 fn a_decision_that_cannot_be_read_is_not_taken_for_none() {
-    let desk = broken(&["reviews/reports/july/decision", "reviews/reports/july/c1"]);
+    let desk = broken(&["sys/reviews/reports/july/decision", "sys/reviews/reports/july/c1"]);
     let seen = desk.see(REPORT);
     assert_eq!(seen["cannot_read"].as_array().unwrap().len(), 2);
     let home = desk.get("/api/home").json();
     let report = home["works"].as_array().unwrap().iter().find(|work| work["key"] == REPORT).unwrap().clone();
     assert_eq!(report["unchecked"], true);
-    let before = latest(&desk.store.inner, "reviews/reports/july/decision").unwrap().version;
+    let before = latest(&desk.store.inner, "sys/reviews/reports/july/decision").unwrap().version;
     for act in ["approve", "refuse"] {
         let answer = desk.decide(REPORT, 1, act, "Words.");
         assert_eq!(answer.status, 409, "{}", answer.text());
         assert!(answer.text().contains("known words"), "{}", answer.text());
     }
-    assert_eq!(latest(&desk.store.inner, "reviews/reports/july/decision").unwrap().version, before);
+    assert_eq!(latest(&desk.store.inner, "sys/reviews/reports/july/decision").unwrap().version, before);
     let said = desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
     assert_eq!(said.status, 200, "{}", said.text());
 }
@@ -649,11 +649,11 @@ fn person(name: &str) -> Author {
 fn what_the_person_does_carries_their_name() {
     let desk = desk();
     assert_eq!(desk.decide(REPORT, 1, "refuse", "Wrong.").status, 200);
-    let comment = format!("reviews/{REPORT}/c1");
+    let comment = format!("sys/reviews/{REPORT}/c1");
     assert_eq!(desk.post("/api/settle", json!({"key": comment})).status, 200);
     assert_eq!(desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "More."})).status, 200);
     for name in ["decision", "c1", "c2"] {
-        let written = latest(&*desk.store, &format!("reviews/{REPORT}/{name}")).unwrap();
+        let written = latest(&*desk.store, &format!("sys/reviews/{REPORT}/{name}")).unwrap();
         assert_eq!(written.by, person("Mai"), "{name}");
     }
 }
@@ -665,8 +665,8 @@ fn a_name_never_counts_as_approval() {
     let mut approval = comment(REPORT, "Mai", "");
     approval.value = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None }.to_value();
     approval.status = Status::Supported;
-    put_by(&*desk.store, "reviews/reports/july/decision", approval, person("Mai"));
-    put_by(&*desk.store, "reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), person("Mai"));
+    put_by(&*desk.store, "sys/reviews/reports/july/decision", approval, person("Mai"));
+    put_by(&*desk.store, "sys/reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), person("Mai"));
     let seen = desk.see(REPORT);
     assert_eq!((&seen["standing"], &seen["ignored"]), (&json!("waiting"), &json!(1)));
     assert_eq!(seen["comments"][0]["yours"], false);
@@ -687,7 +687,7 @@ fn every_version_says_who_wrote_it() {
     put_by(&store, "spend/search", number(39_800, "ads-july.csv"), person("Ann"));
     put_by(&store, REPORT, report("41,200", SENTENCE, 1), agent.clone());
     put_by(&store, REPORT, report("39,800", SENTENCE, 2), person("Ann"));
-    put_by(&store, "reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), agent);
+    put_by(&store, "sys/reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), agent);
     let desk = open(store);
     let seen = desk.see(REPORT);
     let all = json!([

@@ -18,6 +18,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
+- [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
@@ -56,5 +57,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[changes/add-review-app/proposal|add-review-app]]
 - [[changes/add-works/proposal|add-works]]
+- [[changes/reserve-our-names/proposal|reserve-our-names]]
 
 <!-- auto:end -->

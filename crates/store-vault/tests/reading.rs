@@ -400,3 +400,30 @@ fn a_link_that_leads_elsewhere_starts_anew() {
     repo.commit_all();
     assert_eq!(sources(&repo.open(), "total"), [("new/price".to_owned(), 3)]);
 }
+
+/// Scenario: store: A stored fact already has a reserved name
+#[test]
+fn a_folder_that_uses_a_reserved_name_still_works() {
+    let repo = Repo::new();
+    repo.put("Sys/Notes/A.md", "---\nstatus: supported\n---\n# A note about systems\n");
+    repo.put("later.md", "---\nstatus: supported\nvalue: {\"_later\": 1}\n---\n# Later\n");
+    repo.put("spend.md", "---\nstatus: supported\nvalue: 1\n---\n# Spend\n");
+    repo.commit_all();
+    let store = repo.open();
+    assert_eq!(names(&store, At::Latest), ["later", "spend", "sys/notes/a"]);
+    assert_eq!(get(&store, "sys/notes/a", At::Latest).unwrap().fact.value, "A note about systems");
+    let later = get(&store, "later", At::Latest).unwrap().fact;
+    assert_eq!(later.value, serde_json::json!({"_later": 1}));
+    assert_eq!(versions(&store, "sys/notes/a").len(), 1);
+
+    write(&store, &[("spend", number(2), Some(1))]).unwrap();
+    let before = repo.snapshot();
+    let mut corrected = later;
+    corrected.status = Status::Wrong;
+    let refused = write(&store, &[("later", corrected, Some(1))]).unwrap_err();
+    assert_eq!(refused, StoreError::ReservedValue { key: key("later"), name: "_later".into() });
+    let refused = write(&store, &[("sys/notes/a", number(1), Some(1))]).unwrap_err();
+    assert_eq!(refused, StoreError::ReservedKey(key("sys/notes/a")));
+    assert_eq!(repo.snapshot(), before);
+    write(&store, &[("later", number(3), Some(1))]).unwrap();
+}

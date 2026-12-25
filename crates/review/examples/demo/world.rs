@@ -171,7 +171,7 @@ pub fn fill(store: &impl Store) {
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: Some("0".repeat(64)) };
     let mut forged = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     forged.rests_on = under(&[("notes/agency-terms", 1)]);
-    put(store, "reviews/notes/agency-terms/decision", forged);
+    put(store, "sys/reviews/notes/agency-terms/decision", forged);
 }
 
 /// Enough of base64 for the demo, so that it needs no more crates.

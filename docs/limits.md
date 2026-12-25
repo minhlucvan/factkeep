@@ -15,13 +15,26 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
 - **No command to copy a store** from a vault to SQLite or back.
 
+## Names that belong to Factkeep
+
+Some names are kept for Factkeep, so that a later version can use them without changing your facts:
+
+- **A value that is an object with one single name starting with `_`**, such as `{"_work": ...}`. An object with more names, or such a name deeper in a value, is yours.
+- **Every key below `sys/`**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
+
+This version knows `_work`, `_review` and `sys/reviews/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. `factkeep mv` moves nothing into or out of `sys/`.
+
+Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
+
+- Factkeep cannot write a note in that folder. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename the folder yourself and commit. The keys of its notes change with it.
+- The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
+- Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
+
 ## Reserved for later
 
-Version 0.1 stores these like any other data, but Factkeep gives them a meaning of its own, now or in a later version. Do not use them for something else:
+Version 0.1 stores this like any other data, but a later version will give it a meaning of its own. Do not use it for something else:
 
-- a value that is an object with the single name `work`, `review`, `tracked_folder` or `tracked_file`
 - a source of evidence that starts with `=`
-- keys below `reviews/`
 
 The names of fields and settings can still change before 1.0. The [changelog](../CHANGELOG.md) will say so.
 

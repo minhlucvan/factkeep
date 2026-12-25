@@ -23,13 +23,13 @@ Four store calls exist, over facts whose value is JSON. Every store returns a va
 | File | Name, media type and bytes | Images and everything else |
 
 ```json
-{"work": {"title": "Spend in Q3", "body": {"markdown": "..."},
+{"_work": {"title": "Spend in Q3", "body": {"markdown": "..."},
           "cites": [{"at": {"cell": {"row": "Search", "column": "Spend"}}, "key": "spend/search"}]}}
 ```
 
-- The mark is the single name `work` at the top of the value. A misspelled field is refused, because an agent must learn that its citation was not kept.
+- The mark is the single name `_work` at the top of the value. A misspelled field is refused, because an agent must learn that its citation was not kept.
 - A citation names only the key. The version is in `rests_on`, its one home, so the two can never disagree.
-- A review is marked the same way, with `review`. Its words are the fact's `text`.
+- A review is marked the same way, with `_review`. Its words are the fact's `text`.
 
 ## Where bytes live
 
@@ -58,9 +58,9 @@ In a trial, 58% of quoted sentences survived edits exactly, and 91% of table cel
 
 | Act | Key | Status | Leaves the review list when |
 | --- | --- | --- | --- |
-| Comment | `reviews/<work>/c1`, `c2` and so on | proposed | a person settles it: superseded |
-| Approve | `reviews/<work>/decision` | supported | it is not listed until it goes stale |
-| Refuse | `reviews/<work>/decision` | disputed | a new decision replaces it |
+| Comment | `sys/reviews/<work>/c1`, `c2` and so on | proposed | a person settles it: superseded |
+| Approve | `sys/reviews/<work>/decision` | supported | it is not listed until it goes stale |
+| Refuse | `sys/reviews/<work>/decision` | disputed | a new decision replaces it |
 
 Each rests on the exact version it is about. The rest follows from rules that exist: a new version of the work makes the decision stale, a moved source makes the work and then the decision stale, and the review list names open comments, refusals and lapsed approvals without knowing what they are. An agent finds its next task with `review`.
 

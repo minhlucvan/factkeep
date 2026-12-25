@@ -2,9 +2,10 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::reserved::{REVIEW, REVIEWS, WORK};
 use crate::{Dependency, Fact, Key, Record, Version};
 
-/// Something an agent made from facts. It is the value of a fact, under the single name `work`.
+/// Something an agent made from facts. It is the value of a fact, under the single name `_work`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Work {
@@ -109,7 +110,7 @@ pub enum Place {
     Element(String),
 }
 
-/// What a person or an agent said about one version of a fact, under the single name `review`.
+/// What a person or an agent said about one version of a fact, under the single name `_review`.
 ///
 /// The fact that holds it rests on that version, and its `text` holds the words.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,11 +147,6 @@ pub struct InvalidShape {
     mark: &'static str,
     problem: String,
 }
-
-const WORK: &str = "work";
-const REVIEW: &str = "review";
-/// Every review is a fact below this segment.
-const REVIEWS: &str = "reviews";
 
 impl Work {
     /// Reads the work in a fact. `None` means that the fact is not a work.
@@ -214,7 +210,7 @@ impl Review {
 
     /// Whether a key belongs to a review.
     pub fn is_review_key(key: &Key) -> bool {
-        key.as_str().split('/').next() == Some(REVIEWS)
+        key.is_within(&Key::known(REVIEWS.into()))
     }
 
     /// The version of `of` that a stored review is about.
@@ -290,26 +286,26 @@ mod tests {
             }
             let at = part.iter().fold(&mut work, |value, name| &mut value[*name]);
             at[field] = json!([]);
-            assert!(refusal(json!({"work": work})).contains(field));
+            assert!(refusal(json!({"_work": work})).contains(field));
         }
-        assert!(refusal(json!({"work": 3})).contains("marked as a work"));
+        assert!(refusal(json!({"_work": 3})).contains("marked as a _work"));
     }
 
     #[test]
     fn a_ragged_table_and_a_hash_that_is_a_path_are_refused() {
         let table = json!({"table": {"columns": ["A", "B"], "rows": [[1, 2], [1]]}});
-        assert!(refusal(json!({"work": {"title": "A", "body": table}})).contains("row 2 has 1 cells"));
+        assert!(refusal(json!({"_work": {"title": "A", "body": table}})).contains("row 2 has 1 cells"));
         for sha256 in ["../../etc/passwd".to_owned(), "0F".repeat(32), format!("../{}", "0".repeat(61))] {
             let bytes = json!({"outside": {"sha256": sha256, "size": 1}});
             let file = json!({"file": {"name": "a", "media": "a/b", "bytes": bytes}});
-            assert!(refusal(json!({"work": {"title": "A", "body": file}})).contains("64 lower case hex"));
+            assert!(refusal(json!({"_work": {"title": "A", "body": file}})).contains("64 lower case hex"));
         }
     }
 
     /// Scenario: works: An ordinary fact is not a work
     #[test]
     fn ordinary_facts_are_left_alone() {
-        for value in [json!(7), json!({"works": 1}), json!({"work": 1, "hours": 3}), json!(["work"])] {
+        for value in [json!(7), json!({"work": 1}), json!({"_works": 1}), json!({"_work": 1, "hours": 3})] {
             assert!(Work::read(&fact(value.clone())).is_none(), "{value}");
             assert!(Review::read(&fact(value)).is_none());
         }
@@ -318,11 +314,12 @@ mod tests {
     #[test]
     fn reviews_have_keys_that_name_their_fact() {
         let report = Key::parse("reports/q3").unwrap();
-        assert_eq!(Review::decision_key(&report).as_str(), "reviews/reports/q3/decision");
-        assert_eq!(Review::comment_key(&report, 12), Key::parse("reviews/reports/q3/c12").unwrap());
+        assert_eq!(Review::decision_key(&report).as_str(), "sys/reviews/reports/q3/decision");
+        assert_eq!(Review::comment_key(&report, 12), Key::parse("sys/reviews/reports/q3/c12").unwrap());
         assert!(Review::comment_key(&report, 1).is_within(&Review::scope(&report)));
         assert!(Review::is_review_key(&Review::scope(&report)));
-        assert!(!Review::is_review_key(&Key::parse("reviews-2025/a").unwrap()));
+        assert!(!Review::is_review_key(&Key::parse("sys/reviews-2025/a").unwrap()));
+        assert!(!Review::is_review_key(&Key::parse("reviews/a").unwrap()));
     }
 
     /// The seal of the review app covers a value as text, so equal values must give equal text.

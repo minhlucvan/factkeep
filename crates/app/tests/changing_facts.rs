@@ -5,7 +5,7 @@ mod common;
 
 use common::{Restless, World, block_on, get, given, key, noon, stale};
 use factkeep_app::{Change, Error, Written};
-use factkeep_contract::{Dependency, MAX_NESTING, Status, Version};
+use factkeep_contract::{Dependency, MAX_NESTING, Status, StoreError, Version};
 use serde_json::{Value, json};
 
 fn stated(value: i64) -> Value {
@@ -342,6 +342,51 @@ fn a_dry_run_checks_and_writes_nothing() {
     let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), true)).unwrap();
     assert_eq!((moved.written.commit, moved.written.facts.len()), (None, 2));
     assert_eq!(world.everything(), before);
+}
+
+/// Scenario: changing-facts: A reserved name is only tried
+#[test]
+fn a_dry_run_refuses_reserved_names() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    let before = world.everything();
+    let later = json!({"value": {"_later": 1}, "kind": "observed"});
+    for dry_run in [true, false] {
+        let refused = [
+            block_on(world.facts.add(key("new"), given(later.clone()), dry_run)).unwrap_err(),
+            block_on(world.facts.set(key("spend"), Version(1), given(later.clone()), dry_run)).unwrap_err(),
+            block_on(world.facts.add(key("sys/later/a"), given(stated(1)), dry_run)).unwrap_err(),
+            block_on(world.facts.rename(&key("spend"), &key("sys/later/a"), dry_run)).unwrap_err(),
+        ];
+        for refused in refused {
+            assert_eq!(refused.report().code, "invalid", "dry run: {dry_run}");
+            assert!(refused.to_string().contains("reserved for Factkeep"), "{refused}");
+        }
+    }
+    assert_eq!(world.everything(), before);
+}
+
+/// Scenario: changing-facts: A fact would cross the border of sys
+#[test]
+fn nothing_moves_into_or_out_of_sys() {
+    let world = World::new();
+    world.add("spend", stated(1));
+    world.add("sys/reviews/a", stated(1));
+    let before = world.everything();
+    for (from, to) in [("spend", "sys/reviews/b"), ("sys/reviews/a", "team/a")] {
+        for dry_run in [true, false] {
+            let refused = block_on(world.facts.rename(&key(from), &key(to), dry_run)).unwrap_err();
+            assert_eq!(
+                refused,
+                Error::Store(StoreError::ReservedMove { from: key(from), to: key(to) }),
+                "dry run: {dry_run}"
+            );
+            assert!(refused.to_string().contains("`sys/` is reserved"), "{refused}");
+        }
+    }
+    assert_eq!(world.everything(), before);
+    block_on(world.facts.rename(&key("spend"), &key("system/spend"), false)).unwrap();
+    block_on(world.facts.rename(&key("sys/reviews/a"), &key("sys/reviews/b"), false)).unwrap();
 }
 
 /// Scenario: changing-facts: Someone writes in a past view

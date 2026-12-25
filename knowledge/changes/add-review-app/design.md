@@ -126,7 +126,7 @@ app.wait();
 | `seal_key` | `factkeep/seal` in `$XDG_CONFIG_HOME` or `~/.config`, and in `%APPDATA%` on Windows |
 | `files` | The folder of large files, if there is one |
 
-The command refuses to start when its output is not a terminal, before it makes a key. Not built: MCP must never offer the app or its link, and writes below `reviews/*/decision` could be refused with a message that names the app. These stop mistakes, not attacks: an agent can make a terminal of its own.
+The command refuses to start when its output is not a terminal, before it makes a key. Not built: MCP must never offer the app or its link, and writes below `sys/reviews/*/decision` could be refused with a message that names the app. These stop mistakes, not attacks: an agent can make a terminal of its own.
 
 ## Decisions
 

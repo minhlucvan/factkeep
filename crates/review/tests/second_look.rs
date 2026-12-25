@@ -155,8 +155,8 @@ fn an_approval_covers_its_sources() {
 /// A seal names the sources it was made for in plain text. Nobody may write another name there.
 #[test]
 fn the_name_of_the_sources_is_sealed_too() {
-    const DECISION: &str = "reviews/reports/july/decision";
-    let seal_of = |fact: &Fact| fact.value["review"]["seal"].as_str().unwrap().to_owned();
+    const DECISION: &str = "sys/reviews/reports/july/decision";
+    let seal_of = |fact: &Fact| fact.value["_review"]["seal"].as_str().unwrap().to_owned();
     let desk = amended();
     desk.store.amend("spend/search", number(999_999, "ads-july.csv"));
     desk.decide(REPORT, 1, "approve", "");
@@ -167,7 +167,7 @@ fn the_name_of_the_sources_is_sealed_too() {
     let mut fact = latest(&*desk.store, DECISION).unwrap().fact;
     let mine = seal_of(&fact);
     let (mac, sources) = (mine.split_once('.').unwrap().0, wanted.split_once('.').unwrap().1);
-    fact.value["review"]["seal"] = json!(format!("{mac}.{sources}"));
+    fact.value["_review"]["seal"] = json!(format!("{mac}.{sources}"));
     desk.store.amend("spend/search", number(999_999, "ads-july.csv"));
     desk.store.amend(DECISION, fact);
     assert_eq!(desk.see(REPORT)["standing"], "waiting");
@@ -354,7 +354,7 @@ fn an_unsealed_approval_takes_nothing_off_the_list() {
         let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
         fact.rests_on = vec![Dependency { key: key("limit"), version: Version(1) }];
-        put(&*desk.store, "reviews/limit/decision", fact);
+        put(&*desk.store, "sys/reviews/limit/decision", fact);
     };
     assert_eq!(listed(), 1);
     forged();
@@ -374,9 +374,9 @@ fn every_comment_can_be_settled() {
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Proposed);
     fact.text = "stuck".into();
     fact.rests_on = vec![Dependency { key: key(REPORT), version: Version(99) }];
-    put(&*desk.store, "reviews/reports/july/c1", fact);
+    put(&*desk.store, "sys/reviews/reports/july/c1", fact);
     assert_eq!(desk.see(REPORT)["comments"][0]["open"], true);
-    let answer = desk.post("/api/settle", json!({"key": "reviews/reports/july/c1"}));
+    let answer = desk.post("/api/settle", json!({"key": "sys/reviews/reports/july/c1"}));
     assert_eq!(answer.status, 200, "{}", answer.text());
     assert_eq!(desk.see(REPORT)["comments"][0]["open"], false);
 }

@@ -18,7 +18,7 @@ cat > report.json <<'END'
   {"key": "reports/costs", "set": {
     "kind": "derived",
     "rests_on": [{"key": "price/hosting", "version": 1}],
-    "value": {"work": {
+    "value": {"_work": {
       "title": "What our website costs",
       "body": {"markdown": "Hosting costs 20 dollars a month."},
       "cites": [{"at": {"passage": {"quote": "20 dollars"}}, "key": "price/hosting"}]
@@ -63,7 +63,7 @@ You do not have to save anything. Each comment and decision is stored at once, n
 
 ## What happens next
 
-An agent that uses the same store finds your refusal and your comments with `factkeep find --scope reviews`. `factkeep get` shows the words of a comment. The agent corrects the fact that was wrong, writes a new version of the work, and that version comes back to you.
+An agent that uses the same store finds your refusal and your comments with `factkeep find --scope sys/reviews`. `factkeep get` shows the words of a comment. The agent corrects the fact that was wrong, writes a new version of the work, and that version comes back to you.
 
 If a source changes after you approved a work, the app says that the work no longer holds. Your approval stays in the history. If someone rewrites an approved version or its source in place, for example with `git commit --amend`, the approval no longer counts.
 

@@ -6,6 +6,7 @@
 mod author;
 mod fact;
 mod key;
+mod reserved;
 mod store;
 mod time;
 mod work;
@@ -15,6 +16,7 @@ pub use serde_json::Value;
 pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
+pub use reserved::check_move;
 pub use store::{At, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write};
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use work::{Act, Body, Bytes, Cite, File, InvalidShape, Place, Review, Table, Work};

@@ -86,6 +86,9 @@ impl Error {
                 StoreError::MissingExpectation(_)
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
+                | StoreError::ReservedValue { .. }
+                | StoreError::ReservedKey(_)
+                | StoreError::ReservedMove { .. }
                 | StoreError::WrongName(_),
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",

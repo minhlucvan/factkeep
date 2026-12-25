@@ -106,7 +106,7 @@ mod tests {
         let mut other = decision("other", 1, Act::Approve, 1);
         other.key = Review::decision_key(&key("report"));
         let comment = decision("report", 1, Act::Comment, 1);
-        for strange in [other, comment, record("reviews/report/decision", 1, &[("report", 1)])] {
+        for strange in [other, comment, record("sys/reviews/report/decision", 1, &[("report", 1)])] {
             let decisions = [strange];
             let stand = standing(&record("report", 1, &[]), &decisions, |_| true);
             assert_eq!((stand.standing, stand.ignored), (Standing::Waiting(None), 1));
@@ -135,8 +135,8 @@ mod tests {
         assert_eq!(
             seen,
             [
-                ("reviews/report/c1", [Reason::Proposed].as_slice()),
-                ("reviews/report/decision", [Reason::Disputed].as_slice()),
+                ("sys/reviews/report/c1", [Reason::Proposed].as_slice()),
+                ("sys/reviews/report/decision", [Reason::Disputed].as_slice()),
             ]
         );
     }

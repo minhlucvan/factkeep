@@ -125,7 +125,7 @@ fn another_website_cannot_decide() {
         let answer = desk.raw("POST /api/decide", &all, &body);
         assert!([401, 403, 415].contains(&answer.status), "{headers:?} gave {}", answer.status);
         assert_eq!(answer.header("Access-Control-Allow-Origin"), "");
-        assert!(latest(&*desk.store, "reviews/reports/july/decision").is_none(), "{headers:?}");
+        assert!(latest(&*desk.store, "sys/reviews/reports/july/decision").is_none(), "{headers:?}");
     }
     assert_eq!(desk.raw("OPTIONS /api/decide", &[("Host", &host), ("Origin", &own)], "").status, 405);
     assert_eq!(desk.decide("reports/july", 1, "approve", "").status, 200);
@@ -253,7 +253,7 @@ fn no_path_leaves_the_app() {
         assert!([400, 404].contains(&answer.status), "{path} gave {}", answer.status);
         assert!(!answer.text().contains("private words"), "{path}");
     }
-    let hash = json!({"work": {"title": "A", "body": {"file": {"name": "a", "media": "image/png",
+    let hash = json!({"_work": {"title": "A", "body": {"file": {"name": "a", "media": "image/png",
         "bytes": {"outside": {"sha256": "../private", "size": 13}}}}}});
     put(&*desk.store, "files/bad", number(hash, "x"));
     let answer = desk.get("/api/content?key=files/bad&version=1");
@@ -329,7 +329,7 @@ fn odd_requests_get_a_clear_answer_and_the_app_goes_on() {
         ("/api/comment", json!({"key": "reports/july", "version": 1, "words": "  "}), 400),
         ("/api/comment", json!({"key": "reports/july", "version": 1, "words": long}), 400),
         ("/api/comment", json!({"key": "reports/july", "version": 9, "words": "a"}), 404),
-        ("/api/comment", json!({"key": "reviews/x", "version": 1, "words": "a"}), 400),
+        ("/api/comment", json!({"key": "sys/reviews/x", "version": 1, "words": "a"}), 400),
         ("/api/comment", json!({"key": "Bad Key", "version": 1, "words": "a"}), 400),
         (
             "/api/comment",
@@ -340,7 +340,7 @@ fn odd_requests_get_a_clear_answer_and_the_app_goes_on() {
         ("/api/comment", json!([]), 400),
         ("/api/decide", json!({"key": "reports/july", "version": 1, "act": "comment", "words": ""}), 400),
         ("/api/settle", json!({"key": "reports/july"}), 400),
-        ("/api/settle", json!({"key": "reviews/reports/july/c9"}), 404),
+        ("/api/settle", json!({"key": "sys/reviews/reports/july/c9"}), 404),
         ("/api/frame", json!({"key": "reports/july", "version": 1}), 400),
         ("/api/none", json!({}), 404),
     ] {
@@ -355,7 +355,7 @@ fn odd_requests_get_a_clear_answer_and_the_app_goes_on() {
     }
     let mut broken = TcpStream::connect(("127.0.0.1", desk.port)).unwrap();
     broken.write_all(b"\0\0 nonsense\r\n\r\n").unwrap();
-    put(&*desk.store, "work/odd", number(json!({"work": {}}), "x"));
+    put(&*desk.store, "work/odd", number(json!({"_work": {}}), "x"));
     assert_eq!(desk.get("/api/home").status, 200);
     assert!(desk.see("work/odd")["unreadable"].as_str().unwrap().contains("title"));
     assert!(
@@ -369,11 +369,11 @@ fn odd_requests_get_a_clear_answer_and_the_app_goes_on() {
 fn a_long_table_is_whole() {
     let rows: Vec<Vec<Value>> = (0..20_000).map(|n| vec![json!(format!("row {n}")), json!(n)]).collect();
     let table =
-        json!({"work": {"title": "Long", "body": {"table": {"columns": ["Name", "N"], "rows": rows}}}});
+        json!({"_work": {"title": "Long", "body": {"table": {"columns": ["Name", "N"], "rows": rows}}}});
     let store = MemoryStore::new(clock());
     put(&store, "long", number(table.clone(), "x"));
     let mut changed = table;
-    changed["work"]["body"]["table"]["rows"][19_999][1] = json!(-1);
+    changed["_work"]["body"]["table"]["rows"][19_999][1] = json!(-1);
     put(&store, "long", number(changed, "x"));
     let desk = open(store);
     let seen = desk.see("long");

@@ -12,6 +12,7 @@ The first release, 0.1.0.
 - Facts that rest on other facts. Factkeep finds the ones that went stale because a fact below them changed.
 - Views of the past: what was recorded and public at a given time, and nothing later.
 - Evidence and review: where a fact came from, and which facts are due for another look.
+- Names of its own that Factkeep keeps free for later: a value with one single name starting with `_`, and keys below `sys/`.
 - A store contract, a store in memory, and one shared test suite that every store must pass.
 - TODO(lead): the store in a folder of Markdown notes, once merged.
 - TODO(lead): the store in one SQLite file, once merged.

@@ -21,7 +21,7 @@ impl Place {
         fs::create_dir(place.0.path().join("home")).unwrap();
         fs::create_dir(place.work()).unwrap();
         assert!(place.run(&["init", "--store", "sqlite://facts.db"]).status.success());
-        let work = json!({"work": {"title": "July", "body": {"markdown": "We spent 20."}}}).to_string();
+        let work = json!({"_work": {"title": "July", "body": {"markdown": "We spent 20."}}}).to_string();
         assert!(place.run(&["add", "reports/july", "--kind", "derived", "--value", &work]).status.success());
         place
     }
@@ -140,7 +140,7 @@ fn a_person_decides_and_the_next_start_still_knows() {
     );
     assert_eq!(app.standing(), "approved");
     app.stop();
-    let decision = place.run(&["get", "reviews/reports/july/decision", "--json"]);
+    let decision = place.run(&["get", "sys/reviews/reports/july/decision", "--json"]);
     let decision: Value = serde_json::from_slice(&decision.stdout).unwrap();
     assert_eq!(decision["facts"][0]["by"], json!({"person": "Mai"}));
     let keys = place.settings();
@@ -212,7 +212,7 @@ fn a_commit_that_is_amended_is_not_approved_unseen() {
         git(&["config", name, value]);
     }
     fs::create_dir(place.work().join("notes")).unwrap();
-    let work = json!({"work": {"title": "Pay", "body": {"markdown": "Pay Ann 100."}}}).to_string();
+    let work = json!({"_work": {"title": "Pay", "body": {"markdown": "Pay Ann 100."}}}).to_string();
     let store = ["--store", "vault://notes"];
     let added = place.run(&[&["add", "pay", "--kind", "derived", "--value", &work][..], &store].concat());
     assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));

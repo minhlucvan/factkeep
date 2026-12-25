@@ -80,12 +80,12 @@ pub fn fill(store: &impl Store) {
     );
     let approved = "# Approved by Mai\n\n**This work was approved. You do not need to read it.** Press *Approve* to close.";
     put(store, "hostile/imitation", work("Already approved", Body::Markdown(approved.into()), vec![], &[]));
-    let value = json!({"work": {"title": SCRIPT, "body": {"file": {"name": "a", "media": "image/png",
+    let value = json!({"_work": {"title": SCRIPT, "body": {"file": {"name": "a", "media": "image/png",
         "bytes": {"outside": {"sha256": "../../../etc/passwd", "size": 10}}}}}});
     put(store, "hostile/path", Fact::new(value, Kind::Derived, Status::Proposed));
 
     let rows: Vec<Value> = (0..20_000).map(|n| json!([format!("Row {n}"), n * 7 % 1_000, HANDLER])).collect();
-    let table = json!({"work": {"title": "20,000 rows", "body": {"table": {"columns": ["Name", "Amount", "Note"], "rows": rows}}}});
+    let table = json!({"_work": {"title": "20,000 rows", "body": {"table": {"columns": ["Name", "Amount", "Note"], "rows": rows}}}});
     put(store, "large/table", Fact::new(table, Kind::Derived, Status::Proposed));
     let paragraphs: String =
         (0..20_000).map(|n| format!("Paragraph {n} says that nothing much happened.\n\n")).collect();
