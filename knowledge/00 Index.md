@@ -43,6 +43,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 18 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 19 scenarios
 - [[specs/command-line/spec|command-line]]: 19 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 38 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 7 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
@@ -52,6 +53,5 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
-- [[changes/add-mcp-server/proposal|add-mcp-server]]
 
 <!-- auto:end -->
