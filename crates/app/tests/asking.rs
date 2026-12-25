@@ -4,7 +4,7 @@
 mod common;
 
 use common::{Restless, World, block_on, found, get, key, noon, scope, words};
-use factkeep_app::{Error, Facts, Reason, Search, View};
+use factkeep_app::{Decision, Error, Facts, Reason, Search, View};
 use factkeep_contract::{Act, Dependency, Fact, Kind, Review, Status, Version};
 use serde_json::json;
 
@@ -349,4 +349,93 @@ fn every_answer_knows_an_approval_from_its_date_on() {
 
     world.set("team/may", 1, json!({"value": 2}));
     assert!(waits(&world.facts), "nobody has approved version 2");
+}
+
+/// Scenario: review: Someone reads what was approved
+/// Scenario: review: Someone reads what was refused
+#[test]
+fn a_decision_is_shown_with_its_version_from_its_date_on() {
+    let world = World::new();
+    let review = |act, version, text: &str, status| {
+        let mut fact = Fact::new(
+            Review { act, at: None, by: "people/ana".into(), seal: None }.to_value(),
+            Kind::Asserted,
+            status,
+        );
+        fact.rests_on = vec![Dependency { key: key("team/may"), version: Version(version) }];
+        fact.text = text.into();
+        fact
+    };
+    let may = key("team/may");
+    let (decision, comment) = (Review::decision_key(&may), Review::comment_key(&may, 2));
+    world.on("02-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let first = review(Act::Comment, 1, "Nice.", Status::Proposed);
+    world.on("02-02").put(Review::comment_key(&may, 1).as_str(), first);
+    let refusal = review(Act::Refuse, 1, "Refused.", Status::Disputed);
+    let why = review(Act::Comment, 1, "Without tax.", Status::Proposed);
+    world
+        .on("03-01")
+        .put_by("people/ana", vec![(decision.as_str(), None, refusal), (comment.as_str(), None, why)]);
+    let approval = review(Act::Approve, 1, "", Status::Supported);
+    world.on("05-01").put_by("people/ana", vec![(decision.as_str(), Some(1), approval)]);
+
+    let ana = || Some("people/ana".to_owned());
+    let refused = Decision { act: Act::Refuse, by: ana(), why: Some("Without tax.".into()) };
+    let approved = Decision { act: Act::Approve, by: ana(), why: None };
+    let refusal = [Reason::Refused { by: ana(), why: Some("Without tax.".into()) }];
+    for (facts, decision, reasons) in [
+        (world.as_of("02-15"), None, &[Reason::Proposed][..]),
+        (world.public_by("02-15"), None, &[Reason::Proposed]),
+        (world.as_of("04-01"), Some(&refused), &refusal),
+        (world.public_by("04-01"), Some(&refused), &refusal),
+        (world.as_of("06-01"), Some(&approved), &[]),
+        (world.public_by("06-01"), Some(&approved), &[]),
+    ] {
+        let one = get(&facts, "team/may").unwrap();
+        let listed = block_on(facts.find(&Search::default(), 10)).unwrap().facts.remove(0);
+        let explained = block_on(facts.explain(&may)).unwrap().fact;
+        assert_eq!((one.decision.as_ref(), &*one.reasons), (decision, reasons));
+        assert_eq!((&listed, &explained), (&one, &one));
+        let found = block_on(facts.review(Some(&key("team")))).unwrap();
+        assert_eq!(found.first().map_or(&[][..], |finding| &finding.reasons), reasons);
+    }
+    // Refused, and refused again with better words. The decision itself is the same, so the store keeps one.
+    let twice = World::new();
+    twice.add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let refuse = |decided, number, person: &str, text: &str| {
+        let comment = Review::comment_key(&may, number);
+        let refusal = review(Act::Refuse, 1, "Refused.", Status::Disputed);
+        let why = review(Act::Comment, 1, text, Status::Proposed);
+        twice.put_by(person, vec![(decision.as_str(), decided, refusal), (comment.as_str(), None, why)]);
+    };
+    refuse(None, 1, "people/ana", "First.");
+    refuse(Some(1), 2, "people/ana", "Second.");
+    let other = review(Act::Comment, 1, "I like it.", Status::Proposed);
+    twice.put_by("people/bo", vec![(Review::comment_key(&may, 3).as_str(), None, other)]);
+    let settled = review(Act::Comment, 1, "Settled.", Status::Superseded);
+    twice.put_by("people/ana", vec![(Review::comment_key(&may, 4).as_str(), None, settled)]);
+    let why = twice.seen("team/may").decision.and_then(|decision| decision.why);
+    assert_eq!(why.as_deref(), Some("Second."));
+
+    // The status is what its writer says. A decision is seen beside any.
+    let supported = world.on("05-02").set("team/may", 1, json!({"status": "supported"})).facts[0].version;
+    assert_eq!((world.seen("team/may").decision, supported), (None, Version(2)));
+    let refusal = review(Act::Refuse, 2, "Refused.", Status::Disputed);
+    world.put_by("people/ana", vec![(decision.as_str(), Some(2), refusal)]);
+    assert_eq!(world.seen("team/may").reasons, [Reason::Refused { by: ana(), why: None }]);
+    let approval = review(Act::Approve, 2, "", Status::Supported);
+    world.put_by("people/ana", vec![(decision.as_str(), Some(3), approval)]);
+    assert_eq!(world.seen("team/may").decision.as_ref(), Some(&approved));
+
+    // Nobody needs to look at what is already marked as wrong.
+    world.set("team/may", 2, json!({"status": "wrong"}));
+    world.put_by(
+        "people/ana",
+        vec![(decision.as_str(), Some(4), review(Act::Refuse, 3, "Refused.", Status::Disputed))],
+    );
+    assert!(world.seen("team/may").decision.is_some() && world.seen("team/may").reasons.is_empty());
+
+    world.set("team/may", 3, json!({"value": 2, "status": "proposed"}));
+    let newest = world.seen("team/may");
+    assert_eq!((newest.decision, &*newest.reasons), (None, &[Reason::Proposed][..]));
 }

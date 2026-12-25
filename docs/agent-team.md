@@ -120,7 +120,7 @@ If the numbers and the words hold, approve it. `--saw` is the version that you r
 factkeep approve reports/hosting --saw 1
 ```
 
-The version itself does not change, so `factkeep get` still shows the status `proposed`. But its line `attention` is gone, and so is the report from your inbox.
+The version itself does not change, so `factkeep get` still shows the status `proposed`. Beside it, the line `decision` says who approved it. The report is gone from your inbox.
 
 An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
 

@@ -214,7 +214,7 @@ Makes the [files that your project names](#facts-as-files). In a vault it also w
 
 ## Read
 
-An answer about a fact also says why the fact needs attention.
+An answer about a fact also says why the fact needs attention. If a person decided about this version, it says so: `approved by people/ana`, or `refused by people/ana: Without tax.`
 
 ### get
 
@@ -600,7 +600,9 @@ factkeep get price/hosting --json
 }
 ```
 
-`reasons` is empty if nothing needs attention. Each reason has a `reason`: `stale` or `weak_source`, both with `sources`; `due` with a `date`; `unreadable` with a `problem`; or `unsupported`, `proposed` or `disputed`.
+`reasons` is empty if nothing needs attention. Each reason has a `reason`: `stale` or `weak_source`, both with `sources`; `due` with a `date`; `unreadable` with a `problem`; `refused` with who refused it (`by`) and `why`, if they are known; or `unsupported`, `proposed` or `disputed`.
+
+If someone approved or refused the version that is shown, the fact also has a `decision` with `act`, `by` and `why`.
 
 A command that writes says what it wrote:
 

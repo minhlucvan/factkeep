@@ -506,6 +506,13 @@ fn a_decision_and_a_lock_are_kept_by_the_server() {
 
     server.post(&person, "/v1/team/review", &judge("refuse", "It invents numbers.")).is(200);
     server.post(&agent, "/v1/team/claim", &json!({"minutes": 30})).refused(403, "withdrawn");
+
+    // An agent over MCP reads the refusal too, but not a flood of words.
+    let long = format!("It invents numbers. {}", "x".repeat(15_000));
+    server.post(&person, "/v1/team/review", &judge("refuse", &long)).is(200);
+    let checked = server.tool(&agent, "check", &json!({"scope": "agents"})).unwrap().to_string();
+    assert!(checked.contains("refused") && checked.contains("people/ana"), "{checked}");
+    assert!(checked.contains("It invents numbers.") && checked.len() < 3_000, "{checked}");
 }
 
 /// Scenario: server: Someone writes what a task has locked

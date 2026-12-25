@@ -717,6 +717,37 @@ fn a_decision_without_a_version_names_it() {
     }
 }
 
+/// Scenario: review: Someone reads what was approved
+/// Scenario: review: Someone reads what was refused
+#[test]
+fn a_decision_can_be_seen_afterwards() {
+    for team in both() {
+        let Team { asks, person, .. } = &team;
+        person.json(&["add", "price/may", "--value", "5", "--kind", "asserted"]);
+        person.json(&["refuse", "price/may", "Without tax.", "--saw", "1"]);
+        let refused = "refused by people/ana: Without tax.";
+        for args in [&["get", "price/may"][..], &["find", "price"], &["check", "price"], &["check"]] {
+            let output = asks.run(args);
+            let words = String::from_utf8_lossy(&output.stdout).to_lowercase();
+            assert!(words.contains(&refused.to_lowercase()), "{args:?}: {words}");
+            assert!(!words.contains("someone must"), "{args:?}: {words}");
+        }
+        let json = asks.json(&["get", "price/may"])["facts"][0].clone();
+        assert_eq!(json["decision"]["act"], "refuse", "{json}");
+        assert_eq!(json["reasons"][0]["reason"], "refused", "{json}");
+
+        person.json(&["approve", "price/may", "--saw", "1"]);
+        for args in [&["get", "price/may"][..], &["find", "--status", "proposed"]] {
+            let words = text(&asks.run(args)).to_lowercase();
+            assert!(
+                words.contains("approved by people/ana") && !words.contains("refused"),
+                "{args:?}: {words}"
+            );
+        }
+        assert_eq!(asks.run(&["check"]).status.code(), Some(0));
+    }
+}
+
 /// Scenario: team-commands: A person puts up an agent of their own
 #[test]
 fn a_person_writes_and_approves_at_once() {

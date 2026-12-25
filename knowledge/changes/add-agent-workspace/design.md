@@ -20,7 +20,7 @@
 - **A task without a result needs a note.** The client checks this and not the engine, so an agent over MCP is not stopped by it.
 - **The inbox of a person has `person`:** questions, artifacts and facts that wait. It comes from the index of the engine and costs no other request. `inbox --wait` still ends only for a task that can be claimed, or a loop would spin while a question is open.
 - **`approve` and `refuse` are commands of their own.** An approval is a decision about one version, and the engine counts nothing else. Rejected: `set --status supported`. It makes a new version, so everything built on the old one looked stale, and it approves nothing.
-- **Every answer looks at the decisions.** Without that, `check` went on saying "someone must accept or refuse it" after an approval. In a past view, a decision counts from its own date.
+- **Every answer looks at the decisions.** Without that, `check` went on saying "someone must accept or refuse it" after an approval. In a past view, a decision counts from its own date. A refused version is its own reason, `refused`, with the newest open words of that person about the version. Rejected: only the words of the same commit. Who refuses a second time changes nothing in the decision, so the better words were lost. Two agents who followed the page asked for this: after a refusal, `check` said that someone must decide. A store without reviews pays one short look for it.
 - **The loop always gives the task back.** A program that finished its task makes this a refusal, which is ignored. So the loop never has to guess how a program ended.
 - **The folder of the agent is not sent back.** Agent programs leave their own files there. `artifact put` proposes a new version of an agent.
 
