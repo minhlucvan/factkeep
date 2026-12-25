@@ -50,12 +50,12 @@ def world(seed, trial=False):
         rate = rng.randrange(11, 40)
         task(f"{region}-sum", "writer", f"Add up the answers of {', '.join(parts)}.", parts, kind="sum")
         task(f"{region}-marks", "writer", f"Turn the answer of {region}-sum from crowns into marks: multiply it by {rate} and divide by 7.", [f"{region}-sum"], kind="marks", rate=rate)
-        task(f"{region}-line", "writer", f"Write the answer of {region}-marks as this line: `{region} took N marks`.", [f"{region}-marks"], kind="line", region=region)
+        task(f"{region}-line", "writer", f"Your answer is the sentence `{region} took N marks`, where N is the answer of {region}-marks.", [f"{region}-marks"], kind="line", region=region)
     if not trial:
         for a, b in (("north", "south"), ("east", "west")):
             task(f"{a}-{b}", "writer", f"Add up the answers of {a}-marks and {b}-marks.", [f"{a}-marks", f"{b}-marks"], kind="sum")
         task("all", "writer", "Add up the answers of north-south and east-west.", ["north-south", "east-west"], kind="sum")
-        task("report", "writer", "Write the answer of all as this line: `everybody took N marks`.", ["all"], kind="line", region="everybody")
+        task("report", "writer", "Your answer is the sentence `everybody took N marks`, where N is the answer of all.", ["all"], kind="line", region="everybody")
     return tasks, shops
 
 
