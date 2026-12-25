@@ -140,7 +140,8 @@ pub(crate) fn activity(caller: &Caller, since: Option<CommitId>) -> Result<Value
     }
     seen.fetch_max(last.0, Ordering::Relaxed);
 
-    let start = since.unwrap_or(CommitId(last.0.saturating_sub(BACK)));
+    // Whoever asks from after the end learns where the end is.
+    let start = since.map_or(CommitId(last.0.saturating_sub(BACK)), |since| since.min(last));
     let (mut upto, mut changed, mut total) = (start, Vec::new(), 0);
     loop {
         let news = block_on(team.changed(who, upto, PAGE))?;

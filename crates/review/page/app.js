@@ -94,12 +94,12 @@ function follow(event) {
 
 // ---- Asking the app ----
 
-async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "") {
+async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "", signal = undefined) {
   const headers = host.headers(secret);
   if (body) headers["Content-Type"] = "application/json";
   let answer;
   try {
-    answer = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+    answer = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal });
   } catch {
     throw new Error(host.away);
   }

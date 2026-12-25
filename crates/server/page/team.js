@@ -1,0 +1,705 @@
+// The pages for a team: board, tasks, agents and activity. It uses the functions of `app.js`, which runs first, and
+// keeps its rule: whatever an agent wrote only ever becomes text.
+"use strict";
+
+const meta = (name) => document.querySelector(`meta[name="${name}"]`).content;
+const me = { workspace: meta("workspace"), name: meta("person"), role: meta("role") };
+const decides = me.role === "approve" || me.role === "manage";
+const manages = me.role === "manage";
+
+const STAGES = { ready: "Ready", blocked: "Blocked", claimed: "In work", waiting: "Waits for a person", done: "Done", dropped: "Dropped" };
+const LOOKS = { ready: "waiting", blocked: "quiet", claimed: "working", waiting: "moved", done: "approved", dropped: "refused" };
+const TASKS = "sys/tasks/";
+const PART = 50;
+/** More rows than this are not asked for again at each change. The page offers it instead. */
+const MOST_FRESH = 600;
+
+const stage = (name, words) => h("span", { class: `state ${LOOKS[name] ?? "quiet"}` }, words ?? STAGES[name] ?? name);
+const taskAddress = (name) => `/t/${name.slice(TASKS.length)}`;
+const isTask = (name) => name.startsWith(TASKS);
+const link = (href, ...children) => h("a", { href, onclick: follow }, children);
+const taskLink = (name, title) => link(taskAddress(name), h("bdi", {}, title || name));
+const exact = ({ key: name, version }) => link(address(name, version), key(name), version ? ` version ${version}` : "");
+const post = (path, body, signal) => ask(path, body ?? {}, false, "", signal);
+const field = (name, control, hint) => h("label", { class: "field" }, h("span", {}, name), control, hint && h("span", { class: "soft small" }, hint));
+
+// ---- What this page does in its own way ----
+
+Object.assign(host, {
+  headers: () => ({}),
+  away: "The server does not answer.",
+  decides,
+  proved: true,
+  who: (by) => (by === me.name ? "you" : by ?? "someone"),
+  nav,
+  cards: (view) => [madeCard(view)],
+  signedOut,
+  place,
+  start: async () => {
+    // The place to watch from is taken before the page is read, so that nothing falls between the two.
+    live.at = await head().catch(() => null);
+    await open(true);
+    watch();
+  },
+});
+
+function nav() {
+  const here = location.pathname;
+  const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
+  return [
+    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/activity", "Activity")),
+    h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
+  ];
+}
+
+async function signOut() {
+  await fetch("/sign-out", { method: "POST" }).catch(() => null);
+  location.assign("/");
+}
+
+function signedOut() {
+  live.ended = true;
+  live.wait?.abort();
+  news("Your key has ended, or the server started again. Words that you typed are lost when you sign in again: copy them first.", "Sign in", () => location.assign("/"));
+}
+
+function place(path, query) {
+  if (path === "/") return { ask: () => askBoard(query), draw: drawBoard, fresh: freshBoard };
+  if (path.startsWith("/t/")) {
+    const name = TASKS + path.slice(3);
+    return { ask: () => post("/api/chain", { task: name }), draw: drawTask, fresh: freshTask };
+  }
+  if (path === "/new") return { ask: () => askNew(query), draw: drawNew };
+  if (path === "/agents") return { ask: askAgents, draw: drawAgents, fresh: () => again() };
+  if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
+  return null;
+}
+
+/** Draws the page again from new data. Drafts stay by themselves, and the keyboard goes back to where it was. */
+async function again() {
+  const [turn, back, at] = [state.turn, whereAmI(), scrollY];
+  const place = host.place(location.pathname, new URLSearchParams(location.search));
+  const view = await place.ask();
+  if (turn !== state.turn) return;
+  state.view = view;
+  place.draw(view);
+  scrollTo({ top: at, behavior: "instant" });
+  back();
+}
+
+/** Remembers what has the keyboard, by what it is and not by the element, which is drawn anew. */
+function whereAmI() {
+  const element = document.activeElement;
+  const main = $("main");
+  if (!element || !main.contains(element) || element === main) return () => {};
+  const name = (one) => `${one.tagName} ${one.dataset.name ?? one.getAttribute("href") ?? one.getAttribute("aria-label") ?? one.textContent}`;
+  const wanted = name(element);
+  const [from, to] = element.matches("textarea, input:not([type=radio], [type=checkbox])") ? [element.selectionStart, element.selectionEnd] : [];
+  return () => {
+    const found = [...main.querySelectorAll("a, button, input, textarea, select, summary")].find((one) => name(one) === wanted);
+    found?.focus({ preventScroll: true });
+    if (found && from !== undefined && from !== null) found.setSelectionRange(from, to);
+  };
+}
+
+/** A box whose words stay when the page is drawn again. `slot` names what they are about. */
+function draft(slot, props, tag = "textarea") {
+  const box = h(tag, { "data-name": slot, ...props, oninput: () => drafts.set(slot, box.value) });
+  box.value = drafts.get(slot) ?? props.value ?? "";
+  return box;
+}
+
+/** Sends something once, however often the button is pressed. Returns the answer, or nothing if it was refused. */
+async function send(event, path, body) {
+  const pressed = event?.currentTarget;
+  if (pressed) pressed.disabled = true;
+  try {
+    return await post(path, body);
+  } catch (error) {
+    if (error.status !== 401) news(sentence(error.message));
+    if (error.status === 409) await again().catch(() => null);
+    return null;
+  } finally {
+    if (pressed) pressed.disabled = false;
+  }
+}
+
+// ---- Live ----
+
+const live = { at: null, wait: null, away: false, ended: false, late: false };
+
+const head = async () => (await ask("/api/activity?since=9007199254740991")).upto;
+const sleep = (time) => new Promise((done) => setTimeout(done, time));
+const seen = () => document.hidden ? new Promise((done) => document.addEventListener("visibilitychange", done, { once: true })) : null;
+
+/** Waits for changes as long as someone can see the page. A browser has few connections, and each hidden page would
+    keep one. */
+async function watch() {
+  document.addEventListener("visibilitychange", () => { if (document.hidden) live.wait?.abort(); });
+  let pause = 1000;
+  while (!live.ended) {
+    await seen();
+    live.wait = new AbortController();
+    try {
+      if (live.at === null) {
+        live.at = await head();
+        await changed([]);
+      }
+      const { changed: found, upto, more } = await post("/v1/team/changed", { since: live.at, limit: 200, wait: live.away ? 0 : 50 }, live.wait.signal);
+      if (live.away) {
+        live.away = false;
+        $("news").hidden = true;
+      }
+      pause = 1000;
+      live.at = upto;
+      if (found.length) await changed(found);
+      // Many agents write all the time. One drawing for each second is enough.
+      if (found.length && !more) await sleep(1000);
+    } catch (error) {
+      if (live.wait.signal.aborted) continue;
+      if (error.status && error.status < 500 && error.status !== 429) {
+        if (error.status !== 401) news(sentence(error.message));
+        if (live.ended) return;
+      }
+      if (!live.away && !error.status) news("The server does not answer. This page tries again by itself.");
+      live.away = true;
+      await sleep(pause);
+      pause = Math.min(pause * 2, 15000);
+    }
+  }
+}
+
+async function changed(found) {
+  const place = host.place(location.pathname, new URLSearchParams(location.search));
+  if (!place) {
+    // An artifact, or their list. The text never changes under the reader, so this only offers the new one.
+    if (state.mark !== null && (!found.length || found.some(({ key: name }) => !isTask(name)))) await pulse();
+    return;
+  }
+  // Nobody loses a half pressed choice or a selection because an agent did something.
+  if (document.activeElement?.tagName === "SELECT" || !getSelection().isCollapsed) return later(found);
+  try {
+    await place.fresh?.(found);
+  } catch (error) {
+    if (!error.status) throw error;
+  }
+}
+
+/** Tries again when the person is done. */
+function later(found) {
+  if (live.late) return;
+  live.late = true;
+  setTimeout(() => { live.late = false; changed(found); }, 2000);
+}
+
+// ---- Board ----
+
+const board = { lines: [], next: null, more: null };
+
+function askOf(query, after, limit = PART) {
+  const wanted = { limit, ...(after ? { after } : {}) };
+  if (query.get("state")) wanted.stage = query.get("state");
+  if (query.get("for")) wanted.for = query.get("for");
+  if (query.get("by")) wanted.asked_by = query.get("by");
+  return wanted;
+}
+
+async function askBoard(query) {
+  const [tasks, waiting, home] = await Promise.all([
+    post("/v1/team/board", { ...askOf(query), names: true }),
+    post("/v1/team/board", { stage: "waiting", limit: 100 }),
+    ask("/api/home"),
+  ]);
+  return { utc_offset: home.utc_offset, tasks, waiting, home };
+}
+
+const waits = ({ home }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
+  .sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
+
+function drawBoard(view) {
+  header();
+  const query = new URLSearchParams(location.search);
+  $("main").replaceChildren(h("div", { class: "team" },
+    h("div", { class: "title-row" }, h("h1", {}, "Board"), decides && link("/new", "New task")),
+    cannotRead(view.home, "An artifact that waits may be missing here."),
+    waitingPart(view), tasksPart(view, query)));
+}
+
+function waitingPart(view) {
+  const [tasks, artifacts] = [view.waiting.lines, waits(view)];
+  const total = view.waiting.total + artifacts.length;
+  const rows = h("ul", { class: "rows" });
+  const why = ({ state: { waiting } }) => waiting;
+  const items = [
+    ...tasks.map((line) => () => h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
+      h("bdi", { class: "name" }, line.title), stage("waiting", "Needs an answer"),
+      h("span", { class: "why" }, h("bdi", {}, start(why(line) ?? "", 400))),
+      h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`), when(line.changed_at))))),
+    ...artifacts.map((artifact) => () => artifactRow(artifact)),
+  ];
+  grow(rows, items, (make) => make(), 20);
+  return h("section", { "aria-label": "Waits for a person" }, h("h2", {}, decides ? "Waits for you " : "Waits for a person ", h("span", { class: "soft" }, total)),
+    total ? rows : h("p", { class: "soft" }, "Nothing waits. Agents go on by themselves."),
+    view.waiting.total > tasks.length && h("p", { class: "soft small" }, link("/?state=waiting", `All ${view.waiting.total} tasks that wait`)));
+}
+
+const boardAddress = (query, name, value) => {
+  const next = new URLSearchParams(query);
+  if (value) next.set(name, value);
+  else next.delete(name);
+  return `/${next.size ? `?${next}` : ""}`;
+};
+
+function tasksPart(view, query) {
+  const { counts, agents = {}, askers = {} } = view.tasks;
+  const wanted = query.get("state") ?? "";
+  const all = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const chip = (name, words, count) => h("a", { class: "chip", href: boardAddress(query, "state", name), onclick: follow, "aria-current": wanted === name ? "true" : null }, words, " ", h("span", { class: "soft" }, count.toLocaleString("en-GB")));
+  const choose = (name, words, names) => {
+    const chosen = query.get(name) ?? "";
+    // A name from the address may have no open task any more, and must still be shown as chosen.
+    const known = Object.entries(names);
+    if (chosen && !Object.hasOwn(names, chosen)) known.unshift([chosen, 0]);
+    return field(words, h("select", { "data-name": name, onchange: (event) => {
+      history.pushState(null, "", boardAddress(query, name, event.target.value));
+      open(false, () => document.querySelector(`select[data-name="${name}"]`));
+    } }, h("option", { value: "" }, "Anyone"), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
+  };
+  const rows = h("ul", { class: "rows tasks" });
+  const narrowed = wanted || query.get("for") || query.get("by");
+  Object.assign(board, { lines: view.tasks.lines, next: view.tasks.next ?? null, rows, query: String(query) });
+  rows.append(...board.lines.map(taskRow));
+  const part = h("section", { "aria-label": "Tasks" }, h("h2", {}, "Tasks ", h("span", { class: "soft", id: "total" }, view.tasks.total.toLocaleString("en-GB"))),
+    h("nav", { class: "chips", "aria-label": "How far they are" }, chip("", "All", all), Object.entries(STAGES).map(([name, words]) => chip(name, words, counts[name] ?? 0))),
+    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers)),
+    board.lines.length ? rows : h("p", { class: "empty" }, narrowed ? "No task fits this choice." : decides ? "No tasks yet. Make one, and an agent with a key can claim it." : "No tasks yet."));
+  moreRows(part);
+  return part;
+}
+
+function taskRow(line) {
+  const { claimed } = line.state;
+  return h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
+    h("bdi", { class: "name" }, line.title), stage(line.stage),
+    h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`),
+      claimed && h("span", {}, h("bdi", {}, `${claimed.by} works on it until `), when(claimed.until)),
+      line.blocked_by?.length > 0 && h("span", {}, `waits for ${many(line.blocked_by.length, "task")}`), when(line.changed_at))));
+}
+
+/** Asks for the next part when the reader comes near the end. The button is for whoever does not scroll. */
+function moreRows(part) {
+  const { rows } = board;
+  const end = h("p", { class: "more" });
+  const load = async () => {
+    if (!board.next || board.busy) return;
+    board.busy = true;
+    try {
+      const found = await post("/v1/team/board", askOf(new URLSearchParams(board.query), board.next));
+      if (board.rows !== rows) return;
+      // A task that moved while the reader scrolled may come twice.
+      const known = new Set(board.lines.map((line) => line.key));
+      const lines = found.lines.filter((line) => !known.has(line.key));
+      rows.append(...lines.map(taskRow));
+      board.lines.push(...lines);
+      board.next = found.next ?? null;
+      if (!board.next) watcher.disconnect();
+      end.hidden = !board.next;
+    } catch (error) {
+      news(sentence(error.message));
+    } finally {
+      board.busy = false;
+    }
+    if (board.next) { watcher.unobserve(end); watcher.observe(end); }
+  };
+  end.append(button("Show more", load));
+  end.hidden = !board.next;
+  part.append(end);
+  const watcher = new IntersectionObserver((found) => { if (found.some((entry) => entry.isIntersecting)) load(); }, { rootMargin: "600px" });
+  if (board.next) watcher.observe(end);
+}
+
+/** Brings the rows that are there up to date. Rows that were not drawn yet come by scrolling. */
+async function freshBoard() {
+  if (board.lines.length > MOST_FRESH) return news("The board changed.", "Show it", () => open(true));
+  const turn = state.turn;
+  const query = new URLSearchParams(location.search);
+  const many_ = board.lines.length;
+  const view = await askBoard(query);
+  while (view.tasks.next && view.tasks.lines.length < many_) {
+    const more = await post("/v1/team/board", askOf(query, view.tasks.next, Math.min(200, many_ - view.tasks.lines.length)));
+    view.tasks.lines.push(...more.lines);
+    view.tasks.next = more.next;
+  }
+  if (turn !== state.turn || !getSelection().isCollapsed) return;
+  const [back, at] = [whereAmI(), scrollY];
+  state.view = view;
+  drawBoard(view);
+  scrollTo({ top: at, behavior: "instant" });
+  back();
+}
+
+// ---- A task ----
+
+function drawTask(view) {
+  const { task, line, steps } = view.story;
+  state.view = { ...view, utc_offset: 0 };
+  header(task.title);
+  const { claimed, waiting, dropped } = line.state;
+  const row = (name, ...value) => h("div", {}, h("dt", {}, name), h("dd", {}, value));
+  const inputs = task.inputs?.length > 0 && h("ul", { class: "plain-list" }, task.inputs.map((input) => h("li", {}, exact(input), input.newest && h("span", { class: "soft small" }, " (the newest at the claim)"), !input.version && h("span", { class: "soft small" }, " (the newest when it is claimed)"))));
+  const outputs = task.outputs?.length > 0 && h("ul", { class: "plain-list" }, task.outputs.map((output) => h("li", {}, exact(output))));
+  const part = (name, content) => content && h("section", { "aria-label": name }, h("h2", {}, name), content);
+  $("main").replaceChildren(h("div", { class: "team task" },
+    h("h1", {}, h("bdi", {}, task.title)),
+    h("p", { class: "about" }, stage(line.stage), key(line.key)),
+    waiting && h("div", { class: "alert question" }, h("strong", {}, "It waits for a person: "), h("bdi", { class: "words" }, waiting)),
+    dropped !== undefined && h("div", { class: "alert bad" }, h("strong", {}, "It was dropped: "), h("bdi", { class: "words" }, dropped)),
+    decides && acts(line),
+    part("What to do", h("p", { class: "words goal" }, task.goal)),
+    h("dl", { class: "facts-of" }, [
+      row("For", task.for ? h("bdi", {}, task.for) : "any agent"),
+      row("Asked by", h("bdi", {}, task.asked_by), ", ", when(task.asked_at)),
+      claimed && row("In work", h("bdi", {}, `${claimed.by} (${claimed.instance})`), claimed.agent && [", ", exact(claimed.agent)], ", until ", when(claimed.until)),
+      task.reason && row("Reason", h("bdi", {}, task.reason)),
+      task.tries > 0 && row("Claimed", many(task.tries, "time"), " since a person last looked"),
+      task.locks?.length > 0 && row("Locks", list(task.locks.map((name) => key(name)))),
+      line.blocked_by?.length > 0 && row("Waits for", list(line.blocked_by.map((name) => taskLink(name, view.lines.find((one) => one.key === name)?.title)))),
+    ].filter(Boolean)),
+    task.note && part("Last words", h("p", { class: "words" }, task.note)),
+    part("Works from", inputs), part("Gave", outputs),
+    view.lines.length > 1 && part("Before and after", chainPicture(view)),
+    part("What happened", h("ol", { class: "list steps" }, [...steps].reverse().map(stepRow)))));
+}
+
+const STEP = (state_) => typeof state_ === "string" ? { open: "Open", done: "Done" }[state_] ?? state_ : { claimed: "Claimed", waiting: "Asked a person", dropped: "Dropped" }[Object.keys(state_)[0]];
+const nameOf = (by) => by.person ?? by.agent ?? "someone";
+
+const stepRow = (step) => h("li", {}, h("p", { class: "top" }, h("span", {}, h("strong", {}, STEP(step.state)), " by ", h("bdi", {}, nameOf(step.by)), step.by.session && step.by.agent && h("bdi", {}, ` (${step.by.session})`)), when(step.at)),
+  step.state.waiting && h("p", { class: "words" }, step.state.waiting), step.note && h("p", { class: "words small" }, step.note));
+
+function acts(line) {
+  const slot = `answer ${line.key}`;
+  if (line.stage === "done" || line.stage === "dropped") {
+    return h("p", { class: "row" }, link(`/new?like=${encodeURIComponent(line.key)}`, "Ask for it again"));
+  }
+  const waiting = line.stage === "waiting";
+  const box = draft(slot, { "aria-label": waiting ? "Your answer" : "Why it is dropped", placeholder: waiting ? "Your answer, or why it is dropped" : "Why it is dropped", maxlength: 10000 });
+  const answer = (drop) => async (event) => {
+    if (!box.value.trim()) {
+      news(drop ? "Say why, so that others know." : "An answer needs words.");
+      return box.focus();
+    }
+    const done = await send(event, "/v1/team/answer", { task: line.key, saw: line.version, text: box.value, drop });
+    if (!done) return;
+    drafts.delete(slot);
+    say(drop ? "The task is dropped." : "The task is open again.");
+    await open(false, () => $("main"));
+  };
+  const act_ = h("section", { class: "card act", "aria-label": waiting ? "Answer" : "Drop this task" }, box,
+    h("div", { class: "row" }, waiting && button("Answer and open again", answer(false), { class: "button main" }), button("Drop the task", answer(true))));
+  if (waiting) return act_;
+  return h("details", { class: "act", open: drafts.get(slot) ? true : null }, h("summary", {}, "Drop this task"), act_);
+}
+
+async function freshTask(found) {
+  const chain = new Set([...state.view.lines.map((line) => line.key), state.view.story.line.key]);
+  // A new task may come after this one, and only the server knows.
+  if (!found.length || found.some(({ key: name }) => chain.has(name) || isTask(name))) await again();
+}
+
+// ---- The picture of a chain ----
+
+const MOST_DRAWN = 60;
+
+function chainPicture(view) {
+  const here = view.story.line.key;
+  const lines = [...view.lines];
+  const cut = view.story.cut && h("p", { class: "soft small" }, "The chain is very long. A part of it is left out.");
+  const named = (line) => h("li", {}, taskLink(line.key, line.title), " ", stage(line.key === here ? view.story.line.stage : stageOf(line)));
+  if (lines.length > MOST_DRAWN) return [h("p", { class: "soft small" }, `${lines.length} tasks are too many for a picture.`), h("ul", { class: "plain-list long" }, lines.map(named)), cut];
+
+  // Each task stands one step after the last one that it follows. A circle cannot be stored, but a loop here must end.
+  const step = new Map(lines.map((line) => [line.key, 0]));
+  for (let turn = 0; turn < lines.length; turn++) {
+    let moved = false;
+    for (const { from, to } of view.arrows) {
+      if (step.get(to) <= step.get(from)) { step.set(to, step.get(from) + 1); moved = true; }
+    }
+    if (!moved) break;
+  }
+  const columns = [];
+  for (const line of lines) (columns[step.get(line.key)] ??= []).push(line);
+  const [wide, tall, gap, space] = [170, 52, 46, 14];
+  const steps = columns.filter(Boolean);
+  const height = Math.max(...steps.map((column) => column.length)) * (tall + space) - space + 8;
+  const at = new Map();
+  steps.forEach((column, x) => column.forEach((line, y) => at.set(line.key, { x: 4 + x * (wide + gap), y: 4 + (height - 8 - column.length * (tall + space) + space) / 2 + y * (tall + space) })));
+  const width = steps.length * (wide + gap) - gap + 8;
+  const arrows = view.arrows.map(({ from, to, asked }) => {
+    const [one, two] = [at.get(from), at.get(to)];
+    const [x1, y1, x2, y2] = [one.x + wide, one.y + tall / 2, two.x - 5, two.y + tall / 2];
+    const half = (x1 + x2) / 2;
+    return svg("path", { class: `arrow${asked ? " asked" : ""}`, d: `M${x1},${y1} C${half},${y1} ${half},${y2} ${x2},${y2}`, "marker-end": "url(#tip)" });
+  });
+  const boxes = lines.map((line) => {
+    const { x, y } = at.get(line.key);
+    const name = line.key === here ? view.story.line.stage : stageOf(line);
+    const own = line.key === here;
+    return svg("a", { href: taskAddress(line.key), class: `node ${LOOKS[name]}${own ? " own" : ""}`, "aria-label": `${plain(line.title)}, ${STAGES[name]}${own ? ", this task" : ""}`, ...(own ? { "aria-current": "true" } : {}), onclick: follow },
+      svg("title", {}, line.title),
+      svg("rect", { x, y, width: wide, height: tall, rx: 6 }),
+      svg("text", { x: x + 10, y: y + 21, class: "node-title" }, cutTo(line.title, 22)),
+      svg("text", { x: x + 10, y: y + 39, class: "node-state" }, STAGES[name]));
+  });
+  const picture = h("div", { class: "chain", tabindex: width > 600 ? "0" : null, role: "group", "aria-label": "The tasks before and after this one" },
+    svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height },
+      svg("defs", {}, svg("marker", { id: "tip", viewBox: "0 0 8 8", refX: 6, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, svg("path", { d: "M0,0 L8,4 L0,8 z", class: "tip" }))),
+      arrows, boxes));
+  const asked = view.arrows.some((arrow) => arrow.asked) && h("p", { class: "soft small" }, "A dashed arrow means that the work of a task asked for the other.");
+  requestAnimationFrame(() => { picture.scrollLeft = at.get(here).x + wide / 2 - picture.clientWidth / 2; });
+  return [picture, asked, cut];
+}
+
+/** Cuts between whole characters, so that none is broken in two. */
+const cutTo = (text, most) => { const all = [...text]; return all.length > most ? `${all.slice(0, most - 1).join("")}…` : text; };
+
+/** A line in a chain has the state but not how far it is. */
+function stageOf(line) {
+  if (line.state === "done") return "done";
+  if (line.state === "open") return line.blocked_by?.length ? "blocked" : "ready";
+  return Object.keys(line.state)[0];
+}
+
+// ---- New tasks ----
+
+const form = { shape: "one", tasks: [] };
+const SHAPES = { one: "One task", sequence: "One after another", together: "At the same time, then one that joins them" };
+
+async function askNew(query) {
+  if (!decides) throw Object.assign(new Error("your key may not ask for tasks here: ask a person whose key may approve"), { status: 403 });
+  const like = query.get("like");
+  const [agents, chain] = await Promise.all([ask("/api/agents"), like ? post("/api/chain", { task: like }) : null]);
+  if (chain && form.like !== like) {
+    const { title, goal, for: agent, inputs = [] } = chain.story.task;
+    Object.assign(form, { like, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
+  }
+  return { utc_offset: 0, agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")) };
+}
+
+const empty = () => ({ title: "", goal: "", agent: "" });
+
+function drawNew(view) {
+  header();
+  if (!form.tasks.length) form.tasks.push(empty());
+  const { shape, tasks } = form;
+  const least = { one: 1, sequence: 2, together: 3 }[shape];
+  while (tasks.length < least) tasks.push(empty());
+  const shown = shape === "one" ? tasks.slice(0, 1) : tasks;
+  const redraw = (focus) => { drawNew(view); (typeof focus === "function" ? focus() : document.querySelector(focus))?.focus(); };
+  const input = (item, name, tag, props) => {
+    const box = h(tag, { ...props, required: true, oninput: () => { item[name] = box.value; } });
+    box.value = item[name];
+    return box;
+  };
+  const label = (index) => shape === "one" ? "The task" : shape === "together" && index === shown.length - 1 ? "Then, when all of them are done" : `Task ${index + 1}`;
+  const block = (item, index) => h("fieldset", { class: "card" }, h("legend", {}, label(index)),
+    field("Title", input(item, "title", "input", { maxlength: 200, "data-name": `title ${index}` })),
+    field("What to do, and what done looks like", input(item, "goal", "textarea", { maxlength: 100000, "data-name": `goal ${index}` })),
+    field("For the agent", Object.assign(input(item, "agent", "input", { list: "agents", placeholder: "any agent", "data-name": `agent ${index}` }), { required: false })),
+    shown.length > least && h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: () => { tasks.splice(index, 1); redraw("[data-name='add']"); } }, "Take this one out")));
+  const add_ = () => {
+    // The one that joins the others stays the last.
+    const at = shape === "together" ? tasks.length - 1 : tasks.length;
+    tasks.splice(at, 0, empty());
+    redraw(`[data-name="title ${at}"]`);
+  };
+  const inputs = h("textarea", { "data-name": "inputs", placeholder: "reports/weekly", oninput: () => { form.inputs = inputs.value; } });
+  inputs.value = form.inputs ?? "";
+  $("main").replaceChildren(h("form", { class: "team new", onsubmit: (event) => { event.preventDefault(); make(event, shown); } },
+    h("h1", {}, "New task"),
+    h("fieldset", { class: "shapes" }, h("legend", {}, "How many"), Object.entries(SHAPES).map(([name, words]) => h("label", {}, h("input", { type: "radio", name: "shape", value: name, checked: name === shape, onchange: () => { form.shape = name; redraw(`[value="${name}"]`); } }), words))),
+    shown.map(block),
+    shape !== "one" && h("p", {}, button("Add a task", add_, { "data-name": "add" })),
+    h("fieldset", { class: "card" }, h("legend", {}, shape === "one" ? "To work from" : "To work from, for the first ones"), field("Facts and artifacts, one key in each line", inputs, "Each claim takes the newest version and says which one it was. What a task gives goes to the ones after it.")),
+    h("datalist", { id: "agents" }, view.agents.map((name) => h("option", { value: name }))),
+    h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, shown.length === 1 ? "Ask for it" : `Ask for these ${shown.length} tasks`))));
+}
+
+async function make(event, items) {
+  const inputs = (form.inputs ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((name) => ({ key: name }));
+  const last = items.length - 1;
+  const after = (index) => form.shape === "sequence" && index ? [`t${index}`] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => `t${other + 1}`) : [];
+  const tasks = items.map(({ title, goal, agent }, index) => ({
+    name: `t${index + 1}`, title: title.trim(), goal, after: after(index),
+    ...(agent.trim() ? { for: agent.trim() } : {}), ...(after(index).length ? {} : { inputs }),
+  }));
+  const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/v1/team/assign", { tasks });
+  if (!made) return;
+  Object.assign(form, { shape: "one", tasks: [], inputs: "", like: null });
+  say("The tasks are made.");
+  history.pushState(null, "", taskAddress(made.tasks[0]));
+  open(true);
+}
+
+// ---- Agents and keys ----
+
+let secret = null;
+
+async function askAgents() {
+  const [found, keys] = await Promise.all([ask("/api/agents"), manages ? ask("/api/keys") : null]);
+  return { ...found, keys: keys?.keys ?? null, yours: keys?.yours, utc_offset: 0 };
+}
+
+const isGood = (line) => !line.ended_at && (!line.ends_at || Date.parse(line.ends_at) > Date.now());
+
+function drawAgents(view) {
+  header();
+  const keys = Map.groupBy(view.keys ?? [], (line) => line.name);
+  const known = new Set(view.agents.map((agent) => agent.key));
+  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0 }));
+  const all = [...view.agents, ...others];
+  const part = (name, wanted, none) => {
+    const found = all.filter((one) => one.key.startsWith("people/") === wanted).sort((one, two) => one.key.localeCompare(two.key));
+    if (!found.length && !none) return null;
+    const holder = h("div", { class: "cards" });
+    grow(holder, found, (one) => agentCard(one, keys.get(one.key) ?? [], view), 40);
+    return h("section", { "aria-label": name }, h("h2", {}, name), found.length ? holder : h("p", { class: "soft" }, none));
+  };
+  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Agents"),
+    secret && secretCard(), manages && keyForm(view),
+    part("Agents", false, "No agent yet. An agent needs a key, and what it is stands in an artifact below agents/."), part("People", true)));
+}
+
+function agentCard(agent, keys, view) {
+  const { version, approved, standing } = agent;
+  const newer = version && approved && approved !== version;
+  const what = !version ? "It has no description of itself." : [
+    approved ? [link(address(agent.key, approved === version ? null : approved), `Version ${approved}`), " is approved."] : "No version is approved.",
+    approved !== version && [" ", link(address(agent.key), `Version ${version}`), standing === "refused" ? " was refused." : " waits for a person."],
+    newer && [" ", link(`/w/${agent.key}?since=${approved}&side=1`, "Compare them")],
+  ];
+  const good = keys.filter(isGood);
+  const old = keys.length - good.length;
+  return h("article", { class: "card agent", "aria-label": agent.key }, h("h3", {}, h("bdi", {}, agent.title || agent.key)), agent.title && h("p", { class: "soft small" }, key(agent.key)),
+    !agent.key.startsWith("people/") && h("p", {}, what),
+    h("p", { class: "small" }, agent.works_total ? h("span", { class: "state working" }, `Works on ${many(agent.works_total, "task")}`) : h("span", { class: "soft" }, "Works on nothing now.")),
+    agent.works.length > 0 && h("ul", { class: "plain-list small" }, agent.works.map((work) => h("li", {}, taskLink(work.task, work.title), h("span", { class: "soft" }, " ", h("bdi", {}, work.instance), work.agent && `, version ${work.agent.version}`, ", until ", when(work.until))))),
+    agent.works_total > agent.works.length && h("p", { class: "soft small" }, `The first ${agent.works.length} are shown.`),
+    view.keys && h("div", {}, good.length ? h("ul", { class: "plain-list small" }, good.map((line) => keyRow(line, view))) : h("p", { class: "soft small" }, "It has no key that works."),
+      old > 0 && h("p", { class: "soft small" }, `${many(old, "key")} ended.`)));
+}
+
+let ending = null;
+
+function keyRow(line, view) {
+  const own = line.id === view.yours;
+  const about = [h("code", {}, line.id), ` may ${line.role}, made `, when(line.made_at), line.ends_at && [", ends ", when(line.ends_at)]];
+  if (own) return h("li", {}, about, ". You are signed in with it.");
+  if (ending !== line.id) return h("li", {}, about, " ", h("button", { type: "button", class: "plain", "aria-label": `End the key ${line.id}`, onclick: () => { ending = line.id; drawAgents(state.view); document.querySelector("[data-name='sure']")?.focus(); } }, "End it"));
+  return h("li", { class: "alert bad" }, h("p", {}, "Whoever uses the key ", h("code", {}, line.id), " is refused from then on. This cannot be undone."),
+    h("p", { class: "row" }, button("End this key", async (event) => {
+      if (!await send(event, "/api/keys/end", { id: line.id })) return;
+      ending = null;
+      say(`The key ${line.id} has ended.`);
+      open(false, () => $("main"));
+    }, { class: "button main", "data-name": "sure" }), button("Keep it", () => { ending = null; drawAgents(state.view); $("main").focus(); })));
+}
+
+function keyForm(view) {
+  const name = draft("key name", { required: true, placeholder: "agents/writer", list: "names" }, "input");
+  const role = h("select", { "data-name": "key role", onchange: () => drafts.set("key role", role.value) }, Object.entries({ work: "work: claim tasks and propose", read: "read: only look", approve: "approve: decide and answer", manage: "manage: also make and end keys" }).map(([value, words]) => h("option", { value }, words)));
+  role.value = drafts.get("key role") ?? "work";
+  const days = draft("key days", { type: "number", min: 1, max: 3650, placeholder: "no end" }, "input");
+  return h("details", { class: "act", open: drafts.has("key name") ? true : null }, h("summary", {}, "Make a key"),
+    h("form", { class: "card", onsubmit: async (event) => {
+      event.preventDefault();
+      const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/api/keys/add", { name: name.value.trim(), role: role.value, ...(days.value ? { days: Number(days.value) } : {}) });
+      if (!made) return;
+      secret = made;
+      ["key name", "key role", "key days"].forEach((slot) => drafts.delete(slot));
+      open(false, () => document.querySelector(".secret"));
+    } }, field("Name", name, "Of an agent, such as agents/writer, or of a person, such as people/ana"), field("What it may do", role, "An agent gets at most work."), field("Days until it ends", days),
+    h("datalist", { id: "names" }, view.agents.map((agent) => h("option", { value: agent.key }))), h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, "Make the key"))));
+}
+
+function secretCard() {
+  const box = h("input", { class: "code", readonly: true, "aria-label": "The new key", onfocus: () => box.select() });
+  box.value = secret.secret;
+  return h("section", { class: "card secret", tabindex: "-1", "aria-label": "The new key" }, h("h2", {}, "The key of ", h("bdi", {}, secret.key.name)),
+    h("p", {}, "Copy it now. Nobody can see it again, also not here."), box,
+    h("p", { class: "small" }, "An agent uses it at ", h("code", {}, `${location.origin}/mcp`), ", a person at ", h("code", {}, location.origin), "."),
+    h("p", { class: "row" }, button("Copy", async () => {
+      try {
+        await navigator.clipboard.writeText(secret.secret);
+        say("The key is copied.");
+        news("The key is copied.");
+      } catch {
+        box.focus();
+        news("The browser did not allow it. The key is selected: copy it yourself.");
+      }
+    }, { class: "button main" }), button("I have it", () => { secret = null; drawAgents(state.view); $("main").focus(); })));
+}
+
+// ---- Activity ----
+
+function drawActivity(view) {
+  header();
+  state.view = { ...view, utc_offset: 0 };
+  const rows = h("ol", { class: "rows activity", id: "changes" }, view.changed.map(changeRow));
+  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Activity"),
+    h("p", { class: "soft" }, "The last change of each thing, the newest first. New ones appear by themselves."),
+    view.changed.length ? rows : h("p", { class: "empty" }, "Nothing has happened yet."),
+    view.total > view.changed.length && h("p", { class: "soft small" }, `The newest ${view.changed.length} of ${view.total} are shown.`)));
+}
+
+function changeRow(one) {
+  const who = h("strong", {}, h("bdi", {}, nameOf(one.by)));
+  const words = one.words && h("p", { class: "words small soft" }, start(one.words, 300));
+  const about = (...what) => h("li", { "data-key": one.key }, h("p", { class: "top" }, h("span", {}, who, " ", what), when(one.at)), words);
+  if (one.is === "task") {
+    const did = { open: "opened", claimed: "claimed", waiting: "asks a person about", done: "finished", dropped: "dropped" }[one.state];
+    return about(did, " ", taskLink(one.key, one.title));
+  }
+  if (one.is === "review" && one.of) return about({ approve: "approved", refuse: "refused", comment: one.version > 1 ? "settled a comment on" : "commented on" }[one.act], " ", exact(one.of));
+  const did = one.version === 1 ? "made" : `wrote version ${one.version} of`;
+  return about(did, " ", link(address(one.key), h("bdi", {}, one.title || one.key)));
+}
+
+async function freshActivity() {
+  const [turn, old] = [state.turn, state.view];
+  const fresh = await ask(`/api/activity?since=${old.upto}`);
+  if (turn !== state.turn || !fresh.changed.length) return;
+  const rows = $("changes");
+  if (!rows) return again();
+  const known = new Set(fresh.changed.map((one) => one.key));
+  // Each thing stands here once, with its last change.
+  [...rows.children].filter((row) => known.has(row.dataset.key)).forEach((row) => row.remove());
+  const before = rows.getBoundingClientRect().height;
+  rows.prepend(...fresh.changed.map((one) => { const row = changeRow(one); row.classList.add("fresh"); return row; }));
+  // Who reads further down stays at the same line.
+  if (scrollY > 200) scrollBy({ top: rows.getBoundingClientRect().height - before, behavior: "instant" });
+  [...rows.children].slice(400).forEach((row) => row.remove());
+  state.view = { ...old, upto: fresh.upto };
+}
+
+// ---- Who made an artifact ----
+
+const makers = new Map();
+
+function madeCard(view) {
+  if (view.kind === "fact") return null;
+  const card = h("section", { class: "card", "aria-label": "Made by", hidden: true });
+  const slot = `${view.key} ${view.latest}`;
+  if (!makers.has(slot)) makers.set(slot, ask(`/api/made?${new URLSearchParams({ key: view.key })}`));
+  makers.get(slot).then(({ made }) => {
+    const found = made.find((one) => one.version === view.version);
+    const by = view.versions.find((version) => version.version === view.version)?.wrote ?? [];
+    add(card, [h("h2", {}, "Made by"), found ? [
+      h("p", {}, taskLink(found.task, found.title)),
+      h("p", { class: "small" }, found.agent ? ["Worked: ", exact(found.agent)] : by.length > 0 && claims(by)),
+      found.inputs.length > 0 && [h("p", { class: "soft small" }, "From these inputs:"), h("ul", { class: "plain-list small" }, found.inputs.map((input) => h("li", {}, exact(input))))],
+    ] : h("p", { class: "small" }, by.length ? claims(by) : "someone", ", without a task")]);
+    card.hidden = false;
+  }, () => makers.delete(slot));
+  return card;
+}
