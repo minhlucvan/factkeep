@@ -52,11 +52,13 @@ curl http://127.0.0.1:4600/healthz
 {"ok": true}
 ```
 
-Open <http://127.0.0.1:4600> in a browser and sign in with your key.
+Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [the web app](#the-web-app), where people do their part.
 
 ### 3. Let an agent in
 
-Every agent gets a key of its own. This keeps the key in the terminal that you are in, and shows it to nobody:
+Every agent gets a key of its own. In the browser, open "Agents" and press "Make a key". The page shows the key once, with the address that the agent needs.
+
+On the command line, this keeps the key in the terminal that you are in, and shows it to nobody:
 
 ```sh
 FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team)
@@ -204,12 +206,12 @@ Whoever has a key can use it. So:
 
 - **To a person:** share it through a password manager, not in a chat or an email.
 - **To an agent:** put it where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
-- **One for each place:** every `key add` makes another key, and those with the same name stay good.
-- **With an end:** `--days 90` ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
+- **One for each place:** you can make several keys with the same name, and each stays good.
+- **With an end:** "Days until it ends" in the browser, or `--days 90`, ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
 
 ### End one, or lose one
 
-The first line shows all keys, with the id of each in the first column. The second ends every key of one name. To end only one, give its id instead: `factkeep server key end 3fa9c1d2 --dir team`.
+In the browser, "Agents" lists the keys of agents and people, and "End it" ends one. The commands are for the computer of the server. The first line shows all keys, with the id of each in the first column. The second ends every key of one name. To end only one, give its id instead: `factkeep server key end 3fa9c1d2 --dir team`.
 
 ```sh
 factkeep server key list --dir team
@@ -227,21 +229,19 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-Open the address of the server and sign in with your key. The app has four pages, and each shows what changes while you look:
+This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has four pages, and each shows what changes while you look:
 
 | Page | What it is for |
 | --- | --- |
 | **Board** | First what waits for a person: questions, tasks that failed three times, artifacts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
-| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide) |
+| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Single facts that wait for you are only here, under "needs attention" at the end |
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
 | **Activity** | Who did what, the newest first |
 
-- **Give work** with "New task" on the board: one task, several in a row, or several at once and one that joins them.
-- **Answer a question** on the page of the task. The task opens again, and the next agent that claims it reads your answer.
 - **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.
 - **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
-- **Only a decision approves a version.** What you write yourself waits too, also as `supported`, until you or someone else approves it here.
+- **Only a decision approves a version.** An artifact that you write yourself waits too, also as `supported`, until you or someone else approves it.
 - **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.
 - **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.

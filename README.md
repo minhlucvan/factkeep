@@ -89,16 +89,19 @@ factkeep server workspace add acme --dir team
 factkeep server run team
 ```
 
-Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for an agent. These lines keep both in this terminal and show them to nobody. Then log in with yours:
+Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for an agent. These lines keep both in this terminal, log in there with yours, and show yours:
 
 ```sh
 ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
 WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
 export WRITER_KEY
 echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
+echo "$ANA_KEY"
 ```
 
-Give the agent a task:
+Open <http://127.0.0.1:4600> in a browser and sign in with your key. Here you give out tasks, answer questions and approve what the agents made. Press "New task", and ask `agents/writer` for a document `texts/welcome`: three sentences for someone who starts on Monday.
+
+The command line can do the same. Take one of the two ways:
 
 ```sh
 cat > tasks.json <<'END'
@@ -119,7 +122,9 @@ FACTKEEP_KEY=$WRITER_KEY factkeep push --done
 cd ..
 ```
 
-The document waits in your inbox:
+The document now waits on the board in your browser. Open it, read it, and press "Approve version 1".
+
+On the command line, it waits in your inbox:
 
 ```sh
 factkeep inbox
