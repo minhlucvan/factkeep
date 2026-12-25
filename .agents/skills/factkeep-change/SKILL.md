@@ -23,6 +23,7 @@ Replace `<name>` with a short verb phrase, such as `add-vault-store`.
 
 - Mark each test with its scenario: `/// Scenario: <capability>: <name>`. The `scenarios` check compares them.
 - A test that passes in step 5 proves nothing yet. Find out why before going on.
+- To retire a promise, list it under `## REMOVED Requirements` with a `**Reason**:`, and delete its test in the same change. Without the reason the check still asks for the test.
 - A new store adds no tests of its own for shared behaviour. It calls `store_tests!`.
 - If a choice in `design.md` will outlive the change, write a decision note from `knowledge/templates/decision.md`.
 - If someone corrected you on the way, write a lesson or change the step that let it happen.

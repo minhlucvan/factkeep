@@ -13,6 +13,6 @@ pub use serde_json::Value;
 
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
-pub use store::{At, CommitId, Committed, Expected, Page, Store, StoreError, Write};
+pub use store::{At, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write};
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use work::{Act, Body, Bytes, Cite, File, InvalidShape, Place, Review, Table, Work};

@@ -21,6 +21,9 @@ pub enum At {
     Time(Timestamp),
 }
 
+/// How many lists and objects a value may hold inside each other.
+pub const MAX_NESTING: usize = 64;
+
 /// One fact to add a version of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Write {
@@ -28,6 +31,22 @@ pub struct Write {
     pub key: Key,
     /// The new version's content.
     pub fact: Fact,
+}
+
+impl Write {
+    /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
+    pub fn check(&self) -> Result<(), StoreError> {
+        if fits(&self.fact.value, MAX_NESTING) { Ok(()) } else { Err(StoreError::TooDeep(self.key.clone())) }
+    }
+}
+
+/// Stops at the limit, so a hostile value cannot use up the stack here.
+fn fits(value: &serde_json::Value, levels: usize) -> bool {
+    match value {
+        serde_json::Value::Array(items) => levels > 0 && items.iter().all(|item| fits(item, levels - 1)),
+        serde_json::Value::Object(fields) => levels > 0 && fields.values().all(|item| fits(item, levels - 1)),
+        _ => true,
+    }
 }
 
 /// The version the author saw. `None` means the key had no fact.
@@ -80,6 +99,12 @@ pub enum StoreError {
     /// One batch writes the same key twice.
     #[error("`{0}` is written twice in one commit: keep one write per key")]
     DuplicateWrite(Key),
+    /// A value has too many lists and objects inside each other.
+    #[error("the value of `{0}` is nested more than {MAX_NESTING} levels deep: split it into several facts")]
+    TooDeep(Key),
+    /// The store holds these facts, but cannot read them. It names every such key among those asked for.
+    #[error("{}", unreadable(.0))]
+    Unreadable(Vec<Unreadable>),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
@@ -88,10 +113,25 @@ pub enum StoreError {
     Backend(String),
 }
 
+/// A fact that is in the store but cannot be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unreadable {
+    /// The fact.
+    pub key: Key,
+    /// What is wrong with it and what to do.
+    pub problem: String,
+}
+
+fn unreadable(facts: &[Unreadable]) -> String {
+    let each = facts.iter().map(|fact| format!("`{}` cannot be read: {}", fact.key, fact.problem));
+    each.collect::<Vec<_>>().join("\n")
+}
+
 /// Where facts are kept.
 ///
 /// A store is opened with a [`Clock`](crate::Clock) and stamps each commit from it. If the clock goes back, it
-/// uses the date of the commit before, so that no commit appears in a view of a time before it was made. Every store passes the same tests, in the `factkeep-conformance` crate.
+/// uses the date of the commit before, so that no commit appears in a view of a time before it was made. It calls
+/// [`Write::check`] for each write. Every store passes the same tests, in the `factkeep-conformance` crate.
 pub trait Store: Send + Sync {
     /// Reads facts in the order asked, with `None` for each that does not exist.
     fn get_many(

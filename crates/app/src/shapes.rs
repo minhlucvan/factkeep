@@ -1,0 +1,295 @@
+//! What goes in and what comes out. The JSON of the command line and of the MCP server is these types.
+
+use std::str::FromStr;
+
+use factkeep_contract::{CommitId, Evidence, Fact, Key, Kind, Period, Record, Status, Timestamp, Version};
+use factkeep_store_vault::Problem;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
+
+use crate::Error;
+
+/// Which facts every question is asked of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// What the store holds now.
+    #[default]
+    Latest,
+    /// What we knew at this moment.
+    AsOf(Timestamp),
+    /// What anyone could have known by this moment.
+    PublicBy(Timestamp),
+}
+
+/// Why a fact needs attention.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "reason", rename_all = "snake_case")]
+pub enum Reason {
+    /// These sources moved, are missing or are stale themselves. Empty if someone marked the fact stale.
+    Stale {
+        /// The sources at fault.
+        sources: Vec<Key>,
+    },
+    /// These sources are marked wrong, superseded or disputed.
+    WeakSource {
+        /// The sources at fault.
+        sources: Vec<Key>,
+    },
+    /// It is marked supported, but has neither evidence nor sources.
+    Unsupported,
+    /// The date to look again.
+    Due {
+        /// That date.
+        date: Timestamp,
+    },
+    /// Someone must accept or refuse it.
+    Proposed,
+    /// Another fact contradicts it.
+    Disputed,
+    /// The store holds something here that it cannot read.
+    Unreadable {
+        /// What is wrong and what to do.
+        problem: String,
+    },
+}
+
+impl From<factkeep_core::Reason> for Reason {
+    fn from(reason: factkeep_core::Reason) -> Self {
+        use factkeep_core::Reason as Core;
+        match reason {
+            Core::Stale(sources) => Self::Stale { sources },
+            Core::WeakSource(sources) => Self::WeakSource { sources },
+            Core::Unsupported => Self::Unsupported,
+            Core::Due(date) => Self::Due { date },
+            Core::Proposed => Self::Proposed,
+            Core::Disputed => Self::Disputed,
+        }
+    }
+}
+
+/// A fact as its view shows it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Seen {
+    /// The stored version.
+    #[serde(flatten)]
+    pub record: Record,
+    /// Why it needs attention. Empty if it can be relied on, or if it is superseded or wrong.
+    pub reasons: Vec<Reason>,
+}
+
+/// What to look for. Every part that is given must fit.
+#[derive(Clone, Debug, Default)]
+pub struct Search {
+    /// Words that must all be in the key, value, text or evidence. Case and accents do not matter.
+    pub words: String,
+    /// Only this key and everything below it.
+    pub scope: Option<Key>,
+    /// Only facts with this status. `Stale` also finds facts whose sources moved.
+    pub status: Option<Status>,
+    /// Only facts of this kind.
+    pub kind: Option<Kind>,
+    /// Only keys after this one: the `next` of the answer before.
+    pub after: Option<Key>,
+}
+
+/// The facts a search found, in key order.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Found {
+    /// The facts, at most as many as the limit.
+    pub facts: Vec<Seen>,
+    /// How many facts fit, from `after` on.
+    pub total: usize,
+    /// If there are more, search again after this key.
+    pub next: Option<Key>,
+    /// The facts in the scope that cannot be read, so nobody knows if they fit. Only the first page has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Finding>,
+}
+
+/// What a fact was built from, and what is built on it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Explanation {
+    /// The fact.
+    pub fact: Seen,
+    /// Everything below it. A source follows the fact that rests on it, one `depth` further in.
+    pub rests_on: Vec<SourceSeen>,
+    /// The facts that rest directly on it, in key order.
+    pub used_by: Vec<Dependent>,
+    /// The facts in the store that cannot be read. Any of them may rest on it too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Finding>,
+}
+
+/// A source in an explanation.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SourceSeen {
+    /// 1 for what the fact rests on, 2 for what that rests on, and so on.
+    pub depth: usize,
+    /// The source.
+    pub key: Key,
+    /// The version that was used.
+    pub used: Version,
+    /// The version it has now, if it still exists.
+    pub current: Option<Version>,
+    /// The content of the version that was used, without its text. `None` if it cannot be found.
+    pub fact: Option<Fact>,
+    /// Why the source needs attention now.
+    pub reasons: Vec<Reason>,
+    /// The sources of this version were already listed above.
+    pub repeated: bool,
+}
+
+/// A fact that rests on the one explained.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Dependent {
+    /// The fact.
+    pub key: Key,
+    /// The version it was built on.
+    pub used: Version,
+    /// Why it needs attention.
+    pub reasons: Vec<Reason>,
+}
+
+/// A fact that needs attention, with every reason.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Finding {
+    /// The fact.
+    pub key: Key,
+    /// Why.
+    pub reasons: Vec<Reason>,
+}
+
+/// Everything a check found.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Check {
+    /// What a person should fix in the notes. `None` if the store has no notes, or in a past view, where they
+    /// were not looked at.
+    pub problems: Option<Vec<Problem>>,
+    /// The facts that need attention.
+    pub findings: Vec<Finding>,
+}
+
+impl Check {
+    /// Whether there is nothing to do.
+    pub fn is_clean(&self) -> bool {
+        self.findings.is_empty() && self.problems.as_ref().is_none_or(Vec::is_empty)
+    }
+}
+
+/// A fact to rest on. Without a version, it means the version at the moment of writing.
+///
+/// As text: `team/spend` or `team/spend@3`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    /// The fact to rest on.
+    pub key: Key,
+    /// The version that was used.
+    #[serde(default)]
+    pub version: Option<Version>,
+}
+
+impl FromStr for Source {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self, Error> {
+        let (key, version) = match text.split_once('@') {
+            Some((key, version)) => (key, Some(version)),
+            None => (text, None),
+        };
+        let key = Key::parse(key).map_err(|error| Error::Invalid(error.to_string()))?;
+        let wrong =
+            |_| Error::Invalid(format!("`{text}` has no usable version: write `{key}@3`, or `{key}`"));
+        let version = version.map(str::parse).transpose().map_err(wrong)?.map(Version);
+        Ok(Self { key, version })
+    }
+}
+
+/// The parts of a fact to write. What is left out stays as it was. In JSON, `null` empties `valid`,
+/// `public_at` and `due`; an empty text or list empties the others.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Fields {
+    /// The value. In JSON, `null` is a value too.
+    #[serde(deserialize_with = "given")]
+    pub value: Option<Value>,
+    /// Words that explain it, in Markdown.
+    pub text: Option<String>,
+    /// How it came to be known. A new fact needs it.
+    pub kind: Option<Kind>,
+    /// Whether it can be relied on. A new fact is proposed.
+    pub status: Option<Status>,
+    /// Everything it rests on, in place of what was there.
+    pub rests_on: Option<Vec<Source>>,
+    /// Where it comes from, in place of what was there.
+    pub evidence: Option<Vec<Evidence>>,
+    /// When it was true. An end that is left out stays as it was.
+    #[serde(deserialize_with = "given")]
+    pub valid: Option<Option<Period>>,
+    /// When anyone could have known it.
+    #[serde(deserialize_with = "given")]
+    pub public_at: Option<Option<Timestamp>>,
+    /// When someone must look at it again.
+    #[serde(deserialize_with = "given")]
+    pub due: Option<Option<Timestamp>>,
+}
+
+/// Keeps "it was null" apart from "it was left out".
+fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(input: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(input).map(Some)
+}
+
+/// One change in a batch.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    /// The fact to write.
+    pub key: Key,
+    /// The version its author saw. Leave it out to add a new fact.
+    #[serde(default)]
+    pub saw: Option<Version>,
+    /// What to write.
+    pub set: Fields,
+}
+
+impl Change {
+    /// Reads a batch from JSON, such as `[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]`.
+    pub fn batch(json: &str) -> Result<Vec<Self>, Error> {
+        serde_json::from_str(json).map_err(|error| {
+            let example = r#"[{"key": "team/spend", "saw": 1, "set": {"value": 5}}]"#;
+            Error::Invalid(format!("the batch cannot be read: {error}. It looks like {example}"))
+        })
+    }
+}
+
+/// The result of a change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Written {
+    /// The commit that holds it. `None` if it was only tried.
+    pub commit: Option<CommitId>,
+    /// When the store recorded it. `None` if it was only tried.
+    pub recorded_at: Option<Timestamp>,
+    /// The facts, in the order given.
+    pub facts: Vec<WrittenFact>,
+}
+
+/// One fact in a change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WrittenFact {
+    /// The fact.
+    pub key: Key,
+    /// The version it has after the change.
+    pub version: Version,
+    /// `false` if it already said exactly this.
+    pub changed: bool,
+}
+
+/// The result of a move.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Moved {
+    /// The new key, the old one, and every fact that was pointed to a new version.
+    #[serde(flatten)]
+    pub written: Written,
+    /// Facts that still rest on an older version of the old key. They were stale before, and still are.
+    pub still_stale: Vec<Key>,
+}

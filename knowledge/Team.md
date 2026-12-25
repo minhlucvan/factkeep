@@ -19,3 +19,9 @@ The project is built by Claude sessions that work apart and meet in this reposit
 5. When every score is at the bar, the owner tries it.
 
 A session ends when its part is done or when it is blocked, and says which. A report is a claim: the lead checks it before passing it on.
+
+## Sharing one computer
+
+- Keep the process id of each program you start, and stop it by that id. Never use `pkill`, `killall` or a pattern.
+- Make your own scratch folder with `mktemp -d`. Never write into one that is already there.
+- If you break something that is not yours, say so at once, with the time, so that others can repeat what was cut off.

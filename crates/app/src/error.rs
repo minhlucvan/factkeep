@@ -1,0 +1,95 @@
+use factkeep_contract::{Key, Record, StoreError, Version};
+use serde::Serialize;
+
+/// Why a question or a change was refused.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum Error {
+    /// The view holds no such fact.
+    #[error("there is no fact `{0}` in this view: search for it, or check the key")]
+    NotFound(Key),
+    /// The key is taken.
+    #[error("`{}` already has a fact, at version {}: change that one, or use another key", .0.key, .0.version.0)]
+    Exists(Box<Record>),
+    /// A fact is not at the version its author saw.
+    #[error("`{key}` is {}, not {}: read it again, then redo the change from there", at(current.as_ref().map(|now| now.version)), at(*saw))]
+    Conflict {
+        /// The fact that moved.
+        key: Key,
+        /// What the author saw.
+        saw: Option<Version>,
+        /// What the store holds now.
+        current: Option<Box<Record>>,
+    },
+    /// A change was asked of a past view.
+    #[error("this is a view of the past, which is read-only: make the change without a past date")]
+    PastView,
+    /// Another view was asked of a past view.
+    #[error("this view is fixed to a past date and cannot show another one: open the store again")]
+    FixedView,
+    /// The store changed during every reading.
+    #[error("the store kept changing while it was read: try again")]
+    Busy,
+    /// The request makes no sense.
+    #[error("{0}")]
+    Invalid(String),
+    /// The address names no store that can be opened.
+    #[error("{0}")]
+    Address(String),
+    /// The project file is missing, wrong or already there.
+    #[error("{0}")]
+    Project(String),
+    /// Only a vault has notes to rebuild.
+    #[error("this store has no notes, so there are no lists to build: use a `vault://` store")]
+    NotAVault,
+    /// The store refused or failed.
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+fn at(version: Option<Version>) -> String {
+    version.map_or("missing".into(), |version| format!("at version {}", version.0))
+}
+
+/// An error as data. This is the JSON a caller gets.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Report {
+    /// A word that does not change between releases.
+    pub code: &'static str,
+    /// What is wrong and what to do next.
+    pub message: String,
+    /// The fact as it is now, if the change must be redone from it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current: Option<Record>,
+}
+
+impl Error {
+    /// The error as data.
+    pub fn report(&self) -> Report {
+        let current = match self {
+            Self::Exists(record) => Some((**record).clone()),
+            Self::Conflict { current, .. } => current.as_deref().cloned(),
+            _ => None,
+        };
+        Report { code: self.code(), message: self.to_string(), current }
+    }
+
+    fn code(&self) -> &'static str {
+        match self {
+            Self::NotFound(_) => "not_found",
+            Self::Exists(_) => "exists",
+            Self::Conflict { .. } | Self::Store(StoreError::Conflict { .. }) => "conflict",
+            Self::PastView => "past_view",
+            Self::FixedView => "fixed_view",
+            Self::Busy => "busy",
+            Self::Invalid(_)
+            | Self::Store(
+                StoreError::MissingExpectation(_) | StoreError::DuplicateWrite(_) | StoreError::TooDeep(_),
+            ) => "invalid",
+            Self::Store(StoreError::Unreadable(_)) => "unreadable",
+            Self::Address(_) => "address",
+            Self::Project(_) => "project",
+            Self::NotAVault => "not_a_vault",
+            Self::Store(StoreError::UnknownCommit(_) | StoreError::Backend(_)) => "storage",
+        }
+    }
+}

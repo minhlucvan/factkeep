@@ -40,6 +40,9 @@ macro_rules! store_tests {
             returns_every_version
             returns_a_history_as_of_a_commit
             returns_everything_an_author_wrote
+            returns_numbers_exactly
+            refuses_a_value_that_is_too_deep
+            accepts_a_value_as_deep_as_allowed
             adds_no_version_for_the_same_fact
             adds_versions_only_for_changed_facts
         );
