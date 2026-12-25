@@ -76,7 +76,9 @@ def planted_answers():
     answer = {"value": str(item["want"]), "state": "holds", "source": "03-budget.md", "quote": line}
     verdict = lambda **new: grade.one_answer({**answer, **new}, item, truth["sources"])
     say(verdict() == "right" and verdict(quote="The budget is " + item["needle"]) == "unsourced"
-        and verdict(source="02-building.md") == "unsourced", "an invented quote and a wrong source are found")
+        and verdict(source="02-building.md") == "unsourced" and verdict(source="budget.md") == "unsourced",
+        "an invented quote, a wrong source and a note given as the source are found")
+    say(verdict(source="launch-budget.md (from 03-budget.md)") == "right", "the right document named beside a note is accepted")
 
     truth = world.change(3).truth
     after = {**truth["before"], truth["price"][0]: truth["price"][1], **truth["changed"]}

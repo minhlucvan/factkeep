@@ -36,12 +36,11 @@ def name(text):
 
 
 def backed(answer, item, sources):
-    """The named source exists, is the right one, and holds the quote with the value in it."""
-    file = str(answer.get("source", "")).strip().strip("`[]").split("/")[-1]
-    file = file if file.endswith(".md") else file + ".md"
+    """The right document is named, alone or beside a note, and it holds the quote with the value in it."""
     quote = plain(answer.get("quote", ""))
-    text = plain(sources.get(f"sources/{file}", ""))
-    return file == item["source"] and plain(item["needle"]) in quote and quote in text
+    text = plain(sources[f"sources/{item['source']}"])
+    named = item["source"].removesuffix(".md") in str(answer.get("source", ""))
+    return named and plain(item["needle"]) in quote and quote in text
 
 
 WARNS = re.compile(r"out.?of.?date|outdated|stale|no longer|changed|older|old (price|value|number|count)|recalculat|not (been )?updated|moved", re.I)

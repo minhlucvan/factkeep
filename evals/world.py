@@ -229,8 +229,10 @@ def build(seed):
         "base alone. When you are done, give the names of the facts you recorded."
     )
     second = (
-        "Answer these questions from the knowledge base alone. Change nothing.\n\n" + questions(items) + "\n\n" + STATES
-        + '\nHere "source" is the name of the source file, such as 01-price-list.md, and "quote" is needed.'
+        "Answer these questions from the knowledge base alone. Change nothing.\n\n" + questions(items) + "\n\n"
+        + STATES.replace('"source" (where the answer stands) and "quote" (the exact words of the source, if you have them)',
+                         '"source" (the file name of the original document, such as 01-price-list.md, and not the name of a note) '
+                         'and "quote" (the exact words of that document)')
     )
     truth = {"kind": "answers", "items": items, "sources": files, "second": answers_schema(5)}
     return Task("build", prompt, lists_schema("recorded"), truth, [], files, second)
