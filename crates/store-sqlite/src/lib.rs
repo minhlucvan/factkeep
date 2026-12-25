@@ -8,8 +8,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp,
-    Version, Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError,
+    Timestamp, Version, Write,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
@@ -30,6 +30,13 @@ const VERSIONS_UP_TO: &str =
     FROM versions JOIN commits ON commits.id = commit_id WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id";
 const KEYS_BETWEEN: &str = "SELECT key FROM versions INDEXED BY first_versions
     WHERE version = 1 AND key >= ?1 AND key < ?2 AND commit_id <= ?3 ORDER BY key LIMIT ?4";
+// Rows are only added, in the order of the commits. So a row's number finds its place without another index.
+const LAST_ROW: &str = "SELECT id FROM versions ORDER BY id DESC LIMIT 1";
+const COMMIT_OF_ROW: &str = "SELECT commit_id FROM versions WHERE id >= ?1 ORDER BY id LIMIT 1";
+const NEWEST_FROM_ROW: &str = "SELECT version, commit_id, recorded_at, author, fact, key
+    FROM versions AS one JOIN commits ON commits.id = commit_id WHERE one.id >= ?1 AND NOT EXISTS
+        (SELECT 1 FROM versions AS later WHERE later.key = one.key AND later.commit_id > one.commit_id)
+    ORDER BY one.id";
 const ADD_COMMIT: &str = "INSERT INTO commits (id, recorded_at, author) VALUES (?1, ?2, ?3)";
 const ADD_VERSION: &str = "INSERT INTO versions (key, version, commit_id, fact) VALUES (?1, ?2, ?3, ?4)";
 
@@ -124,6 +131,23 @@ fn versions_up_to(connection: &Connection, key: &Key, at: i64) -> Result<Vec<Rec
     found.map(|found| record(key, found.map_err(backend)?)).collect()
 }
 
+/// The number of the first row that a commit after this one wrote.
+fn first_row_after(connection: &Connection, after: CommitId) -> Result<i64, StoreError> {
+    let number = |sql, values: &[&dyn rusqlite::ToSql]| {
+        let mut query = connection.prepare_cached(sql).map_err(backend)?;
+        query.query_row(values, |row| row.get::<_, i64>(0)).optional().map_err(backend)
+    };
+    let (mut low, mut high) = (0, number(LAST_ROW, &[])?.unwrap_or(0) + 1);
+    while low < high {
+        let middle = low + (high - low) / 2;
+        match number(COMMIT_OF_ROW, &[&middle])? {
+            Some(commit) if count(commit)? <= after.0 => low = middle + 1,
+            _ => high = middle,
+        }
+    }
+    Ok(low)
+}
+
 /// The stretches of keys to list, in order. Each includes its start and not its end.
 fn ranges(scope: Option<&Key>, after: Option<&Key>) -> Vec<(String, String)> {
     // A space comes before, and `{` after, every character that a key may hold.
@@ -181,6 +205,31 @@ impl Store for SqliteStore {
             }
         }
         Ok(keys)
+    }
+
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        let mut connection = self.lock();
+        let view = begin(&mut connection, TransactionBehavior::Deferred)?;
+        let last = CommitId(count(last_commit(&view)?.map_or(0, |(id, _)| id))?);
+        let mut records: Vec<Record> = Vec::new();
+        if last <= after {
+            return Ok(Changed { records, upto: after });
+        }
+        let first = first_row_after(&view, after)?;
+        let mut query = view.prepare_cached(NEWEST_FROM_ROW).map_err(backend)?;
+        let mut rows = query.query([first]).map_err(backend)?;
+        while let Some(row) = rows.next().map_err(backend)? {
+            let key: String = row.get(5).map_err(backend)?;
+            let key = Key::parse(&key).map_err(|error| damaged(&error.to_string()))?;
+            let record = record(&key, stored(row).map_err(backend)?)?;
+            if let Some(before) = records.last().filter(|before| before.commit != record.commit)
+                && records.len() >= limit
+            {
+                return Ok(Changed { upto: before.commit, records });
+            }
+            records.push(record);
+        }
+        Ok(Changed { records, upto: last })
     }
 
     async fn commit(
@@ -276,12 +325,21 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let store = SqliteStore::open(&folder.path().join("facts.db"), TestClock::new().clock()).unwrap();
         let connection = store.lock();
-        for sql in [LAST_COMMIT, COMMIT_AT, VERSION_AT, VERSIONS_UP_TO, KEYS_BETWEEN] {
+        for sql in [
+            LAST_COMMIT,
+            COMMIT_AT,
+            VERSION_AT,
+            VERSIONS_UP_TO,
+            KEYS_BETWEEN,
+            LAST_ROW,
+            COMMIT_OF_ROW,
+            NEWEST_FROM_ROW,
+        ] {
             let mut query = connection.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
             let nothing = vec![rusqlite::types::Null; query.parameter_count()];
             let steps = query.query_map(rusqlite::params_from_iter(nothing), |row| row.get(3)).unwrap();
             let plan = steps.collect::<Result<Vec<String>, _>>().unwrap().join("; ");
-            let ordered = sql == LAST_COMMIT || plan.contains("SEARCH");
+            let ordered = [LAST_COMMIT, LAST_ROW].contains(&sql) || plan.contains("SEARCH");
             assert!(ordered && !plan.contains("TEMP B-TREE"), "{sql}\n{plan}");
         }
     }

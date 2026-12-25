@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Dependency, Key, Timestamp, Version};
+use serde_json::{Value, json};
+
+use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +31,9 @@ pub struct Task {
     /// The facts and artifacts to work from. A claim fixes each version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<Input>,
+    /// Why it is needed, if whoever asked said so. One reason makes one task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// What nobody else may hold while this task is claimed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locks: Vec<Key>,
@@ -46,6 +51,42 @@ pub struct Task {
     /// The last words about it: what was done, what is left, or the answer of a person.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+}
+
+impl Task {
+    /// Every task is below this key.
+    pub const SCOPE: &str = "sys/tasks";
+
+    /// Reads the task that a fact holds, if it holds one.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        marked(&fact.value, "_task")
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({"_task": self}), Kind::Asserted, Status::Supported)
+    }
+}
+
+impl Lock {
+    /// Every lock is below this key.
+    pub const SCOPE: &str = "sys/locks";
+
+    /// Reads the lock that a fact holds, if it holds one.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        marked(&fact.value, "_lock")
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({"_lock": self}), Kind::Asserted, Status::Supported)
+    }
+}
+
+/// Reads what an object with one single name holds under it.
+fn marked<T: serde::de::DeserializeOwned>(value: &Value, name: &str) -> Option<T> {
+    let fields = value.as_object().filter(|fields| fields.len() == 1)?;
+    T::deserialize(fields.get(name)?).ok()
 }
 
 /// Something to work from.

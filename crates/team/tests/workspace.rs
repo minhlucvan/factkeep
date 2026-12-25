@@ -112,6 +112,7 @@ impl Office {
             asked_by: "people/ana".into(),
             asked_at: Timestamp::from_millis(0).unwrap(),
             parent: None,
+            reason: None,
             depth: 0,
             after: vec![],
             inputs: inputs.iter().map(input).collect(),

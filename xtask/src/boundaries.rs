@@ -117,9 +117,18 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
         &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
     ),
     ("factkeep-app", &["pollster", "tempfile"]),
-    ("factkeep-team", &["factkeep-store-memory", "pollster"]),
     ("factkeep", &["tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
+    (
+        "factkeep-team",
+        &[
+            "factkeep-conformance",
+            "factkeep-store-memory",
+            "factkeep-store-sqlite",
+            "factkeep-store-vault",
+            "pollster",
+        ],
+    ),
 ];
 
 const PURE: &[&str] = &["crates/contract/src", "crates/core/src"];

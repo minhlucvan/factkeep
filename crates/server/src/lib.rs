@@ -15,6 +15,7 @@ mod page;
 mod refused;
 mod routes;
 mod serve;
+mod tools;
 mod web;
 mod workspace;
 
@@ -43,6 +44,7 @@ pub(crate) struct Server {
     sessions: Sessions,
     /// A proxy in front does TLS.
     secure: bool,
+    mcp: mcp::Slot,
     /// The most bytes that a file may have.
     most_file: u64,
     /// Turns to `true` when the server shall stop.

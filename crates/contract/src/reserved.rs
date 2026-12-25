@@ -19,7 +19,7 @@ const PLACES: &[&str] = &[REVIEWS, "sys/tasks", "sys/locks"];
 
 /// Refuses a name of ours that this version does not know.
 pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
-    if is_ours(key) && !PLACES.iter().any(|place| key.is_within(&Key::known((*place).into()))) {
+    if is_ours(key) && !is_used(key) {
         return Err(StoreError::ReservedKey(key.clone()));
     }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
@@ -29,6 +29,12 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
         }
         _ => Ok(()),
     }
+}
+
+/// Whether a key is in a place that Factkeep fills by itself, such as with tasks and reviews. A vault may have had
+/// other facts below `sys` before the name was ours, and those are someone's own.
+pub fn is_used(key: &Key) -> bool {
+    PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
 fn is_ours(key: &Key) -> bool {

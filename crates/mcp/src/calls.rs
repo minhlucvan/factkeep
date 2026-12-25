@@ -327,7 +327,7 @@ impl<S: Store> Calls<S> {
 }
 
 /// Turns the flat change an agent writes into the form of a batch, which [`Change::batch`] reads.
-fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
+pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
     let Value::Object(mut set) = given else {
         return Err(Error::Invalid(
             "a change is an object, such as {\"key\": \"team/price\", \"saw\": 1, \"value\": 20}".into(),

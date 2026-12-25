@@ -4,9 +4,13 @@
 //! [`Team`] does the work, and checks what each [`shapes::Who`] may do.
 
 mod artifact;
+mod asking;
+mod claiming;
 mod error;
 pub mod files;
+mod index;
 mod names;
+mod pushing;
 pub mod shapes;
 mod team;
 pub mod workspace;

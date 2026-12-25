@@ -23,7 +23,7 @@ pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
 pub use path::problem as path_problem;
-pub use reserved::check_move;
+pub use reserved::{check_move, is_used};
 pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_NESTING, Page, Store, StoreError, Unreadable, Write,
 };

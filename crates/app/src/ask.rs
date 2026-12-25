@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use factkeep_contract::{Key, Record, Status, Store, StoreError, Unreadable, Version};
 use factkeep_core::public_by;
 
-use crate::load::{Wanted, flat};
+use crate::load::{Wanted, flat, is_ours};
 use crate::words::{holds_all, plain};
 use crate::{
     AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Problem, Read, Reason,
@@ -12,6 +12,11 @@ use crate::{
 
 /// How many facts folders may give at once. They come in full, and more would flood the reader.
 const MOST_IN_FOLDERS: usize = 50;
+
+/// Whether a fact belongs in an answer about a scope. A fact of ours can be loaded because another rests on it.
+fn is_about(scope: Option<&Key>, key: &Key) -> bool {
+    scope.map_or_else(|| !is_ours(key), |scope| key.is_within(scope))
+}
 
 impl<S: Store> Facts<S> {
     /// Reads facts in the order asked, with `None` for each that the view does not hold.
@@ -27,6 +32,7 @@ impl<S: Store> Facts<S> {
         let wanted = match places {
             [Place::Folder(scope)] => Wanted::Scope(Some(scope)),
             [_, ..] if keys.len() == places.len() => Wanted::Keys(&keys),
+            [] => Wanted::Theirs,
             _ => Wanted::Scope(None),
         };
         let loaded = self.load(wanted, false, 0).await?;
@@ -36,7 +42,9 @@ impl<S: Store> Facts<S> {
         }
         let folder = |place: &Place| if let Place::Folder(key) = place { Some(key.clone()) } else { None };
         let folders: Vec<Key> = places.iter().filter_map(folder).collect();
-        let in_folders = |key: &Key| places.is_empty() || folders.iter().any(|folder| key.is_within(folder));
+        let in_folders = |key: &Key| {
+            (places.is_empty() && !is_ours(key)) || folders.iter().any(|folder| key.is_within(folder))
+        };
 
         let mut unreadable = loaded.unreadable(None);
         unreadable.retain(|finding| in_folders(&finding.key));
@@ -66,7 +74,7 @@ impl<S: Store> Facts<S> {
             }
         }
         if places.is_empty() {
-            facts.extend(left.into_values());
+            facts.extend(left.into_values().filter(|seen| !is_ours(&seen.record.key)));
         }
         match missing.first() {
             Some(first) if missing.len() == places.len() => Err(Error::NotFound(first.clone().into_key())),
@@ -83,14 +91,14 @@ impl<S: Store> Facts<S> {
             return Err(Error::Invalid("a limit of 0 finds nothing: use 1 or more".into()));
         }
         let words: Vec<String> = plain(&search.words).split_whitespace().map(str::to_owned).collect();
-        let loaded = self.load(Wanted::Scope(search.scope.as_ref()), false, 0).await?;
+        let loaded = self.load(Wanted::about(search.scope.as_ref()), false, 0).await?;
         let unreadable =
             if search.after.is_none() { loaded.unreadable(search.scope.as_ref()) } else { Vec::new() };
         let by = search.by.as_deref().map(plain);
         let fits = |seen: &Seen| {
             let Record { key, fact, .. } = &seen.record;
             let moved = || seen.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
-            search.scope.as_ref().is_none_or(|scope| key.is_within(scope))
+            is_about(search.scope.as_ref(), key)
                 && search.after.as_ref().is_none_or(|after| key > after)
                 && search.kind.is_none_or(|kind| kind == fact.kind)
                 && search
@@ -196,9 +204,9 @@ impl<S: Store> Facts<S> {
 
     /// Says how many facts of the scope it looked at, and which need attention.
     async fn findings(&self, scope: Option<&Key>, within_days: u32) -> Result<(usize, Vec<Finding>), Error> {
-        let loaded = self.load(Wanted::Scope(scope), false, within_days).await?;
+        let loaded = self.load(Wanted::about(scope), false, within_days).await?;
         let mut findings = loaded.unreadable(scope);
-        let inside = |seen: &Seen| scope.is_none_or(|scope| seen.record.key.is_within(scope));
+        let inside = |seen: &Seen| is_about(scope, &seen.record.key);
         let mut found: Vec<Seen> = loaded.facts.into_values().filter(inside).collect();
         let checked = findings.len() + found.len();
         found.retain(|seen| !seen.reasons.is_empty());

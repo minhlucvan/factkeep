@@ -19,6 +19,7 @@ use factkeep_contract::{Author, Clock, Store, Timestamp};
 
 pub use any_store::{Address, AnyStore};
 pub use author::author_from;
+pub use change::Prepared;
 pub use error::{Error, Report};
 pub use factkeep_store_vault::Problem;
 pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};

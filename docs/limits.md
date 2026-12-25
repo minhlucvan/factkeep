@@ -5,14 +5,13 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 ## Not there yet
 
 - **No release.** There is no download and no package. You build it from this repository.
-- **No accounts.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store for each customer.
-- **No proof of who wrote.** The names on a version are what the writer said.
+- **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
+- **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
 - **No encryption.** The rights on your files are the only protection.
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
-- **No approval in a status.** An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does.
-- **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
+- **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
 - **No command to copy a store** from a vault to SQLite or back.
 
 ## Names that belong to Factkeep
