@@ -22,7 +22,7 @@ use factkeep_contract::{
 };
 
 use crate::git::{Git, Status, failed};
-use crate::history::{History, Standing, State};
+use crate::history::{Change, History, Standing, State};
 use crate::note::{Mistake, Note};
 
 /// Something in the folder that the store cannot use, or a link that leads nowhere.
@@ -45,6 +45,15 @@ pub struct VaultStore {
     clock: Clock,
     /// The last history read. It is used again only if Git's last commit and the settings are the same.
     known: Mutex<Option<Arc<History>>>,
+    /// The last edits read. While they stay the same, so does the date they were first seen.
+    edits: Mutex<Option<Edits>>,
+}
+
+/// Edits on disk that are not committed, on top of one history.
+struct Edits {
+    history: Arc<History>,
+    changes: Vec<Change>,
+    state: Arc<State>,
 }
 
 /// The notes as they are on disk now.
@@ -52,14 +61,14 @@ struct Latest {
     history: Arc<History>,
     status: Status,
     /// The state with the edits that are not committed, if there are any.
-    edited: Option<State>,
+    edited: Option<Arc<State>>,
     /// The date a commit made now would get.
     now: Timestamp,
 }
 
 impl Latest {
     fn state(&self) -> &State {
-        self.edited.as_ref().unwrap_or(&self.history.state)
+        self.edited.as_deref().unwrap_or(&self.history.state)
     }
 
     /// The last commit, or the one that will hold the edits.
@@ -80,7 +89,8 @@ impl VaultStore {
                 path.display()
             )));
         }
-        let store = Self { git: Git::open(&root)?, root, clock, known: Mutex::default() };
+        let store =
+            Self { git: Git::open(&root)?, root, clock, known: Mutex::default(), edits: Mutex::default() };
         store.recorded()?;
         Ok(store)
     }
@@ -106,11 +116,9 @@ impl VaultStore {
 
     fn history(&self, head: Option<String>) -> Result<Arc<History>, StoreError> {
         let settings = files::read(&self.root.join(config::FILE))?.unwrap_or_default();
-        let poisoned = |_| failed("a reader stopped part way: open the store again");
-        let before = self.known.lock().map_err(poisoned)?.clone();
+        let before = self.known.lock().map_err(|_| stopped())?.clone();
         let history = History::load(&self.git, head, settings, before.as_ref())?;
-        *self.known.lock().map_err(|_| failed("a reader stopped part way: open the store again"))? =
-            Some(Arc::clone(&history));
+        *self.known.lock().map_err(|_| stopped())? = Some(Arc::clone(&history));
         Ok(history)
     }
 
@@ -140,12 +148,29 @@ impl VaultStore {
             });
             changes.push((path.clone(), note));
         }
-        let edited = (!changes.is_empty()).then(|| {
-            let mut state = history.state.clone();
-            state.apply(changes, CommitId(history.last().0 + 1), now);
-            state
-        });
+        let edited = if changes.is_empty() { None } else { Some(self.edited(&history, changes, now)?) };
         Ok(Latest { history, status, edited, now })
+    }
+
+    /// The state with these edits. Reading the same edits twice gives the same answer.
+    fn edited(
+        &self,
+        history: &Arc<History>,
+        changes: Vec<Change>,
+        now: Timestamp,
+    ) -> Result<Arc<State>, StoreError> {
+        let mut known = self.edits.lock().map_err(|_| stopped())?;
+        if let Some(edits) = known.as_ref()
+            && Arc::ptr_eq(&edits.history, history)
+            && edits.changes == changes
+        {
+            return Ok(Arc::clone(&edits.state));
+        }
+        let mut state = history.state.clone();
+        state.apply(changes.clone(), CommitId(history.last().0 + 1), now);
+        let state = Arc::new(state);
+        *known = Some(Edits { history: Arc::clone(history), changes, state: Arc::clone(&state) });
+        Ok(state)
     }
 
     /// Reads a state at a commit, with the edits on disk only for the latest view.
@@ -162,6 +187,10 @@ impl VaultStore {
             read(&history.state, history.resolve(at)?)
         }
     }
+}
+
+fn stopped() -> StoreError {
+    failed("a reader stopped part way: open the store again")
 }
 
 fn unsolved() -> Mistake {

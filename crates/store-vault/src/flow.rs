@@ -1,8 +1,7 @@
 //! Reads one front matter value: the parts of YAML people use in notes, and all of JSON.
 
+use factkeep_contract::MAX_NESTING;
 use serde_json::{Map, Number, Value};
-
-const DEEPEST: usize = 100;
 
 /// One field's value, and where its trailing comment starts.
 #[derive(Debug, Default, PartialEq)]
@@ -158,9 +157,6 @@ impl<'a> Parser<'a> {
 
     fn value(&mut self) -> Result<Value, String> {
         self.space();
-        if self.depth > DEEPEST {
-            return Err("it is nested too deeply".into());
-        }
         match self.rest().chars().next() {
             Some('"' | '\'') => self.quoted().map(Value::String),
             Some('[') => self.nested(Self::list),
@@ -175,6 +171,9 @@ impl<'a> Parser<'a> {
     fn nested(&mut self, read: fn(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
         self.at += 1;
         self.depth += 1;
+        if self.depth > MAX_NESTING {
+            return Err(format!("it is nested more than {MAX_NESTING} levels deep"));
+        }
         let value = read(self);
         self.depth -= 1;
         value
@@ -309,6 +308,8 @@ mod tests {
 
     #[test]
     fn refuses_what_it_does_not_understand() {
+        let nested = |levels: usize| format!(" {}{}\n", "[".repeat(levels), "]".repeat(levels));
+        assert!(read(&nested(MAX_NESTING)).is_ok() && read(&nested(MAX_NESTING + 1)).is_err());
         let deep = format!(" {}", "[".repeat(100_000));
         for raw in [
             " [1, 2\n",

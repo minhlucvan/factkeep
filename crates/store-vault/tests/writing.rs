@@ -279,7 +279,8 @@ fn never_overwrites_a_page() {
         repo.commit_all();
         let before = repo.snapshot();
         let refused = write(&repo.open(), &[("cost", number(1), None)]).unwrap_err().to_string();
-        assert!(refused.to_lowercase().contains("cost.md"), "{refused}");
+        // The page's own spelling shows that it was found by its name, also where case makes two files.
+        assert!(refused.contains(name), "{refused}");
         assert_eq!(repo.snapshot(), before);
     }
 }
@@ -492,4 +493,32 @@ fn read_inside_a_hook() {
     let store = VaultStore::open(std::path::Path::new(&vault), TestClock::new().clock()).unwrap();
     assert_eq!(get(&store, "a", At::Latest).unwrap().fact, number(1));
     assert!(write(&store, &[("b", number(1), None)]).is_err());
+}
+
+/// A program started by a hook of another repository inherits settings that point there.
+#[test]
+fn ignores_git_settings_meant_for_another_repository() {
+    let (repo, other) = (Repo::new(), with_other_work());
+    let before = other.snapshot();
+    let elsewhere = other.dir.path().join(".git");
+    let done = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "write_from_another_program"])
+        .env("FACTKEEP_TEST_VAULT", &repo.vault)
+        .env("GIT_INDEX_FILE", elsewhere.join("index"))
+        .env("GIT_WORK_TREE", other.dir.path())
+        .env("GIT_DIR", &elsewhere)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stdout));
+    assert_eq!(other.snapshot(), before);
+    assert_eq!(get(&repo.open(), "b", At::Latest).unwrap().fact, number(1));
+}
+
+/// Started by the test above, in its own program.
+#[test]
+#[ignore = "only the test above runs it"]
+fn write_from_another_program() {
+    let Some(vault) = std::env::var_os("FACTKEEP_TEST_VAULT") else { return };
+    let store = VaultStore::open(std::path::Path::new(&vault), TestClock::new().clock()).unwrap();
+    write(&store, &[("b", number(1), None)]).unwrap();
 }

@@ -154,6 +154,19 @@ fn an_edit_is_the_next_version() {
     assert_eq!(get(&store, "a", At::Latest).unwrap().version, Version(1), "a tag is not part of the fact");
 }
 
+/// A caller that reads twice, to see that nothing moved, must not be told that time did.
+#[test]
+fn an_unchanged_edit_reads_the_same_later() {
+    let repo = Repo::new();
+    repo.put("a.md", &note(1));
+    let store = repo.open();
+    let first = get(&store, "a", At::Latest);
+    repo.clock.set("2026-06-01T00:00:00Z");
+    assert_eq!(get(&store, "a", At::Latest), first);
+    repo.put("a.md", &note(2));
+    assert_eq!(get(&store, "a", At::Latest).unwrap().recorded_at, time("2026-06-01T00:00:00Z"));
+}
+
 /// Scenario: vault-store: A note is deleted and written again
 #[test]
 fn a_deleted_note_keeps_its_past() {

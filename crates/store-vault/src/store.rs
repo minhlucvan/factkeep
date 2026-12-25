@@ -42,6 +42,7 @@ impl From<StoreError> for Stop {
 pub fn commit(store: &VaultStore, writes: &[Write], expected: &[Expected]) -> Result<Committed, StoreError> {
     let mut written = BTreeSet::new();
     for write in writes {
+        write.check()?;
         if !written.insert(&write.key) {
             return Err(StoreError::DuplicateWrite(write.key.clone()));
         }
