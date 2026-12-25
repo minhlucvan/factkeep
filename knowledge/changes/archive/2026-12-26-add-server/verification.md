@@ -23,7 +23,15 @@ people::two_servers_on_one_computer_do_not_mix         left: "factkeep", right: 
 
 ## Green
 
-@@VERIFY@@
+`cargo xtask verify` on this change, archived and merged with b32da95:
+
+```text
+965 tests passed, 0 failed, 84 ignored
+Totals: 22 passed, 0 failed (22 items)
+verify passed
+```
+
+The 87 tests of the server took 26 seconds. The ignored tests run only when someone asks for them. Most are the tests of the task engine over a vault, which makes a Git commit for each write.
 
 ## Broken on purpose
 
@@ -89,6 +97,8 @@ The checker's trial, with 100,000 finished tasks, 1,000 waiting programs and 20 
 
 The median of a single claim went from 6.0 ms on a73bb26 to 17.5 ms on 944b200. There, a thousand claims at the same moment still took 3.2 s at the median and 6.5 s for the slowest hundredth.
 
+**The counted runs** were on b32da95, on a quiet Mac, with 100,000 finished tasks and 1,000 waiting programs, as the lead reported them: the slowest hundredth of claims took 9 to 12 ms, and that from arrival to claim 22 ms.
+
 ## Still open
 
 - **The cookie on one computer:** a browser sends it to every port of that computer, so another program there can get it. An attack test in a real browser showed this. The port in the name and the end after 8 hours without use do not prevent it. The change `add-second-secret` says what would.
@@ -99,4 +109,4 @@ The median of a single claim went from 6.0 ms on a73bb26 to 17.5 ms on 944b200. 
 - Linux and Windows.
 - A real proxy with TLS in front.
 - A backup under more load than in its test.
-- The trials of the checker on this last commit. The cookie with its port and its end was tried by tests only, not in a browser.
+- The trials and the counted runs on this last commit. Beyond b32da95 it changes only the cookie and notes. The cookie with its port and its end was tried by tests only, not in a browser.

@@ -228,3 +228,10 @@ A store SHALL give the newest version of each fact that changed after a commit, 
 - **GIVEN** a store with a readable fact and a damaged one
 - **WHEN** someone asks what changed
 - **THEN** they get the first, and the name of the second with its problem
+
+### Requirement: A store can be spoken to from afar
+The requests, answers and refusals of a store SHALL have one form as JSON, from which each comes back exactly.
+
+#### Scenario: A refusal crosses the wire
+- **WHEN** any refusal of a store is written as JSON and read again
+- **THEN** it is the same refusal, with the same key and versions
