@@ -1,4 +1,5 @@
 //! What a person sees of an artifact that is a folder of files.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
 mod support;
 
