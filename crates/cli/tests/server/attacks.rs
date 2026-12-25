@@ -247,7 +247,8 @@ fn dear_requests_are_refused() {
     server.post(&key, "/v1/team/assign", &json!({"tasks": tasks})).refused(400, "invalid");
     assert_eq!(server.tool(&key, "assign", &json!({"tasks": tasks})).unwrap_err()["code"], "invalid");
     let facts: Vec<_> = (0..1_001).map(|number| json!({"key": format!("a/{number}"), "value": 1})).collect();
-    assert_eq!(server.tool(&key, "write", &json!({"changes": facts})).unwrap_err()["code"], "invalid");
+    let refused = server.tool(&key, "write", &json!({"changes": facts})).unwrap_err();
+    assert!(refused["code"] == "invalid" && refused["message"].to_string().contains("in parts"), "{refused}");
     assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
 
     server.write(&key, "team/a", &json!(1), "supported").is(200);
@@ -366,6 +367,39 @@ fn a_new_client_must_say_soon_what_it_wants() {
     let mut rest = Vec::new();
     let _ = stream.read_to_end(&mut rest);
     assert!((4..8).contains(&start.elapsed().as_secs()), "{:?}", start.elapsed());
+}
+
+/// The first request has a limit of its own, so this one asks something first.
+///
+/// Scenario: server: A client is slow
+#[test]
+fn a_known_client_must_go_on_soon_too() {
+    let folder = Folder::new();
+    let server = folder.serve();
+    let mut stream = server.connect();
+    stream.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    stream.write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+    assert!(stream.read(&mut [0; 1024]).unwrap() > 0);
+    let start = Instant::now();
+    stream.write_all(b"GET /healthz HTTP/1.1\r\n").unwrap();
+    let ended = stream.read_to_end(&mut Vec::new());
+    assert!(ended.is_ok() && (8..15).contains(&start.elapsed().as_secs()), "{ended:?} {:?}", start.elapsed());
+}
+
+/// Scenario: server: Clients without a key take every place
+#[cfg(unix)]
+#[test]
+fn the_oldest_client_without_a_key_makes_room() {
+    let folder = Folder::new();
+    let server = Server::small(&folder.path);
+    let silent: Vec<_> = (0..16).map(|_| server.connect()).collect();
+    let mut honest = server.connect();
+    honest.write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\n").unwrap();
+    let more: Vec<_> = (0..5).map(|_| server.connect()).collect();
+    server.ask("GET", "/healthz", &[], b"").is(200);
+    honest.write_all(b"Connection: close\r\n\r\n").unwrap();
+    Answer::read(honest, false).expect("a client that came after the silent ones was cut off").is(200);
+    drop((silent, more));
 }
 
 /// Scenario: server: A request is cheap to send and dear to answer
