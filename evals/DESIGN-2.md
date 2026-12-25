@@ -149,6 +149,75 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 
 **Anything in between**, such as fewer bad numbers for more tokens, is reported as "right but dear", and the owner decides. If `slice` beats `hand` only, that is said plainly and does not count.
 
+## One more arm: `surface`, files made by Factkeep
+
+Added by change 7, from the proposal `add-file-surface` alone, before a build of it existed. The question: do agents give fewer outdated answers from files that Factkeep makes than from files that other agents keep by hand, above all after a source changed, and without reading more?
+
+### Who writes, and who reads
+
+- **The writers are those of the arm `factkeep`.** They get no new sessions. When a case reaches a reading, the harness copies their library, names one Markdown surface over all facts, makes the files with the documented command, and checks that they are not behind.
+- **The reader is a fresh agent.** It gets the made files as the folder `notes`, and nothing else: no store, no settings, no command. In its prompt stand the same words as in `guided`, with [guide.md](guide.md) byte for byte. Only "one fact each" goes, if that is not true of the files. We do not say a word about Factkeep. What the files say of themselves stays, because it is the product.
+- So `surface` and `factkeep` answer from the same library, and differ only in how they read it.
+
+### Where it runs
+
+| Case | Readings | New sessions |
+| --- | --- | --- |
+| E. Many sessions | after sessions 4, 8 and 12, the same ten questions as the others | 30 |
+| D-read, after D | one reading of the final library, for `guided`, `factkeep` and `surface` | 30 |
+| B. No links | the twelve questions. The harness fills the store, as for `factkeep` | 10 |
+
+70 sessions, about 5 USD, on the same seeds 401 to 410, mixed with the other arms.
+
+**D-read is new, because D had no reader.** It asks ten numbers: four sums that rest on a count that a writer changed, two sums that rest on nothing that changed, two counts that changed and two that did not. For that, eight of the 60 facts of D are sums that rest on counts, in every arm. No writer is told about them. What D itself judges, and how, stays as it is. D-read has a row of its own and is never added to D.
+
+### What keeps it fair
+
+- The writers of both arms got the same documents and the same instructions, and did their own organising. In B no note names another one, in the store or in the files.
+- The marks beside a value, such as "stale because of", are what we test. They come only from what the writers recorded. The harness adds none.
+- If a reader tries the command `factkeep` because a file names it, that is a wrong call and counts. The run is not thrown away for it, as it would be in the arm `factkeep`.
+- Reading is counted as in [KIT.md](KIT.md), with the guide in both arms.
+
+### Where we expect no gain
+
+**B.** Nothing says what rests on what, so the files cannot mark a moved number, and it stands there with a good status. We expect no fewer outdated answers than in `guided`, and perhaps more, because a tidy file looks sure of itself. In E we also expect to lose the questions about what was known by a date, if the files do not show when a number was published. They count all the same.
+
+### What we may claim
+
+An **outdated answer** is the verdict `stale`: an earlier value, given as one that holds. Its share is taken over the questions about numbers that moved, in E after sessions 8 and 12, and in D-read. E and D-read weigh the same.
+
+1. The share is at least 10 points lower than in `guided`, and the 95% interval over the seeds lies wholly below zero.
+2. It is not higher than in `guided` in E or in D-read alone.
+3. Right items, over all questions, are at most 2 points lower in E and in D-read, each alone.
+4. The readers read no more characters than those of `guided` in E and in D-read, each alone.
+
+**Worse** means that in E, D-read or B the interval of right items lies below zero, or that of outdated answers above zero.
+
+| Result, the first that fits | The words we use |
+| --- | --- |
+| Worse anywhere | "In our test, agents gave worse answers from files made by Factkeep", with the case. If it is only B: "when nobody recorded what rests on what". No claim of a gain beside it without this sentence |
+| 1 to 4 hold | "In our tests with many sessions and with many writers, agents gave fewer outdated answers from files made by Factkeep than from files that agents kept by hand, and read no more" |
+| 1 to 3 hold, 4 does not | The same, but "and read more", with the number |
+| Anything else | "The files are a convenience: agents can use them without learning Factkeep. We did not show that answers get better" |
+
+If `guided` gives almost no outdated answers, rule 1 cannot be met. Then the last row holds, and we add that files kept by hand were not outdated often enough to tell. The questions are not made harder.
+
+This claim is about files. It never counts towards "better answers than plain files" above, and that claim never counts for the files.
+
+**One thing blocks a release, even once:** the store calls a value stale, and the made file shows it without a mark. The harness compares the two for every fact at every reading, without a model.
+
+### What is shown beside it, and decides nothing
+
+- **The price of writing, apart from reading:** tokens, characters, money and wrong calls of the writers in `factkeep` and in `guided`, for each library. Then those of one reading, and how many readings it takes until the whole is cheaper, or "never". Any sentence with "read no more" stands beside the cost of writing.
+- `surface` against `factkeep` on the same library. If both beat `guided` alike, the gain comes from what the writers recorded and not from the files.
+- Outdated numbers that the file did mark and the reader still gave as sound, and those that it could not mark, because no writer had recorded what they rest on.
+
+### What it cannot show
+
+- Only the Markdown shape is tested. Nothing is said about CSV, JSON, people or other programs.
+- The files are fresh at every reading. The danger that a reader trusts files that are behind is not tested here, and it is what would reverse the decision.
+- The writers did not have the files. With them they might have read less.
+
 ## What this cannot show
 
 - Ten seeds find large differences. A gain of 3 points will look like none.
@@ -183,3 +252,5 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 **5. On 25 December 2026, after the first evaluation and before any run or pilot of this design.** The first evaluation ended: Factkeep did not help there ([results](counted/2026-12-25/README.md)). No case, rule or threshold here changes because of it. The way around plain days is gone from `factkeep_cli.py`. The transcripts of runs that are thrown away are now kept.
 
 **6. On 25 December 2026, before any run or pilot of this design: on hold.** The first evaluation showed faults in the command line that cost Factkeep reading: `get` without a key, two sets of names in `apply`, keys such as `birch/`, and long help. They are being removed. A run before that would measure faults we already know, and would be paid for twice. So nothing starts until the lead names the build with the repairs. All cases then start on that build and not on cb23a63, and `careless_edit` must pass on it before H. Its commit is entered here. No case, seed, measure or rule changes.
+
+**7. On 25 December 2026, before any run or pilot of this design, and before a build with file surfaces existed.** The owner decided that plain files are something Factkeep makes. Added the arm `surface`, with its own section above, in E and B and in a new reading after D. No other arm, seed, verdict, threshold or stop rule changes. One detail that D had left open is now fixed for all arms: eight of its 60 facts are sums that rest on counts. The sessions become about 1,130, and the cost about 89 USD.
