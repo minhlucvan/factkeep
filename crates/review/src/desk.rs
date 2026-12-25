@@ -44,8 +44,11 @@ pub struct Desk<S> {
     /// In minutes. The page shows every date in it, so that a day is the same day everywhere.
     pub utc_offset: i32,
     pub files: Option<PathBuf>,
-    pub tickets: Mutex<VecDeque<(String, Key, Version)>>,
+    pub tickets: Mutex<VecDeque<(String, Framed)>>,
 }
+
+/// What an open frame shows: a version of a fact, and for a folder the path of the file.
+pub type Framed = (Key, Version, Option<String>);
 
 /// How many facts to read at once.
 pub const PAGE: usize = 500;
@@ -277,19 +280,19 @@ impl<S: Store> Desk<S> {
     }
 
     /// Makes an address for a frame. A frame cannot send the secret, so the address is random and opens one version.
-    pub fn ticket(&self, key: Key, version: Version) -> io::Result<String> {
+    pub fn ticket(&self, framed: Framed) -> io::Result<String> {
         let ticket = secret()?;
         let mut tickets = self.tickets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if tickets.len() == TICKETS {
             tickets.pop_front();
         }
-        tickets.push_back((ticket.clone(), key, version));
+        tickets.push_back((ticket.clone(), framed));
         Ok(ticket)
     }
 
-    pub fn framed(&self, ticket: &str) -> Option<(Key, Version)> {
+    pub fn framed(&self, ticket: &str) -> Option<Framed> {
         let tickets = self.tickets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        tickets.iter().find(|(open, ..)| open == ticket).map(|(_, key, version)| (key.clone(), *version))
+        tickets.iter().find(|(open, _)| open == ticket).map(|(_, framed)| framed.clone())
     }
 }
 

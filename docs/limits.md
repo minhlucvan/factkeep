@@ -69,6 +69,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - An agent that runs as you, without a sandbox, can read your seal key and forge an approval.
 - A page in HTML can hide words with its own styles. The app does not notice.
 - **Decisions and comments do not move with an artifact.** After `factkeep mv` the artifact waits for you under its new key, with no sign that you refused or approved it before. The page of the old key, listed as superseded, still shows what you decided and wrote. An agent that runs `factkeep check` still finds an open comment and a refusal.
+- In a folder of files, a comment is about a whole file, not about a place in it. A page in a folder is shown without the styles and pictures beside it.
 - If the store moves to another folder or another computer, its approvals no longer count.
 - A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
 

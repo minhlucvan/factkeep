@@ -20,7 +20,7 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Part | Where | Now |
 | --- | --- | --- |
 | Contract | `crates/contract` | built |
-| Core | `crates/core` | staleness, past views, review, artifacts and files built |
+| Core | `crates/core` | staleness, past views, review, files and artifacts built |
 | Conformance | `crates/conformance` | built |
 | Memory store | `crates/store-memory` | built |
 | Repository checks | `xtask` | built |

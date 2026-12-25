@@ -7,8 +7,9 @@ use pollster::block_on;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use crate::desk::{Bad, Desk, Refusal};
+use crate::desk::{Bad, Desk, Framed, Refusal};
 use crate::files;
+use crate::folder::alone;
 use crate::http::{Listener, Request, Response};
 use crate::view::{at_version, read};
 
@@ -144,8 +145,8 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
     }
     if let Some(ticket) = path.strip_prefix("/frame/").filter(|_| !post) {
         let closed = || Refusal::new(404, "this page is closed: open the artifact again");
-        let (key, version) = desk.framed(ticket).ok_or_else(closed)?;
-        return block_on(frame(desk, &key, version));
+        let framed = desk.framed(ticket).ok_or_else(closed)?;
+        return block_on(frame(desk, &framed));
     }
     if !has_secret(request, door)? {
         return Err(Refusal::new(
@@ -164,10 +165,10 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
             "/api/decide" => block_on(desk.decide(parse(body)?)),
             "/api/settle" => block_on(desk.settle(parse(body)?)),
             "/api/frame" => {
-                let Shown { key, version } = parse(body)?;
-                block_on(frame(desk, &key, version))?;
-                let ticket =
-                    desk.ticket(key, version).map_err(|error| Refusal::new(500, error.to_string()))?;
+                let Shown { key, version, path } = parse(body)?;
+                let framed = (key, version, path);
+                block_on(frame(desk, &framed))?;
+                let ticket = desk.ticket(framed).map_err(|error| Refusal::new(500, error.to_string()))?;
                 Ok(json!({"frame": format!("/frame/{ticket}")}))
             }
             _ => Err(nothing()),
@@ -196,8 +197,18 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
             Ok(Answer::json(&json!({"mark": mark})))
         }
         "/api/content" => {
-            let all = field(query, "all").is_some();
-            block_on(content(desk, &key()?, version("version")?, all))
+            let part = match (field(query, "all"), field(query, "path")) {
+                (Some(_), _) => Part::All,
+                (None, Some(path)) => Part::File(path),
+                (None, None) => Part::Body,
+            };
+            block_on(content(desk, &key()?, version("version")?, part))
+        }
+        "/api/file" => {
+            let missing = |name| move || Refusal::new(400, format!("the address has no {name}"));
+            let (path, seen) = (field(query, "path").ok_or_else(missing("path"))?, version("version")?);
+            let seen = seen.ok_or_else(missing("version"))?;
+            Ok(Answer::json(&block_on(desk.file(&key()?, seen, version("since")?, &path))?))
         }
         _ => Err(nothing()),
     }
@@ -207,6 +218,9 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
 struct Shown {
     key: Key,
     version: Version,
+    /// Of the file, if the artifact is a folder.
+    #[serde(default)]
+    path: Option<String>,
 }
 
 fn nothing() -> Refusal {
@@ -224,17 +238,39 @@ fn same(one: &str, two: &str) -> bool {
     one.len() == two.len() && std::hint::black_box(differs) == 0
 }
 
-/// One field of an address. Every value the app uses is a key or a number, so only `/` is ever escaped.
+/// One field of an address, as a browser writes it. A value that is not text counts as missing.
 fn field(query: &str, name: &str) -> Option<String> {
-    let pairs = query.split('&').filter_map(|pair| pair.split_once('='));
-    pairs.clone().find(|(found, _)| *found == name).map(|(_, value)| value.replace("%2F", "/"))
+    let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
+    let (_, value) = pairs.find(|(found, _)| *found == name)?;
+    let mut bytes = Vec::with_capacity(value.len());
+    let mut rest = value.bytes();
+    while let Some(byte) = rest.next() {
+        bytes.push(match byte {
+            b'+' => b' ',
+            b'%' => {
+                let mut digit = || char::from(rest.next()?).to_digit(16);
+                u8::try_from(digit()? * 16 + digit()?).ok()?
+            }
+            other => other,
+        });
+    }
+    String::from_utf8(bytes).ok()
 }
 
 /// An agent-made page or drawing, with the rules that close it in.
-async fn frame<S: Store>(desk: &Desk<S>, key: &Key, version: Version) -> Result<Answer, Refusal> {
+async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Result<Answer, Refusal> {
     let reviewed = desk.one(key, &mut Bad::new()).await?;
-    let record = at_version(&reviewed.versions, version)?;
-    match read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body {
+    let record = at_version(&reviewed.versions, *version)?;
+    let body = match path {
+        Some(path) => Body::File(alone(record, path)?),
+        None => read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body,
+    };
+    match body {
+        Body::File(file) if path.is_some() && file.media == "text/html" => {
+            let bytes = files::read(&file, desk.files.as_deref())?;
+            let html = String::from_utf8(bytes).map_err(|_| Refusal::new(400, "this page is not text"))?;
+            Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER))
+        }
         Body::Html(html) => Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER)),
         // Inside an image nothing can load or run, whatever the drawing holds.
         Body::File(file) if file.media == files::SVG => {
@@ -259,24 +295,37 @@ fn without_links(mut html: String) -> String {
     html
 }
 
+/// Which part of a fact to save.
+enum Part {
+    /// The whole fact, just as it is stored.
+    All,
+    /// What the artifact holds.
+    Body,
+    /// One file of a folder, by its path.
+    File(String),
+}
+
 /// What an artifact holds, to save. A browser never shows it, except for the four kinds of image.
 ///
-/// With `all` it is the whole fact, just as it is stored.
 async fn content<S: Store>(
     desk: &Desk<S>,
     key: &Key,
     version: Option<Version>,
-    all: bool,
+    part: Part,
 ) -> Result<Answer, Refusal> {
     let reviewed = desk.one(key, &mut Bad::new()).await?;
     let newest = reviewed.versions[reviewed.versions.len() - 1].version;
     let record = at_version(&reviewed.versions, version.unwrap_or(newest))?;
-    if all {
+    if matches!(part, Part::All) {
         let whole =
             serde_json::to_vec_pretty(&record.fact).map_err(|error| Refusal::new(500, error.to_string()))?;
         return Ok(Answer { download: true, ..Answer::new(JSON, CLOSED, whole) });
     }
-    let (media, body) = match read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body {
+    let body = match part {
+        Part::File(path) => Body::File(alone(record, &path)?),
+        _ => read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body,
+    };
+    let (media, body) = match body {
         Body::Markdown(text) | Body::Html(text) => (files::PLAIN, text.into_bytes()),
         Body::Table(table) => (files::PLAIN, json!(table).to_string().into_bytes()),
         Body::Json(value) => (files::PLAIN, value.to_string().into_bytes()),
@@ -308,7 +357,7 @@ mod tests {
             tickets: std::sync::Mutex::default(),
         };
         let door = Door { address: "127.0.0.1:1".into(), secret: "right".into() };
-        let ticket = desk.ticket(Key::parse("page").unwrap(), Version(1)).unwrap();
+        let ticket = desk.ticket((Key::parse("page").unwrap(), Version(1), None)).unwrap();
         for (url, secret, expected) in [
             ("/api/home", Some("Bearer right"), true),
             ("/api/home", Some("Bearer wrong"), false),

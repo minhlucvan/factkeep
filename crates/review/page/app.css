@@ -224,3 +224,14 @@ kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media print { header, aside, .dock, #news, .changes { display: none !important; } .artifact-page { display: block; } .sheet { border: 0; } }
+
+/* Files of a folder */
+.files th[scope="row"] { min-width: 16ch; }
+.files th .plain { margin-inline-start: .4rem; }
+.files td:nth-child(3), .files td:nth-child(3) .cell-was { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--code); font-size: 12px; }
+#opened { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#opened:focus { outline: none; }
+#opened h2 { margin: 0 0 .4rem; font-size: 16px; overflow-wrap: anywhere; }
+.file .block.code { margin-top: 0; }
+.file .block.code .text { padding-block: 0; border-radius: 0; min-height: 1.5em; }
+.file .was { margin-top: 0; }

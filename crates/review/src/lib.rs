@@ -7,6 +7,7 @@ mod act;
 mod change;
 mod desk;
 mod files;
+mod folder;
 mod http;
 mod seal;
 mod server;

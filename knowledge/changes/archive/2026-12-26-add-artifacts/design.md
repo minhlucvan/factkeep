@@ -2,7 +2,7 @@
 
 ## Context
 
-Four store calls exist, over facts whose value is JSON. Every store returns a value exactly as written. The stale rule and the review list already artifact on any fact. Other makers build on the contract today, so additions must not break them.
+Four store calls exist, over facts whose value is JSON. Every store returns a value exactly as written. The stale rule and the review list already work on any fact. Other makers build on the contract today, so additions must not break them.
 
 ## Goals / Non-Goals
 
@@ -21,6 +21,7 @@ Four store calls exist, over facts whose value is JSON. Every store returns a va
 | Table | Column names and rows | Table and CSV data |
 | Data | Any JSON | Settings, results, nested data |
 | File | Name, media type and bytes | Images and everything else |
+| Folder | For each path a SHA-256 and a size | An agent's definition, a site, a small program |
 
 ```json
 {"_artifact": {"title": "Spend in Q3", "body": {"markdown": "..."},
@@ -71,6 +72,10 @@ An approval does not change the artifact's own status, because that would add a 
 Stored text is untrusted, and an agent that can write facts can write one that looks like an approval. `add-review-app` seals each act of the person with a secret key. The core does not know the key. It takes a function that says whether a record is trusted, and `standing` counts only trusted decisions. The review list does not check seals: it only says what to look at, and an agent that wanted to hide its own proposal could mark it supported anyway. **Never use the review list to decide whether something was approved.**
 
 ## Decisions
+
+- **It is called an artifact.** It was a work until 26 December 2026. The owner uses the word artifact, and "work" is confusing beside agents that work on tasks. Nothing was released, so there is no old name to read.
+- **A folder is one artifact, and its files are always outside.** So one version, one approval and one conflict cover all of it. Rejected: one fact for each file, because then an agent could run with half of a new version. The path is the name in a JSON object, so it cannot occur twice.
+- **A path must fit every computer.** It is refused when read, on Linux too, because a folder made there is pulled on Windows and macOS. Rejected: changing the name while pulling, because then a push could not tell whose name is right.
 
 - **An artifact is a fact.** Rejected: a second kind of record, which needs new store calls, a second stale rule and a second history in every store. Reverse it if large values make the stores slow, and then move the body into parts.
 - **Decisions rest on the artifact.** Rejected: a list of versions with states, which would be a second way to say stale.
