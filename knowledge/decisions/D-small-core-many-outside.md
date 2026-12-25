@@ -53,19 +53,18 @@ When three people have each had several changes merged, the owner asks them to r
 
 Each is small, needs no knowledge of the core, and has a clear end:
 
-1. Run the shared suite on a Linux system, and report or repair what fails.
-2. Do the same on Windows without WSL.
-3. Follow [Existing notes](../../docs/existing-notes.md) with an old vault of your own, and report where it stops you.
-4. Improve one error message that did not tell you what to do next.
-5. Write settings for one well-known kind of notes, with an invented example.
-6. Add a case to the abuse list in `evals/abuse.py`.
-7. When the plugin test exists: write a processor for one kind of document that you use.
+1. Make the full check run on Windows without WSL. Today CI runs only the tests there.
+2. Follow [Existing notes](../../docs/existing-notes.md) with an old vault of your own, and report where it stops you.
+3. Improve one error message that did not tell you what to do next.
+4. Write settings for one well-known kind of notes, with an invented example.
+5. Add a case to the abuse list in `evals/abuse.py`.
+6. When the plugin test exists: write a processor for one kind of document that you use.
 
 ## Before the repository is public
 
 - The licence is confirmed: [[D-licence]]. Done.
 - There is a code of conduct with an address where a person answers.
-- The seven tasks above are issues.
+- The six tasks above are issues.
 
 ## What would reverse it
 
