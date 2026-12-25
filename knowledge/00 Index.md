@@ -19,7 +19,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
-- [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (proposed)
+- [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
@@ -38,10 +38,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 7 scenarios
+- [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 23 scenarios
+- [[specs/store/spec|store]]: 26 scenarios
 
 ## Open changes
 
+- [[changes/add-command-line/proposal|add-command-line]]
 
 <!-- auto:end -->

@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    At, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, Page, Period, Status, Store, StoreError,
-    Timestamp, Version, Write,
+    At, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NESTING, Page, Period, Status, Store,
+    StoreError, Timestamp, Version, Write,
 };
 
 use crate::TestClock;
@@ -294,6 +294,50 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
         .await
         .unwrap();
     assert_eq!(store.get_many(&[key("bare")], At::Latest).await.unwrap().remove(0).unwrap().fact, bare);
+}
+
+/// Scenario: store: Numbers have many digits
+pub async fn returns_numbers_exactly(store: impl Store, _: TestClock) {
+    // A fixed spread of bit patterns: a plain JSON reader gets some of them wrong in the last digit.
+    let mut bits = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut fractions = vec![0.1 + 0.2, f64::MAX, f64::MIN_POSITIVE, 5e-324, 1e23, 122.416_294_033_786_58];
+    while fractions.len() < 5_000 {
+        bits ^= bits << 13;
+        bits ^= bits >> 7;
+        bits ^= bits << 17;
+        fractions.extend(Some(f64::from_bits(bits)).filter(|number| number.is_finite()));
+    }
+    let whole = [u64::MAX, 0, 9_007_199_254_740_993];
+    let numbers = serde_json::json!({"whole": whole, "smallest": i64::MIN, "fractions": fractions});
+    let fact = Fact::new(numbers.clone(), Kind::Observed, Status::Supported);
+    store.commit(vec![Write { key: key("numbers"), fact }], vec![saw("numbers", None)]).await.unwrap();
+    assert_eq!(value(&store, "numbers", At::Latest).await, Some(numbers));
+}
+
+fn nested(levels: usize) -> Write {
+    let wrap = |inner, level| match level % 2 {
+        0 => serde_json::json!([inner]),
+        _ => serde_json::json!({"in": inner}),
+    };
+    let value = (0..levels).fold(serde_json::json!(1), wrap);
+    Write { key: key("deep"), fact: Fact::new(value, Kind::Observed, Status::Supported) }
+}
+
+/// Scenario: store: A value is nested too deeply
+pub async fn refuses_a_value_that_is_too_deep(store: impl Store, _: TestClock) {
+    for levels in [MAX_NESTING + 1, 200] {
+        let batch = vec![write("spend", 1), nested(levels)];
+        let refused = store.commit(batch, vec![saw("spend", None), saw("deep", None)]).await;
+        assert_eq!(refused, Err(StoreError::TooDeep(key("deep"))));
+        assert_eq!(value(&store, "spend", At::Latest).await, None);
+    }
+}
+
+/// Scenario: store: A value is as deep as allowed
+pub async fn accepts_a_value_as_deep_as_allowed(store: impl Store, _: TestClock) {
+    let deepest = nested(MAX_NESTING);
+    store.commit(vec![deepest.clone()], vec![saw("deep", None)]).await.unwrap();
+    assert_eq!(value(&store, "deep", At::Latest).await, Some(deepest.fact.value));
 }
 
 /// Scenario: store: The same fact is written again

@@ -85,10 +85,15 @@ fn verify(root: &Path) -> Result<(), String> {
 /// Archives a change, but only once everything passes and its test runs are recorded.
 fn archive(root: &Path, change: Option<String>) -> Result<(), String> {
     let change = change.ok_or("usage: cargo xtask archive <change>")?;
-    let record = root.join("knowledge/changes").join(&change).join("verification.md");
+    let folder = root.join("knowledge/changes").join(&change);
+    let record = folder.join("verification.md");
     let missing = notes::missing_runs(&std::fs::read_to_string(&record).unwrap_or_default());
     if !missing.is_empty() {
         return Err(format!("{}: fill in {} first", record.display(), missing.join(", ")));
+    }
+    let unnamed = notes::without_purpose(root, &folder).map_err(|error| error.to_string())?;
+    if !unnamed.is_empty() {
+        return Err(format!("{}: say what the capability is for, under `## Purpose`", unnamed.join(", ")));
     }
     verify(root)?;
     let openspec = root.join("node_modules/.bin/openspec");

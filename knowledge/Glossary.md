@@ -25,4 +25,7 @@ One word for each thing, in code, specs and talk.
 | Evidence | A source, and its exact words if it has words | citation |
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
-| Resolver | Host code that recomputes a derived fact | hook |
+| Plugin | A separate program that advises Factkeep: a selector, a processor or a resolver | extension, add-on |
+| Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
+| Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
+| Resolver | A plugin that proposes a new value for a derived fact | hook |

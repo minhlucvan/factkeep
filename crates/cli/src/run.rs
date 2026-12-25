@@ -1,0 +1,133 @@
+//! Finds the store and does what was typed.
+
+use std::path::PathBuf;
+
+use factkeep_app::{
+    Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, moment, system_clock,
+};
+use pollster::block_on;
+use serde_json::json;
+
+use crate::args::{Cli, Command, input};
+use crate::{Said, show};
+
+pub fn run(cli: Cli) -> Result<Said, Error> {
+    let here = std::env::current_dir()
+        .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
+    let clock = system_clock()?;
+    let named = named_store(cli.store)?;
+    if let Command::Init { dry } = &cli.command {
+        if cli.as_of.is_some() || cli.public_by.is_some() {
+            return Err(Error::PastView);
+        }
+        let store = named.ok_or_else(no_store)?;
+        return Ok(show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run));
+    }
+
+    let project = Project::find(&here)?;
+    let utc_offset = project.as_ref().map_or(0, |project| project.utc_offset);
+    let view = match (cli.as_of, cli.public_by) {
+        (None, None) => View::Latest,
+        (Some(date), None) => View::AsOf(moment(&date, utc_offset)?),
+        (None, Some(date)) => View::PublicBy(moment(&date, utc_offset)?),
+        // The parser misses this when one stands before the command and one after it.
+        (Some(_), Some(_)) => {
+            let problem = "--as-of and --public-by ask for two different views: use one of them";
+            return Err(Error::Invalid(problem.into()));
+        }
+    };
+    let (store, base): (String, PathBuf) = match (named, project) {
+        (Some(store), _) => (store, here),
+        (None, Some(project)) => (project.store, project.folder),
+        (None, None) => return Err(no_store()),
+    };
+    let store = AnyStore::open(&Address::parse(&store, &base)?, clock.clone())?;
+    let facts = Facts::new(store, clock).at(view)?;
+    execute(&facts, cli.command, utc_offset)
+}
+
+/// The store on the command line, or else in the environment.
+fn named_store(typed: Option<String>) -> Result<Option<String>, Error> {
+    let Some(store) = std::env::var_os("FACTKEEP_STORE").filter(|store| typed.is_none() && !store.is_empty())
+    else {
+        return Ok(typed);
+    };
+    let store = store.into_string();
+    store.map(Some).map_err(|_| Error::Address("FACTKEEP_STORE is not readable text: set it again".into()))
+}
+
+fn no_store() -> Error {
+    Error::Project(
+        "no store is named: start a project with `factkeep init --store vault://./knowledge`, or pass --store"
+            .into(),
+    )
+}
+
+/// Does one command on an open store. Days are this many minutes ahead of UTC.
+pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
+    Ok(match command {
+        Command::Init { .. } => return Err(Error::Invalid("`init` runs without a store".into())),
+        Command::Get { keys } => {
+            let answers = block_on(facts.get(&keys))?;
+            let missing: Vec<_> =
+                keys.iter().zip(&answers).filter(|(_, seen)| seen.is_none()).map(|(key, _)| key).collect();
+            if let Some(first) = missing.first().filter(|_| missing.len() == keys.len()) {
+                return Err(Error::NotFound((*first).clone()));
+            }
+            let found: Vec<_> = answers.iter().flatten().collect();
+            let json = json!({"facts": found, "missing": missing});
+            Said::new(show::facts(&found, &missing), json)
+        }
+        Command::Find { words, scope, status, kind, limit, after } => {
+            let search = Search { words: words.join(" "), scope, status, kind, after };
+            let found = block_on(facts.find(&search, limit))?;
+            Said::new(show::found(&found), json!(found))
+        }
+        Command::Explain { key } => {
+            let explained = block_on(facts.explain(&key))?;
+            Said::new(show::explanation(&explained), json!(explained))
+        }
+        Command::History { key } => {
+            let versions = block_on(facts.history(&key))?;
+            Said::new(show::history(&versions), json!({"versions": versions}))
+        }
+        Command::Add { key, fields, dry } => {
+            let written = block_on(facts.add(key, fields.fields(&[], utc_offset)?, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Set { key, saw, fields, clear, dry } => {
+            let fields = fields.fields(&clear, utc_offset)?;
+            if fields == Fields::default() {
+                return Err(Error::Invalid(
+                    "nothing to set: give a field, such as --value or --status".into(),
+                ));
+            }
+            let written = block_on(facts.set(key, saw, fields, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Link { key, source, dry } => {
+            let written = block_on(facts.link(&key, source, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Mv { from, to, dry } => {
+            let moved = block_on(facts.rename(&from, &to, dry.run))?;
+            Said::new(show::moved(&moved), json!(moved))
+        }
+        Command::Apply { file, dry } => {
+            let written = block_on(facts.apply(&Change::batch(&input(&file)?)?, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Due { scope, within } => {
+            let findings = block_on(facts.due(scope.as_ref(), within))?;
+            Said::new(show::due(&findings), json!({"findings": findings}))
+        }
+        Command::Check { scope } => {
+            let check = block_on(facts.check(scope.as_ref()))?;
+            Said { found_problems: !check.is_clean(), ..Said::new(show::check(&check), json!(check)) }
+        }
+        Command::Build { dry } => {
+            let files = facts.build(dry.run)?;
+            Said::new(show::built(&files, dry.run), json!({"files": files, "dry_run": dry.run}))
+        }
+    })
+}
