@@ -25,6 +25,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-store-vault",
             "serde",
             "serde_json",
+            "sha2",
             "thiserror",
             "toml",
         ],

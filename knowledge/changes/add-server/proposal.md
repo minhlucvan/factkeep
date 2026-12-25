@@ -25,4 +25,4 @@ Agents on several computers cannot share a store in one file. The owner asked fo
 
 ## Impact
 
-New crate `crates/server`. `crates/contract` gets the shapes for a store over a wire, `crates/mcp` can be used from another way in, and `crates/cli` gets one command. New outside crates: `axum`, `hyper`, `hyper-util` and `tokio-util` for HTTP, `sha2` for keys and files, `getrandom` for keys. The reasons are in the import rules.
+New crate `crates/server`. `crates/contract` gets the shapes for a store over a wire, `crates/mcp` can be used from another way in, and `crates/cli` gets one command. New outside crates: `axum`, `hyper`, `hyper-util` and `tokio-util` for HTTP, `sha2` for keys and files, `getrandom` for keys, and `rustix` to raise the limit of open files, because each client is one. The reasons are in the import rules.

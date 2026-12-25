@@ -1,10 +1,9 @@
 use std::path::Path;
 
+use factkeep_app::visible;
 use factkeep_contract::{Dependency, State};
 use factkeep_team::shapes::{Assigned, Claimed, Inbox, Line, Outbox};
 use factkeep_team::workspace::{Changes, Pulled, Sent};
-
-use crate::show::safe;
 
 pub fn nothing_ready() -> String {
     "No task is ready. To wait for one: factkeep inbox --wait\n".into()
@@ -17,10 +16,10 @@ fn tasks(number: usize) -> String {
 fn state(state: &State) -> String {
     match state {
         State::Open => "open".into(),
-        State::Claimed(claim) => format!("claimed by {} until {}", safe(&claim.by), claim.until),
-        State::Waiting(why) => format!("waits for a person: {}", safe(why)),
+        State::Claimed(claim) => format!("claimed by {} until {}", visible(&claim.by), claim.until),
+        State::Waiting(why) => format!("waits for a person: {}", visible(why)),
         State::Done => "done".into(),
-        State::Dropped(why) => format!("dropped: {}", safe(why)),
+        State::Dropped(why) => format!("dropped: {}", visible(why)),
     }
 }
 
@@ -30,7 +29,7 @@ pub fn line(line: &Line) -> String {
         line.key,
         line.version.0,
         state(&line.state),
-        safe(&line.title)
+        visible(&line.title)
     );
     if !line.blocked_by.is_empty() {
         let first: Vec<_> = line.blocked_by.iter().map(ToString::to_string).collect();
@@ -86,7 +85,7 @@ pub fn claimed(claimed: &Claimed) -> String {
         "You hold {}@{} until {until}\n  {}\nTo work on it in a folder: factkeep pull {}\n",
         held.task,
         held.claim.0,
-        safe(&task.title),
+        visible(&task.title),
         held.task
     )
 }
@@ -94,8 +93,8 @@ pub fn claimed(claimed: &Claimed) -> String {
 pub fn pulled(root: &Path, claimed: &Claimed, pulled: &Pulled) -> String {
     let mut text = format!(
         "{}\n  is in {}, with {} new. Read TASK.md there first.\n",
-        safe(&claimed.task.title),
-        safe(&root.display().to_string()),
+        visible(&claimed.task.title),
+        visible(&root.display().to_string()),
         if pulled.brought.len() == 1 { "1 file".into() } else { format!("{} files", pulled.brought.len()) }
     );
     if !pulled.left.is_empty() {
@@ -106,7 +105,7 @@ pub fn pulled(root: &Path, claimed: &Claimed, pulled: &Pulled) -> String {
 }
 
 fn paths(all: &[String]) -> String {
-    all.iter().map(|path| format!("  {}\n", safe(path))).collect()
+    all.iter().map(|path| format!("  {}\n", visible(path))).collect()
 }
 
 pub fn changes(changes: &Changes) -> String {
@@ -124,7 +123,7 @@ pub fn changes(changes: &Changes) -> String {
         text += &format!("next.json: {next} not sent yet\n");
     }
     for aside in asides {
-        text += &format!("Look at {} first: it is the version of someone else\n", safe(&aside.path));
+        text += &format!("Look at {} first: it is the version of someone else\n", visible(&aside.path));
     }
     if text.is_empty() { "Nothing has changed.\n".into() } else { text }
 }

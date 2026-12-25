@@ -244,6 +244,24 @@ impl Answer {
     }
 }
 
+/// Counts answers, so that a test can end a server in the middle of the work however fast the computer is.
+#[derive(Clone, Default)]
+pub struct Counter(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Counter {
+    pub fn add(&self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn reach(&self, many: usize) {
+        let start = Instant::now();
+        while self.0.load(std::sync::atomic::Ordering::SeqCst) < many {
+            assert!(start.elapsed() < WAIT, "the work does not go on");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
 /// Every file below a folder, with its bytes.
 pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut all = Vec::new();

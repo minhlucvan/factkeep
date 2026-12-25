@@ -17,6 +17,8 @@ pub struct Located {
     pub named: String,
     /// How many minutes days are ahead of UTC, if the store does not say so.
     pub utc_offset: i32,
+    /// The project around this folder, if there is one.
+    pub project: Option<Project>,
 }
 
 fn variable(name: &str) -> Result<Option<String>, Error> {
@@ -43,14 +45,14 @@ pub fn locate(typed: Option<&str>, here: &Path) -> Result<Located, Problem> {
         (named, here.to_owned())
     } else if let Some((folder, list)) = Workspace::around(here)? {
         (list.from.store, folder)
-    } else if let Some(project) = project {
-        (project.store, project.folder)
+    } else if let Some(project) = &project {
+        (project.store.clone(), project.folder.clone())
     } else if let Some(last) = Logins::read()?.last {
         (last, here.to_owned())
     } else {
         return Err(no_store().into());
     };
-    Ok(Located { address: Address::parse(&named, &base)?, named, utc_offset })
+    Ok(Located { address: Address::parse(&named, &base)?, named, utc_offset, project })
 }
 
 pub fn no_store() -> Error {

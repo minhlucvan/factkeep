@@ -38,8 +38,11 @@ pub enum Error {
     /// The project file is missing, wrong or already there.
     #[error("{0}")]
     Project(String),
-    /// Only a vault has notes to rebuild.
-    #[error("this store has no notes, so there are no lists to build: use a `vault://` store")]
+    /// There are no notes and no surfaces to build.
+    #[error(
+        "there is nothing to build: this store has no notes with lists, and `.factkeep.toml` names no `[[surface]]` \
+         for it"
+    )]
     NotAVault,
     /// The store refused or failed.
     #[error(transparent)]

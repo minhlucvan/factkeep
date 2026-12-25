@@ -2,14 +2,14 @@
 
 use std::io::{BufRead, IsTerminal};
 
-use factkeep_app::Error;
+use factkeep_app::{Error, visible};
 use factkeep_contract::Author;
 use factkeep_store_remote::Client;
 use serde_json::{Value, json};
 
 use crate::problem::Problem;
 use crate::settings::Logins;
-use crate::{Said, locate, show};
+use crate::{Said, locate};
 
 const WHERE: &str = "give the key on standard input, or in FACTKEEP_KEY";
 
@@ -49,7 +49,7 @@ pub fn login(address: &str, on_the_line: bool, author: &Author) -> Result<Said, 
     logins.keys.insert(client.address().to_owned(), key.to_owned());
     logins.last = Some(client.address().to_owned());
     let file = logins.save()?;
-    let word = |name: &str| show::safe(me[name].as_str().unwrap_or("?"));
+    let word = |name: &str| visible(me[name].as_str().unwrap_or("?"));
     let text = format!(
         "Logged in to {} as {}, who may {}, in the workspace {}\nYour key is in {}\nNext:\n  factkeep inbox\n",
         client.address(),

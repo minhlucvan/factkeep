@@ -304,7 +304,7 @@ The key comes from FACTKEEP_KEY, or else from standard input. It is kept in a fi
     },
     #[command(flatten)]
     Team(TeamCommand),
-    /// Rewrite the generated lists inside the notes of a vault
+    /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
     Build {
         #[command(flatten)]

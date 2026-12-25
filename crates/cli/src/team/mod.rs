@@ -6,7 +6,7 @@ mod show;
 
 use std::path::{Path, PathBuf};
 
-use factkeep_app::{Address, Error, Source};
+use factkeep_app::{Address, Error, Source, visible};
 use factkeep_contract::{Author, Clock, Key};
 use factkeep_team::shapes::{Answer, Ask, Assign, ClaimAsk, GiveUp, Held, NewTask, Push};
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
@@ -278,7 +278,6 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
 fn saved(office: &Office, record: factkeep_contract::Record, into: Option<PathBuf>) -> Result<Said, Problem> {
     let (key, version) = (record.key.clone(), record.version);
     let path = workspace::save(office, record, into.as_deref())?;
-    let text =
-        format!("Version {} of {key} is in {}\n", version.0, crate::show::safe(&path.display().to_string()));
+    let text = format!("Version {} of {key} is in {}\n", version.0, visible(&path.display().to_string()));
     Ok(Said::new(text, json!({"key": key, "version": version, "path": path})))
 }

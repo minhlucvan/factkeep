@@ -2,9 +2,11 @@
 
 mod artifact;
 mod past;
+mod plain;
 mod review;
 mod spread;
 mod staleness;
+mod surface;
 mod tasks;
 #[cfg(test)]
 mod testing;
@@ -14,6 +16,8 @@ pub use artifact::{
     number, problems, standing, weight,
 };
 pub use past::public_by;
+pub use plain::{cell, markdown, visible, visible_json};
 pub use review::{Finding, Reason, review};
 pub use staleness::stale;
+pub use surface::{Rendered, Surface, render};
 pub use tasks::{Brake, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, inputs, turn};

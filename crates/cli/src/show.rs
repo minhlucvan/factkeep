@@ -1,59 +1,34 @@
 //! Turns answers into text.
 //!
-//! Stored text may come from anyone, so nothing here prints it as it is: [`safe`] takes out what a terminal would
+//! Stored text may come from anyone, so nothing here prints it as it is: [`visible`] takes out what a terminal would
 //! obey, and every line of it is indented, so it cannot pass for a line of ours.
 
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use factkeep_app::{Check, Explanation, Finding, Found, Moved, Read, Reason, Seen, Written};
+use factkeep_app::{
+    Built, Check, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Written, visible,
+    visible_json,
+};
 use factkeep_contract::{Fact, Key, Record};
 use serde_json::{Value, json};
 
 use crate::Said;
-use crate::problem::Problem;
 
 const SHORT: usize = 60;
 
-/// One line of JSON. Its strings already escape most control characters. This adds the rest.
+/// One line of JSON.
 pub fn json(value: &Value) -> String {
-    let mut text = String::new();
-    for letter in value.to_string().chars() {
-        if obeyed(letter) {
-            text += &format!("\\u{:04x}", u32::from(letter));
-        } else {
-            text.push(letter);
-        }
-    }
-    text.push('\n');
-    text
+    visible_json(&value.to_string()) + "\n"
 }
 
-pub fn failure(report: &Problem) -> String {
-    let mut text = format!("error: {}\n", safe(&report.message).replace("\\u{a}", "\n"));
+pub fn failure(report: &crate::problem::Problem) -> String {
+    let mut text = format!("error: {}\n", visible(&report.message).replace("\\u{a}", "\n"));
     if let Some(current) = &report.current {
         text += "\nThe fact as it is now:\n";
         text += &record(current);
     }
     text
-}
-
-/// What a terminal acts on, or what makes text read in another order than it is stored.
-fn obeyed(letter: char) -> bool {
-    letter.is_control()
-        || matches!(letter, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-}
-
-pub fn safe(text: &str) -> String {
-    let mut out = String::new();
-    for letter in text.chars() {
-        if obeyed(letter) {
-            out.extend(letter.escape_unicode());
-        } else {
-            out.push(letter);
-        }
-    }
-    out
 }
 
 /// A value as text: strings without quotes, the rest as JSON.
@@ -67,7 +42,7 @@ fn short(text: &str) -> String {
     if cut.len() < line.len() {
         cut.push('…');
     }
-    safe(&cut)
+    visible(&cut)
 }
 
 /// The JSON word of a kind or a status.
@@ -90,7 +65,7 @@ fn reason(reason: &Reason) -> String {
         Reason::Due { date } => format!("look again by {date}"),
         Reason::Proposed => "proposed, so someone must accept or refuse it".into(),
         Reason::Disputed => "disputed".into(),
-        Reason::Unreadable { problem } => format!("cannot be read: {}", safe(problem)),
+        Reason::Unreadable { problem } => format!("cannot be read: {}", visible(problem)),
     }
 }
 
@@ -123,7 +98,7 @@ fn table(rows: &[Vec<String>]) -> String {
 fn part(text: &mut String, name: &str, content: &str) {
     for (index, line) in content.lines().enumerate() {
         let name = if index == 0 { name } else { "" };
-        text.push_str(format!("  {name:<9} {}", safe(line)).trim_end());
+        text.push_str(format!("  {name:<9} {}", visible(line)).trim_end());
         text.push('\n');
     }
 }
@@ -259,7 +234,11 @@ pub fn written(written: &Written) -> String {
         };
         vec![fact.key.to_string(), format!("version {}", fact.version.0), done.into()]
     };
-    table(&written.facts.iter().map(row).collect::<Vec<_>>())
+    let mut text = table(&written.facts.iter().map(row).collect::<Vec<_>>());
+    for warning in &written.warnings {
+        let _ = writeln!(text, "warning: {}", visible(warning));
+    }
+    text
 }
 
 pub fn moved(moved: &Moved) -> String {
@@ -279,37 +258,43 @@ pub fn due(due: &[Finding]) -> String {
     if due.is_empty() { "nothing is due\n".into() } else { findings(due) }
 }
 
+fn problem(text: &mut String, found: &Problem) {
+    let line = found.line.map(|line| format!(":{line}")).unwrap_or_default();
+    let _ = writeln!(text, "{}{line}  {}", visible(&found.path), visible(&found.problem));
+    part(text, "fix", &found.fix);
+}
+
 pub fn check(check: &Check) -> String {
     let empty = "there are no facts here, so none was checked: look at the store and the scope\n";
     if check.is_clean() {
         return if check.checked == 0 { empty } else { "nothing needs attention\n" }.into();
     }
     let mut text = String::new();
-    for problem in check.problems.iter().flatten() {
-        let line = problem.line.map(|line| format!(":{line}")).unwrap_or_default();
-        let _ = writeln!(text, "{}{line}  {}", safe(&problem.path), safe(&problem.problem));
-        part(&mut text, "fix", &problem.fix);
-    }
+    check.problems.iter().flatten().chain(&check.files).for_each(|found| problem(&mut text, found));
     let problems = check.problems.as_ref().map_or(0, Vec::len);
     text += &findings(&check.findings);
-    let _ = writeln!(text, "{} facts need attention, and {problems} problems in notes", check.findings.len());
+    let files = if check.files.is_empty() { "" } else { ", and files that do not follow the facts" };
+    let _ = writeln!(
+        text,
+        "{} facts need attention, and {problems} problems in notes{files}",
+        check.findings.len()
+    );
     if check.checked == 0 {
         text += empty;
     }
     text
 }
 
-pub fn built(files: &[String], dry_run: bool) -> String {
-    if files.is_empty() {
-        return "every list is up to date\n".into();
-    }
+pub fn built(built: &Built, dry_run: bool) -> String {
     let done = if dry_run { "would change" } else { "changed" };
-    files.iter().map(|file| format!("{done} {}\n", safe(file))).collect()
+    let mut text: String = built.files.iter().map(|file| format!("{done} {}\n", visible(file))).collect();
+    built.problems.iter().for_each(|found| problem(&mut text, found));
+    if text.is_empty() { "every list and file is up to date\n".into() } else { text }
 }
 
 pub fn init(made: &[PathBuf], dry_run: bool) -> Said {
     let paths: Vec<String> = made.iter().map(|path| path.display().to_string()).collect();
     let done = if dry_run { "would make" } else { "made" };
-    let text = paths.iter().map(|path| format!("{done} {}\n", safe(path))).collect();
+    let text = paths.iter().map(|path| format!("{done} {}\n", visible(path))).collect();
     Said::new(text, json!({"made": paths, "dry_run": dry_run}))
 }

@@ -1,6 +1,8 @@
 //! Finds the store and does what was typed.
 
-use factkeep_app::{Change, Error, Facts, Fields, Project, Search, View, author_from, moment, system_clock};
+use factkeep_app::{
+    Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
+};
 use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -51,7 +53,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
     }
 
-    let Located { address, named, utc_offset } = locate(typed.as_deref(), &here)?;
+    let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
     let store = open(&address, typed.as_deref(), &author, clock.clone())?;
     let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
     if let Command::Review { by, files } = cli.command {
@@ -70,7 +72,8 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
             return Err(Error::Invalid(problem.into()).into());
         }
     };
-    let facts = Facts::new(store, clock).by(author.clone());
+    let surfaces = project.and_then(|project| Surfaces::of(&project, &address, utc_offset));
+    let facts = Facts::new(store, clock).by(author.clone()).with_surfaces(surfaces);
     if let Command::Serve { .. } = cli.command {
         factkeep_mcp::serve(&facts, view, utc_offset, author)?;
         // Standard output belongs to the protocol, so nothing is left to say.
@@ -143,8 +146,13 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             Said { found_problems: !check.is_clean(), ..Said::new(show::check(&check), json!(check)) }
         }
         Command::Build { dry } => {
-            let files = facts.build(dry.run)?;
-            Said::new(show::built(&files, dry.run), json!({"files": files, "dry_run": dry.run}))
+            let built = block_on(facts.build(dry.run))?;
+            let mut json = json!(built);
+            json["dry_run"] = json!(dry.run);
+            Said {
+                found_problems: !built.problems.is_empty(),
+                ..Said::new(show::built(&built, dry.run), json)
+            }
         }
     })
 }
