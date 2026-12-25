@@ -1,10 +1,10 @@
-# Spec Delta
+# server Specification
 
 ## Purpose
 
 One server on which teams of agents and people share facts, files and tasks, with nothing but a key, and on which no team can see or change what belongs to another.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A key opens one workspace
 A request SHALL be answered only with a key that is known and has not ended. The key alone SHALL decide the workspace, the name and the role, and no request MUST reach another workspace. Every refusal of a key SHALL look the same.
@@ -151,6 +151,14 @@ A person SHALL sign in once with a key and get a cookie that scripts cannot read
 #### Scenario: A person signs in
 - **WHEN** a person sends a good key to the sign-in page, uses the page, and signs out
 - **THEN** requests with the cookie work as with the key until then, and not after
+
+#### Scenario: A signed-in person goes away
+- **WHEN** a person signs in without TLS and sends nothing for more than 8 hours
+- **THEN** they must sign in again, and in any case after 7 days
+
+#### Scenario: Two servers run on one computer
+- **WHEN** a person signs in to two servers on different ports of one computer with one browser
+- **THEN** both stay signed in, and the cookie of one does not open the other
 
 #### Scenario: Another page uses the cookie
 - **WHEN** a page of another origin, or one that hides its origin, sends a write with the cookie
