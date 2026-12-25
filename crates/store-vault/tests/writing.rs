@@ -439,6 +439,56 @@ fn gives_up_when_git_stays_busy() {
     });
 }
 
+/// `git commit` reads the last commit first and the index second. If a person starts it when our commit is the last
+/// and the index does not hold our notes yet, their commit takes our notes out again.
+///
+/// Scenario: vault-store: Another program commits
+#[test]
+fn the_index_holds_a_note_before_the_branch_does() {
+    let repo = with_other_work();
+    let store = repo.open();
+    // Git calls this hook when the branch has just moved.
+    repo.hook(
+        "reference-transaction",
+        "[ \"$1\" = committed ] || exit 0\nunset GIT_INDEX_FILE\ngit ls-files -s > .git/index-then\n\
+         git ls-tree -r HEAD > .git/branch-then\nls .git/index.lock > .git/lock-then",
+    );
+    write(&store, &[("spend", number(2), Some(1)), ("fresh", number(1), None)]).unwrap();
+    let blob = |list: &str, name: &str, field: usize| {
+        let line =
+            repo.text(list).lines().find(|line| line.ends_with(&format!("\t{name}"))).map(str::to_owned);
+        line.and_then(|line| line.split_whitespace().nth(field).map(str::to_owned))
+    };
+    for name in ["spend.md", "fresh.md"] {
+        let branch = blob(".git/branch-then", name, 2);
+        assert!(branch.is_some(), "{name}");
+        assert_eq!(blob(".git/index-then", name, 1), branch, "{name}");
+    }
+    // Nobody else can write the index in between.
+    assert!(repo.text(".git/lock-then").contains("index.lock"));
+    assert!(!repo.dir.path().join(".git/index.lock").exists());
+}
+
+/// If Factkeep is killed during a commit, no one is left to take its lock away.
+///
+/// Scenario: vault-store: Git is busy
+#[test]
+fn takes_away_only_a_lock_of_its_own() {
+    let repo = with_other_work();
+    let store = repo.open();
+    let lock = repo.dir.path().join(".git/index.lock");
+    std::fs::write(&lock, "factkeep\n").unwrap();
+    std::fs::write(repo.dir.path().join(".git/factkeep-index.lock"), "half").unwrap();
+    write(&store, &[("spend", number(2), Some(1))]).unwrap();
+    assert!(!lock.exists());
+
+    // Git writes the new index into its own lock.
+    std::fs::copy(repo.dir.path().join(".git/index"), &lock).unwrap();
+    let before = std::fs::read(&lock).unwrap();
+    assert!(write(&store, &[("spend", number(3), Some(2))]).is_err());
+    assert_eq!(std::fs::read(&lock).unwrap(), before);
+}
+
 /// A person commits while the store does.
 #[test]
 fn works_beside_a_person() {
