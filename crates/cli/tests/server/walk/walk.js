@@ -427,9 +427,13 @@ async function facts(step) {
   });
   await step("many facts are one line after the rest, and it leads to them", async () => {
     await store("rents/old", { value: 1, kind: "observed", status: "disputed" });
-    // Enough on the page before them that they are out of sight at first.
+    // More documents than the page draws at once. They must not push the facts out of sight, also not a moment later.
     const old = { _artifact: { title: "Old", body: { markdown: "Words" } } };
-    for (let at = 0; at < 30; at++) await store(`old/r${at}`, { value: old, kind: "observed", status: "superseded" });
+    const names = Array.from({ length: 400 }, (_, at) => `old/r${at}`);
+    await as("people/cy", "/v1/store/commit", {
+      writes: names.map((key) => ({ key, fact: { value: old, kind: "observed", status: "superseded" } })),
+      expected: names.map((key) => ({ key, version: null })),
+    });
     await push("agents/writer", [document_("reports/north", null, "Words", "The report")]);
     await as("agents/writer", "/v1/team/push", { facts: Array.from({ length: 12 }, (_, at) => propose(`rents/r${at}`, at)) });
     await load("/");
@@ -438,7 +442,10 @@ async function facts(step) {
     is("the report first, and one line", rows.length === 2 && rows[0].textContent.includes("The report") && rows[1].textContent.includes("12 facts wait"));
     rows[1].querySelector("a").click();
     const list = await until("the facts", () => one("details.facts[open]"));
-    is("in sight", list.getBoundingClientRect().top < view.innerHeight);
+    const inSight = () => list.isConnected && list.getBoundingClientRect().top >= 0 && list.getBoundingClientRect().top < view.innerHeight / 2;
+    is("in sight at once", inSight());
+    await pause(1500);
+    is("in sight later", inSight());
     is("those that wait first", [...list.querySelectorAll("li")].slice(0, 12).every((row) => row.textContent.includes("rents/r")));
   });
 }

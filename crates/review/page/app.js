@@ -268,6 +268,7 @@ function drawHome(view) {
     class: "find", type: "search", placeholder: "Find an artifact", "aria-label": "Find an artifact",
     oninput: (event) => draw(event.target.value.trim().toLowerCase()),
   });
+  // Whoever comes for the facts gets them first. A jump down to them would miss, because long lists grow on the way.
   const wanted = new URLSearchParams(location.search).has("facts");
   const facts = view.facts_total > 0 && h("details", { class: "facts", open: wanted ? true : null },
     h("summary", {}, `${many(view.facts_total, "fact needs", "facts need")} attention`),
@@ -275,8 +276,7 @@ function drawHome(view) {
     view.facts_total > view.facts.length && h("p", { class: "soft small" }, `The first ${view.facts.length} are shown.`));
   const empty = !view.artifacts.length && h("p", { class: "empty" },
     "No artifacts yet. When an agent makes a document, a table or a page, it appears here for you to review.");
-  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", find || "", empty || lists, facts || ""));
-  if (wanted && facts) requestAnimationFrame(() => facts.scrollIntoView({ block: "start" }));
+  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", wanted && facts || "", find || "", empty || lists, !wanted && facts || ""));
 }
 
 /** Facts that the store holds and cannot read, each with the fix. The words come from files, so they are only text. */

@@ -29,6 +29,14 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 111 filtered out; fi
 
 The first try to repair the news gave a function a name that the page already had. The page then did not start, and all nine walks failed. No other test noticed.
 
+## The way to the facts
+
+At first the line led to the end of the page, by scrolling there. The walk failed for the lead in 3 of 6 runs with "not: in sight". The page scrolled one picture after it was drawn, and the walk sometimes looked in between.
+
+That was not all. The walks had run without animation. With it, and with 400 documents on the page, the page stopped at 10,069 pixels while the facts were 9,878 pixels further down, in 3 of 3 runs: long lists grow while the page scrolls. So whoever comes through that line now gets the facts first, and nothing scrolls.
+
+The walk now has 400 documents, looks at once and again after 1.5 seconds, and runs with animation, as all walks do except the one with the keyboard. On the old page it failed 5 of 5 times with "in sight at once". On the new one it passed 25 of 25 times on a quiet computer and 25 of 25 times beside 12 busy programs (load average 15 on 10 cores).
+
 ## Broken on purpose
 
 | Change | Noticed by |
@@ -38,7 +46,7 @@ The first try to repair the news gave a function a name that the page already ha
 | Facts are not on the board | the walk `facts` |
 | Many facts are rows of their own | the walk `facts` |
 | The line leads to a closed list | the walk `facts` |
-| The line leads to the top of the page | the walk `facts`, after it had more on the page |
+| The facts are at the end again, or not there | the walk `facts` |
 | Other facts stand before those that wait | the walk `facts` |
 
 News waits in two places: before it asks, and after the answer if an act began meanwhile. Taking away only one of them was not noticed, because the other one covers for it.

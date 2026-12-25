@@ -23,7 +23,8 @@ const LONGEST: Duration = Duration::from_secs(180);
 fn walk(name: &str) {
     let (say, hear) = mpsc::channel();
     let door = Door::open(say);
-    let browser = Browser::open(&format!("http://{}/walk?{name}", door.address));
+    // Most people let pages move, so most walks do too. Only the one that looks after each key press cannot wait.
+    let browser = Browser::open(&format!("http://{}/walk?{name}", door.address), name == "narrow");
     door.give(browser);
     let mut last = "it began".to_owned();
     loop {
