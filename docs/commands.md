@@ -373,7 +373,9 @@ factkeep find --as-of 2020-01-01
 no facts found
 ```
 
-**`--public-by`: what could anyone have known by that day?** It uses the public date. The price of 20 was public in February, and the price of 25 in May:
+**`--public-by`: what could anyone have known by that day?** It uses the public date. The price of 20 was public in February, and the price of 25 in May.
+
+A public date belongs to one value. If you change the value and do not give `--public` again, the new value has no public date and counts as public from the day it was recorded. To correct a value that was copied wrongly, give the same date again.
 
 ```sh
 factkeep find --public-by 2026-03-01

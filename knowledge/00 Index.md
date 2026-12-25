@@ -42,7 +42,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Specs
 
 - [[specs/asking/spec|asking]]: 18 scenarios
-- [[specs/changing-facts/spec|changing-facts]]: 19 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 21 scenarios
 - [[specs/command-line/spec|command-line]]: 19 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 38 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios

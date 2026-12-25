@@ -66,6 +66,8 @@ fn other_fields_stay() {
 
     world.set("spend", 1, json!({"value": 2}));
     expected.value = json!(2);
+    // The one date that belongs to the value and not to the fact.
+    expected.public_at = None;
     assert_eq!(world.seen("spend").record.fact, expected);
 
     world.set("spend", 2, json!({"due": null, "valid": {"until": noon("03-01")}}));
@@ -387,4 +389,28 @@ fn a_mistake_in_a_batch_names_its_change() {
         let message = said(text);
         assert!(message.contains(" column ") && message.contains("looks like"), "{message}");
     }
+}
+
+/// Scenario: changing-facts: A new value has no public date yet
+#[test]
+fn a_new_value_does_not_take_the_old_public_date() {
+    let world = World::new();
+    let observed = |value: i64| json!({"value": value, "kind": "observed", "public_at": noon("03-01")});
+    let shown = |day: &str| get(&world.public_by(day), "price").map(|seen| seen.record.fact.value);
+    world.on("03-02").add("price", observed(100));
+    world.on("05-10").set("price", 1, json!({"value": 200}));
+    assert_eq!(world.seen("price").record.fact.public_at, None);
+    assert_eq!((shown("04-01"), shown("05-11")), (Some(json!(100)), Some(json!(200))));
+    // A copy that was wrong is mended by saying the date again.
+    world.on("05-12").set("price", 2, observed(110));
+    assert_eq!(shown("04-01"), Some(json!(110)));
+}
+
+/// Scenario: changing-facts: The value stays and something else changes
+#[test]
+fn the_same_value_keeps_its_public_date() {
+    let world = World::new();
+    world.add("price", json!({"value": 100, "kind": "observed", "public_at": noon("03-01")}));
+    world.set("price", 1, json!({"value": 100, "text": "a month", "due": noon("06-01")}));
+    assert_eq!(world.seen("price").record.fact.public_at, Some(noon("03-01")));
 }
