@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use factkeep_contract::wire::Refusal;
@@ -33,6 +33,8 @@ struct Office {
     lies: Cell<bool>,
     /// What someone else writes just before the next push arrives.
     in_between: RefCell<Option<(Key, Value)>>,
+    /// A file that someone writes while the bytes of another arrive.
+    saves: RefCell<Option<PathBuf>>,
     pushes: Cell<usize>,
 }
 
@@ -60,6 +62,7 @@ impl Office {
             gives: Cell::new(usize::MAX),
             lies: Cell::new(false),
             in_between: RefCell::default(),
+            saves: RefCell::default(),
             pushes: Cell::new(0),
         }
     }
@@ -163,6 +166,10 @@ impl Desk for Office {
 
     fn fetch(&self, file: &Hash, into: &mut dyn std::io::Write) -> Result<(), Box<Refusal>> {
         let bytes = self.files.borrow().get(file).cloned().ok_or_else(|| refusal("not_found"))?;
+        if let Some(path) = self.saves.take() {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "Mine").unwrap();
+        }
         if self.gives.get() == 0 {
             into.write_all(&bytes[..bytes.len() / 2]).unwrap();
             return Err(refusal("network"));
@@ -582,6 +589,16 @@ fn wrong_bytes_get_no_name() {
     assert!(!place.path().join("inputs/web/site.folder/css/site.css").exists());
     office.lies.set(false);
     pull(&office, &claimed, place.path()).unwrap();
+}
+
+#[test]
+fn a_file_that_is_saved_meanwhile_is_not_overwritten() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let file = place.path().join("inputs/web/site.folder/css/site.css");
+    office.saves.replace(Some(file.clone()));
+    pull(&office, &claimed, place.path()).unwrap_err();
+    assert_eq!(fs::read_to_string(file).unwrap(), "Mine");
 }
 
 /// Scenario: agent-workspace: A link among the outputs

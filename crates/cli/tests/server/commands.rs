@@ -205,6 +205,7 @@ fn a_key_on_the_command_line_is_refused() {
         let error = someone.refused_in(&someone.work, args);
         let message = error["message"].as_str().unwrap();
         assert!(message.contains("standard input") && message.contains("FACTKEEP_KEY"), "{message}");
+        assert!(message.contains("history of the shell"), "it must say why: {message}");
         assert!(!message.contains("fk_secret"), "{message}");
     }
     assert!(!someone.home.join(".config").exists());
@@ -283,6 +284,11 @@ fn one_task_from_asking_to_done() {
 
         let inbox = works.json(&["inbox"]);
         assert_eq!((&inbox["ready"][0]["key"], &inbox["ready_total"]), (&json!(task), &json!(1)));
+        // A folder with something in it is refused before the claim, so nothing is held for nothing.
+        fs::create_dir(works.work.join("full")).unwrap();
+        works.write("full/mine.md", "Mine\n");
+        assert_eq!(works.refused_in(&works.work, &["pull", "--into", "full"])["code"], "folder");
+        assert_eq!(works.json(&["inbox"])["ready_total"], 1);
         let pulled = works.json(&["pull"]);
         let folder = PathBuf::from(pulled["folder"].as_str().unwrap());
         assert!(folder.ends_with("report"), "{pulled}");
@@ -438,6 +444,12 @@ fn an_agent_is_a_folder() {
         let proposed = works.refused_in(&works.work, &["artifact", "put", "agents/editor", "other.md"]);
         assert_eq!(proposed["code"], "conflict");
         works.json(&["artifact", "put", "agents/editor", "other.md", "--saw", "1"]);
+
+        // Each version can still be had, also when it is not the newest.
+        works.json(&["artifact", "get", "agents/editor@1", "--into", "first"]);
+        assert_eq!(fs::read_to_string(works.work.join("first/AGENTS.md")).unwrap(), "# Editor\n");
+        works.json(&["artifact", "get", "agents/editor", "--into", "newest.md"]);
+        assert_eq!(fs::read_to_string(works.work.join("newest.md")).unwrap(), "# Other\n");
 
         // Only what a person accepted starts as this agent.
         let got = asks.json(&["agent", "pull", "editor"]);
