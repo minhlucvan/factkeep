@@ -232,7 +232,10 @@ impl Calls {
 
         let problems = match after {
             Some(_) => Vec::new(),
-            None => block_on(self.facts.check(search.scope.as_ref()))?.problems.unwrap_or_default(),
+            None => {
+                let check = block_on(self.facts.check(search.scope.as_ref()))?;
+                check.problems.into_iter().flatten().chain(check.files).collect()
+            }
         };
         let all_problems = problems.len();
         let problems = fit(problems.into_iter().map(short_problem).collect());
@@ -287,7 +290,7 @@ impl Calls {
         let total = facts.len();
         let facts = fit(facts);
         let commit = written.commit.map(|commit| commit.0);
-        Ok(json(&Wrote { commit, dry_run, more: total - facts.len(), facts }))
+        Ok(json(&Wrote { commit, dry_run, more: total - facts.len(), facts, warnings: written.warnings }))
     }
 }
 

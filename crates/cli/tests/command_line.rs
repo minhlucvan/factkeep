@@ -540,3 +540,93 @@ fn a_check_of_plain_pages_does_not_look_clean() {
     let text = said(&["check", "--store", "vault://."]);
     assert!(text.contains("soon") && !text.contains("no facts here"), "{text}");
 }
+
+/// A folder whose store has a table and pages. The two ways to keep facts must give the same files.
+fn with_files(store: &str) -> TempDir {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    assert_eq!(code(&run(here, &["init", "--store", store])), 0);
+    let mut settings = fs::read_to_string(here.join(".factkeep.toml")).unwrap();
+    settings += "[[surface]]\npath = \"out/all.csv\"\n[[surface]]\npath = \"out/pages\"\nscope = \"price\"\n";
+    fs::write(here.join(".factkeep.toml"), settings).unwrap();
+    folder
+}
+
+/// Scenario: file-surface: Two programs write at once
+#[test]
+fn programs_that_write_at_once_leave_complete_files() {
+    for store in ["sqlite://facts.db", "vault://./notes"] {
+        let folder = with_files(store);
+        let here = folder.path();
+        let keys: Vec<String> = (0..12).map(|number| format!("price/p{number}")).collect();
+        let add = |key: &String| {
+            command(here, &["add", key, "--value", "1", "--kind", "asserted"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let mut running: Vec<_> = keys.iter().map(add).collect();
+        let done: Vec<bool> = running.iter_mut().map(|one| one.wait().unwrap().success()).collect();
+        assert!(done.iter().any(|done| *done), "{store}");
+        let (table, page) = (
+            fs::read_to_string(here.join("out/all.csv")),
+            fs::read_to_string(here.join("out/pages/price.md")),
+        );
+        let (table, page) = (table.unwrap(), page.unwrap());
+        for (key, done) in keys.iter().zip(done) {
+            assert_eq!(table.contains(&format!("{key},")), done, "{store}: {key}\n{table}");
+            assert_eq!(page.contains(&format!("- {key}:")), done, "{store}: {key}\n{page}");
+        }
+        assert_eq!(out(&run(here, &["build"])), "every list and file is up to date\n", "{store}");
+    }
+}
+
+/// Scenario: file-surface: Another store is asked
+#[test]
+fn a_store_named_by_hand_makes_no_files() {
+    let folder = with_files("sqlite://facts.db");
+    let here = folder.path();
+    assert_eq!(code(&run(here, &["add", "mine", "--value", "1", "--kind", "asserted"])), 0);
+    let before = fs::read_to_string(here.join("out/all.csv")).unwrap();
+    fs::create_dir(here.join("else")).unwrap();
+    run(&here.join("else"), &["init", "--store", "sqlite://other.db"]);
+    let other = ["--store", "sqlite://else/other.db", "add", "foreign", "--value", "1", "--kind", "asserted"];
+    assert_eq!(code(&run(here, &other)), 0);
+    let mut named = command(here, &["add", "foreign-too", "--value", "1", "--kind", "asserted"]);
+    assert_eq!(code(&named.env("FACTKEEP_STORE", "sqlite://else/other.db").output().unwrap()), 0);
+    assert_eq!(fs::read_to_string(here.join("out/all.csv")).unwrap(), before);
+}
+
+/// Scenario: file-surface: Someone edits a made file
+#[test]
+fn commands_name_a_file_that_was_edited() {
+    let folder = with_files("sqlite://facts.db");
+    let here = folder.path();
+    let batch = r#"[{"key": "price/a", "set": {"value": 1, "kind": "asserted", "status": "supported"}}]"#;
+    fs::write(here.join("batch.json"), batch).unwrap();
+    assert_eq!(out(&run(here, &["apply", "batch.json"])), "price/a  version 1  written\n");
+    assert!(fs::read_to_string(here.join("out/pages/price.md")).unwrap().contains("- price/a: 1 (v1)"));
+    assert_eq!(code(&run(here, &["check"])), 0);
+
+    fs::write(here.join("out/all.csv"), "mine").unwrap();
+    let set = run(here, &["set", "price/a", "--saw", "1", "--value", "2"]);
+    assert_eq!(code(&set), 0, "the fact is stored");
+    assert!(
+        out(&set).contains("warning: the facts are stored") && out(&set).contains("out/all.csv"),
+        "{}",
+        out(&set)
+    );
+    for args in [&["check"][..], &["build"], &["build", "--dry-run"]] {
+        let named = run(here, args);
+        assert_eq!(code(&named), 1, "{args:?}");
+        assert!(out(&named).contains("out/all.csv  was changed by hand"), "{}", out(&named));
+    }
+    assert_eq!(
+        json(here, &["set", "price/a", "--saw", "2", "--value", "3"])["warnings"].as_array().unwrap().len(),
+        1
+    );
+    // A past view has no files, so it says nothing of them.
+    assert_eq!(code(&run(here, &["check", "--as-of", "2020-01-01"])), 0);
+}

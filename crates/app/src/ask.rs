@@ -158,6 +158,7 @@ impl Facts<AnyStore> {
             _ => None,
         };
         let (checked, findings) = self.findings(scope, 0).await?;
-        Ok(Check { checked, problems, findings })
+        let files = self.behind().await?;
+        Ok(Check { checked, problems, findings, files })
     }
 }

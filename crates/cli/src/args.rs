@@ -15,7 +15,7 @@ use serde_json::Value;
 #[command(after_help = "\
 Dates are a day such as 2026-12-25, which counts until its end, or a moment such as 2026-12-25T09:30:00Z.
 A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION and FACTKEEP_PERSON.
-Exit codes: 0 done, 1 `check` found something, 2 the command could not do its work.")]
+Exit codes: 0 done, 1 something needs attention, 2 the command could not do its work.")]
 pub struct Cli {
     /// The store: vault://FOLDER or sqlite://FILE. Else FACTKEEP_STORE, else the nearest .factkeep.toml
     #[arg(long, global = true, help_heading = "For every command", value_name = "ADDRESS")]
@@ -173,7 +173,7 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[arg(long, required = true)]
         mcp: bool,
     },
-    /// Rewrite the generated lists inside the notes of a vault
+    /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
     Build {
         #[command(flatten)]

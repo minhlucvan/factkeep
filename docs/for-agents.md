@@ -4,7 +4,7 @@ How an AI agent uses Factkeep. It is written for the agent and for the person wh
 
 ## The short version
 
-1. Add `--json` to every command. Look at the exit code first: 0 is done, 1 means that `check` found something, 2 is an error.
+1. Add `--json` to every command. Look at the exit code first: 0 is done, 1 means that something needs attention, 2 is an error.
 2. Before you use a fact, look at its `status` **and** its `reasons`.
 3. Before you change a fact, read it, and pass the version you read as `--saw`.
 4. Give each fact its source. If it is built on other facts, name them with `--rests-on`.

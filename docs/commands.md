@@ -29,7 +29,7 @@ Factkeep looks for the address of the store in this order, and takes the first i
 
 A relative path in `.factkeep.toml` counts from the folder of that file. Else it counts from the folder where you are. `~` is not understood: write the whole path.
 
-`.factkeep.toml` can hold two settings:
+`.factkeep.toml` can hold two settings, and the [files to make from facts](#facts-as-files):
 
 ```sh
 cat > .factkeep.toml <<'END'
@@ -50,7 +50,7 @@ END
 | `factkeep link` | Makes a fact rest on one more source, or on its newest version | yes |
 | `factkeep mv` | Moves a fact to a new key, with the facts that rest on it | yes |
 | `factkeep apply` | Writes a batch of changes from JSON as one commit | yes |
-| `factkeep build` | Fills the marked lists in the notes of a vault | yes |
+| `factkeep build` | Brings the [files made from facts](#facts-as-files) up to date, and fills the marked lists in the notes of a vault | yes |
 | `factkeep get` | Shows facts by key | no |
 | `factkeep find` | Finds facts by words, scope, status, kind or writer | no |
 | `factkeep explain` | Shows what a fact was built from and what rests on it | no |
@@ -201,7 +201,7 @@ cost/hosting-year  version 4  written
 
 ### build
 
-Only for a vault. Writes a table between two marks in a note and changes nothing else in it. It does not commit. [Existing notes](existing-notes.md#lists-that-fill-themselves) shows one.
+Makes the [files that your project names](#facts-as-files). In a vault it also writes a table between two marks in a note and changes nothing else in it. [Existing notes](existing-notes.md#lists-that-fill-themselves) shows one. It does not commit. It ends with 1 if it left a file alone, and says why.
 
 ## Read
 
@@ -465,11 +465,11 @@ In a dry run, `commit` and `recorded_at` are `null`.
 | `find` | `facts`, `total`, `next`, and `unreadable` if there are any |
 | `explain` | `fact`, `rests_on`, `used_by`, and `unreadable` if there are any |
 | `history` | `versions` |
-| `add`, `set`, `link`, `apply` | `commit`, `recorded_at`, `facts` |
+| `add`, `set`, `link`, `apply` | `commit`, `recorded_at`, `facts`, and `warnings` if there are any |
 | `mv` | The same, and `still_stale` |
 | `due` | `findings` |
-| `check` | `findings`, and `problems`, which is `null` if no notes were looked at |
-| `build` | `files`, `dry_run` |
+| `check` | `checked`, `findings`, `problems`, which is `null` if no notes were looked at, and `files` if any do not follow the facts |
+| `build` | `files`, `dry_run`, and `problems` if it left files alone |
 | `init` | `made`, `dry_run` |
 
 `--help` and `--version` print plain text, also with `--json`.
@@ -479,7 +479,7 @@ In a dry run, `commit` and `recorded_at` are `null`.
 | Code | Meaning |
 | --- | --- |
 | 0 | Done |
-| 1 | `check` found something that needs attention. Only `check` uses this code |
+| 1 | `check` found something that needs attention, or `build` left a file alone |
 | 2 | The command could not do what you asked |
 
 ## Errors
@@ -530,7 +530,7 @@ The message can change between releases. The code does not. `current` is there w
 | `busy` | The store kept changing while it was read | Try again |
 | `address` | The address names no store | Correct the address, or run `init` |
 | `project` | `.factkeep.toml` is missing, wrong or already there | Read the message |
-| `not_a_vault` | `build` was used on a store without notes | Use a vault |
+| `not_a_vault` | `build` was used, but there are no notes and no files to make | Use a vault, or name a `[[surface]]` |
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 
@@ -565,3 +565,51 @@ price/domain  version 1, proposed, asserted
 - **This is not proof.** A writer can give any name. Use it to trace changes and to check them again, never to decide what to trust or allow.
 - A name has 1 to 200 characters, without a line break and without a space at its ends. A wrong one stops every command.
 - In a vault the names are in the message of the Git commit. So whoever can read the repository can read them, also the name of the session. If a commit has no such names, the version shows the name of its Git author as the person, and never the address.
+
+## Facts as files
+
+People, agents and programs that do not know Factkeep can read your facts as plain files. Name the files in `.factkeep.toml`:
+
+```sh
+cat >> .factkeep.toml <<'END'
+
+[[surface]]
+path = "out/facts"
+scope = "cost"
+
+[[surface]]
+path = "out/prices.csv"
+scope = "price"
+END
+factkeep build
+cat out/facts/cost.md
+```
+
+```text
+changed out/facts/cost.md
+changed out/prices.csv
+<!-- Made by Factkeep. Editing this file changes no fact: use `factkeep set`. -->
+
+- cost/hosting-year: **STALE because of price/hosting; only proposed:** 300 (v4; from price/hosting, tax/sales)
+  > Twelve months.
+```
+
+From now on, every change through Factkeep also brings these files up to date, from an agent too. The cost is stale here because `price/hosting` got a new version further up on this page.
+
+The end of `path` says what you get. Without `scope`, it holds all facts.
+
+| `path` ends with | You get |
+| --- | --- |
+| `/`, or no ending | A folder of Markdown pages, one for each part of the keys: `price/hosting` stands in `price.md` |
+| `.md` | One Markdown page |
+| `.csv` | A table for spreadsheets and data tools |
+| `.json` | One object for programs, with each fact on its own line |
+
+- **A value that you should not simply use is marked before the value**, in the same line as its key. In CSV and JSON, look at `status` and `why`. There, a `supported` fact that rests on something that changed has the status `stale`.
+- **A day alone changes no file.** So a file shows the date to look again, but does not say that it has come.
+- **An edit by hand is never overwritten.** The file then stops following the facts. Every write warns you, and `factkeep check` says what to do. Editing a file does not change a fact.
+- `.factkeep.files.json` remembers which files Factkeep made. If you put the files in Git, put it there too. You can leave out `.factkeep.lock`.
+- Only the store in `.factkeep.toml` has files. With `--store`, none is made.
+- If you change a note of a vault by hand, the files are behind until the next write or `factkeep build`. `factkeep check` says so.
+
+Everyone who can open the folder can read every fact in the files.

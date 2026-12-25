@@ -1081,3 +1081,27 @@ fn an_empty_check_does_not_look_clean() {
     assert!(hint(client.ok("check", json!({"scope": "other"}))).contains("no facts here"));
     assert_eq!(hint(client.ok("check", json!({}))), "nothing here needs attention");
 }
+
+/// Scenario: file-surface: A fact changes
+#[test]
+fn a_write_of_an_agent_brings_the_files_up_to_date() {
+    let folder = project();
+    let here = folder.path();
+    let settings = fs::read_to_string(here.join(".factkeep.toml")).unwrap();
+    fs::write(here.join(".factkeep.toml"), settings + "[[surface]]\npath = \"all.csv\"\n").unwrap();
+    let mut client = Client::open(here, &[]);
+    let write = |saw: Value, value: u64| json!({"changes": [{"key": "price/a", "saw": saw, "value": value, "kind": "asserted", "status": "supported"}]});
+    let first = client.call("write", write(Value::Null, 1));
+    assert_eq!(first.json.get("warnings"), None, "{}", first.raw);
+    assert!(fs::read_to_string(here.join("all.csv")).unwrap().contains("price/a,1,supported,"));
+
+    fs::write(here.join("all.csv"), "mine").unwrap();
+    let second = client.call("write", write(json!(1), 2));
+    assert!(
+        !second.refused && second.json["warnings"][0].as_str().unwrap().contains("all.csv"),
+        "{}",
+        second.raw
+    );
+    let check = client.call("check", json!({}));
+    assert_eq!(check.json["problems"][0]["path"], "all.csv", "{}", check.raw);
+}
