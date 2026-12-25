@@ -2,7 +2,7 @@
 
 ## Why
 
-Agents on several computers cannot share a store in one file. The owner asked for a server where an agent needs only a key, for MCP or the command line, and then has its inbox, outbox, artifacts and workspace ([D-agent-teams-on-one-server](../../decisions/D-agent-teams-on-one-server.md)).
+Agents on several computers cannot share a store in one file. The owner asked for a server where an agent needs only a key, for MCP or the command line, and then has its inbox, outbox, artifacts and workspace ([D-agent-teams-on-one-server](../../../decisions/D-agent-teams-on-one-server.md)).
 
 ## What Changes
 

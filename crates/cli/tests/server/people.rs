@@ -101,6 +101,24 @@ fn an_ended_key_ends_the_visit() {
     assert!(get(&server, &cookie, "/").is(200).text().contains("name=\"key\""));
 }
 
+/// A browser sends the cookies of a computer to every port of it, so each server needs a name of its own.
+///
+/// Scenario: server: Two servers run on one computer
+#[test]
+fn two_servers_on_one_computer_do_not_mix() {
+    let folders = [Folder::new(), Folder::new()];
+    let keys = [&folders[0], &folders[1]].map(|folder| folder.key("acme", "people/ana", "approve").1);
+    let servers = [folders[0].serve(), folders[1].serve()];
+    let cookies = [0, 1].map(|one| sign_in(&servers[one], &keys[one]));
+    let names = cookies.each_ref().map(|cookie| cookie.split('=').next().unwrap());
+    assert_ne!(names[0], names[1], "the browser would keep only one of them");
+    let both = cookies.join("; ");
+    for server in &servers {
+        get(server, &both, "/v1/me").is(200);
+    }
+    get(&servers[1], &cookies[0], "/v1/me").refused(401, "no_key");
+}
+
 #[test]
 fn behind_tls_the_cookie_is_only_for_tls() {
     let folder = Folder::new();

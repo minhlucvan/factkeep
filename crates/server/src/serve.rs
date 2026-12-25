@@ -62,30 +62,34 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
     let runtime =
         tokio::runtime::Builder::new_multi_thread().enable_all().max_blocking_threads(THREADS).build();
     let runtime = runtime.map_err(failed)?;
+    let listener = runtime.block_on(bind(options.listen))?;
+    let address = listener.local_addr().unwrap_or(options.listen);
     let server = Arc::new(Server {
         folder,
         open: Mutex::default(),
         loads: Mutex::default(),
-        sessions: Sessions::new(options.behind_tls_proxy),
+        sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,
         mcp: Default::default(),
         stop: watch::Sender::new(false),
     });
-    let done = runtime.block_on(listen(server, options.listen));
+    let done = runtime.block_on(listen(server, listener, address));
     // A write that nobody waits for any more is still finished.
     runtime.shutdown_timeout(GRACE);
     done
 }
 
-async fn listen(server: Arc<Server>, address: SocketAddr) -> Result<(), Error> {
-    let listener = TcpListener::bind(address).await.map_err(|error| {
+async fn bind(address: SocketAddr) -> Result<TcpListener, Error> {
+    TcpListener::bind(address).await.map_err(|error| {
         Error::Invalid(format!(
             "the server cannot listen on {address}: {error}: choose another with --listen"
         ))
-    })?;
+    })
+}
+
+async fn listen(server: Arc<Server>, listener: TcpListener, address: SocketAddr) -> Result<(), Error> {
     let mut end = std::pin::pin!(signal()?);
-    let address = listener.local_addr().unwrap_or(address);
     eprintln!("factkeep: listening on http://{address}");
 
     let app = routes::router(&server);

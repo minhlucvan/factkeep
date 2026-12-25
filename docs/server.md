@@ -181,6 +181,8 @@ Another proxy works too, if it does this:
 
 Give `--behind-tls-proxy` only if there is such a proxy. It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
 
+**On a computer where programs run that you do not trust, open the page only through the proxy with TLS.** Without TLS, a browser sends the cookie to every port of the computer, so another program there can get it. After 8 hours without use you must then sign in again.
+
 ## Keys
 
 A key opens one workspace, under one name and with one role. No request can say something else. Give each agent and each person a key of their own.
@@ -241,7 +243,7 @@ Open the address of the server and sign in with your key. The app has four pages
 - **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
 - **Only a decision approves a version.** What you write yourself waits too, also as `supported`, until you or someone else approves it here.
 - **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.
-- **You stay signed in for seven days**, or until the server starts again. Copy a long text before you sign in again.
+- **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
 
 ## Back it up
