@@ -53,46 +53,101 @@ fn news_ends_a_wait() {
     server.post(&agent, "/v1/team/inbox", &json!({"wait": 61})).refused(400, "invalid");
 }
 
-/// The run with a thousand is in the notes of the change: a test may open only 256 files on some computers.
-///
+/// How many programs the scenario names, and how many files are open beside their connections.
+const PROGRAMS: usize = 1_000;
+const BESIDE: usize = 300;
+
+/// Starts one test again with room for as many open files as it needs, or as this computer allows.
+#[cfg(unix)]
+fn again_with_more_files(test: &str) {
+    let script = r#"ulimit -n "$1" 2>/dev/null || ulimit -n "$(ulimit -Hn)"
+        FILES=$(ulimit -n) exec "$0" --exact "$2" --nocapture"#;
+    let files = (PROGRAMS * 2 + BESIDE).to_string();
+    let this = std::env::current_exe().unwrap();
+    let ran = std::process::Command::new("sh").args(["-c", script]).arg(this).args([&*files, test]).status();
+    assert!(ran.unwrap().success(), "what went wrong is above");
+}
+
 /// Scenario: server: One key has a thousand instances
 #[test]
-fn a_task_wakes_one_of_many_that_wait() {
+fn a_thousand_programs_wait_with_one_key() {
+    // The server opens two files for each program.
+    #[cfg(unix)]
+    let programs = {
+        let Ok(files) = std::env::var("FILES") else {
+            return again_with_more_files("team::a_thousand_programs_wait_with_one_key");
+        };
+        let files = files.parse().unwrap_or(usize::MAX);
+        PROGRAMS.min(files.saturating_sub(BESIDE) / 2)
+    };
+    #[cfg(not(unix))]
+    let programs = PROGRAMS;
+    if programs < PROGRAMS {
+        // This goes past the test runner, which hides what a passing test prints.
+        let said =
+            format!("this computer allows {programs} programs and not {PROGRAMS}: too few open files\n");
+        std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes()).unwrap();
+    }
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     let done = std::sync::atomic::AtomicUsize::new(0);
-    let back = std::sync::atomic::AtomicUsize::new(0);
+    let woken = std::sync::atomic::AtomicUsize::new(0);
     let order = std::sync::atomic::Ordering::SeqCst;
-    thread::scope(|scope| {
-        for _ in 0..100 {
-            scope.spawn(|| {
-                while done.load(order) < 100 {
-                    let inbox = server.tool(&agent, "inbox", &json!({"wait": 8})).unwrap();
-                    if inbox["ready"] == json!([]) {
-                        continue;
-                    }
-                    back.fetch_add(1, order);
-                    let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
-                    if claimed.is_object() {
-                        let push = json!({"held": claimed["held"], "note": "x", "done": true});
-                        server.tool(&agent, "push", &push).unwrap();
-                        done.fetch_add(1, order);
-                    }
-                }
-            });
+    let made = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    // Does one task and leaves. A refusal of any kind ends the test, since `tool` must succeed.
+    let program = || loop {
+        let inbox = server.tool(&agent, "inbox", &json!({"wait": 50})).unwrap();
+        if inbox["ready"] == json!([]) {
+            continue;
         }
-        thread::sleep(Duration::from_secs(1));
+        woken.fetch_add(1, order);
+        let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
+        if claimed.is_object() {
+            let push = json!({"held": claimed["held"], "note": "x", "done": true});
+            server.tool(&agent, "push", &push).unwrap();
+            assert!(made.lock().unwrap().insert(claimed["held"]["task"].to_string()), "done twice");
+            done.fetch_add(1, order);
+            break;
+        }
+    };
+    thread::scope(|scope| {
+        for _ in 0..programs {
+            thread::Builder::new().stack_size(512 * 1024).spawn_scoped(scope, program).unwrap();
+            thread::sleep(Duration::from_millis(1));
+        }
+        thread::sleep(Duration::from_secs(3));
+        assert_eq!(woken.load(order), 0);
+        // The others are answered meanwhile.
+        for _ in 0..20 {
+            let start = Instant::now();
+            server.post(&person, "/v1/team/inbox", &json!({})).is(200);
+            assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+        }
         assign(&server, &person, &[task("first")]);
-        thread::sleep(Duration::from_millis(1500));
-        assert_eq!((back.load(order), done.load(order)), (1, 1), "one task wakes one");
-        let names: Vec<Value> = (1..100).map(|number| task(&format!("t{number}"))).collect();
-        assign(&server, &person, &names);
+        thread::sleep(Duration::from_secs(2));
+        assert_eq!((woken.load(order), done.load(order)), (1, 1), "one task wakes one");
+        let names: Vec<Value> = (1..programs).map(|number| task(&format!("t{number}"))).collect();
+        names.chunks(200).for_each(|names| drop(assign(&server, &person, names)));
     });
-    assert_eq!(done.load(order), 100);
-    let woken = back.load(order);
-    assert!(woken < 200, "{woken} were woken for 100 tasks");
+    assert_eq!(made.lock().unwrap().len(), programs);
+    let woken = woken.load(order);
+    assert!(woken < programs * 2, "{woken} were woken for {programs} tasks");
+}
+
+/// Scenario: server: A program without a name claims
+#[test]
+fn a_program_without_a_name_claims_nothing() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    assign(&server, &person, &[task("one")]);
+    let answer = server.with(&agent, "POST", "/v1/team/claim", b"{}");
+    assert!(answer.json()["message"].as_str().unwrap().contains("X-Factkeep-Instance"), "{answer:?}");
+    answer.refused(400, "invalid");
+    assert!(server.post(&agent, "/v1/team/claim", &json!({})).is(200).json().is_object());
 }
 
 /// Scenario: server: A key is ended while the server runs
@@ -171,6 +226,12 @@ fn a_push_does_not_accept() {
     assign(&server, &person, &[task("one"), task("two")]);
     let held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
     let fact = |key: &str, saw: Value| json!({"key": key, "saw": saw, "set": {"value": 2, "kind": "observed", "status": "supported"}});
+    let push = json!({"held": held, "artifacts": [document("reports/a", "A")],
+        "facts": [fact("team/spend", json!(1)), fact("team/new", Value::Null)]});
+    // It is told no, as by the other ways in, and nothing of it is written.
+    server.post(&agent, "/v1/team/push", &push).refused(403, "forbidden");
+    let fact =
+        |key: &str, saw: Value| json!({"key": key, "saw": saw, "set": {"value": 2, "kind": "observed"}});
     let push = json!({"held": held, "artifacts": [document("reports/a", "A")],
         "facts": [fact("team/spend", json!(1)), fact("team/new", Value::Null)]});
     server.post(&agent, "/v1/team/push", &push).is(200);
@@ -419,4 +480,25 @@ fn a_kill_in_a_push_leaves_all_of_it_or_nothing() {
         let wanted = usize::from(stage == "done");
         assert_eq!((count(0), count(1)), (wanted, wanted), "{task} is {stage}");
     }
+}
+
+/// Scenario: server: Someone writes what a task has locked
+#[test]
+fn a_locked_fact_is_not_written_beside_the_task() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let locking = json!({"name": "count", "title": "Count", "goal": "Count it", "locks": ["team/count"]});
+    let task = assign(&server, &person, &[locking])[0].clone();
+    let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
+    for (key, status) in [(&agent, "proposed"), (&person, "supported")] {
+        let refused = server.write(key, "team/count", &json!(2), status);
+        assert_ne!(refused.status, 200, "{refused:?}");
+        let text = refused.json()["message"].to_string();
+        assert!(text.contains(task.as_str().unwrap()), "{text}");
+        server.write(key, &format!("team/{status}"), &json!(2), status).is(200);
+    }
+    server.tool(&agent, "push", &json!({"held": claimed["held"], "note": "x", "done": true})).unwrap();
+    server.write(&person, "team/count", &json!(3), "supported").is(200);
 }

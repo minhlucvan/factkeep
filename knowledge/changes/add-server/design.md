@@ -22,6 +22,9 @@ Everything a request can do is decided by its key. The danger is one forgotten c
 - **One key may be a thousand programs.** Up to 2,000 of its requests may wait, since a wait costs no thread. Only 16 may work at once, and the others stand in line for up to 30 seconds. A refusal would only make the client come again.
 - **A ready task wakes one program, not all.** Waking a thousand for one task made each of them read the inbox, and a run with 1,000 tasks was not over after 240 seconds. The server now offers a task to one waiting program. If nobody claims it within 20 seconds, it offers it again.
 - **Each claim over MCP has a name of its own.** The server makes it and returns it in `held`, which the agent passes on whole. So programs with the same key and settings cannot take each other's claim, and nobody has to set anything up. Rejected: a session, which is lost when the server starts again.
+- **When all places are taken, the oldest client without a good key must go.** So clients that never finish a header keep nobody out. A limit for each address would not help behind a proxy, where all come from one. Rejected: a shorter time limit alone, since whoever connects again keeps the places.
+- **A link in the folder is not followed.** The server treats it as a missing file, and a backup stops there. The bytes are not hashed again for each answer: whoever gets them knows the hash.
+- **The team checks plain commits too.** `Team::write` knows roles, files and locks, so there is one rule for all ways in. The server only adds that `sys/` is closed.
 - **An answer has a limit of its own.** A short request can ask for very much. The server reads ten facts at a time and stops at 64 MB.
 - **`sys/` is closed to plain commits, for every role.** Tasks, locks and reviews have rules that a plain commit does not know.
 - **Files have one home,** `factkeep_team::files`. The command line uses the same code for a store without a server.

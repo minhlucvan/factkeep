@@ -10,6 +10,7 @@ use factkeep_core::{Standing, find};
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::api::{Answer, parse};
 use crate::desk::{Bad, Desk, Ground, Refusal, Reviewed, comment, shown, under, unmoved, whole};
 use crate::view::{at_version, read, shown_blocks};
 
@@ -41,6 +42,36 @@ pub struct Settled {
     key: Key,
 }
 
+/// What a decision needs once every check has passed.
+struct Ready {
+    record: Record,
+    reviewed: Reviewed,
+    /// The name of what is under the version, which an approval covers too.
+    under: String,
+    /// What must not have changed until the decision is written.
+    expected: Vec<Expected>,
+}
+
+/// A decision or a comment that the person may make, and that is not written yet.
+pub struct Checked {
+    /// What it is about.
+    pub key: Key,
+    /// The version that the person saw.
+    pub version: Version,
+    /// What they do.
+    pub act: Act,
+    /// What they say. Empty only with a decision.
+    pub words: String,
+    /// Where in the artifact, if it is about one place.
+    pub at: Option<Place>,
+}
+
+impl Checked {
+    fn new(act: Act, Said { key, version, words, at, .. }: Said) -> Self {
+        Self { key, version, act, words, at }
+    }
+}
+
 impl<S: Store> Desk<S> {
     /// The person as the author of what they do here. It is only a name: the seal is what counts.
     fn person(&self) -> Author {
@@ -69,55 +100,12 @@ impl<S: Store> Desk<S> {
     }
 
     pub(crate) async fn decide(&self, Decided { act, said }: Decided) -> Result<Value, Refusal> {
-        if act == Act::Comment {
-            return Err(Refusal::new(400, "a decision is `approve` or `refuse`"));
-        }
         let spoken = !said.words.trim().is_empty();
-        if spoken {
-            words(&said.words)?;
-        }
         for _ in 0..TRIES {
-            let mut bad = Bad::new();
-            let reviewed = self.one(&said.key, &mut bad).await?;
-            self.present(&said.key).await?;
-            whole(bad)?;
-            let record = at_version(&reviewed.versions, said.version)?;
-            let newest = &reviewed.versions[reviewed.versions.len() - 1];
-            if newest.version != record.version {
-                let newest = newest.version.0;
-                return Err(Refusal::new(
-                    409,
-                    format!("version {newest} arrived while you were reading. Look at it, then decide"),
-                ));
-            }
-            let under = self.as_shown(record, &said).await?;
-            let asked = match act {
-                Act::Approve => Standing::Approved,
-                _ => Standing::Refused,
-            };
-            if !spoken && self.stand(record, &reviewed).standing == asked {
+            let Some(Ready { record, reviewed, under, mut expected }) = self.ready(act, &said).await? else {
                 return Ok(json!({}));
-            }
-            if act == Act::Refuse && !spoken && !self.has_open_comment(record, &reviewed).await? {
-                return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
-            }
-
-            let mut expected = vec![Expected { key: record.key.clone(), version: Some(record.version) }];
-            if act == Act::Approve {
-                let mut bad = Bad::new();
-                let underneath = self.underneath(std::slice::from_ref(record), &mut bad).await?;
-                // What cannot be read also counts as moved, so say this first.
-                whole(bad)?;
-                let moved = Ground::under(record, &underneath).moved;
-                if !moved.is_empty() {
-                    let moved = moved.iter().map(Key::as_str).collect::<Vec<_>>().join(", ");
-                    let problem = format!(
-                        "this artifact no longer holds, because these facts moved: {moved}. Refuse it, so that an agent brings it up to date"
-                    );
-                    return Err(Refusal::new(409, problem));
-                }
-                expected.extend(unmoved(&underneath).filter(|source| source.key != record.key));
-            }
+            };
+            let record = &record;
 
             let mut writes = Vec::new();
             if spoken {
@@ -145,6 +133,76 @@ impl<S: Store> Desk<S> {
             }
         }
         Err(busy())
+    }
+
+    /// Checks everything about a decision that only the page knows: that the person saw this very version and what is
+    /// under it, that both still hold, and that a refusal says why. `None` if it is decided like that already.
+    async fn ready(&self, act: Act, said: &Said) -> Result<Option<Ready>, Refusal> {
+        if act == Act::Comment {
+            return Err(Refusal::new(400, "a decision is `approve` or `refuse`"));
+        }
+        let spoken = !said.words.trim().is_empty();
+        if spoken {
+            words(&said.words)?;
+        }
+        let mut bad = Bad::new();
+        let reviewed = self.one(&said.key, &mut bad).await?;
+        self.present(&said.key).await?;
+        whole(bad)?;
+        let record = at_version(&reviewed.versions, said.version)?.clone();
+        let newest = &reviewed.versions[reviewed.versions.len() - 1];
+        if newest.version != record.version {
+            let newest = newest.version.0;
+            return Err(Refusal::new(
+                409,
+                format!("version {newest} arrived while you were reading. Look at it, then decide"),
+            ));
+        }
+        let under = self.as_shown(&record, said).await?;
+        let asked = match act {
+            Act::Approve => Standing::Approved,
+            _ => Standing::Refused,
+        };
+        if !spoken && self.stand(&record, &reviewed).standing == asked {
+            return Ok(None);
+        }
+        if act == Act::Refuse && !spoken && !self.has_open_comment(&record, &reviewed).await? {
+            return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
+        }
+        let mut expected = vec![Expected { key: record.key.clone(), version: Some(record.version) }];
+        if act == Act::Approve {
+            let mut bad = Bad::new();
+            let underneath = self.underneath(std::slice::from_ref(&record), &mut bad).await?;
+            // What cannot be read also counts as moved, so say this first.
+            whole(bad)?;
+            let moved = Ground::under(&record, &underneath).moved;
+            if !moved.is_empty() {
+                let moved = moved.iter().map(Key::as_str).collect::<Vec<_>>().join(", ");
+                let problem = format!(
+                    "this artifact no longer holds, because these facts moved: {moved}. Refuse it, so that an agent brings it up to date"
+                );
+                return Err(Refusal::new(409, problem));
+            }
+            expected.extend(unmoved(&underneath).filter(|source| source.key != record.key));
+        }
+        Ok(Some(Ready { record, reviewed, under, expected }))
+    }
+
+    /// Checks a decision or a comment for whoever writes it in another way. `None` if there is nothing to write.
+    pub async fn checked(&self, decides: bool, body: &[u8]) -> Result<Option<Checked>, Answer> {
+        let checked = async {
+            if decides {
+                let Decided { act, said } = parse(body)?;
+                return Ok(self.ready(act, &said).await?.map(|_| Checked::new(act, said)));
+            }
+            let said: Said = parse(body)?;
+            words(&said.words)?;
+            let reviewed = self.one(&said.key, &mut Bad::new()).await?;
+            self.present(&said.key).await?;
+            self.as_shown(at_version(&reviewed.versions, said.version)?, &said).await?;
+            Ok(Some(Checked::new(Act::Comment, said)))
+        };
+        checked.await.map_err(|refusal: Refusal| refusal.into())
     }
 
     pub(crate) async fn settle(&self, Settled { key }: Settled) -> Result<Value, Refusal> {

@@ -6,8 +6,7 @@ use std::sync::Arc;
 use factkeep_contract::{At, Author, Input, Key, Record, Store, Version};
 use factkeep_mcp::{Writes, nested};
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, BoardLine, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Made, NewTask, Push,
-    Role, Who,
+    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Made, NewTask, Push, Role, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -305,8 +304,10 @@ pub(crate) async fn call(
                     block_on(space.team.assign(&who, &assign(tasks, held)?))?;
                 let mut shown = json!({"tasks": tasks});
                 if !existed.is_empty() {
-                    let line = |old: &BoardLine| json!({"task": old.line.key, "stage": old.stage});
-                    shown["existed"] = existed.iter().map(line).collect();
+                    // Asked for before, for the same reason. An agent must hear that it made no new ones.
+                    let stands =
+                        existed.iter().map(|line| json!({"task": line.line.key, "stage": line.stage}));
+                    shown["existed"] = stands.collect();
                 }
                 if let Some(held) = held {
                     shown["held"] = held_shown(caller, &who, &held);
@@ -508,6 +509,9 @@ fn file_text(space: &Workspace, part: &Part) -> Result<String, String> {
     let hash = part.sha256.parse().map_err(|_| "its SHA-256 is wrong")?;
     let failed = "it cannot be read now: try again";
     let (mut file, size) = space.files.get(&hash).map_err(|_| failed)?.ok_or("it is not here")?;
+    if size != part.size {
+        return Err(format!("it has {size} bytes here, and not the {} that its document says", part.size));
+    }
     if size > FILE {
         return Err("it is too large to show here".into());
     }

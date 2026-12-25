@@ -5,24 +5,30 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use factkeep_app::Error;
+use hyper::Request;
+use hyper::body::Incoming;
 use hyper::server::conn::http1;
+use hyper::service::{Service, service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::server::graceful::GracefulShutdown;
 use hyper_util::service::TowerToHyperService;
 use tokio::net::TcpListener;
 use tokio::sync::{Semaphore, watch};
 
+use crate::door::Door;
 use crate::line::Line;
 use crate::page::Sessions;
 use crate::{Folder, Server, routes};
 
-/// How many connections are open at once. More wait at the door.
+/// How many connections are open at once. When all places are taken, a new one takes that of the oldest without a key.
 const CONNECTIONS: usize = 4_096;
 /// Each connection is one open file, and can read or write another.
 const FILES_EACH: u64 = 2;
 /// Files that the server needs besides its connections: three for each store.
 const SPARE_FILES: u64 = 256;
-/// How long a client may take to say what it wants, and how long a quiet connection stays open.
+/// How long a new client may take to say what it wants.
+const FIRST: Duration = Duration::from_secs(5);
+/// The same for each request after the first, and how long a quiet connection stays open.
 const HEADERS: Duration = Duration::from_secs(10);
 /// The most bytes that the headers of a request may have.
 const MOST_HEADERS: usize = 64 * 1024;
@@ -86,12 +92,9 @@ async fn listen(server: Arc<Server>, address: SocketAddr) -> Result<(), Error> {
     let most = connections();
     eprintln!("factkeep: up to {most} clients at once");
     let places = Arc::new(Semaphore::new(most));
+    let door = Arc::new(Door::default());
     let open = GracefulShutdown::new();
     loop {
-        let place = tokio::select! {
-            () = &mut end => break,
-            place = Arc::clone(&places).acquire_owned() => place,
-        };
         let stream = tokio::select! {
             () = &mut end => break,
             stream = listener.accept() => stream,
@@ -105,18 +108,42 @@ async fn listen(server: Arc<Server>, address: SocketAddr) -> Result<(), Error> {
                 continue;
             }
         };
+        if places.available_permits() == 0 {
+            door.make_room();
+        }
+        let place = tokio::select! {
+            () = &mut end => break,
+            place = Arc::clone(&places).acquire_owned() => place,
+        };
+        let guest = door.enter();
         // Answers are small and someone waits for them.
         let _ = stream.set_nodelay(true);
+        let (service, here) = (TowerToHyperService::new(app.clone()), guest.clone());
+        let service = service_fn(move |mut request: Request<Incoming>| {
+            here.has_asked();
+            request.extensions_mut().insert(here.clone());
+            service.call(request)
+        });
         let connection = http1::Builder::new()
             .timer(TokioTimer::new())
             .header_read_timeout(HEADERS)
             .max_buf_size(MOST_HEADERS)
-            .serve_connection(TokioIo::new(Line::new(stream)), TowerToHyperService::new(app.clone()));
+            .serve_connection(TokioIo::new(Line::new(stream)), service);
         let connection = open.watch(connection);
         tokio::spawn(async move {
             let _place = place;
-            // It ends in many harmless ways, and each request has its own line in the log.
-            let _ = connection.await;
+            let silent = async {
+                if tokio::time::timeout(FIRST, guest.asks()).await.is_ok() {
+                    std::future::pending::<()>().await;
+                }
+            };
+            tokio::select! {
+                // It ends in many harmless ways, and each request has its own line in the log.
+                _ = connection => {}
+                () = silent => {}
+                () = guest.must_leave() => {}
+            }
+            guest.is_gone();
         });
     }
 

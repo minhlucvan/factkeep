@@ -198,7 +198,7 @@ fn nothing() -> Refusal {
     Refusal::new(404, "there is nothing at this address")
 }
 
-fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
+pub fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
     serde_json::from_slice(body)
         .map_err(|error| Refusal::new(400, format!("this request cannot be read: {error}")))
 }

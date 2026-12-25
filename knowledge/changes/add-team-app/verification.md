@@ -55,3 +55,7 @@ The app counted a version that a person wrote as `supported` as approved. `only_
 ## Not checked
 
 Safari, Firefox, a real phone, a screen reader, Linux and Windows.
+
+## Decisions go through the team
+
+Approving, refusing with words and commenting are written by `Team::review`. The page's own checks run before it. With them taken out on purpose, `a_decision_on_the_server_keeps_the_checks_of_the_page` fails. Settling a comment, and refusing with an open comment instead of words, still use `store_for_reviews`, because the team has no call for them. A fact under an artifact that moves between the check and the write no longer stops an approval on the server. The page then says that the artifact is approved and no longer holds.

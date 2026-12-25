@@ -24,6 +24,7 @@ use std::thread::JoinHandle;
 
 use factkeep_contract::{Author, MAX_NAME, Store};
 
+pub use act::Checked;
 pub use api::{Answer, Asked, field};
 use desk::Refusal;
 pub use desk::{Desk, Room};

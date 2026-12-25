@@ -40,7 +40,7 @@ The server SHALL put the name of the key on every commit. With `read`, nothing c
 
 #### Scenario: An agent tries to accept
 - **WHEN** a key with `work` writes an accepted fact by the store route, by the MCP tool and by a push
-- **THEN** each is refused or stored as proposed
+- **THEN** each is refused, and a push without a status is stored as proposed
 
 #### Scenario: Someone writes under another name
 - **WHEN** a commit names another agent or person as its author
@@ -49,6 +49,14 @@ The server SHALL put the name of the key on every commit. With `read`, nothing c
 #### Scenario: Someone goes around the tasks
 - **WHEN** a key with any role commits a fact at `sys` or below it, such as a task, a lock or a review
 - **THEN** it is refused
+
+#### Scenario: A program without a name claims
+- **WHEN** a program claims a task over plain HTTP and gives no name for itself
+- **THEN** it is refused and told which header to send, since another program with the same key could take its claim
+
+#### Scenario: Someone writes what a task has locked
+- **WHEN** a claimed task has locked a fact, and a program with any key writes that fact with a plain commit
+- **THEN** the server refuses it and names the task, and takes it once the task has ended
 
 #### Scenario: A key for an agent is made too strong
 - **WHEN** someone makes a key for `agents/x` with the role `approve`
@@ -65,6 +73,10 @@ The server SHALL keep a file only if its bytes have the hash in its address, and
 - **WHEN** the bytes have another hash, stop too early, or are more than the limit
 - **THEN** it is refused, and nothing of it is kept
 
+#### Scenario: Something else lies in the place of a file
+- **WHEN** someone who can write to the folder puts a link in the place of a file
+- **THEN** the server does not send what the link names, and a backup stops and says where the link is
+
 #### Scenario: The address is no hash
 - **WHEN** an address holds a path, dots, capital letters or a wrong length
 - **THEN** it is refused, and no file outside the workspace is touched
@@ -75,6 +87,10 @@ The server SHALL limit the size of a request, the time it may take, and how many
 #### Scenario: A client is slow
 - **WHEN** many clients open connections and send a header or a body one byte at a time
 - **THEN** they are cut off after a limit, and other requests are answered meanwhile
+
+#### Scenario: Clients without a key take every place
+- **WHEN** clients that never finish a header take every place, again and again
+- **THEN** a new client gets in at once, because the one that has waited longest without a good key is closed, and a client that showed a good key keeps its place
 
 #### Scenario: A request is cheap to send and dear to answer
 - **WHEN** a request asks for far too many tasks, or for more than an answer can carry

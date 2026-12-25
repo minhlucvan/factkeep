@@ -395,7 +395,7 @@ fn an_agent_has_an_approved_and_a_waiting_version() {
         (&json!(1), &json!(2), &json!("waiting"))
     );
     assert_eq!(writer["works"][0]["title"], "Do a");
-    assert_eq!(writer["works"][0]["instance"], "default");
+    assert_eq!(writer["works"][0]["instance"], "run-1");
     assert_eq!(writer["works_total"], 1);
 }
 
@@ -602,10 +602,57 @@ fn only_a_decision_approves_in_the_app_and_for_a_claim() {
     // Without any approved version left, the agent gets no task, and the page says so.
     ana.decide(&ana.artifact("agents/reader"), "refuse", "No").is(200);
     assert_eq!(stands(), ("refused".into(), Value::Null, true));
-    assert_eq!(claims().is(409).json()["code"], "withdrawn");
+    assert_eq!(claims().is(403).json()["code"], "withdrawn");
     ana.decide(&ana.artifact("agents/reader"), "approve", "").is(200);
     // A later version waits, whoever wrote it, and the approved one goes on working.
     push(&server, &person, &[document("agents/reader", Some(1), "Read more")]);
     assert_eq!(stands(), ("waiting".into(), json!(1), false));
     assert_eq!(worked("three"), json!(1));
+}
+
+/// Scenario: team-app: Something changed under the artifact
+/// Scenario: team-app: A person comments, refuses and settles
+#[test]
+fn a_decision_on_the_server_keeps_the_checks_of_the_page() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let set = |key: &str, value: &Value, saw: Option<u64>, on: Option<u64>| {
+        let mut made = commit(key, value, "supported");
+        made["expected"][0]["version"] = json!(saw);
+        if let Some(on) = on {
+            made["writes"][0]["fact"]["rests_on"] = json!([{"key": "spend/search", "version": on}]);
+        }
+        server.post(&person, "/v1/store/commit", &made).is(200);
+    };
+    let report = document("reports/july", None, "# July")["artifact"].clone();
+    set("spend/search", &json!(41), None, None);
+    set("reports/july", &report, None, Some(1));
+
+    let seen = ana.artifact("reports/july");
+    set("spend/search", &json!(39), Some(1), None);
+    let problem = ana.decide(&seen, "approve", "").is(409).text();
+    assert!(problem.contains("spend/search"), "{problem}");
+    let decision = "/v1/store/get";
+    let ask = json!({"keys": ["sys/reviews/reports/july/decision"]});
+    assert_eq!(server.post(&person, decision, &ask).is(200).json()["records"], json!([null]));
+
+    // Words are needed, or an open comment that has them.
+    let seen = ana.artifact("reports/july");
+    ana.decide(&seen, "refuse", "").is(400);
+    let said = json!({"key": seen["key"], "version": 1, "shown": seen["shown"], "words": "The search moved"});
+    let comment = ana.post("/api/comment", &said).is(200).json()["key"].clone();
+    ana.decide(&seen, "refuse", "").is(200);
+    let view = ana.artifact("reports/july");
+    assert_eq!((&view["standing"], &view["comments"][0]["by"]), (&json!("refused"), &json!("people/ana")));
+    ana.post("/api/settle", &json!({"key": comment})).is(200);
+    assert_eq!(ana.artifact("reports/july")["comments"][0]["open"], false);
+
+    // The person saw version 1, and version 2 is there now.
+    set("reports/july", &document("reports/july", None, "# July 2")["artifact"], Some(1), Some(2));
+    ana.decide(&seen, "approve", "").is(409);
+    ana.decide(&ana.artifact("reports/july"), "approve", "Good").is(200);
+    let view = ana.artifact("reports/july");
+    assert_eq!((&view["standing"], &view["decision"]["by"]), (&json!("approved"), &json!("people/ana")));
 }

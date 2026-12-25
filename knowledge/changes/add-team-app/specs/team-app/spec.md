@@ -77,6 +77,14 @@ The app SHALL show artifacts as the review app does, with the task, the agent's 
 - **WHEN** a key of an agent, or one that may only read or work, sends a decision, a comment or a fact that looks like one
 - **THEN** it is refused, and the artifact still waits
 
+#### Scenario: Something changed under the artifact
+- **WHEN** a person approves an artifact after a fact under it moved, or after a newer version arrived
+- **THEN** nothing is written, and the app says what changed
+
+#### Scenario: A person comments, refuses and settles
+- **WHEN** a person comments on a version, refuses it with no more words, and settles the comment
+- **THEN** each carries the name on their key, and the comment no longer asks for anything
+
 #### Scenario: Someone wonders who made it
 - **WHEN** a person opens an artifact that a task gave
 - **THEN** they see that task by its title and can open it, the version of the agent that worked, and the inputs at their versions

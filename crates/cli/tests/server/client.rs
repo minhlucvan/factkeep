@@ -97,7 +97,29 @@ impl Drop for Server {
 impl Server {
     pub fn start(folder: &Path, more: &[&str]) -> Self {
         let args = [&["server", "run", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"], more].concat();
-        let mut child = factkeep(&args).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
+        Self::run(factkeep(&args))
+    }
+
+    /// The same on a computer that allows few open files, so that the server takes only 16 clients.
+    #[cfg(unix)]
+    pub fn small(folder: &Path) -> Self {
+        let whole = factkeep(&["server", "run", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"]);
+        let mut small = Command::new("sh");
+        small
+            .args(["-c", r#"ulimit -n 288 && exec "$0" "$@""#])
+            .arg(whole.get_program())
+            .args(whole.get_args());
+        for (name, value) in whole.get_envs() {
+            match value {
+                Some(value) => small.env(name, value),
+                None => small.env_remove(name),
+            };
+        }
+        Self::run(small)
+    }
+
+    fn run(mut command: Command) -> Self {
+        let mut child = command.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
         let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
         let first = lines.next().unwrap_or_else(|| panic!("the server ended at once")).unwrap();
         let address =
@@ -137,8 +159,11 @@ impl Server {
         self.ask(method, path, &[("Authorization", &format!("Bearer {key}"))], body)
     }
 
+    /// Speaks as a program that has a name.
     pub fn post(&self, key: &str, path: &str, body: &Value) -> Answer {
-        self.with(key, "POST", path, body.to_string().as_bytes())
+        let key = format!("Bearer {key}");
+        let headers = [("Authorization", &*key), ("X-Factkeep-Instance", "run-1")];
+        self.ask("POST", path, &headers, body.to_string().as_bytes())
     }
 
     /// Writes one new fact and gives the answer.

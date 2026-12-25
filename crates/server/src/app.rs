@@ -5,9 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, CommitId, Key, Record, Review, State, Store, Task};
-use factkeep_review::{Desk, field};
-use factkeep_team::shapes::{BoardAsk, ChangedFact, Line, Origin, Role, Stage, Story};
+use factkeep_contract::{Act, Artifact, At, CommitId, Key, Record, Review, State, Store, Task};
+use factkeep_review::{Answer, Asked, Checked, Desk, field};
+use factkeep_team::shapes::{BoardAsk, ChangedFact, Judge, Line, Origin, Role, Stage, Story};
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -258,6 +258,31 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
         ));
     }
     Ok(json!({"key": server.folder.keys().end(id)?}))
+}
+
+/// A decision or a comment of a person. The page's own checks come first, and then the team writes it.
+///
+/// A source that moves between the two is not noticed here. The approval then stands beside what moved, as if the source
+/// had moved right after it.
+pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) -> Result<Answer, Refused> {
+    if caller.who.role < Role::Approve {
+        let message = "your key may not decide or comment here: ask a person whose key may approve";
+        return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", message));
+    }
+    let checked = match block_on(desk.checked(asked.path == "/api/decide", asked.body)) {
+        Ok(Some(checked)) => checked,
+        Ok(None) => return Ok(Answer::json(&json!({}))),
+        Err(answer) => return Ok(answer),
+    };
+    // Not a precedent: the team wants words for every refusal, and an open comment says what is wrong as well.
+    if checked.act == Act::Refuse && checked.words.trim().is_empty() {
+        return Ok(block_on(desk.answer(asked)));
+    }
+    let Checked { key, version, act, words, at } = checked;
+    let done = block_on(
+        caller.workspace.team.review(&caller.who, &Judge { key, saw: version, act, text: words, at }),
+    )?;
+    Ok(Answer::json(&if act == Act::Comment { json!({"key": done.key}) } else { json!({}) }))
 }
 
 /// The person at the artifacts of their workspace.

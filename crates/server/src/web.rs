@@ -106,6 +106,10 @@ fn data(
     let desk = app::desk(caller);
     let found = match (post, path) {
         (true, "/api/chain") => app::chain(caller, read(sent)?),
+        (true, "/api/decide" | "/api/comment") => {
+            let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
+            return whole(answer);
+        }
         (false, "/api/agents") => app::agents(caller, &desk),
         (false, "/api/made") => app::made(caller, query),
         (false, "/api/activity") => app::activity(caller, since(query)?),
@@ -113,15 +117,18 @@ fn data(
         (true, "/api/keys/add") => app::add_key(server, caller, &read(sent)?),
         (true, "/api/keys/end") => app::end_key(server, caller, &read(sent)?),
         _ => {
-            let answer = block_on(desk.answer(Asked { post, path, query, body: sent }));
-            // It says what is wrong with this computer, which is for the log.
-            if answer.status >= 500 {
-                return Err(Refused::broken(&String::from_utf8_lossy(&answer.body)));
-            }
-            return Ok(answer);
+            return whole(block_on(desk.answer(Asked { post, path, query, body: sent })));
         }
     };
     found.map(|value: Value| Answer::json(&value))
+}
+
+/// What is wrong with this computer is for the log, not for the browser.
+fn whole(answer: Answer) -> Result<Answer, Refused> {
+    if answer.status >= 500 {
+        return Err(Refused::broken(&String::from_utf8_lossy(&answer.body)));
+    }
+    Ok(answer)
 }
 
 fn read<T: DeserializeOwned>(sent: &[u8]) -> Result<T, Refused> {
