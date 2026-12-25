@@ -208,19 +208,17 @@ function askOf(query, after, limit = PART) {
   const wanted = { limit, ...(after ? { after } : {}) };
   if (query.get("state")) wanted.stage = query.get("state");
   if (query.get("for")) wanted.for = query.get("for");
+  if (query.get("by")) wanted.asked_by = query.get("by");
   return wanted;
 }
 
 async function askBoard(query) {
-  const [tasks, waiting, home, { agents }] = await Promise.all([
-    post("/v1/team/board", askOf(query)),
+  const [tasks, waiting, home] = await Promise.all([
+    post("/v1/team/board", { ...askOf(query), names: true }),
     post("/v1/team/board", { stage: "waiting", limit: 100 }),
     ask("/api/home"),
-    ask("/api/agents"),
   ]);
-  // An agent that nobody described is known only from its tasks.
-  const names = new Set([...agents.map((agent) => agent.key), ...tasks.lines.map((line) => line.for)]);
-  return { tasks, waiting, home, agents: [...names].filter((name) => name?.startsWith("agents/")).sort() };
+  return { tasks, waiting, home };
 }
 
 const waits = ({ home }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
@@ -261,26 +259,27 @@ const boardAddress = (query, name, value) => {
 };
 
 function tasksPart(view, query) {
-  const { counts } = view.tasks;
+  const { counts, agents = {}, askers = {} } = view.tasks;
   const wanted = query.get("state") ?? "";
   const all = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const chip = (name, words, count) => h("a", { class: "chip", href: boardAddress(query, "state", name), onclick: follow, "aria-current": wanted === name ? "true" : null }, words, " ", h("span", { class: "soft" }, count.toLocaleString("en-GB")));
   const choose = (name, words, names) => {
     const chosen = query.get(name) ?? "";
-    // A name from the address may be no known agent, and must still be shown as chosen.
-    const known = chosen && !names.includes(chosen) ? [chosen, ...names] : names;
+    // A name from the address may have no open task any more, and must still be shown as chosen.
+    const known = Object.entries(names);
+    if (chosen && !Object.hasOwn(names, chosen)) known.unshift([chosen, 0]);
     return field(words, h("select", { "data-name": name, onchange: (event) => {
       history.pushState(null, "", boardAddress(query, name, event.target.value));
       open(false, () => document.querySelector(`select[data-name="${name}"]`));
-    } }, h("option", { value: "" }, "Anyone"), known.map((one) => h("option", { value: one, selected: one === chosen }, one))));
+    } }, h("option", { value: "" }, "Anyone"), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
   };
   const rows = h("ul", { class: "rows tasks" });
-  const narrowed = wanted || query.get("for");
+  const narrowed = wanted || query.get("for") || query.get("by");
   Object.assign(board, { lines: view.tasks.lines, next: view.tasks.next ?? null, rows, query: String(query) });
   rows.append(...board.lines.map(taskRow));
   const part = h("section", { "aria-label": "Tasks" }, h("h2", {}, "Tasks ", h("span", { class: "soft", id: "total" }, view.tasks.total.toLocaleString("en-GB"))),
     h("nav", { class: "chips", "aria-label": "How far they are" }, chip("", "All", all), Object.entries(STAGES).map(([name, words]) => chip(name, words, counts[name] ?? 0))),
-    h("div", { class: "choices" }, choose("for", "For the agent", view.agents)),
+    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers)),
     board.lines.length ? rows : h("p", { class: "empty" }, narrowed ? "No task fits this choice." : decides ? "No tasks yet. Make one, and an agent with a key can claim it." : "No tasks yet."));
   moreRows(part);
   return part;

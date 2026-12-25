@@ -29,7 +29,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
 - [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
-- [[D-one-store-contract]]: Every store is equal and implements four calls (active)
+- [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-plugin-standard]]: One plugin standard, with three shapes of answer (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
@@ -61,11 +61,11 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
-- [[specs/agent-tasks/spec|agent-tasks]]: 34 scenarios
+- [[specs/agent-tasks/spec|agent-tasks]]: 52 scenarios
 - [[specs/artifact-reviews/spec|artifact-reviews]]: 5 scenarios
 - [[specs/artifacts/spec|artifacts]]: 18 scenarios
 - [[specs/asking/spec|asking]]: 24 scenarios
-- [[specs/changing-facts/spec|changing-facts]]: 26 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 40 scenarios
@@ -74,7 +74,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/review-app/spec|review-app]]: 59 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 36 scenarios
+- [[specs/store/spec|store]]: 37 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes

@@ -6,11 +6,11 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 pub use factkeep_conformance::block_on;
 use factkeep_contract::{
-    At, Clock, CommitId, Dependency, Fact, Key, Record, State, Store, Task, Timestamp, Version,
+    Act, At, Clock, CommitId, Dependency, Fact, Key, Record, State, Store, Task, Timestamp, Version,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
-use factkeep_team::shapes::{Assign, ClaimAsk, Claimed, Held, Made, NewTask, Push, Pushed, Role, Who};
+use factkeep_team::shapes::{Assign, ClaimAsk, Claimed, Held, Judge, Made, NewTask, Push, Pushed, Role, Who};
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
@@ -161,6 +161,13 @@ impl<S: Store> World<S> {
 
     pub fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
         block_on(self.team.push(who, push))
+    }
+
+    /// Says something about one version, as a person who may approve.
+    pub fn judge(&self, name: &str, saw: u64, act: Act) {
+        let text = if act == Act::Approve { String::new() } else { "Not yet".into() };
+        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None };
+        block_on(self.team.review(&ana(), &judge)).unwrap();
     }
 
     /// Claims a task and finishes it with nothing to show.

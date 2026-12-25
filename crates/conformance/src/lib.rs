@@ -5,11 +5,13 @@
 
 mod behaviours;
 mod clock;
+mod damage;
 
 use factkeep_contract::Clock;
 
 pub use behaviours::*;
 pub use clock::TestClock;
+pub use damage::names_what_cannot_be_read;
 pub use pollster::block_on;
 
 /// Makes one test per behaviour.

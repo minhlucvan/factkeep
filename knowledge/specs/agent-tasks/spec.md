@@ -28,7 +28,7 @@ A task SHALL be claimed by at most one instance at a time, in every store and fr
 - **THEN** it gets the younger one, and cannot claim the first by name
 
 ### Requirement: A claim ends by itself
-A claim SHALL end at its time. Whoever holds it MUST name it in every change. If another instance took over, a late change MUST be refused and nothing of it written.
+A claim SHALL end at its time. Whoever holds it MUST name it in every change. If another instance took over, a late change MUST be refused and nothing of it written. So MUST a late change to a task that a person has dropped, or that a brake has stopped since. A claim that would end much later than any claim can SHALL count as ended.
 
 #### Scenario: An instance stops in the middle
 - **GIVEN** a claim that ended and a second instance that then claimed the task
@@ -48,6 +48,20 @@ A claim SHALL end at its time. Whoever holds it MUST name it in every change. If
 #### Scenario: A claim is renewed
 - **WHEN** an instance renews its claim before the end
 - **THEN** nobody else can claim the task after the old end, and the older claim is refused
+
+#### Scenario: A person drops a task that someone works on
+- **WHEN** a person drops a claimed task, and its instance then pushes
+- **THEN** the push is refused with the reason, and the lock of the task is free
+
+#### Scenario: The third claim ended
+- **GIVEN** a third claim without a result whose time is over
+- **WHEN** its instance pushes or renews
+- **THEN** it is refused, because the task waits for a person
+
+#### Scenario: The clock was wrong
+- **GIVEN** a claim that was made while the clock was a year ahead
+- **WHEN** the clock is right again
+- **THEN** someone else can claim the task
 
 ### Requirement: Tasks come after others
 A task SHALL be ready only when every task it comes after is done. The claim SHALL then hold the exact version of each input, and the outputs of the tasks before it.
@@ -75,14 +89,19 @@ A task SHALL be ready only when every task it comes after is done. The claim SHA
 - **THEN** the new claim holds the new version, and an input whose version was given stays
 
 ### Requirement: The same reason makes one task
-Two requests with the same reason SHALL make one task.
+Two requests with the same reason SHALL make one task. Whoever asks again SHALL hear which tasks existed, and how far they are.
 
 #### Scenario: The same reason comes twice
 - **WHEN** many instances ask for a task with the same reason at the same moment
 - **THEN** one task exists, and each of them hears its key
 
+#### Scenario: The reason is known
+- **GIVEN** a dropped task with a reason
+- **WHEN** someone asks again with that reason, and for a second task after it
+- **THEN** it is refused, because the first was dropped, and asking only for the first names it as existing
+
 ### Requirement: A lock keeps others out
-Two tasks that lock the same key MUST NOT be claimed at the same time.
+Two tasks that lock the same key MUST NOT be claimed at the same time. While a task holds a lock on a key, nobody else MUST write to that key, by any way.
 
 #### Scenario: Two tasks lock one key
 - **GIVEN** two ready tasks with the same lock
@@ -94,8 +113,13 @@ Two tasks that lock the same key MUST NOT be claimed at the same time.
 - **WHEN** the first instance pushes
 - **THEN** it is refused
 
+#### Scenario: Someone writes past a lock
+- **GIVEN** a claimed task that locks an artifact
+- **WHEN** another task, or someone without a task, pushes or writes to it
+- **THEN** it is refused, the task that holds the lock is named, and nothing is written
+
 ### Requirement: Brakes stop work that runs on
-After three claims without a result, a task SHALL wait for a person. A task made by a task SHALL be one deeper, to a depth of at most 10. One task SHALL ask for at most 200 others.
+After three claims without a result, a task SHALL wait for a person. A task made by a task SHALL be one deeper, to a depth of at most 10. One task SHALL ask for at most 200 others. A task that an agent asks for without naming its origin SHALL count as following from the last one it holds or finished within 24 hours. One agent SHALL have at most 1,000 unfinished tasks that it asked for.
 
 #### Scenario: A task fails three times
 - **WHEN** three claims of a task end without a result
@@ -108,6 +132,15 @@ After three claims without a result, a task SHALL wait for a person. A task made
 #### Scenario: An agent hides where a task comes from
 - **WHEN** an agent that holds a task asks for another without naming the one it holds
 - **THEN** it is refused
+
+#### Scenario: An agent finishes first and then asks
+- **WHEN** an agent finishes a task, then asks for the next without naming the one before, again and again
+- **THEN** it is refused at the same depth as if it had named them
+
+#### Scenario: An agent asks for very many tasks
+- **GIVEN** an agent with 1,000 unfinished tasks that it asked for
+- **WHEN** it asks for one more, and a person does too
+- **THEN** the agent is refused and the person is not
 
 ### Requirement: A push is all or nothing
 A push SHALL write artifacts, facts, the state of the task and new tasks in one commit, or nothing.
@@ -160,7 +193,7 @@ An instance SHALL be able to end its claim with a question. Only a person with t
 - **THEN** another one can claim it and reads the note, or nobody can claim it again
 
 ### Requirement: Everyone sees where the work stands
-A caller SHALL see its inbox and outbox, each task with its versions and its whole chain, every task by how far it is, and what changed after a commit. What another program wrote SHALL be in the next answer.
+A caller SHALL see its inbox and outbox, each task with its versions and its whole chain, where an artifact comes from, every task by how far it is, and what changed after a commit. What another program wrote SHALL be in the next answer.
 
 #### Scenario: An agent looks at its inbox and outbox
 - **GIVEN** an agent that holds one task, could claim another, asked for a third, and made an artifact
@@ -184,3 +217,66 @@ A caller SHALL see its inbox and outbox, each task with its versions and its who
 - **GIVEN** two programs with the same SQLite file
 - **WHEN** one adds, claims or finishes a task
 - **THEN** the next answer of the other shows it
+
+#### Scenario: A person looks at the inbox
+- **GIVEN** a task with a question, an artifact and a fact that are proposed
+- **WHEN** a person who may approve asks for the inbox
+- **THEN** it counts each kind and names the first ones, and an agent is not shown this
+
+#### Scenario: The board shows who asked
+- **GIVEN** tasks that several people and agents asked for
+- **WHEN** someone asks the board for one of them, and for the names
+- **THEN** it gives only the tasks of that one, each name with its unfinished tasks, and the commit it was read at
+
+#### Scenario: Someone asks where an artifact comes from
+- **WHEN** someone asks for the origin of an artifact with versions from two tasks
+- **THEN** each version comes with its task, its inputs, and the version of the agent that worked
+
+### Requirement: One bad task stops nobody
+A task that cannot be started SHALL wait for a person with the reason, and MUST NOT keep anyone from the others. Something in the place of the tasks that is no task SHALL be left out.
+
+#### Scenario: An input cannot be read
+- **GIVEN** the oldest task, with an input that nobody can read, and a younger one
+- **WHEN** an agent claims without a name
+- **THEN** it gets the younger one, the board shows the older one as waiting with the reason, and a person can drop it
+
+#### Scenario: Something else is in the place of a task
+- **GIVEN** a task whose newest version is no task
+- **WHEN** someone claims, and looks at the board
+- **THEN** both work as if it were not there
+
+### Requirement: A request has limits
+A title SHALL be at most 200 characters. A goal, a note, a question, an answer and a reason SHALL be at most 20,000 each. A task SHALL have at most 100 inputs, 50 locks and 200 tasks before it. The refusal SHALL say what to do instead, and MUST come before any work on the request.
+
+#### Scenario: A request is too large
+- **WHEN** someone asks for a task with a text or a list over its limit, or for 20,000 tasks
+- **THEN** it is refused at once, the error names the limit, and nothing is written
+
+### Requirement: An approval is its own act
+Only a decision of a person about one exact version SHALL approve it. The status of an artifact, or who pushed it, MUST NOT count. A decision SHALL need the role `approve`, and a comment `work`.
+
+#### Scenario: An agent changes itself
+- **GIVEN** an agent whose version 1 a person approved
+- **WHEN** it pushes version 2 and claims a task
+- **THEN** the claim names version 1, and version 2 waits for approval
+
+#### Scenario: A person takes an approval back
+- **GIVEN** an agent with two approved versions
+- **WHEN** a person refuses the second, or marks the same content as wrong
+- **THEN** the next claim names the first, and after both are taken back no claim is given
+
+#### Scenario: An agent was never approved
+- **GIVEN** an agent with a proposed version, or one that a person pushed but did not approve
+- **WHEN** it claims a task
+- **THEN** it gets the task, and the claim names no version of the agent
+
+#### Scenario: An agent decides
+- **WHEN** a caller with an agent's name approves or refuses, whatever its role
+- **THEN** it is refused, and a comment from it is stored under its name
+
+### Requirement: Plain writes follow the same rules
+A write that is no push SHALL be checked for its role, its files and the locks in one place, for every way in.
+
+#### Scenario: Someone writes without the team
+- **WHEN** someone with `work` writes an accepted fact, a task, a lock or a review as a plain fact
+- **THEN** it is refused, and a proposal is stored under the name of its key

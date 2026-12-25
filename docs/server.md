@@ -51,7 +51,7 @@ Open the address of the server and sign in with your key. The app has four pages
 
 | Page | What it is for |
 | --- | --- |
-| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts nobody decided on. Below it all tasks, by how far they are and for whom |
+| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide) |
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
 | **Activity** | Who did what, the newest first |

@@ -1,6 +1,6 @@
 # Verification
 
-Not finished: the board cannot be narrowed by asker until the task engine can. A claim uses only a version of an agent that was written as `supported`, not yet one that a person approved in the app. Both are part of the change of the task engine.
+Not finished: one contradiction is open. Here a version that a person wrote as `supported` counts as approved. The permanent spec `agent-tasks` and the task engine say that only a decision about one exact version approves. The lead decides which holds.
 
 ## Red
 
@@ -45,6 +45,8 @@ A second look, after the lead used the app:
 - A report names the task that made it below its title and leads there.
 - At 375 pixels the bar with Approve and Refuse goes away while the box with the same buttons is visible, and comes back after it.
 - A script that failed while it started left the page of the local app, which said that the key is wrong. No test noticed, because no test runs the script of the page. So a change to it needs a look in a browser.
+
+With the hardened task engine merged, the board had 10,012 tasks, could be narrowed by agent and by asker with a count for each name, and answered in 6 ms after the first time.
 
 ## Approved means one thing
 

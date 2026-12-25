@@ -250,9 +250,12 @@ fn an_artifact_names_the_task_that_made_it() {
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     let ana = Browser::new(&server, &person);
-    let writer = json!({"_artifact": {"title": "Writer", "body": {"markdown": "Write well"}}});
-    server.write(&person, "agents/writer", &writer, "supported").is(200);
-    push(&server, &agent, &[document("notes/source", None, "Seen")]);
+    push(
+        &server,
+        &agent,
+        &[document("agents/writer", None, "Write well"), document("notes/source", None, "Seen")],
+    );
+    ana.decide(&ana.artifact("agents/writer"), "approve", "").is(200);
     let mut asked = task("weekly", &[]);
     asked["inputs"] = json!([{"key": "notes/source"}]);
     let key = assign(&server, &person, &json!([asked])).remove(0);
@@ -268,7 +271,7 @@ fn an_artifact_names_the_task_that_made_it() {
     assert_eq!(made["inputs"][0]["key"], "notes/source");
     assert_eq!(made["inputs"][0]["version"], 1);
     // Naming a task as evidence is no proof that it made this.
-    let mut other = commit("reports/other", &writer, "proposed");
+    let mut other = commit("reports/other", &document("a", None, "# Other")["artifact"], "proposed");
     other["writes"][0]["fact"]["evidence"] = json!([{"source": key}]);
     server.post(&agent, "/v1/store/commit", &other).is(200);
     assert_eq!(ana.artifact("reports/other")["evidence"][0]["source"], json!(key));
@@ -540,7 +543,7 @@ fn several_tasks_are_made_together_or_not_at_all() {
 }
 
 #[test]
-fn the_board_can_be_narrowed_to_one_agent() {
+fn the_board_can_be_narrowed() {
     let folder = Folder::new();
     let ana_key = folder.key("acme", "people/ana", "approve").1;
     let bo_key = folder.key("acme", "people/bo", "approve").1;
@@ -557,6 +560,10 @@ fn the_board_can_be_narrowed_to_one_agent() {
         lines.iter().map(|line| line["title"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
     };
     assert_eq!(titles(json!({"for": "agents/writer"})), ["Do own"]);
+    assert_eq!(titles(json!({"asked_by": "people/bo"})), ["Do theirs"]);
+    let board = ana.post("/v1/team/board", &json!({"names": true})).is(200).json();
+    assert_eq!(board["agents"], json!({"agents/writer": 1}));
+    assert_eq!(board["askers"], json!({"people/ana": 2, "people/bo": 1}));
 }
 
 /// Scenario: team-app: Someone who may approve writes an artifact as supported

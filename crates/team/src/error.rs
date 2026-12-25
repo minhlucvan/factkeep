@@ -47,6 +47,24 @@ pub enum Error {
         /// What happened.
         why: String,
     },
+    /// Another task holds a lock on something that this would write. Nothing was written.
+    #[error(
+        "`{key}` is locked by `{task}` until {until}: nothing was written. Wait until that task is finished, or \
+         ask for a task with the same lock"
+    )]
+    Locked {
+        /// What is locked.
+        key: Key,
+        /// The task that holds the lock.
+        task: Key,
+        /// When the lock ends.
+        until: Timestamp,
+    },
+    /// A person took back every approval of this agent.
+    #[error(
+        "a person took back every approved version of `{0}`, so it gets no task: ask for an approval of a better one"
+    )]
+    Withdrawn(Key),
     /// Something moved since it was read. Nothing was written.
     #[error("{}: nothing was written. Read the newest versions, put your changes on them, and push again", moved(.0))]
     Conflict(Vec<Moved>),
@@ -107,6 +125,8 @@ impl Error {
             Self::Taken { .. } => "taken",
             Self::NotReady { .. } => "not_ready",
             Self::Lost { .. } => "lost",
+            Self::Locked { .. } => "locked",
+            Self::Withdrawn(_) => "withdrawn",
             Self::Conflict(_) => "conflict",
             Self::Invalid(_) => "invalid",
             Self::Busy => "busy",

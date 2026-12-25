@@ -6,7 +6,8 @@ use std::sync::Arc;
 use factkeep_contract::{At, Author, Input, Key, Record, Store, Version};
 use factkeep_mcp::{Writes, nested};
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Made, NewTask, Push, Role, Who,
+    Ask, Assign, Assigned, BoardLine, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Made, NewTask, Push,
+    Role, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -300,8 +301,13 @@ pub(crate) async fn call(
                     Some(held) => held.open(caller).map(|(held, who)| (Some(held), who))?,
                     None => (None, who.clone()),
                 };
-                let Assigned { tasks, held } = block_on(space.team.assign(&who, &assign(tasks, held)?))?;
+                let Assigned { tasks, existed, held } =
+                    block_on(space.team.assign(&who, &assign(tasks, held)?))?;
                 let mut shown = json!({"tasks": tasks});
+                if !existed.is_empty() {
+                    let line = |old: &BoardLine| json!({"task": old.line.key, "stage": old.stage});
+                    shown["existed"] = existed.iter().map(line).collect();
+                }
                 if let Some(held) = held {
                     shown["held"] = held_shown(caller, &who, &held);
                 }

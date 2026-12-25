@@ -446,10 +446,11 @@ fn inbox_and_outbox<S: Store>(world: World<S>) {
     assert!(block_on(world.team.inbox(&elsewhere)).unwrap().holds.is_empty());
 }
 
-/// A new version of an agent works only after a person accepted it.
+/// Scenario: agent-tasks: An agent changes itself
 fn the_approved_agent<S: Store>(world: World<S>) {
     let push = |saw, text| Push { artifacts: vec![made("agents/writer", saw, text)], ..nothing(None) };
     world.push(&ana(), &push(None, "one")).unwrap();
+    world.judge("agents/writer", 1, factkeep_contract::Act::Approve);
     world.push(&agent("writer"), &push(Some(1), "two")).unwrap();
     world.assign(vec![new("only")]);
     let inbox = block_on(world.team.inbox(&agent("writer"))).unwrap();

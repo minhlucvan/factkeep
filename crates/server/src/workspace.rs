@@ -196,12 +196,17 @@ impl Guarded {
     /// What changed, up to `limit` facts or as many as fit into an answer.
     pub(crate) fn read_changed(&self, after: CommitId, limit: usize) -> Result<Changed, Refused> {
         let _still = self.store.still.read().unwrap_or_else(PoisonError::into_inner);
-        let (mut all, mut size_now) = (Changed { records: Vec::new(), upto: after }, 0);
+        let (mut all, mut size_now) =
+            (Changed { records: Vec::new(), unreadable: Vec::new(), upto: after }, 0);
         while all.records.len() < limit && size_now < MOST_ANSWER {
             let part = block_on(self.store.changed(all.upto, PART.min(limit - all.records.len())))?;
             let last = part.upto == all.upto;
             size_now += size(&part.records);
             all.records.extend(part.records);
+            // A store that cannot tell when they changed names them in every part.
+            let new = part.unreadable.into_iter().filter(|bad| !all.unreadable.contains(bad));
+            let new: Vec<_> = new.collect();
+            all.unreadable.extend(new);
             all.upto = part.upto;
             if last {
                 break;

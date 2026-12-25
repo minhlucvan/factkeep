@@ -5,9 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, CommitId, Dependency, Key, Record, Review, State, Store, Task};
+use factkeep_contract::{Artifact, At, CommitId, Key, Record, Review, State, Store, Task};
 use factkeep_review::{Desk, field};
-use factkeep_team::shapes::{BoardAsk, ChangedFact, Line, Role, Stage, Story};
+use factkeep_team::shapes::{BoardAsk, ChangedFact, Line, Origin, Role, Stage, Story};
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -127,40 +127,17 @@ pub(crate) fn agents(caller: &Caller, desk: &Desk<Guarded>) -> Result<Value, Ref
 }
 
 /// Which task gave each version of an artifact, with who worked on it and from what.
-///
-/// An agent can name any task as its evidence. So it counts only if that task took this version as its output in
-/// the same commit. Not a precedent: the engine will answer this itself, and then this goes.
 pub(crate) fn made(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let key = field(query, "key").ok_or_else(|| Refused::invalid("say which artifact: `key` is missing"))?;
     let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
-    let store = caller.store();
-    let versions = block_on(store.history(std::slice::from_ref(&key), At::Latest))?.pop().unwrap_or_default();
-    let scope = Key::parse(Task::SCOPE).map_err(|error| Refused::invalid(error.to_string()))?;
-    let named = |record: &Record| {
-        let mut sources =
-            record.fact.evidence.iter().filter_map(|evidence| Key::parse(&evidence.source).ok());
-        sources.find(|source| source.is_within(&scope))
+    let origins = block_on(caller.workspace.team.made_by(&caller.who, &key))?;
+    let tasks = read_tasks(caller, origins.iter().map(|origin| &origin.task))?;
+    let line = |origin: &Origin| {
+        let mut line = json!(origin);
+        line["title"] = json!(tasks.get(&origin.task).map(|task| &task.title));
+        line
     };
-    let tasks: BTreeSet<Key> = versions.iter().filter_map(named).collect();
-    let tasks: Vec<Key> = tasks.into_iter().collect();
-    let histories: BTreeMap<Key, Vec<Record>> =
-        tasks.iter().cloned().zip(block_on(store.history(&tasks, At::Latest))?).collect();
-    let origin = |record: &Record| {
-        let task = named(record)?;
-        let steps = histories.get(&task)?;
-        let pushed = steps.iter().position(|step| step.commit == record.commit)?;
-        let output = Dependency { key: key.clone(), version: record.version };
-        Task::read(&steps[pushed].fact).filter(|task| task.outputs.contains(&output))?;
-        // The step before holds the claim, also if this push finished the task.
-        let before = Task::read(&steps[pushed.checked_sub(1)?].fact)?;
-        let State::Claimed(claim) = before.state else { return None };
-        Some(json!({
-            "version": record.version, "task": task, "title": before.title, "by": claim.by,
-            "instance": claim.instance, "agent": claim.agent, "inputs": before.inputs,
-        }))
-    };
-    let made: Vec<Value> = versions.iter().rev().filter_map(origin).collect();
-    Ok(json!({"made": made}))
+    Ok(json!({"made": origins.iter().map(line).collect::<Vec<_>>()}))
 }
 
 /// What changed last, the newest first, each thing once. It says from where to watch on.

@@ -97,7 +97,7 @@ impl Store for MemoryStore {
         let history = self.lock()?;
         let last = CommitId(history.last());
         if last <= after {
-            return Ok(Changed { records: Vec::new(), upto: after });
+            return Ok(Changed { records: Vec::new(), unreadable: Vec::new(), upto: after });
         }
         let newest = history.records.values().filter_map(|versions| versions.last());
         let mut found: Vec<&Record> = newest.filter(|record| record.commit > after).collect();
@@ -106,7 +106,7 @@ impl Store for MemoryStore {
         let fits = |record: &&&Record| end.is_none_or(|end| record.commit <= end);
         let records: Vec<Record> = found.iter().take_while(fits).copied().cloned().collect();
         let upto = if records.len() < found.len() { end.unwrap_or(last) } else { last };
-        Ok(Changed { records, upto })
+        Ok(Changed { records, unreadable: Vec::new(), upto })
     }
 
     async fn commit(

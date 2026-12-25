@@ -4,14 +4,15 @@
 
 mod common;
 
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use common::{agent, ana, block_on, done, in_a_file, key, made, new};
-use factkeep_contract::{Author, Expected, State, Store, Task, Write};
+use common::{agent, ana, block_on, done, in_a_file, key, made, new, nothing};
+use factkeep_contract::{Act, Author, Expected, State, Store, Task, Write};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, Push};
+use factkeep_team::shapes::{BoardAsk, ClaimAsk, Push, Role};
 
 const FINISHED: usize = 100_000;
 const RUNS: usize = 200;
@@ -68,6 +69,10 @@ fn speed() {
     }
 
     let me = agent("writer");
+    world
+        .push(&me, &Push { artifacts: vec![made("agents/writer", None, "I write")], ..nothing(None) })
+        .unwrap();
+    world.judge("agents/writer", 1, Act::Approve);
     let start = Instant::now();
     block_on(world.team.inbox(&me)).unwrap();
     println!("first question after a start, which reads every task: {:?}", start.elapsed());
@@ -94,4 +99,45 @@ fn speed() {
         world.assign(vec![new("more")]);
         block_on(there.claim(&me, &ClaimAsk::default())).unwrap().unwrap();
     });
+
+    // After a restart a thousand instances ask at once, over a few threads as in a server.
+    world.assign((0..200).map(|n| new(&format!("u{n}"))).collect());
+    for _ in 0..5 {
+        world.assign((0..200).map(|n| new(&format!("v{n}"))).collect());
+    }
+    let cold = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let start = Instant::now();
+    block_on(cold.catch_up()).unwrap();
+    println!("catch up when a workspace opens: {:?}", start.elapsed());
+    for (name, warm) in [("caught up", true), ("cold", false)] {
+        let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        if warm {
+            block_on(team.catch_up()).unwrap();
+        }
+        let (next, times) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+        let start = Instant::now();
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    loop {
+                        let number = next.fetch_add(1, Ordering::SeqCst);
+                        if number >= 500 {
+                            break;
+                        }
+                        let me = common::who("agents/writer", Role::Work, &format!("{name}-{number}"));
+                        let before = Instant::now();
+                        block_on(team.claim(&me, &ClaimAsk::default())).unwrap().unwrap();
+                        times.lock().unwrap().push(before.elapsed());
+                    }
+                });
+            }
+        });
+        let all = start.elapsed();
+        let mut times = times.into_inner().unwrap();
+        times.sort();
+        println!(
+            "500 instances over 8 threads, {name}: {all:?} in all, median {:?}, 99% under {:?}, longest {:?}",
+            times[250], times[495], times[499]
+        );
+    }
 }

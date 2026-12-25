@@ -33,14 +33,14 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Tracked files, formulas, refresh | `crates/core`, `crates/app` | being built |
 | Schemas | `crates/contract` for the shape, `crates/core` for the rule | planned |
 | Starting and checking plugins, and their shared suite | `crates/app`, behind the command `plugin test` | planned |
-| Tasks | `crates/contract` for the shape, `crates/core` for the rule | planned |
+| Teams: tasks, locks, artifacts and approvals | `crates/contract` for the shapes, `crates/core` for the rules, `crates/team` for the work over a store | built |
 | TypeScript and Python SDKs | bindings over the same core | when a user needs them |
 
 A planned crate gets its folder in the change that needs it, not before.
 
 ## Rules that hold it together
 
-- **One store contract, four calls.** Reading, reading history, listing and committing. All stores are equal: if one cannot do something, it is not in the contract. See [[D-one-store-contract]].
+- **One store contract, five calls.** Reading, reading history, listing, committing and saying what changed. All stores are equal: if one cannot do something, it is not in the contract. See [[D-one-store-contract]].
 - **The core does no input or output.** Dates, files and models arrive as arguments. This makes the same answer possible over every store and in every language.
 - **History is only added to.** See [[D-commits-add-versions]].
 - **A file made from facts is never a source of them.** The core decides every byte, `crates/app/src/output.rs` writes safely, and nothing reads them back. See [[D-files-are-a-surface]].

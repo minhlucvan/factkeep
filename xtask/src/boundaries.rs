@@ -90,6 +90,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "sha2",
             "tempfile",
             "thiserror",
+            "tokio",
         ],
     ),
     (
@@ -133,6 +134,8 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
             "factkeep-store-sqlite",
             "factkeep-store-vault",
             "pollster",
+            "rusqlite",
+            "tempfile",
         ],
     ),
 ];
