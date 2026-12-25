@@ -7,4 +7,4 @@
 - [x] 1.5 `login` and the commands, on a server and on a local store; `cargo test -p factkeep`
 - [x] 1.6 The second skill and the loop, with their examples run by the documents test
 - [x] 1.7 Guard: break each part on purpose; `verification.md` holds the list
-- [ ] 1.8 Everything; `cargo xtask verify`
+- [x] 1.8 Everything; `cargo xtask verify`
