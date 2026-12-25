@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use factkeep_contract::{At, Input, Key, Record, Store, Version};
+use factkeep_contract::{At, Author, Input, Key, Record, Store, Version};
 use factkeep_mcp::{Writes, nested};
 use factkeep_team::shapes::{
-    Ask, Assign, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Made, NewTask, Push, Role,
+    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Line, Made, NewTask, Push, Role, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -16,8 +16,9 @@ use serde_json::{Map, Value, json};
 use crate::Server;
 use crate::caller::Caller;
 use crate::files::{Part, Sha, parts};
+use crate::keys::random;
 use crate::refused::Refused;
-use crate::routes::inbox_after;
+use crate::routes::{few_parts, few_tasks, inbox_after};
 use crate::workspace::Workspace;
 
 /// How many characters of one text an answer shows.
@@ -26,6 +27,8 @@ const TEXT: usize = 10_000;
 const INPUTS: usize = 40_000;
 /// The largest file that is read to show it.
 const FILE: u64 = 4 * 1024 * 1024;
+/// How many files of one document are opened to show them beside each other.
+const LOOKS: usize = 20;
 /// The longest that `inbox` waits. Many clients give up on a tool after a minute.
 const WAIT: u64 = 50;
 
@@ -45,10 +48,11 @@ pub(crate) fn list(role: Role) -> Vec<Tool> {
 
 fn tool(name: &'static str) -> Tool {
     let held = json!({"type": "object", "description": "The `held` that `claim` or your last call gave",
-        "properties": {"task": {"type": "string"}, "claim": {"type": "integer"}}, "required": ["task", "claim"]});
+        "properties": {"task": {"type": "string"}, "claim": {"type": "integer"}, "by": {"type": "string"}},
+        "required": ["task", "claim"]});
     let (description, input, required): (&str, Value, &[&str]) = match name {
         "inbox" => (
-            "See the tasks you hold and those you can claim now.",
+            "See the tasks you can claim now.",
             json!({"wait": {"type": "integer", "description":
                 "Wait up to this many seconds, at most 50, until there is one"}}),
             &[],
@@ -158,7 +162,7 @@ struct ReadInput {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PushInput {
-    held: Held,
+    held: Mine,
     #[serde(default)]
     documents: Vec<Document>,
     #[serde(default)]
@@ -184,7 +188,7 @@ struct Document {
 #[serde(deny_unknown_fields)]
 struct AssignInput {
     tasks: Vec<Map<String, Value>>,
-    held: Option<Held>,
+    held: Option<Mine>,
 }
 
 #[derive(Deserialize)]
@@ -198,12 +202,48 @@ enum Do {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HoldInput {
-    held: Held,
+    held: Mine,
     #[serde(rename = "do")]
     what: Do,
     #[serde(default)]
     text: String,
     minutes: Option<u32>,
+}
+
+/// A claim as an agent names it. Programs with the same key and settings look alike, so each claim gets a name of its
+/// own, and only the program that got it can go on with the task.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Mine {
+    task: Key,
+    claim: Version,
+    by: Option<String>,
+}
+
+impl Mine {
+    /// The claim, and who holds it.
+    fn open(self, caller: &Caller) -> Result<(Held, Who), Refused> {
+        let mut who = caller.who.clone();
+        match self.by {
+            Some(by) if Author::fits(&by) => who.instance = by,
+            None if caller.named => {}
+            _ => {
+                return Err(Refused::invalid(
+                    "give the whole `held` that `claim` gave you, with its `by`. If you no longer have it, claim \
+                     another task: this one can be claimed again when its time is over",
+                ));
+            }
+        }
+        Ok((Held { task: self.task, claim: self.claim }, who))
+    }
+}
+
+fn held_shown(caller: &Caller, who: &Who, held: &Held) -> Value {
+    let mut shown = json!(held);
+    if !caller.named {
+        shown["by"] = json!(who.instance);
+    }
+    shown
 }
 
 /// Calls one of the tools above.
@@ -216,38 +256,64 @@ pub(crate) async fn call(
     if name == "inbox" {
         let InboxInput { wait } = input(given)?;
         let inbox = inbox_after(server, caller, wait.min(WAIT)).await?;
-        return Ok(inbox_shown(&inbox).to_string());
+        return Ok(inbox_shown(&inbox, caller.named).to_string());
     }
-    let (caller, name) = (caller.clone(), name.to_owned());
-    let done = move |_: &Server| {
+    let (name, claims) = (name.to_owned(), name == "claim");
+    let done = move |caller: &Caller| {
         let (space, who) = (&*caller.workspace, &caller.who);
         Ok(match name.as_str() {
             "claim" => {
                 let ask: ClaimAsk = input(given)?;
-                block_on(space.team.claim(who, &ask))?
-                    .map_or(Value::Null, |claimed| claim_shown(space, &claimed))
+                let mut who = who.clone();
+                if !caller.named {
+                    who.instance = random()?[..8].to_owned();
+                }
+                block_on(space.team.claim(&who, &ask))?.map_or(Value::Null, |claimed| {
+                    let mut shown = claim_shown(space, &claimed);
+                    shown["held"] = held_shown(caller, &who, &claimed.held);
+                    shown
+                })
             }
             "read" => read(space, input(given)?)?,
             "push" => {
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
-                let pushed = block_on(space.team.push(who, &push(input(given)?, writes)?))?;
+                let given: PushInput = input(given)?;
+                let (held, who) = given.held.clone().open(caller)?;
+                let push = push(given, held, writes)?;
+                few_parts(&push)?;
+                let pushed = block_on(space.team.push(&who, &push))?;
                 let mut shown = json!({"written": pushed.written});
                 if let Some(held) = pushed.held {
-                    shown["held"] = json!(held);
-                } else if let Ok(inbox) = block_on(space.team.inbox(who)) {
+                    shown["held"] = held_shown(caller, &who, &held);
+                } else if let Ok(inbox) = block_on(space.team.inbox(&who)) {
                     // Agents stop here unless they hear that their push made the next task ready. The push is
                     // written, so an inbox that fails must not look like a push that failed.
                     shown["ready"] = json!(inbox.ready_total);
                 }
                 shown
             }
-            "assign" => json!(block_on(space.team.assign(who, &assign(input(given)?)?))?),
+            "assign" => {
+                let AssignInput { tasks, held } = input(given)?;
+                few_tasks(tasks.len())?;
+                let (held, who) = match held {
+                    Some(held) => held.open(caller).map(|(held, who)| (Some(held), who))?,
+                    None => (None, who.clone()),
+                };
+                let Assigned { tasks, held } = block_on(space.team.assign(&who, &assign(tasks, held)?))?;
+                let mut shown = json!({"tasks": tasks});
+                if let Some(held) = held {
+                    shown["held"] = held_shown(caller, &who, &held);
+                }
+                shown
+            }
             _ => {
                 let HoldInput { held, what, text, minutes } = input(given)?;
+                let (held, who) = held.open(caller)?;
+                let who = &who;
                 match what {
                     Do::Renew => {
                         let claimed = block_on(space.team.renew(who, &held, minutes))?;
-                        json!({"held": claimed.held})
+                        json!({"held": held_shown(caller, who, &claimed.held)})
                     }
                     Do::Ask => {
                         block_on(space.team.ask(who, &Ask { held, question: text }))?;
@@ -262,10 +328,14 @@ pub(crate) async fn call(
         }
         .to_string())
     };
-    server.blocking(done).await
+    let answer = caller.run(server, done).await?;
+    if claims && answer != "null" {
+        caller.took().await;
+    }
+    Ok(answer)
 }
 
-fn inbox_shown(inbox: &Inbox) -> Value {
+fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
     let line = |line: &Line| {
         let mut shown = json!({"task": line.key, "title": line.title, "asked_by": line.asked_by});
         if let Some(agent) = &line.agent {
@@ -284,16 +354,18 @@ fn inbox_shown(inbox: &Inbox) -> Value {
         .collect();
     let mut shown = json!({
         "you": inbox.you.name,
-        "holds": holds,
         "ready": inbox.ready.iter().map(line).collect::<Vec<_>>(),
     });
+    if named {
+        shown["holds"] = json!(holds);
+    }
     if inbox.ready_total > inbox.ready.len() {
         shown["ready_total"] = json!(inbox.ready_total);
     }
     shown
 }
 
-fn claim_shown(space: &Workspace, Claimed { held, task }: &Claimed) -> Value {
+fn claim_shown(space: &Workspace, Claimed { task, .. }: &Claimed) -> Value {
     let mut left = INPUTS;
     let inputs: Vec<Value> = task
         .inputs
@@ -308,7 +380,7 @@ fn claim_shown(space: &Workspace, Claimed { held, task }: &Claimed) -> Value {
         })
         .collect();
     let mut answer = json!({
-        "care": CARE, "held": held, "title": task.title, "goal": task.goal, "asked_by": task.asked_by,
+        "care": CARE, "title": task.title, "goal": task.goal, "asked_by": task.asked_by,
         "inputs": inputs,
     });
     if let factkeep_contract::State::Claimed(claim) = &task.state {
@@ -356,11 +428,16 @@ fn shown(space: &Workspace, record: &Record, most: usize) -> Value {
     if !record.fact.text.is_empty() {
         shown["text"] = json!(record.fact.text.chars().take(most).collect::<String>());
     }
-    let mut left = most;
+    let (mut left, mut looks) = (most, LOOKS);
     let files: Vec<Value> = parts(&record.fact.value)
         .iter()
         .map(|part| {
             let mut shown = json!({"file": part.name, "size": part.size});
+            if left == 0 || looks == 0 {
+                shown["hint"] = json!("read it with `read` and `file`");
+                return shown;
+            }
+            looks -= 1;
             match file_text(space, part) {
                 Ok(text) => {
                     let length = text.chars().count();
@@ -453,7 +530,8 @@ fn read(space: &Workspace, ReadInput { key, version, file, from }: ReadInput) ->
 }
 
 fn push(
-    PushInput { held, documents, facts, done, note }: PushInput,
+    PushInput { documents, facts, done, note, .. }: PushInput,
+    held: Held,
     writes: Writes,
 ) -> Result<Push, Refused> {
     let artifacts = documents.into_iter().map(made).collect::<Result<_, _>>()?;
@@ -474,7 +552,7 @@ fn made(Document { key, saw, title, markdown, html, json }: Document) -> Result<
     Ok(Made { key, saw, artifact: json!({"_artifact": {"title": title, "body": body}}) })
 }
 
-fn assign(AssignInput { tasks, held }: AssignInput) -> Result<Assign, Refused> {
+fn assign(tasks: Vec<Map<String, Value>>, held: Option<Held>) -> Result<Assign, Refused> {
     let task = |mut task: Map<String, Value>| -> Result<NewTask, Refused> {
         task.retain(|_, value| !value.is_null());
         if let Some(Value::Array(inputs)) = task.get_mut("inputs") {

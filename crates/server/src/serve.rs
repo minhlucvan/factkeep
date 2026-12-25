@@ -17,17 +17,19 @@ use crate::page::Sessions;
 use crate::{Folder, Server, routes};
 
 /// How many connections are open at once. More wait at the door.
-const CONNECTIONS: usize = 1024;
-/// Files that the server needs besides its connections: three for each store, and those that go in and out.
+const CONNECTIONS: usize = 4_096;
+/// Each connection is one open file, and can read or write another.
+const FILES_EACH: u64 = 2;
+/// Files that the server needs besides its connections: three for each store.
 const SPARE_FILES: u64 = 256;
 /// How long a client may take to say what it wants, and how long a quiet connection stays open.
-const HEADERS: Duration = Duration::from_secs(20);
+const HEADERS: Duration = Duration::from_secs(10);
 /// The most bytes that the headers of a request may have.
 const MOST_HEADERS: usize = 64 * 1024;
 /// How long requests that still run may take after the signal to stop.
 const GRACE: Duration = Duration::from_secs(30);
-/// How many threads wait for the disk.
-const THREADS: usize = 64;
+/// How many threads wait for the disk. One workspace never uses more than [`IN_A_WORKSPACE`](crate::workspace) of them.
+const THREADS: usize = 512;
 
 /// How to run.
 #[derive(Clone, Copy, Debug)]
@@ -81,7 +83,9 @@ async fn listen(server: Arc<Server>, address: SocketAddr) -> Result<(), Error> {
     eprintln!("factkeep: listening on http://{address}");
 
     let app = routes::router(&server);
-    let places = Arc::new(Semaphore::new(connections()));
+    let most = connections();
+    eprintln!("factkeep: up to {most} clients at once");
+    let places = Arc::new(Semaphore::new(most));
     let open = GracefulShutdown::new();
     loop {
         let place = tokio::select! {
@@ -130,14 +134,14 @@ fn connections() -> usize {
     #[cfg(unix)]
     {
         use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
-        let wanted = CONNECTIONS as u64 + SPARE_FILES;
+        let wanted = CONNECTIONS as u64 * FILES_EACH + SPARE_FILES;
         let now = getrlimit(Resource::Nofile);
         if now.current.is_some_and(|files| files < wanted) {
             let more = Some(now.maximum.map_or(wanted, |most| most.min(wanted)));
             let _ = setrlimit(Resource::Nofile, Rlimit { current: more, maximum: now.maximum });
         }
         let files = getrlimit(Resource::Nofile).current.unwrap_or(wanted);
-        let left = usize::try_from(files.saturating_sub(SPARE_FILES)).unwrap_or(CONNECTIONS);
+        let left = usize::try_from(files.saturating_sub(SPARE_FILES) / FILES_EACH).unwrap_or(CONNECTIONS);
         left.clamp(16, CONNECTIONS)
     }
     #[cfg(not(unix))]

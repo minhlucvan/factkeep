@@ -121,10 +121,19 @@ pub enum KeyCommand {
         dir: Dir,
     },
     /// End a key at once, also in a server that runs
-    #[command(after_help = "Example: factkeep server key end 3fa9c1d2 --dir ./team")]
+    #[command(
+        after_help = "Examples:\n  factkeep server key end 3fa9c1d2 --dir ./team\n  factkeep server key end --workspace acme --name agents/researcher --dir ./team"
+    )]
     End {
-        /// The id that `key list` shows
-        id: String,
+        /// The id that `key list` shows. Without it, name whose keys to end
+        #[arg(required_unless_present = "name", conflicts_with = "name")]
+        id: Option<String>,
+        /// The workspace of the name
+        #[arg(long, requires = "name")]
+        workspace: Option<String>,
+        /// End every key with this name
+        #[arg(long, value_parser = Key::parse, requires = "workspace")]
+        name: Option<Key>,
         #[command(flatten)]
         dir: Dir,
     },

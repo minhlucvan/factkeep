@@ -38,7 +38,9 @@ pub fn run(command: ServerCommand, clock: Clock) -> Result<Said, Error> {
         }
         ServerCommand::Key { command: KeyCommand::Add { workspace, name, role, days, dir } } => {
             let (line, secret) = Folder::open(&dir.dir, clock)?.add_key(&workspace, &name, role, days)?;
-            let text = format!("{secret}\nKeep it now: nobody can see it again. Its id is {}\n", line.id);
+            // Only the key goes to standard output, so that a script can take it from there.
+            eprintln!("Keep this key now: nobody can see it again. Its id is {}", line.id);
+            let text = format!("{secret}\n");
             let mut json = json!(line);
             json["secret"] = secret.into();
             Said::new(text, json)
@@ -53,9 +55,17 @@ pub fn run(command: ServerCommand, clock: Clock) -> Result<Said, Error> {
             };
             Said::new(text, json!({"keys": keys}))
         }
-        ServerCommand::Key { command: KeyCommand::End { id, dir } } => {
-            let line = Folder::open(&dir.dir, clock)?.keys().end(&id)?;
-            Said::new(format!("Ended the key {id} of {} in {}\n", line.name, line.workspace), json!(line))
+        ServerCommand::Key { command: KeyCommand::End { id, workspace, name, dir } } => {
+            let folder = Folder::open(&dir.dir, clock)?;
+            let ended = match (id, workspace, name) {
+                (Some(id), ..) => vec![folder.keys().end(&id)?],
+                (None, Some(workspace), Some(name)) => folder.keys().end_all(&workspace, &name)?,
+                _ => return Err(Error::Invalid("give the id of a key, or --workspace and --name".into())),
+            };
+            let said = |line: &KeyLine| {
+                format!("Ended the key {} of {} in {}\n", line.id, line.name, line.workspace)
+            };
+            Said::new(ended.iter().map(said).collect(), json!({"ended": ended}))
         }
     })
 }

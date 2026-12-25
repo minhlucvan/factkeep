@@ -39,9 +39,10 @@ fn news_ends_a_wait() {
         assign(&server, &other, &[task("theirs")]);
         thread::sleep(Duration::from_millis(500));
         assert!(!inbox.is_finished() && !tool.is_finished() && !changed.is_finished());
-        let keys = assign(&server, &person, &[task("ours")]);
-        assert_eq!(inbox.join().unwrap()["ready"][0]["key"], keys[0]);
-        assert_eq!(tool.join().unwrap()["ready"][0]["task"], keys[0]);
+        // One for each of the two who wait for a task.
+        let keys = assign(&server, &person, &[task("ours"), task("more")]);
+        assert!(inbox.join().unwrap()["ready"][0]["key"].is_string());
+        assert!(tool.join().unwrap()["ready"][0]["task"].is_string());
         assert_eq!(changed.join().unwrap()["changed"][0]["key"], keys[0]);
         assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
     });
@@ -50,6 +51,48 @@ fn news_ends_a_wait() {
     assert_eq!(nothing["changed"], json!([]));
     assert!((1..5).contains(&start.elapsed().as_secs()));
     server.post(&agent, "/v1/team/inbox", &json!({"wait": 61})).refused(400, "invalid");
+}
+
+/// The run with a thousand is in the notes of the change: a test may open only 256 files on some computers.
+///
+/// Scenario: server: One key has a thousand instances
+#[test]
+fn a_task_wakes_one_of_many_that_wait() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let back = std::sync::atomic::AtomicUsize::new(0);
+    let order = std::sync::atomic::Ordering::SeqCst;
+    thread::scope(|scope| {
+        for _ in 0..100 {
+            scope.spawn(|| {
+                while done.load(order) < 100 {
+                    let inbox = server.tool(&agent, "inbox", &json!({"wait": 8})).unwrap();
+                    if inbox["ready"] == json!([]) {
+                        continue;
+                    }
+                    back.fetch_add(1, order);
+                    let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
+                    if claimed.is_object() {
+                        let push = json!({"held": claimed["held"], "note": "x", "done": true});
+                        server.tool(&agent, "push", &push).unwrap();
+                        done.fetch_add(1, order);
+                    }
+                }
+            });
+        }
+        thread::sleep(Duration::from_secs(1));
+        assign(&server, &person, &[task("first")]);
+        thread::sleep(Duration::from_millis(1500));
+        assert_eq!((back.load(order), done.load(order)), (1, 1), "one task wakes one");
+        let names: Vec<Value> = (1..100).map(|number| task(&format!("t{number}"))).collect();
+        assign(&server, &person, &names);
+    });
+    assert_eq!(done.load(order), 100);
+    let woken = back.load(order);
+    assert!(woken < 200, "{woken} were woken for 100 tasks");
 }
 
 /// Scenario: server: A key is ended while the server runs
@@ -125,12 +168,13 @@ fn a_push_does_not_accept() {
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     server.write(&person, "team/spend", &json!(1), "supported").is(200);
-    assign(&server, &person, &[task("one")]);
+    assign(&server, &person, &[task("one"), task("two")]);
     let held = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
     let fact = |key: &str, saw: Value| json!({"key": key, "saw": saw, "set": {"value": 2, "kind": "observed", "status": "supported"}});
     let push = json!({"held": held, "artifacts": [document("reports/a", "A")],
         "facts": [fact("team/spend", json!(1)), fact("team/new", Value::Null)]});
-    server.post(&agent, "/v1/team/push", &push);
+    server.post(&agent, "/v1/team/push", &push).is(200);
+    let mut held = server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
     let told = json!({"held": held, "note": "x", "facts": [{"key": "team/b", "value": 2, "kind": "observed", "status": "supported"}]});
     assert_eq!(server.tool(&agent, "push", &told).unwrap_err()["code"], "forbidden");
     let keys = json!({"keys": ["team/spend", "team/new", "reports/a"]});
@@ -140,8 +184,8 @@ fn a_push_does_not_accept() {
         assert_eq!(record["by"]["agent"], "agents/writer");
     }
     // Only a person answers for a task that waits.
-    let mut held = held;
-    held["claim"] = server.post(&agent, "/v1/team/inbox", &json!({})).json()["holds"][0]["version"].clone();
+    let story = server.post(&agent, "/v1/team/task", &json!({"task": held["task"]})).json();
+    held["claim"] = story["line"]["version"].clone();
     server.tool(&agent, "hold", &json!({"held": held, "do": "ask", "text": "May I?"})).unwrap();
     let task = held["task"].clone();
     let saw = server.post(&agent, "/v1/team/task", &json!({"task": task})).json()["line"]["version"].clone();
@@ -232,6 +276,33 @@ fn a_push_says_what_is_ready_now() {
     assert!(going_on["held"].is_object() && going_on["ready"].is_null(), "{going_on}");
     assert_eq!(push(going_on["held"].clone(), true)["ready"], 1);
     assert_eq!(push(claim(), true)["ready"], 0);
+}
+
+/// Scenario: mcp-over-http: Two programs with the same settings
+#[test]
+fn programs_with_the_same_settings_are_kept_apart() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    assign(&server, &agent, &[task("one"), task("two")]);
+    let claim = || server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+    let (first, second) = (claim(), claim());
+    assert!(first["by"].is_string() && first["by"] != second["by"], "{first} {second}");
+    let inbox = server.tool(&agent, "inbox", &json!({})).unwrap();
+    assert!(inbox["holds"].is_null() && inbox["ready"] == json!([]), "{inbox}");
+    let push = |held: &Value| server.tool(&agent, "push", &json!({"held": held, "note": "x", "done": true}));
+    let mut forgot = first.clone();
+    forgot.as_object_mut().unwrap().remove("by");
+    let refused = push(&forgot).unwrap_err();
+    assert!(refused["message"].as_str().unwrap().contains("`by`"), "{refused}");
+    assert!(!refused.to_string().contains(first["by"].as_str().unwrap()), "it must not give the name away");
+    let mut mixed = first.clone();
+    mixed["by"] = second["by"].clone();
+    assert_eq!(push(&mixed).unwrap_err()["code"], "lost");
+    let renewed = server.tool(&agent, "hold", &json!({"held": first, "do": "renew"})).unwrap();
+    assert_eq!(renewed["held"]["by"], first["by"]);
+    push(&renewed["held"]).unwrap();
+    push(&second).unwrap();
 }
 
 /// Scenario: mcp-over-http: A late agent pushes

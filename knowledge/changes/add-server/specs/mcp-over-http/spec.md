@@ -34,6 +34,11 @@ An agent without a shell SHALL be able to find a task, claim it, read its inputs
 - **WHEN** the agent pushes and says that it is done
 - **THEN** the answer says that one task is ready for it
 
+#### Scenario: Two programs with the same settings
+- **GIVEN** two programs with one key that say nothing about which copy they are
+- **WHEN** one claims a task, and the other looks into its inbox and pushes to that task without the name that the claim gave
+- **THEN** the inbox does not show the claim as its own, the push is refused and says what is missing, and the first one can finish its task
+
 #### Scenario: A late agent pushes
 - **GIVEN** a claim that ended, and a task that another instance has now
 - **WHEN** the first one pushes

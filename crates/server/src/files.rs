@@ -148,19 +148,20 @@ impl Files {
             return Ok(None);
         }
         let place = self.place(sha);
-        if tokio::fs::try_exists(&place).await? {
-            return Ok(Some(false));
-        }
-        file.flush().await?;
-        file.sync_all().await?;
         let shelf = self.folder.join(&sha.0[..2]);
-        make_private(&shelf).map_err(|error| io::Error::other(error.to_string()))?;
-        tokio::fs::rename(&rest.0, &place).await?;
-        // The new names must also be on the disk before anyone hears that the file is here.
+        let new = !tokio::fs::try_exists(&place).await?;
+        if new {
+            file.flush().await?;
+            file.sync_all().await?;
+            make_private(&shelf).map_err(|error| io::Error::other(error.to_string()))?;
+            tokio::fs::rename(&rest.0, &place).await?;
+        }
+        // The names must also be on the disk before anyone hears that the file is here. If it was here already,
+        // whoever brought it may not have come this far.
         for folder in [&shelf, &self.folder] {
             File::open(folder).await?.sync_all().await?;
         }
-        Ok(Some(true))
+        Ok(Some(new))
     }
 }
 
