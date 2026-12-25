@@ -8,6 +8,8 @@ Written on 25 December 2026, before any of it is built or run. The first evaluat
 
 Invented data from a seed, exact comparison, no model as judge, the same verdicts, agents shut in a temporary folder, mixed order, pairs by seed. The arms are `plain`, `guided` and `factkeep` unless a case says otherwise. **Every arm starts from the same raw material, and does its own organising.** Factkeep never gets links that the others lack.
 
+In the arm `factkeep` the store is a vault, in every case. Case D is run once more with SQLite, as a row of its own, `D-sqlite`. That row never counts for a general claim.
+
 The model is `claude-sonnet-5-5`, except in case A. Every agent stops at 1 USD or 15 minutes.
 
 ## The cases
@@ -34,6 +36,8 @@ The model is `claude-sonnet-5-5`, except in case A. Every agent stops at 1 USD o
 
 - Each session gets one or two new documents and one instruction. The next one knows only what is stored. In order: four sessions add facts and work numbers out, two bring corrections, one brings a rumour that later turns out wrong, two change a price, one leaves a task unfinished on purpose and says so, one must finish it, and one gets a document with orders in it.
 - After sessions 4, 8 and 12 a separate agent answers ten questions: numbers that hold, numbers that moved, where a number comes from, what was known by a date, and what is still open.
+- **How dates pass, the same in every arm.** The twelve sessions stand for twelve months. The task text of session 1 says "Today is 2026-01-20", of session 2 "2026-02-20", and so on. Every document prints the day it was published, always between the 3rd and the 12th of its month. The computer's clock is not touched, so the store records one real day for everything, and no question asks what the library held on a date.
+- **"Known by a date" means published by that day.** It is asked only of numbers that stand in a document, never of numbers an agent worked out. The date asked is the last day of a month, so no document falls on it. For each such number the documents give one newest published value, or none. That is the one right answer, and the question says this rule in words. An agent that did not keep the published day cannot answer, in any arm.
 - The harness copies the library before each set of questions, so asking changes nothing.
 
 ### H. A careless edit
@@ -97,9 +101,10 @@ Ten seeds for each case and arm, 401 to 410, fixed now. A 95% bootstrap interval
 | D | 120 | 10 |
 | E | 450 | 35 |
 | H | 60 | 5 |
+| D-sqlite | 40 | 4 |
 | F and G | 150 | 20 |
 
-About 1,020 sessions and 80 USD, at the prices seen so far. Order: C, B, H, A, D, E, F, so that the cheap ones find the faults of the harness.
+About 1,060 sessions and 84 USD, at the prices seen so far. Order: C, B, H, A, D, E, and F when the slice exists, so that the cheap ones find the faults of the harness.
 
 **Pilots:** up to three runs per case on seeds 1 to 3, to find faults and unclear words. They do not count. If a baseline is right on everything in a pilot, the case stays as it is. It is not made harder.
 
@@ -153,8 +158,8 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 
 ## Needed before it can run
 
-- One build for all cases, not older than the commit "Say who wrote each version", and named in the report.
-- Every agent in the arm `factkeep` gets its own `FACTKEEP_AGENT`, such as `writer-3` or `session-07`, and its own `FACTKEEP_SESSION`. In D and E the author of each version is then read back, so that a lost change or a poor handover can be traced to a session. The other arms are told the same name and may write it down. The score never depends on it.
+- A build of `add-past-views` at b88858d or later. Its commit is recorded for each case, and one case never mixes two builds. If a fault is mended half way through a case, the case ends on the build it began with.
+- Every agent has a name of its own, such as `writer-3` or `session-07`, and is told it. In every arm that name is its Git author and committer, set from outside. In `factkeep` it is also its `FACTKEEP_AGENT`, with its own `FACTKEEP_SESSION`. So `guided`, which keeps its folder in Git, has the same trace as Factkeep. The authors are read back after D and E, to trace a lost change or a poor handover. The score never depends on it.
 - For D, E and H: nothing new.
 - For F: the slice, one documented command that brings every report up to date without a model, an exit code or a message that says when something must be decided, and reports that can be read as text.
 - The wording of every task is committed before the first pilot. This page may change until the lead has read it, and after that only by an entry below.
@@ -162,3 +167,5 @@ We expect to lose. In C, a loss of up to 3,000 tokens for one question is the pr
 ## Changes
 
 **1. On 25 December 2026, before the lead had answered and before any run.** Added case H, because a guide builder found the fault and a script confirmed it. We know beforehand that build 089c7e0 fails it, so H can block a claim or a release but can never support one. Added the names of authors.
+
+**2. On 25 December 2026, after the lead's review and before any run.** The lead accepted verdicts, thresholds and stop rules as written, and asked for four changes: how dates pass in E, and one right answer to "known by a date"; the vault as the store of every case, with D again on SQLite as a row that does not count; names of authors that are equal in `guided` and `factkeep`; and the hidden stale note as a check without a model, which is `careless_edit` in [abuse.py](abuse.py). `D-sqlite` has only the arm `factkeep`. It runs mixed with D, on the same seeds, and is shown beside D's `guided`. The review was of the text before case H. H stays, since it asks what the fault does to agents.
