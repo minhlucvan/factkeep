@@ -34,7 +34,16 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep", &["clap", "factkeep-app", "factkeep-contract", "factkeep-mcp", "pollster", "serde_json"]),
     (
         "factkeep-team",
-        &["factkeep-app", "factkeep-contract", "factkeep-core", "serde", "serde_json", "sha2", "thiserror"],
+        &[
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "serde",
+            "serde_json",
+            "sha2",
+            "tempfile",
+            "thiserror",
+        ],
     ),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
     ("xtask", &["serde_json"]),

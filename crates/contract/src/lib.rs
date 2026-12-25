@@ -9,6 +9,7 @@ mod key;
 mod store;
 mod task;
 mod time;
+pub mod wire;
 
 pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};

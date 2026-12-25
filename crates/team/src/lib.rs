@@ -2,4 +2,5 @@
 //!
 //! [`shapes`] holds what every way in shares: the server, the MCP tools, the command line and the web app.
 
+pub mod files;
 pub mod shapes;

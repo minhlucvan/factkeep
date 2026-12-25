@@ -11,7 +11,8 @@ use crate::{Author, Fact, Key, Record, Timestamp, Version};
 pub struct CommitId(pub u64);
 
 /// Which past to read.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum At {
     /// Everything recorded so far.
     #[default]
@@ -26,7 +27,8 @@ pub enum At {
 pub const MAX_NESTING: usize = 64;
 
 /// One fact to add a version of.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Write {
     /// The fact's name.
     pub key: Key,
@@ -53,7 +55,8 @@ fn fits(value: &serde_json::Value, levels: usize) -> bool {
 /// The version the author saw. `None` means the key had no fact.
 ///
 /// It may name keys that are only read, so a derived fact can require that its sources have not moved.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Expected {
     /// The key that was read.
     pub key: Key,
@@ -62,7 +65,8 @@ pub struct Expected {
 }
 
 /// The result of a commit.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Committed {
     /// The new commit.
     pub commit: CommitId,
@@ -73,7 +77,8 @@ pub struct Committed {
 }
 
 /// Which part of a listing to return.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Page {
     /// Return only keys after this one.
     pub after: Option<Key>,
@@ -82,7 +87,8 @@ pub struct Page {
 }
 
 /// Why a store refused or failed.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "snake_case")]
 pub enum StoreError {
     /// Someone else wrote first.
     #[error("`{key}` is at {actual:?}, not {expected:?}: read it again, then redo the change")]
@@ -111,7 +117,7 @@ pub enum StoreError {
         "the {0} name of the author cannot be used: give 1 to {MAX_NAME} characters, with no line break and no \
          space at the ends"
     )]
-    WrongName(&'static str),
+    WrongName(String),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
@@ -121,7 +127,8 @@ pub enum StoreError {
 }
 
 /// A fact that is in the store but cannot be read.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Unreadable {
     /// The fact.
     pub key: Key,
