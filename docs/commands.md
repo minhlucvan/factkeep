@@ -57,6 +57,7 @@ END
 | `factkeep history` | Shows every version of a fact, oldest first | no |
 | `factkeep due` | Lists facts whose date to look again has come | no |
 | `factkeep check` | Lists everything that needs attention | no |
+| `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 
 These options work with every command:
 
@@ -333,6 +334,10 @@ price/hosting      look again by 2026-03-31T21:59:59.999Z
 tax/sales          proposed, so someone must accept or refuse it
 3 facts need attention, and 0 problems in notes
 ```
+
+### serve
+
+`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
 
 ## Dates
 

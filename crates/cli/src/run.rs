@@ -6,7 +6,7 @@ use factkeep_app::{
     Address, AnyStore, Change, Error, Facts, Fields, Project, Search, View, author_from, moment, system_clock,
 };
 use pollster::block_on;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
 use crate::{Said, show};
@@ -44,7 +44,13 @@ pub fn run(cli: Cli) -> Result<Said, Error> {
             return Err(Error::Invalid(problem.into()));
         }
     };
-    let facts = Facts::new(store, clock).by(author).at(view)?;
+    let facts = Facts::new(store, clock).by(author.clone());
+    if let Command::Serve { .. } = cli.command {
+        factkeep_mcp::serve(&facts, view, utc_offset, author)?;
+        // Standard output belongs to the protocol, so nothing is left to say.
+        return Ok(Said::new(String::new(), Value::Null));
+    }
+    let facts = facts.at(view)?;
     execute(&facts, cli.command, utc_offset)
 }
 
@@ -69,6 +75,7 @@ fn no_store() -> Error {
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
     Ok(match command {
         Command::Init { .. } => return Err(Error::Invalid("`init` runs without a store".into())),
+        Command::Serve { .. } => return Err(Error::Invalid("`serve` answers no single question".into())),
         Command::Get { keys } => {
             let answers = block_on(facts.get(&keys))?;
             let missing: Vec<_> =

@@ -11,7 +11,9 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
-- **No MCP server and no review app.** Others are building them.
+- **No review app.** It is being built.
+- **No approval by a person.** An agent can set any status, so `supported` does not show that a person agreed.
+- **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
 - **No command to copy a store** from a vault to SQLite or back.
 
 ## Vaults
