@@ -169,7 +169,8 @@ impl<S: Store> Caller<'_, S> {
                 let saw = Some(random.below(9)).filter(|saw| *saw > 0);
                 let push =
                     Push { artifacts: vec![made("agents/writer", saw, &step.to_string())], ..nothing(None) };
-                block_on(team.push(&me, &push)).map(drop)
+                let who = if random.below(3) == 0 { ana() } else { me };
+                block_on(team.push(&who, &push)).map(drop)
             }
             (14, _) => {
                 let act = if random.below(3) == 0 { Act::Refuse } else { Act::Approve };
@@ -193,8 +194,9 @@ impl<S: Store> Caller<'_, S> {
     }
 }
 
-/// Everything that ever happened, one commit after the other.
-fn check<S: Store>(store: &S, seed: u64) -> (usize, usize) {
+/// Everything that ever happened, one commit after the other. Counts the claims and the finished tasks, and says whether
+/// the newest version of the agent waits for a person.
+fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
     let keys = block_on(store.scan(None, Page { after: None, limit: 100_000 }, At::Latest)).unwrap();
     let mut all: Vec<Record> =
         block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten().collect();
@@ -253,7 +255,9 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize) {
             assert!(holders.len() <= 1, "{seed}: {name} is locked by {holders:?}");
         }
     }
-    (claims, finished)
+    let agent = all.iter().rev().find(|record| record.key.as_str() == "agents/writer");
+    let waits = agent.is_some_and(|agent| !verdicts.contains_key(&agent.version));
+    (claims, finished, waits)
 }
 
 fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path) -> S) {
@@ -300,6 +304,9 @@ fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path)
             )
         };
         let truth = shown(&fresh);
+        let person = truth.1.person.as_ref().unwrap();
+        let waits = person.artifacts.iter().any(|artifact| artifact.key.as_str() == "agents/writer");
+        assert!(waits == counts.2 || person.artifacts_total > person.artifacts.len(), "{seed}: {waits}");
         for team in &teams {
             assert_eq!(shown(team), truth, "{seed}");
         }

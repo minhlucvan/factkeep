@@ -48,6 +48,14 @@ pub(crate) struct Entry {
     held_by: Vec<Holder>,
 }
 
+/// The newest decision about a fact.
+struct Decision {
+    version: Version,
+    commit: CommitId,
+    /// The version it is about, if a person made it.
+    about: Option<Version>,
+}
+
 /// The newest version of a fact or an artifact that a person has yet to accept.
 struct Draft {
     version: Version,
@@ -72,8 +80,10 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
-    /// The newest decision about each fact: its own version, and the version it is about if a person made it.
-    decided: HashMap<Key, (Version, Option<Version>)>,
+    /// The newest decision about each fact. An older one can be about another version.
+    decided: HashMap<Key, Decision>,
+    /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
+    looked_up: HashMap<Key, (Version, Version, bool)>,
     /// The newest version of each agent.
     agents: HashMap<Key, Version>,
     /// What was found out about an agent when it and its newest decision had these versions.
@@ -189,7 +199,7 @@ impl Index {
         let review = Review::read(&record.fact).and_then(Result::ok);
         let counts = by_a_person(record) && review.is_some_and(|review| review.act != Act::Comment);
         let about = Review::version_of(record, &of).filter(|_| counts);
-        self.decided.insert(of, (record.version, about));
+        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about });
     }
 
     fn take_fact(&mut self, record: Record) {
@@ -322,11 +332,38 @@ impl Index {
         lately.filter_map(|(_, key)| self.tasks.get(key)).map(|entry| entry.depth).max()
     }
 
+    /// `None` if the newest decision does not tell, because an older one can be about this draft.
+    fn is_decided(&self, key: &Key, draft: &Draft) -> Option<bool> {
+        let Some(decision) = self.decided.get(key) else { return Some(false) };
+        if decision.about == Some(draft.version) {
+            return Some(true);
+        }
+        // Nobody can have decided about a version before there was one.
+        if decision.commit <= draft.commit {
+            return Some(false);
+        }
+        let known =
+            self.looked_up.get(key).filter(|(of, by, _)| (*of, *by) == (draft.version, decision.version));
+        known.map(|(.., decided)| *decided)
+    }
+
+    /// The drafts that only the older decisions can tell about, with the versions of the draft and the decision.
+    pub fn unsure(&self) -> Vec<(Key, Version, Version)> {
+        let unsure = self.drafts.iter().filter(|(key, draft)| self.is_decided(key, draft).is_none());
+        unsure
+            .filter_map(|(key, draft)| Some((key.clone(), draft.version, self.decided.get(key)?.version)))
+            .collect()
+    }
+
+    pub fn looked_up(&mut self, key: Key, draft: Version, decision: Version, decided: bool) {
+        self.looked_up.insert(key, (draft, decision, decided));
+    }
+
     /// What nobody has approved or refused, the oldest first: who wrote it, and whether it is an artifact.
     pub fn undecided(&self) -> impl Iterator<Item = (Dependency, Option<&str>, bool)> {
         self.drafts_by_age.iter().filter_map(|(_, key)| {
             let draft = self.drafts.get(key)?;
-            let decided = self.decided.get(key).is_some_and(|(_, about)| *about == Some(draft.version));
+            let decided = self.is_decided(key, draft).unwrap_or(false);
             let at = Dependency { key: key.clone(), version: draft.version };
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
@@ -334,7 +371,7 @@ impl Index {
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.
     pub fn agent(&self, name: &Key) -> (Seen, Option<Approval>) {
-        let seen = (self.agents.get(name).copied(), self.decided.get(name).map(|(version, _)| *version));
+        let seen = (self.agents.get(name).copied(), self.decided.get(name).map(|decision| decision.version));
         let known = match seen.0 {
             None => Some(Approval::Never),
             Some(_) => {

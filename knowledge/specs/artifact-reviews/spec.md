@@ -24,12 +24,17 @@ A decision SHALL count only for the version it rests on. An artifact with no dec
 - **THEN** both the artifact and its approval are listed as stale
 
 ### Requirement: Only a trusted decision counts
-A decision SHALL count only if the caller can confirm that a person made it. The newest decision that is confirmed MUST decide where an artifact stands, whatever was written after it.
+A decision SHALL count only if the caller can confirm that a person made it. The newest confirmed decision about a version MUST decide where that version stands, whatever was written after it. A decision about another version MUST NOT change it.
 
 #### Scenario: An agent writes its own approval
 - **GIVEN** an artifact that a person refused
 - **WHEN** an agent writes an approval that cannot be confirmed
 - **THEN** the artifact still stands as refused
+
+#### Scenario: A decision about an older version comes later
+- **GIVEN** an artifact whose newest version is approved
+- **WHEN** a person then refuses an older version
+- **THEN** the newest version is still approved
 
 ### Requirement: Agents find what to do
 The review list SHALL name each open comment, each refusal and each lapsed approval. A settled comment MUST NOT be listed.

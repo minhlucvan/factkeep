@@ -297,7 +297,7 @@ A title SHALL be at most 200 characters. A goal, a note, a question, an answer a
 - **THEN** it is refused at once, the error names the limit, and nothing is written
 
 ### Requirement: An approval is its own act
-Only a decision of a person about one exact version SHALL approve it. The status of an artifact, or who pushed it, MUST NOT count. A decision SHALL need the role `approve`, and a comment `work`. A refusal MUST have words, or an open comment of the same person on that version. A review MAY name facts that must not have moved.
+Only a decision of a person about one exact version SHALL approve it. The status of an artifact, or who pushed it, MUST NOT count. Each version SHALL have its own decision, and claims, the inbox, the outbox and the review app SHALL give the same answer. A decision SHALL need the role `approve`, and a comment `work`. A refusal MUST have words, or an open comment of the same person on that version. A review MAY name facts that must not have moved.
 
 #### Scenario: An agent changes itself
 - **GIVEN** an agent whose version 1 a person approved
@@ -331,6 +331,11 @@ Only a decision of a person about one exact version SHALL approve it. The status
 - **GIVEN** a review that names a source at the version that was read
 - **WHEN** the source gets a new version before the review is written
 - **THEN** the review is refused, the source is named with both versions, and nothing is written
+
+#### Scenario: A person decides about an older version later
+- **GIVEN** an agent whose newest version a person approved or refused
+- **WHEN** a person then decides about an older version
+- **THEN** the newest one does not wait again in any inbox or outbox, and the next version does
 
 ### Requirement: Plain writes follow the same rules
 A write that is no push SHALL be checked for its role, its files and the locks in one place, for every way in.

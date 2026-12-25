@@ -42,6 +42,7 @@ over_both! {
     where_it_comes_from
     no_longer_an_artifact
     a_mark_beside_others
+    an_older_decision_later
     drop_and_then_ask
     another_instance_asks
     just_started
@@ -565,6 +566,32 @@ fn a_source_moves<S: Store>(world: World<S>) {
     );
     assert_eq!(world.last(), before);
     block_on(world.team.review(&ana(), &approve(2))).unwrap();
+}
+
+/// Scenario: agent-tasks: A person decides about an older version later
+fn an_older_decision_later<S: Store>(world: World<S>) {
+    let (name, me) = ("agents/writer", agent("writer"));
+    let waits = || {
+        let person = block_on(world.team.inbox(&ana())).unwrap().person.unwrap().artifacts;
+        // Another program, which has looked up nothing yet.
+        let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        assert_eq!(block_on(fresh.outbox(&me)).unwrap().waits_for_approval, person);
+        person
+    };
+    for (saw, text) in [(None, "one"), (Some(1), "two")] {
+        world.push(&me, &one(name, saw, text)).unwrap();
+    }
+    world.judge(name, 2, Act::Approve);
+    world.judge(name, 1, Act::Refuse);
+    assert_eq!((agent_of(&world), waits()), (Some(2), vec![]));
+    // What was found out about version 2 says nothing about the next one.
+    world.push(&me, &one(name, Some(2), "three")).unwrap();
+    assert_eq!(waits(), [at(name, 3)]);
+    world.judge(name, 1, Act::Approve);
+    assert_eq!((agent_of(&world), waits()), (Some(2), vec![at(name, 3)]));
+    world.judge(name, 3, Act::Refuse);
+    world.judge(name, 1, Act::Refuse);
+    assert_eq!((agent_of(&world), waits()), (Some(2), vec![]));
 }
 
 /// Scenario: agent-tasks: An agent decides
