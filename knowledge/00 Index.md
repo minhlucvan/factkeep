@@ -64,6 +64,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 23 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 24 scenarios
 - [[specs/command-line/spec|command-line]]: 22 scenarios
+- [[specs/file-surface/spec|file-surface]]: 22 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 39 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 9 scenarios
@@ -75,7 +76,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/add-artifacts/proposal|add-artifacts]]
-- [[changes/add-file-surface/proposal|add-file-surface]]
 - [[changes/add-review-app/proposal|add-review-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/reserve-our-names/proposal|reserve-our-names]]
