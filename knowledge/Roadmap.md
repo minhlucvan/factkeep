@@ -30,6 +30,8 @@ Release 0.1 is proven by journeys 1, 2, 5 and 6. The review app moved from fourt
 
 Plugins follow [[D-plugins-are-programs]]. Selectors come first, right after 0.1, because they change only `find`. They ship only if the evaluation shows more right answers with one than without. Processors stay in 0.5, and resolvers in 0.4.
 
+**Proposed, not yet agreed:** [[D-sources-in-surfaces-out]] joins 0.2 and 0.5 into one loop, from any source to any document. Its first slice would follow 0.1 and the review app: a local folder in, two formulas, and one report out as Markdown, HTML and CSV. An S3 folder as a source is a connector, and is not the S3 store below.
+
 The owner asked for the S3 store on 25 December 2026. It is an equal store under [[D-one-store-contract]], for S3 and services that speak its protocol. To settle in its design:
 
 - **No lost update.** Each commit is one new object that is written only if its number is still free, so of two writers one wins and the other gets a conflict. A service without conditional writes is refused when the store is opened.
