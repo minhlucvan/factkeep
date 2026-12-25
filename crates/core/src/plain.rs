@@ -1,0 +1,143 @@
+//! Stored text as plain words, for a file that some program will interpret.
+
+use std::fmt::Write;
+
+/// What a terminal acts on, or what makes text read in another order than it is stored.
+pub(crate) fn obeyed(letter: char) -> bool {
+    letter.is_control()
+        || matches!(letter, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// The text with everything that a terminal would act on written out, such as `\u{1b}`.
+pub fn visible(text: &str) -> String {
+    let mut out = String::new();
+    for letter in text.chars() {
+        if obeyed(letter) {
+            out.extend(letter.escape_unicode());
+        } else {
+            out.push(letter);
+        }
+    }
+    out
+}
+
+/// JSON with the letters that a terminal would act on written as `\u202e`. It means the same.
+pub fn visible_json(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for letter in json.chars() {
+        if obeyed(letter) {
+            let _ = write!(out, "\\u{:04x}", u32::from(letter));
+        } else {
+            out.push(letter);
+        }
+    }
+    out
+}
+
+/// One line of Markdown that reads as this text. A word that Markdown would act on is shown as code and not escaped,
+/// so that whoever copies it copies it exactly.
+pub fn markdown(text: &str) -> String {
+    let words = text.split_whitespace().map(visible).enumerate();
+    words
+        .map(|(place, word)| if acts(&word, place == 0) { code(&word) } else { word })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Whether Markdown could make something else of a word. Too many is harmless: code still reads as itself.
+fn acts(word: &str, first: bool) -> bool {
+    let lower = word.to_ascii_lowercase();
+    let letters: Vec<char> = word.chars().collect();
+    let inside = |at: usize| {
+        let near =
+            |at: Option<usize>| at.and_then(|at| letters.get(at)).is_some_and(|near| near.is_alphanumeric());
+        near(at.checked_sub(1)) && near(at.checked_add(1))
+    };
+    let lone_underscore = letters.iter().enumerate().any(|(at, letter)| *letter == '_' && !inside(at));
+    let formula = letters
+        .iter()
+        .enumerate()
+        .any(|(at, letter)| *letter == '$' && !letters.get(at + 1).is_some_and(char::is_ascii_digit));
+    let numbered = word.trim_start_matches(|letter: char| letter.is_ascii_digit());
+    let starts_a_block = word.starts_with(['#', '-', '+', '=', '>', ':'])
+        || (numbered.len() < word.len() && [".", ")"].contains(&numbered));
+    word.contains(['`', '*', '[', ']', '<', '~', '\\', '|', '@'])
+        || ["://", "www.", "mailto:", "xmpp:", "%%"].iter().any(|start| lower.contains(start))
+        || (word.contains('&') && word.contains(';'))
+        || lone_underscore
+        || formula
+        || (first && starts_a_block)
+}
+
+fn code(word: &str) -> String {
+    let longest = word.split(|letter| letter != '`').map(str::len).max().unwrap_or(0);
+    let fence = "`".repeat(longest + 1);
+    let gap = if word.starts_with('`') || word.ends_with('`') { " " } else { "" };
+    format!("{fence}{gap}{word}{gap}{fence}")
+}
+
+/// One cell of a CSV file, on one line. A spreadsheet shows it as text, never as a formula.
+pub fn cell(text: &str) -> String {
+    let line = visible(&text.split_whitespace().collect::<Vec<_>>().join(" "));
+    // Where a comma stands in numbers, a spreadsheet splits at `;` and does not heed our quotes.
+    let mut starts = true;
+    let mut safe = String::with_capacity(line.len() + 1);
+    for letter in line.chars() {
+        if starts && matches!(letter, '=' | '+' | '-' | '@' | '＝' | '＋' | '－' | '＠') {
+            safe.push('\'');
+        }
+        starts = letter == ';' || (starts && letter == ' ');
+        safe.push(letter);
+    }
+    let line = safe;
+    if line.contains([',', '"', ';']) { format!("\"{}\"", line.replace('"', "\"\"")) } else { line }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Scenario: file-surface: A value looks like code
+    #[test]
+    fn markdown_reads_as_the_words() {
+        for (text, shown) in [
+            ("20 EUR a month", "20 EUR a month"),
+            ("snake_case and $25", "snake_case and $25"),
+            ("# Title", "`#` Title"),
+            ("- price/a: 5", "`-` price/a: 5"),
+            ("1. one", "`1.` one"),
+            ("[here](https://bad.example)", "`[here](https://bad.example)`"),
+            ("see https://a.example/_x_", "see `https://a.example/_x_`"),
+            ("**bold** <b>x</b>", "`**bold**` `<b>x</b>`"),
+            ("`code`", "`` `code` ``"),
+            ("```\nrm", "```` ``` ```` rm"),
+            ("a\\*b &lt;", "`a\\*b` `&lt;`"),
+            ("one\n\n    two", "one two"),
+            ("\u{202e}abc", "`\\u{202e}abc`"),
+            ("_a_ $x$ R&D", "`_a_` `$x$` R&D"),
+        ] {
+            assert_eq!(markdown(text), shown);
+        }
+    }
+
+    /// Scenario: file-surface: A value looks like code
+    #[test]
+    fn a_cell_is_never_a_formula() {
+        for (text, shown) in [
+            ("=1+1", "'=1+1"),
+            ("  @SUM(A1)", "'@SUM(A1)"),
+            ("\t-2", "'-2"),
+            ("＝1", "'＝1"),
+            ("＋1", "'＋1"),
+            ("－1", "'－1"),
+            ("＠A", "'＠A"),
+            ("a, \"b\"", "\"a, \"\"b\"\"\""),
+            ("a\nb", "a b"),
+            ("a=b", "a=b"),
+            ("x;=1+1;y", "\"x;'=1+1;y\""),
+            ("x; @A;b", "\"x; '@A;b\""),
+        ] {
+            assert_eq!(cell(text), shown);
+        }
+    }
+}

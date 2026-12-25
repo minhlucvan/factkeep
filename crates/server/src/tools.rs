@@ -85,7 +85,8 @@ fn tool(name: &'static str) -> Tool {
                     "html": {"type": "string"},
                     "json": {},
                 }, "required": ["key", "title"]}},
-                "facts": {"type": "array", "items": {"type": "object"}, "description": "As the `changes` of `write`"},
+                "facts": {"type": "array", "items": {"type": "object"}, "description":
+                    "What you found for the task, as the `changes` of `write`. Give it here, not there: the next task gets it"},
                 "done": {"type": "boolean"},
                 "note": {"type": "string", "description": "What you did, and what is left"},
             }),

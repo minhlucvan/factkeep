@@ -59,10 +59,10 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
-- [[specs/asking/spec|asking]]: 18 scenarios
-- [[specs/changing-facts/spec|changing-facts]]: 21 scenarios
-- [[specs/command-line/spec|command-line]]: 19 scenarios
-- [[specs/mcp-server/spec|mcp-server]]: 38 scenarios
+- [[specs/asking/spec|asking]]: 23 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 24 scenarios
+- [[specs/command-line/spec|command-line]]: 22 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 39 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 9 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
@@ -73,8 +73,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/add-file-surface/proposal|add-file-surface]]
+- [[changes/add-server/proposal|add-server]]
 - [[changes/add-tasks/proposal|add-tasks]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
-- [[changes/cheap-command-line/proposal|cheap-command-line]]
 
 <!-- auto:end -->

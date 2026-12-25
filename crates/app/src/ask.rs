@@ -222,7 +222,8 @@ impl Facts<AnyStore> {
     pub async fn check(&self, scope: Option<&Key>) -> Result<Check, Error> {
         let problems = self.problems()?;
         let (checked, findings) = self.findings(scope, 0).await?;
-        Ok(Check { checked, problems, findings })
+        let files = self.behind().await?;
+        Ok(Check { checked, problems, findings, files })
     }
 
     /// What is wrong with the notes of a vault. `None` if there are no notes to judge.
