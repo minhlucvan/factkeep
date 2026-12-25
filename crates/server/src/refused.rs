@@ -4,8 +4,8 @@ use axum::body::Body;
 use axum::http::header::{CONTENT_TYPE, RETRY_AFTER, WWW_AUTHENTICATE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use factkeep_contract::StoreError;
 use factkeep_contract::wire::Refusal;
+use factkeep_contract::{CommitId, StoreError};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -71,6 +71,11 @@ impl Refused {
         Self { status, body }
     }
 
+    pub(crate) fn long_answer() -> Self {
+        let help = "the answer would be larger than 64 MB: ask for fewer facts at once";
+        Self::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", help)
+    }
+
     /// The refusal as text, for an agent that calls a tool.
     pub(crate) fn json(&self) -> String {
         self.body.to_string()
@@ -79,7 +84,11 @@ impl Refused {
 
 impl From<factkeep_app::Error> for Refused {
     fn from(error: factkeep_app::Error) -> Self {
-        let report = error.report();
+        let mut report = error.report();
+        // A place of our own is refused here before the store of the caller sees it. Both must say the same.
+        if matches!(error, factkeep_app::Error::Store(StoreError::ReservedKey(_))) {
+            report.code = "forbidden";
+        }
         Self::reported(report.code, &report)
     }
 }
@@ -93,6 +102,15 @@ impl From<factkeep_team::Error> for Refused {
 
 impl From<StoreError> for Refused {
     fn from(error: StoreError) -> Self {
+        if let StoreError::UnknownCommit(CommitId(commit)) = error {
+            let message = format!(
+                "there is no commit {commit} here. If you follow changes, this server was put back to an older \
+                 state: start again from 0"
+            );
+            let refusal =
+                Refusal { code: "unknown_commit".into(), message, current: None, store: Some(error) };
+            return Self { status: StatusCode::NOT_FOUND, body: json!(refusal) };
+        }
         let report = factkeep_app::Error::from(error.clone()).report();
         let store = match error {
             StoreError::Backend(_) => StoreError::Backend(OUR_FAULT.into()),

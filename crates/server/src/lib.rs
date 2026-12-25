@@ -36,11 +36,14 @@ pub use folder::Folder;
 pub use keys::{KeyLine, Keys};
 pub use serve::{Options, run};
 
+/// Where a workspace is once it is open.
+type Place = Mutex<Option<Arc<Workspace>>>;
+
 /// What every request shares.
 pub(crate) struct Server {
     folder: Folder,
     /// Opened when the first request for one comes, and kept.
-    open: Mutex<HashMap<String, Arc<Workspace>>>,
+    open: Mutex<HashMap<String, Arc<Place>>>,
     loads: Mutex<HashMap<String, Arc<Load>>>,
     sessions: Sessions,
     /// A proxy in front does TLS.
@@ -78,12 +81,17 @@ impl Server {
 
     /// The workspace of a key. The name must come from the key, never from a request.
     fn workspace(&self, name: &str) -> Result<Arc<Workspace>, Refused> {
-        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(workspace) = open.get(name) {
+        // Opening one can take long, so nobody waits for it but those who want the same one.
+        let place = {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            Arc::clone(open.entry(name.into()).or_default())
+        };
+        let mut place = place.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(workspace) = &*place {
             return Ok(Arc::clone(workspace));
         }
         let workspace = Arc::new(Workspace::open(&self.folder.workspace(name), self.clock())?);
-        open.insert(name.into(), Arc::clone(&workspace));
+        *place = Some(Arc::clone(&workspace));
         Ok(workspace)
     }
 }

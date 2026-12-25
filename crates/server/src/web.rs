@@ -72,8 +72,9 @@ async fn answer(
             return Ok(send(part));
         }
     }
-    let sent = if post { body::whole(sent).await? } else { Vec::new() };
-    server.blocking(move |server| Ok(send(data(server, &caller, post, &path, &query, &sent)?))).await
+    let sent = if post { body::whole(sent, body::MOST_JSON).await? } else { Vec::new() };
+    let own = Arc::clone(server);
+    caller.run(server, move |caller| Ok(send(data(&own, caller, post, &path, &query, &sent)?))).await
 }
 
 /// The pages of the app. The script reads the address and draws what it names.

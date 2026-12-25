@@ -248,5 +248,9 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
 
 /// The person at the artifacts of their workspace.
 pub(crate) fn desk(caller: &Caller) -> Desk<Guarded> {
-    Desk::new(Arc::new(caller.store()), caller.key.name.to_string(), Arc::clone(&caller.workspace.room))
+    Desk::new(
+        Arc::new(caller.store_for_reviews()),
+        caller.key.name.to_string(),
+        Arc::clone(&caller.workspace.room),
+    )
 }

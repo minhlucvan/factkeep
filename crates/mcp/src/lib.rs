@@ -23,11 +23,8 @@ pub use tools::instructions;
 /// that its client gives itself.
 pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author) -> Result<(), Error> {
     let (seen, notes) = (facts.at(view)?, facts.at(view)?);
-    let problems = Box::new(move || {
-        let mut problems = notes.problems()?.unwrap_or_default();
-        problems.extend(block_on(notes.behind())?);
-        Ok(problems)
-    });
+    let problems =
+        Box::new(move || Ok([notes.problems()?.unwrap_or_default(), block_on(notes.behind())?].concat()));
     server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, problems))
 }
 

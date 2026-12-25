@@ -183,7 +183,7 @@ fn an_approval_has_the_name_of_the_key() {
     let view = ana.artifact("reports/weekly");
     assert_eq!((&view["standing"], &view["by"]), (&json!("waiting"), &json!("people/ana")));
     ana.decide(&view, "approve", "").is(200);
-    // Nobody can put another name on it, not even who may approve.
+    // Nobody can put another name on it: a review is only made by the page, also for who may approve.
     push(&server, &agent, &[document("reports/weekly", Some(1), "# Week 2")]);
     let view = ana.artifact("reports/weekly");
     assert_eq!(
@@ -198,7 +198,9 @@ fn an_approval_has_the_name_of_the_key() {
         }}],
         "expected": [{"key": "sys/reviews/reports/weekly/decision", "version": 1}],
     });
-    server.post(&ana_key, "/v1/store/commit", &body).is(200);
+    server.post(&ana_key, "/v1/store/commit", &body).refused(403, "forbidden");
+    assert_eq!(ana.artifact("reports/weekly")["standing"], "waiting");
+    ana.decide(&view, "approve", "").is(200);
 
     server.stop();
     assert_eq!(server.ended(), Some(0));
