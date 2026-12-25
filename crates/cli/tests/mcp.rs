@@ -419,6 +419,24 @@ fn a_dry_run_writes_nothing() {
     client.no("get", json!({"keys": ["team/price"]}));
 }
 
+/// Scenario: mcp-server: An agent writes a reserved name
+#[test]
+fn an_agent_is_told_what_is_reserved() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    for (key, value, advice) in
+        [("a", json!({"_later": 1}), "use a name without `_`"), ("sys/later/a", json!(1), "use a key that")]
+    {
+        for dry_run in [true, false] {
+            let change = json!({"key": key, "value": value, "kind": "observed"});
+            let refused = client.no("write", json!({"changes": [change], "dry_run": dry_run}));
+            assert_eq!(refused.json["code"], "invalid", "{}", refused.raw);
+            assert!(refused.json["message"].as_str().unwrap().contains(advice), "{}", refused.raw);
+        }
+        client.no("get", json!({"keys": [key]}));
+    }
+}
+
 /// Scenario: mcp-server: Someone else changed the fact first
 #[test]
 fn a_late_author_gets_the_current_fact() {

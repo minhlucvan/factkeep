@@ -17,7 +17,7 @@ There are three kinds of information, and a schema describes the first.
 | Kind | Example | Its shape comes from |
 | --- | --- | --- |
 | People's values | a price, a customer, a table row | their schema, or none |
-| Our own values, one name that starts with `_` | `_work`, `_tracked_file` | `crates/contract` |
+| Our own values, one name that starts with `_` | `_artifact`, `_tracked_file` | `crates/contract` |
 | Words | the `text` of a fact, a quote | nothing. It is always data, never an order |
 
 A schema is itself a fact, below `sys/schemas/`, and applies to one scope:

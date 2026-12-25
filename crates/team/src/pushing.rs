@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Dependency, Evidence, Expected, Key, Kind, Record, State, Status, Store, Version, Write,
+    Artifact, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Version, Write,
 };
 use serde_json::Value;
 
@@ -57,10 +57,15 @@ impl<S: Store> Team<S> {
             }
         }
         for Made { key, artifact, .. } in &push.artifacts {
-            if marked(artifact) != Some("_artifact") {
-                return wrong(format!(
-                    "`{key}` is not an artifact: its value must be {{\"_artifact\": {{…}}}}"
-                ));
+            let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
+            match Artifact::read(&fact) {
+                Some(Ok(_)) => {}
+                Some(Err(problem)) => return wrong(format!("`{key}`: {problem}")),
+                None => {
+                    return wrong(format!(
+                        "`{key}` is not an artifact: its value must be {{\"_artifact\": {{…}}}}"
+                    ));
+                }
             }
             self.files(key, artifact).map_err(|problem| {
                 Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))

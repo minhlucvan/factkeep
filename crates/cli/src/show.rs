@@ -7,7 +7,7 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Built, Check, Explanation, Finding, Found, Moved, Problem, Read, Reason, Report, Seen, Written, visible,
+    Built, Check, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Written, visible,
     visible_json,
 };
 use factkeep_contract::{Fact, Key, Record};
@@ -22,7 +22,7 @@ pub fn json(value: &Value) -> String {
     visible_json(&value.to_string()) + "\n"
 }
 
-pub fn failure(report: &Report) -> String {
+pub fn failure(report: &crate::problem::Problem) -> String {
     let mut text = format!("error: {}\n", visible(&report.message).replace("\\u{a}", "\n"));
     if let Some(current) = &report.current {
         text += "\nThe fact as it is now:\n";

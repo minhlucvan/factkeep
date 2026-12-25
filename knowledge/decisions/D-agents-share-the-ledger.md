@@ -18,7 +18,7 @@ Only one new thing is stored: a task. The rest exists or is a way to ask.
 | --- | --- | --- |
 | Propose | Write a fact with the status `proposed` | built |
 | Approve or refuse | A person decides about one version in the review app | being built |
-| Message | A comment on a fact, a work or a task. There is no message without a subject | being built |
+| Message | A comment on a fact, an artifact or a task. There is no message without a subject | being built |
 | Share | Work in one store. Everyone who can open it reads all of it | built |
 | Watch | Ask what changed in a scope since a commit. The agent keeps the number of the last commit it saw | planned |
 | Hand over | A task, with a comment that says what is left | planned |
@@ -45,7 +45,7 @@ A share between spaces, a private space, and "an agent cannot approve its own wo
 
 ## Smallest proof
 
-Journey 4 with two agents and SQLite: one task from two triggers, one claim, one finished work, and one agent killed in the middle whose task is claimed again.
+Journey 4 with two agents and SQLite: one task from two triggers, one claim, one finished artifact, and one agent killed in the middle whose task is claimed again.
 
 ## What would reverse it
 

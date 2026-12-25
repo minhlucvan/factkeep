@@ -170,7 +170,10 @@ fn tasks_and_locks_are_not_written_as_facts() {
         for who in [&agent, &owner] {
             server.write(who, key, &json!(1), "proposed").refused(403, "forbidden");
             let write = json!({"changes": [{"key": key, "value": 1, "kind": "observed"}]});
-            assert_eq!(server.tool(who, "write", &write).unwrap_err()["code"], "forbidden");
+            let refused = server.tool(who, "write", &write).unwrap_err();
+            assert!(matches!(refused["code"].as_str(), Some("forbidden" | "invalid")), "{refused}");
+            let written = server.post(who, "/v1/store/get", &json!({"keys": [key]})).json();
+            assert_eq!(written["records"], json!([null]));
         }
     }
 }

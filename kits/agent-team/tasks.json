@@ -1,0 +1,6 @@
+[
+  {"name": "may", "title": "Report on May", "goal": "Write what the shop spent in May."},
+  {"name": "june", "title": "Report on June", "goal": "Write what the shop spent in June."},
+  {"name": "compare", "title": "Compare the months", "goal": "Say what changed from May to June, and why.",
+   "after": ["may", "june"]}
+]

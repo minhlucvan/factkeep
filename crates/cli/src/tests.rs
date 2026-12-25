@@ -10,6 +10,7 @@ use factkeep_contract::{Clock, Timestamp};
 use serde_json::{Value, json};
 
 use crate::args::Cli;
+use crate::problem::Problem;
 use crate::{Said, run, show};
 
 const HANOI: i32 = 7 * 60;
@@ -89,7 +90,7 @@ fn a_refused_set_shows_the_current_fact() {
     let facts = facts();
     said(&facts, "add spend --value 100 --kind observed");
     said(&facts, "set spend --saw 1 --value 125");
-    let report = typed(&facts, "set spend --saw 1 --value 130").unwrap_err().report();
+    let report = Problem::from(typed(&facts, "set spend --saw 1 --value 130").unwrap_err());
     let text = show::failure(&report);
     assert!(text.contains("version 2") && text.contains("125"), "{text}");
     let json: Value = serde_json::from_str(&show::json(&json!(report))).unwrap();
@@ -130,7 +131,7 @@ fn stored_text_cannot_command_a_terminal() {
         assert!(safe(&printed), "{printed:?}");
         assert_eq!(serde_json::from_str::<Value>(&printed).unwrap(), answer.json);
     }
-    let taken = typed(&facts, "add note --value 1 --kind asserted").unwrap_err().report();
+    let taken = Problem::from(typed(&facts, "add note --value 1 --kind asserted").unwrap_err());
     assert!(safe(&show::failure(&taken)));
 }
 

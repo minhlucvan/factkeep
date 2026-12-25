@@ -26,6 +26,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
+- [[D-markdown-in-the-core]]: The core reads Markdown (active)
+- [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
@@ -59,22 +61,26 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
-- [[specs/asking/spec|asking]]: 23 scenarios
-- [[specs/changing-facts/spec|changing-facts]]: 24 scenarios
-- [[specs/command-line/spec|command-line]]: 22 scenarios
-- [[specs/mcp-server/spec|mcp-server]]: 39 scenarios
+- [[specs/agent-tasks/spec|agent-tasks]]: 34 scenarios
+- [[specs/artifact-reviews/spec|artifact-reviews]]: 5 scenarios
+- [[specs/artifacts/spec|artifacts]]: 18 scenarios
+- [[specs/asking/spec|asking]]: 24 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 26 scenarios
+- [[specs/command-line/spec|command-line]]: 24 scenarios
+- [[specs/file-surface/spec|file-surface]]: 22 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 40 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
-- [[specs/review/spec|review]]: 9 scenarios
+- [[specs/review/spec|review]]: 10 scenarios
+- [[specs/review-app/spec|review-app]]: 59 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 29 scenarios
+- [[specs/store/spec|store]]: 36 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
 
-- [[changes/add-file-surface/proposal|add-file-surface]]
+- [[changes/add-agent-workspace/proposal|add-agent-workspace]]
 - [[changes/add-server/proposal|add-server]]
-- [[changes/add-tasks/proposal|add-tasks]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 
 <!-- auto:end -->

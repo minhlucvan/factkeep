@@ -18,6 +18,42 @@ test result: FAILED. 1 passed; 13 failed; 0 ignored; 0 measured; 0 filtered out;
 
 The one that passed is `only_the_named_store_has_files`: naming the store was already written. The tests of the built program and of the MCP server were written after the code. Only the breaks below show that they can fail.
 
+## Green
+
+After the merge into `add-past-views`, at f97c890. `cargo test -p factkeep-core -p factkeep-app`:
+
+```text
+     Running tests/surfaces.rs (target/debug/deps/surfaces-43af690445fdc773)
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.91s
+     Running unittests src/lib.rs (target/debug/deps/factkeep_core-b73b91fb79f626f5)
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+```
+
+`cargo test -p factkeep --test command_line --test mcp`:
+
+```text
+     Running tests/command_line.rs (target/debug/deps/command_line-feb72898536e7c48)
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s
+     Running tests/mcp.rs (target/debug/deps/mcp-a85bdad3bb253a29)
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+```
+
+Nearly every test in `surfaces.rs` runs over a store in memory, SQLite and a vault.
+
+## Three questions of the review
+
+| Question | Answer | Test |
+| --- | --- | --- |
+| What happens to a value that starts with `=`, `+`, `-` or `@` in a spreadsheet? | It gets a `'` in front and stays text, also after a `;`. Numbers stay numbers | `a_cell_is_never_a_formula` |
+| Can Markdown or HTML in a text look like another fact, or hide the mark? | No. The mark stands before the value, and such words are shown as code | `no_text_passes_for_a_fact_or_hides_a_mark` |
+| Can the older of two writers write its files last? | Yes, and they still show both facts, because it reads the facts after it has the lock | `whoever_makes_the_files_last_shows_every_fact` |
+
+```text
+test whoever_makes_the_files_last_shows_every_fact ... ok
+test plain::tests::a_cell_is_never_a_formula ... ok
+test surface::tests::no_text_passes_for_a_fact_or_hides_a_mark ... ok
+```
+
 ## The formats, settled later
 
 The shapes of JSON and CSV, the number of the index, tables inside a vault and the rule for `sys/` came after the first version. Their tests were changed first:

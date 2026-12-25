@@ -16,6 +16,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Scan, Since};
 use factkeep_contract::{At, CommitId, Key, Page, Store};
+use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Push, Role, Who,
 };
@@ -28,7 +29,6 @@ use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
 use crate::caller::{Caller, enter};
-use crate::files::Sha;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
 use crate::{Server, body, log, mcp, page, web};
@@ -183,9 +183,8 @@ async fn store_commit(
     ))
 }
 
-fn address(sha: &str) -> Result<Sha, Refused> {
-    Sha::parse(sha)
-        .ok_or_else(|| Refused::invalid("a file is named by its SHA-256, as 64 lower case hex digits"))
+fn address(sha: &str) -> Result<Hash, Refused> {
+    sha.parse().map_err(|error: factkeep_team::files::InvalidHash| Refused::invalid(error.to_string()))
 }
 
 /// A file on its way out. It keeps its place among the downloads of the key until the end.
@@ -206,14 +205,16 @@ impl AsyncRead for Download {
 
 /// Also answers `HEAD`, for which the body is left out.
 async fn file_get(
+    State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     Path(sha): Path<String>,
 ) -> Result<Response, Refused> {
     let sha = address(&sha)?;
     let place = caller.download()?;
-    let found = caller.workspace.files.read(&sha).await;
-    let found = found.map_err(|error| Refused::broken(&format!("a file could not be read: {error}")))?;
+    let files = Arc::clone(&caller.workspace.files);
+    let found = server.blocking(move |_| Ok(files.get(&sha)?)).await?;
     let (file, size) = found.ok_or_else(|| Refused::not_found("this file is not here: send it first"))?;
+    let file = tokio::fs::File::from_std(file);
     let mut response = Response::new(Body::from_stream(ReaderStream::with_capacity(
         Download { file, _place: place },
         64 * 1024,
@@ -234,24 +235,24 @@ async fn file_put(
 ) -> Result<Response, Refused> {
     may_write(&caller.who)?;
     let sha = address(&sha)?;
-    let failed = |error: std::io::Error| Refused::broken(&format!("a file could not be kept: {error}"));
     let files = Arc::clone(&caller.workspace.files);
-    let mut coming = body::Coming::new(request.into_body(), server.most_file)?;
-    let mut file = files.start().await?;
-    while let Some(piece) = coming.next().await? {
-        file.add(&piece).await.map_err(failed)?;
+    let most = server.most_file;
+    let mut pieces = body::Coming::new(request.into_body(), most)?;
+    let mut coming = server.blocking(move |_| Ok(files.start(most)?)).await?;
+    while let Some(piece) = pieces.next().await? {
+        // A thread is taken for each piece, not for as long as a slow client sends.
+        coming = server
+            .blocking(move |_| {
+                coming.add(&piece)?;
+                Ok(coming)
+            })
+            .await?;
     }
     // Sending may take long, and the key may have ended meanwhile.
-    caller.check_key(&server).await?;
-    match files.finish(file, &sha).await.map_err(failed)? {
-        Some(new) => {
-            let status = if new { StatusCode::CREATED } else { StatusCode::OK };
-            Ok((status, Json(json!({"new": new}))).into_response())
-        }
-        None => Err(Refused::invalid(
-            "the bytes have another SHA-256 than the address: nothing was kept. Send the whole file again",
-        )),
-    }
+    let keep = move |caller: &Caller| Ok(caller.workspace.files.finish(coming, Some(&sha))?);
+    let new = caller.run(&server, keep).await?;
+    let status = if new { StatusCode::CREATED } else { StatusCode::OK };
+    Ok((status, Json(json!({"new": new}))).into_response())
 }
 
 /// The most tasks that one request may ask for.
