@@ -160,6 +160,15 @@ Example: factkeep apply changes.json")]
         #[arg(value_parser = Key::parse)]
         scope: Option<Key>,
     },
+    /// Offer the facts to an agent as tools. With a past date it offers only that view, to read
+    #[command(after_help = "\
+Example, to add it to Claude Code: claude mcp add factkeep -- factkeep serve --mcp
+Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
+    Serve {
+        /// Speak the Model Context Protocol over standard input and output
+        #[arg(long, required = true)]
+        mcp: bool,
+    },
     /// Rewrite the generated lists inside the notes of a vault
     #[command(after_help = "Example: factkeep build --dry-run")]
     Build {

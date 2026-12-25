@@ -55,7 +55,7 @@ fn main() -> ExitCode {
     };
     match result {
         Ok(said) => {
-            let text = if json { show::json(&said.json) } else { said.text };
+            let text = if json && !said.json.is_null() { show::json(&said.json) } else { said.text };
             print(&text, ExitCode::from(u8::from(said.found_problems)))
         }
         Err(report) => {
