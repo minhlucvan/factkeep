@@ -5,6 +5,7 @@
 //! - A `sh` block is run. It must end with 0, or with the code in a comment above it: `<!-- ends with 1 -->`.
 //! - Below `<!-- keeps running -->` stands one command that starts a server. It runs on until the document ends or
 //!   says `<!-- stops the server -->`. It gets a free port in place of 4600, as do the blocks around it.
+//! - Below `<!-- is refused -->`, a server must refuse the last request.
 //! - What a block exports is there in the next one, as in one terminal.
 //! - A `text` block after it must be what it printed. `...` stands for anything within a line, and the recorded
 //!   date is not compared.
@@ -167,6 +168,9 @@ fn blocks(document: &str) -> Result<Vec<Block>, String> {
         if let Some(code) = line.strip_prefix("<!-- ends with ").and_then(|rest| rest.strip_suffix(" -->")) {
             run.ends_with =
                 code.parse().map_err(|_| format!("line {}: `{code}` is not a code", index + 1))?;
+        } else if line == "<!-- is refused -->" {
+            // What curl says to an answer that refuses, as it is set up here.
+            run.ends_with = 22;
         } else if line == "<!-- keeps running -->" {
             run.keeps_running = true;
         } else if line == "<!-- stops the server -->" {

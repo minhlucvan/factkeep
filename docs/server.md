@@ -38,7 +38,9 @@ The line that begins with `fk_` is your key. Put it into your password manager n
 factkeep server run team
 ```
 
-It says `listening on http://127.0.0.1:4600` and runs until you press Ctrl-C. Leave it running, and open a second terminal in the same folder:
+It says `listening on http://127.0.0.1:4600` and runs until you press Ctrl-C. Leave it running, and open a second terminal in the same folder. If another program has that port, add `--listen 127.0.0.1:4601`, and use 4601 everywhere below, also in the files for a service and a proxy.
+
+Ask whether it runs:
 
 ```sh
 curl http://127.0.0.1:4600/healthz
@@ -68,6 +70,17 @@ The answer names the workspace `acme`, the name `agents/researcher` and the role
 - **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys.
 - **Do not write to `facts.db` with another program** while the server runs. It would go around the rights of the keys.
 
+## Stop it and start it
+
+| It runs | Stop | Start |
+| --- | --- | --- |
+| In a terminal | Ctrl-C, or `kill` with its process id | `factkeep server run team` |
+| With systemd | `sudo systemctl stop factkeep` | `sudo systemctl start factkeep` |
+| With launchd | `launchctl bootout gui/$(id -u)/factkeep` | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/factkeep.plist` |
+| In a container | `docker stop factkeep` | `docker start factkeep` |
+
+Stopping takes at most a minute: requests that wait end, and those that run are finished. Then agents go on with their next request, and people sign in again. If the server is killed instead, everything that it answered is still there.
+
 ## Let other computers in
 
 Three parts work together on one computer: the server, a service that starts it again when it stops, and a proxy that encrypts. The server speaks HTTP without encryption, so on its own it refuses every address that others can reach.
@@ -76,7 +89,7 @@ The files that this part uses are in the folder [`deploy`](../deploy). Run its c
 
 ### Linux: a service with systemd
 
-The service runs as a user of its own, who can write only to `/var/lib/factkeep`:
+The service runs as a user of its own, who can write only to `/var/lib/factkeep`. It expects [the proxy](#the-proxy): without it, nobody can sign in with a browser.
 
 ```sh
 sudo install "$(command -v factkeep)" /usr/local/bin/factkeep
@@ -89,11 +102,11 @@ sudo systemctl enable --now factkeep
 systemctl status factkeep
 ```
 
-`journalctl -u factkeep` shows the log.
+The third `factkeep` line prints your key. `journalctl -u factkeep` shows the log. After a change to the file of the service, run `sudo systemctl daemon-reload` and start it again.
 
 ### Mac: a service with launchd
 
-This one runs while you are signed in. It uses the folder `factkeep` in your home folder:
+This one runs while you are signed in, and starts again after a crash. It uses the folder `factkeep` in your home folder, and the program in `~/.cargo/bin`, where `cargo install` puts it. If `command -v factkeep` names another place, change the line in the file.
 
 ```sh
 mkdir -p ~/factkeep ~/Library/LaunchAgents
@@ -104,7 +117,7 @@ cp deploy/factkeep.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/factkeep.plist
 ```
 
-The log is `~/factkeep/server.log`. `launchctl bootout gui/$(id -u)/factkeep` stops the service. A Mac that sleeps does not answer, so turn sleep off. If other computers should use it, add `--behind-tls-proxy` to the line in the file.
+The log is `~/factkeep/server.log`. A Mac that sleeps does not answer, so turn sleep off in the system settings. If other computers should use the server, put [the proxy](#the-proxy) on the same Mac and add `--behind-tls-proxy` to the line in the file.
 
 ### Or a container
 
@@ -117,11 +130,20 @@ docker run --rm -v factkeep:/data factkeep server key add --workspace acme --nam
 docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v factkeep:/data -p 127.0.0.1:4600:4600 factkeep
 ```
 
-**Keep `127.0.0.1:` in the last line.** Without it, the port is open to every computer that can reach yours, without encryption. For the other commands on this page, put `docker exec factkeep /factkeep` in place of `factkeep`, and `/data/team` in place of `team`.
+- **Keep `127.0.0.1:` in the last line.** Without it, the port is open to every computer that can reach yours, without encryption.
+- It expects [the proxy](#the-proxy) on the same computer.
+- For the other commands on this page, put `docker exec factkeep /factkeep` in place of `factkeep`, and `/data/team` in place of `team`.
+- A backup must go into `/data` too. `docker cp factkeep:/data/team-copy .` brings it out.
+- To go back to a backup, stop and remove the container. Then type the last line again and add `server run /data/team-copy --listen 0.0.0.0:4600 --behind-tls-proxy` at its end.
 
 ### The proxy
 
-With [Caddy](https://caddyserver.com), the file [`deploy/Caddyfile`](../deploy/Caddyfile) is the whole configuration. Put your own name in it. The name must lead to this computer, and the ports 80 and 443 must be open, so that Caddy can get a certificate:
+With [Caddy](https://caddyserver.com), the file [`deploy/Caddyfile`](../deploy/Caddyfile) is the whole configuration.
+
+1. Choose a name, such as `facts.example.com`, and let it lead to this computer in the DNS.
+2. Open the ports 80 and 443, so that Caddy can get a certificate. Do not open 4600.
+3. Put your name into the file, in place of `facts.example.com`.
+4. Install the file, and ask through the proxy:
 
 ```sh
 sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
@@ -129,7 +151,7 @@ sudo systemctl reload caddy
 curl https://facts.example.com/healthz
 ```
 
-Another proxy works too, if it does this:
+Agents then use `https://facts.example.com/mcp`. Caddy needs no other setting. Another proxy works too, if it does this:
 
 - **It passes on `Host`** as it came. Without it, nobody can sign in with a browser.
 - **It waits** at least 90 seconds for an answer, because a request can wait a minute for news.
@@ -162,18 +184,20 @@ Whoever has a key can use it. So:
 
 ### End one, or lose one
 
-List the keys, and end one by the id in the first column:
+List the keys. The first column is the id. These lines show them all, and then end every key of one name. To end only one, give its id to `factkeep server key end`.
 
 ```sh
 factkeep server key list --dir team
-factkeep server key end "$(factkeep server key list --dir team | grep agents/researcher | cut -d ' ' -f 1)" --dir team
+for id in $(factkeep server key list --dir team | grep " agents/researcher " | cut -d " " -f 1); do
+  factkeep server key end "$id" --dir team
+done
 ```
 
-It stops within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
+The key stops within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
 
-1. End it at once. If its name has several keys, end each.
-2. Look into [the log](#the-log) for its workspace and name, to see when it was used.
-3. If it was used by someone else, look at what that name wrote. Every version names its writer. What an agent wrote is only `proposed`, and older versions are all still there.
+1. End it at once, with every other key of the same name.
+2. Look for its workspace and name in [the log](#the-log). After the end, its requests are in the log without a name, with the result 401.
+3. See what that name wrote. Make a [backup](#back-it-up), and ask the copy: `factkeep find --by agents/researcher --store sqlite://team-copy/workspaces/acme/facts.db`. What an agent wrote is only `proposed`, and older versions are all still there.
 4. Make a new key with the same name.
 
 If you lose your own key and it was the only one with `manage`, make another on the computer of the server. The commands there need no key.
@@ -188,7 +212,7 @@ factkeep server backup team team-copy
 Copied to team-copy
 ```
 
-You can do this while the server runs. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
+You can do this while the server runs. A folder that is there already is refused, so give each copy a new name. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
 
 For a copy each night at three o'clock, run `sudo crontab -u factkeep -e` and add this line. Move the copies to another computer, and delete old ones:
 
@@ -196,7 +220,7 @@ For a copy each night at three o'clock, run `sudo crontab -u factkeep -e` and ad
 
 ## Go back to a backup
 
-Try this once before you need it. Stop the server, put the broken folder aside, and start on the copy:
+Try this once before you need it. [Stop the server](#stop-it-and-start-it), put the broken folder aside, and start on the copy:
 
 <!-- stops the server -->
 ```sh
@@ -218,10 +242,11 @@ factkeep server run team
 ## Update it
 
 1. Make a backup.
-2. Put the new program in place of the old one.
-3. Start the server again, for example with `sudo systemctl restart factkeep`. `docker` needs the build again, then `docker rm -f factkeep` and the last `docker run`.
+2. Stop the server.
+3. Put the new program in place of the old one, in the way you installed it. For a container, build it again and run `docker rm factkeep`.
+4. Start the server. For a container, that is the last `docker run`.
 
-Stopping takes at most a minute: requests that wait end, and those that run are finished. Agents go on with their next request. People sign in again. If a newer version changes how the folder is kept, the older program refuses it. Then go back with your backup.
+If a newer version changes how the folder is kept, the older program refuses it. Then go back with your backup.
 
 ## The log
 

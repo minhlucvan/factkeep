@@ -105,7 +105,7 @@ This is what the agent does. It is a good way to see what a task is. If an agent
 curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/claim -d '{}'
 ```
 
-The answer has the goal, and the exact version of every input. The claim lasts 30 minutes. It is named by `held`, and the push must name it too:
+The answer has the goal, and the exact version of every input. The tool `claim` also gives the agent their texts. Without the name of a task, an agent gets the oldest one that is ready for it. The claim lasts 30 minutes. It is named by `held`, and the push must name it too:
 
 ```sh
 curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/push -d '{
@@ -131,7 +131,7 @@ curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/get -d '{"keys": ["rep
 
 The report rests on version 1 of `price/hosting`, because that was the input of the task. When the price changes, the report is stale, and nobody has to remember it.
 
-If it is right, write it again with the status `supported`. `version` is the one that you read. If someone changed it meanwhile, yours is refused:
+It is right if the numbers and the words hold. Then write it again with the status `supported`. `version` is the one that you read. If someone changed it meanwhile, yours is refused:
 
 ```sh
 curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/commit -d '{
@@ -147,7 +147,7 @@ curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/commit -d '{
 
 An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
 
-<!-- ends with 22 -->
+<!-- is refused -->
 ```sh
 curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/store/commit -d '{
   "writes": [{"key": "price/hosting", "fact": {"value": 1, "kind": "asserted", "status": "supported"}}],
@@ -164,7 +164,7 @@ The answer has the code `forbidden` and says what the key may do.
 ```sh
 cat > tasks.json <<'END'
 {"tasks": [
-  {"name": "power", "title": "What power costs", "goal": "Find what power costs the office in a month. Give back the fact price/power with its source."},
+  {"name": "power", "title": "What power costs", "reason": "power 2027", "goal": "Find what power costs the office in a month. Give back the fact price/power with its source."},
   {"name": "rent", "title": "What the rent is", "goal": "Find the monthly rent of the office. Give back the fact price/rent with its source."},
   {"name": "phones", "title": "What the phones cost", "goal": "Find what the phones cost in a month. Give back the fact price/phones with its source."},
   {"name": "summary", "title": "What the office costs", "goal": "Write the document reports/office: a table of price/power, price/rent and price/phones, and their sum. Name each one that is missing.",
@@ -223,10 +223,32 @@ curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/store/commit -d '{
 | A push is refused with `conflict` | Someone changed the same document. Read the newest version, and push again |
 | A result is wrong | Leave it `proposed`, and ask for a new task that says what is wrong |
 
-To answer a task that waits, take its key and its version from the board:
+Here is the second row, played by hand. The agent takes the task about power, and asks:
+
+```sh
+curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/claim -d '{"task": "sys/tasks/power-2027-2c5ec3bc5818"}'
+curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/ask -d '{
+  "held": {"task": "sys/tasks/power-2027-2c5ec3bc5818", "claim": 2},
+  "question": "There are two bills for May. Which one counts?"}'
+```
+
+You find the question on the board. The answer names the version that you read there:
 
 ```sh
 curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/board -d '{"stage": "waiting"}'
+curl -H "Authorization: Bearer $ANA_KEY" $SERVER/v1/team/answer -d '{
+  "task": "sys/tasks/power-2027-2c5ec3bc5818", "saw": 3,
+  "text": "The later one, 90 EUR."}'
 ```
 
-Then send them with your words to `$SERVER/v1/team/answer`, as `{"task": "...", "saw": 4, "text": "Use the price of May."}`. With `"drop": true`, the task ends for good.
+With `"drop": true`, the task would end for good. Now it is open again. Each claim has a new number, so always use the `held` of the last answer. This time the agent gives back a fact:
+
+```sh
+curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/claim -d '{"task": "sys/tasks/power-2027-2c5ec3bc5818"}'
+curl -H "Authorization: Bearer $RESEARCHER_KEY" $SERVER/v1/team/push -d '{
+  "held": {"task": "sys/tasks/power-2027-2c5ec3bc5818", "claim": 5},
+  "facts": [{"key": "price/power", "set": {
+    "value": 90, "text": "EUR a month.", "kind": "extracted",
+    "evidence": [{"source": "bills/power-may.pdf", "quote": "90 EUR"}]}}],
+  "done": true, "note": "The later bill, as Ana said."}'
+```
