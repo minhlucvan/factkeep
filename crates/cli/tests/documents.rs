@@ -262,7 +262,7 @@ fn commands() -> BTreeMap<String, BTreeSet<String>> {
     let all = help(&[]);
     let list = all.split_once("\nCommands").unwrap().1.split("\n\n").next().unwrap();
     // A deeper line is an example.
-    let names = list.lines().skip(1).filter(|line| !line.starts_with("   "));
+    let names = list.lines().skip(1).filter(|line| line.starts_with("  ") && !line.starts_with("   "));
     let names = names.map(|line| line.split_whitespace().next().unwrap());
     let mut known = BTreeMap::new();
     let mut open: Vec<String> = names.filter(|name| *name != "help").map(str::to_owned).collect();

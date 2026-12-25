@@ -88,7 +88,7 @@ fn an_address_is_a_hash_and_nothing_else() {
         "..%2F..%2F..%2F..%2Fkeys.db".into(),
         format!("{sha}%00"),
         format!("..%2F{}", &sha[..61]),
-        "on-the-way".into(),
+        "coming".into(),
         "%ff".into(),
     ];
     for wrong in wrong {
