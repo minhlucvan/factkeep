@@ -487,3 +487,56 @@ fn a_project_in_sqlite() {
 fn a_project_in_a_vault() {
     a_project_from_start_to_finish("vault://./knowledge");
 }
+
+/// Scenario: review: There is nothing to check
+#[test]
+fn an_empty_check_does_not_look_clean() {
+    let folder = folder();
+    let here = folder.path();
+    json(here, &["init", "--store", "sqlite://facts.db"]);
+    let empty = |args: &[&str]| {
+        let output = run(here, args);
+        assert_eq!(code(&output), 0, "{}", err(&output));
+        assert!(out(&output).contains("no facts here"), "{args:?}: {}", out(&output));
+        assert!(!out(&output).contains("nothing needs attention"), "{args:?}: {}", out(&output));
+        assert_eq!(json(here, args)["checked"], 0, "{args:?}");
+    };
+    empty(&["check"]);
+    json(here, &["add", "team/spend", "--value", "1", "--kind", "asserted", "--status", "supported"]);
+    empty(&["check", "other"]);
+    empty(&["check", "--as-of", "2026-01-01"]);
+}
+
+/// Scenario: review: Sound facts are checked
+#[test]
+fn a_clean_check_says_how_much_it_looked_at() {
+    let folder = folder();
+    let here = folder.path();
+    json(here, &["init", "--store", "sqlite://facts.db"]);
+    for (key, status) in [("team/spend", "supported"), ("team/old", "wrong"), ("other", "supported")] {
+        json(here, &["add", key, "--value", "1", "--kind", "asserted", "--status", status]);
+    }
+    assert_eq!(out(&run(here, &["check", "team"])), "nothing needs attention\n");
+    assert_eq!(json(here, &["check", "team"])["checked"], 2);
+    assert_eq!(json(here, &["check"])["checked"], 3);
+}
+
+/// Scenario: review: There is nothing to check
+#[test]
+fn a_check_of_plain_pages_does_not_look_clean() {
+    let folder = folder();
+    let here = folder.path();
+    let git = Command::new("git").args(["init", "-q"]).current_dir(here).status().unwrap();
+    assert!(git.success());
+    fs::write(here.join("page.md"), "# A page\n").unwrap();
+    let said = |args: &[&str]| out(&run(here, args));
+    assert!(said(&["check", "--store", "vault://."]).contains("no facts here"));
+    // A problem in a page does not show that any fact was looked at.
+    fs::write(here.join("page.md"), "# A page\n\n[[nowhere]]\n").unwrap();
+    let text = said(&["check", "--store", "vault://."]);
+    assert!(text.contains("nowhere") && text.contains("no facts here"), "{text}");
+    // A fact that cannot be read is one all the same.
+    fs::write(here.join("page.md"), "---\nstatus: supported\ndue: soon\n---\n# Bad\n").unwrap();
+    let text = said(&["check", "--store", "vault://."]);
+    assert!(text.contains("soon") && !text.contains("no facts here"), "{text}");
+}

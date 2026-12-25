@@ -1069,3 +1069,15 @@ fn a_search_by_writer_finds_only_theirs() {
     let said = client.tool("find")["inputSchema"]["properties"]["by"]["description"].to_string();
     assert!(said.contains("not proof"), "{said}");
 }
+
+/// Scenario: review: There is nothing to check
+#[test]
+fn an_empty_check_does_not_look_clean() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    let hint = |answer: Value| answer["hint"].as_str().unwrap_or_default().to_owned();
+    assert!(hint(client.ok("check", json!({}))).contains("no facts here"));
+    client.write(json!([{"key": "team/a", "value": 1, "kind": "asserted", "status": "supported"}]));
+    assert!(hint(client.ok("check", json!({"scope": "other"}))).contains("no facts here"));
+    assert_eq!(hint(client.ok("check", json!({}))), "nothing here needs attention");
+}

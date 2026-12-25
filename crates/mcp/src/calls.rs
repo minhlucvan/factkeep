@@ -207,6 +207,7 @@ impl Calls {
         let all = block_on(self.facts.find(&search, usize::MAX))?;
         let unreadable = if after.is_none() { all.unreadable } else { Vec::new() };
         let mut found = all.facts;
+        let none = found.is_empty() && unreadable.is_empty() && after.is_none();
         found.retain(|seen| !seen.reasons.is_empty());
         let only_waits = |seen: &Seen| seen.reasons == [Reason::Proposed];
         found.sort_by_key(only_waits);
@@ -235,7 +236,13 @@ impl Calls {
         };
         let all_problems = problems.len();
         let problems = fit(problems.into_iter().map(short_problem).collect());
-        let hint = (total + all_problems + unreadable.len() == 0).then_some("nothing here needs attention");
+        let hint = if none {
+            Some(
+                "there are no facts here, so none was checked: look at the scope, or list the facts with `find`",
+            )
+        } else {
+            (total + all_problems + unreadable.len() == 0).then_some("nothing here needs attention")
+        };
         let answer = self.answer().with_unreadable(unreadable);
         Ok(json(&Answer {
             hint: hint.or(answer.hint),

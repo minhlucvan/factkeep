@@ -164,6 +164,8 @@ pub struct Finding {
 /// Everything a check found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Check {
+    /// How many facts were looked at, so that a check of none never looks like a clean one.
+    pub checked: usize,
     /// What a person should fix in the notes. `None` if the store has no notes, or in a past view, where they
     /// were not looked at.
     pub problems: Option<Vec<Problem>>,

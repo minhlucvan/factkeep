@@ -335,6 +335,8 @@ tax/sales          proposed, so someone must accept or refuse it
 3 facts need attention, and 0 problems in notes
 ```
 
+If the store or the scope holds no facts, `check` says so instead of "nothing needs attention". With `--json`, `checked` is the number of facts it looked at. An empty store is not a mistake, so the exit code is still 0.
+
 ### serve
 
 `factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
