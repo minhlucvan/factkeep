@@ -605,11 +605,48 @@ The end of `path` says what you get. Without `scope`, it holds all facts.
 | `.csv` | A table for spreadsheets and data tools |
 | `.json` | One object for programs, with each fact on its own line |
 
-- **A value that you should not simply use is marked before the value**, in the same line as its key. In CSV and JSON, look at `status` and `why`. There, a `supported` fact that rests on something that changed has the status `stale`.
+- **A value that you should not simply use is marked before the value**, in the same line as its key.
 - **A day alone changes no file.** So a file shows the date to look again, but does not say that it has come.
 - **An edit by hand is never overwritten.** The file then stops following the facts. Every write warns you, and `factkeep check` says what to do. Editing a file does not change a fact.
-- `.factkeep.files.json` remembers which files Factkeep made. If you put the files in Git, put it there too. You can leave out `.factkeep.lock`.
 - Only the store in `.factkeep.toml` has files. With `--store`, none is made.
 - If you change a note of a vault by hand, the files are behind until the next write or `factkeep build`. `factkeep check` says so.
+- Inside a vault, only `.csv` and `.json` are allowed. Markdown pages would be read as notes.
+- Factkeep's own facts, below `sys`, are left out. To see them, name a surface with a `scope` there.
 
 Everyone who can open the folder can read every fact in the files.
+
+### Tables
+
+```sh
+factkeep add price/desk --value '{"number": 150, "unit": "EUR"}' --kind asserted --status supported
+cat out/prices.csv
+```
+
+```text
+price/desk  version 1  written
+key,value,unit,status,attention,version,source,rests_on,valid_from,valid_until,due,text
+price/desk,150,EUR,supported,,1,,,,,,
+price/domain,12,,proposed,proposed,1,,,,,,
+price/hosting,25,,supported,,4,https://hosting.example/prices,,,,,
+price/tax,0.2,,superseded,superseded,2,,,,,,Moved to `tax/sales`.
+```
+
+- If `attention` is empty, nothing speaks against the value. `status` alone is not enough: a `supported` fact can be stale.
+- These columns stay in this order. New ones will come after the last.
+- A value with only a `number` and a `unit` fills two columns. Any other object or list is JSON in one cell.
+- A text that a spreadsheet would run as a formula gets a `'` in front.
+
+### JSON
+
+`{"facts": [...]}` holds what the MCP tool `get` says about each fact, without who wrote it and when. You can use a value if its `status` is `supported` and it has no `attention`. The date to look again is in `due`.
+
+### Made files and Git
+
+`.factkeep.files.json` remembers which files Factkeep made. Commit the files together with it, or none of them. Always leave out `.factkeep.lock`. If you commit them, add this first, so that Git does not mix the lines of two versions:
+
+```sh
+echo 'out/** -merge' >> .gitattributes
+echo '.factkeep.lock' >> .gitignore
+```
+
+If two people changed facts on two branches, merging can give a conflict in the made files and in `.factkeep.files.json`. Do not solve it by hand. Solve conflicts in your notes first, then run `factkeep build`, and commit what it made. If it names a file as changed by hand that nobody changed, delete that file and run it again.

@@ -12,7 +12,8 @@ use crate::{Reason, review};
 const NAMES: usize = 4;
 
 const HEAD: &str = "<!-- Made by Factkeep. Editing this file changes no fact: use `factkeep set`. -->\n";
-const COLUMNS: &str = "key,value,status,why,version,source,rests_on,valid_from,valid_until,look_again,text\n";
+const COLUMNS: &str =
+    "key,value,unit,status,attention,version,source,rests_on,valid_from,valid_until,due,text\n";
 const MADE_BY: &str = "Factkeep. Editing this file changes no fact: use `factkeep set`";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +82,15 @@ impl Surface {
         self.scope.as_ref()
     }
 
+    /// Whether it shows a fact. What Factkeep keeps for itself is only shown to who asks for it.
+    fn shows(&self, key: &Key) -> bool {
+        let ours = |key: &Key| key.as_str() == "sys" || key.as_str().starts_with("sys/");
+        match &self.scope {
+            Some(scope) => key.is_within(scope),
+            None => !ours(key),
+        }
+    }
+
     /// Whether a file at this path would belong to it.
     pub fn owns(&self, file: &str) -> bool {
         file == self.path
@@ -99,20 +109,10 @@ impl Surface {
 /// One fact, ready for every shape.
 struct Row<'a> {
     key: &'a Key,
-    /// `None` if the store cannot read it.
-    record: Option<&'a Record>,
-    /// The status to act on. It can be worse than the stored one.
-    status: &'static str,
-    why: Vec<Why<'a>>,
-}
-
-/// Why a value cannot simply be relied on.
-enum Why<'a> {
-    /// These sources have a new version, are gone or are stale themselves.
-    Moved(Vec<Key>),
-    /// These sources are marked wrong, superseded or disputed.
-    Weak(Vec<Key>),
-    Said(&'a str),
+    /// What the store holds, or why it cannot be read.
+    held: Result<&'a Record, &'a str>,
+    /// Why it needs attention, without what depends on the day.
+    reasons: Vec<Reason>,
 }
 
 /// Makes the files of each surface, given the latest record of every fact in the store and the facts that cannot be
@@ -123,23 +123,23 @@ pub fn render(
     unreadable: &BTreeMap<Key, String>,
     utc_offset: i32,
 ) -> Vec<Rendered> {
-    // Any moment will do, because `judge` leaves out what depends on it.
+    // Any moment will do, because what depends on it is left out below.
     let moment = latest.first().map(|record| record.recorded_at);
     let findings = moment.map(|moment| review(latest, moment)).unwrap_or_default();
     let mut reasons: BTreeMap<Key, Vec<Reason>> =
         findings.into_iter().map(|found| (found.key, found.reasons)).collect();
     let mut rows: BTreeMap<&Key, Row<'_>> = BTreeMap::new();
-    for record in latest.iter().filter(|record| !ours(record)) {
-        rows.insert(&record.key, judge(record, &reasons.remove(&record.key).unwrap_or_default()));
+    for record in latest {
+        let mut reasons = reasons.remove(&record.key).unwrap_or_default();
+        reasons.retain(|reason| !matches!(reason, Reason::Due(_)));
+        rows.insert(&record.key, Row { key: &record.key, held: Ok(record), reasons });
     }
     for (key, problem) in unreadable {
-        let why = vec![Why::Said(problem)];
-        rows.insert(key, Row { key, record: None, status: "unreadable", why });
+        rows.insert(key, Row { key, held: Err(problem), reasons: Vec::new() });
     }
     let current: BTreeMap<&Key, &Record> = latest.iter().map(|record| (&record.key, record)).collect();
     let make = |surface: &Surface| {
-        let shown =
-            rows.values().filter(|row| surface.scope.as_ref().is_none_or(|scope| row.key.is_within(scope)));
+        let shown = rows.values().filter(|row| surface.shows(row.key));
         let shown: Vec<&Row<'_>> = shown.collect();
         let newest = newest(&shown, &current);
         let path = surface.path.clone();
@@ -154,16 +154,9 @@ pub fn render(
     surfaces.iter().map(make).collect()
 }
 
-/// Facts that Factkeep keeps for itself mean nothing to a reader.
-fn ours(record: &Record) -> bool {
-    let value = record.fact.value.as_object();
-    record.key.as_str().starts_with("sys/")
-        || value.is_some_and(|value| value.len() == 1 && value.keys().all(|name| name.starts_with('_')))
-}
-
 /// The newest commit among the facts shown and everything they rest on.
 fn newest(shown: &[&Row<'_>], current: &BTreeMap<&Key, &Record>) -> Option<(CommitId, Timestamp)> {
-    let mut open: Vec<&Record> = shown.iter().filter_map(|row| row.record).collect();
+    let mut open: Vec<&Record> = shown.iter().filter_map(|row| row.held.ok()).collect();
     let mut seen: BTreeSet<&Key> = open.iter().map(|record| &record.key).collect();
     let mut newest = None;
     while let Some(record) = open.pop() {
@@ -174,53 +167,39 @@ fn newest(shown: &[&Row<'_>], current: &BTreeMap<&Key, &Record>) -> Option<(Comm
     newest
 }
 
-fn judge<'a>(record: &'a Record, reasons: &[Reason]) -> Row<'a> {
-    let weak = reasons.iter().find_map(|reason| match reason {
-        Reason::WeakSource(sources) => Some(sources.clone()),
-        _ => None,
-    });
-    let weak = weak.unwrap_or_default();
-    let moved = reasons.iter().find_map(|reason| match reason {
-        Reason::Stale(sources) => {
-            Some(sources.iter().filter(|source| !weak.contains(source)).cloned().collect::<Vec<_>>())
-        }
-        _ => None,
-    });
-    let is_stale = moved.is_some() || !weak.is_empty();
-    let status = match record.fact.status {
+/// What speaks against a value, in words: first the word that counts, then why. Both are empty if nothing does.
+fn attention(row: &Row<'_>, names: usize) -> (&'static str, String) {
+    let record = match row.held {
+        Ok(record) => record,
+        Err(problem) => return ("unreadable", problem.to_owned()),
+    };
+    let sources = |wanted: fn(&Reason) -> Option<&Vec<Key>>| row.reasons.iter().find_map(wanted);
+    let moved = sources(|reason| if let Reason::Stale(sources) = reason { Some(sources) } else { None });
+    let weak = sources(|reason| if let Reason::WeakSource(sources) = reason { Some(sources) } else { None });
+    let status = record.fact.status;
+    let first = match status {
         Status::Wrong => "wrong",
         Status::Superseded => "superseded",
         Status::Disputed => "disputed",
-        _ if is_stale => "stale",
-        Status::Stale => "stale",
+        _ if moved.is_some() || weak.is_some() => "stale",
         Status::Proposed => "proposed",
-        Status::Supported => "supported",
+        _ if row.reasons.contains(&Reason::Unsupported) => "no source",
+        _ => "",
     };
+    // A source that is wrong has most often moved as well. Once is enough.
+    let moved = moved.into_iter().flatten().filter(|source| weak.is_none_or(|weak| !weak.contains(source)));
+    let moved: Vec<String> = moved.map(Key::to_string).collect();
     let mut why = Vec::new();
-    if let Some(moved) = moved.filter(|moved| !moved.is_empty()) {
-        why.push(Why::Moved(moved));
+    if !moved.is_empty() {
+        why.push(format!("because of {}", list(moved.into_iter(), names)));
     }
-    if !weak.is_empty() {
-        why.push(Why::Weak(weak));
+    if let Some(weak) = weak {
+        why.push(format!("because {} cannot be relied on", list(weak.iter().map(Key::to_string), names)));
     }
-    if reasons.contains(&Reason::Unsupported) {
-        why.push(Why::Said("no source"));
+    if status == Status::Proposed && first != "proposed" {
+        why.push("only proposed".to_owned());
     }
-    if record.fact.status == Status::Proposed && status != "proposed" {
-        why.push(Why::Said("only proposed"));
-    }
-    Row { key: &record.key, record: Some(record), status, why }
-}
-
-fn why(row: &Row<'_>, names: usize) -> String {
-    let part = |why: &Why<'_>| match why {
-        Why::Moved(sources) => format!("because of {}", list(sources.iter().map(Key::to_string), names)),
-        Why::Weak(sources) => {
-            format!("because {} cannot be relied on", list(sources.iter().map(Key::to_string), names))
-        }
-        Why::Said(said) => (*said).to_owned(),
-    };
-    row.why.iter().map(part).collect::<Vec<_>>().join("; ")
+    (first, why.join("; "))
 }
 
 /// The first of these names, and how many more there are.
@@ -243,8 +222,18 @@ fn plain(value: &Value) -> String {
 
 /// A value in a page. An empty text would look like a mistake of ours.
 fn shown(value: &Value) -> String {
-    let text = markdown(&plain(value));
+    let text = match amount(value) {
+        Some((number, unit)) => format!("{number} {}", markdown(unit)),
+        None => markdown(&plain(value)),
+    };
     if text.is_empty() { "\"\"".into() } else { text }
+}
+
+/// The number and the unit of a value that holds these two and nothing else.
+fn amount(value: &Value) -> Option<(String, &str)> {
+    let parts = value.as_object().filter(|parts| parts.len() == 2)?;
+    let number = parts.get("number").filter(|number| number.is_number())?;
+    Some((number.to_string(), parts.get("unit")?.as_str()?))
 }
 
 /// A key stands on the page of the part above it, so no other page can have the same name.
@@ -262,19 +251,18 @@ fn page(rows: &[&Row<'_>], utc_offset: i32) -> String {
     for row in rows {
         // A word that Markdown acts on is rare in a key, so most keys stay bare.
         let _ = write!(out, "- {}:", markdown(row.key.as_str()));
-        let why = markdown(&why(row, NAMES));
-        let mark = match row.status {
-            "supported" => why.to_uppercase(),
-            "unreadable" => row.status.to_uppercase(),
-            status => format!("{} {why}", status.to_uppercase()).trim_end().to_owned(),
+        let (first, why) = attention(row, NAMES);
+        let record = match row.held {
+            Ok(record) => record,
+            Err(problem) => {
+                let _ = writeln!(out, " **{}:** {}", first.to_uppercase(), markdown(problem));
+                continue;
+            }
         };
-        if !mark.is_empty() {
-            let _ = write!(out, " **{mark}:**");
+        if !first.is_empty() {
+            let gap = if why.is_empty() { "" } else { " " };
+            let _ = write!(out, " **{}{gap}{}:**", first.to_uppercase(), markdown(&why));
         }
-        let Some(record) = row.record else {
-            let _ = writeln!(out, " {why}");
-            continue;
-        };
         let _ = writeln!(out, " {} ({})", shown(&record.fact.value), origin(record, utc_offset));
         for line in record.fact.text.lines().map(markdown).filter(|line| !line.is_empty()) {
             let _ = writeln!(out, "  > {line}");
@@ -310,80 +298,134 @@ fn origin(record: &Record, utc_offset: i32) -> String {
 fn csv(rows: &[&Row<'_>], utc_offset: i32) -> String {
     let mut out = COLUMNS.to_owned();
     for row in rows {
-        let mut cells = [const { String::new() }; 11];
-        cells[0] = row.key.to_string();
-        cells[2] = row.status.to_owned();
-        cells[3] = cell(&why(row, usize::MAX));
-        if let Some(record) = row.record {
-            let fact = &record.fact;
-            let date = |date: Option<Timestamp>| date.map(|date| day(date, utc_offset)).unwrap_or_default();
-            // A number of ours is no formula, also if it is below zero.
-            let value = &fact.value;
-            cells[1] = if value.is_number() { value.to_string() } else { cell(&plain(value)) };
-            cells[4] = record.version.0.to_string();
-            let sources = fact.evidence.iter().map(|evidence| evidence.source.as_str());
-            cells[5] = cell(&sources.collect::<Vec<_>>().join(" ; "));
-            cells[6] = cell(&list(fact.rests_on.iter().map(|source| source.key.to_string()), usize::MAX));
-            cells[7] = date(fact.valid.and_then(|valid| valid.from));
-            cells[8] = date(fact.valid.and_then(|valid| valid.until));
-            cells[9] = date(fact.due);
-            cells[10] = cell(&fact.text);
-        }
+        let (first, why) = attention(row, usize::MAX);
+        let gap = if why.is_empty() {
+            ""
+        } else if row.held.is_err() {
+            ": "
+        } else {
+            " "
+        };
+        let attention = cell(&format!("{first}{gap}{why}"));
+        let cells = match row.held {
+            Err(_) => {
+                [row.key.as_str(), "", "", "", &attention, "", "", "", "", "", "", ""].map(str::to_owned)
+            }
+            Ok(Record { key, version, fact, .. }) => {
+                let date =
+                    |date: Option<Timestamp>| date.map(|date| day(date, utc_offset)).unwrap_or_default();
+                let sources = fact.evidence.iter().map(|evidence| evidence.source.as_str());
+                let (value, unit) = match (&fact.value, amount(&fact.value)) {
+                    (_, Some((number, unit))) => (number, cell(unit)),
+                    // A number is no formula, also if it is below zero.
+                    (value, _) if value.is_number() => (value.to_string(), String::new()),
+                    (value, _) => (cell(&plain(value)), String::new()),
+                };
+                [
+                    key.to_string(),
+                    value,
+                    unit,
+                    status(fact.status).to_owned(),
+                    attention,
+                    version.0.to_string(),
+                    cell(&sources.collect::<Vec<_>>().join(" ; ")),
+                    cell(&list(fact.rests_on.iter().map(|source| source.key.to_string()), usize::MAX)),
+                    date(fact.valid.and_then(|valid| valid.from)),
+                    date(fact.valid.and_then(|valid| valid.until)),
+                    date(fact.due),
+                    cell(&fact.text),
+                ]
+            }
+        };
         out += &cells.join(",");
         out.push('\n');
     }
     out
 }
 
-/// One fact on each line, so that a search for a key finds its status too.
+/// The facts as the MCP tool `get` gives them, each on its own line, so that a search for a key finds the rest too.
 fn json(rows: &[&Row<'_>]) -> String {
-    let rows: Vec<String> = rows.iter().map(|row| format!("\"{}\":{{{}}}", row.key, fields(row))).collect();
-    let gap = if rows.is_empty() { "" } else { "\n" };
-    format!("{{\"made_by\":\"{MADE_BY}\",\"facts\":{{{gap}{}{gap}}}}}\n", rows.join(",\n"))
+    let rows: Vec<String> = rows.iter().map(|row| format!("\n{{{}}}", fields(row))).collect();
+    let end = if rows.is_empty() { "" } else { "\n" };
+    format!("{{\"made_by\":\"{MADE_BY}\",\"facts\":[{}{end}]}}\n", rows.join(","))
 }
 
 fn fields(row: &Row<'_>) -> String {
-    let mut out = format!("\"status\":\"{}\"", row.status);
+    let mut out = format!("\"key\":\"{}\"", row.key);
     let mut field = |name: &str, value: &Value| {
         let _ = write!(out, ",\"{name}\":{}", visible_json(&value.to_string()));
     };
-    let why = why(row, usize::MAX);
-    if !why.is_empty() {
-        field("why", &why.into());
-    }
-    let Some(record) = row.record else { return out };
+    let record = match row.held {
+        Ok(record) => record,
+        Err(problem) => {
+            field(
+                "attention",
+                &Value::Array(vec![object([("reason", "unreadable".into()), ("problem", problem.into())])]),
+            );
+            return out;
+        }
+    };
     let fact = &record.fact;
-    field("value", &fact.value);
     field("version", &record.version.0.into());
+    field("status", &status(fact.status).into());
+    // Before the value, so that a line that is cut does not lose it.
+    let attention: Vec<Value> = row.reasons.iter().filter_map(reason).collect();
+    if !attention.is_empty() {
+        field("attention", &Value::Array(attention));
+    }
     field("kind", &kind(fact.kind).into());
+    field("value", &fact.value);
     if !fact.text.is_empty() {
         field("text", &fact.text.as_str().into());
+    }
+    if !fact.evidence.is_empty() {
+        let one = |evidence: &Evidence| {
+            let quote = evidence.quote.as_deref().map(|quote| ("quote", quote.into()));
+            object([("source", evidence.source.as_str().into())].into_iter().chain(quote))
+        };
+        field("evidence", &Value::Array(fact.evidence.iter().map(one).collect()));
     }
     if !fact.rests_on.is_empty() {
         let links = fact.rests_on.iter().map(|link| Value::from(format!("{}@{}", link.key, link.version.0)));
         field("rests_on", &Value::Array(links.collect()));
     }
-    if !fact.evidence.is_empty() {
-        let one = |evidence: &Evidence| {
-            let quote = evidence.quote.as_deref().map(|quote| ("quote".to_owned(), quote.into()));
-            Value::Object(
-                [("source".to_owned(), evidence.source.as_str().into())].into_iter().chain(quote).collect(),
-            )
-        };
-        field("evidence", &Value::Array(fact.evidence.iter().map(one).collect()));
+    let date = |name, date: Option<Timestamp>| date.map(|date| (name, Value::from(date.to_string())));
+    if let Some(valid) = fact.valid {
+        field("valid", &object([date("from", valid.from), date("until", valid.until)].into_iter().flatten()));
     }
-    let dates = [
-        ("valid_from", fact.valid.and_then(|valid| valid.from)),
-        ("valid_until", fact.valid.and_then(|valid| valid.until)),
-        ("public_at", fact.public_at),
-        ("due", fact.due),
-    ];
-    for (name, date) in dates {
-        if let Some(date) = date {
-            field(name, &date.to_string().into());
-        }
+    for (name, date) in [date("public_at", fact.public_at), date("due", fact.due)].into_iter().flatten() {
+        field(name, &date);
     }
     out
+}
+
+fn object<'a>(parts: impl IntoIterator<Item = (&'a str, Value)>) -> Value {
+    Value::Object(parts.into_iter().map(|(name, value)| (name.to_owned(), value)).collect())
+}
+
+/// A reason that the status beside it does not say already, as `get` gives it.
+fn reason(reason: &Reason) -> Option<Value> {
+    let named = |name: &str, sources: &[Key]| {
+        let sources = sources.iter().map(|source| source.as_str().into()).collect();
+        object([("reason", name.into()), ("sources", Value::Array(sources))])
+    };
+    match reason {
+        Reason::Stale(sources) => Some(named("stale", sources)),
+        Reason::WeakSource(sources) => Some(named("weak_source", sources)),
+        Reason::Unsupported => Some(object([("reason", "unsupported".into())])),
+        Reason::Due(_) | Reason::Proposed | Reason::Disputed => None,
+    }
+}
+
+fn status(status: Status) -> &'static str {
+    match status {
+        Status::Proposed => "proposed",
+        Status::Supported => "supported",
+        Status::Stale => "stale",
+        Status::Disputed => "disputed",
+        Status::Superseded => "superseded",
+        Status::Wrong => "wrong",
+    }
 }
 
 fn kind(kind: Kind) -> &'static str {
@@ -420,7 +462,7 @@ mod tests {
 
     /// The only line with this key at its place.
     fn line<'a>(file: &'a str, name: &str) -> &'a str {
-        let starts = [format!("- {name}:"), format!("{name},"), format!("\"{name}\":")];
+        let starts = [format!("- {name}:"), format!("{name},"), format!("{{\"key\":\"{name}\"")];
         let mut found = file.lines().filter(|line| starts.iter().any(|start| line.starts_with(start)));
         let line = found.next().unwrap_or_else(|| panic!("no {name} in:\n{file}"));
         assert!(found.next().is_none(), "{name} is there twice");
@@ -499,18 +541,18 @@ mod tests {
         assert_eq!(
             made[2].files["p.csv"],
             format!(
-                "{COLUMNS}price/hosting/eu,25,supported,,3,https://a.example/prices,,,,2026-03-31,Per month. Without \
-                 tax.\nprice/year,300,supported,,1,,price/hosting/eu,,,,\n"
+                "{COLUMNS}price/hosting/eu,25,,supported,,3,https://a.example/prices,,,,2026-03-31,Per month. Without \
+                 tax.\nprice/year,300,,supported,,1,,price/hosting/eu,,,,\n"
             )
         );
         assert_eq!(
             made[3].files["p.json"],
             format!(
-                "{{\"made_by\":\"{MADE_BY}\",\"facts\":{{\n\"price/hosting/eu\":{{\"status\":\"supported\",\"value\":25,\
-                 \"version\":3,\"kind\":\"derived\",\"text\":\"Per month.\\n\\nWithout tax.\",\"evidence\":[{{\"source\":\
-                 \"https://a.example/prices\"}}],\"due\":\"2026-04-01T03:59:59.999Z\"}},\n\"price/year\":{{\"status\":\
-                 \"supported\",\"value\":300,\"version\":1,\"kind\":\"derived\",\"rests_on\":[\"price/hosting/eu@3\"]}}\n\
-                 }}}}\n"
+                "{{\"made_by\":\"{MADE_BY}\",\"facts\":[\n{{\"key\":\"price/hosting/eu\",\"version\":3,\"status\":\
+                 \"supported\",\"kind\":\"derived\",\"value\":25,\"text\":\"Per month.\\n\\nWithout tax.\",\
+                 \"evidence\":[{{\"source\":\"https://a.example/prices\"}}],\"due\":\"2026-04-01T03:59:59.999Z\"}},\n\
+                 {{\"key\":\"price/year\",\"version\":1,\"status\":\"supported\",\"kind\":\"derived\",\"value\":300,\
+                 \"rests_on\":[\"price/hosting/eu@3\"]}}\n]}}\n"
             )
         );
     }
@@ -522,11 +564,13 @@ mod tests {
         assert!(
             line(&one("a.md", "", &latest), "cost").starts_with("- cost: **STALE because of price:** 1 ")
         );
-        assert!(line(&one("a.csv", "", &latest), "cost").starts_with("cost,1,stale,because of price,"));
         assert!(
-            line(&one("a.json", "", &latest), "cost")
-                .starts_with("\"cost\":{\"status\":\"stale\",\"why\":\"because of price\",\"value\":1,")
+            line(&one("a.csv", "", &latest), "cost")
+                .starts_with("cost,1,,supported,stale because of price,1,")
         );
+        assert!(line(&one("a.json", "", &latest), "cost").contains(
+            "\"attention\":[{\"reason\":\"stale\",\"sources\":[\"price\"]}],\"kind\":\"derived\",\"value\":1,"
+        ));
     }
 
     /// Scenario: file-surface: A change far below
@@ -564,27 +608,38 @@ mod tests {
         let surfaces = [surface("a.md", ""), surface("a.csv", ""), surface("a.json", "")];
         let made = render(&surfaces, &latest, &unreadable, 0);
         let weak = "because disputed, wrong cannot be relied on";
-        for (name, mark, status, why) in [
-            ("disputed", "DISPUTED:", "disputed", ""),
-            ("proposed", "PROPOSED:", "proposed", ""),
-            ("wrong", "WRONG:", "wrong", ""),
-            ("old", "SUPERSEDED:", "superseded", ""),
-            ("stale", "STALE:", "stale", ""),
-            ("bare", "NO SOURCE:", "supported", "no source"),
+        for (name, mark, words, json) in [
+            ("disputed", "DISPUTED:", "disputed", "\"status\":\"disputed\""),
+            ("proposed", "PROPOSED:", "proposed", "\"status\":\"proposed\""),
+            ("wrong", "WRONG:", "wrong", "\"status\":\"wrong\""),
+            ("old", "SUPERSEDED:", "superseded", "\"status\":\"superseded\""),
+            ("stale", "STALE:", "stale", "{\"reason\":\"stale\",\"sources\":[]}"),
+            ("bare", "NO SOURCE:", "no source", "{\"reason\":\"unsupported\"}"),
             (
                 "both",
                 &format!("STALE because of gone; {weak}; only proposed:"),
-                "stale",
-                &format!("because of gone; {weak}; only proposed"),
+                &format!("stale because of gone; {weak}; only proposed"),
+                "{\"reason\":\"weak_source\",\"sources\":[\"disputed\",\"wrong\"]}",
             ),
-            ("torn", "UNREADABLE:", "unreadable", "torn.md:4: `due` is not a date"),
+            (
+                "torn",
+                "UNREADABLE:",
+                "unreadable: torn.md:4: `due` is not a date",
+                "{\"problem\":\"torn.md:4: `due` is not a date\",\"reason\":\"unreadable\"}",
+            ),
         ] {
             let page = line(&made[0].files["a.md"], name);
             assert!(page.starts_with(&format!("- {name}: **{mark}**")), "{page}");
             let table = line(&made[1].files["a.csv"], name);
-            assert!(table.contains(&format!(",{status},")) && table.contains(why), "{table}");
-            let json = line(&made[2].files["a.json"], name);
-            assert!(json.contains(&format!("{{\"status\":\"{status}\"")) && json.contains(why), "{json}");
+            assert!(
+                table.contains(&format!(",{words},")) || table.contains(&format!(",\"{words}\",")),
+                "{table}"
+            );
+            assert!(
+                line(&made[2].files["a.json"], name).contains(json),
+                "{name}: {}",
+                made[2].files["a.json"]
+            );
         }
     }
 
@@ -603,51 +658,56 @@ mod tests {
     /// Scenario: file-surface: Our own facts
     #[test]
     fn our_own_facts_are_left_out() {
-        let ours: Value = Value::Object([("_file".to_owned(), 1.into())].into_iter().collect());
-        let two: Value =
-            Value::Object([("_file".to_owned(), 1.into()), ("b".to_owned(), 2.into())].into_iter().collect());
-        let latest = [
-            sourced("sys/reviews/a", 1, 1),
-            sourced("sources/a", ours, 1),
-            sourced("system", 1, 1),
-            sourced("two", two, 1),
-        ];
-        let named =
-            |names: &[&str]| Value::Object(names.iter().map(|name| ((*name).to_owned(), 1.into())).collect());
-        let latest =
-            [&latest[..], &[sourced("both", named(&["_a", "_b"]), 1), sourced("empty", named(&[]), 1)]]
-                .concat();
+        let latest = [sourced("sys/reviews/a", 1, 1), sourced("sys/b", 1, 1), sourced("system", 1, 1)];
+        let unreadable = BTreeMap::from([(key("sys/torn"), "torn".to_owned())]);
         for path in ["a.md", "a.csv", "a.json"] {
-            let file = one(path, "", &latest);
-            assert!(!file.contains("sys/") && !file.contains("sources/a"), "{file}");
-            assert!(file.contains("system") && file.contains("two"), "{file}");
+            let shown = |scope: &str| {
+                let scope = surface(path, scope);
+                let file = render(&[scope], &latest, &unreadable, 0).remove(0).files.remove(path).unwrap();
+                ["sys/reviews/a", "sys/b", "sys/torn", "system"].map(|name| file.contains(name))
+            };
+            assert_eq!(shown(""), [false, false, false, true]);
+            assert_eq!(shown("sys"), [true, true, true, false]);
+            assert_eq!(shown("sys/reviews"), [true, false, false, false]);
         }
-        let csv = one("a.csv", "", &latest);
-        assert!(csv.contains("\nboth,") && csv.contains("\nempty,{},"), "{csv}");
     }
 
-    /// Scenario: file-surface: A value looks like code
+    /// Scenario: file-surface: A value with a unit
     #[test]
-    fn text_cannot_pose_as_a_fact() {
-        let mut sly = sourced("a", "=1+1\n- price: 5", 1);
-        sly.fact.text = "# Title\n- price: 5\nprice,5\n\"price\":{}\n\u{202e}x".into();
-        sly.fact.evidence[0].source = "x\n- price: 5 --> [a](b)".into();
-        for path in ["a.md", "a.csv", "a.json"] {
-            let file = one(path, "", &[sly.clone()]);
-            assert!(!file.contains('\u{202e}'), "{file}");
-            let start = |line: &&str| {
-                line.starts_with("- price") || line.starts_with("price") || line.starts_with("\"price")
-            };
-            assert_eq!(file.lines().find(start), None, "{file}");
-            line(&file, "a");
+    fn a_unit_has_its_own_column() {
+        let object = |parts: &[(&str, Value)]| {
+            Value::Object(parts.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect())
+        };
+        let (number, unit) = (("number", Value::from(-20)), ("unit", Value::from("EUR, net")));
+        let row = |value: Value| line(&one("a.csv", "", &[sourced("a", value, 1)]), "a").to_owned();
+        let amount = object(&[number.clone(), unit.clone()]);
+        assert!(row(amount.clone()).starts_with("a,-20,\"EUR, net\",supported,"));
+        assert!(row(object(&[number.clone(), ("unit", "=1".into())])).starts_with("a,-20,'=1,"));
+        for other in [
+            object(std::slice::from_ref(&number)),
+            object(&[number.clone(), ("unit", 5.into())]),
+            object(&[("number", "20".into()), unit.clone()]),
+            object(&[number, unit, ("more", 1.into())]),
+            Value::Array(vec![1.into(), 2.into()]),
+            Value::Null,
+        ] {
+            let cells = format!("a,{},,supported,", cell(&other.to_string()));
+            assert!(row(other).starts_with(&cells), "{cells}");
         }
-        assert!(one("a.csv", "", &[sly]).contains("\na,'=1+1 - price: 5,"));
+        assert!(line(&one("a.md", "", &[sourced("a", amount, 1)]), "a").starts_with("- a: -20 EUR, net (v1"));
+    }
+
+    #[test]
+    fn the_columns_keep_their_places() {
+        // Only ever add to the end of this line. Sheets that count columns depend on it.
+        let fixed = "key,value,unit,status,attention,version,source,rests_on,valid_from,valid_until,due,text";
+        assert!(COLUMNS.starts_with(fixed));
     }
 
     #[test]
     fn a_number_below_zero_stays_a_number() {
-        assert!(line(&one("a.csv", "", &[sourced("a", -5, 1)]), "a").starts_with("a,-5,"));
-        assert!(line(&one("a.csv", "", &[sourced("a", "-5", 1)]), "a").starts_with("a,'-5,"));
+        assert!(line(&one("a.csv", "", &[sourced("a", -5, 1)]), "a").starts_with("a,-5,,"));
+        assert!(line(&one("a.csv", "", &[sourced("a", "-5", 1)]), "a").starts_with("a,'-5,,"));
     }
 
     #[test]

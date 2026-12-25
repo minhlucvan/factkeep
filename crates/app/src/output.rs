@@ -3,7 +3,7 @@
 //!
 //! An index beside the project file keeps a hash of each file. A file is ours if it still has that hash.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -17,6 +17,8 @@ use sha2::{Digest, Sha256};
 
 /// The index, beside the project file.
 const INDEX: &str = ".factkeep.files.json";
+/// The shape of the index. Count it up when an older version of Factkeep could misread a newer index.
+const FORMAT: u64 = 1;
 const LOCK: &str = ".factkeep.lock";
 const PATIENCE: Duration = Duration::from_secs(20);
 const AGAIN: &str = "take what you need from it, delete it, and run `factkeep build`";
@@ -54,14 +56,13 @@ pub(crate) struct Output {
 /// What the index file holds.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Index {
+    format: u64,
     made_by: String,
     /// The newest commit that the files at each path show.
     surfaces: BTreeMap<String, Newest>,
-    /// The hash of each file that we wrote.
+    /// The hash of each file that we wrote. If a run was stopped, also the hash of what it was about to write, after
+    /// a space.
     files: BTreeMap<String, String>,
-    /// The hashes of files that a run is about to write. They are only here if it was stopped.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    coming: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,28 +92,44 @@ impl Index {
     /// Whether nothing of a person would be lost with these bytes.
     fn ours(&self, path: &str, bytes: &[u8]) -> bool {
         let hash = hash(bytes);
-        bytes.is_empty() || [&self.files, &self.coming].iter().any(|known| known.get(path) == Some(&hash))
+        let known = self.files.get(path).is_some_and(|known| known.split(' ').any(|known| known == hash));
+        known || bytes.is_empty()
     }
 
-    fn knows(&self, path: &str) -> bool {
-        self.files.contains_key(path) || self.coming.contains_key(path)
+    /// Adds hashes that a file may have.
+    fn add(&mut self, path: &str, hashes: &str) {
+        let known = self.files.entry(path.to_owned()).or_default();
+        for hash in hashes.split(' ').filter(|hash| is_hash(hash)) {
+            if !known.split(' ').any(|known| known == hash) {
+                *known = format!("{known} {hash}").trim_start().to_owned();
+            }
+        }
     }
 
     /// Takes over what another index knows of a file that is left as it is.
     fn keep(&mut self, known: &Self, path: &str) {
-        for (from, to) in [(&known.files, &mut self.files), (&known.coming, &mut self.coming)] {
-            to.remove(path);
-            to.extend(from.get(path).map(|hash| (path.to_owned(), hash.clone())));
-        }
+        self.files.remove(path);
+        self.files.extend(known.files.get(path).map(|hashes| (path.to_owned(), hashes.clone())));
     }
 
-    fn paths(&self) -> BTreeSet<String> {
-        self.files.keys().chain(self.coming.keys()).cloned().collect()
+    /// Every hash that still stands in an index that is broken, such as one with a conflict of Git in it. Believing
+    /// one too many does no harm: a file must still match it.
+    fn salvage(text: &str) -> Self {
+        let mut index = Self::default();
+        for line in text.lines() {
+            let line = line.trim().trim_end_matches(',');
+            let pair =
+                serde_json::from_str::<BTreeMap<String, String>>(&format!("{{{line}}}")).unwrap_or_default();
+            for (path, hashes) in pair.iter().filter(|(_, hashes)| hashes.split(' ').all(is_hash)) {
+                index.add(path, hashes);
+            }
+        }
+        index
     }
 }
 
 impl Output {
-    /// `notes` is the folder of a store that reads the files in it.
+    /// `notes` is the folder of a store that reads the Markdown in it.
     pub fn new(root: PathBuf, notes: Option<PathBuf>) -> Self {
         let notes = notes.map(|notes| notes.canonicalize().unwrap_or(notes));
         Self { root, notes }
@@ -171,7 +188,7 @@ impl Output {
 
     fn plan<'a>(&self, wanted: &'a [Group<'_>]) -> Result<Plan<'a>, Problem> {
         let known = self.index()?;
-        let new = Index { made_by: "Factkeep".into(), ..Index::default() };
+        let new = Index { made_by: "Factkeep".into(), format: FORMAT, ..Index::default() };
         let mut plan = Plan { known, new, steps: Vec::new(), outcome: Outcome::default() };
         for group in wanted {
             let problems = plan.outcome.behind.len();
@@ -179,7 +196,7 @@ impl Output {
             if let Err(why) = self.place(group.path) {
                 let fix = "give the surface another path in `.factkeep.toml`";
                 plan.outcome.behind.push(problem(group.path, why, fix));
-                for path in plan.known.paths().iter().filter(|path| (group.owns)(path)) {
+                for path in plan.known.files.keys().filter(|path| (group.owns)(path)) {
                     plan.new.keep(&plan.known, path);
                 }
             } else {
@@ -192,8 +209,9 @@ impl Output {
             };
             plan.new.surfaces.extend(newest.map(|newest| (group.path.to_owned(), newest)));
         }
-        for path in plan.known.paths() {
-            let made = plan.new.knows(&path) || wanted.iter().any(|group| group.files.contains_key(&path));
+        for path in plan.known.files.keys().cloned().collect::<Vec<_>>() {
+            let made = plan.new.files.contains_key(&path)
+                || wanted.iter().any(|group| group.files.contains_key(&path));
             if !made {
                 self.plan_forgotten(&mut plan, path.clone(), wanted.iter().any(|group| (group.owns)(&path)));
             }
@@ -213,7 +231,7 @@ impl Output {
                 plan.steps.push(Step { path: path.to_owned(), place, before, content: Some(content) });
                 return;
             }
-            Ok(_) if plan.known.knows(path) => {
+            Ok(_) if plan.known.files.contains_key(path) => {
                 "was changed by hand, so it is kept and does not follow the facts".into()
             }
             Ok(_) => "is not a file that Factkeep made, so it is kept".into(),
@@ -250,12 +268,14 @@ impl Output {
 
     /// Writes down the hashes of all that is coming, so that a run that is stopped leaves no file that looks edited.
     fn announce(&self, plan: &Plan<'_>) -> Result<(), Problem> {
-        let coming =
-            plan.steps.iter().filter_map(|step| Some((step.path.clone(), hash(step.content?.as_bytes()))));
-        let mut index = plan.known.clone();
-        index.made_by.clone_from(&plan.new.made_by);
-        index.coming.extend(coming);
-        if index.coming == plan.known.coming { Ok(()) } else { self.write_index(&index) }
+        let mut index = Index { files: plan.known.files.clone(), ..plan.new.clone() };
+        index.surfaces.clone_from(&plan.known.surfaces);
+        for step in &plan.steps {
+            if let Some(content) = step.content {
+                index.add(&step.path, &hash(content.as_bytes()));
+            }
+        }
+        if index.files == plan.known.files { Ok(()) } else { self.write_index(&index) }
     }
 
     fn carry_out(&self, plan: Plan<'_>) -> Outcome {
@@ -269,7 +289,7 @@ impl Output {
                 }
             }
         }
-        if new.paths().is_empty() && new.surfaces.is_empty() {
+        if new.files.is_empty() && new.surfaces.is_empty() {
             // Without surfaces and files there is nothing to remember.
             fs::remove_file(self.root.join(INDEX)).ok();
         } else if new != known {
@@ -295,16 +315,26 @@ impl Output {
 
     fn index(&self) -> Result<Index, Problem> {
         let path = self.root.join(INDEX);
-        let fix = "delete it and every file that Factkeep made, and run `factkeep build`";
-        let wrong = |why: String| problem(INDEX, format!("cannot be read: {why}"), fix);
+        let wrong = |why: String, fix: &str| problem(INDEX, format!("cannot be read: {why}"), fix);
         if path.symlink_metadata().is_ok_and(|about| about.is_symlink()) {
-            return Err(wrong("it is a symbolic link".into()));
+            return Err(wrong("it is a symbolic link".into(), "delete it, and run `factkeep build`"));
         }
-        match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| wrong(error.to_string())),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Index::default()),
-            Err(error) => Err(wrong(error.to_string())),
+        let text = match fs::read(&path) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Index::default()),
+            Err(error) => return Err(wrong(error.to_string(), "put that right, and run `factkeep build`")),
+        };
+        // Read first, because the rest of a newer index can have any shape.
+        let newer = |line: &str| {
+            let format = line.trim().strip_prefix("\"format\":")?.trim().trim_end_matches(',');
+            format.parse().ok().filter(|format: &u64| *format > FORMAT)
+        };
+        if let Some(format) = text.lines().find_map(newer) {
+            let why =
+                format!("it has format {format}, and this version of Factkeep knows only up to {FORMAT}");
+            return Err(wrong(why, "update Factkeep"));
         }
+        Ok(serde_json::from_str(&text).unwrap_or_else(|_| Index::salvage(&text)))
     }
 
     fn write_index(&self, index: &Index) -> Result<(), Problem> {
@@ -327,7 +357,7 @@ impl Output {
         }
     }
 
-    /// The place of a path in the project, if nothing on the way leads out of it or into the store.
+    /// The place of a path in the project, if nothing on the way leads out of it, and the store would not read it.
     fn place(&self, path: &str) -> Result<PathBuf, String> {
         let mut place = self.root.clone();
         let mut there = self.root.clone();
@@ -347,8 +377,12 @@ impl Output {
         }
         // The real name also finds another spelling of the same folder.
         let real = there.canonicalize().map_err(|error| format!("cannot be read: {error}"))?;
-        if self.notes.as_ref().is_some_and(|notes| real.starts_with(notes)) {
-            return Err("is in the folder of the store, which would take it for a note".into());
+        let read_as_note = !path.ends_with(".csv") && !path.ends_with(".json");
+        if read_as_note && self.notes.as_ref().is_some_and(|notes| real.starts_with(notes)) {
+            return Err(
+                "is in the vault, which would take Markdown for notes: only `.csv` and `.json` can be there"
+                    .into(),
+            );
         }
         Ok(place)
     }
@@ -356,6 +390,10 @@ impl Output {
 
 fn problem(path: &str, why: impl Into<String>, fix: &str) -> Problem {
     Problem { path: path.to_owned(), line: None, problem: why.into(), fix: fix.to_owned() }
+}
+
+fn is_hash(text: &str) -> bool {
+    text.len() == 16 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Git can turn line ends into those of the computer, which is no edit.
@@ -410,7 +448,7 @@ mod tests {
 
             let third = output.bring(&[group(&[("out/a", "3"), ("out/b", "3")])], false);
             assert!(third.behind.is_empty() && third.changed.len() == 2, "after {done}: {third:?}");
-            assert!(output.index().unwrap().coming.is_empty());
+            assert!(output.index().unwrap().files.values().all(|hashes| is_hash(hashes)));
         }
     }
 

@@ -15,7 +15,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No approval by a person.** An agent can set any status, so `supported` does not show that a person agreed.
 - **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
 - **No command to copy a store** from a vault to SQLite or back.
-- **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. They cannot stand inside the folder of a vault, so a vault that is the whole project folder can have none. They show no quotes, except in JSON. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
+- **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
 ## Reserved for later
 

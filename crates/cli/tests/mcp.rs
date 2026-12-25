@@ -1093,7 +1093,7 @@ fn a_write_of_an_agent_brings_the_files_up_to_date() {
     let write = |saw: Value, value: u64| json!({"changes": [{"key": "price/a", "saw": saw, "value": value, "kind": "asserted", "status": "supported"}]});
     let first = client.call("write", write(Value::Null, 1));
     assert_eq!(first.json.get("warnings"), None, "{}", first.raw);
-    assert!(fs::read_to_string(here.join("all.csv")).unwrap().contains("price/a,1,supported,"));
+    assert!(fs::read_to_string(here.join("all.csv")).unwrap().contains("price/a,1,,supported,,1,"));
 
     fs::write(here.join("all.csv"), "mine").unwrap();
     let second = client.call("write", write(json!(1), 2));
@@ -1104,4 +1104,42 @@ fn a_write_of_an_agent_brings_the_files_up_to_date() {
     );
     let check = client.call("check", json!({}));
     assert_eq!(check.json["problems"][0]["path"], "all.csv", "{}", check.raw);
+}
+
+/// Scenario: file-surface: The same names as an agent sees
+#[test]
+fn a_json_file_says_what_get_says() {
+    let folder = project();
+    let here = folder.path();
+    let settings = fs::read_to_string(here.join(".factkeep.toml")).unwrap();
+    fs::write(here.join(".factkeep.toml"), settings + "[[surface]]\npath = \"all.json\"\n").unwrap();
+    let mut client = Client::open(here, &[]);
+    let mut write = |changes: Value| {
+        let written = client.call("write", json!({"changes": changes}));
+        assert!(!written.refused, "{}", written.raw);
+    };
+    write(json!([
+        {"key": "price", "value": {"number": 20, "unit": "EUR"}, "kind": "extracted", "status": "supported",
+            "text": "A month.\n\n# Net", "public_at": "2026-02-01", "due": "2099-01-01",
+            "valid": {"from": "2026-01-01", "until": "2026-12-31"},
+            "evidence": [{"source": "https://a.example", "quote": "20 EUR"}, {"source": "b.pdf"}]},
+        {"key": "tax", "value": [0.2, null], "kind": "asserted", "status": "disputed", "valid": {"from": "2026-01-01"}},
+        {"key": "cost", "value": 240, "kind": "derived", "status": "supported", "rests_on": ["price", "tax"]},
+        {"key": "plan", "value": null, "kind": "derived", "rests_on": ["cost"]},
+        {"key": "bare", "value": "x", "kind": "observed", "status": "supported"},
+        {"key": "old", "value": true, "kind": "asserted", "status": "wrong"},
+    ]));
+    write(json!([{"key": "price", "saw": 1, "text": "A year."}]));
+
+    let file: Value = serde_json::from_str(&fs::read_to_string(here.join("all.json")).unwrap()).unwrap();
+    let shown = file["facts"].as_array().unwrap();
+    assert_eq!(shown.len(), 6);
+    for fact in shown {
+        let answer = client.call("get", json!({"keys": [fact["key"]]}));
+        let mut same = answer.json["facts"][0].clone();
+        // What a reader of a file does not need.
+        same.as_object_mut().unwrap().remove("recorded_at");
+        same.as_object_mut().unwrap().remove("by");
+        assert_eq!(*fact, same);
+    }
 }

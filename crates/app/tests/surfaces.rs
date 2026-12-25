@@ -158,11 +158,7 @@ fn a_change_reaches_every_surface() {
         place.add("plan/c", from("cost/b"));
         place.set("price/a", 1, json!({"value": 25}));
         assert!(place.read("price.csv").contains("price/a,25,"), "{store}");
-        assert!(
-            place
-                .read("plan.json")
-                .contains("\"plan/c\":{\"status\":\"stale\",\"why\":\"because of cost/b\"")
-        );
+        assert!(place.read("plan.json").contains("[{\"reason\":\"stale\",\"sources\":[\"cost/b\"]}]"));
     }
 }
 
@@ -204,6 +200,20 @@ fn a_note_changed_by_hand_leaves_files_behind() {
     assert_eq!(place.behind()["a.csv"], "is behind the facts");
     assert_eq!(place.build().files, ["a.csv"]);
     assert!(place.read("a.csv").contains("a,21,"));
+    assert!(place.behind().is_empty());
+
+    // A change that a shown fact only rests on, and a file that is gone.
+    let place = Place::new("vault://./notes", &[("cost.csv", "cost"), ("price.csv", "price")]);
+    place.add("price/a", price(20));
+    place.add("price/b", price(20));
+    place.add("cost/c", from("price/a"));
+    place.add("cost/d", from("cost/c"));
+    let note = place.at("notes/price/a.md");
+    fs::write(&note, fs::read_to_string(&note).unwrap().replace("20", "21")).unwrap();
+    fs::remove_file(place.at("price.csv")).unwrap();
+    assert_eq!(place.behind()["cost.csv"], "is behind the facts, like 1 more files");
+    place.build();
+    assert!(place.read("cost.csv").contains("stale because of cost/c") && place.at("price.csv").exists());
     assert!(place.behind().is_empty());
 }
 
@@ -274,12 +284,16 @@ fn a_stopped_run_is_finished_by_the_next() {
         // As a run leaves it that was killed between the two files.
         let mut index: Value = serde_json::from_str(&old_index).unwrap();
         let new: Value = serde_json::from_str(&place.read(INDEX)).unwrap();
-        index["coming"] = new["files"].clone();
-        fs::write(place.at(INDEX), index.to_string()).unwrap();
+        for (path, hashes) in index["files"].as_object_mut().unwrap() {
+            *hashes = format!("{} {}", hashes.as_str().unwrap(), new["files"][path].as_str().unwrap()).into();
+        }
+        // The way Git leaves it, on lines of its own.
+        fs::write(place.at(INDEX), serde_json::to_string_pretty(&index).unwrap()).unwrap();
         fs::write(place.at("b.csv"), old).unwrap();
         assert_eq!(place.set("a", 2, json!({"value": 22})).warnings, Vec::<String>::new(), "{store}");
         assert!(place.read("a.csv").contains("a,22,") && place.read("b.csv").contains("a,22,"), "{store}");
-        assert!(!place.read(INDEX).contains("coming"), "{store}");
+        let index: Value = serde_json::from_str(&place.read(INDEX)).unwrap();
+        assert!(!index["files"].to_string().contains(' '), "{store}: {index}");
     }
 }
 
@@ -307,7 +321,7 @@ fn the_coming_hashes_are_written_first() {
 fn nothing_is_written_elsewhere() {
     let elsewhere = tempfile::tempdir().unwrap();
     for store in STORES {
-        let place = Place::new(store, &[("link/a.csv", ""), ("b.csv", ""), ("notes/c.csv", ""), ("out", "")]);
+        let place = Place::new(store, &[("link/a.csv", ""), ("b.csv", ""), ("notes/c", ""), ("out", "")]);
         std::os::unix::fs::symlink(elsewhere.path(), place.at("link")).unwrap();
         fs::write(elsewhere.path().join("b.csv"), "").unwrap();
         std::os::unix::fs::symlink(elsewhere.path().join("b.csv"), place.at("b.csv")).unwrap();
@@ -318,8 +332,8 @@ fn nothing_is_written_elsewhere() {
         for file in ["link/a.csv", "b.csv", "out/x/y.md"] {
             assert!(behind[file].contains("symbolic link"), "{store}: {behind:?}");
         }
-        assert_eq!(behind.contains_key("notes/c.csv"), store.starts_with("vault"), "{store}: {behind:?}");
-        assert_eq!(place.at("notes/c.csv").exists(), !store.starts_with("vault"));
+        assert_eq!(behind.contains_key("notes/c"), store.starts_with("vault"), "{store}: {behind:?}");
+        assert_eq!(place.at("notes/c/x/y.md").exists(), !store.starts_with("vault"));
         assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 1, "{store}");
         assert_eq!(fs::read(elsewhere.path().join("b.csv")).unwrap(), b"", "{store}");
     }
@@ -406,11 +420,116 @@ fn a_false_index_deletes_nothing() {
     fs::write(place.at(INDEX), index.to_string()).unwrap();
     assert_eq!(place.build().files, Vec::<String>::new());
     assert!(place.at("README.md").exists() && place.at("out/x.txt").exists());
+}
 
-    fs::write(place.at(INDEX), "<<<<<<< ours").unwrap();
-    let warning = place.set("a", 1, json!({"value": 2})).warnings.remove(0);
-    assert!(warning.contains(INDEX), "{warning}");
-    assert!(place.read("out/a.md").contains("a: 1"));
+/// Scenario: file-surface: The index is broken or missing
+#[test]
+fn without_a_good_index_no_edit_is_lost() {
+    let files = ["edited.csv", "right.csv", "late.csv"];
+    for store in STORES {
+        // Gone, empty, cut, no JSON, and JSON of another shape.
+        for broken in
+            [None, Some(""), Some("{\"format\": 1, \"fi"), Some("\0\0"), Some("[1, {\"files\": 3}]")]
+        {
+            let place = Place::new(store, &files.map(|file| (file, "")));
+            place.add("a", price(1));
+            let (right, late) = (place.read("right.csv"), place.read("right.csv").replace("a,1,", "a,0,"));
+            fs::write(place.at("edited.csv"), "mine").unwrap();
+            fs::write(place.at("late.csv"), &late).unwrap();
+            match broken {
+                None => fs::remove_file(place.at(INDEX)).unwrap(),
+                Some(text) => fs::write(place.at(INDEX), text).unwrap(),
+            }
+            let named: Vec<String> = place.build().problems.into_iter().map(|found| found.path).collect();
+            assert_eq!(named, ["edited.csv", "late.csv"], "{store}: {broken:?}");
+            assert_eq!(place.read("edited.csv"), "mine");
+            assert_eq!((place.read("right.csv"), place.read("late.csv")), (right, late));
+            // What was right is ours again.
+            assert!(!place.set("a", 1, json!({"value": 2})).warnings[0].contains("right.csv"), "{store}");
+            assert!(
+                place.read("right.csv").contains("a,2,") && place.read("edited.csv") == "mine",
+                "{store}"
+            );
+        }
+    }
+}
+
+/// Scenario: file-surface: A newer index
+#[test]
+fn an_index_of_a_newer_version_stops_everything() {
+    let place = Place::new("sqlite://facts.db", &[("a.csv", "")]);
+    place.add("a", price(1));
+    let (index, file) = (place.read(INDEX).replace("\"format\": 1", "\"format\": 2"), place.read("a.csv"));
+    fs::write(place.at(INDEX), &index).unwrap();
+    assert!(place.set("a", 1, json!({"value": 2})).warnings[0].contains(INDEX));
+    assert!(place.behind()[INDEX].contains("format 2"));
+    assert_eq!((place.read(INDEX), place.read("a.csv")), (index, file));
+}
+
+/// Scenario: file-surface: Tables inside a vault
+#[test]
+fn a_vault_does_not_see_its_tables() {
+    let git_says = |place: &Place, args: &[&str]| {
+        let output = Command::new("git").args(args).current_dir(place.folder.path()).output().unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let place = Place::new("vault://.", &[("all.csv", ""), ("tables/all.json", ""), ("pages", "")]);
+    place.add("a", price(1));
+    assert!(
+        place.read("all.csv").contains("\na,1,") && place.read("tables/all.json").contains("\"key\":\"a\"")
+    );
+    assert!(place.behind()["pages"].contains("only `.csv` and `.json`"));
+    assert!(!place.at("pages").exists());
+
+    let place = place.named_again(&[("all.csv", ""), ("tables/all.json", "")]);
+    place.build();
+    // Not known to Git, then waiting for a commit of the person, then changed.
+    for step in 0..3 {
+        match step {
+            1 => git(place.folder.path(), &["add", "--all"]),
+            2 => git(place.folder.path(), &["commit", "--quiet", "-m", "Tables"]),
+            _ => {}
+        }
+        assert_eq!(place.set("a", step + 1, json!({"value": step + 10})).warnings, Vec::<String>::new());
+        assert_eq!(git_says(&place, &["show", "--name-only", "--format=", "HEAD"]), "a.md\n", "step {step}");
+        let check = block_on(place.facts.check(None)).unwrap();
+        assert!(check.is_clean() && check.checked == 1, "step {step}: {check:?}");
+        assert!(place.read("all.csv").contains(&format!("\na,{},", step + 10)));
+    }
+}
+
+/// Scenario: file-surface: Two branches are merged
+#[test]
+fn a_merge_is_solved_by_building_again() {
+    let surfaces = [("out/all.csv", ""), ("out/price.json", "price"), ("out/cost.csv", "cost")];
+    let place = Place::new("vault://./notes", &surfaces);
+    let here = place.folder.path();
+    fs::write(place.at(".gitattributes"), "out/** -merge\n").unwrap();
+    fs::write(place.at(".gitignore"), ".factkeep.lock\n").unwrap();
+    place.add("price/a", price(1));
+    place.add("price/b", price(1));
+    place.add("cost/c", from("price/a"));
+    let commit = |message: &str| {
+        git(here, &["add", "--all"]);
+        git(here, &["commit", "--quiet", "-m", message]);
+    };
+    commit("Files");
+    git(here, &["switch", "--quiet", "-c", "other"]);
+    place.set("price/a", 1, json!({"value": 2}));
+    commit("Files of the other branch");
+    git(here, &["switch", "--quiet", "-"]);
+    place.set("price/b", 1, json!({"value": 3}));
+    commit("Files of this branch");
+    let merged = Command::new("git").args(["merge", "--quiet", "other"]).current_dir(here).output().unwrap();
+    assert!(!merged.status.success() && place.read(INDEX).contains("<<<<<<<"), "{merged:?}");
+
+    let built = place.build();
+    assert_eq!(built.problems, []);
+    let all = place.read("out/all.csv");
+    assert!(all.contains("price/a,2,") && all.contains("price/b,3,"), "{all}");
+    assert!(place.read("out/cost.csv").contains("stale because of price/a"));
+    commit("Merged");
+    assert!(place.behind().is_empty());
 }
 
 #[test]
