@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
@@ -14,6 +15,7 @@ use factkeep_contract::{
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{Assign, ClaimAsk, NewTask, Push, Role, Who};
 use factkeep_team::{Error, Team};
+use serde_json::json;
 
 type Act = Box<dyn FnOnce() + Send>;
 
@@ -302,4 +304,57 @@ fn a_person_refuses_while_the_agent_claims() {
             assert_eq!(claim.agent.unwrap().version.0, expected);
         },
     );
+}
+
+/// Someone else writes during each reading, so the store is never still.
+struct Busy {
+    store: MemoryStore,
+    readings: AtomicU64,
+}
+
+impl Store for Busy {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.store.get_many(keys, at).await
+    }
+
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.store.history(keys, at).await
+    }
+
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        self.store.scan(scope, page, at).await
+    }
+
+    async fn commit(
+        &self,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, StoreError> {
+        self.store.commit(writes, expected, by).await
+    }
+
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        let news = self.store.changed(after, limit.min(2)).await;
+        let reading = self.readings.fetch_add(1, Ordering::SeqCst);
+        assert!(reading < 1_000, "it reads without an end");
+        let notes = [0, 1].map(|n| key(&format!("notes/{reading}/{n}")));
+        for key in notes {
+            let fact = Fact::new(json!(1), Kind::Asserted, Status::Supported);
+            let expected = vec![Expected { key: key.clone(), version: None }];
+            self.store.commit(vec![Write { key, fact }], expected, Author::default()).await.unwrap();
+        }
+        news
+    }
+}
+
+/// Scenario: agent-tasks: Another program works on the same store
+#[test]
+fn others_never_stop_writing() {
+    let world = in_memory();
+    let store = Busy { store: MemoryStore::new(Arc::clone(&world.clock)), readings: AtomicU64::new(0) };
+    let team = Team::new(Arc::new(store), Arc::clone(&world.clock));
+    let tasks = ["a", "b", "c"].map(new).to_vec();
+    block_on(team.assign(&common::ana(), &Assign { tasks, from: None })).unwrap();
+    assert_eq!(block_on(team.inbox(&agent("writer"))).unwrap().ready_total, 3);
 }

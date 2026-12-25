@@ -85,6 +85,9 @@ pub struct Changed {
     pub unreadable: Vec<Unreadable>,
     /// Ask again from here. If it is the commit that was asked from, nothing has changed since.
     pub upto: CommitId,
+    /// The newest commit that the store had when it answered. Who reads in parts can stop there, even if others go on
+    /// writing.
+    pub last: CommitId,
 }
 
 /// Which part of a listing to return.

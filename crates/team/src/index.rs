@@ -81,26 +81,31 @@ impl Index {
             return;
         }
         for record in news.records {
-            self.forget(&record.key);
-            if is_below(&record.key, Task::SCOPE) {
-                if let Some(task) = Task::read(&record.fact) {
-                    self.take_task(record, task);
-                }
-            } else if is_below(&record.key, Lock::SCOPE) {
-                if let Some(lock) = Lock::read(&record.fact) {
-                    self.locks.insert(record.key, lock);
-                }
-            } else if Review::is_review_key(&record.key) {
-                self.take_decision(&record);
-            } else {
-                self.take_fact(record);
-            }
+            self.take(record);
         }
         for bad in &news.unreadable {
             self.forget(&bad.key);
         }
         self.damaged(&news.unreadable);
         self.upto = news.upto;
+    }
+
+    /// Takes in the newest version of a fact.
+    pub fn take(&mut self, record: Record) {
+        self.forget(&record.key);
+        if is_below(&record.key, Task::SCOPE) {
+            if let Some(task) = Task::read(&record.fact) {
+                self.take_task(record, task);
+            }
+        } else if is_below(&record.key, Lock::SCOPE) {
+            if let Some(lock) = Lock::read(&record.fact) {
+                self.locks.insert(record.key, lock);
+            }
+        } else if Review::is_review_key(&record.key) {
+            self.take_decision(&record);
+        } else {
+            self.take_fact(record);
+        }
     }
 
     /// A new version can be something else, so nothing of the old one may stay.
@@ -190,7 +195,12 @@ impl Index {
         }
     }
 
-    /// Remembers what a reading found out, until a newer version comes.
+    /// What nobody could read the last time.
+    pub fn unreadable(&self) -> BTreeSet<Key> {
+        self.unreadable.keys().cloned().collect()
+    }
+
+    /// Remembers what a reading found out, until it can be read.
     pub fn damaged(&mut self, bad: &[Unreadable]) {
         self.unreadable.extend(bad.iter().map(|one| (one.key.clone(), one.problem.clone())));
     }

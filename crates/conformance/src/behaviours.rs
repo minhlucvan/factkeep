@@ -526,7 +526,7 @@ pub async fn says_what_changed_after_a_commit(store: impl Store, _: TestClock) {
     let changed = store.changed(first, 10).await.unwrap();
     let newest = store.get_many(&[key("pace"), key("spend")], At::Latest).await.unwrap();
     assert_eq!(changed.records, newest.into_iter().flatten().collect::<Vec<_>>());
-    assert_eq!(changed.upto, last);
+    assert_eq!((changed.upto, changed.last), (last, last));
     let all = store.changed(CommitId(0), 10).await.unwrap();
     assert_eq!(all, changed, "a fact that changed twice comes once, with its newest version");
     let again = store.changed(changed.upto, 10).await.unwrap();
@@ -543,8 +543,10 @@ pub async fn says_what_changed_in_parts(store: impl Store, _: TestClock) {
     }
     let mut after = CommitId(0);
     let mut keys = Vec::new();
+    let last = store.changed(after, 100).await.unwrap().upto;
     loop {
         let part = store.changed(after, 4).await.unwrap();
+        assert_eq!(part.last, last, "each part says how far the store is");
         if part.upto == after {
             break;
         }
