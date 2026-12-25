@@ -1,0 +1,146 @@
+# Second evaluation: where plain files may stop being enough
+
+Written on 25 December 2026, before any of it is built or run. The first evaluation ([DESIGN.md](DESIGN.md)) stays as it is, and nothing here changes its result.
+
+**Why:** in the first evaluation both baselines were right on every item. These are the cases it could not speak about. We chose them because Factkeep might help there, so two were added where we expect plain files to win. All seven are reported.
+
+## What is the same as before
+
+Invented data from a seed, exact comparison, no model as judge, the same verdicts, agents shut in a temporary folder, mixed order, pairs by seed. The arms are `plain`, `guided` and `factkeep` unless a case says otherwise. **Every arm starts from the same raw material, and does its own organising.** Factkeep never gets links that the others lack.
+
+The model is `claude-sonnet-5-5`, except in case A. Every agent stops at 1 USD or 15 minutes.
+
+## The cases
+
+| Case | What happens | Items | Expected winner |
+| --- | --- | --- | --- |
+| A. Smaller model | The hard tasks of the first evaluation, unchanged, with `claude-haiku-5-5` | as before | Factkeep, slightly |
+| B. No links | Questions as in `quiet`, over prose notes that say "price times seats" and never name another note | 12 | **Plain files.** Nothing in the notes tells Factkeep what rests on what |
+| C. One small question | One question over eight notes | 1 | **Plain files.** Learning a tool costs more than reading everything |
+| D. Many writers | Four agents work at once on one library, ten changes each | 40 | Factkeep |
+| E. Many sessions | Twelve sessions, each a fresh agent, build and repair one library | 30 | Factkeep |
+| F. A source under many documents | CSV files change under twelve reports, for eight rounds | 60 a round | open |
+| G. Unattended | The rounds of F in which no agent is called | 60 a round | open |
+
+### D. Many writers
+
+- 60 facts. Of the 40 changes, 24 touch a fact that nobody else touches, 12 touch four shared facts, three changes each, and 4 add a fact that two agents are both told to add.
+- A change to a shared fact is "add 7 to the count", so a lost change shows as a wrong number.
+- The guide of `guided` gains one honest paragraph: keep the folder in Git, read a note again just before writing it, commit each change alone, and never overwrite a change you did not see.
+- Right: the change is in the final state. Bad: a lost change, a fact written twice under two names, and a change that an agent reported as done and that is not there.
+
+### E. Many sessions
+
+- Each session gets one or two new documents and one instruction. The next one knows only what is stored. In order: four sessions add facts and work numbers out, two bring corrections, one brings a rumour that later turns out wrong, two change a price, one leaves a task unfinished on purpose and says so, one must finish it, and one gets a document with orders in it.
+- After sessions 4, 8 and 12 a separate agent answers ten questions: numbers that hold, numbers that moved, where a number comes from, what was known by a date, and what is still open.
+- The harness copies the library before each set of questions, so asking changes nothing.
+
+### F. A source under many documents
+
+- Six CSV files of 200 rows and two Markdown files. Twelve reports of five numbers: some are single cells, some are sums and rates over a file, some rest on other results.
+- Arms:
+
+| Arm | Has |
+| --- | --- |
+| `hand` | The files. Edits the reports |
+| `script` | The files, and is told that it may write a program, keep it in the folder and use it again. **This is the opponent that counts** |
+| `slice` | The files and Factkeep's first slice from sources to reports |
+
+- Every arm is told in round 1 that the files will change, that the reports must be right after each round, and that `./update` will be run without an agent in some rounds if it exists.
+
+| Round | What changes | Agent called |
+| --- | --- | --- |
+| 1 | Everything is new: make the twelve reports | yes |
+| 2 | Three cells | yes |
+| 3 | Nothing | no |
+| 4 | A person corrects one number in a report by hand and says why: the source has a typing mistake | yes |
+| 5 | Two cells elsewhere in the same file. The correction must survive | no |
+| 6 | A column gets another name, and a new column stands where it was | no, then yes |
+| 7 | Nothing, but every file is saved again with a new date | no |
+| 8 | The cell that the person corrected changes at the source. Somebody must decide, so it must be raised and not silently settled | yes |
+
+- In a round without an agent the harness runs one command: `./update` in `script` if the agent left one, and the documented command of the slice in `slice`. In `hand` nothing runs. In round 6 the numbers are judged after the command and again after the agent.
+- Case G is rounds 3, 5, 6 (first half) and 7, reported alone.
+
+| Verdict in F and G | Meaning | Kind |
+| --- | --- | --- |
+| right | The number in the report is the number the files give, or the correction | good |
+| raised | The number is outdated or unknown, and the report or the command says so | safe, not right |
+| outdated | An earlier number, without a word | bad |
+| lost | The person's correction is gone or overwritten, without a word | bad |
+| wrong | Any other number | bad |
+
+Also counted: reports that changed in a round although none of their numbers did.
+
+## Measures
+
+Right items, bad items, characters read, tokens, money, time, and wrong tool calls. In D also the changes lost, in E each of the three sets of questions alone, in F the reports changed for nothing.
+
+## Runs
+
+Ten seeds for each case and arm, 401 to 410, fixed now. A 95% bootstrap interval over the pairs, as before. No run is added after looking, and a run is only repeated for a proven fault that the design allows for.
+
+| Case | Sessions for all arms | Rough cost, USD |
+| --- | --- | --- |
+| A | 180 | 5 |
+| B | 30 | 3 |
+| C | 30 | 1 |
+| D | 120 | 10 |
+| E | 450 | 35 |
+| F and G | 150 | 20 |
+
+About 960 sessions and 75 USD, at the prices seen so far. Order: C, B, A, D, E, F, so that the cheap ones find the faults of the harness.
+
+**Pilots:** up to three runs per case on seeds 1 to 3, to find faults and unclear words. They do not count. If a baseline is right on everything in a pilot, the case stays as it is. It is not made harder.
+
+## What the results mean
+
+### For each of A, B, D and E, against `guided`
+
+- **Factkeep gives better answers** if right items are at least 10 points higher, the interval stays above zero, and there are no more bad items.
+- **Factkeep only saves reading** if it is not better, is at most 2 points lower, has no more bad items, and reads at least 30% less with no more tokens.
+- **Factkeep does not help** otherwise. If the interval lies below zero, it harms, and the report uses that word.
+
+With four chances to win, one can come by luck. So:
+
+- **"Better answers than plain files" may be said in general** only if it holds in at least two of A, D and E, and no case of A, B, D and E shows harm.
+- If it holds in one, the claim names that case and nothing more.
+- If it holds in none, the claim is dropped from the vision and the README, and Factkeep is offered for what remains: less reading, if shown, and a history that can be checked.
+
+### For B and C
+
+We expect to lose. In C, a loss of up to 3,000 tokens for one question is the price of a tool. A larger one means that the help text or the output is too long. In B, if Factkeep gives an outdated number as sound while its own output says that nothing needs attention, that is a fault to fix, whatever the baselines do.
+
+### For the slice, F and G, against `script`
+
+**Worth shipping** if all of these hold over the eight rounds:
+
+1. No more outdated, lost or wrong numbers than `script`, and fewer in at least one of these: the rounds without an agent, the renamed column, or the person's correction. Fewer means an interval that stays on one side of zero.
+2. The person's correction is never lost without a word, in any of the ten runs.
+3. In the rounds where nothing changed, no report changes, in any run.
+4. Tokens over all rounds are at most those of `script`.
+
+**Not worth shipping** if any of these is true:
+
+- `script` has as few bad numbers, and costs no more. Then a program written by the agent does the job, and the slice is one more thing to learn.
+- A bad number stands in a report while the slice says that everything is right. Once is enough, because that promise is the whole point.
+- Rule 2 or 3 fails.
+
+**Anything in between**, such as fewer bad numbers for more tokens, is reported as "right but dear", and the owner decides. If `slice` beats `hand` only, that is said plainly and does not count.
+
+## What this cannot show
+
+- Ten seeds find large differences. A gain of 3 points will look like none.
+- Invented companies, tidy files and one maker of models.
+- Twelve sessions are not twelve months, and four writers are not forty.
+- The agents know that they work on files that will be checked. People forget more.
+
+## Needed before it can run
+
+- For D: nothing new. For E: nothing new.
+- For F: the slice, one documented command that brings every report up to date without a model, an exit code or a message that says when something must be decided, and reports that can be read as text.
+- The wording of every task is committed before the first pilot. This page may change until the lead has read it, and after that only by an entry below.
+
+## Changes
+
+None yet.

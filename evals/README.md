@@ -40,5 +40,6 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `pilots/` | What trial runs taught us. Not results |
 | `baselines/` | Ten runs of each baseline without Factkeep, and what they mean |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
+| `DESIGN-2.md` | The second evaluation: harder cases, rules first, not run yet |
 
 Agents work in a temporary folder. Their shell has no network and cannot read this repository; `wall` tests that. A run that still names the repository or the home folder is thrown away.
