@@ -23,6 +23,26 @@ The owner described this use on 25 December 2026: a team of agents has a task bo
 
 **Push is the heart of it.** Each file goes back against the version that was pulled. If someone else changed the same thing in between, that part is refused and shown beside the other version, and nothing is overwritten. If a source moved during the work, the result is stored and says at once that it is stale.
 
+## An agent is an artifact too
+
+The owner added on 25 December 2026: an agent can itself be a folder. A machine needs only a name or a key to start acting as it, with its skills and its identity, and one or a thousand can run at once.
+
+It needs no new concept. A folder is a list of files with their hashes, as the artifacts of a task are, and it is pulled the same way. Four things must stay apart:
+
+| Part | What it is | How many |
+| --- | --- | --- |
+| Definition | The folder: instructions, skills, which tools it may use, which facts it starts with. It has versions | one for each agent |
+| Name | Points to the version that is approved now, such as `agents/researcher` | one |
+| Key | A secret that proves a machine may act as this agent. It can end and be taken back. It is never in the folder | one for each machine |
+| Instance | One running copy, with its own claims | one or a thousand |
+
+- **A name is not a key.** Whoever knows a name can read what it does. Only a key gives its rights. Until there is a sign-in, everyone who can open the store can use every agent.
+- **Every version says who made it.** Agent, model and session are stored already. The version of the definition is added, so that a fault can be traced to the instructions that caused it, and all work of that version can be found.
+- **A changed definition waits for a person.** It changes a thousand agents at once, and it is the best place for an attack. An agent may propose a change to its own folder, and never approve it.
+- **A running task keeps its version.** A new one starts with the next task. Going back is pointing the name at the old version.
+- **What instances learn goes to shared facts,** not into their own copy, which is thrown away. A lesson that should change how the agent works is a proposed change to its folder.
+- **We use the formats that exist,** such as `AGENTS.md` and `SKILL.md`, so that a pulled folder works in the agent programs people have. We do not start the model.
+
 ## What growth needs
 
 - **Artifacts of any size.** A file is stored under its hash, and a version points to it. So the same file is stored once. Big files belong in a folder or in S3, and not in Git or SQLite.
@@ -45,6 +65,6 @@ The program that starts agents, a scheduler, or a new issue tracker. The board i
 
 ## Recommendation
 
-Yes. Keep 0.1 and 0.2 as they are, and then build this before schemas and plugins. Files alone do not solve claims, collisions and handing over, so here Factkeep has a real chance to be better. The smallest proof: ten agents on one computer, SQLite, 100 tasks in chains of three, some agents killed in the middle and some editing the same artifact. It holds if no task is lost or done twice, no change is overwritten, and it does better than the same agents with a shared Git folder and a task file.
+Yes. Keep 0.1 and 0.2 as they are, and then build this before schemas and plugins. Files alone do not solve claims, collisions and handing over, so here Factkeep has a real chance to be better. The smallest proof: ten agents on one computer, SQLite, 100 tasks in chains of three, some agents killed in the middle and some editing the same artifact. All ten are instances of two agents that are pulled by name, and one of these gets a new version in the middle. It holds if every piece of work names the version of the agent that made it, no task is lost or done twice, no change is overwritten, and it does better than the same agents with a shared Git folder and a task file.
 
 Postgres, S3 and the sign-in follow only if that proof holds.
