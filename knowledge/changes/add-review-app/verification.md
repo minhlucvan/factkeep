@@ -80,7 +80,7 @@ The last one was found by the trial over a real vault. The memory store cannot r
 == lint
 == checks
 == tests
-366 tests passed, 0 failed, 2 measurements not counted (they are `ignored`); of these the review crate has 58 and the core 55
+366 tests passed, 0 failed, 6 ignored; of these the review crate has 58 and the core 55
 == specs
 Totals: 11 passed, 0 failed (11 items)
 verify passed
