@@ -49,7 +49,7 @@ pub fn size(file: &File) -> u64 {
 }
 
 /// Reads the bytes of a file. The record's hash is the only thing that names a file on disk, and
-/// [`factkeep_contract::Work::read`] has checked that it is a hash.
+/// [`factkeep_contract::Artifact::read`] has checked that it is a hash.
 pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
     let (sha256, size) = match &file.bytes {
         Bytes::Base64(text) => {
@@ -64,7 +64,7 @@ pub fn read(file: &File, folder: Option<&Path>) -> Result<Vec<u8>, Refusal> {
     let changed = || {
         Refusal::new(
             409,
-            format!("the bytes under {sha256} have changed: this is not the file the work names"),
+            format!("the bytes under {sha256} have changed: this is not the file the artifact names"),
         )
     };
     let found = fs::symlink_metadata(&path).map_err(|_| absent())?;

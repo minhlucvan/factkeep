@@ -6,9 +6,9 @@ You need the `factkeep` program. The [README](../README.md#try-it) says how to b
 
 ## Make something to review
 
-What an agent makes is called a **work**: a document, a table, a page, data or a file. It is a fact like any other, so it has versions, and it rests on the facts that it was made from.
+What an agent makes is called an **artifact**: a document, a table, a page, data, a file or a folder of files. It is a fact like any other, so it has versions, and it rests on the facts that it was made from.
 
-You normally have works because an agent wrote them. To try it alone, go to an empty folder and write one yourself:
+You normally have artifacts because an agent wrote them. To try it alone, go to an empty folder and write one yourself:
 
 ```sh
 factkeep init --store sqlite://facts.db
@@ -18,7 +18,7 @@ cat > report.json <<'END'
   {"key": "reports/costs", "set": {
     "kind": "derived",
     "rests_on": [{"key": "price/hosting", "version": 1}],
-    "value": {"_work": {
+    "value": {"_artifact": {
       "title": "What our website costs",
       "body": {"markdown": "Hosting costs 20 dollars a month."},
       "cites": [{"at": {"passage": {"quote": "20 dollars"}}, "key": "price/hosting"}]
@@ -53,19 +53,19 @@ It prints a link. Open it in a browser on the same computer. The app runs until 
 
 ## Decide
 
-The first page lists every work and what waits for you. Open "What our website costs":
+The first page lists every artifact and what waits for you. Open "What our website costs":
 
 1. **Follow a number.** Underlined words have a source. Press `20 dollars` to see the fact, its version, its dates and the exact words that prove it.
 2. **Comment.** Press a number or a cell, or select words, and write what is wrong.
-3. **Approve or refuse.** Your decision is about exactly what you see. If someone changes that version or one of its sources while you read, the app saves nothing and asks you to open it again. If the agent changes the work, the new version waits for you again, and the app marks what changed.
+3. **Approve or refuse.** Your decision is about exactly what you see. If someone changes that version or one of its sources while you read, the app saves nothing and asks you to open it again. If the agent changes the artifact, the new version waits for you again, and the app marks what changed.
 
 You do not have to save anything. Each comment and decision is stored at once, next to the facts. Times are in UTC until you set your `utc_offset`: see [Commands](commands.md#where-the-facts-are).
 
 ## What happens next
 
-An agent that uses the same store finds your refusal and your comments with `factkeep find --scope sys/reviews`. `factkeep get` shows the words of a comment. The agent corrects the fact that was wrong, writes a new version of the work, and that version comes back to you.
+An agent that uses the same store finds your refusal and your comments with `factkeep find --scope sys/reviews`. `factkeep get` shows the words of a comment. The agent corrects the fact that was wrong, writes a new version of the artifact, and that version comes back to you.
 
-If a source changes after you approved a work, the app says that the work no longer holds. Your approval stays in the history. If someone rewrites an approved version or its source in place, for example with `git commit --amend`, the approval no longer counts.
+If a source changes after you approved an artifact, the app says that the artifact no longer holds. Your approval stays in the history. If someone rewrites an approved version or its source in place, for example with `git commit --amend`, the approval no longer counts.
 
 ## What an approval is worth
 

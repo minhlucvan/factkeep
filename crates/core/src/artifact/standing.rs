@@ -14,7 +14,7 @@ pub enum Standing {
 /// Where a fact stands, and why.
 ///
 /// This knows only the fact and its decisions. It does not say whether the facts underneath still hold, or whether they
-/// can be read at all. Whoever shows or uses a standing must look at both too: an approved work with a source that
+/// can be read at all. Whoever shows or uses a standing must look at both too: an approved artifact with a source that
 /// nobody can read is not known to hold. The review app gives the second as `unchecked`, beside `standing`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stand<'a> {
@@ -26,7 +26,7 @@ pub struct Stand<'a> {
     pub ignored: usize,
 }
 
-/// Works out where a record stands, given every version of its decision, oldest first.
+/// Artifacts out where a record stands, given every version of its decision, oldest first.
 ///
 /// `trusted` says whether a person really made a decision. Anyone who can write facts can write one that looks
 /// right, so do not pass a function that is always true.
@@ -62,7 +62,7 @@ mod tests {
     use crate::testing::{decision, key, record, time};
     use crate::{Reason, review, stale};
 
-    /// Scenario: work-reviews: A version is approved
+    /// Scenario: artifact-reviews: A version is approved
     #[test]
     fn an_approval_counts_for_its_version() {
         let decisions = [decision("report", 1, Act::Approve, 2)];
@@ -73,7 +73,7 @@ mod tests {
         assert_eq!(stand.standing, Standing::Waiting(None));
     }
 
-    /// Scenario: work-reviews: An approved work gets a new version
+    /// Scenario: artifact-reviews: An approved artifact gets a new version
     #[test]
     fn a_new_version_waits_again() {
         let decisions = [decision("report", 1, Act::Approve, 1)];
@@ -81,7 +81,7 @@ mod tests {
         assert_eq!(stand.standing, Standing::Waiting(Some(Version(1))));
     }
 
-    /// Scenario: work-reviews: A source of an approved work moves
+    /// Scenario: artifact-reviews: A source of an approved artifact moves
     #[test]
     fn a_moved_source_reaches_the_approval() {
         let approval = decision("report", 1, Act::Approve, 1);
@@ -89,7 +89,7 @@ mod tests {
         assert_eq!(stale(&latest).into_iter().collect::<Vec<_>>(), [key("report"), approval.key]);
     }
 
-    /// Scenario: work-reviews: An agent writes its own approval
+    /// Scenario: artifact-reviews: An agent writes its own approval
     #[test]
     fn an_untrusted_decision_is_ignored() {
         let decisions = [
@@ -117,7 +117,7 @@ mod tests {
         }
     }
 
-    /// Scenario: work-reviews: A person refused with a comment
+    /// Scenario: artifact-reviews: A person refused with a comment
     #[test]
     fn agents_find_open_reviews_in_the_list() {
         let comment = |number, status| {

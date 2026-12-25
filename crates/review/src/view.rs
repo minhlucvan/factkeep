@@ -6,8 +6,8 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, StoreError, Unreadable,
-    Value, Version, Work,
+    Act, Artifact, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, StoreError,
+    Unreadable, Value, Version,
 };
 use factkeep_core::{
     Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, blocks, find, left_out, problems, review, weight,
@@ -19,9 +19,9 @@ use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now
 use crate::files::{self, Show};
 use crate::seal::digest;
 
-/// Above this many bytes a work is offered as a download.
+/// Above this many bytes an artifact is offered as a download.
 const TOO_LARGE: u64 = 8 << 20;
-/// How many citations and comments are looked up, so that a work cannot keep the app busy for ever.
+/// How many citations and comments are looked up, so that an artifact cannot keep the app busy for ever.
 const MANY: usize = 1_000;
 /// How many facts that need attention are listed.
 const FACTS: usize = 200;
@@ -38,7 +38,7 @@ impl<S: Store> Desk<S> {
         let present: BTreeSet<Key> = all.iter().map(|record| record.key.clone()).collect();
         let decided = |record: &&Record| {
             !Review::is_review_key(&record.key)
-                && (Work::read(&record.fact).is_some()
+                && (Artifact::read(&record.fact).is_some()
                     || present.contains(&Review::decision_key(&record.key)))
         };
         let names: Vec<Key> = all.iter().filter(decided).map(|record| record.key.clone()).collect();
@@ -49,26 +49,27 @@ impl<S: Store> Desk<S> {
         let ground: BTreeMap<_, _> = findings.iter().map(|finding| (&finding.key, finding)).collect();
         let (reviews, facts): (Vec<_>, Vec<_>) =
             all.iter().partition(|record| Review::is_review_key(&record.key));
-        let (works, facts): (Vec<_>, Vec<_>) =
-            facts.into_iter().partition(|record| Work::read(&record.fact).is_some());
+        let (artifacts, facts): (Vec<_>, Vec<_>) =
+            facts.into_iter().partition(|record| Artifact::read(&record.fact).is_some());
 
-        // Comments are counted as the page of the work counts them, whatever an agent wrote on top of one.
+        // Comments are counted as the page of the artifact counts them, whatever an agent wrote on top of one.
         let mut open: HashMap<&Key, usize> = HashMap::new();
         let about = |record: &Record| {
             let source =
                 record.fact.rests_on.iter().find(|source| comment(&source.key, &record.key).is_some())?;
             reviewed.get_key_value(&source.key).map(|(key, reviewed)| (record.key.clone(), (key, reviewed)))
         };
-        let (names, works_of): (Vec<Key>, Vec<_>) = reviews.iter().filter_map(|record| about(record)).unzip();
-        for (keys, works) in names.chunks(PAGE).zip(works_of.chunks(PAGE)) {
+        let (names, artifacts_of): (Vec<Key>, Vec<_>) =
+            reviews.iter().filter_map(|record| about(record)).unzip();
+        for (keys, artifacts) in names.chunks(PAGE).zip(artifacts_of.chunks(PAGE)) {
             let histories = self.histories(keys, &mut bad).await?;
-            for (history, (key, reviewed)) in histories.iter().zip(works) {
+            for (history, (key, reviewed)) in histories.iter().zip(artifacts) {
                 *open.entry(key).or_default() += usize::from(self.is_open(history, &reviewed.versions));
             }
         }
         let unchecked = unchecked(&all, &bad);
-        let works = works.iter().filter_map(|record| Some((record, reviewed.get(&record.key)?)));
-        let works = works.map(|(record, reviewed)| {
+        let artifacts = artifacts.iter().filter_map(|record| Some((record, reviewed.get(&record.key)?)));
+        let artifacts = artifacts.map(|(record, reviewed)| {
             let undecided = bad.contains_key(&Review::decision_key(&record.key));
             let stand = self.stand(record, reviewed);
             let under = Ground::of(ground.get(&record.key).copied());
@@ -88,7 +89,7 @@ impl<S: Store> Desk<S> {
                 "open": open.get(&record.key).copied().unwrap_or_default(),
             })
         });
-        let works: Vec<Value> = works.collect();
+        let artifacts: Vec<Value> = artifacts.collect();
         let listed: Vec<_> =
             facts.iter().filter_map(|record| Some((record, *ground.get(&record.key)?))).collect();
         let facts: Vec<Value> = listed
@@ -103,7 +104,7 @@ impl<S: Store> Desk<S> {
             "mark": mark,
             "by": self.by,
             "utc_offset": self.utc_offset,
-            "works": works,
+            "artifacts": artifacts,
             "facts": facts,
             "facts_total": listed.len(),
             "cannot_read": cannot_read(&bad),
@@ -133,7 +134,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// One version of a fact with everything a person needs to judge it.
-    pub async fn work(
+    pub async fn artifact(
         &self,
         key: &Key,
         version: Option<Version>,
@@ -149,7 +150,7 @@ impl<S: Store> Desk<S> {
         };
         let underneath = self.underneath(std::slice::from_ref(record), &mut bad).await?;
         let (sources, under) = self.sources(record, &underneath, &mut bad).await?;
-        // So far only the decision and what is underneath were read. A comment is no ground for the work.
+        // So far only the decision and what is underneath were read. A comment is no ground for the artifact.
         let unchecked = !bad.is_empty();
         let gone = self.latest(std::slice::from_ref(key), &mut bad).await?.is_empty();
         let ground = Ground::under(record, &underneath);
@@ -230,7 +231,7 @@ impl<S: Store> Desk<S> {
         Ok(view)
     }
 
-    /// Fills in what the work holds, what changed in it, and where its citations and comments are.
+    /// Fills in what the artifact holds, what changed in it, and where its citations and comments are.
     fn content(
         &self,
         view: &mut Value,
@@ -250,38 +251,38 @@ impl<S: Store> Desk<S> {
                 view["too_large"] = json!(size);
                 None
             }
-            Ok(work) => Some(work),
+            Ok(artifact) => Some(artifact),
         };
-        let shown = body.and_then(|work| {
-            let blocks = shown_blocks(&work.body);
+        let shown = body.and_then(|artifact| {
+            let blocks = shown_blocks(&artifact.body);
             if blocks.is_none() {
                 view["too_large"] = json!(size);
             }
-            Some((work, blocks?))
+            Some((artifact, blocks?))
         });
-        if let Some((work, new)) = shown {
-            let old_work = old.and_then(small);
-            if let (Some(old), None) = (old, &old_work) {
+        if let Some((artifact, new)) = shown {
+            let old_artifact = old.and_then(small);
+            if let (Some(old), None) = (old, &old_artifact) {
                 let version = old.version.0;
                 view["not_compared"] = json!(format!(
                     "version {version} is too large, or cannot be read, so the two were not compared"
                 ));
             }
-            let unseen = |work: &Work| match &work.body {
+            let unseen = |artifact: &Artifact| match &artifact.body {
                 Body::Markdown(text) => left_out(text),
                 _ => Vec::new(),
             };
-            let left_out = unseen(&work);
-            if let Some((old, before)) = &old_work
-                && old.body != work.body
-                && matches!(work.body, Body::Markdown(_))
+            let left_out = unseen(&artifact);
+            if let Some((old, before)) = &old_artifact
+                && old.body != artifact.body
+                && matches!(artifact.body, Body::Markdown(_))
                 && (*before == new || unseen(old) != left_out)
             {
                 view["not_compared"] =
                     json!("the source of the text also changed in a way that this page cannot mark");
             }
             view["left_out"] = json!(left_out);
-            view["blocks"] = match &old_work {
+            view["blocks"] = match &old_artifact {
                 Some((old, before)) => {
                     let lines = lines(before, &new);
                     let mut also = |name: &str, was: &str, now: &str| {
@@ -289,26 +290,26 @@ impl<S: Store> Desk<S> {
                             found.push(json!({"name": name, "was": cut(was), "now": cut(now)}));
                         }
                     };
-                    let (was, now) = kinds((&old.body, before), (&work.body, &new));
+                    let (was, now) = kinds((&old.body, before), (&artifact.body, &new));
                     if !was.is_empty() {
                         also("kinds of value", &was.join("; "), &now.join("; "));
                     }
-                    if cites_moved((old, before), (&work, &new), &lines, MANY) {
-                        let only = |one: &Work, other: &Work| {
+                    if cites_moved((old, before), (&artifact, &new), &lines, MANY) {
+                        let only = |one: &Artifact, other: &Artifact| {
                             let only = one.cites.iter().filter(|cite| !other.cites.contains(cite));
                             let each = only.map(|cite| format!("{} at {}", cite.key, json!(cite.at)));
                             each.collect::<Vec<_>>().join("; ")
                         };
-                        also("cited places", &only(old, &work), &only(&work, old));
+                        also("cited places", &only(old, &artifact), &only(&artifact, old));
                     }
                     compared(before, &new, lines)
                 }
                 None => new.iter().enumerate().map(|(n, block)| block_json(n, block)).collect(),
             };
-            match &work.body {
+            match &artifact.body {
                 Body::Html(html) => {
                     view["frame"] = json!(true);
-                    if let Some((Work { body: Body::Html(old), .. }, _)) = &old_work {
+                    if let Some((Artifact { body: Body::Html(old), .. }, _)) = &old_artifact {
                         view["source"] = source_changes(old, html);
                     }
                 }
@@ -323,22 +324,23 @@ impl<S: Store> Desk<S> {
                 _ => {}
             }
             // Each look at an element reads the whole page.
-            let many = if matches!(work.body, Body::Html(_)) { MANY / 5 } else { MANY };
-            let found: Vec<_> = work
+            let many = if matches!(artifact.body, Body::Html(_)) { MANY / 5 } else { MANY };
+            let found: Vec<_> = artifact
                 .cites
                 .iter()
                 .take(many)
                 .map(|Cite { at, key }| {
-                    let spot = find(&work.body, &new, at).map(|found| spot_json(&new, &found.spot));
+                    let spot = find(&artifact.body, &new, at).map(|found| spot_json(&new, &found.spot));
                     json!({"key": key, "at": at, "spot": spot})
                 })
                 .collect();
             view["cites"] = json!(found);
-            view["cites_hidden"] = json!(work.cites.len().saturating_sub(many));
-            let few = Work { cites: work.cites.iter().take(many).cloned().collect(), ..work.clone() };
+            view["cites_hidden"] = json!(artifact.cites.len().saturating_sub(many));
+            let few =
+                Artifact { cites: artifact.cites.iter().take(many).cloned().collect(), ..artifact.clone() };
             let found: Vec<_> = problems(&record.fact, &few, &new).iter().map(ToString::to_string).collect();
             view["problems"] = json!(found);
-            placed.add(record.version, work, new);
+            placed.add(record.version, artifact, new);
         }
         // Agents can write as many comments as they like. Those of the person are always shown.
         let yours = |history: &[Record]| history.first().is_some_and(|first| self.sealed(first, versions));
@@ -445,7 +447,7 @@ impl<S: Store> Desk<S> {
                 seen["value"] = json!(shown_value(fact));
                 seen["terms"] = terms(fact);
                 seen["text"] = json!(cut(&fact.text));
-                seen["work"] = json!(Work::read(fact).is_some());
+                seen["artifact"] = json!(Artifact::read(fact).is_some());
                 seen["recorded_at"] = json!(recorded_at);
                 seen["evidence"] = json!(fact.evidence);
                 seen["rests_on"] = json!(fact.rests_on);
@@ -469,7 +471,7 @@ impl<S: Store> Desk<S> {
     /// One fact with all its versions. There is always at least one.
     pub async fn one(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
         if Review::is_review_key(key) {
-            return Err(Refusal::new(400, "this is a review: open the work it is about"));
+            return Err(Refusal::new(400, "this is a review: open the artifact it is about"));
         }
         let found = self.reviewed(std::slice::from_ref(key), bad).await?.pop();
         if let Some(problem) = bad.get(key) {
@@ -490,25 +492,27 @@ pub fn at_version(versions: &[Record], version: Version) -> Result<&Record, Refu
 
 /// Places looked up in several versions. Each version is read once.
 #[derive(Default)]
-struct Placed(HashMap<Version, Option<(Work, Vec<Block>)>>);
+struct Placed(HashMap<Version, Option<(Artifact, Vec<Block>)>>);
 
 impl Placed {
-    fn add(&mut self, version: Version, work: Work, blocks: Vec<Block>) {
-        self.0.insert(version, Some((work, blocks)));
+    fn add(&mut self, version: Version, artifact: Artifact, blocks: Vec<Block>) {
+        self.0.insert(version, Some((artifact, blocks)));
     }
 
     fn find(&mut self, record: &Record, at: &Place) -> Option<(Value, String)> {
-        let (work, blocks) = self.0.entry(record.version).or_insert_with(|| small(record)).as_ref()?;
-        let found = find(&work.body, blocks, at)?;
+        let (artifact, blocks) = self.0.entry(record.version).or_insert_with(|| small(record)).as_ref()?;
+        let found = find(&artifact.body, blocks, at)?;
         Some((spot_json(blocks, &found.spot), found.text))
     }
 }
 
-/// Reads a work. A plain fact is shown as a document of its text, so that it can be reviewed in the same way.
-pub fn read(fact: &Fact) -> Result<Work, String> {
-    match Work::read(fact) {
-        Some(work) => work.map_err(|error| error.to_string()),
-        None => Ok(Work { title: String::new(), body: Body::Markdown(fact.text.clone()), cites: Vec::new() }),
+/// Reads an artifact. A plain fact is shown as a document of its text, so that it can be reviewed in the same way.
+pub fn read(fact: &Fact) -> Result<Artifact, String> {
+    match Artifact::read(fact) {
+        Some(artifact) => artifact.map_err(|error| error.to_string()),
+        None => {
+            Ok(Artifact { title: String::new(), body: Body::Markdown(fact.text.clone()), cites: Vec::new() })
+        }
     }
 }
 
@@ -522,11 +526,11 @@ pub fn shown_blocks(body: &Body) -> Option<Vec<Block>> {
     (weight(body) <= 4 * TOO_LARGE).then(|| blocks(body))
 }
 
-/// A work that can be read and is not too large to show.
-fn small(record: &Record) -> Option<(Work, Vec<Block>)> {
-    let work = read(&record.fact).ok().filter(|_| size(&record.fact.value) <= TOO_LARGE)?;
-    let blocks = shown_blocks(&work.body)?;
-    Some((work, blocks))
+/// An artifact that can be read and is not too large to show.
+fn small(record: &Record) -> Option<(Artifact, Vec<Block>)> {
+    let artifact = read(&record.fact).ok().filter(|_| size(&record.fact.value) <= TOO_LARGE)?;
+    let blocks = shown_blocks(&artifact.body)?;
+    Some((artifact, blocks))
 }
 
 /// What differs between two versions besides the text, which the page marks where it stands.
@@ -538,7 +542,7 @@ fn also(old: &Record, new: &Record) -> Vec<Value> {
         }
     };
     let (was, now) = (&old.fact, &new.fact);
-    match (Work::read(was), Work::read(now)) {
+    match (Artifact::read(was), Artifact::read(now)) {
         (Some(Ok(was)), Some(Ok(now))) => {
             compare("title", was.title.clone(), now.title.clone(), was.title != now.title);
         }
@@ -607,26 +611,27 @@ fn terms(fact: &Fact) -> Value {
 }
 
 fn key_is_plain(record: &Record) -> bool {
-    Work::read(&record.fact).is_none()
+    Artifact::read(&record.fact).is_none()
 }
 
 fn title(fact: &Fact) -> Option<String> {
-    // A work has one single name. It may be unreadable, and its title may still be there.
-    let work = fact.value.as_object().filter(|_| Work::read(fact).is_some())?.values().next()?;
-    let title = work.get("title")?.as_str()?;
+    // An artifact has one single name. It may be unreadable, and its title may still be there.
+    let artifact = fact.value.as_object().filter(|_| Artifact::read(fact).is_some())?.values().next()?;
+    let title = artifact.get("title")?.as_str()?;
     Some(cut(title))
 }
 
 fn kind(fact: &Fact) -> &'static str {
-    match Work::read(fact) {
+    match Artifact::read(fact) {
         None => "fact",
         Some(Err(_)) => "unreadable",
-        Some(Ok(work)) => match work.body {
+        Some(Ok(artifact)) => match artifact.body {
             Body::Markdown(_) => "document",
             Body::Html(_) => "page",
             Body::Table(_) => "table",
             Body::Json(_) => "data",
             Body::File(_) => "file",
+            Body::Folder(_) => "folder",
         },
     }
 }

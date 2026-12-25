@@ -1,4 +1,4 @@
-//! Rules for works: what they show, where a place is, and where they stand.
+//! Rules for artifacts: what they show, where a place is, and where they stand.
 
 mod blocks;
 mod chart;

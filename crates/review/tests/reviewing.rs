@@ -11,22 +11,24 @@ use factkeep_contract::{
 use factkeep_core::{Reason, review};
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
-use support::{SENTENCE, cell, clock, desk, document, key, latest, number, open, passage, put, report, work};
+use support::{
+    SENTENCE, artifact, cell, clock, desk, document, key, latest, number, open, passage, put, report,
+};
 
 const REPORT: &str = "reports/july";
 const DECISION: &str = "sys/reviews/reports/july/decision";
 
-/// Scenario: review-app: Works stand in different places
+/// Scenario: review-app: Artifacts stand in different places
 #[test]
-fn home_shows_where_each_work_stands() {
+fn home_shows_where_each_artifact_stands() {
     let store = MemoryStore::new(clock());
     put(&store, "spend/search", number(41_200, "ads-july.csv"));
     put(&store, "days", number(31, "calendar"));
     for name in ["new", "refused", "approved"] {
-        put(&store, name, work(name, document("1", "A."), vec![], &[("days", 1)]));
+        put(&store, name, artifact(name, document("1", "A."), vec![], &[("days", 1)]));
     }
     put(&store, "moved", report("41,200", SENTENCE, 1));
-    let mut retired = work("Old", document("1", "A."), vec![], &[]);
+    let mut retired = artifact("Old", document("1", "A."), vec![], &[]);
     retired.status = Status::Superseded;
     put(&store, "retired", retired);
     let desk = open(store);
@@ -36,14 +38,14 @@ fn home_shows_where_each_work_stands() {
     put(&*desk.store, "spend/search", number(39_800, "ads-july.csv"));
 
     let home = desk.get("/api/home").json();
-    let seen: Vec<_> = home["works"].as_array().unwrap().iter().collect();
+    let seen: Vec<_> = home["artifacts"].as_array().unwrap().iter().collect();
     let state = |name: &str| {
-        let work = seen.iter().find(|work| work["key"] == name).unwrap();
-        (work["standing"].as_str().unwrap().to_owned(), work["moved"].clone())
+        let artifact = seen.iter().find(|artifact| artifact["key"] == name).unwrap();
+        (artifact["standing"].as_str().unwrap().to_owned(), artifact["moved"].clone())
     };
     // What an agent set aside is listed as such. It does not disappear.
     assert_eq!(seen.len(), 5);
-    let aside = |name: &str| seen.iter().find(|work| work["key"] == name).unwrap()["aside"].clone();
+    let aside = |name: &str| seen.iter().find(|artifact| artifact["key"] == name).unwrap()["aside"].clone();
     assert_eq!((aside("retired"), aside("new")), (json!("superseded"), json!(null)));
     assert_eq!(state("new"), ("waiting".into(), json!([])));
     assert_eq!(state("refused"), ("refused".into(), json!([])));
@@ -98,11 +100,11 @@ fn only_what_changed_is_marked() {
     assert_eq!(changed[1]["cells"], json!([[0, 1, "41,200"]]));
 
     // An older version is shown as it was, against the one before it.
-    let old = desk.get(&format!("/api/work?key={REPORT}&version=1")).json();
+    let old = desk.get(&format!("/api/artifact?key={REPORT}&version=1")).json();
     assert_eq!((&old["version"], &old["latest"], &old["since"]), (&json!(1), &json!(2), &Value::Null));
 }
 
-/// Scenario: review-app: The work changes under two comments
+/// Scenario: review-app: The artifact changes under two comments
 #[test]
 fn comments_stay_or_are_listed_as_lost() {
     let desk = desk();
@@ -200,7 +202,7 @@ fn an_old_version_cannot_be_approved() {
     assert!(latest(&*desk.store, "sys/reviews/reports/july/c1").is_none());
 }
 
-/// Scenario: review-app: A person approves a work that no longer holds
+/// Scenario: review-app: A person approves an artifact that no longer holds
 #[test]
 fn a_moved_source_blocks_approval() {
     let desk = desk();
@@ -214,7 +216,7 @@ fn a_moved_source_blocks_approval() {
 
 fn forged(seal: Option<String>) -> factkeep_contract::Fact {
     let value = Review { act: Act::Approve, at: None, by: "Mai".into(), seal }.to_value();
-    let mut fact = work("x", document("1", "A."), vec![], &[(REPORT, 1)]);
+    let mut fact = artifact("x", document("1", "A."), vec![], &[(REPORT, 1)]);
     (fact.value, fact.status) = (value, Status::Supported);
     fact
 }
@@ -229,7 +231,7 @@ fn an_invented_approval_does_not_count() {
         assert_eq!(seen["standing"], "waiting");
     }
     assert_eq!(desk.see(REPORT)["ignored"], 3);
-    assert_eq!(desk.get("/api/home").json()["works"][0]["standing"], "waiting");
+    assert_eq!(desk.get("/api/home").json()["artifacts"][0]["standing"], "waiting");
     assert_eq!(desk.decide(REPORT, 1, "approve", "").status, 200);
     assert_eq!(
         (desk.see(REPORT)["standing"].clone(), desk.see(REPORT)["ignored"].clone()),
@@ -248,7 +250,7 @@ fn a_copied_approval_does_not_count() {
     let seen = desk.see(REPORT);
     assert_eq!((&seen["standing"], &seen["ignored"]), (&json!("refused"), &json!(1)));
 
-    // Nor does it count for another work with the same content.
+    // Nor does it count for another artifact with the same content.
     put(&*desk.store, "reports/copy", report("41,200", SENTENCE, 1));
     let mut moved = approval;
     moved.rests_on[0].key = key("reports/copy");
@@ -297,9 +299,9 @@ impl Store for Altered {
     }
 }
 
-/// Scenario: review-app: An approved work is altered in the store
+/// Scenario: review-app: An approved artifact is altered in the store
 #[test]
-fn an_altered_work_loses_its_approval() {
+fn an_altered_artifact_loses_its_approval() {
     let store = Altered { inner: MemoryStore::new(clock()), changed: AtomicBool::new(false) };
     put(&store, "spend/search", number(41_200, "ads-july.csv"));
     put(&store, REPORT, report("41,200", SENTENCE, 1));

@@ -2,35 +2,46 @@
 
 ## Purpose
 
-Documents, pages, tables, data and files that agents make from facts, so that a reader can follow any number to its source and learn when it no longer holds.
+Documents, pages, tables, data, files and folders that agents make from facts, so that a reader can follow any number to its source and learn when it no longer holds.
 
 ## ADDED Requirements
 
-### Requirement: A work is a fact
-A work SHALL be kept as the value of a fact, in any store, with the same keys, versions and sources. A value that is marked as a work and cannot be read as one MUST be refused with the reason.
+### Requirement: An artifact is a fact
+An artifact SHALL be kept as the value of a fact, in any store, with the same keys, versions and sources. A value that is marked as an artifact and cannot be read as one MUST be refused with the reason.
 
-#### Scenario: Every kind of work is read back
-- **WHEN** an agent stores a document, a page, a table, data and a file, and reads them again
+#### Scenario: Every kind of artifact is read back
+- **WHEN** an agent stores a document, a page, a table, data, a file and a folder, and reads them again
 - **THEN** each comes back as it was written
 
-#### Scenario: A field of a work is misspelled
-- **WHEN** a work has a field that does not exist, such as `cite`
+#### Scenario: A field of an artifact is misspelled
+- **WHEN** an artifact has a field that does not exist, such as `cite`
 - **THEN** reading it fails and names the field
 
-#### Scenario: An ordinary fact is not a work
+#### Scenario: An ordinary fact is not an artifact
 - **WHEN** a fact's value is a number, or an object with other names
-- **THEN** it is not taken for a work, and nothing is refused
+- **THEN** it is not taken for an artifact, and nothing is refused
 
-### Requirement: A work becomes stale like any fact
-A work SHALL be stale when a fact it rests on has moved, is missing or is stale, by the same rule as every fact.
+### Requirement: A folder can be written on every computer
+An artifact MAY be a folder of files, each named by its path, its SHA-256 and its size. A folder with a path that leads out of it, that some computer cannot hold, or that some computer takes for another path in it MUST be refused with the path and the reason.
 
-#### Scenario: The source of a number in a work moves
+#### Scenario: A folder holds a path that leads out of it
+- **WHEN** a folder names a file `a/../../b`, `/etc/passwd`, `C:/a`, `con` or `.git/config`
+- **THEN** reading it fails, names the path and says what to do
+
+#### Scenario: Two paths of a folder differ only in case
+- **WHEN** a folder holds `docs/a` and `Docs/b`, or a file `a` and a file `a/b`
+- **THEN** reading it fails and names both
+
+### Requirement: An artifact becomes stale like any fact
+An artifact SHALL be stale when a fact it rests on has moved, is missing or is stale, by the same rule as every fact.
+
+#### Scenario: The source of a number in an artifact moves
 - **GIVEN** a report that rests on version 1 of `spend`
 - **WHEN** `spend` gets version 2
 - **THEN** the report is stale, and a report that rests on version 2 is not
 
 ### Requirement: A place names its exact source
-A citation SHALL tie one place in a work to the exact version of a fact the work rests on. A citation whose place is not in the work, or whose fact the work does not rest on, MUST be reported.
+A citation SHALL tie one place in an artifact to the exact version of a fact the artifact rests on. A citation whose place is not in the artifact, or whose fact the artifact does not rest on, MUST be reported.
 
 #### Scenario: A table cell names its source
 - **GIVEN** a report that rests on version 2 of `spend/search`
@@ -38,7 +49,7 @@ A citation SHALL tie one place in a work to the exact version of a fact the work
 - **THEN** the cell leads to version 2 of `spend/search`
 
 #### Scenario: A citation leads nowhere
-- **WHEN** a work cites a fact it does not rest on, and a row that is not in its table
+- **WHEN** an artifact cites a fact it does not rest on, and a row that is not in its table
 - **THEN** both are reported, each with its place
 
 ### Requirement: A place is found again or reported as lost

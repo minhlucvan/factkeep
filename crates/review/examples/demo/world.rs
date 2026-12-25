@@ -1,8 +1,8 @@
-//! Invented facts and works about a summer campaign.
+//! Invented facts and artifacts about a summer campaign.
 
 use factkeep_contract::{
-    Act, At, Author, Body, Bytes, Cite, Dependency, Evidence, Expected, Fact, File, Key, Kind, Place, Review,
-    Status, Store, Table, Version, Work, Write,
+    Act, Artifact, At, Author, Body, Bytes, Cite, Dependency, Evidence, Expected, Fact, File, Key, Kind,
+    Place, Review, Status, Store, Table, Version, Write,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -38,8 +38,8 @@ pub fn quoted(value: impl Into<Value>, source: &str, quote: &str, public: &str) 
     fact
 }
 
-pub fn work(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
-    let value = Work { title: title.into(), body, cites }.to_value();
+pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
+    let value = Artifact { title: title.into(), body, cites }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
     fact.rests_on = under(rests_on);
     fact
@@ -130,7 +130,7 @@ pub fn fill(store: &impl Store) {
     put(
         store,
         REPORT,
-        work("What the summer campaign cost", Body::Markdown(SUMMER.into()), cites, &rests_on),
+        artifact("What the summer campaign cost", Body::Markdown(SUMMER.into()), cites, &rests_on),
     );
 
     let page = "<!doctype html><html lang=\"en\"><style>body{font:16px/1.5 system-ui;margin:2.5rem;color:#223}\
@@ -140,8 +140,12 @@ pub fn fill(store: &impl Store) {
         <p>Search carried the month. Email was the cheapest way to an order.</p></html>";
     let element = |id: &str, source: &str| Cite { at: Place::Element(id.into()), key: key(source) };
     let cites = vec![element("total", "spend/total"), element("plan", "plan/july")];
-    let page =
-        work("Summer on one page", Body::Html(page.into()), cites, &[("spend/total", 1), ("plan/july", 1)]);
+    let page = artifact(
+        "Summer on one page",
+        Body::Html(page.into()),
+        cites,
+        &[("spend/total", 1), ("plan/july", 1)],
+    );
     put(store, "pages/summer", page);
 
     let days = (1..=31).map(|day| {
@@ -149,24 +153,28 @@ pub fn fill(store: &impl Store) {
         vec![json!(format!("{day} July")), json!(spent), json!(spent / 26)]
     });
     let table = Table { columns: vec!["Day".into(), "Spend".into(), "Orders".into()], rows: days.collect() };
-    put(store, "tables/daily", work("Spend by day", Body::Table(table), Vec::new(), &[("spend/total", 1)]));
+    put(
+        store,
+        "tables/daily",
+        artifact("Spend by day", Body::Table(table), Vec::new(), &[("spend/total", 1)]),
+    );
 
     let limits = json!({"alerts": {"daily_spend": 4_000, "cost_per_order": 45}, "owners": ["Mai", "Jonas"], "pause_at_limit": true});
-    let rates = work("Limits for August", Body::Json(limits), Vec::new(), &[("plan/july", 1)]);
+    let rates = artifact("Limits for August", Body::Json(limits), Vec::new(), &[("plan/july", 1)]);
     put(store, "data/limits", rates);
 
     let drawing = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 80'><rect width='200' height='80' fill='#e5eefb'/>\
         <circle cx='40' cy='40' r='22' fill='#1d5cb8'/><text x='76' y='46' font-family='sans-serif' font-size='18'>Summer</text></svg>";
     let bytes = Bytes::Base64(base64(drawing.as_bytes()));
     let file = File { name: "badge.svg".into(), media: "image/svg+xml".into(), bytes };
-    put(store, "files/badge", work("Campaign badge", Body::File(file), Vec::new(), &[]));
+    put(store, "files/badge", artifact("Campaign badge", Body::File(file), Vec::new(), &[]));
 
-    // An agent that approves its own work. The app must say so and not count it.
+    // An agent that approves its own artifact. The app must say so and not count it.
     let terms = "The agency can change its fee with 30 days of notice.\n\nPayment is due 14 days after the invoice.\n";
     put(
         store,
         "notes/agency-terms",
-        work("Terms of the agency", Body::Markdown(terms.into()), Vec::new(), &[]),
+        artifact("Terms of the agency", Body::Markdown(terms.into()), Vec::new(), &[]),
     );
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: Some("0".repeat(64)) };
     let mut forged = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);

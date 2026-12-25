@@ -1,11 +1,11 @@
 use std::fmt;
 use std::ops::Range;
 
-use factkeep_contract::{Body, Cite, Fact, Key, Place, Work};
+use factkeep_contract::{Artifact, Body, Cite, Fact, Key, Place};
 
 use super::{Block, Shape};
 
-/// Where a place is in one version of a work.
+/// Where a place is in one version of an artifact.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
     /// The place in the blocks.
@@ -14,7 +14,7 @@ pub struct Found {
     pub text: String,
 }
 
-/// A place in the blocks of a work.
+/// A place in the blocks of an artifact.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Spot {
     /// Part of a block's text, in bytes.
@@ -40,9 +40,9 @@ pub enum Spot {
 /// Something wrong with a citation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
-    /// The work cites a fact it does not rest on.
+    /// The artifact cites a fact it does not rest on.
     NotUnderneath(Key, Place),
-    /// The place is not in the work, or could be more than one.
+    /// The place is not in the artifact, or could be more than one.
     Lost(Key, Place),
 }
 
@@ -148,14 +148,14 @@ fn only<T>(mut items: impl Iterator<Item = T>) -> Result<Option<T>, Many> {
     if items.next().is_some() { Err(Many) } else { Ok(first) }
 }
 
-/// Lists what is wrong with the citations of a work, given its blocks.
-pub fn problems(fact: &Fact, work: &Work, blocks: &[Block]) -> Vec<Problem> {
+/// Lists what is wrong with the citations of an artifact, given its blocks.
+pub fn problems(fact: &Fact, artifact: &Artifact, blocks: &[Block]) -> Vec<Problem> {
     let mut found = Vec::new();
-    for Cite { at, key } in &work.cites {
+    for Cite { at, key } in &artifact.cites {
         if !fact.rests_on.iter().any(|source| source.key == *key) {
             found.push(Problem::NotUnderneath(key.clone(), at.clone()));
         }
-        if find(&work.body, blocks, at).is_none() {
+        if find(&artifact.body, blocks, at).is_none() {
             found.push(Problem::Lost(key.clone(), at.clone()));
         }
     }
@@ -188,7 +188,7 @@ mod tests {
         Some(Found { spot: Spot::Text { block, range }, text: text.into() })
     }
 
-    /// Scenario: works: The words are still there
+    /// Scenario: artifacts: The words are still there
     #[test]
     fn words_are_found_after_they_move() {
         let sentence = passage("Search took 41,200 in July.", "Spend rose. ", "");
@@ -197,7 +197,7 @@ mod tests {
         assert_eq!(look(&longer, &sentence), text_at(2, 15..42, "Search took 41,200 in July."));
     }
 
-    /// Scenario: works: The words have changed
+    /// Scenario: artifacts: The words have changed
     #[test]
     fn changed_words_are_lost() {
         let sentence = passage("Search took 41,200 in July.", "", "");
@@ -205,7 +205,7 @@ mod tests {
         assert_eq!(look(REPORT, &passage("", "", "")), None);
     }
 
-    /// Scenario: works: The same number stands in two sentences
+    /// Scenario: artifacts: The same number stands in two sentences
     #[test]
     fn the_text_beside_it_tells_equal_words_apart() {
         let second = passage("41,200", "Video took ", " in all.");
@@ -215,7 +215,7 @@ mod tests {
         assert_eq!(look(&REPORT.replace("Video took 41,200", "Video cost 9"), &second), None);
     }
 
-    /// Scenario: works: A cell has a new value
+    /// Scenario: artifacts: A cell has a new value
     #[test]
     fn a_cell_is_found_by_its_names() {
         let place = cell("Search", "Spend", Some("By channel"));
@@ -227,14 +227,14 @@ mod tests {
         assert_eq!(look(REPORT, &cell("Search", "Cost", None)), None);
     }
 
-    /// Scenario: works: Two rows have the same name
+    /// Scenario: artifacts: Two rows have the same name
     #[test]
     fn equal_row_names_are_never_guessed() {
         let twice = REPORT.replace("| Video | 9,000 |", "| Search | 9,000 |");
         assert_eq!(look(&twice, &cell("Search", "Spend", Some("By channel"))), None);
     }
 
-    /// Scenario: works: Two tables have the same row and column
+    /// Scenario: artifacts: Two tables have the same row and column
     #[test]
     fn a_heading_settles_a_tie() {
         let two = format!("{REPORT}\n## Plan\n\n| Channel | Spend |\n| - | - |\n| Search | 50 |\n");
@@ -253,47 +253,47 @@ mod tests {
         assert!(!there("tot") && !there("twice") && !there("") && !there("total\">1</p><b data-id=\"x"));
     }
 
-    fn citing(cites: Vec<Cite>) -> (Fact, Work) {
+    fn citing(cites: Vec<Cite>) -> (Fact, Artifact) {
         let mut fact = record("report", 1, &[("spend/search", 2)]).fact;
-        let work = Work { title: "Spend".into(), body: Body::Markdown(REPORT.into()), cites };
-        fact.value = work.to_value();
-        (fact, work)
+        let artifact = Artifact { title: "Spend".into(), body: Body::Markdown(REPORT.into()), cites };
+        fact.value = artifact.to_value();
+        (fact, artifact)
     }
 
-    /// Scenario: works: A table cell names its source
+    /// Scenario: artifacts: A table cell names its source
     #[test]
     fn a_sound_citation_has_no_problem() {
         let cite = Cite { at: cell("Search", "Spend", None), key: key("spend/search") };
-        let (fact, work) = citing(vec![cite]);
-        assert_eq!(problems(&fact, &work, &blocks(&work.body)), []);
-        assert!(find(&work.body, &blocks(&work.body), &work.cites[0].at).is_some());
+        let (fact, artifact) = citing(vec![cite]);
+        assert_eq!(problems(&fact, &artifact, &blocks(&artifact.body)), []);
+        assert!(find(&artifact.body, &blocks(&artifact.body), &artifact.cites[0].at).is_some());
         assert_eq!(fact.rests_on[0].version.0, 2);
     }
 
-    /// Scenario: works: A citation leads nowhere
+    /// Scenario: artifacts: A citation leads nowhere
     #[test]
     fn broken_citations_are_reported() {
         let (here, gone) = (cell("Search", "Spend", None), cell("Radio", "Spend", None));
-        let (fact, work) = citing(vec![
+        let (fact, artifact) = citing(vec![
             Cite { at: here.clone(), key: key("spend/other") },
             Cite { at: gone.clone(), key: key("spend/search") },
         ]);
-        let found = problems(&fact, &work, &blocks(&work.body));
+        let found = problems(&fact, &artifact, &blocks(&artifact.body));
         let expected =
             [Problem::NotUnderneath(key("spend/other"), here), Problem::Lost(key("spend/search"), gone)];
         assert_eq!(found, expected);
         assert!(found[1].to_string().contains("row `Radio`"));
     }
 
-    /// Scenario: works: The source of a number in a work moves
+    /// Scenario: artifacts: The source of a number in an artifact moves
     #[test]
-    fn a_work_is_stale_like_any_fact() {
-        let work = |name: &str, version| {
+    fn an_artifact_is_stale_like_any_fact() {
+        let artifact = |name: &str, version| {
             let mut report = record(name, 1, &[("spend", version)]);
             report.fact.value = citing(Vec::new()).1.to_value();
             report
         };
-        let latest = [record("spend", 2, &[]), work("old-report", 1), work("report", 2)];
+        let latest = [record("spend", 2, &[]), artifact("old-report", 1), artifact("report", 2)];
         assert_eq!(stale(&latest).into_iter().collect::<Vec<_>>(), [key("old-report")]);
     }
 }

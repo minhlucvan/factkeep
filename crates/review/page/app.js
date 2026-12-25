@@ -133,13 +133,13 @@ async function open(fresh, focus = () => fresh ? $("main") : null) {
     const query = new URLSearchParams({ key: name ?? "" });
     if (asked.has("v")) query.set("version", asked.get("v"));
     if (asked.has("since")) query.set("since", asked.get("since"));
-    const view = await ask(name ? `/api/work?${query}` : "/api/home");
+    const view = await ask(name ? `/api/artifact?${query}` : "/api/home");
     if (turn !== state.turn) return;
     $("news").hidden = true;
     Object.assign(state, { view, mark: view.mark, stopped: false });
     urls.forEach((url) => URL.revokeObjectURL(url));
     urls = [];
-    if (name) drawWork(view);
+    if (name) drawArtifact(view);
     else drawHome(view);
     if (fresh) scrollTo(0, 0);
     focus()?.focus({ preventScroll: true });
@@ -168,7 +168,7 @@ async function pulse() {
     const { mark } = await ask(of ? `/api/pulse?${new URLSearchParams({ key: of })}` : "/api/pulse");
     if (turn !== state.turn || mark === state.mark) return;
     state.mark = mark;
-    news(of ? "Something about this work changed." : "There is something new.", "Show it", () => {
+    news(of ? "Something about this artifact changed." : "There is something new.", "Show it", () => {
       const older = new URLSearchParams(location.search).has("v");
       if (older) history.pushState(null, "", address(of));
       open(false, () => $("main"));
@@ -183,39 +183,39 @@ async function pulse() {
 
 function drawHome(view) {
   header();
-  view.works.sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
-  const waits = (work) => !work.aside && work.standing === "waiting" && !work.moved.length;
-  const good = (work) => !work.aside && work.standing === "approved" && !work.moved.length;
+  view.artifacts.sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
+  const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length;
+  const good = (artifact) => !artifact.aside && artifact.standing === "approved" && !artifact.moved.length;
   const groups = [
-    ["Waiting for you", view.works.filter(waits), "Nothing waits for you."],
-    ["Waiting for an agent", view.works.filter((work) => !work.aside && !waits(work) && !good(work)), null],
-    ["Approved", view.works.filter(good), null],
-    ["Set aside by an agent", view.works.filter((work) => work.aside), null],
+    ["Waiting for you", view.artifacts.filter(waits), "Nothing waits for you."],
+    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact)), null],
+    ["Approved", view.artifacts.filter(good), null],
+    ["Set aside by an agent", view.artifacts.filter((artifact) => artifact.aside), null],
   ];
   const lists = h("div");
   const draw = (wanted) => {
-    const fits = (work) => `${work.title ?? ""} ${work.key}`.toLowerCase().includes(wanted);
-    lists.replaceChildren(...groups.flatMap(([name, works, none]) => {
-      const shown = works.filter(fits);
+    const fits = (artifact) => `${artifact.title ?? ""} ${artifact.key}`.toLowerCase().includes(wanted);
+    lists.replaceChildren(...groups.flatMap(([name, artifacts, none]) => {
+      const shown = artifacts.filter(fits);
       if (!shown.length && !(none && !wanted)) return [];
       const list = h("ul", { class: "rows" });
-      grow(list, shown, workRow);
+      grow(list, shown, artifactRow);
       return [h("h2", {}, name, " ", h("span", { class: "soft" }, shown.length)), shown.length ? list : h("p", { class: "soft" }, none)];
     }));
-    if (wanted && !lists.hasChildNodes()) lists.append(h("p", { class: "empty" }, "No work has this in its name."));
+    if (wanted && !lists.hasChildNodes()) lists.append(h("p", { class: "empty" }, "No artifact has this in its name."));
   };
   draw("");
-  const find = view.works.length > 5 && h("input", {
-    class: "find", type: "search", placeholder: "Find a work", "aria-label": "Find a work",
+  const find = view.artifacts.length > 5 && h("input", {
+    class: "find", type: "search", placeholder: "Find an artifact", "aria-label": "Find an artifact",
     oninput: (event) => draw(event.target.value.trim().toLowerCase()),
   });
   const facts = view.facts_total > 0 && h("details", { class: "facts" },
     h("summary", {}, `${many(view.facts_total, "fact needs", "facts need")} attention`),
     h("ul", { class: "rows" }, view.facts.map(factRow)),
     view.facts_total > view.facts.length && h("p", { class: "soft small" }, `The first ${view.facts.length} are shown.`));
-  const empty = !view.works.length && h("p", { class: "empty" },
-    "No works yet. When an agent makes a document, a table or a page, it appears here for you to review.");
-  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Works"), cannotRead(view, "A work that waits for you may be missing here.") || "", find || "", empty || lists, facts || ""));
+  const empty = !view.artifacts.length && h("p", { class: "empty" },
+    "No artifacts yet. When an agent makes a document, a table or a page, it appears here for you to review.");
+  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", find || "", empty || lists, facts || ""));
 }
 
 /** Facts that the store holds and cannot read, each with the fix. The words come from files, so they are only text. */
@@ -227,18 +227,18 @@ function cannotRead(view, so) {
     view.cannot_read_total > view.cannot_read.length && h("p", {}, `The first ${view.cannot_read.length} are shown.`));
 }
 
-function workRow(work) {
-  const stale = work.moved.length > 0;
-  const [name, label] = work.unchecked ? ["moved", "Cannot be checked"] : stale ? ["moved", work.standing === "approved" ? "Approved, no longer holds" : "No longer holds"]
-    : { waiting: ["waiting", work.before ? "New version" : "New"], approved: ["approved", "Approved"], refused: ["refused", "Refused"] }[work.standing];
-  return h("li", {}, h("a", { href: address(work.key), onclick: follow },
-    h("bdi", { class: "name" }, work.title || work.key), h("span", { class: `state ${name}` }, label),
-    h("span", { class: "about" }, key(work.key), h("span", {}, `${work.kind}, version ${work.version}`), when(work.recorded_at),
-      work.aside && h("span", {}, `marked ${work.aside}`),
-      work.open > 0 && h("span", {}, many(work.open, "open comment")),
-      stale && !work.unchecked && h("span", { class: "warn" }, many(work.moved.length, "source"), work.moved.length === 1 ? " moved or is gone" : " moved or are gone"),
-      work.weak.length > 0 && h("span", { class: "warn" }, "rests on a wrong or disputed fact"),
-      work.ignored > 0 && h("span", { class: "warn" }, many(work.ignored, "unconfirmed decision")))));
+function artifactRow(artifact) {
+  const stale = artifact.moved.length > 0;
+  const [name, label] = artifact.unchecked ? ["moved", "Cannot be checked"] : stale ? ["moved", artifact.standing === "approved" ? "Approved, no longer holds" : "No longer holds"]
+    : { waiting: ["waiting", artifact.before ? "New version" : "New"], approved: ["approved", "Approved"], refused: ["refused", "Refused"] }[artifact.standing];
+  return h("li", {}, h("a", { href: address(artifact.key), onclick: follow },
+    h("bdi", { class: "name" }, artifact.title || artifact.key), h("span", { class: `state ${name}` }, label),
+    h("span", { class: "about" }, key(artifact.key), h("span", {}, `${artifact.kind}, version ${artifact.version}`), when(artifact.recorded_at),
+      artifact.aside && h("span", {}, `marked ${artifact.aside}`),
+      artifact.open > 0 && h("span", {}, many(artifact.open, "open comment")),
+      stale && !artifact.unchecked && h("span", { class: "warn" }, many(artifact.moved.length, "source"), artifact.moved.length === 1 ? " moved or is gone" : " moved or are gone"),
+      artifact.weak.length > 0 && h("span", { class: "warn" }, "rests on a wrong or disputed fact"),
+      artifact.ignored > 0 && h("span", { class: "warn" }, many(artifact.ignored, "unconfirmed decision")))));
 }
 
 const factRow = (fact) => h("li", {}, h("a", { href: address(fact.key), onclick: follow },
@@ -275,13 +275,13 @@ function grow(parent, items, make, part = 150) {
   return (index) => { if (index >= next) more(index + part); };
 }
 
-// ---- A work ----
+// ---- An artifact ----
 
-function drawWork(view) {
+function drawArtifact(view) {
   header(view.title ?? view.key);
   drawn = { blocks: new Map(), frame: null };
   const old = view.version !== view.latest;
-  const sheet = h("article", { class: `sheet${state.hideChanges ? " hide-changes" : ""}`, "aria-label": "The work" });
+  const sheet = h("article", { class: `sheet${state.hideChanges ? " hide-changes" : ""}`, "aria-label": "The artifact" });
   add(sheet, [
     h("h1", { class: "title" }, h("bdi", {}, view.title ?? view.key)),
     view.title_cut && h("p", { class: "alert" }, "This is only the beginning of the title. Read all of it under “Everything that is stored”."),
@@ -298,9 +298,9 @@ function drawWork(view) {
   ]);
   body(sheet, view);
   add(sheet, [leftOut(view), behind(view), stored(view)]);
-  sheet.append(h("p", { class: "unseen" }, "End of the work."));
+  sheet.append(h("p", { class: "unseen" }, "End of the artifact."));
   const side = h("aside", { "aria-label": "Review" });
-  $("main").replaceChildren(h("div", { class: "work-page" }, sheet, side), dock(view));
+  $("main").replaceChildren(h("div", { class: "artifact-page" }, sheet, side), dock(view));
   drawSide();
 }
 
@@ -313,7 +313,7 @@ const termsOf = ({ status, kind, valid, public_at, due }) => h("dl", { class: "t
   public_at && ["Public since", when(public_at)], due && ["Look again by", when(due)],
 ].filter(Boolean).map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 
-/** What changed besides the text. It stands above the work, because the text gives no sign of it. */
+/** What changed besides the text. It stands above the artifact, because the text gives no sign of it. */
 function alsoChanged(view) {
   if (view.since === null) return null;
   const row = ({ name, was, now }) => [h("dt", {}, name), h("dd", {}, was && h("del", {}, h("bdi", {}, was)), was && " ", now ? h("ins", {}, h("bdi", {}, now)) : " nothing now")];
@@ -326,7 +326,7 @@ function alsoChanged(view) {
 const leftOut = (view) => view.left_out?.length > 0 && h("p", { class: "alert bad" },
   "The source of this document holds words that are not shown above: ", h("bdi", {}, view.left_out.join(" ")), view.left_out.length >= 50 ? " and maybe more." : ".");
 
-/** The words and the evidence that the agent gave with a work. An approval covers them too. */
+/** The words and the evidence that the agent gave with an artifact. An approval covers them too. */
 function behind(view) {
   if (view.kind === "fact" || !(view.text || view.evidence.length)) return null;
   return h("section", { class: "behind", "aria-label": "What the agent added" }, h("h2", {}, "What the agent added"),
@@ -378,7 +378,7 @@ function body(sheet, view) {
   if (view.unreadable) return sheet.append(h("p", { class: "alert bad" }, sentence(view.unreadable)));
   if (view.too_large) {
     const size = `${(view.too_large / 1048576).toFixed(1)} MB`;
-    return sheet.append(h("p", {}, `This work is ${size}, which is too large to show here.`), save(view, "work.txt"));
+    return sheet.append(h("p", {}, `This artifact is ${size}, which is too large to show here.`), save(view, "artifact.txt"));
   }
   if (view.file) return drawFile(sheet, view);
   if (view.frame) return drawFrame(sheet, view);
@@ -387,7 +387,7 @@ function body(sheet, view) {
   const holder = h("div");
   sheet.append(holder);
   drawn.reach = grow(holder, view.blocks, (block) => drawBlock(block, cites.get(block.n) ?? [], said.get(block.n) ?? []));
-  if (!view.blocks.length && view.kind !== "fact") holder.append(h("p", { class: "empty" }, "This work is empty."));
+  if (!view.blocks.length && view.kind !== "fact") holder.append(h("p", { class: "empty" }, "This artifact is empty."));
 }
 
 function placesByBlock(items, make) {
@@ -653,7 +653,7 @@ function pick(at, shown, element) {
     const hidden = element.getBoundingClientRect().bottom + 16 - card.getBoundingClientRect().top;
     if (hidden > 0) scrollBy({ top: hidden });
   }
-  say(`${plain(shown).slice(0, 100)}. ${sourceOf(at) ? "Its source is shown beside the work." : "No source is given."}`);
+  say(`${plain(shown).slice(0, 100)}. ${sourceOf(at) ? "Its source is shown beside the artifact." : "No source is given."}`);
 }
 
 function unpick(focus) {
@@ -684,7 +684,7 @@ function reveal(spot) {
   return target;
 }
 
-/** Where an element of the work is, so that it can be found again when the page is drawn anew. */
+/** Where an element of the artifact is, so that it can be found again when the page is drawn anew. */
 function spotOf(element) {
   const [block] = [...drawn.blocks].find(([, known]) => element && known.element.contains(element)) ?? [];
   if (block === undefined) return null;
@@ -798,8 +798,8 @@ const STATES = { waiting: "Waiting for your decision", approved: "Approved", ref
 function warnings(view) {
   return [
     view.gone && h("p", { class: "alert bad" }, "This is no longer in the store. You are reading its last version."),
-    cannotRead(view, view.unchecked ? "So nobody can say where this work stands." : "It may be a comment on this work."),
-    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "This work no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
+    cannotRead(view, view.unchecked ? "So nobody can say where this artifact stands." : "It may be a comment on this artifact."),
+    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "This artifact no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
     view.weak.length > 0 && h("p", { class: "alert" }, "It rests on a fact that is wrong or disputed: ", list(view.weak.map((name) => go(name)))),
     view.ignored > 0 && h("p", { class: "alert bad" }, `${many(view.ignored, "decision has", "decisions have")} no seal of yours for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count. Someone else wrote ${view.ignored === 1 ? "it" : "them"}, or changed this version or a source after you decided.`),
     view.problems?.slice(0, 5).map((problem) => h("p", { class: "alert" }, sentence(problem))),
@@ -856,7 +856,7 @@ function dock(view) {
 }
 
 function label(at) {
-  if (!at) return "The whole work";
+  if (!at) return "The whole artifact";
   if (at.cell) return `${at.cell.row}, ${at.cell.column}`;
   return at.element ? `Element ${at.element}` : "These words";
 }
@@ -908,7 +908,7 @@ function commentsCard(view) {
   else card.append(h("p", { class: "soft small" }, "None open. Press a number or a cell, or select words, to comment on them."));
   if (view.comments_hidden) card.append(h("p", { class: "alert" }, `${many(view.comments_hidden, "older comment")} that you did not write ${view.comments_hidden === 1 ? "is" : "are"} not shown.`));
   if (done.length) card.append(h("details", {}, h("summary", { class: "soft small" }, `${done.length} settled`), h("ul", { class: "list" }, done.map((comment) => commentRow(comment, view)))));
-  card.append(h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: commentOnWhole }, "Comment on the whole work")));
+  card.append(h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: commentOnWhole }, "Comment on the whole artifact")));
   return card;
 }
 
@@ -926,7 +926,7 @@ function commentRow(comment, view) {
     !comment.yours && comment.wrote.length > 0 && h("p", { class: "soft small" }, "Says it is by ", claims(comment.wrote)),
     at && h("p", { class: "small" }, where, changed && [": then ", h("bdi", {}, start(then, 200)), ", now ", h("strong", {}, h("bdi", {}, start(now, 200)))]),
     at && !at.cell && then && h("p", { class: "quoted" }, h("bdi", {}, start(then, 300))),
-    comment.lost && h("p", { class: "small soft" }, "This place is no longer in the work. ", comment.version !== view.version && go(view.key, comment.version, `Open version ${comment.version}`)),
+    comment.lost && h("p", { class: "small soft" }, "This place is no longer in the artifact. ", comment.version !== view.version && go(view.key, comment.version, `Open version ${comment.version}`)),
     h("p", { class: "words" }, comment.words),
     comment.open && h("p", { class: "row" }, h("button", { type: "button", class: "plain small", onclick: async () => {
       if (await act("/api/settle", { key: comment.key }, "The comment is settled.")) open(false, () => side("Comments"));

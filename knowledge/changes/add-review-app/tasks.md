@@ -10,7 +10,7 @@ The owner approved building without a further stop.
 
 ## 2. Reading and deciding
 
-- [x] 2.1 Implement home, a work, its places and its changes; the same command
+- [x] 2.1 Implement home, an artifact, its places and its changes; the same command
 - [x] 2.2 Implement comment, settle and decide; the same command passes
 
 ## 3. The page
@@ -21,7 +21,7 @@ The owner approved building without a further stop.
 ## 4. Proof
 
 - [x] 4.1 Run journey 3 in a browser over the memory store, with a separate actor that reads only the store
-- [x] 4.2 Open hostile and very large works in the browser
+- [x] 4.2 Open hostile and very large artifacts in the browser
 - [x] 4.3 Have someone who did not write it look for ways in, and fix what they find
 - [x] 4.4 Break the rules on purpose and list what caught them in `verification.md`
 - [x] 4.5 Run everything; `cargo xtask verify`

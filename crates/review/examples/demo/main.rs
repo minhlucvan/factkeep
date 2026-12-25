@@ -1,7 +1,7 @@
 //! Journey 3 over the memory store, with invented data: `cargo run -p factkeep-review --example demo`.
 //!
 //! Open the link, refuse a number of the summer report with a comment, and wait. An agent that sees only the store
-//! fixes the number at its source and writes a new version. Add `hostile` to see works that try to do harm.
+//! fixes the number at its source and writes a new version. Add `hostile` to see artifacts that try to do harm.
 
 mod agent;
 mod hostile;

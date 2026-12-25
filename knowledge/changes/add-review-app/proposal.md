@@ -2,12 +2,12 @@
 
 ## Why
 
-A person cannot check what agents make by reading stored JSON. They need to open a work, point at a number, see where it came from and say yes or no, in under a minute.
+A person cannot check what agents make by reading stored JSON. They need to open an artifact, point at a number, see where it came from and say yes or no, in under a minute.
 
 ## What Changes
 
 - `crates/review` is a small web app over any store. A person starts it on their own computer and opens the link it gives.
-- It lists what waits for them, shows a work with what changed since they last decided, and shows the source, version and dates behind each cited number.
+- It lists what waits for them, shows an artifact with what changed since they last decided, and shows the source, version and dates behind each cited number.
 - They comment on a passage or a cell, approve or refuse. Agents read the result as facts.
 - Their decisions are sealed, so a record that an agent wrote itself does not count as an approval.
 
@@ -29,6 +29,6 @@ None.
 Out of scope:
 
 - Hosting, sign-in, several people, and use from another computer.
-- Editing a work or a fact in the browser.
+- Editing an artifact or a fact in the browser.
 - Running scripts inside agent-made pages.
 - Proof that a human pressed the button. `design.md` says what can and cannot be shown.

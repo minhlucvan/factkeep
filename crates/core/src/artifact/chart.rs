@@ -9,7 +9,7 @@ pub struct Chart {
     pub label: String,
     /// The column that holds the numbers.
     pub value: String,
-    /// The table it shows, as a block of the same work.
+    /// The table it shows, as a block of the same artifact.
     pub table: usize,
     /// The label and number of each row, in order.
     pub points: Vec<(String, f64)>,
@@ -98,7 +98,7 @@ mod tests {
         blocks(&Body::Markdown(document)).pop().unwrap()
     }
 
-    /// Scenario: works: A chart names two columns
+    /// Scenario: artifacts: A chart names two columns
     #[test]
     fn a_chart_reads_the_table_above_it() {
         let Shape::Chart(chart) = last("type: bar\nlabel: Channel\nvalue: Spend").shape else { panic!() };
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(chart, Chart { line: false, label, value, table: 1, points });
     }
 
-    /// Scenario: works: A chart names a column that is not there
+    /// Scenario: artifacts: A chart names a column that is not there
     #[test]
     fn a_chart_that_cannot_be_drawn_is_shown_as_text() {
         for (chart, reason) in [

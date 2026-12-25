@@ -14,7 +14,7 @@ A value that is an object with one single name starting with `_`, the key `sys` 
 - **THEN** it is refused, the error names that key, and nothing is written
 
 #### Scenario: A known name is written
-- **WHEN** a work is written, and a review of it below `sys/reviews/`
+- **WHEN** an artifact is written, and a review of it below `sys/reviews/`
 - **THEN** both come back exactly
 
 #### Scenario: Data only looks reserved

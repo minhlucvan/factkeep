@@ -1,14 +1,17 @@
+use std::collections::BTreeMap;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::reserved::{REVIEW, REVIEWS, WORK};
+use crate::path;
+use crate::reserved::{ARTIFACT, REVIEW, REVIEWS};
 use crate::{Dependency, Fact, Key, Record, Version};
 
-/// Something an agent made from facts. It is the value of a fact, under the single name `_work`.
+/// Something an agent made from facts. It is the value of a fact, under the single name `_artifact`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Work {
+pub struct Artifact {
     /// What a person calls it.
     pub title: String,
     /// What it holds.
@@ -18,7 +21,7 @@ pub struct Work {
     pub cites: Vec<Cite>,
 }
 
-/// What a work holds.
+/// What an artifact holds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Body {
@@ -32,6 +35,21 @@ pub enum Body {
     Json(Value),
     /// Anything else, such as an image.
     File(File),
+    /// Many files, each under its path, such as `skills/search/SKILL.md`. The files are kept outside the store.
+    ///
+    /// [`Artifact::read`] refuses a path that leads out of the folder, or that some computer cannot hold. Two names
+    /// can still be one on a Mac, if they write the same accent in two ways. So never write over a file you just made.
+    Folder(BTreeMap<String, FileRef>),
+}
+
+/// A file that is kept outside the store.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileRef {
+    /// The SHA-256 of the bytes, as 64 lower case hex digits.
+    pub sha256: String,
+    /// How many bytes there are.
+    pub size: u64,
 }
 
 /// Rows under named columns. The first cell of a row is its name.
@@ -71,17 +89,17 @@ pub enum Bytes {
     },
 }
 
-/// One place in a work, and the fact it comes from.
+/// One place in an artifact, and the fact it comes from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cite {
     /// The place.
     pub at: Place,
-    /// The fact. Its exact version is in the work's `rests_on`, and only there.
+    /// The fact. Its exact version is in the artifact's `rests_on`, and only there.
     pub key: Key,
 }
 
-/// A place in a work, named so that it can be found again in a later version.
+/// A place in an artifact, named so that it can be found again in a later version.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Place {
@@ -140,26 +158,26 @@ pub enum Act {
     Refuse,
 }
 
-/// Why a value marked as a work or a review is not one.
+/// Why a value marked as an artifact or a review is not one.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("this value is marked as a {mark} but cannot be read as one: {problem}")]
+#[error("this value has the mark `{mark}` but cannot be read: {problem}")]
 pub struct InvalidShape {
     mark: &'static str,
     problem: String,
 }
 
-impl Work {
-    /// Reads the work in a fact. `None` means that the fact is not a work.
+impl Artifact {
+    /// Reads the artifact in a fact. `None` means that the fact is not an artifact.
     pub fn read(fact: &Fact) -> Option<Result<Self, InvalidShape>> {
-        Some(unwrap::<Self>(&fact.value, WORK)?.and_then(|work| match work.problem() {
-            Some(problem) => Err(InvalidShape { mark: WORK, problem }),
-            None => Ok(work),
+        Some(unwrap::<Self>(&fact.value, ARTIFACT)?.and_then(|artifact| match artifact.problem() {
+            Some(problem) => Err(InvalidShape { mark: ARTIFACT, problem }),
+            None => Ok(artifact),
         }))
     }
 
     /// The value to store.
     pub fn to_value(&self) -> Value {
-        wrap(self, WORK)
+        wrap(self, ARTIFACT)
     }
 
     fn problem(&self) -> Option<String> {
@@ -171,14 +189,21 @@ impl Work {
                     "row {row} has {cells} cells and there are {columns} columns: give each column a cell, or null"
                 ))
             }
-            Body::File(File { bytes: Bytes::Outside { sha256, .. }, .. }) => {
-                let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
-                let good = sha256.len() == 64 && sha256.chars().all(hex);
-                (!good).then(|| "`sha256` must be 64 lower case hex digits".to_owned())
+            Body::File(File { bytes: Bytes::Outside { sha256, .. }, .. }) => bad_hash(sha256),
+            Body::Folder(files) => {
+                let hash =
+                    |(path, file): (&String, &FileRef)| Some(format!("{path}: {}", bad_hash(&file.sha256)?));
+                path::problem(files.keys().map(String::as_str)).or_else(|| files.iter().find_map(hash))
             }
             _ => None,
         }
     }
+}
+
+fn bad_hash(sha256: &str) -> Option<String> {
+    let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+    let good = sha256.len() == 64 && sha256.chars().all(hex);
+    (!good).then(|| "`sha256` must be 64 lower case hex digits".to_owned())
 }
 
 impl Review {
@@ -248,10 +273,10 @@ mod tests {
     }
 
     fn refusal(value: Value) -> String {
-        Work::read(&fact(value)).unwrap().unwrap_err().to_string()
+        Artifact::read(&fact(value)).unwrap().unwrap_err().to_string()
     }
 
-    /// Scenario: works: Every kind of work is read back
+    /// Scenario: artifacts: Every kind of artifact is read back
     #[test]
     fn every_body_survives_a_round_trip() {
         let cell = Place::Cell { row: "Search".into(), column: "Spend".into(), heading: None };
@@ -267,46 +292,69 @@ mod tests {
             Body::Json(json!({"limits": [1, 2.5, null]})),
             file(Bytes::Base64("AAEC".into())),
             file(Bytes::Outside { sha256: "0f".repeat(32), size: 9_000_000 }),
+            Body::Folder(BTreeMap::from([(
+                "css/site.css".into(),
+                FileRef { sha256: "0f".repeat(32), size: 120 },
+            )])),
+            Body::Folder(BTreeMap::new()),
         ] {
-            let work = Work { title: "Chi tiêu".into(), body, cites: cites.clone() };
-            let text = serde_json::to_string(&fact(work.to_value())).unwrap();
+            let artifact = Artifact { title: "Chi tiêu".into(), body, cites: cites.clone() };
+            let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();
-            assert_eq!(Work::read(&stored).unwrap().unwrap(), work);
+            assert_eq!(Artifact::read(&stored).unwrap().unwrap(), artifact);
         }
     }
 
-    /// Scenario: works: A field of a work is misspelled
+    /// Scenario: artifacts: A field of an artifact is misspelled
     #[test]
     fn a_misspelled_field_is_named() {
         let good = json!({"title": "A", "body": {"markdown": ""}});
         for (field, part) in [("cite", &[] as &[&str]), ("collumns", &["body", "table"])] {
-            let mut work = good.clone();
+            let mut artifact = good.clone();
             if !part.is_empty() {
-                work["body"] = json!({"table": {"columns": [], "rows": []}});
+                artifact["body"] = json!({"table": {"columns": [], "rows": []}});
             }
-            let at = part.iter().fold(&mut work, |value, name| &mut value[*name]);
+            let at = part.iter().fold(&mut artifact, |value, name| &mut value[*name]);
             at[field] = json!([]);
-            assert!(refusal(json!({"_work": work})).contains(field));
+            assert!(refusal(json!({"_artifact": artifact})).contains(field));
         }
-        assert!(refusal(json!({"_work": 3})).contains("marked as a _work"));
+        assert!(refusal(json!({"_artifact": 3})).contains("has the mark `_artifact`"));
     }
 
     #[test]
     fn a_ragged_table_and_a_hash_that_is_a_path_are_refused() {
         let table = json!({"table": {"columns": ["A", "B"], "rows": [[1, 2], [1]]}});
-        assert!(refusal(json!({"_work": {"title": "A", "body": table}})).contains("row 2 has 1 cells"));
+        assert!(refusal(json!({"_artifact": {"title": "A", "body": table}})).contains("row 2 has 1 cells"));
         for sha256 in ["../../etc/passwd".to_owned(), "0F".repeat(32), format!("../{}", "0".repeat(61))] {
             let bytes = json!({"outside": {"sha256": sha256, "size": 1}});
             let file = json!({"file": {"name": "a", "media": "a/b", "bytes": bytes}});
-            assert!(refusal(json!({"_work": {"title": "A", "body": file}})).contains("64 lower case hex"));
+            assert!(
+                refusal(json!({"_artifact": {"title": "A", "body": file}})).contains("64 lower case hex")
+            );
         }
     }
 
-    /// Scenario: works: An ordinary fact is not a work
+    /// Scenario: artifacts: A folder holds a path that leads out of it
+    #[test]
+    fn a_folder_with_a_bad_path_or_hash_is_refused() {
+        let hash = "0f".repeat(32);
+        for (path, sha256, reason) in [
+            ("a/../../b", &*hash, "a/../../b"),
+            ("good.md", "../x", "good.md"),
+            ("good.md", "../x", "64 lower case hex"),
+        ] {
+            let body = json!({"folder": {path: {"sha256": sha256, "size": 1}}});
+            assert!(refusal(json!({"_artifact": {"title": "A", "body": body}})).contains(reason));
+        }
+    }
+
+    /// Scenario: artifacts: An ordinary fact is not an artifact
     #[test]
     fn ordinary_facts_are_left_alone() {
-        for value in [json!(7), json!({"work": 1}), json!({"_works": 1}), json!({"_work": 1, "hours": 3})] {
-            assert!(Work::read(&fact(value.clone())).is_none(), "{value}");
+        for value in
+            [json!(7), json!({"artifact": 1}), json!({"_artifacts": 1}), json!({"_artifact": 1, "hours": 3})]
+        {
+            assert!(Artifact::read(&fact(value.clone())).is_none(), "{value}");
             assert!(Review::read(&fact(value)).is_none());
         }
     }

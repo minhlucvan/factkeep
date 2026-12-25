@@ -2,11 +2,11 @@
 
 ## Context
 
-`add-works` gives the shapes and rules. The app reads a store, asks the core, and writes comments and decisions back. Everything it shows may have been written by a hostile or confused agent.
+`add-artifacts` gives the shapes and rules. The app reads a store, asks the core, and writes comments and decisions back. Everything it shows may have been written by a hostile or confused agent.
 
 ## Goals / Non-Goals
 
-**Goals:** a person finds what changed and what is weak in under a minute; nothing stored can act; it opens at once and works without the internet.
+**Goals:** a person finds what changed and what is weak in under a minute; nothing stored can act; it opens at once and artifacts without the internet.
 
 **Non-Goals:** many users, remote use, offline copies.
 
@@ -71,13 +71,13 @@ An approval covers the whole fact, so the page must not hide a part of it.
 | --- | --- |
 | Write facts through the command line, MCP or an SDK | No. The app shows the record as "not confirmed" and ignores it |
 | Give the person's name as the writer, or commit to a vault with Git under that name | No. A name is a claim. It is shown with "Says it is by", apart from decisions, and the app never reads it to decide anything |
-| Edit the store's files, but not read the seal key | No. They also cannot change a work, or a fact it rests on directly, after it was approved: the seal covers their content |
-| Copy an old, real approval | No. The seal covers the store, the work, its version, and the position of the decision in its history |
+| Edit the store's files, but not read the seal key | No. They also cannot change an artifact, or a fact it rests on directly, after it was approved: the seal covers their content |
+| Copy an old, real approval | No. The seal covers the store, the artifact, its version, and the position of the decision in its history |
 | Run programs as the same person, with no sandbox | **Yes.** They can read the key file, read the app's memory, or press the button in a browser |
 
 The last row cannot be closed by a program on one computer where the agent and the person are the same user. A seal proves "someone who could read this key", and not "a human". To make it mean more, run agents as another user or in a sandbox that cannot read the key file. A passkey that needs a finger is the next step, and it still needs a safe place for the public key.
 
-How it works: a key of 32 random bytes in a file that only its owner can read, outside the store and the repository. The app refuses a key file that is a link, that belongs to another user, that others can read, or that lies in a folder where others can write. The app adds an HMAC-SHA256 over the name of the store, the review's key, its version, its content, and the key, version and content of the work. An approval also covers a digest of each fact that the work rests on directly. If one of those is changed in place, the approval no longer counts. A refusal and a comment do not cover them: otherwise an agent could end a refusal by changing a source. The app counts the newest decision whose seal is right. If later ones exist, it says how many were ignored.
+How it works: a key of 32 random bytes in a file that only its owner can read, outside the store and the repository. The app refuses a key file that is a link, that belongs to another user, that others can read, or that lies in a folder where others can write. The app adds an HMAC-SHA256 over the name of the store, the review's key, its version, its content, and the key, version and content of the artifact. An approval also covers a digest of each fact that the artifact rests on directly. If one of those is changed in place, the approval no longer counts. A refusal and a comment do not cover them: otherwise an agent could end a refusal by changing a source. The app counts the newest decision whose seal is right. If later ones exist, it says how many were ignored.
 
 A comment that an agent wrote is shown as "Not confirmed". Settling it writes a record of the person's own, without the agent's words. The person's own comments are always shown, however many the agents write.
 
@@ -85,27 +85,27 @@ If the key file is lost, or the store is opened on another computer, old approva
 
 ## What the person sees
 
-1. **Home.** Works that wait for you, works that agents must fix, works that no longer hold, and approved works. Below them, facts that need attention.
-2. **A work.** The text at reading width, and beside it the state, the decision and the comments. On a phone the second part is below, with the decision always in reach.
+1. **Home.** Artifacts that wait for you, artifacts that agents must fix, artifacts that no longer hold, and approved artifacts. Below them, facts that need attention.
+2. **An artifact.** The text at reading width, and beside it the state, the decision and the comments. On a phone the second part is below, with the decision always in reach.
 3. **A place.** Press a cited number, or any cell or passage: its source, value, version, dates, evidence and whether it still holds, and a box for a comment.
 4. **Changes.** On a new version the app marks what changed since the last version the person decided on, or else since the version before.
 
-Approving names the exact version on the button. If a newer version arrives meanwhile, the store refuses the decision and the page says so. A work that rests on moved facts cannot be approved; it can be refused or commented on.
+Approving names the exact version on the button. If a newer version arrives meanwhile, the store refuses the decision and the page says so. An artifact that rests on moved facts cannot be approved; it can be refused or commented on.
 
 The page asks every few seconds whether there is something new and then offers it. It never swaps text under the reader.
 
 ## What cannot be read
 
-A person can edit a vault by hand, so one note can be broken while the rest is fine. The store then names every fact that it cannot read. The app reads the others, and shows those with the fix at the top of the first page and beside each work that rests on them. The words come from files, so they are shown as text like all the rest.
+A person can edit a vault by hand, so one note can be broken while the rest is fine. The store then names every fact that it cannot read. The app reads the others, and shows those with the fix at the top of the first page and beside each artifact that rests on them. The words come from files, so they are shown as text like all the rest.
 
-- A work with such a source cannot be approved, because nobody knows whether it holds. It can be refused or commented on.
+- An artifact with such a source cannot be approved, because nobody knows whether it holds. It can be refused or commented on.
 - If the decision itself cannot be read, no new one is written: the app would not know what it replaces.
 - A removed fact is different: its history can be read, but it is gone. The app says so.
 - **Known gap:** a vault also finds mistakes in notes that are no facts, such as a status with a typing error. Those are not part of the store contract. `factkeep check` lists them, and here the fact is shown as gone.
 
-## Large works
+## Large artifacts
 
-Rows and paragraphs are drawn in parts as the reader scrolls. A work above 8 MB, or one that would grow above 32 MB when it is read, is not drawn: its size and a download are offered. A chart shows up to 2,000 rows, and a document up to 50 charts. Comparing two versions stops after a second and then shows whole paragraphs as changed.
+Rows and paragraphs are drawn in parts as the reader scrolls. An artifact above 8 MB, or one that would grow above 32 MB when it is read, is not drawn: its size and a download are offered. A chart shows up to 2,000 rows, and a document up to 50 charts. Comparing two versions stops after a second and then shows whole paragraphs as changed.
 
 ## Starting it
 
@@ -119,7 +119,7 @@ app.wait();
 
 | Option | What the command gives |
 | --- | --- |
-| `port` | 0, a free port. A fixed port would keep the address of a work the same, but see "Who may ask" |
+| `port` | 0, a free port. A fixed port would keep the address of an artifact the same, but see "Who may ask" |
 | `by` | The person's name, shown beside their comments and written as the person on each of their commits. It must pass `Author::fits` |
 | `store` | The real path of the store, after links are followed. No other store has it, and nothing must be kept. If the store moves, its approvals stop counting. Rejected: a name kept in the store, because an agent could copy it to another one |
 | `utc_offset` | Minutes ahead of UTC: `store.utc_offset()?`, or else that of the project |

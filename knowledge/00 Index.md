@@ -74,10 +74,10 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/add-artifacts/proposal|add-artifacts]]
 - [[changes/add-file-surface/proposal|add-file-surface]]
 - [[changes/add-review-app/proposal|add-review-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
-- [[changes/add-works/proposal|add-works]]
 - [[changes/reserve-our-names/proposal|reserve-our-names]]
 
 <!-- auto:end -->

@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, At, Author, Body, Dependency, Expected, Fact, Key, Page, Place, Record, Review, Status, Store,
-    Version, Work, Write,
+    Act, Artifact, At, Author, Body, Dependency, Expected, Fact, Key, Page, Place, Record, Review, Status,
+    Store, Version, Write,
 };
 use factkeep_core::{Reason, blocks, find, review};
 use pollster::block_on;
@@ -33,8 +33,8 @@ pub fn repair(store: &impl Store) -> Vec<String> {
 }
 
 fn fix(store: &impl Store, all: &BTreeMap<Key, Record>, about: &Dependency) -> Vec<String> {
-    let Some(work) = all.get(&about.key) else { return Vec::new() };
-    let Some(Ok(content)) = Work::read(&work.fact) else { return Vec::new() };
+    let Some(artifact) = all.get(&about.key) else { return Vec::new() };
+    let Some(Ok(content)) = Artifact::read(&artifact.fact) else { return Vec::new() };
     let shown = blocks(&content.body);
     let mut done = Vec::new();
     for record in all.values().filter(|record| record.key.is_within(&Review::scope(&about.key))) {
@@ -72,7 +72,7 @@ fn correct(store: &impl Store, all: &BTreeMap<Key, Record>, source: &Key) -> Vec
     fact.rests_on = vec![Dependency { key: refund.key.clone(), version: refund.version }];
     let mut done = vec![write(store, source, fact, old.version)];
 
-    // Each round repairs the facts and works whose sources are all current except those just fixed.
+    // Each round repairs the facts and artifacts whose sources are all current except those just fixed.
     loop {
         let now = everything(store);
         let records: Vec<Record> = now.values().cloned().collect();
@@ -101,7 +101,7 @@ fn renewed(store: &impl Store, now: &BTreeMap<Key, Record>, record: &Record) -> 
         }
         source.version = latest.version;
     }
-    let Some(Ok(mut work)) = Work::read(&fact) else {
+    let Some(Ok(mut artifact)) = Artifact::read(&fact) else {
         let sum =
             fact.rests_on.iter().filter_map(|source| now.get(&source.key)?.fact.value.as_i64()).sum::<i64>();
         fact.value = sum.into();
@@ -109,7 +109,7 @@ fn renewed(store: &impl Store, now: &BTreeMap<Key, Record>, record: &Record) -> 
     };
     for (old, new) in changes {
         let renew = |text: &mut String| *text = text.replace(&old, &new);
-        match &mut work.body {
+        match &mut artifact.body {
             Body::Markdown(text) => {
                 renew(text);
                 *text = text.lines().map(cost_per_order).collect::<Vec<_>>().join("\n");
@@ -117,13 +117,13 @@ fn renewed(store: &impl Store, now: &BTreeMap<Key, Record>, record: &Record) -> 
             Body::Html(text) => renew(text),
             _ => {}
         }
-        for cite in &mut work.cites {
+        for cite in &mut artifact.cites {
             if let Place::Passage { quote, before, after } = &mut cite.at {
                 [quote, before, after].into_iter().for_each(renew);
             }
         }
     }
-    fact.value = work.to_value();
+    fact.value = artifact.to_value();
     fact
 }
 
@@ -140,7 +140,7 @@ fn cost_per_order(line: &str) -> String {
     }
 }
 
-/// A number as the works write it: 41,200.
+/// A number as the artifacts write it: 41,200.
 fn shown(fact: &Fact) -> String {
     let digits = fact.value.to_string();
     let mut text = String::new();

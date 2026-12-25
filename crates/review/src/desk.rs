@@ -172,7 +172,7 @@ impl<S: Store> Desk<S> {
         };
         let records: Vec<Vec<Record>> =
             found.iter().zip(&wanted).map(|(reviewed, wanted)| records(reviewed, wanted)).collect();
-        // Whoever shows a work reads what is under it too, and says there what cannot be read.
+        // Whoever shows an artifact reads what is under it too, and says there what cannot be read.
         let mut unread = Bad::new();
         let contents = self.contents(&records.concat(), &mut unread).await?;
         for (reviewed, records) in found.iter_mut().zip(&records) {
@@ -237,11 +237,11 @@ impl<S: Store> Desk<S> {
     }
 
     /// Whether a decision is the person's, and still about what they saw. An approval also covers what is under the
-    /// work, so it ends when someone changes that in place. A refusal stands, whatever the sources say.
+    /// artifact, so it ends when someone changes that in place. A refusal stands, whatever the sources say.
     pub fn decided_by_person(&self, decision: &Record, reviewed: &Reviewed) -> bool {
         self.sealed_with(decision, &reviewed.versions).is_some_and(|(version, then)| {
             let now = reviewed.under.get(&version);
-            // What cannot be read cannot be compared. The page says then that nobody can check the work.
+            // What cannot be read cannot be compared. The page says then that nobody can check the artifact.
             then.is_empty() || now.is_none_or(|now| *now == then)
         })
     }

@@ -2,19 +2,19 @@
 
 ## Context
 
-Four store calls exist, over facts whose value is JSON. Every store returns a value exactly as written. The stale rule and the review list already work on any fact. Other makers build on the contract today, so additions must not break them.
+Four store calls exist, over facts whose value is JSON. Every store returns a value exactly as written. The stale rule and the review list already artifact on any fact. Other makers build on the contract today, so additions must not break them.
 
 ## Goals / Non-Goals
 
 **Goals:** works in every store with no new call; one stale rule; a place that is found again or honestly lost; the same answer for the app and for agents.
 
-**Non-Goals:** speed for works of many megabytes, merging two people's edits, rich text that Markdown cannot say.
+**Non-Goals:** speed for artifacts of many megabytes, merging two people's edits, rich text that Markdown cannot say.
 
 ## Shapes
 
 `crates/contract` is their home once built. This is how they sit in a fact.
 
-| Work | Value | Best for |
+| Artifact | Value | Best for |
 | --- | --- | --- |
 | Document | Markdown text | Reports and notes, with tables and charts inside |
 | Page | HTML text | Layouts Markdown cannot do. It is shown without scripts |
@@ -23,11 +23,11 @@ Four store calls exist, over facts whose value is JSON. Every store returns a va
 | File | Name, media type and bytes | Images and everything else |
 
 ```json
-{"_work": {"title": "Spend in Q3", "body": {"markdown": "..."},
+{"_artifact": {"title": "Spend in Q3", "body": {"markdown": "..."},
           "cites": [{"at": {"cell": {"row": "Search", "column": "Spend"}}, "key": "spend/search"}]}}
 ```
 
-- The mark is the single name `_work` at the top of the value. A misspelled field is refused, because an agent must learn that its citation was not kept.
+- The mark is the single name `_artifact` at the top of the value. A misspelled field is refused, because an agent must learn that its citation was not kept.
 - A citation names only the key. The version is in `rests_on`, its one home, so the two can never disagree.
 - A review is marked the same way, with `_review`. Its words are the fact's `text`.
 
@@ -58,13 +58,13 @@ In a trial, 58% of quoted sentences survived edits exactly, and 91% of table cel
 
 | Act | Key | Status | Leaves the review list when |
 | --- | --- | --- | --- |
-| Comment | `sys/reviews/<work>/c1`, `c2` and so on | proposed | a person settles it: superseded |
-| Approve | `sys/reviews/<work>/decision` | supported | it is not listed until it goes stale |
-| Refuse | `sys/reviews/<work>/decision` | disputed | a new decision replaces it |
+| Comment | `sys/reviews/<artifact>/c1`, `c2` and so on | proposed | a person settles it: superseded |
+| Approve | `sys/reviews/<artifact>/decision` | supported | it is not listed until it goes stale |
+| Refuse | `sys/reviews/<artifact>/decision` | disputed | a new decision replaces it |
 
-Each rests on the exact version it is about. The rest follows from rules that exist: a new version of the work makes the decision stale, a moved source makes the work and then the decision stale, and the review list names open comments, refusals and lapsed approvals without knowing what they are. An agent finds its next task with `review`.
+Each rests on the exact version it is about. The rest follows from rules that exist: a new version of the artifact makes the decision stale, a moved source makes the artifact and then the decision stale, and the review list names open comments, refusals and lapsed approvals without knowing what they are. An agent finds its next task with `review`.
 
-An approval does not change the work's own status, because that would add a version and lapse the approval at once. So `review` learns one thing: a proposal is not waiting when its decision approves that version.
+An approval does not change the artifact's own status, because that would add a version and lapse the approval at once. So `review` learns one thing: a proposal is not waiting when its decision approves that version.
 
 ## Forged approvals
 
@@ -72,13 +72,13 @@ Stored text is untrusted, and an agent that can write facts can write one that l
 
 ## Decisions
 
-- **A work is a fact.** Rejected: a second kind of record, which needs new store calls, a second stale rule and a second history in every store. Reverse it if large values make the stores slow, and then move the body into parts.
-- **Decisions rest on the work.** Rejected: a list of versions with states, which would be a second way to say stale.
-- **One decision key for each work.** Its history is the list of decisions. Rejected: one key for each decision, because old ones would stay in the review list for ever.
+- **An artifact is a fact.** Rejected: a second kind of record, which needs new store calls, a second stale rule and a second history in every store. Reverse it if large values make the stores slow, and then move the body into parts.
+- **Decisions rest on the artifact.** Rejected: a list of versions with states, which would be a second way to say stale.
+- **One decision key for each artifact.** Its history is the list of decisions. Rejected: one key for each decision, because old ones would stay in the review list for ever.
 - **A lost place is never guessed.** Rejected: nearest match. A comment about one number shown beside another is worse than a comment shown as lost.
 - **Markdown is read in the core**, with `pulldown-cmark`. Places must be found the same way by the app, the command line and every language. Rejected: a second, smaller reader that would disagree on odd tables. See [[D-markdown-in-the-core]].
 - **A chart takes its numbers from the table above it.** Rejected: numbers inside the chart, a second copy that can go wrong. A chart is a code block named `chart` with a type, a label column and a value column.
-- **The core says what a page leaves out and what would grow.** `left_out` lists the words of a document that its blocks do not show, and `weight` estimates how large a body gets when it is read. Apps ask both before they show a work that a stranger wrote.
+- **The core says what a page leaves out and what would grow.** `left_out` lists the words of a document that its blocks do not show, and `weight` estimates how large a body gets when it is read. Apps ask both before they show an artifact that a stranger wrote.
 - **HTML in Markdown is text.** Rejected: cleaning it. Nothing stored becomes markup, so there is no filter to get around.
 
 ## Outside crates

@@ -17,7 +17,7 @@ This adds the details to [[D-plugins-are-programs]] and keeps all its limits. Th
 | Kind | Gets | Gives back | Shape |
 | --- | --- | --- | --- |
 | Connector | its settings, an empty folder, its last mark | files in the folder, a new mark | files |
-| Renderer | a work, with the facts it shows | one file | files |
+| Renderer | an artifact, with the facts it shows | one file | files |
 | Processor | one document | facts with quotes | proposals |
 | Resolver | a fact, with what it rests on | a new value | proposals |
 | Selector | a question, with the facts found | a score for each, and which to leave out | scores |

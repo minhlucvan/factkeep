@@ -1,10 +1,10 @@
-//! What differs between two versions of a work.
+//! What differs between two versions of an artifact.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use factkeep_contract::{Body, Cite, Key, Place, Value, Work};
+use factkeep_contract::{Artifact, Body, Cite, Key, Place, Value};
 use factkeep_core::{Block, Grid, Shape, Spot, find};
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
 
@@ -304,7 +304,12 @@ fn described(value: &Value) -> String {
 
 /// Whether a citation stands at other words than before. One that goes with its words, or with a number that was
 /// corrected, has not moved. If time runs out, it counts as moved.
-pub fn cites_moved(old: (&Work, &[Block]), new: (&Work, &[Block]), lines: &[Line], most: usize) -> bool {
+pub fn cites_moved(
+    old: (&Artifact, &[Block]),
+    new: (&Artifact, &[Block]),
+    lines: &[Line],
+    most: usize,
+) -> bool {
     if old.0.cites == new.0.cites {
         return false;
     }
@@ -312,14 +317,14 @@ pub fn cites_moved(old: (&Work, &[Block]), new: (&Work, &[Block]), lines: &[Line
         return true;
     }
     let deadline = Instant::now() + PATIENCE;
-    let places = |(work, blocks): (&Work, &[Block])| -> Vec<(Key, Place, Option<Spot>)> {
-        let spot = |at: &Place| find(&work.body, blocks, at).map(|found| found.spot);
+    let places = |(artifact, blocks): (&Artifact, &[Block])| -> Vec<(Key, Place, Option<Spot>)> {
+        let spot = |at: &Place| find(&artifact.body, blocks, at).map(|found| found.spot);
         let one = |cite: &Cite| {
             // Each look at an element reads the whole page, and tells no more than its name does.
             let spot = if matches!(cite.at, Place::Element(_)) { None } else { spot(&cite.at) };
             (cite.key.clone(), cite.at.clone(), spot)
         };
-        work.cites.iter().map(one).collect()
+        artifact.cites.iter().map(one).collect()
     };
     let (before, mut after) = (places(old), places(new));
     let block_now: HashMap<usize, usize> = lines

@@ -7,13 +7,13 @@ use serde_json::Value;
 
 use crate::{Key, StoreError};
 
-pub(crate) const WORK: &str = "_work";
+pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[WORK, REVIEW];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[REVIEWS];
 

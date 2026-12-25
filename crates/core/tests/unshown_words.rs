@@ -102,7 +102,7 @@ fn seen(document: &str) -> String {
     seen.join(" ")
 }
 
-/// Scenario: works: A document holds words that its reader never sees
+/// Scenario: artifacts: A document holds words that its reader never sees
 #[test]
 fn no_random_document_hides_a_word() {
     let mut state = 88_172_645_463_325_252_u64;

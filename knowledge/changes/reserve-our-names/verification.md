@@ -1,5 +1,7 @@
 # Verification
 
+On 26 December 2026 a work was renamed to an artifact, and `_work` to `_artifact`. The runs below are from before that and keep the old names, unless they say otherwise.
+
 ## Red
 
 The scenarios as tests, with the new names in the tests, an empty rule and the old names in the code. `cargo test --workspace --no-fail-fast`:

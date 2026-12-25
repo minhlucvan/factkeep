@@ -76,8 +76,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 1.5rem; }
 details.facts { margin-top: 2rem; }
 details.facts summary { cursor: pointer; font-weight: 650; margin-bottom: .5rem; }
 
-/* A work */
-.work-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1.5rem; align-items: start; }
+/* An artifact */
+.artifact-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1.5rem; align-items: start; }
 .sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 1.75rem 2.25rem 2.5rem; }
 .sheet > .title { font-size: 24px; line-height: 1.25; font-weight: 680; overflow-wrap: anywhere; }
 .sheet > .about { display: flex; flex-wrap: wrap; gap: 0 .9rem; margin: .35rem 0 .35rem; color: var(--soft); font-size: 13px; }
@@ -210,7 +210,7 @@ kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line
 @media (max-width: 900px) {
   main { padding: .75rem .75rem 5.5rem; }
   header { padding: .7rem 1rem; }
-  .work-page { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .artifact-page { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   .sheet { padding: 1.1rem 1.1rem 1.5rem; }
   .block:focus::before, .is-changed:not(:focus)::before, .is-new:not(:focus)::before { inset-inline-start: -.6rem; }
   aside { position: static; max-height: none; overflow: visible; }
@@ -223,4 +223,4 @@ kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line
   th, td { padding: .5rem .6rem; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-@media print { header, aside, .dock, #news, .changes { display: none !important; } .work-page { display: block; } .sheet { border: 0; } }
+@media print { header, aside, .dock, #news, .changes { display: none !important; } .artifact-page { display: block; } .sheet { border: 0; } }

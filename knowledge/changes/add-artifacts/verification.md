@@ -1,5 +1,7 @@
 # Verification
 
+On 26 December 2026 a work was renamed to an artifact, and `_work` to `_artifact`. The runs below are from before that and keep the old names, unless they say otherwise.
+
 ## Red
 
 The shapes existed and the rules were stubs. `cargo test -p factkeep-core`:

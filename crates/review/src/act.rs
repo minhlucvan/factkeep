@@ -21,7 +21,7 @@ const MOST_WORDS: usize = 10_000;
 pub struct Said {
     key: Key,
     version: Version,
-    /// What the page showed, as `/api/work` named it. A version can change in place while the person reads.
+    /// What the page showed, as `/api/artifact` named it. A version can change in place while the person reads.
     shown: String,
     #[serde(default)]
     words: String,
@@ -112,7 +112,7 @@ impl<S: Store> Desk<S> {
                 if !moved.is_empty() {
                     let moved = moved.iter().map(Key::as_str).collect::<Vec<_>>().join(", ");
                     let problem = format!(
-                        "this work no longer holds, because these facts moved: {moved}. Refuse it, so that an agent brings it up to date"
+                        "this artifact no longer holds, because these facts moved: {moved}. Refuse it, so that an agent brings it up to date"
                     );
                     return Err(Refusal::new(409, problem));
                 }
@@ -205,11 +205,11 @@ impl<S: Store> Desk<S> {
 
     async fn comment_on(&self, record: &Record, said: &Said) -> Result<Write, Refusal> {
         if let Some(at) = &said.at {
-            let work = read(&record.fact).map_err(|problem| Refusal::new(400, problem))?;
-            if shown_blocks(&work.body).is_none_or(|blocks| find(&work.body, &blocks, at).is_none()) {
+            let artifact = read(&record.fact).map_err(|problem| Refusal::new(400, problem))?;
+            if shown_blocks(&artifact.body).is_none_or(|blocks| find(&artifact.body, &blocks, at).is_none()) {
                 return Err(Refusal::new(
                     400,
-                    "this place is not in that version, or could be more than one. Comment on the whole work instead",
+                    "this place is not in that version, or could be more than one. Comment on the whole artifact instead",
                 ));
             }
         }
@@ -261,6 +261,6 @@ fn words(words: &str) -> Result<(), Refusal> {
 fn busy() -> Refusal {
     Refusal::new(
         409,
-        "agents are writing to this work right now, so nothing was saved. Try again in a moment",
+        "agents are writing to this artifact right now, so nothing was saved. Try again in a moment",
     )
 }

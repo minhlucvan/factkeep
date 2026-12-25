@@ -21,8 +21,11 @@ impl Place {
         fs::create_dir(place.0.path().join("home")).unwrap();
         fs::create_dir(place.work()).unwrap();
         assert!(place.run(&["init", "--store", "sqlite://facts.db"]).status.success());
-        let work = json!({"_work": {"title": "July", "body": {"markdown": "We spent 20."}}}).to_string();
-        assert!(place.run(&["add", "reports/july", "--kind", "derived", "--value", &work]).status.success());
+        let artifact =
+            json!({"_artifact": {"title": "July", "body": {"markdown": "We spent 20."}}}).to_string();
+        assert!(
+            place.run(&["add", "reports/july", "--kind", "derived", "--value", &artifact]).status.success()
+        );
         place
     }
 
@@ -118,7 +121,7 @@ impl Running {
     }
 
     fn standing(&self) -> Value {
-        self.ask("GET /api/home", "")["works"][0]["standing"].clone()
+        self.ask("GET /api/home", "")["artifacts"][0]["standing"].clone()
     }
 
     /// Closes the terminal, which ends the app.
@@ -142,7 +145,7 @@ fn a_person_decides_and_the_next_start_still_knows() {
     let place = Place::new();
     let app = place.start("--by Mai");
     assert_eq!(app.standing(), "waiting");
-    let shown = &app.ask("GET /api/work?key=reports/july", "")["shown"];
+    let shown = &app.ask("GET /api/artifact?key=reports/july", "")["shown"];
     app.ask(
         "POST /api/decide",
         &json!({"key": "reports/july", "version": 1, "shown": shown, "act": "approve", "words": ""})
@@ -222,7 +225,7 @@ fn a_start_that_makes_no_sense_is_refused() {
     assert!(!Path::new(&place.work().join("nowhere")).exists());
 }
 
-/// A place with the work `pay` in a vault, and Git to change it with.
+/// A place with the artifact `pay` in a vault, and Git to change it with.
 fn with_vault() -> Place {
     let place = Place::new();
     place.git(&["init", "-q", "-b", "main"]);
@@ -232,9 +235,9 @@ fn with_vault() -> Place {
         place.git(&["config", name, value]);
     }
     fs::create_dir(place.work().join("notes")).unwrap();
-    let work = json!({"_work": {"title": "Pay", "body": {"markdown": "Pay Ann 100."}}}).to_string();
+    let artifact = json!({"_artifact": {"title": "Pay", "body": {"markdown": "Pay Ann 100."}}}).to_string();
     let store = ["--store", "vault://notes"];
-    let added = place.run(&[&["add", "pay", "--kind", "derived", "--value", &work][..], &store].concat());
+    let added = place.run(&[&["add", "pay", "--kind", "derived", "--value", &artifact][..], &store].concat());
     assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
 
     place
@@ -245,7 +248,7 @@ fn with_vault() -> Place {
 fn a_commit_that_is_amended_is_not_approved_unseen() {
     let place = with_vault();
     let app = place.start("--by Mai --store vault://notes");
-    let seen = app.ask("GET /api/work?key=pay", "");
+    let seen = app.ask("GET /api/artifact?key=pay", "");
     let note = place.work().join("notes/pay.md");
     let text = fs::read_to_string(&note).unwrap();
     assert!(text.contains("Pay Ann 100."), "{text}");
@@ -255,7 +258,7 @@ fn a_commit_that_is_amended_is_not_approved_unseen() {
     let asked = json!({"key": "pay", "version": 1, "act": "approve", "words": "", "shown": seen["shown"]});
     let answer = app.send("POST /api/decide", &asked.to_string());
     assert!(answer.starts_with("HTTP/1.1 409"), "{answer}");
-    assert_eq!(app.ask("GET /api/work?key=pay", "")["standing"], "waiting");
+    assert_eq!(app.ask("GET /api/artifact?key=pay", "")["standing"], "waiting");
     app.stop();
 }
 
@@ -266,16 +269,16 @@ fn an_edit_that_is_not_committed_can_be_put_right() {
     let app = place.start("--by Mai --store vault://notes");
     let note = place.work().join("notes/pay.md");
     fs::write(&note, fs::read_to_string(&note).unwrap() + "\nOne more line.\n").unwrap();
-    let seen = app.ask("GET /api/work?key=pay", "");
+    let seen = app.ask("GET /api/artifact?key=pay", "");
     let asked = json!({
         "key": "pay", "version": seen["version"], "act": "approve", "words": "", "shown": seen["shown"],
     });
     let answer = app.send("POST /api/decide", &asked.to_string());
     assert!(answer.starts_with("HTTP/1.1 409"), "{answer}");
     assert!(answer.contains("pay.md has changes that are not committed"), "{answer}");
-    assert_eq!(app.ask("GET /api/work?key=pay", "")["standing"], "waiting");
+    assert_eq!(app.ask("GET /api/artifact?key=pay", "")["standing"], "waiting");
     place.git(&["commit", "-qam", "One more line"]);
-    let seen = app.ask("GET /api/work?key=pay", "");
+    let seen = app.ask("GET /api/artifact?key=pay", "");
     let asked = json!({
         "key": "pay", "version": seen["version"], "act": "approve", "words": "", "shown": seen["shown"],
     });

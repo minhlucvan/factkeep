@@ -14,7 +14,7 @@ Every store already calls `Write::check` for each write, and so does a dry run. 
 
 | What | Belongs to Factkeep | Ordinary data |
 | --- | --- | --- |
-| Value | `{"_work": ...}` | `{"_a": 1, "b": 2}`, `{"in": {"_a": 1}}`, `[{"_a": 1}]`, `{"work": 1}` |
+| Value | `{"_artifact": ...}` | `{"_a": 1, "b": 2}`, `{"in": {"_a": 1}}`, `[{"_a": 1}]`, `{"artifact": 1}` |
 | Key | `sys`, `sys/reviews/x`, `sys/anything` | `system/x`, `team/sys/x`, `reviews/x` |
 
 The known names are two lists in `crates/contract/src/reserved.rs`. A new one is one more line there.

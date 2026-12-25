@@ -98,7 +98,7 @@ fn amended() -> Desk<Amended> {
 }
 
 fn text(markdown: &str) -> Fact {
-    work("T", Body::Markdown(markdown.into()), vec![], &[])
+    artifact("T", Body::Markdown(markdown.into()), vec![], &[])
 }
 
 fn pulse(desk: &Desk<Amended>) -> Value {
@@ -143,7 +143,7 @@ fn an_approval_covers_its_sources() {
     desk.store.amend("spend/search", number(999_999, "ads-july.csv"));
     let seen = desk.see(REPORT);
     assert_eq!((&seen["standing"], &seen["ignored"]), (&json!("waiting"), &json!(1)));
-    assert_eq!(desk.get("/api/home").json()["works"][0]["standing"], "waiting");
+    assert_eq!(desk.get("/api/home").json()["artifacts"][0]["standing"], "waiting");
 
     // A refusal asks for a better version, whatever its sources say.
     let desk = amended();
@@ -190,7 +190,7 @@ fn between(old: Fact, new: Fact) -> Value {
 
 fn rows(rows: Value) -> Fact {
     let rows = serde_json::from_value(rows).unwrap();
-    work("T", Body::Table(Table { columns: vec!["N".into(), "V".into()], rows }), vec![], &[])
+    artifact("T", Body::Table(Table { columns: vec!["N".into(), "V".into()], rows }), vec![], &[])
 }
 
 fn also<'a>(view: &'a Value, name: &str) -> &'a Value {
@@ -201,7 +201,7 @@ fn also<'a>(view: &'a Value, name: &str) -> &'a Value {
 /// Scenario: review-app: A change that the text does not show
 #[test]
 fn the_kind_of_a_value_is_a_change() {
-    let data = |value: Value| work("T", Body::Json(value), vec![], &[]);
+    let data = |value: Value| artifact("T", Body::Json(value), vec![], &[]);
     let seen = between(
         data(json!({"pay": false, "n": 5, "z": null, "list": [1], "same": 1})),
         data(json!({"pay": "false", "n": "5", "z": "null", "list": {"0": 1}, "same": 2})),
@@ -264,7 +264,7 @@ fn another_chart_is_a_change() {
 fn citations_that_trade_places_are_a_change() {
     let cited = |markdown: &str, places: [(factkeep_contract::Place, &str); 2]| {
         let cites = places.map(|(at, name)| Cite { at, key: key(name) }).to_vec();
-        work("T", Body::Markdown(markdown.into()), cites, &[("s/a", 1), ("s/b", 1)])
+        artifact("T", Body::Markdown(markdown.into()), cites, &[("s/a", 1), ("s/b", 1)])
     };
     let table = "| N | V |\n| - | - |\n| a | 1 |\n| b | 2 |\n";
     let cells = |one: &str, two: &str| cited(table, [(cell(one, "V"), "s/a"), (cell(two, "V"), "s/b")]);
@@ -294,7 +294,7 @@ fn passage_in(text: &str, quote: &str) -> factkeep_contract::Place {
 /// Scenario: review-app: A change that the text does not show
 #[test]
 fn nothing_changed_is_only_said_when_that_is_true() {
-    let html = |page: &str| work("T", Body::Html(page.into()), vec![], &[]);
+    let html = |page: &str| artifact("T", Body::Html(page.into()), vec![], &[]);
     for (old, new) in [
         (html("<p>a</p>\n<p>b</p>"), html("<p>a</p>\r\n<p>b</p>")),
         (text("One.\n\nTwo."), text("One.\n\n\n\nTwo.")),
@@ -308,7 +308,7 @@ fn nothing_changed_is_only_said_when_that_is_true() {
     for words in ["One.", "Two.", "One."] {
         put(&store, "w", text(words));
     }
-    let same = open(store).get("/api/work?key=w&version=3&since=1").json();
+    let same = open(store).get("/api/artifact?key=w&version=3&since=1").json();
     assert!(same["since"] == 1 && silent(&same), "{same}");
 }
 
@@ -316,7 +316,7 @@ fn nothing_changed_is_only_said_when_that_is_true() {
 #[test]
 fn every_term_of_a_fact_is_sent() {
     let store = MemoryStore::new(clock());
-    for (name, mut fact) in [("work", text("The price is 5.")), ("plain", number(5, "x"))] {
+    for (name, mut fact) in [("artifact", text("The price is 5.")), ("plain", number(5, "x"))] {
         fact.kind = Kind::Observed;
         fact.status = Status::Supported;
         fact.valid = Some(Period {
@@ -327,7 +327,7 @@ fn every_term_of_a_fact_is_sent() {
         fact.due = Some("2099-01-01T00:00:00Z".parse().unwrap());
         put(&store, name, fact);
     }
-    put(&store, "on", work("T", Body::Markdown("a".into()), vec![], &[("plain", 1)]));
+    put(&store, "on", artifact("T", Body::Markdown("a".into()), vec![], &[("plain", 1)]));
     let desk = open(store);
     let expected = json!({
         "kind": "observed",
@@ -336,7 +336,7 @@ fn every_term_of_a_fact_is_sent() {
         "public_at": "2020-01-01T00:00:00Z",
         "due": "2099-01-01T00:00:00Z",
     });
-    assert_eq!(desk.see("work")["terms"], expected);
+    assert_eq!(desk.see("artifact")["terms"], expected);
     assert_eq!(desk.see("plain")["terms"], expected);
     assert_eq!(desk.see("on")["sources"]["plain"]["terms"], expected);
 }
@@ -381,7 +381,7 @@ fn every_comment_can_be_settled() {
     assert_eq!(desk.see(REPORT)["comments"][0]["open"], false);
 }
 
-/// Scenario: review-app: A work rests on very many facts
+/// Scenario: review-app: An artifact rests on very many facts
 #[test]
 fn the_number_of_sources_is_true() {
     let store = MemoryStore::new(clock());
@@ -390,7 +390,7 @@ fn the_number_of_sources_is_true() {
         put(&store, name, number(1, "x"));
     }
     let sources: Vec<(&str, u64)> = names.iter().map(|name| (name.as_str(), 1)).collect();
-    put(&store, "w", work("T", Body::Markdown("x".into()), vec![], &sources));
+    put(&store, "w", artifact("T", Body::Markdown("x".into()), vec![], &sources));
     let seen = open(store).see("w");
     assert_eq!((seen["sources"].as_object().unwrap().len(), &seen["sources_total"]), (1_000, &json!(1_100)));
 }
@@ -420,7 +420,7 @@ fn a_flood_does_not_cut_off_an_answer() {
     drop(silent);
 }
 
-/// Scenario: review-app: A small work would grow too large
+/// Scenario: review-app: A small artifact would grow too large
 #[test]
 fn a_document_made_to_be_slow_is_read_in_time() {
     let many = |text: &str, times: usize| text.repeat(times);
@@ -449,7 +449,7 @@ fn a_document_made_to_be_slow_is_read_in_time() {
     let desk = open(store);
     for (name, _) in &cases {
         let started = Instant::now();
-        let answer = desk.get(&format!("/api/work?key={name}"));
+        let answer = desk.get(&format!("/api/artifact?key={name}"));
         assert_eq!(answer.status, 200, "{name}");
         assert!(started.elapsed() < Duration::from_secs(5), "{name}: {:?}", started.elapsed());
         println!("{name}: {:?}, {} bytes", started.elapsed(), answer.body.len());

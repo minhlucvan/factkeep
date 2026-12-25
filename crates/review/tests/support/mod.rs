@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use factkeep_contract::{
-    At, Author, Body, Cite, Clock, Dependency, Evidence, Expected, Fact, Key, Kind, Page, Place, Record,
-    Status, Store, Timestamp, Version, Work, Write,
+    Artifact, At, Author, Body, Cite, Clock, Dependency, Evidence, Expected, Fact, Key, Kind, Page, Place,
+    Record, Status, Store, Timestamp, Version, Write,
 };
 use factkeep_review::{App, Options, start};
 use factkeep_store_memory::MemoryStore;
@@ -65,8 +65,8 @@ pub fn number(value: impl Into<Value>, source: &str) -> Fact {
     fact
 }
 
-pub fn work(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
-    let value = Work { title: title.into(), body, cites }.to_value();
+pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
+    let value = Artifact { title: title.into(), body, cites }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
     fact.rests_on = rests_on
         .iter()
@@ -92,7 +92,7 @@ pub fn document(search: &str, sentence: &str) -> Body {
 /// A report whose Search cell cites `spend/search`.
 pub fn report(search: &str, sentence: &str, version: u64) -> Fact {
     let cites = vec![Cite { at: cell("Search", "Spend"), key: key("spend/search") }];
-    work("Spend in July", document(search, sentence), cites, &[("spend/search", version)])
+    artifact("Spend in July", document(search, sentence), cites, &[("spend/search", version)])
 }
 
 pub const SENTENCE: &str = "Search was the largest channel in July.";
@@ -197,7 +197,8 @@ impl<S: Store> Desk<S> {
         let speaks = ["/api/comment", "/api/decide"].contains(&path);
         if let Some(body) = body.as_object_mut().filter(|body| speaks && !body.contains_key("shown")) {
             let (name, version) = (body.get("key").and_then(Value::as_str), body.get("version"));
-            let seen = self.get(&format!("/api/work?key={}&version={}", name.unwrap_or(""), json!(version)));
+            let seen =
+                self.get(&format!("/api/artifact?key={}&version={}", name.unwrap_or(""), json!(version)));
             let shown = if seen.status == 200 { seen.json()["shown"].clone() } else { json!("") };
             body.insert("shown".into(), shown);
         }
@@ -213,7 +214,7 @@ impl<S: Store> Desk<S> {
     }
 
     pub fn see(&self, name: &str) -> Value {
-        let answer = self.get(&format!("/api/work?key={name}"));
+        let answer = self.get(&format!("/api/artifact?key={name}"));
         assert_eq!(answer.status, 200, "{}", answer.text());
         answer.json()
     }

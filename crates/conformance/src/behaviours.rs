@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    Act, At, Author, Body, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME, MAX_NESTING,
-    Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Work, Write,
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME,
+    MAX_NESTING, Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 
 use crate::TestClock;
@@ -370,7 +370,7 @@ async fn refusal(store: &impl Store, refused: Write) -> StoreError {
 
 /// Scenario: store: A value has a name that is not known
 pub async fn refuses_a_value_with_an_unknown_name_of_ours(store: impl Store, _: TestClock) {
-    for name in ["_later", "_works", "_"] {
+    for name in ["_later", "_artifacts", "_"] {
         let mut later = write("a", 1);
         later.fact.value = serde_json::json!({ name: {"any": "thing"} });
         let error = refusal(&store, later).await;
@@ -390,10 +390,11 @@ pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: Tes
 
 /// Scenario: store: A known name is written
 pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
-    let work = Work { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
+    let artifact =
+        Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));
-    for (key, value) in [(key("reports/july"), work.to_value()), (decision, review.to_value())] {
+    for (key, value) in [(key("reports/july"), artifact.to_value()), (decision, review.to_value())] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];
         let writes = vec![Write { key: key.clone(), fact: fact.clone() }];
@@ -410,7 +411,7 @@ pub async fn leaves_data_that_only_looks_reserved(store: impl Store, _: TestCloc
         ("deeper", json(r#"{"in": {"_later": 1}}"#)),
         ("list", json(r#"[{"_later": 1}]"#)),
         ("text", json(r#""_later""#)),
-        ("plain", json(r#"{"work": 1}"#)),
+        ("plain", json(r#"{"artifact": 1}"#)),
         ("system/a", json("1")),
         ("team/sys/a", json("1")),
     ] {

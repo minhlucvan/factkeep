@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use factkeep_contract::{Body, Value};
+use factkeep_contract::{Body, FileRef, Value};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
 use super::Chart;
@@ -84,7 +84,7 @@ pub enum Style {
 /// The longest heading that names the tables below it, in bytes.
 const LONGEST_NAME: usize = 500;
 
-/// Reads a body into blocks. A page and a file have none.
+/// Reads a body into blocks. A folder is a table with a row for each file. A page and a file have none.
 pub fn blocks(body: &Body) -> Vec<Block> {
     let grid = |columns, rows| {
         let shape = Shape::Table(Grid { heading: None, columns, rows });
@@ -100,6 +100,12 @@ pub fn blocks(body: &Body) -> Vec<Block> {
             let mut rows = Vec::new();
             leaves(String::new(), value, &mut rows);
             grid(vec!["Path".into(), "Value".into()], rows)
+        }
+        Body::Folder(files) => {
+            let row = |(path, file): (&String, &FileRef)| {
+                vec![path.clone(), file.size.to_string(), file.sha256.clone()]
+            };
+            grid(vec!["File".into(), "Bytes".into(), "SHA-256".into()], files.iter().map(row).collect())
         }
         Body::Html(_) | Body::File(_) => Vec::new(),
     }
@@ -439,14 +445,15 @@ mod tests {
         assert_eq!(found.last().unwrap().shape, Shape::Table(grid));
     }
 
+    fn grid<const N: usize>(columns: [&str; N], rows: &[[&str; N]]) -> Shape {
+        let columns = columns.map(str::to_owned).to_vec();
+        let rows = rows.iter().map(|row| row.map(str::to_owned).to_vec()).collect();
+        Shape::Table(Grid { heading: None, columns, rows })
+    }
+
     #[test]
     fn tables_and_data_are_one_table() {
         let table = Table { columns: vec!["A".into(), "B".into()], rows: vec![vec![json!("x"), json!(1.5)]] };
-        let grid = |columns: [&str; 2], rows: &[[&str; 2]]| {
-            let columns = columns.map(str::to_owned).to_vec();
-            let rows = rows.iter().map(|row| row.map(str::to_owned).to_vec()).collect();
-            Shape::Table(Grid { heading: None, columns, rows })
-        };
         assert_eq!(blocks(&Body::Table(table))[0].shape, grid(["A", "B"], &[["x", "1.5"]]));
 
         let data = json!({"a/b": [true, null, []], "c": {"d": "e"}});
@@ -454,7 +461,17 @@ mod tests {
         assert_eq!(blocks(&Body::Json(data))[0].shape, grid(["Path", "Value"], &rows));
     }
 
-    /// Scenario: works: A document holds a script
+    /// Scenario: artifacts: Every kind of artifact is read back
+    #[test]
+    fn a_folder_is_a_table_of_its_files() {
+        let file = |size| FileRef { sha256: "0f".repeat(32), size };
+        let files = Body::Folder([("b.md".into(), file(5)), ("a/c.md".into(), file(12))].into());
+        let hash = "0f".repeat(32);
+        let rows = [["a/c.md", "12", &hash], ["b.md", "5", &hash]];
+        assert_eq!(blocks(&files)[0].shape, grid(["File", "Bytes", "SHA-256"], &rows));
+    }
+
+    /// Scenario: artifacts: A document holds a script
     #[test]
     fn markup_and_bad_links_are_plain_words() {
         let source = "Hi <script>steal()</script> <img src=x onerror=steal()>\n\n<div onclick=\"a\">\nb\n</div>\n\n\

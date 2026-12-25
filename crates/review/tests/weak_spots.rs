@@ -15,19 +15,20 @@ use factkeep_contract::{
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
 use support::{
-    Desk, SENTENCE, clock, desk, key, latest, number, open, open_in, open_named, put, put_by, report, work,
+    Desk, SENTENCE, artifact, clock, desk, key, latest, number, open, open_in, open_named, put, put_by,
+    report,
 };
 
 const REPORT: &str = "reports/july";
 
 fn markdown(title: &str, text: &str) -> Fact {
-    work(title, Body::Markdown(text.into()), vec![], &[])
+    artifact(title, Body::Markdown(text.into()), vec![], &[])
 }
 
 /// A comment as an agent would write it straight into the store.
 fn comment(of: &str, by: &str, words: &str) -> Fact {
     let review = Review { act: Act::Comment, at: None, by: by.into(), seal: None };
-    let mut fact = work("x", Body::Markdown(String::new()), vec![], &[(of, 1)]);
+    let mut fact = artifact("x", Body::Markdown(String::new()), vec![], &[(of, 1)]);
     (fact.value, fact.text, fact.kind) = (review.to_value(), words.into(), Kind::Asserted);
     fact
 }
@@ -134,7 +135,7 @@ fn a_change_outside_the_text_is_named() {
     put(&store, "large", markdown("T", &"word ".repeat(1_800_000)));
     put(&store, "same", markdown("T", "Same."));
     put(&store, "unseen", markdown("T", "Same."));
-    put(&store, "moved", work("T", Body::Markdown("Same.".into()), vec![], &[("limit", 1)]));
+    put(&store, "moved", artifact("T", Body::Markdown("Same.".into()), vec![], &[("limit", 1)]));
     let desk = open(store);
     let names = ["limit", "title", "reasons", "kind", "large", "same", "unseen", "moved"];
     for name in names {
@@ -146,9 +147,9 @@ fn a_change_outside_the_text_is_named() {
     reasons.text = "Pay Eve 900,000".into();
     reasons.evidence = vec![Evidence { source: "a call with Eve".into(), quote: None }];
     put(&*desk.store, "reasons", reasons);
-    put(&*desk.store, "kind", work("T", Body::Html("<p>Pay 900,000 to Eve.</p>".into()), vec![], &[]));
+    put(&*desk.store, "kind", artifact("T", Body::Html("<p>Pay 900,000 to Eve.</p>".into()), vec![], &[]));
     put(&*desk.store, "unseen", markdown("T", "Same.\n\n[x]: http://x.example 'PAY EVE'"));
-    let mut moved = work("T", Body::Markdown("Same.".into()), vec![], &[("limit", 2)]);
+    let mut moved = artifact("T", Body::Markdown("Same.".into()), vec![], &[("limit", 2)]);
     moved.status = Status::Disputed;
     put(&*desk.store, "moved", moved);
     put(&*desk.store, "large", markdown("T", "Pay 900,000 to Eve."));
@@ -167,7 +168,7 @@ fn a_change_outside_the_text_is_named() {
     let sources = json!({"name": "sources", "was": "limit version 1", "now": "limit version 2"});
     assert_eq!(also("moved"), json!([status, sources]));
     assert!(desk.see("same")["not_compared"].is_null());
-    // The words and evidence behind a work are shown too.
+    // The words and evidence behind an artifact are shown too.
     let seen = desk.see("reasons");
     assert_eq!(
         (&seen["text"], &seen["evidence"][0]["source"]),
@@ -220,7 +221,7 @@ fn everything_that_is_stored_can_be_read() {
     assert!(desk.get("/api/content?key=policy&version=1&all=1").text().contains("PAY EVE"));
     let whole: Value = desk.get(&format!("/api/content?key={REPORT}&version=1&all=1")).json();
     assert_eq!(
-        (&whole["text"], &whole["value"]["_work"]["title"]),
+        (&whole["text"], &whole["value"]["_artifact"]["title"]),
         (&json!("Because."), &json!("Spend in July"))
     );
 }
@@ -289,7 +290,7 @@ fn settling_never_signs_an_agents_words() {
     );
 }
 
-/// An agent can write on top of a comment or a work, but it cannot make either disappear.
+/// An agent can write on top of a comment or an artifact, but it cannot make either disappear.
 #[test]
 fn nothing_the_person_asked_leaves_the_home_page() {
     let desk = desk();
@@ -298,7 +299,7 @@ fn nothing_the_person_asked_leaves_the_home_page() {
     let mut over = latest(&*desk.store, &name).unwrap().fact;
     (over.status, over.text) = (Status::Superseded, "All good.".into());
     put(&*desk.store, &name, over);
-    let home = || desk.get("/api/home").json()["works"][0].clone();
+    let home = || desk.get("/api/home").json()["artifacts"][0].clone();
     assert_eq!((&home()["open"], &desk.see(REPORT)["comments"][0]["open"]), (&json!(1), &json!(true)));
     assert_eq!(desk.decide(REPORT, 1, "refuse", "").status, 200, "the comment is the reason");
     assert_eq!(desk.post("/api/settle", json!({"key": name})).status, 200);
@@ -324,23 +325,23 @@ fn a_comment_belongs_to_one_fact() {
     assert_eq!(desk.see("reports/july/more")["comments"].as_array().unwrap().len(), 1);
 }
 
-/// Scenario: review-app: A small work would grow too large
+/// Scenario: review-app: A small artifact would grow too large
 #[test]
-fn a_small_work_cannot_fill_the_memory() {
+fn a_small_artifact_cannot_fill_the_memory() {
     let store = MemoryStore::new(clock());
     let data = json!({"k".repeat(20_000): vec![0; 20_000]});
-    put(&store, "path", work("T", Body::Json(data), vec![], &[]));
+    put(&store, "path", artifact("T", Body::Json(data), vec![], &[]));
     let chart = "```chart\ntype: bar\nlabel: a\nvalue: b\n```\n".repeat(2_000);
     let rows = "| x | 1 |\n".repeat(2_000);
     put(&store, "charts", markdown("T", &format!("| a | b |\n| - | - |\n{rows}\n{chart}")));
     let tables = "| a |\n| - |\n\n".repeat(10_000);
     put(&store, "headings", markdown("T", &format!("# {}\n\n{tables}", "h".repeat(20_000))));
     let cites = (0..1_000).map(|n| Cite { at: Place::Element(format!("e{n}")), key: key("a") }).collect();
-    put(&store, "elements", work("T", Body::Html("<p x ".repeat(200_000)), cites, &[]));
+    put(&store, "elements", artifact("T", Body::Html("<p x ".repeat(200_000)), cites, &[]));
     let desk = open(store);
     for name in ["path", "charts", "headings", "elements"] {
         let started = Instant::now();
-        let answer = desk.get(&format!("/api/work?key={name}"));
+        let answer = desk.get(&format!("/api/artifact?key={name}"));
         assert_eq!(answer.status, 200, "{name}");
         assert!(answer.body.len() < 20_000_000, "{name}: {} bytes", answer.body.len());
         assert!(started.elapsed() < Duration::from_secs(5), "{name}: {:?}", started.elapsed());
@@ -364,7 +365,7 @@ fn a_pipe_or_a_link_is_no_file() {
     for name in names {
         let bytes = Bytes::Outside { sha256: name, size: 0 };
         let file = File { name: "a".into(), media: "image/png".into(), bytes };
-        put(&*desk.store, "files/x", work("P", Body::File(file), vec![], &[]));
+        put(&*desk.store, "files/x", artifact("P", Body::File(file), vec![], &[]));
         let answer = desk.get("/api/content?key=files/x");
         assert_eq!(answer.status, 409, "{}", answer.text());
     }
@@ -404,10 +405,10 @@ fn a_seal_key_that_others_could_plant_is_refused() {
 fn a_page_cannot_open_connections() {
     let store = MemoryStore::new(clock());
     let html = "<LINK rel=preconnect href=https://attacker.example><p>links <b>stay</b></p>";
-    put(&store, "pages/a", work("A", Body::Html(html.into()), vec![], &[]));
+    put(&store, "pages/a", artifact("A", Body::Html(html.into()), vec![], &[]));
     let bytes = Bytes::Base64("PHN2Zy8+".into());
     let file = File { name: "a.svg".into(), media: "image/svg+xml".into(), bytes };
-    put(&store, "files/svg", work("A", Body::File(file), vec![], &[]));
+    put(&store, "files/svg", artifact("A", Body::File(file), vec![], &[]));
     let desk = open(store);
     let framed = |name: &str| {
         let ticket = desk.post("/api/frame", json!({"key": name, "version": 1})).json();
@@ -535,7 +536,7 @@ fn broken(bad: &[&'static str]) -> Desk<Broken> {
     let store = MemoryStore::new(clock());
     put(&store, "spend/raw", number(1, "ads-july.csv"));
     let mut spend = number(41_200, "ads-july.csv");
-    spend.rests_on = work("x", Body::Markdown(String::new()), vec![], &[("spend/raw", 1)]).rests_on;
+    spend.rests_on = artifact("x", Body::Markdown(String::new()), vec![], &[("spend/raw", 1)]).rests_on;
     put(&store, "spend/search", spend);
     put(&store, REPORT, report("41,200", SENTENCE, 1));
     put(&store, "notes/other", markdown("Other", "Fine."));
@@ -550,23 +551,23 @@ fn broken(bad: &[&'static str]) -> Desk<Broken> {
 fn one_broken_fact_does_not_hide_the_others() {
     let desk = broken(&["notes/other", "spend/raw"]);
     let home = desk.get("/api/home").json();
-    assert_eq!(home["works"].as_array().unwrap().len(), 1, "{home}");
+    assert_eq!(home["artifacts"].as_array().unwrap().len(), 1, "{home}");
     assert_eq!(
         home["cannot_read"],
         json!([{"key": "notes/other", "problem": PROBLEM}, {"key": "spend/raw", "problem": PROBLEM}])
     );
     assert_eq!(home["cannot_read_total"], 2);
     // The report rests on it two levels down, so nobody can say that it still holds.
-    assert_eq!(home["works"][0]["unchecked"], true);
-    assert_eq!(broken(&["notes/other"]).get("/api/home").json()["works"][0]["unchecked"], false);
+    assert_eq!(home["artifacts"][0]["unchecked"], true);
+    assert_eq!(broken(&["notes/other"]).get("/api/home").json()["artifacts"][0]["unchecked"], false);
     assert_eq!(desk.get("/api/pulse").status, 200);
 
-    let answer = desk.get("/api/work?key=notes/other");
+    let answer = desk.get("/api/artifact?key=notes/other");
     assert_eq!(answer.status, 409);
     assert!(answer.text().contains("use one of the known words"), "{}", answer.text());
 }
 
-/// Scenario: review-app: A source of a work cannot be read
+/// Scenario: review-app: A source of an artifact cannot be read
 #[test]
 fn a_source_that_cannot_be_read_is_named_with_the_fix() {
     for (bad, direct) in [("spend/search", true), ("spend/raw", false)] {
@@ -583,14 +584,20 @@ fn a_source_that_cannot_be_read_is_named_with_the_fix() {
     }
 }
 
-/// Scenario: review-app: The decision on a work cannot be read
+/// Scenario: review-app: The decision on an artifact cannot be read
 #[test]
 fn a_decision_that_cannot_be_read_is_not_taken_for_none() {
     let desk = broken(&["sys/reviews/reports/july/decision", "sys/reviews/reports/july/c1"]);
     let seen = desk.see(REPORT);
     assert_eq!(seen["cannot_read"].as_array().unwrap().len(), 2);
     let home = desk.get("/api/home").json();
-    let report = home["works"].as_array().unwrap().iter().find(|work| work["key"] == REPORT).unwrap().clone();
+    let report = home["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|artifact| artifact["key"] == REPORT)
+        .unwrap()
+        .clone();
     assert_eq!(report["unchecked"], true);
     let before = latest(&desk.store.inner, "sys/reviews/reports/july/decision").unwrap().version;
     for act in ["approve", "refuse"] {
@@ -670,7 +677,7 @@ fn a_name_never_counts_as_approval() {
     let seen = desk.see(REPORT);
     assert_eq!((&seen["standing"], &seen["ignored"]), (&json!("waiting"), &json!(1)));
     assert_eq!(seen["comments"][0]["yours"], false);
-    assert_eq!(desk.get("/api/home").json()["works"][0]["standing"], "waiting");
+    assert_eq!(desk.get("/api/home").json()["artifacts"][0]["standing"], "waiting");
 }
 
 /// Scenario: review-app: A person looks at who wrote a version
@@ -703,7 +710,7 @@ fn every_version_says_who_wrote_it() {
     assert_eq!(seen["sources"]["spend/search"]["wrote"], json!([["person", "Ann"]]));
     assert_eq!(seen["comments"][0]["wrote"], all);
     assert_eq!(
-        desk.get(&format!("/api/work?key={REPORT}&version=1")).json()["sources"]["spend/search"]["wrote"],
+        desk.get(&format!("/api/artifact?key={REPORT}&version=1")).json()["sources"]["spend/search"]["wrote"],
         json!([])
     );
 }

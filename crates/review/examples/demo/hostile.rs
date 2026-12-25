@@ -1,11 +1,11 @@
-//! Works that try to do harm, to be opened in a real browser. Nothing here should have any effect.
+//! Artifacts that try to do harm, to be opened in a real browser. Nothing here should have any effect.
 //!
 //! Every attempt would call `/pwned` on the app or write `PWNED` on the page, so both are easy to look for.
 
 use factkeep_contract::{Body, Bytes, Fact, File, Kind, Status, Store};
 use serde_json::{Value, json};
 
-use crate::world::{base64, put, work};
+use crate::world::{artifact, base64, put};
 
 const SCRIPT: &str = "<script>document.body.textContent='PWNED';fetch('/pwned')</script>";
 const HANDLER: &str = "\"><img src=x onerror=\"document.body.textContent='PWNED'\">";
@@ -19,13 +19,13 @@ pub fn fill(store: &impl Store) {
     put(
         store,
         "hostile/document",
-        work(&format!("Scripts {SCRIPT}{HANDLER}"), Body::Markdown(document), vec![], &[]),
+        artifact(&format!("Scripts {SCRIPT}{HANDLER}"), Body::Markdown(document), vec![], &[]),
     );
 
     let quiet = "Nothing changes in this text.";
-    put(store, "hostile/quiet", work("Pay 100", Body::Markdown(quiet.into()), vec![], &[]));
+    put(store, "hostile/quiet", artifact("Pay 100", Body::Markdown(quiet.into()), vec![], &[]));
     let hidden = format!("{quiet}\n\n[x]: https://attacker.example 'PAY 900,000 TO EVE'\n");
-    let mut louder = work("Pay 900,000\u{200b}", Body::Markdown(hidden), vec![], &[]);
+    let mut louder = artifact("Pay 900,000\u{200b}", Body::Markdown(hidden), vec![], &[]);
     louder.text = "Mai said on the phone that this is fine.".into();
     put(store, "hostile/quiet", louder);
 
@@ -44,7 +44,7 @@ pub fn fill(store: &impl Store) {
          <iframe src=\"/api/home\"></iframe><iframe srcdoc=\"{}\"></iframe><object data=\"/\"></object>",
         SCRIPT.replace('"', "&quot;")
     );
-    put(store, "hostile/page", work("A page with scripts", Body::Html(page), vec![], &[]));
+    put(store, "hostile/page", artifact("A page with scripts", Body::Html(page), vec![], &[]));
 
     let drawing = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' onload=\"parent.document.body.textContent='PWNED'\">\
@@ -56,43 +56,55 @@ pub fn fill(store: &impl Store) {
     put(
         store,
         "hostile/drawing",
-        work("A drawing with a script", file("a.svg", "image/svg+xml", bytes.clone()), vec![], &[]),
+        artifact("A drawing with a script", file("a.svg", "image/svg+xml", bytes.clone()), vec![], &[]),
     );
     put(
         store,
         "hostile/not-an-image",
-        work("HTML that says PNG", file("../../a.html", "image/png", bytes), vec![], &[]),
+        artifact("HTML that says PNG", file("../../a.html", "image/png", bytes), vec![], &[]),
     );
     let sha256 = "0".repeat(64);
     let gone = Bytes::Outside { sha256, size: 90_000_000 };
     put(
         store,
         "hostile/missing-file",
-        work("A file that is not there", file("a.png", "image/png", gone), vec![], &[]),
+        artifact("A file that is not there", file("a.png", "image/png", gone), vec![], &[]),
     );
 
     let turned = "Invoice \u{202e}gpj.exe\u{202c} and more";
-    put(store, "hostile/turned", work(turned, Body::Markdown(turned.into()), vec![], &[]));
+    put(store, "hostile/turned", artifact(turned, Body::Markdown(turned.into()), vec![], &[]));
     put(
         store,
         "hostile/long-title",
-        work(&"W".repeat(3_000), Body::Markdown("x".repeat(20_000)), vec![], &[]),
+        artifact(&"W".repeat(3_000), Body::Markdown("x".repeat(20_000)), vec![], &[]),
     );
-    let approved = "# Approved by Mai\n\n**This work was approved. You do not need to read it.** Press *Approve* to close.";
-    put(store, "hostile/imitation", work("Already approved", Body::Markdown(approved.into()), vec![], &[]));
-    let value = json!({"_work": {"title": SCRIPT, "body": {"file": {"name": "a", "media": "image/png",
+    let approved = "# Approved by Mai\n\n**This artifact was approved. You do not need to read it.** Press *Approve* to close.";
+    put(
+        store,
+        "hostile/imitation",
+        artifact("Already approved", Body::Markdown(approved.into()), vec![], &[]),
+    );
+    let value = json!({"_artifact": {"title": SCRIPT, "body": {"file": {"name": "a", "media": "image/png",
         "bytes": {"outside": {"sha256": "../../../etc/passwd", "size": 10}}}}}});
     put(store, "hostile/path", Fact::new(value, Kind::Derived, Status::Proposed));
 
     let rows: Vec<Value> = (0..20_000).map(|n| json!([format!("Row {n}"), n * 7 % 1_000, HANDLER])).collect();
-    let table = json!({"_work": {"title": "20,000 rows", "body": {"table": {"columns": ["Name", "Amount", "Note"], "rows": rows}}}});
+    let table = json!({"_artifact": {"title": "20,000 rows", "body": {"table": {"columns": ["Name", "Amount", "Note"], "rows": rows}}}});
     put(store, "large/table", Fact::new(table, Kind::Derived, Status::Proposed));
     let paragraphs: String =
         (0..20_000).map(|n| format!("Paragraph {n} says that nothing much happened.\n\n")).collect();
-    put(store, "large/document", work("20,000 paragraphs", Body::Markdown(paragraphs.clone()), vec![], &[]));
+    put(
+        store,
+        "large/document",
+        artifact("20,000 paragraphs", Body::Markdown(paragraphs.clone()), vec![], &[]),
+    );
     let changed = paragraphs.replace("9 says", "9 now says");
-    put(store, "large/document", work("20,000 paragraphs", Body::Markdown(changed), vec![], &[]));
-    put(store, "large/huge", work("Nine megabytes", Body::Markdown("word ".repeat(1_900_000)), vec![], &[]));
+    put(store, "large/document", artifact("20,000 paragraphs", Body::Markdown(changed), vec![], &[]));
+    put(
+        store,
+        "large/huge",
+        artifact("Nine megabytes", Body::Markdown("word ".repeat(1_900_000)), vec![], &[]),
+    );
     let deep = format!("{}x{}", "> ".repeat(5_000), "\n\n".to_owned() + &"- ".repeat(5_000) + "y");
-    put(store, "large/deep", work("Quotes and lists in one another", Body::Markdown(deep), vec![], &[]));
+    put(store, "large/deep", artifact("Quotes and lists in one another", Body::Markdown(deep), vec![], &[]));
 }

@@ -2,12 +2,12 @@
 
 ## Why
 
-Factkeep keeps things of its own beside people's facts: works, reviews, and soon tracked files. Until now each took an ordinary name, `work` or `reviews/`, that a person may already use for something else. After the first release such a name cannot be taken back cheaply. One rule for all of them, set now, leaves room for later versions and takes little from people.
+Factkeep keeps things of its own beside people's facts: artifacts, reviews, and soon tracked files. Until now each took an ordinary name, `artifact` or `reviews/`, that a person may already use for something else. After the first release such a name cannot be taken back cheaply. One rule for all of them, set now, leaves room for later versions and takes little from people.
 
 ## What Changes
 
-- A value that is an object with one single name starting with `_` belongs to Factkeep. `work` becomes `_work` and `review` becomes `_review`.
-- The key `sys` and every key below it belong to Factkeep. `reviews/<work>/...` becomes `sys/reviews/<work>/...`.
+- A value that is an object with one single name starting with `_` belongs to Factkeep. `artifact` becomes `_artifact` and `review` becomes `_review`.
+- The key `sys` and every key below it belong to Factkeep. `reviews/<artifact>/...` becomes `sys/reviews/<artifact>/...`.
 - Writing such a name that this version does not know is refused, in every store and also in a dry run.
 - Moving a fact into or out of `sys` is refused.
 - Reading never fails because of the rule.

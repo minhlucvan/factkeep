@@ -30,6 +30,8 @@ pub fn weight(body: &Body) -> u64 {
             table.rows.iter().flatten().map(text).sum()
         }
         Body::Markdown(text) => text.len() as u64,
+        // Its size and its hash are shown beside each path.
+        Body::Folder(files) => files.keys().map(|path| 3 * ROW + path.len() as u64).sum(),
         Body::Html(_) | Body::File(_) => 0,
     }
 }
@@ -235,7 +237,7 @@ mod tests {
         left_out(markdown)
     }
 
-    /// Scenario: works: A document holds words that its reader never sees
+    /// Scenario: artifacts: A document holds words that its reader never sees
     #[test]
     fn words_that_are_not_shown_are_named() {
         assert_eq!(
@@ -251,7 +253,7 @@ mod tests {
         assert_eq!(out("Pay Ann.\n\n[Ann]: x 'Pay'\n"), ["Ann", "x", "Pay"]);
     }
 
-    /// Scenario: works: A document holds words that its reader never sees
+    /// Scenario: artifacts: A document holds words that its reader never sees
     #[test]
     fn nothing_covers_for_a_hidden_word() {
         let hidden = ["Pay", "Eve", "900000"];

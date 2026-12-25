@@ -143,7 +143,7 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
         return Err(elsewhere());
     }
     if let Some(ticket) = path.strip_prefix("/frame/").filter(|_| !post) {
-        let closed = || Refusal::new(404, "this page is closed: open the work again");
+        let closed = || Refusal::new(404, "this page is closed: open the artifact again");
         let (key, version) = desk.framed(ticket).ok_or_else(closed)?;
         return block_on(frame(desk, &key, version));
     }
@@ -185,8 +185,8 @@ fn answer<S: Store>(request: &Request, door: &Door, desk: &Desk<S>) -> Result<An
     };
     match path {
         "/api/home" => Ok(Answer::json(&block_on(desk.home())?)),
-        "/api/work" => {
-            Ok(Answer::json(&block_on(desk.work(&key()?, version("version")?, version("since")?))?))
+        "/api/artifact" => {
+            Ok(Answer::json(&block_on(desk.artifact(&key()?, version("version")?, version("since")?))?))
         }
         "/api/pulse" => {
             let mark = match field(query, "key") {
@@ -259,7 +259,7 @@ fn without_links(mut html: String) -> String {
     html
 }
 
-/// What a work holds, to save. A browser never shows it, except for the four kinds of image.
+/// What an artifact holds, to save. A browser never shows it, except for the four kinds of image.
 ///
 /// With `all` it is the whole fact, just as it is stored.
 async fn content<S: Store>(
@@ -280,6 +280,7 @@ async fn content<S: Store>(
         Body::Markdown(text) | Body::Html(text) => (files::PLAIN, text.into_bytes()),
         Body::Table(table) => (files::PLAIN, json!(table).to_string().into_bytes()),
         Body::Json(value) => (files::PLAIN, value.to_string().into_bytes()),
+        Body::Folder(files) => (files::PLAIN, json!(files).to_string().into_bytes()),
         Body::File(file) => (files::media(&file), files::read(&file, desk.files.as_deref())?),
     };
     Ok(Answer { download: true, ..Answer::new(media, CLOSED, body) })
