@@ -32,6 +32,8 @@ Plugins follow [[D-plugins-are-programs]]. Selectors come first, right after 0.1
 
 **The main direction:** [[D-sources-in-surfaces-out]] joins 0.2 and 0.5 into one loop, from any source to any document. The owner agreed on 25 December 2026. Its first slice is built next, and ships after 0.1 and the review app: a local folder in, two formulas, and one report out as Markdown, HTML and CSV. An S3 folder as a source is a connector, and is not the S3 store below.
 
+**Files are a surface:** [[D-files-are-a-surface]]. The proposal is `knowledge/changes/add-file-surface`. It needs neither the review app nor tracked folders.
+
 **The way in for teams:** the owner asked on 25 December 2026 for a skill, MCP and ready starts for a team wiki, a data pipeline and reports. The proposal is `knowledge/changes/add-team-kits`. The skill, a package for Claude Code and the wiki kit are part of 0.1. A kit from data to report follows the features it shows.
 
 **What the first evaluation says:** with a capable model and a few thousand linked notes, plain files with a short guide are as good, and cheaper. See `evals/counted/2026-12-25`. So the cost of learning the tool comes down before the second evaluation, which asks about many agents, many sessions and sources that change.

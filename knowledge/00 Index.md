@@ -16,6 +16,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
+- [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements four calls (active)
@@ -53,6 +54,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/add-file-surface/proposal|add-file-surface]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 
 <!-- auto:end -->
