@@ -318,21 +318,43 @@ def quiet(seed):
     rng = random.Random(f"quiet-{seed}")
     names = NAMES[:]
     rng.shuffle(names)
-    facts = [fact for name in names for fact in product(rng, name)]
+    # Prices are not kept with the product: 16 price groups are shared, so what moved is out of sight.
+    groups = [f"g{i:02d}" for i in range(1, 17)]
+    group = {name: groups[i % 16] for i, name in enumerate(names)}
+    facts = [quoted(f"prices/{g}", f"{g.capitalize()}: price of a seat per month in this group", "EUR", rng.randrange(21, 90), "2026-01-15") for g in groups]
+    price = {g: fact for g, fact in zip(groups, facts)}
+    for name in names:
+        for fact in product(rng, name):
+            what = fact.key.split("/")[1]
+            if what == "price":
+                continue
+            fact.rests = [f"prices/{group[name]}" if r.endswith("/price") else r for r in fact.rests]
+            fact.how = fact.how.replace(f"[[{name}/price]]", f"[[prices/{group[name]}]]")
+            facts.append(fact)
     f = by_key(facts)
+
+    def work_out(name):
+        one, seats, cost = price[group[name]].now.value, f[f"{name}/seats"].now.value, f[f"{name}/cost"].now.value
+        return {"monthly": one * seats, "seat-year": one * 12, "yearly": one * seats * 12, "result": one * seats * 12 - cost}
+
+    for name in names:
+        for what, value in work_out(name).items():
+            f[f"{name}/{what}"].now.value = value
     for fact in facts:
         fact.prose = rng.randrange(1, 4)
-    for name in names[:12]:
-        move_price(rng, facts, name, "2026-05-1" + str(rng.randrange(0, 9)))
+    for g in groups[:4]:
+        fact, day = price[g], "2026-05-1" + str(rng.randrange(0, 9))
+        new = fact.now.value + rng.randrange(3, 15)
+        fact.versions.append(Version(new, day, day, f"prices-{g}-2.pdf", f"{fact.title}: {new} EUR.", "New price."))
     for name in names[12:16]:
         seats = f[f"{name}/seats"]
         new = seats.now.value + rng.randrange(11, 60)
         seats.versions.append(Version(new, "2026-06-03", "2026-06-03", f"{name}-seats-2.pdf", f"{seats.title}: {new} seats.", "New count."))
-    asked = names[:4] + names[12:14] + names[20:26]  # six moved, six did not
+    asked = names[:4] + names[12:14] + names[6:12]  # six moved, six did not
     kinds = [("monthly", "income per month"), ("yearly", "income per year"), ("result", "income per year after costs")] * 4
     items = []
     for name, (key, words) in zip(asked, kinds):
-        old, want = f[f"{name}/{key}"].now.value, recompute(facts, name, f[f"{name}/price"].now.value)[f"{name}/{key}"]
+        old, want = f[f"{name}/{key}"].now.value, work_out(name)[key]
         items.append({"ask": f"{name.capitalize()}: {words}, in EUR", "want": want, "state": "holds", **({"old": old} if old != want else {"easy": True})})
     rng.shuffle(items)
     prompt = (

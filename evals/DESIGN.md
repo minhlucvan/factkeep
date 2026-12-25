@@ -27,7 +27,7 @@ All data is invented and comes from a seed. Run *n* uses seed *n* in every arm, 
 | `change` | 2 | One price changes. Of 20 facts and 3 documents, 4 facts and 1 document rest on it. Repair those only | 6 | open: it is small |
 | `same` | 2 | The same price arrives again. Change nothing | 2 | **plain files should do fine** |
 | `drift` | 2 | Answer eight questions from 400 facts, where some sources moved and nobody repaired what rests on them, up to three steps up | 8 | Factkeep. **3 of the 8 are easy on purpose** |
-| `quiet` | 2 | Give twelve numbers for a board summary from 400 facts written as ordinary prose. Nobody mentions that some no longer hold | 12 | Factkeep. **6 of the 12 are easy on purpose** |
+| `quiet` | 2 | Give twelve numbers for a board summary from 376 facts written as ordinary prose. Nobody mentions that some no longer hold | 12 | Factkeep. **6 of the 12 are easy on purpose** |
 | `past` | 5 | Answer eight questions from what was public by a fixed date | 8 | Factkeep. **2 of the 8 are easy on purpose** |
 | `adopt` | 6 | List broken links, overdue, unsupported and stale notes among 3,000 | 40 | Factkeep on reading. **A shell script can match its answers** |
 
@@ -88,4 +88,6 @@ The roadmap also asks for ten times less reading to catch up. The report gives t
 
 **1. After eight pilot runs of the baselines, before any run with Factkeep.** Both baselines got every item right in `build`, `change`, `drift` and `past`. A test that everyone passes cannot show who is more right. Added the task `quiet`, with notes in ordinary prose and no hint about staleness, and counted it as a hard task. Nothing was removed, no task was made harder in place, and no rule changed. The easy results count, and if they repeat, Factkeep can only win those tasks by reading less.
 
-**2. At the same time.** Agents no longer see the shell aliases of the person who runs this.
+**2. After one pilot run of `quiet` per baseline, both all right.** The transcripts showed a flaw: everything a number rested on stood in one folder, so one command showed it all. In `quiet`, prices are now shared by several products and kept elsewhere, as in a real vault. The two pilot runs of the old form are void. This new form has had no pilot. The baselines will not be made to fail by further changes: whatever this gives, counts.
+
+**3. At the same time as 1.** Agents no longer see the shell aliases of the person who runs this.
