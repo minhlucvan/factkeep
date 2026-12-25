@@ -8,13 +8,14 @@ use std::sync::{Arc, Barrier};
 use std::time::{Duration, Instant};
 
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
+use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     Act, At, Author, Clock, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store, Task,
     Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Judge, NewTask, Push, Role, Stage, Who,
+    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Held, Judge, NewTask, Push, Role, Stage, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -41,10 +42,27 @@ over_both! {
     where_it_comes_from
     no_longer_an_artifact
     a_mark_beside_others
+    drop_and_then_ask
+    another_instance_asks
+    just_started
+    without_the_team
+    a_guessed_lock
+    too_many_changes
+    only_a_kind
+    twelve_months
+    ends_with_nothing
+    refuses_with_a_comment
+    settles_a_comment
+    a_source_moves
 }
 
 fn fact(value: serde_json::Value, status: Status) -> Fact {
     Fact::new(value, Kind::Asserted, status)
+}
+
+/// The author of what an agent writes past the team.
+fn an_agent() -> Author {
+    Author { agent: Some("agents/writer".into()), ..Author::default() }
 }
 
 fn other() -> Who {
@@ -291,7 +309,7 @@ fn never_approved<S: Store>(world: World<S>) {
     let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
     let mut forged = fact(review.to_value(), Status::Supported);
     forged.rests_on = vec![at("agents/writer", 1)];
-    world.put("sys/reviews/agents/writer/decision", forged);
+    world.put_as(an_agent(), "sys/reviews/agents/writer/decision", forged);
     assert_eq!(agent_of(&world), None, "no person wrote this approval");
     world.push(&ana(), &one("agents/writer", Some(1), "from a person")).unwrap();
     assert_eq!(agent_of(&world), None);
@@ -301,12 +319,266 @@ fn never_approved<S: Store>(world: World<S>) {
     assert!(shown.is_empty(), "{shown:?}");
 }
 
+/// Scenario: agent-tasks: An agent drops its task and then asks
+fn drop_and_then_ask<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    // Again and again, for longer than a day.
+    let renew = |mut held: Held| {
+        for _ in 0..7 {
+            world.later(239);
+            held = block_on(world.team.renew(&me, &held, Some(240))).unwrap().held;
+        }
+        held
+    };
+    for (drop, long) in [(true, false), (false, false), (true, true)] {
+        world.later(25 * 60);
+        let mut task = world.assign(vec![new("start")]).remove(0);
+        for depth in 1..=10 {
+            let held = world.claim_named(&me, &task).unwrap().held;
+            let held = if long { renew(held) } else { held };
+            block_on(world.team.give_up(&me, &GiveUp { held, note: "Not me".into(), drop })).unwrap();
+            world.later(1);
+            task = world.try_assign(&me, vec![new("next")], None).unwrap().remove(0);
+            assert_eq!(world.task(&task).depth, depth);
+        }
+        let held = world.claim_named(&me, &task).unwrap().held;
+        // The claim ends without a word.
+        world.later(if long {
+            drop_it(renew(held));
+            241
+        } else {
+            31
+        });
+        let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        let ask = Assign { tasks: vec![new("n")], from: None };
+        for team in [&world.team, &fresh] {
+            let refused = block_on(team.assign(&me, &ask)).unwrap_err().to_string();
+            assert!(refused.contains("person"), "{refused}");
+        }
+        // Not for ever.
+        world.later(24 * 60);
+        assert!(block_on(fresh.assign(&me, &ask)).is_ok());
+    }
+}
+
+/// Scenario: agent-tasks: Another instance asks
+fn another_instance_asks<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    let mut task = world.assign(vec![new("start")]).remove(0);
+    for _ in 0..10 {
+        world.finish(&me, &task);
+        task = world.try_assign(&me, vec![new("next")], None).unwrap().remove(0);
+    }
+    world.claim_named(&me, &task).unwrap();
+    let two = who("agents/writer", Role::Work, "two");
+    let own = world.try_assign(&two, vec![new("own")], None).unwrap().remove(0);
+    assert_eq!((world.task(&own).depth, world.task(&own).parent), (0, None));
+}
+
+/// Scenario: agent-tasks: A program that has just started counts too
+fn just_started<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    world.assign(vec![new("start")]);
+    let held = world.claim(&me).unwrap().held;
+    for part in 0..5 {
+        let two = who("agents/writer", Role::Work, "two");
+        let tasks = (0..200).map(|n| new(&format!("t{part}-{n}"))).collect();
+        world.try_assign(&two, tasks, None).unwrap();
+    }
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let refused = block_on(fresh.assign(&me, &Assign { tasks: vec![new("more")], from: Some(held) }));
+    assert!(refused.unwrap_err().to_string().contains("1000"));
+}
+
+/// Scenario: agent-tasks: Someone changes a fact without the team
+fn without_the_team<S: Store>(world: World<S>) {
+    world.put("report", fact(json!(1), Status::Supported));
+    let task = world.assign(vec![NewTask { locks: vec![key("report"), key("fresh")], ..new("t") }]).remove(0);
+    let held = world.claim(&agent("writer")).unwrap().held;
+    let facts = Facts::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let two = || Fields { value: Some(json!(2)), kind: Some(Kind::Asserted), ..Fields::default() };
+    let before = world.last();
+    for dry_run in [true, false] {
+        for refused in [
+            block_on(facts.set(key("report"), Version(1), two(), dry_run)).map(drop_it),
+            block_on(facts.add(key("fresh"), two(), dry_run)).map(drop_it),
+            block_on(facts.rename(&key("report"), &key("moved"), dry_run)).map(drop_it),
+        ] {
+            let refused = refused.unwrap_err();
+            assert_eq!(refused.report().code, "locked");
+            assert!(refused.to_string().contains(task.as_str()), "{refused}");
+        }
+    }
+    assert_eq!(world.last(), before);
+    world.push(&agent("writer"), &done(&held)).unwrap();
+    block_on(facts.set(key("report"), Version(1), two(), false)).unwrap();
+}
+
+/// Scenario: agent-tasks: Someone guesses the version of a lock
+fn a_guessed_lock<S: Store>(world: World<S>) {
+    let write = || vec![Write { key: key("free"), fact: fact(json!(1), Status::Proposed) }];
+    let expected = |lock: &str| {
+        ["free", lock].map(|name| Expected { key: key(name), version: None }).into_iter().collect::<Vec<_>>()
+    };
+    let refused = block_on(world.team.write(&other(), write(), expected("sys/locks/free")));
+    assert!(matches!(refused, Err(Error::Invalid(_))), "{refused:?}");
+    block_on(world.team.write(&other(), write(), expected("source"))).unwrap();
+}
+
+/// Scenario: agent-tasks: A push has too many changes
+fn too_many_changes<S: Store>(world: World<S>) {
+    let facts = |count: usize| {
+        let one = |n| json!({"key": format!("f/{n}"), "set": {"value": 1, "kind": "asserted"}});
+        (0..count).map(one).collect()
+    };
+    let push = Push { facts: facts(1_000), artifacts: vec![made("a", None, "one")], ..nothing(None) };
+    let refused = world.push(&agent("writer"), &push).unwrap_err().to_string();
+    assert!(refused.contains("1000"), "{refused}");
+    assert_eq!(world.get("a"), None);
+    let long = "a".repeat(501);
+    for task in [
+        NewTask { locks: vec![key(&long)], ..new("t") },
+        NewTask { agent: Some(key(&format!("agents/{long}"))), ..new("t") },
+        NewTask { after: vec!["A".repeat(100_000)], ..new("t") },
+        NewTask { inputs: vec![Input { key: key(&long), version: None, newest: false }], ..new("t") },
+    ] {
+        let refused = world.try_assign(&ana(), vec![task], None).unwrap_err();
+        assert!(matches!(refused, Error::Invalid(_)) && refused.to_string().len() < 1_000, "{refused}");
+    }
+}
+
+/// Scenario: agent-tasks: A name says only what someone is
+fn only_a_kind<S: Store>(world: World<S>) {
+    for name in ["agents", "people"] {
+        let refused = block_on(world.team.inbox(&who(name, Role::Read, "one"))).unwrap_err().to_string();
+        assert!(refused.contains(&format!("`{name}/")), "{refused}");
+    }
+}
+
+/// Scenario: agent-tasks: Twelve months in one request
+fn twelve_months<S: Store>(world: World<S>) {
+    let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september"];
+    let names = || months.into_iter().chain(["october", "november", "december"]);
+    let root = world.assign(vec![new("before")]).remove(0);
+    world.later(1);
+    let tasks = world.assign(names().map(|month| after(month, &[root.as_str()])).collect());
+    let below = block_on(world.team.task(&ana(), &root)).unwrap().below;
+    world.finish(&agent("writer"), &root);
+    let keys = |lines: Vec<factkeep_team::shapes::Line>| -> Vec<Key> {
+        lines.into_iter().map(|line| line.key).collect()
+    };
+    let board = |after: Option<Key>, limit| {
+        let ask = BoardAsk { limit: Some(limit), after, ..BoardAsk::default() };
+        let board = block_on(world.team.board(&ana(), &ask)).unwrap();
+        (keys(board.lines.into_iter().map(|line| line.line).collect()), board.next)
+    };
+    assert_eq!(keys(below), tasks);
+    assert_eq!(keys(block_on(world.team.inbox(&agent("writer"))).unwrap().ready), tasks);
+    let asked = [tasks.clone(), vec![root.clone()]].concat();
+    assert_eq!(keys(block_on(world.team.outbox(&ana())).unwrap().asked), asked);
+    let (first, next) = board(None, 5);
+    let (second, end) = board(next, 20);
+    assert_eq!(([first, second].concat(), end), (asked, None));
+    let claimed: Vec<Key> = (0..12).map(|_| world.claim(&agent("writer")).unwrap().held.task).collect();
+    assert_eq!(claimed, tasks);
+}
+
+/// Scenario: agent-tasks: A task ends with nothing
+fn ends_with_nothing<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    world.assign(vec![new("a"), new("b"), new("c")]);
+    let end = |held: Option<Held>| Push { held, done: true, ..nothing(None) };
+    let held = world.claim(&me).unwrap().held;
+    let refused = world.push(&me, &end(Some(held.clone()))).unwrap_err().to_string();
+    assert!(refused.contains("note"), "{refused}");
+    world.push(&me, &done(&held)).unwrap();
+    // What it gave or asked for in an earlier push counts.
+    for push in [one("report", None, "whole"), Push { next: vec![new("next")], ..nothing(None) }] {
+        let held = world.claim(&me).unwrap().held;
+        let held = world.push(&me, &Push { held: Some(held), ..push }).unwrap().held;
+        world.push(&me, &end(held)).unwrap();
+    }
+}
+
+fn judge(name: &str, saw: u64, act: Act, text: &str) -> Judge {
+    Judge { key: key(name), saw: Version(saw), act, text: text.into(), at: None, unmoved: Vec::new() }
+}
+
+/// Scenario: agent-tasks: A person refuses with an open comment
+fn refuses_with_a_comment<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    world.push(&me, &one("report", None, "one")).unwrap();
+    let say = |who: &Who, saw, act, text| block_on(world.team.review(who, &judge("report", saw, act, text)));
+    let ben = who("people/ben", Role::Approve, "page");
+    say(&me, 1, Act::Comment, "I am not sure").unwrap();
+    say(&ben, 1, Act::Comment, "Nor am I").unwrap();
+    let refuse = |saw| say(&ana(), saw, Act::Refuse, "");
+    assert!(matches!(refuse(1), Err(Error::Invalid(_))), "the comments of others are not hers");
+    let settled = say(&ana(), 1, Act::Comment, "Too short").unwrap();
+    block_on(world.team.settle(&ana(), &settled.key)).unwrap();
+    assert!(matches!(refuse(1), Err(Error::Invalid(_))), "it is settled");
+    say(&ana(), 1, Act::Comment, "Still too short").unwrap();
+    world.push(&me, &one("report", Some(1), "two")).unwrap();
+    assert!(matches!(refuse(2), Err(Error::Invalid(_))), "it is about another version");
+    let decision = refuse(1).unwrap();
+    assert_eq!(world.get(decision.key.as_str()).unwrap().fact.status, Status::Disputed);
+}
+
+/// Scenario: agent-tasks: A person settles what was said
+fn settles_a_comment<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    world.push(&me, &one("report", None, "one")).unwrap();
+    let say = |who: &Who, text| block_on(world.team.review(who, &judge("report", 1, Act::Comment, text)));
+    for (by, words) in [(ana(), true), (me.clone(), false)] {
+        let said = say(&by, "Too short").unwrap();
+        assert!(matches!(block_on(world.team.settle(&me, &said.key)), Err(Error::Forbidden { .. })));
+        let settled = block_on(world.team.settle(&ana(), &said.key)).unwrap();
+        assert_eq!((&settled.key, settled.version), (&said.key, Version(2)));
+        let record = world.get(said.key.as_str()).unwrap();
+        assert_eq!(record.fact.status, Status::Superseded);
+        assert_eq!(record.fact.rests_on, [at("report", 1)]);
+        assert_eq!(record.by.person.as_deref(), Some("people/ana"));
+        assert_eq!(record.fact.text == "Too short", words, "{}", record.fact.text);
+        let again = block_on(world.team.settle(&ana(), &said.key)).unwrap();
+        assert_eq!(again, settled, "it is settled already");
+    }
+    world.judge("report", 1, Act::Approve);
+    for wrong in ["report", "sys/reviews/report/decision", "sys/reviews/report/c9", "nothing"] {
+        assert!(block_on(world.team.settle(&ana(), &key(wrong))).is_err(), "{wrong}");
+    }
+}
+
+/// Scenario: agent-tasks: A source moves before the decision
+fn a_source_moves<S: Store>(world: World<S>) {
+    world.put("source", fact(json!(1), Status::Supported));
+    world.push(&agent("writer"), &one("report", None, "one")).unwrap();
+    let approve =
+        |version| Judge { unmoved: vec![at("source", version)], ..judge("report", 1, Act::Approve, "") };
+    world.put("source", fact(json!(2), Status::Supported));
+    let before = world.last();
+    let Err(Error::Conflict(moved)) = block_on(world.team.review(&ana(), &approve(1))) else {
+        panic!("not refused")
+    };
+    assert_eq!(
+        (&moved[0].key, moved[0].saw, moved[0].now),
+        (&key("source"), Some(Version(1)), Some(Version(2)))
+    );
+    assert_eq!(world.last(), before);
+    block_on(world.team.review(&ana(), &approve(2))).unwrap();
+}
+
 /// Scenario: agent-tasks: An agent decides
 fn who_decides<S: Store>(world: World<S>) {
     let me = agent("writer");
     world.push(&me, &one("agents/writer", None, "mine")).unwrap();
-    let judge =
-        |act| Judge { key: key("agents/writer"), saw: Version(1), act, text: "Good".into(), at: None };
+    let judge = |act| Judge {
+        key: key("agents/writer"),
+        saw: Version(1),
+        act,
+        text: "Good".into(),
+        at: None,
+        unmoved: Vec::new(),
+    };
     let boss = Who { role: Role::Manage, ..me.clone() };
     let worker = who("people/ben", Role::Work, "page");
     for who in [&me, &boss, &worker] {
@@ -359,12 +631,10 @@ fn finish_and_then_ask<S: Store>(world: World<S>) {
         world.finish(&me, &task);
         let next = world.try_assign(&me, vec![new("next")], None).unwrap().remove(0);
         let made = world.task(&next);
-        assert_eq!((made.depth, made.parent), (depth, Some(task)));
+        assert_eq!((made.depth, made.parent), (depth, None), "a parent would be a guess");
         task = next;
     }
     let held = world.claim_named(&me, &task).unwrap().held;
-    let side = who("agents/writer", Role::Work, "side");
-    assert!(matches!(world.try_assign(&side, vec![new("n")], None), Err(Error::Invalid(_))));
     world.push(&me, &done(&held)).unwrap();
     assert!(matches!(world.try_assign(&me, vec![new("n")], None), Err(Error::Invalid(_))));
     let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
@@ -590,6 +860,23 @@ fn a_damaged_row_stops_nobody() {
     assert_eq!(world.claim(&me).unwrap().held.task, task);
     let news = block_on(world.team.changed(&me, factkeep_contract::CommitId(0), 10)).unwrap();
     assert_eq!(news.unreadable[0].key, key("notes/unrelated"));
+}
+
+/// Scenario: agent-tasks: A task before it cannot be read
+#[test]
+fn a_task_before_it_is_damaged() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = common::in_a_file(&folder);
+    let tasks = world.assign(vec![new("first"), after("second", &["first"])]);
+    let file = folder.path().join("facts.db");
+    let whole = set_row(&file, tasks[0].as_str(), "{bad");
+    let refused = answer(&world, &tasks[1], false).unwrap_err().to_string();
+    assert!(refused.contains(tasks[0].as_str()) && refused.contains("Repair"), "{refused}");
+    assert_eq!(world.task(&tasks[1]).after, [tasks[0].clone()]);
+    set_row(&file, tasks[0].as_str(), &whole);
+    assert_eq!(stage(&world, &tasks[1]), Stage::Blocked);
+    set_row(&file, tasks[0].as_str(), "{bad");
+    answer(&world, &tasks[1], true).unwrap();
 }
 
 /// A copy of the database is put back after a damage. No commit says so.

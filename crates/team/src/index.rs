@@ -2,21 +2,32 @@
 //!
 //! It only suggests. Whatever is written names the versions it was built on, so an old index never does harm.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use factkeep_contract::{
-    Act, Artifact, Author, Changed, CommitId, Dependency, Key, Lock, Record, Review, State, Status, Task,
-    Timestamp, Unreadable, Version,
+    Act, Artifact, Author, Changed, CommitId, Dependency, Holder, Key, Lock, Record, Review, State, Status,
+    Task, Timestamp, Unreadable, Version,
 };
 use factkeep_core::{Approval, Turn, holds, turn};
 
-use crate::shapes::{BoardLine, Line, Stage};
+use crate::shapes::{BoardLine, Line, Stage, Who};
 
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
 const REVIEWS: &str = "sys/reviews/";
-/// For so long does a task that an agent asks for count as following from the last one it worked on.
-const FOLLOWS: i64 = 24 * 3_600_000;
+/// For so long do the tasks that an agent asks for count as following from what it worked on.
+const FOLLOWS: u64 = 24 * 3_600_000;
+
+/// Whether this was within a day. If a clock was wrong once, the future is no better than the past.
+pub(crate) fn is_lately(at: Timestamp, now: Timestamp) -> bool {
+    at.as_millis().abs_diff(now.as_millis()) <= FOLLOWS
+}
+
+/// When a task was asked for, and its place in the request. The first is the oldest.
+type Age = (Timestamp, u32, Key);
+/// The same with the newest request first. Inside a request the first task is still the first.
+type Newest = (Reverse<Timestamp>, u32, Key);
 
 /// A task without its words, which can be long.
 pub(crate) struct Entry {
@@ -25,6 +36,7 @@ pub(crate) struct Entry {
     pub agent: Option<Key>,
     pub asked_by: String,
     asked_at: Timestamp,
+    number: u32,
     parent: Option<Key>,
     depth: u32,
     after: Vec<Key>,
@@ -33,9 +45,7 @@ pub(crate) struct Entry {
     tries: u32,
     state: State,
     changed_at: Timestamp,
-    changed_in: CommitId,
-    /// Who works on it now, or finished it.
-    worker: Option<String>,
+    held_by: Vec<Holder>,
 }
 
 /// The newest version of a fact or an artifact that a person has yet to accept.
@@ -50,15 +60,15 @@ struct Draft {
 pub(crate) struct Index {
     pub upto: CommitId,
     tasks: HashMap<Key, Entry>,
-    /// Every task, the oldest first.
-    by_age: BTreeSet<(Timestamp, Key)>,
+    /// Every task, the newest request first.
+    all: BTreeSet<Newest>,
     /// The tasks that are not over, the oldest first.
-    live: BTreeSet<(Timestamp, Key)>,
+    live: BTreeSet<Age>,
     /// The tasks that come after a task, or that its work asked for.
-    below: HashMap<Key, BTreeSet<Key>>,
-    asked_by: HashMap<String, BTreeSet<(Timestamp, Key)>>,
-    /// What each name works on or finished, in the order of the commits: many can have the same time.
-    worked: HashMap<String, BTreeSet<(CommitId, Key)>>,
+    below: HashMap<Key, BTreeSet<Age>>,
+    asked_by: HashMap<String, BTreeSet<Newest>>,
+    /// What each instance of a name worked on lately, and when.
+    worked: HashMap<(String, String), BTreeSet<(Timestamp, Key)>>,
     locks: HashMap<Key, Lock>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
@@ -116,41 +126,41 @@ impl Index {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
         let Some(entry) = self.tasks.remove(key) else { return };
-        let age = (entry.asked_at, key.clone());
+        let age = (entry.asked_at, entry.number, key.clone());
+        let newest = (Reverse(entry.asked_at), entry.number, key.clone());
         self.live.remove(&age);
-        self.by_age.remove(&age);
+        self.all.remove(&newest);
         for above in entry.after.iter().chain(&entry.parent) {
             if let Some(below) = self.below.get_mut(above) {
-                below.remove(key);
+                below.remove(&age);
             }
         }
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
-            asked.remove(&age);
+            asked.remove(&newest);
         }
-        if let Some(worked) = entry.worker.and_then(|name| self.worked.get_mut(&name)) {
-            worked.remove(&(entry.changed_in, age.1));
+        for Holder { by, instance, at } in entry.held_by {
+            if let Some(worked) = self.worked.get_mut(&(by, instance)) {
+                worked.remove(&(at, key.clone()));
+            }
         }
     }
 
     fn take_task(&mut self, record: Record, task: Task) {
-        let Record { key, version, commit, recorded_at, by, .. } = record;
-        let age = (task.asked_at, key.clone());
+        let Record { key, version, recorded_at, .. } = record;
+        let age = (task.asked_at, task.number, key.clone());
+        let newest = (Reverse(task.asked_at), task.number, key.clone());
         let over = matches!(task.state, State::Done | State::Dropped(_));
         if !over {
             self.live.insert(age.clone());
         }
         for above in task.after.iter().chain(&task.parent) {
-            self.below.entry(above.clone()).or_default().insert(key.clone());
+            self.below.entry(above.clone()).or_default().insert(age.clone());
         }
-        self.asked_by.entry(task.asked_by.clone()).or_default().insert(age.clone());
-        self.by_age.insert(age);
-        let worker = match &task.state {
-            State::Claimed(claim) => Some(claim.by.clone()),
-            State::Done => name(by),
-            _ => None,
-        };
-        if let Some(name) = &worker {
-            self.worked.entry(name.clone()).or_default().insert((commit, key.clone()));
+        self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
+        self.all.insert(newest);
+        for Holder { by, instance, at } in &task.held_by {
+            let worked = self.worked.entry((by.clone(), instance.clone())).or_default();
+            worked.insert((*at, key.clone()));
         }
         let entry = Entry {
             version,
@@ -158,6 +168,7 @@ impl Index {
             agent: task.agent,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
+            number: task.number,
             parent: task.parent,
             depth: task.depth,
             after: task.after,
@@ -167,8 +178,7 @@ impl Index {
             tries: task.tries,
             state: task.state,
             changed_at: recorded_at,
-            changed_in: commit,
-            worker,
+            held_by: task.held_by,
         };
         self.tasks.insert(key, entry);
     }
@@ -210,14 +220,14 @@ impl Index {
         if self.unreadable.is_empty() {
             return None;
         }
-        let locks = entry.locks.iter().map(lock_key);
+        let locks = entry.locks.iter().map(Lock::key);
         let mut needed = entry.inputs.iter().chain(&entry.after).cloned().chain(locks);
         needed.find_map(|key| self.unreadable.get(&key).map(|problem| cannot_be_read(&key, problem)))
     }
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
         let before = entry.after.iter().map(|key| (key, self.tasks.get(key).map(|task| &task.state)));
-        let locks = entry.locks.iter().map(|key| self.locks.get(&lock_key(key)));
+        let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             turn => turn,
@@ -248,7 +258,7 @@ impl Index {
 
     /// The tasks that are not over, the oldest first.
     fn live(&self) -> impl Iterator<Item = (&Key, &Entry)> {
-        self.live.iter().filter_map(|(_, key)| Some((key, self.tasks.get(key)?)))
+        self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
 
     /// The tasks that this name can claim now, the oldest first.
@@ -284,7 +294,7 @@ impl Index {
     /// The tasks that this name asked for, the newest first.
     pub fn asked(&self, name: &str) -> (usize, impl Iterator<Item = &Key>) {
         let asked = self.asked_by.get(name);
-        (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().rev().map(|(_, key)| key))
+        (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().map(|(.., key)| key))
     }
 
     /// How many tasks that this name asked for are not over.
@@ -305,12 +315,11 @@ impl Index {
         (agents, askers)
     }
 
-    /// The last task that this name works on or finished, with its depth, unless that is long ago.
-    pub fn last_work(&self, name: &str, now: Timestamp) -> Option<(Key, u32)> {
-        let (_, key) = self.worked.get(name)?.last()?;
-        let entry = self.tasks.get(key)?;
-        let recent = now.as_millis().saturating_sub(entry.changed_at.as_millis()) <= FOLLOWS;
-        recent.then(|| (key.clone(), entry.depth))
+    /// The depth of the deepest task that this instance worked on lately, however that ended.
+    pub fn deepest(&self, who: &Who, now: Timestamp) -> Option<u32> {
+        let worked = self.worked.get(&(who.name.to_string(), who.instance.clone()))?;
+        let lately = worked.iter().rev().filter(|(at, _)| is_lately(*at, now));
+        lately.filter_map(|(_, key)| self.tasks.get(key)).map(|entry| entry.depth).max()
     }
 
     /// What nobody has approved or refused, the oldest first: who wrote it, and whether it is an artifact.
@@ -341,7 +350,7 @@ impl Index {
 
     /// Goes through every task, the newest first, and says how far each is.
     pub fn stages(&self, now: Timestamp) -> impl Iterator<Item = (&Key, &Entry, Stage)> {
-        self.by_age.iter().rev().filter_map(move |(_, key)| {
+        self.all.iter().filter_map(move |(.., key)| {
             let entry = self.tasks.get(key)?;
             let stage = match self.turn(key, entry, now) {
                 Turn::Ready => Stage::Ready,
@@ -355,8 +364,8 @@ impl Index {
     }
 
     /// Where a task stands in [`Index::stages`]: a smaller place comes earlier.
-    pub fn place(&self, key: &Key) -> Option<std::cmp::Reverse<(Timestamp, Key)>> {
-        self.tasks.get(key).map(|entry| std::cmp::Reverse((entry.asked_at, key.clone())))
+    pub fn place(&self, key: &Key) -> Option<Newest> {
+        self.tasks.get(key).map(|entry| (Reverse(entry.asked_at), entry.number, key.clone()))
     }
 
     /// Every task that led to this one, nearest first, and whether some were left out.
@@ -369,7 +378,7 @@ impl Index {
 
     /// Every task that follows from this one, nearest first, and whether some were left out.
     pub fn below(&self, key: &Key) -> (Vec<Key>, bool) {
-        chain(key, |key| self.below.get(key).into_iter().flatten().collect())
+        chain(key, |key| self.below.get(key).into_iter().flatten().map(|(.., key)| key).collect())
     }
 }
 
@@ -407,11 +416,6 @@ pub(crate) fn by_a_person(record: &Record) -> bool {
 
 pub(crate) fn cannot_be_read(key: &Key, problem: &str) -> String {
     format!("`{key}` cannot be read: {problem}")
-}
-
-/// Where the lock of a key is kept.
-pub(crate) fn lock_key(key: &Key) -> Key {
-    below(Lock::SCOPE, key.as_str())
 }
 
 /// A key below a scope of ours. Both parts are checked before, so together they are a key.

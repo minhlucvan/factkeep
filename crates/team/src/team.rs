@@ -232,6 +232,12 @@ impl<S: Store> Team<S> {
         if has < needs {
             return Err(Error::Forbidden { what, needs, has });
         }
+        if matches!(who.name.as_str(), "agents" | "people") {
+            return Err(Error::Invalid(format!(
+                "`{0}` says only what you are, not who: use a name such as `{0}/ana`",
+                who.name
+            )));
+        }
         if !Author::fits(&who.instance) {
             return Err(Error::Invalid(
                 "the name of the instance cannot be used: give 1 to 200 characters, with no line break"

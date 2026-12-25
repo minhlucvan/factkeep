@@ -117,6 +117,7 @@ mod tests {
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
             StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
             StoreError::WrongName("agent".into()),
+            StoreError::LongKey { start: "team/".into(), length: 501 },
             StoreError::NotAllowed("no".into()),
             StoreError::UnknownCommit(CommitId(9)),
             StoreError::NotRecorded("full".into()),
@@ -134,6 +135,7 @@ mod tests {
                 | StoreError::ReservedMove { .. }
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
+                | StoreError::LongKey { .. }
                 | StoreError::NotAllowed(_)
                 | StoreError::UnknownCommit(_)
                 | StoreError::NotRecorded(_)

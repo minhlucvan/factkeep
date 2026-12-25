@@ -1,4 +1,4 @@
-use factkeep_contract::{Key, Record, StoreError, Version};
+use factkeep_contract::{Key, Record, StoreError, Timestamp, Version};
 use serde::Serialize;
 
 /// Why a question or a change was refused.
@@ -19,6 +19,18 @@ pub enum Error {
         saw: Option<Version>,
         /// What the store holds now.
         current: Option<Box<Record>>,
+    },
+    /// A task of a team holds a lock on it. Nothing was written.
+    #[error(
+        "`{key}` is locked by `{task}` until {until}: nothing was written. Wait until that task is finished"
+    )]
+    Locked {
+        /// What is locked.
+        key: Key,
+        /// The task that holds the lock.
+        task: Key,
+        /// When the lock ends.
+        until: Timestamp,
     },
     /// A change was asked of a past view.
     #[error("this is a view of the past, which is read-only: make the change without a past date")]
@@ -81,6 +93,7 @@ impl Error {
             Self::NotFound(_) => "not_found",
             Self::Exists(_) => "exists",
             Self::Conflict { .. } | Self::Store(StoreError::Conflict { .. }) => "conflict",
+            Self::Locked { .. } => "locked",
             Self::PastView => "past_view",
             Self::FixedView => "fixed_view",
             Self::Busy => "busy",
@@ -92,7 +105,8 @@ impl Error {
                 | StoreError::ReservedValue { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
-                | StoreError::WrongName(_),
+                | StoreError::WrongName(_)
+                | StoreError::LongKey { .. },
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Store(StoreError::NotAllowed(_)) => "forbidden",

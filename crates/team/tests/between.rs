@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
+use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     At, Author, Changed, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State, Status, Store,
     StoreError, Write,
@@ -304,6 +305,33 @@ fn a_person_refuses_while_the_agent_claims() {
             assert_eq!(claim.agent.unwrap().version.0, expected);
         },
     );
+}
+
+/// Scenario: agent-tasks: Someone changes a fact without the team
+#[test]
+fn a_lock_is_taken_while_someone_writes_without_the_team() {
+    let locked = NewTask { locks: vec![key("book")], ..new("t") };
+    for call in 0..20 {
+        let world = Arc::new(in_memory());
+        let task = world.assign(vec![locked.clone()]).remove(0);
+        let other = Arc::clone(&world);
+        let act: Act = Box::new(move || drop(other.claim(&two()).unwrap()));
+        let between = Between { store: Arc::clone(&world.store), act: Mutex::new(Some((call, act))) };
+        let facts = Facts::new(between, Arc::clone(&world.clock));
+        let set = Fields { value: Some(json!(1)), kind: Some(Kind::Asserted), ..Fields::default() };
+        let wrote = block_on(facts.add(key("book"), set, false));
+        if let State::Claimed(_) = world.state(&task) {
+            let claimed = world.get(task.as_str()).unwrap().commit;
+            assert!(world.get("book").is_none_or(|book| book.commit < claimed), "call {call}");
+            let refused = wrote.err().map(|error| error.report().code);
+            assert_eq!(refused, world.get("book").is_none().then_some("locked"), "call {call}");
+        } else {
+            wrote.unwrap();
+            assert!(call >= 2, "the lock was never looked at");
+            return;
+        }
+    }
+    panic!("it never ended");
 }
 
 /// Someone else writes during each reading, so the store is never still.

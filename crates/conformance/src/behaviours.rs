@@ -342,6 +342,24 @@ fn nested(levels: usize) -> Write {
     Write { key: key("deep"), fact: Fact::new(value, Kind::Observed, Status::Supported) }
 }
 
+/// Scenario: store: A key is too long
+pub async fn refuses_a_key_that_is_too_long(store: impl Store, _: TestClock) {
+    // In parts, because a folder does not take a name of more than 255 characters.
+    let long = format!("{}{}", format!("{}/", "a".repeat(99)).repeat(4), "b".repeat(100));
+    assert_eq!(long.len(), 500);
+    let refused = store.commit(vec![write(&format!("{long}b"), 1)], Vec::new(), Author::default()).await;
+    assert!(matches!(refused, Err(StoreError::LongKey { length: 501, .. })), "{refused:?}");
+    assert!(refused.unwrap_err().to_string().len() < 300);
+    put(&store, &long, 1, None).await;
+    assert!(value(&store, &long, At::Latest).await.is_some());
+    // Something of ours holds the key of something else.
+    let ours = Review::decision_key(&key(&long));
+    let review = Review { act: Act::Approve, at: None, by: "ana".into(), seal: None };
+    let fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
+    let expected = vec![Expected { key: ours.clone(), version: None }];
+    store.commit(vec![Write { key: ours, fact }], expected, Author::default()).await.unwrap();
+}
+
 /// Scenario: store: A value is nested too deeply
 pub async fn refuses_a_value_that_is_too_deep(store: impl Store, _: TestClock) {
     for levels in [MAX_NESTING + 1, 200] {

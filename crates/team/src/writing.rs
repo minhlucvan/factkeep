@@ -1,16 +1,13 @@
 //! The rules for every write that is no push: who may write what, and what is locked.
 
-use std::collections::BTreeSet;
-
 use factkeep_contract::{
     Artifact, Committed, Expected, Key, Lock, Review, Status, Store, StoreError, Write, belongs_to_tasks,
     mark,
 };
-use factkeep_core::holds;
 
 use crate::Error;
 use crate::claiming::Holding;
-use crate::index::{is_below, lock_key};
+use crate::index::is_below;
 use crate::shapes::{Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
 
@@ -29,15 +26,19 @@ impl<S: Store> Team<S> {
         for write in &writes {
             self.may_write(who, write)?;
         }
+        if let Some(lock) = expected.iter().find(|one| is_below(&one.key, Lock::SCOPE)) {
+            return Err(Error::Invalid(format!(
+                "the write expects something of `{}`: leave that out, because every write checks the locks itself",
+                lock.key
+            )));
+        }
         let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
-            let unlocked = self.unlocked(&keys, None).await?;
-            all.extend(unlocked.into_iter().filter(|lock| !expected.iter().any(|one| one.key == lock.key)));
+            all.extend(self.unlocked(&keys, None).await?);
             match self.store().commit(writes.clone(), all, author(who)).await {
                 // Someone locked or freed one of them at the same moment.
-                Err(StoreError::Conflict { key, .. })
-                    if is_below(&key, Lock::SCOPE) && !expected.iter().any(|one| one.key == key) => {}
+                Err(StoreError::Conflict { key, .. }) if is_below(&key, Lock::SCOPE) => {}
                 done => return Ok(done?),
             }
         }
@@ -78,27 +79,11 @@ impl<S: Store> Team<S> {
         keys: &[Key],
         mine: Option<&Holding>,
     ) -> Result<Vec<Expected>, Error> {
-        if keys.is_empty() {
-            return Ok(Vec::new());
+        let mine = mine.iter().flat_map(|holding| &holding.locks).map(|(lock, _)| lock.clone()).collect();
+        match factkeep_app::unlocked(self.store(), keys, &mine, self.now()).await {
+            Err(factkeep_app::Error::Locked { key, task, until }) => Err(Error::Locked { key, task, until }),
+            Err(factkeep_app::Error::Store(error)) => Err(error.into()),
+            unlocked => Ok(unlocked?),
         }
-        let ours: BTreeSet<&Key> =
-            mine.iter().flat_map(|holding| &holding.locks).map(|(key, _)| key).collect();
-        let known = self.newest(keys.iter().map(lock_key).collect()).await?;
-        let now = self.now();
-        let mut expected = Vec::new();
-        for key in keys {
-            let lock = lock_key(key);
-            if ours.contains(&lock) {
-                continue;
-            }
-            let record = known.get(&lock);
-            if let Some(Lock { task: Some(task), until }) = record.and_then(|record| Lock::read(&record.fact))
-                && holds(until, now)
-            {
-                return Err(Error::Locked { key: key.clone(), task, until });
-            }
-            expected.push(Expected { key: lock, version: record.map(|record| record.version) });
-        }
-        Ok(expected)
     }
 }
