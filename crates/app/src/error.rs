@@ -82,7 +82,9 @@ impl Error {
             Self::FixedView => "fixed_view",
             Self::Busy => "busy",
             Self::Invalid(_)
-            | Self::Store(StoreError::MissingExpectation(_) | StoreError::DuplicateWrite(_)) => "invalid",
+            | Self::Store(
+                StoreError::MissingExpectation(_) | StoreError::DuplicateWrite(_) | StoreError::TooDeep(_),
+            ) => "invalid",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
             Self::NotAVault => "not_a_vault",

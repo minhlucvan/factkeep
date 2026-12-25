@@ -72,6 +72,8 @@ test says_its_version ... ok
 
 Tests that already passed prove nothing here. The breaks below show that the `init` test can fail. The two tests of the arguments and the version test only cover code that existed by then. These were written after the code and were never red: `a_fact_is_never_born_stale`, `a_move_changes_no_verdict_on_random_facts`, `questions_and_changes_can_move_between_threads`. The breaks show that the first two can fail.
 
+The nesting limit came with a later merge. `a_dry_run_checks_and_writes_nothing` was given a value that is too deep, and failed because a dry run accepted it, until the same check ran there.
+
 ## Green
 
 After merging the SQLite store:

@@ -5,7 +5,7 @@ mod common;
 
 use common::{Restless, World, block_on, get, given, key, noon, stale};
 use factkeep_app::{Change, Error, Written};
-use factkeep_contract::{Dependency, Status, Version};
+use factkeep_contract::{Dependency, MAX_NESTING, Status, Version};
 use serde_json::{Value, json};
 
 fn stated(value: i64) -> Value {
@@ -311,6 +311,12 @@ fn a_dry_run_checks_and_writes_nothing() {
     assert_eq!((tried.commit, tried.facts[0].version), (None, Version(1)));
     let late = block_on(world.facts.set(key("spend"), Version(1), given(json!({"value": 3})), true));
     assert_eq!(late.unwrap_err().report().code, "conflict");
+    let deep = (0..MAX_NESTING).fold(json!([]), |inner, _| json!([inner]));
+    for dry_run in [true, false] {
+        let fields = given(json!({"value": deep, "kind": "observed"}));
+        let refused = block_on(world.facts.add(key("deep"), fields, dry_run));
+        assert_eq!(refused.unwrap_err().report().code, "invalid", "dry run: {dry_run}");
+    }
     let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), true)).unwrap();
     assert_eq!((moved.written.commit, moved.written.facts.len()), (None, 2));
     assert_eq!(world.everything(), before);

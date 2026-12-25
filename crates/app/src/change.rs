@@ -183,6 +183,8 @@ impl<S: Store> Facts<S> {
 
     async fn finish(&self, plan: Plan, dry_run: bool) -> Result<Written, Error> {
         let Plan { writes, expected, mut facts } = plan;
+        // The store checks this too, but a dry run never reaches the store.
+        writes.iter().try_for_each(Write::check)?;
         if dry_run {
             return Ok(Written { commit: None, recorded_at: None, facts });
         }
