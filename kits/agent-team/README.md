@@ -96,6 +96,7 @@ factkeep login https://facts.example.com < key.txt
 **An agent of your own.** An agent is a folder of files, such as instructions and examples. Store it under the name on its key, and let a person accept it. From then on, each task it claims has that folder as `agent/`:
 
 ```sh
+unset FACTKEEP_AGENT
 mkdir writer
 echo '# Writer: short words, one idea in each sentence.' > writer/AGENTS.md
 FACTKEEP_PERSON=Ana factkeep artifact put agents/writer writer

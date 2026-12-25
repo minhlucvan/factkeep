@@ -65,6 +65,13 @@ commands::work_in_the_wrong_place_is_not_lost
 test result: FAILED. 11 passed; 7 failed; 0 ignored; 0 measured; 36 filtered out; finished in 6.31s
 ```
 
+An answer that the server refuses because it is too large: `cargo test -p factkeep-store-remote --test client`.
+
+```text
+an_answer_that_is_too_large_is_asked_for_in_parts: Backend("ask for fewer keys")
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+```
+
 These tests were never red before their code, so breaking on purpose has to speak for them: the store over HTTP, the files by hash, the lost answer over the real engine, `work_beside_the_agent_or_behind_a_dot_is_not_lost`, and the tests that close the gaps below.
 
 ## Broken on purpose
@@ -216,7 +223,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Totals: 18 passed, 0 failed (18 items)
 verify passed
 
-836 passed, 0 failed, 47 ignored
+836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored.
 ```
 
 ## Not run

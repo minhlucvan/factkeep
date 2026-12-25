@@ -213,3 +213,40 @@ fn every_part_of_a_large_question_asks_about_one_moment() {
     assert_eq!(block_on(store.get_many(&keys, At::Latest)).unwrap().len(), 2_500);
     assert_eq!(*moments.lock().unwrap(), vec![json!({"commit": 7}); 3]);
 }
+
+/// Scenario: remote-store: An answer would be too large
+#[test]
+fn an_answer_that_is_too_large_is_asked_for_in_parts() {
+    let moments = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&moments);
+    // It gives three facts at most, and never the one called `huge`.
+    let address = small(move |asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let (status, answer) = if asked.line.contains("/changed") {
+            ("200 OK", json!({"records": [], "upto": 7}))
+        } else {
+            let keys = ask["keys"].as_array().unwrap();
+            if keys.len() > 3 || keys.contains(&json!("huge")) {
+                ("413 Content Too Large", json!({"code": "too_large", "message": "ask for fewer keys"}))
+            } else {
+                kept.lock().unwrap().push(ask["at"].clone());
+                let record = |key: &Value| {
+                    json!({"key": key, "version": 1, "commit": 7, "recorded_at": "2026-12-26T00:00:00.000Z",
+                        "by": {}, "fact": Fact::new(json!(1), Kind::Asserted, Status::Proposed)})
+                };
+                ("200 OK", json!({"records": keys.iter().map(record).collect::<Vec<_>>()}))
+            }
+        };
+        (status.into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let mut keys: Vec<Key> = (0..10).map(|number| key(&format!("many/{number}"))).collect();
+    let found = block_on(store.get_many(&keys, At::Latest)).unwrap();
+    let found: Vec<Key> = found.into_iter().map(|record| record.unwrap().key).collect();
+    assert_eq!(found, keys, "each answer in its place");
+    let moments = std::mem::take(&mut *moments.lock().unwrap());
+    assert!(moments.len() >= 4 && moments.iter().all(|at| *at == json!({"commit": 7})), "{moments:?}");
+    keys.push(key("huge"));
+    let error = block_on(store.get_many(&keys, At::Latest)).unwrap_err().to_string();
+    assert!(error.contains("fewer keys"), "{error}");
+}

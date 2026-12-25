@@ -410,7 +410,7 @@ You can also set `FACTKEEP_STORE` and `FACTKEEP_KEY` and never log in. A key goe
 
 ### One task
 
-On a store without a server, say who you are with `FACTKEEP_AGENT` or `FACTKEEP_PERSON`. This planner asks for two tasks, and the second waits for the first:
+On a store without a server, say who you are with `FACTKEEP_AGENT` or `FACTKEEP_PERSON`. If both are set, you are the agent. This planner asks for two tasks, and the second waits for the first:
 
 ```sh
 export FACTKEEP_AGENT=planner
@@ -447,6 +447,7 @@ cd work
 echo '# Prices' > outputs/prices.md
 factkeep push --done
 cd ..
+unset FACTKEEP_AGENT
 ```
 
 ```text

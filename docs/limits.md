@@ -100,6 +100,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 ## Not tested
 
 - **Linux and Windows.** We have used Factkeep only on macOS.
+- **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
 - Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.
 - Notes that people have kept for years. Our tests use invented notes, up to 3,300 of them.
