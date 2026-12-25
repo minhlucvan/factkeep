@@ -18,4 +18,5 @@ pub mod workspace;
 mod writing;
 
 pub use error::{Error, Moved, Report};
+pub use reviewing::approved_version;
 pub use team::Team;

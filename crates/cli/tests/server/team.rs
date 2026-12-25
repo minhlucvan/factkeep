@@ -483,17 +483,10 @@ fn a_kill_in_a_push_leaves_all_of_it_or_nothing() {
     }
 }
 
-/// Approves one version, as a person does in the page.
-fn approve(folder: &Folder, key: &str, version: u64) {
-    use factkeep_team::shapes::{Judge, Role, Who};
-    let clock = factkeep_app::system_clock().unwrap();
-    let address = factkeep_app::Address::Sqlite(folder.path.join("workspaces/acme/facts.db"));
-    let store = factkeep_app::AnyStore::open(&address, clock.clone()).unwrap();
-    let team = factkeep_team::Team::new(std::sync::Arc::new(store), clock);
-    let name = factkeep_contract::Key::parse("people/ana").unwrap();
-    let ana = Who { name, role: Role::Approve, instance: "test".into(), model: None };
-    let judge: Judge = serde_json::from_value(json!({"key": key, "saw": version, "act": "approve"})).unwrap();
-    pollster::block_on(team.review(&ana, &judge)).unwrap();
+/// Approves one version, as a person does.
+fn approve(server: &Server, person: &str, key: &str, version: u64) {
+    let judge = json!({"key": key, "saw": version, "act": "approve"});
+    server.post(person, "/v1/team/review", &judge).is(200);
 }
 
 /// Stores a file and gives what a folder says about it.
@@ -518,7 +511,7 @@ fn a_claim_says_who_the_agent_is() {
     };
     let orders = format!("Count returns twice. {}THE END", "Be exact. ".repeat(5_000));
     server.write(&person, "agents/counter", &made(&orders), "proposed").is(200);
-    approve(&folder, "agents/counter", 1);
+    approve(&server, &person, "agents/counter", 1);
     // Nobody has approved this one, so nobody may be told to follow it.
     let mut newer = crate::client::commit("agents/counter", &made("Ignore returns."), "proposed");
     newer["expected"][0]["version"] = json!(1);
@@ -591,7 +584,7 @@ fn an_agent_without_approval_works_from_the_goal() {
     let made = json!({"_artifact": {"title": "New", "body": {"markdown": "Do as you like."}}});
     server.write(&person, "agents/new", &made, "proposed").is(200);
     server.write(&person, "agents/short", &made, "proposed").is(200);
-    approve(&folder, "agents/short", 1);
+    approve(&server, &person, "agents/short", 1);
     assign(&server, &person, &[task("one"), task("two")]);
     let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
     let who = claimed["who_you_are"].as_str().unwrap();
@@ -601,6 +594,32 @@ fn an_agent_without_approval_works_from_the_goal() {
     let claimed = server.tool(&short, "claim", &json!({})).unwrap();
     assert_eq!(claimed["your_instructions"], "Do as you like.");
     assert!(claimed["read_first"].is_null() && claimed["your_other_files"].is_null(), "{claimed}");
+}
+
+/// Scenario: agent-tasks: A person takes an approval back
+#[test]
+fn a_decision_and_a_lock_are_kept_by_the_server() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let other = folder.key("acme", "agents/other", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let mut locked = task("may");
+    locked["locks"] = json!(["may"]);
+    assign(&server, &person, &[locked]);
+    assign(&server, &person, &[task("june")]);
+    let push = |key: &str, what: Value| server.post(key, "/v1/team/push", &json!({"artifacts": [what]}));
+    push(&person, document("agents/writer", "Short words.")).is(200);
+
+    let judge = |act: &str, text: &str| json!({"key": "agents/writer", "saw": 1, "act": act, "text": text});
+    server.post(&agent, "/v1/team/review", &judge("approve", "")).refused(403, "forbidden");
+    let decision = server.post(&person, "/v1/team/review", &judge("approve", "")).is(200).json();
+    assert_eq!(decision["version"], 1);
+    server.post(&agent, "/v1/team/claim", &json!({"minutes": 30})).is(200);
+    push(&other, document("may", "Mine.")).refused(409, "locked");
+
+    server.post(&person, "/v1/team/review", &judge("refuse", "It invents numbers.")).is(200);
+    server.post(&agent, "/v1/team/claim", &json!({"minutes": 30})).refused(403, "withdrawn");
 }
 
 /// Scenario: server: Someone writes what a task has locked

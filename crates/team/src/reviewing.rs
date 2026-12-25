@@ -4,13 +4,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Record, Review, State, Status, Store,
-    Task, Write, is_kept,
+    Task, Version, Write, is_kept,
 };
-use factkeep_core::{blocks, find};
+use factkeep_core::{Approval, approval, blocks, find};
 
 use crate::Error;
 use crate::asking::too_long;
-use crate::index::is_below;
+use crate::index::{by_a_person, is_below};
 use crate::shapes::{Judge, Origin, Role, Who};
 use crate::team::{ROUNDS, Team};
 
@@ -146,6 +146,17 @@ impl<S: Store> Team<S> {
             })
         };
         Ok(versions.iter().rev().filter_map(origin).collect())
+    }
+}
+
+/// The newest version of an agent that a person approved and did not take back, given every version of it and of the
+/// decision about it, oldest first. A claim works with the same one.
+pub fn approved_version(versions: &[Record], decisions: &[Record]) -> Option<Version> {
+    let artifact = |record: &&Record| Artifact::read(&record.fact).is_some();
+    let versions: Vec<Record> = versions.iter().filter(artifact).cloned().collect();
+    match approval(&versions, decisions, by_a_person) {
+        Approval::Version(version) => Some(version),
+        Approval::Never | Approval::TakenBack => None,
     }
 }
 

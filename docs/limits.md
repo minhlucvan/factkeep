@@ -82,11 +82,15 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
 - **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
+- On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
 - A file can have at most 100 MB. A server can allow less.
 - **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
 - `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
 - On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
 - `factkeep review` works on a store on your computer. A server has its own [web app](server.md#the-web-app). What was approved there does not count in `factkeep review` on a copy, because it has no seal of yours.
+- **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
+- `find --status proposed` also lists what is approved, because an approval does not change the fact. `inbox` and `check` show what still waits.
 
 ## Teams of agents
 
@@ -106,6 +110,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 ## Not tested
 
 - **Linux and Windows.** We have used Factkeep only on macOS.
+- **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
 - Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.
 - Notes that people have kept for years. Our tests use invented notes, up to 3,300 of them.

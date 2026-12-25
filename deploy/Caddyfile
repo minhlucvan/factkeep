@@ -1,0 +1,4 @@
+# TLS in front of a Factkeep server on the same computer. Put in your own name.
+facts.example.com {
+	reverse_proxy 127.0.0.1:4600
+}

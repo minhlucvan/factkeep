@@ -387,8 +387,11 @@ pub(super) fn fetch(
 /// The task for the agent to read.
 fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_agent: bool) -> String {
     let Task { title, goal, asked_by, note, .. } = task;
-    let mut text =
-        format!("# {title}\n\n{goal}\n\nAsked by {asked_by}. The task is `{}`.\n", claimed.held.task);
+    let mut text = format!(
+        "# {title}\n\n{goal}\n\nEvery result goes below `outputs/`. If the goal names \
+        `reports/may.md`, write `outputs/reports/may.md`. Nothing else is sent.\n\nAsked by {asked_by}. The task is `{}`.\n",
+        claimed.held.task
+    );
     if !note.is_empty() {
         text += &format!("\n## What was said last\n\n{note}\n");
     }
@@ -409,10 +412,11 @@ fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_agent: bool) -
     }
     text + "\n## How to give it back\n\n\
         - Write each result into `outputs/`. The path is its name: `outputs/reports/weekly.md` becomes \
-        `reports/weekly`. Use only a-z, 0-9, `.`, `_` and `-`.\n\
+        `reports/weekly`. What you keep for yourself goes into `scratch/`. Use only a-z, 0-9, `.`, `_` and `-`.\n\
         - A folder that ends in `.folder` is one result with several files, such as `outputs/site.folder/`.\n\
         - To change an artifact you were given, change its file in `inputs/`.\n\
-        - Facts go into `facts.json`, such as `[{\"key\": \"team/spend\", \"set\": {\"value\": 5}}]`.\n\
+        - Facts go into `facts.json`, such as `[{\"key\": \"team/spend\", \"set\": {\"value\": 5, \"kind\": \"extracted\", \
+        \"source\": \"may.md\"}}]`. To change a fact, add \"saw\" with the version you read.\n\
         - Tasks for others go into `next.json`, such as \
         `[{\"name\": \"check\", \"title\": \"Check the report\", \"goal\": \"Compare each number with its source.\"}]`.\n\
         - Run `factkeep push` here to save your work, and `factkeep push --done` when the goal is reached.\n\

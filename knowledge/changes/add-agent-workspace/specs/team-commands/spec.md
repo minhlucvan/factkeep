@@ -43,9 +43,35 @@ An agent SHALL be able to see, claim, pull, renew, push, ask about and give up a
 - **WHEN** an agent asks a question about its task
 - **THEN** the task waits, only a person can answer, and the next pull brings the answer
 
+#### Scenario: A person looks into the inbox
+- **GIVEN** a question of an agent and an artifact that nobody has accepted
+- **WHEN** someone who may approve runs `inbox`
+- **THEN** both are listed first, each with the command that settles it, and those commands work as they are printed
+
+#### Scenario: Another task holds the key
+- **GIVEN** a task that is claimed and locks `reports/may`
+- **WHEN** someone else writes `reports/may`
+- **THEN** nothing is written, and the message names the task and when its lock ends
+
+#### Scenario: A person approves a version
+- **WHEN** a person runs `approve` or `refuse` with the version that they read
+- **THEN** the decision is stored about that version and no new version is made, and an agent that tries it is refused
+
+#### Scenario: A person forgets the version
+- **WHEN** `approve` or `refuse` runs without a version
+- **THEN** nothing is decided, and the message names the newest version and how to read it
+
+#### Scenario: A person puts up an agent of their own
+- **WHEN** a person runs `artifact put` with `--approve`
+- **THEN** the version is written and then approved, and someone who may not approve is refused before anything is written
+
+#### Scenario: An agent pushes after its question
+- **WHEN** an agent has asked a question and pushes before the answer
+- **THEN** it is told that the task waits for the answer, and what to do after it
+
 #### Scenario: An agent is a folder
-- **WHEN** `agent pull` names an agent that has an accepted version and a newer proposal
-- **THEN** its files come in the accepted version, and an agent without one is refused
+- **WHEN** `agent pull` names an agent that has an approved version and a newer proposal
+- **THEN** its files come in the approved version, and an agent without one is refused
 
 ### Requirement: A loop needs little
 The example SHALL start one agent program for each claimed task, and end the claim of a program that fails.

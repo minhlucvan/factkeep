@@ -2,8 +2,8 @@ use std::path::Path;
 
 use factkeep_app::visible;
 use factkeep_contract::{Dependency, State};
-use factkeep_team::shapes::{Assigned, Claimed, Inbox, Line, Outbox};
-use factkeep_team::workspace::{Changes, Pulled, Sent};
+use factkeep_team::shapes::{Assigned, Claimed, ForPerson, Inbox, Line, Outbox};
+use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
 pub fn nothing_ready() -> String {
     "No task is ready. To wait for one: factkeep inbox --wait\n".into()
@@ -28,7 +28,7 @@ pub fn line(line: &Line) -> String {
         "{}  version {}, {}\n  {}\n",
         line.key,
         line.version.0,
-        state(&line.state),
+        if line.blocked_by.is_empty() { state(&line.state) } else { "blocked".into() },
         visible(&line.title)
     );
     if !line.blocked_by.is_empty() {
@@ -43,8 +43,11 @@ fn lines(all: &[Line]) -> String {
 }
 
 pub fn inbox(inbox: &Inbox) -> String {
-    let Inbox { you, holds, ready, ready_total, .. } = inbox;
+    let Inbox { you, holds, ready, ready_total, person, .. } = inbox;
     let mut text = format!("You are {}\n", you.name);
+    if let Some(person) = person {
+        text += &waiting(person);
+    }
     if !holds.is_empty() {
         text += &format!("\nYou hold {}:\n{}", tasks(holds.len()), lines(holds));
     }
@@ -57,6 +60,41 @@ pub fn inbox(inbox: &Inbox) -> String {
         text += &format!("and {} more\n", ready_total - ready.len());
     }
     text + "\nNext:\n  factkeep pull\n"
+}
+
+/// What only a person can settle, each with the command that does it.
+fn waiting(person: &ForPerson) -> String {
+    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total } = person;
+    let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
+        0 => String::new(),
+        more => format!("  and {more} more\n"),
+    };
+    let mut text = String::new();
+    if !questions.is_empty() {
+        text += "\nThese wait for your answer:\n";
+        for one in questions {
+            text += &line(one);
+            text += &format!("  factkeep answer {} 'your answer' --saw {}\n", one.key, one.version.0);
+        }
+        text += &more(*questions_total, questions.len());
+    }
+    let drafts = [
+        (
+            "These artifacts wait until you approve them. Read each first",
+            "artifact get",
+            artifacts,
+            artifacts_total,
+        ),
+        ("These facts wait until you approve them. Read each first", "get", facts, facts_total),
+    ];
+    for (words, read, all, total) in drafts.into_iter().filter(|(_, _, all, _)| !all.is_empty()) {
+        text += &format!("\n{words}, with `factkeep {read} KEY`:\n");
+        for Dependency { key, version } in all {
+            text += &format!("{key}  version {}\n  factkeep approve {key} --saw {}\n", version.0, version.0);
+        }
+        text += &more(*total, all.len());
+    }
+    text
 }
 
 pub fn outbox(outbox: &Outbox) -> String {
@@ -115,9 +153,14 @@ fn paths(all: &[String]) -> String {
 pub fn changes(changes: &Changes) -> String {
     let Changes { new, changed, facts, next, not_sent, asides } = changes;
     let mut text = String::new();
-    let some =
-        [("New:", new), ("Changed:", changed), ("These stay here, because they are no results:", not_sent)];
-    for (words, all) in some.into_iter().filter(|(_, all)| !all.is_empty()) {
+    if !not_sent.is_empty() {
+        text += "A push is refused until you move these, or put them into scratch/:\n";
+        for Stray { path, instead } in not_sent {
+            text += &format!("  {}  belongs in {}\n", visible(path), visible(instead));
+        }
+    }
+    for (words, all) in [("New:", new), ("Changed:", changed)].into_iter().filter(|(_, all)| !all.is_empty())
+    {
         text += &format!("{words}\n{}", paths(all));
     }
     if *facts > 0 {
@@ -137,13 +180,10 @@ pub fn written(all: &[Dependency]) -> String {
 }
 
 pub fn sent(sent: &Sent) -> String {
-    let Sent { written: all, tasks, not_sent, finished } = sent;
+    let Sent { written: all, tasks, finished } = sent;
     let mut text = written(all);
     for task in tasks {
         text += &format!("{task}  asked for\n");
-    }
-    if !not_sent.is_empty() {
-        text += &format!("These stay here, because they are no results:\n{}", paths(not_sent));
     }
     text += match (finished, all.is_empty() && tasks.is_empty()) {
         (true, _) => "The task is finished.\n",

@@ -32,15 +32,6 @@ pub(crate) enum Laid {
     Folder(Vec<(String, Source)>),
 }
 
-/// Every file that an artifact keeps outside the store.
-pub(crate) fn outside(body: &Body) -> Vec<&str> {
-    match body {
-        Body::File(File { bytes: Bytes::Outside { sha256, .. }, .. }) => vec![sha256],
-        Body::Folder(files) => files.values().map(|file| &*file.sha256).collect(),
-        _ => Vec::new(),
-    }
-}
-
 /// Turns an artifact into files. The contract has checked its paths.
 pub(crate) fn lay(body: Body) -> Result<Laid, String> {
     let text = |ending: &str, text: String| Laid::One(ending.into(), Source::Here(text.into_bytes()));

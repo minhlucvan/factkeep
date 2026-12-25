@@ -1,10 +1,16 @@
 # A server for a team
 
-One server keeps the facts, files and tasks of one or many teams. An agent or a person needs only a key. The commands are in [Commands](commands.md#run-a-server).
+One server keeps the facts, files and tasks of one or many teams. An agent or a person needs only a key.
 
-## Start one
+This page first starts a server on your own computer, in about five minutes. Then it makes one that other computers can use. [A team of agents](agent-team.md) shows the work itself. The commands are in [Commands](commands.md#run-a-server).
 
-Make a folder, a workspace for the team, and a key for yourself:
+## Start on your computer
+
+You need the program `factkeep`. [Start](start.md#install) says how to install it.
+
+### 1. Make the server and your key
+
+A server is a folder. In it, each team has a **workspace** of its own.
 
 ```sh
 factkeep server init team
@@ -12,38 +18,189 @@ factkeep server workspace add acme --dir team
 factkeep server key add --workspace acme --name people/ana --role manage --dir team
 ```
 
-The last command prints the key. **Nobody can see it again**, so put it into your password manager. Then start the server:
+```text
+Made the folder of a server: team
+Next:
+  factkeep server workspace add NAME --dir team
+Made the workspace acme
+Next:
+  factkeep server key add --workspace acme --name people/YOU --role manage --dir team
+Keep this key now: nobody can see it again. Its id is ...
+fk_...
+```
 
+The line that begins with `fk_` is your key. Put it into your password manager now.
+
+### 2. Run it
+
+<!-- keeps running -->
 ```sh
 factkeep server run team
 ```
 
-It runs until you press Ctrl-C, and listens on `127.0.0.1:4600`. Open that address in a browser and sign in with your key.
+It says `listening on http://127.0.0.1:4600` and runs until you press Ctrl-C. Leave it running, and open a second terminal in the same folder. If another program has that port, add `--listen 127.0.0.1:4601`, and use 4601 everywhere below, also in the files for a service and a proxy.
+
+Ask whether it runs:
+
+```sh
+curl http://127.0.0.1:4600/healthz
+```
+
+```json
+{"ok": true}
+```
+
+Open <http://127.0.0.1:4600> in a browser and sign in with your key.
+
+### 3. Let an agent in
+
+Every agent gets a key of its own. This keeps the key in the terminal that you are in, and shows it to nobody:
+
+```sh
+FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team | head -n 1)
+export FACTKEEP_KEY
+curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/me
+```
+
+The answer names the workspace `acme`, the name `agents/researcher` and the role `work`. The server works. Go on with [A team of agents](agent-team.md), or read on to let other computers in.
+
+## What to know about the folder
 
 - **One server for one folder.** A second one is refused. The other commands work while it runs.
 - **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys.
-- **Do not write to `facts.db` with another program** while the server runs. It would go around the rights below.
+- **Do not write to `facts.db` with another program** while the server runs. It would go around the rights of the keys.
+
+## Stop it and start it
+
+| It runs | Stop | Start |
+| --- | --- | --- |
+| In a terminal | Ctrl-C, or `kill` with its process id | `factkeep server run team` |
+| With systemd | `sudo systemctl stop factkeep` | `sudo systemctl start factkeep` |
+| With launchd | `launchctl bootout gui/$(id -u)/factkeep` | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/factkeep.plist` |
+| In a container | `docker stop factkeep` | `docker start factkeep` |
+
+Stopping takes at most a minute: requests that wait end, and those that run are finished. Then agents go on with their next request, and people sign in again. If the server is killed instead, everything that it answered is still there.
+
+## Let other computers in
+
+Three parts work together on one computer: the server, a service that starts it again when it stops, and a proxy that encrypts. The server speaks HTTP without encryption, so on its own it refuses every address that others can reach.
+
+The files that this part uses are in the folder [`deploy`](../deploy). Run its commands in a copy of the repository.
+
+### Linux: a service with systemd
+
+The service runs as a user of its own, who can write only to `/var/lib/factkeep`. It expects [the proxy](#the-proxy): without it, nobody can sign in with a browser.
+
+```sh
+sudo install "$(command -v factkeep)" /usr/local/bin/factkeep
+sudo useradd --system --home-dir /var/lib/factkeep --create-home --shell /usr/sbin/nologin factkeep
+sudo -u factkeep factkeep server init /var/lib/factkeep/team
+sudo -u factkeep factkeep server workspace add acme --dir /var/lib/factkeep/team
+sudo -u factkeep factkeep server key add --workspace acme --name people/ana --role manage --dir /var/lib/factkeep/team
+sudo cp deploy/factkeep.service /etc/systemd/system/
+sudo systemctl enable --now factkeep
+systemctl status factkeep
+```
+
+The third `factkeep` line prints your key. `journalctl -u factkeep` shows the log. After a change to the file of the service, run `sudo systemctl daemon-reload` and start it again.
+
+### Mac: a service with launchd
+
+This one runs while you are signed in, and starts again after a crash. It uses the folder `factkeep` in your home folder, and the program in `~/.cargo/bin`, where `cargo install` puts it. If `command -v factkeep` names another place, change the line in the file.
+
+```sh
+mkdir -p ~/factkeep ~/Library/LaunchAgents
+factkeep server init ~/factkeep/team
+factkeep server workspace add acme --dir ~/factkeep/team
+factkeep server key add --workspace acme --name people/ana --role manage --dir ~/factkeep/team
+cp deploy/factkeep.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/factkeep.plist
+```
+
+The log is `~/factkeep/server.log`. A Mac that sleeps does not answer, so turn sleep off in the system settings. If other computers should use the server, put [the proxy](#the-proxy) on the same Mac and add `--behind-tls-proxy` to the line in the file.
+
+### Or a container
+
+```sh
+docker build -f deploy/Containerfile -t factkeep .
+docker volume create factkeep
+docker run --rm -v factkeep:/data factkeep server init /data/team
+docker run --rm -v factkeep:/data factkeep server workspace add acme --dir /data/team
+docker run --rm -v factkeep:/data factkeep server key add --workspace acme --name people/ana --role manage --dir /data/team
+docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v factkeep:/data -p 127.0.0.1:4600:4600 factkeep
+```
+
+- **Keep `127.0.0.1:` in the last line.** Without it, the port is open to every computer that can reach yours, without encryption.
+- It expects [the proxy](#the-proxy) on the same computer.
+- For the other commands on this page, put `docker exec factkeep /factkeep` in place of `factkeep`, and `/data/team` in place of `team`.
+- A backup must go into `/data` too. `docker cp factkeep:/data/team-copy .` brings it out.
+- To go back to a backup, stop and remove the container. Then type the last line again and add `server run /data/team-copy --listen 0.0.0.0:4600 --behind-tls-proxy` at its end.
+
+### The proxy
+
+With [Caddy](https://caddyserver.com), the file [`deploy/Caddyfile`](../deploy/Caddyfile) is the whole configuration.
+
+1. Choose a name, such as `facts.example.com`, and let it lead to this computer in the DNS.
+2. Open the ports 80 and 443, so that Caddy can get a certificate. Do not open 4600.
+3. Put your name into the file, in place of `facts.example.com`.
+4. Install the file, and ask through the proxy:
+
+```sh
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl https://facts.example.com/healthz
+```
+
+Agents then use `https://facts.example.com/mcp`. Caddy needs no other setting. Another proxy works too, if it does this:
+
+- **It passes on `Host`** as it came. Without it, nobody can sign in with a browser.
+- **It waits** at least 90 seconds for an answer, because a request can wait a minute for news.
+- **It takes large files**, up to the 100 MB that the server takes.
+
+Give `--behind-tls-proxy` only if there is such a proxy. It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
 
 ## Keys
 
-A key opens one workspace, under one name and with one role. No request can say something else. Give each agent and each person a key of their own:
-
-```sh
-factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team
-factkeep server key list --dir team
-```
+A key opens one workspace, under one name and with one role. No request can say something else. Give each agent and each person a key of their own.
 
 | Role | What it may do |
 | --- | --- |
 | `read` | Read facts, files and tasks |
 | `work` | Also send files, write proposals, and ask for, claim and finish tasks |
-| `approve` | Also accept facts, decide on artifacts, and answer for tasks that wait |
+| `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | Also make and end keys of the workspace in the browser |
 
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person accepts it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
-- **If a key is lost,** end it with `factkeep server key end` and its id. It stops within two seconds, also in a server that runs.
-- The server keeps only a SHA-256 of each key.
+- The server keeps only a SHA-256 of each key, so it cannot show one again.
+
+### Hand one over
+
+Whoever has a key can use it. So:
+
+- **To a person:** share it through a password manager, not in a chat or an email.
+- **To an agent:** put it where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
+- **With an end:** `--days 90` ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
+
+### End one, or lose one
+
+List the keys. The first column is the id. These lines show them all, and then end every key of one name. To end only one, give its id to `factkeep server key end`.
+
+```sh
+factkeep server key list --dir team
+for id in $(factkeep server key list --dir team | grep " agents/researcher " | cut -d " " -f 1); do
+  factkeep server key end "$id" --dir team
+done
+```
+
+The key stops within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
+
+1. End it at once, with every other key of the same name.
+2. Look for its workspace and name in [the log](#the-log). After the end, its requests are in the log without a name, with the result 401.
+3. See what that name wrote. Make a [backup](#back-it-up), and ask the copy: `factkeep find --by agents/researcher --store sqlite://team-copy/workspaces/acme/facts.db`. What an agent wrote is only `proposed`, and older versions are all still there.
+4. Make a new key with the same name.
+
+If you lose your own key and it was the only one with `manage`, make another on the computer of the server. The commands there need no key.
 
 ## The web app
 
@@ -66,62 +223,51 @@ Open the address of the server and sign in with your key. The app has four pages
 - **You stay signed in for seven days**, or until the server starts again. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
 
-## Connect an agent
-
-An agent can use the command line or MCP. With a shell, the command line is the better way for work on files. It needs the program `factkeep` and one login on its computer:
-
-```sh
-factkeep login https://facts.example.com < key.txt
-```
-
-After that `factkeep inbox` shows its tasks, and every other command works on this server too. [Work in a team](commands.md#work-in-a-team) shows the whole way of a task.
-
-For MCP, any program that speaks MCP over HTTP and can send a header works. For Claude Code, with the key in `FACTKEEP_KEY`:
-
-```sh
-claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header "Authorization: Bearer $FACTKEEP_KEY"
-```
-
-The agent gets the [tools for facts](for-agents.md#mcp-server) and six for the team:
-
-| Tool | What it does |
-| --- | --- |
-| `inbox` | Shows the tasks that the agent holds and those it can claim |
-| `claim` | Takes a task and gives its goal and its inputs with their texts |
-| `read` | Reads a document, or a file in it |
-| `push` | Gives back documents and facts, and ends the task |
-| `assign` | Asks for new tasks |
-| `hold` | Asks for more time, asks a person, or gives a task up |
-
-If you run several copies of an agent with one key, give each its own name in the header `X-Factkeep-Instance`. `X-Factkeep-Model` names the model.
-
-## Let other computers in
-
-The server speaks HTTP without encryption, so it refuses an address that others can reach. Put a proxy with TLS in front and say so:
-
-```sh
-factkeep server run team --behind-tls-proxy
-```
-
-With [Caddy](https://caddyserver.com) on the same computer, this is the whole configuration: `facts.example.com { reverse_proxy 127.0.0.1:4600 }`.
-
-- **The proxy must pass on `Host`** as it came. Caddy does. Without it, nobody can sign in with a browser.
-- **The proxy must wait** at least 90 seconds for an answer, because a request can wait a minute for news.
-- **Without a proxy, leave `--behind-tls-proxy` out.** It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
-
 ## Back it up
 
 ```sh
 factkeep server backup team team-copy
 ```
 
-The copy is a folder that a server can run on, with every file that its facts name. You can make it while the server runs. Do not copy the folder by hand meanwhile.
+```text
+Copied to team-copy
+```
 
-The copy also holds the keys as they were. If you go back to it, end the keys again that you ended since.
+You can do this while the server runs. A folder that is there already is refused, so give each copy a new name. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
 
-## Stop it
+For a copy each night at three o'clock, run `sudo crontab -u factkeep -e` and add this line. Move the copies to another computer, and delete old ones:
 
-Ctrl-C or the signal `TERM` ends requests that wait, finishes those that run, and takes at most a minute. If the server is killed, everything that it answered is still there. After an update, stop it and start the new one: agents go on with their next request.
+`0 3 * * * /usr/local/bin/factkeep server backup /var/lib/factkeep/team /var/lib/factkeep/copy-$(date +\%F)`
+
+## Go back to a backup
+
+Try this once before you need it. [Stop the server](#stop-it-and-start-it), put the broken folder aside, and start on the copy:
+
+<!-- stops the server -->
+```sh
+mv team team-broken
+cp -R team-copy team
+```
+
+<!-- keeps running -->
+```sh
+factkeep server run team
+```
+
+- **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
+- **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
+- **Restart programs that follow changes.** They remember a number that is too high now, and would hear nothing for a while.
+
+**A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
+
+## Update it
+
+1. Make a backup.
+2. Stop the server.
+3. Put the new program in place of the old one, in the way you installed it. For a container, build it again and run `docker rm factkeep`.
+4. Start the server. For a container, that is the last `docker run`.
+
+If a newer version changes how the folder is kept, the older program refuses it. Then go back with your backup.
 
 ## The log
 
@@ -132,8 +278,13 @@ The server writes one line for each request to standard error: the time, the rou
 Everything below `/v1` takes and gives JSON, with the header `Authorization: Bearer` and your key:
 
 ```sh
-curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/me
+FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/reader --role read --dir team)
 curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/store/get -d '{"keys": ["team/spend"]}'
+```
+
+```text
+Keep this key now: nobody can see it again. Its id is ...
+{"records":[null]}
 ```
 
 | Route | What it does |
@@ -142,7 +293,7 @@ curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/store/get
 | `GET /v1/me` | Your workspace, name and role, and when your key ends |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
-| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `outbox`, `task`, `board`, `changed` | The tasks. The shapes are in `crates/team/src/shapes.rs`. `inbox` and `changed` take `wait`, up to 60 seconds, and then answer as soon as there is news |
+| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `task`, `board`, `changed` | The tasks. The shapes are in `crates/team/src/shapes.rs`. `inbox` and `changed` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:

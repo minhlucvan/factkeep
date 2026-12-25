@@ -96,6 +96,26 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         #[arg(long)]
         drop: bool,
     },
+    /// Approve one version of a fact or an artifact. Only for a person who may approve
+    #[command(after_help = "Example: factkeep approve reports/weekly --saw 2")]
+    Approve {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// The version that you read. Without it, nothing is decided and the newest one is named
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+    },
+    /// Refuse one version of a fact or an artifact, or take an approval back. Only for a person who may approve
+    #[command(after_help = "Example: factkeep refuse reports/weekly 'June is missing.' --saw 2")]
+    Refuse {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// What is wrong
+        why: String,
+        /// The version that you read. Without it, nothing is decided and the newest one is named
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+    },
     /// Ask others for tasks, from JSON. All are made, or none
     #[command(after_help = "\
 Example of a file, where `sum` waits for both others:
@@ -135,7 +155,7 @@ pub struct ClaimArg {
 
 #[derive(Debug, Subcommand)]
 pub enum AgentCommand {
-    /// Make a folder with the newest version of an agent that a person accepted
+    /// Make a folder with the newest version of an agent that a person approved
     #[command(after_help = "Example: factkeep agent pull researcher")]
     Pull {
         /// Its name: `researcher` means agents/researcher
@@ -170,5 +190,8 @@ pub enum ArtifactCommand {
         /// What a person calls it. Without it, its first heading or the name it had
         #[arg(long)]
         title: Option<String>,
+        /// Approve it at once, such as an agent of your own. Only for a person who may approve
+        #[arg(long)]
+        approve: bool,
     },
 }
