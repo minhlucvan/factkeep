@@ -22,6 +22,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
+- [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons
@@ -38,15 +39,15 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
-- [[specs/asking/spec|asking]]: 17 scenarios
+- [[specs/asking/spec|asking]]: 18 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 19 scenarios
-- [[specs/command-line/spec|command-line]]: 17 scenarios
+- [[specs/command-line/spec|command-line]]: 19 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/review/spec|review]]: 7 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 26 scenarios
-- [[specs/vault-store/spec|vault-store]]: 37 scenarios
+- [[specs/store/spec|store]]: 29 scenarios
+- [[specs/vault-store/spec|vault-store]]: 39 scenarios
 
 ## Open changes
 

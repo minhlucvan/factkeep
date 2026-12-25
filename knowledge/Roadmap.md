@@ -32,6 +32,15 @@ Plugins follow [[D-plugins-are-programs]]. Selectors come first, right after 0.1
 
 **The main direction:** [[D-sources-in-surfaces-out]] joins 0.2 and 0.5 into one loop, from any source to any document. The owner agreed on 25 December 2026. Its first slice is built next, and ships after 0.1 and the review app: a local folder in, two formulas, and one report out as Markdown, HTML and CSV. An S3 folder as a source is a connector, and is not the S3 store below.
 
+**The core:** [[D-the-core-is-a-ledger]] says what every adapter goes through, and which parts of a ledger are still missing.
+
+**Who may do what:** the owner asked on 25 December 2026 for access and scopes by team, role, person and agent. To settle in its design, together with [[D-accounts-stay-separate]]:
+
+- **Identity.** A person or an agent signs in, and an agent acts for a person or a team. The author that 0.1 stores is only what a writer said, and never gives a right.
+- **Roles belong to a space.** For example: read, propose, write, approve, manage. An agent never gets more than whoever it acts for. An agent cannot approve its own work.
+- **Where it is enforced.** Whoever can open the file or folder can read it all. So rights need a server between the agents and the store, and a local vault has only the rights of its files and of Git.
+- **When.** Spaces are planned for 0.3 and accounts for 0.4. Spaces that must hold against a wrong or hostile agent need the identity first, so either it moves to 0.3, or 0.3 says that its spaces only keep things tidy.
+
 The owner asked for the S3 store on 25 December 2026. It is an equal store under [[D-one-store-contract]], for S3 and services that speak its protocol. To settle in its design:
 
 - **No lost update.** Each commit is one new object that is written only if its number is still free, so of two writers one wins and the other gets a conflict. A service without conditional writes is refused when the store is opened.
