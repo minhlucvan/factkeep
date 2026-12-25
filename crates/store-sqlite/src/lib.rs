@@ -8,8 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use factkeep_contract::{
-    At, Clock, CommitId, Committed, Expected, Fact, Key, Page, Record, Store, StoreError, Timestamp, Version,
-    Write,
+    At, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Version, Write,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
@@ -136,19 +135,6 @@ fn ranges(scope: Option<&Key>, after: Option<&Key>) -> Vec<(String, String)> {
     whole.into_iter().map(|(from, to)| (from.max(first.clone()), to)).filter(|(from, to)| from < to).collect()
 }
 
-/// The fact as JSON, if reading it back gives the same fact.
-fn to_json(key: &Key, fact: &Fact) -> Result<String, StoreError> {
-    let refused = |reason: String| {
-        StoreError::Backend(format!(
-            "`{key}` holds a value that could not be read back, so nothing was written: {reason}: \
-             make it simpler, with fewer lists and objects nested inside each other"
-        ))
-    };
-    let json = serde_json::to_string(fact).map_err(|error| refused(error.to_string()))?;
-    let back: Fact = serde_json::from_str(&json).map_err(|error| refused(error.to_string()))?;
-    if back == *fact { Ok(json) } else { Err(refused("it changes on the way".into())) }
-}
-
 fn count(number: i64) -> Result<u64, StoreError> {
     u64::try_from(number).map_err(|_| damaged("a number is negative"))
 }
@@ -197,7 +183,9 @@ impl Store for SqliteStore {
     async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
         let seen: HashSet<&Key> = expected.iter().map(|seen| &seen.key).collect();
         let mut written = HashSet::new();
-        for Write { key, .. } in &writes {
+        for write in &writes {
+            write.check()?;
+            let key = &write.key;
             if !written.insert(key) {
                 return Err(StoreError::DuplicateWrite(key.clone()));
             }
@@ -231,7 +219,9 @@ impl Store for SqliteStore {
                 versions.push(record.version);
                 continue;
             }
-            let json = to_json(key, fact)?;
+            let json = serde_json::to_string(fact).map_err(|error| {
+                StoreError::Backend(format!("`{key}` could not be written as JSON: {error}"))
+            })?;
             if !changed {
                 add(&transaction, ADD_COMMIT, params![next, recorded_at.as_millis()])?;
                 changed = true;
@@ -259,7 +249,7 @@ mod tests {
     use std::sync::Arc;
 
     use factkeep_conformance::{TestClock, block_on};
-    use factkeep_contract::{Kind, Status};
+    use factkeep_contract::{Fact, Kind, Status};
 
     use super::*;
 

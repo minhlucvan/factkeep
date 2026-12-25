@@ -439,8 +439,8 @@ fn refuses_a_fact_it_could_not_read_back() {
         commit(&store, &[(key("a"), json!(1)), (key("deep"), nested(200))], None).unwrap_err().to_string();
     assert!(error.contains("`deep`") && error.contains("nested"), "{error}");
     assert!(latest(&store, "a").is_none());
-    put(&store, "deep", nested(100), None);
-    assert_eq!(latest(&store, "deep").unwrap().fact.value, nested(100));
+    put(&store, "deep", nested(64), None);
+    assert_eq!(latest(&store, "deep").unwrap().fact.value, nested(64));
 }
 
 #[test]

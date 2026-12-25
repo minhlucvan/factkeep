@@ -96,6 +96,7 @@ impl Store for MemoryStore {
         let mut history = self.lock()?;
         let mut written = BTreeSet::new();
         for write in &writes {
+            write.check()?;
             if !written.insert(&write.key) {
                 return Err(StoreError::DuplicateWrite(write.key.clone()));
             }

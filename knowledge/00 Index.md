@@ -40,7 +40,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/review/spec|review]]: 7 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 23 scenarios
+- [[specs/store/spec|store]]: 26 scenarios
 
 ## Open changes
 
