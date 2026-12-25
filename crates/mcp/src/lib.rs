@@ -10,6 +10,7 @@ mod tools;
 
 use factkeep_app::{Error, Facts, View};
 use factkeep_contract::{Author, Store};
+use pollster::block_on;
 use rmcp::model::{JsonObject, Tool};
 
 pub use calls::{Writes, nested};
@@ -22,7 +23,8 @@ pub use tools::instructions;
 /// that its client gives itself.
 pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author) -> Result<(), Error> {
     let (seen, notes) = (facts.at(view)?, facts.at(view)?);
-    let problems = Box::new(move || Ok(notes.problems()?.unwrap_or_default()));
+    let problems =
+        Box::new(move || Ok([notes.problems()?.unwrap_or_default(), block_on(notes.behind())?].concat()));
     server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, problems))
 }
 

@@ -239,12 +239,25 @@ pub struct Check {
     pub problems: Option<Vec<Problem>>,
     /// The facts that need attention.
     pub findings: Vec<Finding>,
+    /// Files made from facts that do not show what the store holds now.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Problem>,
+}
+
+/// What `build` did, or would do.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Built {
+    /// The files that changed.
+    pub files: Vec<String>,
+    /// The files that it left alone, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<Problem>,
 }
 
 impl Check {
     /// Whether there is nothing to do.
     pub fn is_clean(&self) -> bool {
-        self.findings.is_empty() && self.problems.as_ref().is_none_or(Vec::is_empty)
+        self.findings.is_empty() && self.files.is_empty() && self.problems.as_ref().is_none_or(Vec::is_empty)
     }
 }
 
@@ -512,6 +525,9 @@ pub struct Written {
     pub recorded_at: Option<Timestamp>,
     /// The facts, in the order given.
     pub facts: Vec<WrittenFact>,
+    /// What went wrong after the facts were stored.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 /// One fact in a change.

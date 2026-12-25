@@ -14,6 +14,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No review app.** It is being built.
 - **No approval by a person** without a server. An agent can set any status, so `supported` does not show that a person agreed. On a [server](server.md), an agent can only propose.
 - **No command to copy a store** from a vault to SQLite or back.
+- **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
 ## Reserved for later
 

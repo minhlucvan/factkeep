@@ -322,7 +322,7 @@ impl<S: Store> Calls<S> {
         let total = facts.len();
         let facts = fit(facts);
         let commit = written.commit.map(|commit| commit.0);
-        Ok(json(&Wrote { commit, dry_run, more: total - facts.len(), facts }))
+        Ok(json(&Wrote { commit, dry_run, more: total - facts.len(), facts, warnings: written.warnings }))
     }
 }
 
