@@ -1,0 +1,51 @@
+//! The behaviour every store must show, as one shared test suite.
+//!
+//! A store runs all of it with one line in its own tests:
+//! `factkeep_conformance::store_tests!(MyStore::new());`
+
+mod behaviours;
+
+pub use behaviours::*;
+pub use pollster::block_on;
+
+/// Makes one test per behaviour. The expression must return a new, empty store each time.
+#[macro_export]
+macro_rules! store_tests {
+    ($make:expr) => {
+        $crate::store_tests!(@each $make;
+            reads_back_in_order
+            refuses_a_commit_that_saw_an_old_version
+            writes_all_or_nothing
+            refuses_a_write_without_an_expected_version
+            refuses_two_writes_to_one_key
+            checks_facts_that_were_only_read
+            keeps_old_versions_readable
+            refuses_an_unknown_commit
+            lists_a_scope_by_whole_segments
+            lists_in_pages
+            lets_one_of_many_writers_win
+        );
+    };
+    (@each $make:expr; $($behaviour:ident)*) => {
+        $(
+            #[test]
+            fn $behaviour() {
+                $crate::block_on($crate::$behaviour($make));
+            }
+        )*
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    /// A behaviour left out of the macro would never run, and nothing else would notice.
+    #[test]
+    fn every_behaviour_is_in_the_macro() {
+        let listed: Vec<_> = include_str!("lib.rs").lines().map(str::trim).collect();
+        let behaviours = include_str!("behaviours.rs").lines().filter_map(|line| {
+            line.strip_prefix("pub async fn ").and_then(|rest| rest.split_once('(')).map(|(name, _)| name)
+        });
+        let missing: Vec<_> = behaviours.filter(|name| !listed.contains(name)).collect();
+        assert!(missing.is_empty(), "add these to store_tests!: {missing:?}");
+    }
+}

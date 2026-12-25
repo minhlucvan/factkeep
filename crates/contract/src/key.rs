@@ -1,0 +1,78 @@
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+/// The name of a fact: segments joined by `/`, such as `team/research/spend.pace`.
+///
+/// [`Key::parse`] is the only way to make one, so every store sees the same format.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Key(String);
+
+/// Why a string is not a key.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "`{0}` is not a key: use segments of a-z, 0-9, `.`, `_` or `-`, joined by `/`, that start with a letter or digit"
+)]
+pub struct InvalidKey(String);
+
+impl Key {
+    /// Checks `text` and returns it as a key.
+    pub fn parse(text: &str) -> Result<Self, InvalidKey> {
+        let segment_ok = |segment: &str| {
+            segment.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+                && segment.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c))
+        };
+        if text.split('/').all(segment_ok) {
+            Ok(Self(text.to_owned()))
+        } else {
+            Err(InvalidKey(text.to_owned()))
+        }
+    }
+
+    /// The key as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Whether this key is `scope` or sits below it. `team/a` does not contain `team/ab`.
+    pub fn is_within(&self, scope: &Key) -> bool {
+        self.0.strip_prefix(&scope.0).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+}
+
+impl fmt::Display for Key {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl TryFrom<String> for Key {
+    type Error = InvalidKey;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::parse(&text)
+    }
+}
+
+impl From<Key> for String {
+    fn from(key: Key) -> Self {
+        key.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Scenario: store: A malformed key is refused
+    #[test]
+    fn refuses_malformed_keys() {
+        for bad in ["", "/a", "a/", "a//b", "A", "aB", "a b", "../a", "a/../b", "a\u{301}"] {
+            assert!(Key::parse(bad).is_err(), "{bad:?} was accepted");
+            let json = serde_json::to_string(bad).unwrap();
+            assert!(serde_json::from_str::<Key>(&json).is_err(), "{bad:?} was read from JSON");
+        }
+        assert!(Key::parse("team/research/spend.pace_2-b").is_ok());
+    }
+}

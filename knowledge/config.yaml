@@ -1,0 +1,23 @@
+schema: factkeep
+# Keeps the OpenSpec skills inside this repository. See lessons/L-openspec-init-writes-to-home.md.
+skillsScope: project
+
+context: |
+  Read AGENTS.md first: its protected rules win over any plan.
+  This folder is both the OpenSpec root and the project's vault. `openspec/` is a link to `knowledge/`.
+  The contract is crates/contract. Name its types; never restate their fields.
+  Use the words in knowledge/Glossary.md, in plain English.
+  Examples are invented: no client names, private numbers or home folder paths.
+
+rules:
+  proposal:
+    - Say what is out of scope.
+    - Name the crate that owns the change, and whether it needs a new import rule.
+  specs:
+    - Write scenarios before any code, in the words of the glossary.
+    - Every scenario names something a test can observe. Include the refusal, not only the success.
+  design:
+    - Name the option you rejected and what would reverse the choice.
+  tasks:
+    - Order them contract, failing test, implementation, guard.
+    - Each task ends with the command that shows it is done.

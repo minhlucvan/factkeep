@@ -1,0 +1,71 @@
+use std::io;
+use std::path::Path;
+
+use crate::{Finding, boundaries, notes, scenarios};
+
+/// A rule the repository enforces on itself.
+pub struct Check {
+    pub name: &'static str,
+    /// Why the rule exists.
+    pub why: &'static str,
+    /// What a pass does not show.
+    pub blind_spot: &'static str,
+    pub run: fn(&Path) -> io::Result<Vec<Finding>>,
+}
+
+pub const ALL: &[Check] = &[
+    Check {
+        name: "boundaries",
+        why: "one easy import at a time turns clear crates into one tangle",
+        blind_spot: "that code sits in the right crate",
+        run: boundaries::imports,
+    },
+    Check {
+        name: "purity",
+        why: "the contract and the core must behave the same over every store, so they do no input or output",
+        blind_spot: "that an outside crate they use is pure",
+        run: boundaries::purity,
+    },
+    Check {
+        name: "scenarios",
+        why: "a scenario without a test is a promise nobody keeps",
+        blind_spot: "that the named test really checks what the scenario says",
+        run: scenarios::covered,
+    },
+    Check {
+        name: "notes",
+        why: "a note with no type, status or changed step cannot be found or acted on",
+        blind_spot: "that a note is true",
+        run: notes::well_formed,
+    },
+    Check {
+        name: "evidence",
+        why: "a test nobody saw fail may be unable to fail",
+        blind_spot: "that the pasted output is real",
+        run: notes::evidence,
+    },
+    Check {
+        name: "links",
+        why: "an agent follows a broken link to nothing and then guesses",
+        blind_spot: "that web links work",
+        run: notes::links,
+    },
+    Check {
+        name: "index",
+        why: "agents start at the index, so a note missing from it is never read",
+        blind_spot: "that the notes are worth reading",
+        run: notes::index_is_current,
+    },
+    Check {
+        name: "constitution",
+        why: "instructions loaded on every turn grow until they are ignored",
+        blind_spot: "that the rules are good ones",
+        run: notes::constitution,
+    },
+    Check {
+        name: "private",
+        why: "this repository is meant to be public, and a home folder path shows where private work lives",
+        blind_spot: "that no private name or number is mentioned: a person must read for that",
+        run: notes::private_paths,
+    },
+];

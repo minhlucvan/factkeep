@@ -1,0 +1,41 @@
+# Factkeep vault
+
+Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) for the order, [Glossary](Glossary.md) for the words and [METHOD](METHOD.md) for how notes work.
+
+<!-- auto:start -->
+
+## Claims
+
+- [[C-name-is-free]]: The name factkeep is free on crates.io, npm and PyPI (sourced)
+- [[C-openspec-works-through-a-link]]: OpenSpec 2.4.2 works when its folder is a link (measured)
+
+## Decisions
+
+- [[D-accounts-stay-separate]]: Accounts stay separate (active)
+- [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
+- [[D-every-store-is-equal]]: Every store is equal (active)
+- [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
+- [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
+- [[D-rust-core]]: The core is written in Rust (active)
+- [[D-wiki-command-line-first]]: The wiki command line comes first (active)
+
+## Lessons
+
+- [[L-check-before-archive]]: A change was archived before its record was finished (absorbed)
+- [[L-openspec-init-writes-to-home]]: OpenSpec's setup installs skills for the whole computer (absorbed)
+
+## Questions
+
+- [[Q-name]]: Is Factkeep the final name? (open)
+- [[Q-own-project]]: Should this be its own project, or help an existing one? (open)
+- [[Q-replace-or-wrap]]: Should the command line replace the first vault's current tool? (open)
+
+## Specs
+
+- [[specs/staleness/spec|staleness]]: 5 scenarios
+- [[specs/store/spec|store]]: 12 scenarios
+
+## Open changes
+
+
+<!-- auto:end -->

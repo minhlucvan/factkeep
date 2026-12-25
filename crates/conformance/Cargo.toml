@@ -1,0 +1,16 @@
+[package]
+name = "factkeep-conformance"
+description = "The behaviour every store must show, as one shared test suite"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+factkeep-contract.workspace = true
+pollster.workspace = true
+serde_json.workspace = true

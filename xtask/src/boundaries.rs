@@ -1,0 +1,129 @@
+use std::io;
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::Value;
+
+use crate::{Finding, notes};
+
+/// Which crates each crate may use. This is the one home of the import rules.
+const MAY_USE: &[(&str, &[&str])] = &[
+    ("factkeep-contract", &["serde", "serde_json", "thiserror"]),
+    ("factkeep-core", &["factkeep-contract"]),
+    ("factkeep-store-memory", &["factkeep-contract"]),
+    ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
+    ("xtask", &["serde_json"]),
+];
+
+/// Extra crates allowed in tests only.
+const MAY_USE_IN_TESTS: &[(&str, &[&str])] =
+    &[("factkeep-core", &["serde_json"]), ("factkeep-store-memory", &["factkeep-conformance"])];
+
+const PURE: &[&str] = &["crates/contract/src", "crates/core/src"];
+const IMPURE: &[&str] =
+    &["std::fs", "std::net", "std::process", "std::env", "std::thread", "std::io", "SystemTime", "Instant"];
+
+pub fn imports(root: &Path) -> io::Result<Vec<Finding>> {
+    let output = Command::new("cargo")
+        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
+        .current_dir(root)
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).into_owned()));
+    }
+    Ok(judge(&serde_json::from_slice(&output.stdout)?))
+}
+
+fn judge(metadata: &Value) -> Vec<Finding> {
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let allowed = |table: &[(&str, &[&str])], name: &str, used: &str| {
+        table.iter().any(|(owner, uses)| *owner == name && uses.contains(&used))
+    };
+    let mut findings = Vec::new();
+    for package in list(&metadata["packages"]) {
+        let name = text(&package["name"]);
+        if !MAY_USE.iter().any(|(owner, _)| *owner == name) {
+            findings.push(Finding::new(
+                &name,
+                "this crate has no import rule",
+                "add it to MAY_USE in xtask/src/boundaries.rs, in the change that needs the crate",
+            ));
+            continue;
+        }
+        for dependency in list(&package["dependencies"]) {
+            let used = text(&dependency["name"]);
+            let in_tests = dependency["kind"] == "dev";
+            if !allowed(MAY_USE, &name, &used) && !(in_tests && allowed(MAY_USE_IN_TESTS, &name, &used)) {
+                findings.push(Finding::new(
+                    &name,
+                    format!("it may not use `{used}`"),
+                    "move the code to a crate that may use it, or pass the result in as a plain value; \
+                     widening the rule needs a decision note",
+                ));
+            }
+        }
+    }
+    findings
+}
+
+pub fn purity(root: &Path) -> io::Result<Vec<Finding>> {
+    let mut findings = Vec::new();
+    for folder in PURE {
+        for file in notes::files(&root.join(folder), "rs")? {
+            let source = std::fs::read_to_string(&file)?;
+            findings.extend(impure_lines(&source).into_iter().map(|(line, used)| {
+                Finding::new(
+                    format!("{}:{line}", notes::relative(root, &file)),
+                    format!("`{used}` reaches outside the program"),
+                    "do it in a store or an app, and pass the result in as an argument",
+                )
+            }));
+        }
+    }
+    Ok(findings)
+}
+
+/// Comments are skipped, so explaining the rule never breaks it.
+fn impure_lines(source: &str) -> Vec<(usize, &'static str)> {
+    let mut found = Vec::new();
+    for (index, line) in source.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or_default();
+        found.extend(IMPURE.iter().filter(|name| code.contains(**name)).map(|name| (index + 1, *name)));
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn problems(name: &str, used: &str, kind: Value) -> usize {
+        judge(&json!({"packages": [{"name": name, "dependencies": [{"name": used, "kind": kind}]}]})).len()
+    }
+
+    #[test]
+    fn core_may_not_use_a_store() {
+        assert_eq!(problems("factkeep-core", "factkeep-store-memory", Value::Null), 1);
+        assert_eq!(problems("factkeep-core", "factkeep-contract", Value::Null), 0);
+    }
+
+    #[test]
+    fn test_only_crates_stay_in_tests() {
+        assert_eq!(problems("factkeep-store-memory", "factkeep-conformance", json!("dev")), 0);
+        assert_eq!(problems("factkeep-store-memory", "factkeep-conformance", Value::Null), 1);
+    }
+
+    #[test]
+    fn a_new_crate_needs_a_rule() {
+        assert_eq!(problems("factkeep-mystery", "serde", Value::Null), 1);
+    }
+
+    #[test]
+    fn purity_reads_code_and_not_comments() {
+        assert_eq!(impure_lines("let a = 1;\nstd::fs::read(p);"), [(2, "std::fs")]);
+        assert!(impure_lines("// never use std::fs here").is_empty());
+    }
+}

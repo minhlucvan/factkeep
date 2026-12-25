@@ -1,0 +1,12 @@
+//! The shapes and the store trait that every Factkeep crate shares.
+//!
+//! This crate is the contract. Other crates and documents point here and never restate it.
+//! It performs no input or output.
+
+mod fact;
+mod key;
+mod store;
+
+pub use fact::{Dependency, Fact, Kind, Record, Status, Version};
+pub use key::{InvalidKey, Key};
+pub use store::{CommitId, Committed, Expected, Page, Store, StoreError, Write};
