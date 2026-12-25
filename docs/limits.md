@@ -1,0 +1,53 @@
+# Limits
+
+What does not work in Factkeep 0.1, what can surprise you, and what nobody has tested yet.
+
+## Not there yet
+
+- **No release.** There is no download and no package. You build it from this repository.
+- **No accounts.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store for each customer.
+- **No encryption.** The rights on your files are the only protection.
+- **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
+- **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
+- **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
+- **No MCP server and no review app.** Others are building them.
+- **No command to copy a store** from a vault to SQLite or back.
+
+## Vaults
+
+- The folder must be inside a Git repository with its full history. A shallow clone and a bare repository are refused.
+- Git needs `user.name` and `user.email`. On some computers Git guesses them from your computer's name, and then the commits have a strange author.
+- `--dry-run` does not look at the state of the notes in Git. It can say that a change would be written when the real one is refused.
+- Factkeep writes one Git commit for each change. Your Git hooks run each time and can refuse it.
+- A note with changes that are not committed cannot be written, and no new fact can rest on it.
+- Nothing can be written during a merge or a rebase, or when no branch is checked out. Reading still works.
+- **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.
+- **Dates come from Git.** The recorded date is the date of the commit, and a person can set that to anything. If one commit has a date in the future, all commits after it get at least that date. Do not use `--as-of` on a vault as proof against someone who can change the repository.
+- **A small edit can hide a stale fact.** If a note names its sources as links, such as `[[hosting]]`, any change to its text or value makes it rest on the newest versions. Exact versions, such as `hosting@2`, do not have this problem.
+- `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
+- If you rename a file, its key changes and its history starts again, unless the note has a `key` field.
+- Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.
+- An unknown word in `status` is reported only if the note also has a field that belongs to Factkeep. Else the note is taken for a page.
+
+## SQLite
+
+- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you.
+- Keep the file on a disk of the computer itself. A network drive was not tested.
+- A newer version of Factkeep can upgrade the file. An older one then refuses it.
+
+## Dates
+
+- `utc_offset` is a fixed number. It does not follow summer time.
+- A fact without a public date counts as public from the day it was recorded. So `--public-by` can show less than was really public, but it should not show more.
+- That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
+
+## Not tested
+
+- **Linux and Windows.** We have used Factkeep only on macOS.
+- Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
+- Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.
+- Notes that people have kept for years. Our tests use invented notes, up to 3,300 of them.
+- A real power cut, a full disk, a read-only file and a damaged SQLite file. For a power cut we killed the program and cut the file short instead.
+- Facts of many kilobytes, and SQLite files that are larger than the memory.
+
+If something here stops you, or something else does, please open an issue. For a security problem, follow [SECURITY.md](../SECURITY.md).
