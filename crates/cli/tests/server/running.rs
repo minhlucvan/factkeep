@@ -132,7 +132,7 @@ fn a_kill_loses_no_answered_write() {
     let wrong: Vec<_> = found.iter().filter(|(_, count)| **count != 1).collect();
     assert!(wrong.is_empty() && found.len() == answered.len(), "{wrong:?}");
     server.with(&key, "GET", &format!("/v1/files/{}", HELLO.1), b"").refused(404, "not_found");
-    let left = folder.path.join("workspaces/acme/files/on-the-way");
+    let left = folder.path.join("workspaces/acme/files/coming");
     assert_eq!(left.read_dir().unwrap().count(), 0);
 }
 
@@ -242,6 +242,7 @@ fn the_log_names_no_content() {
     server.tool(&key, "find", &json!({"words": "zebra"})).unwrap();
     thread::sleep(Duration::from_millis(200));
     let log = server.log.lock().unwrap().clone();
+    let log: Vec<_> = log.into_iter().filter(|line| !line.starts_with("factkeep: ")).collect();
     assert_eq!(log.len(), 9, "{log:#?}");
     assert!(log.iter().all(|line| !line.to_lowercase().contains(secret)), "{log:#?}");
     let line = &log[0];

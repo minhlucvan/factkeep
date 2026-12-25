@@ -1,7 +1,7 @@
 //! Who asks. Every route but three is behind [`enter`], which finds the key, its workspace and its name.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::extract::{Request, State};
 use axum::http::header::{AUTHORIZATION, HOST, ORIGIN};
@@ -11,6 +11,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Author, Key};
 use factkeep_team::shapes::Who;
+use pollster::block_on;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::Server;
@@ -18,12 +19,22 @@ use crate::keys::KeyLine;
 use crate::refused::Refused;
 use crate::workspace::{Guarded, Workspace};
 
-/// How many requests of one key run at once. More wait for a moment.
-const AT_ONCE: usize = 32;
+/// How many requests of one key are inside at once, also those that are still coming. More wait for a moment.
+const AT_ONCE: usize = 64;
+/// How many of them work at once. A slow line takes none of these places.
+const WORKING: usize = 16;
+/// How many files one key may read at once.
+const DOWNLOADS: usize = 64;
 /// How many requests of one key may wait for news.
-const WAITING: usize = 256;
+const WAITING: usize = 2_000;
 /// How long a request waits for its turn.
 const PATIENCE: Duration = Duration::from_secs(5);
+
+/// How long a waiting request believes that a key is still good.
+const FRESH: Duration = Duration::from_millis(900);
+
+/// How long a task that was offered to one program is not offered to another.
+const OFFERED: Duration = Duration::from_secs(20);
 
 const INSTANCE: &str = "x-factkeep-instance";
 const MODEL: &str = "x-factkeep-model";
@@ -33,6 +44,8 @@ const MODEL: &str = "x-factkeep-model";
 pub struct Caller {
     pub(crate) key: KeyLine,
     pub(crate) who: Who,
+    /// Whether the caller says which of the programs with this key it is.
+    pub(crate) named: bool,
     pub(crate) workspace: Arc<Workspace>,
     pub(crate) turn: Arc<Turn>,
 }
@@ -46,17 +59,108 @@ impl Caller {
     pub fn store(&self) -> Guarded {
         Guarded::new(&self.workspace, self.who.clone())
     }
+
+    /// The store for the code that makes a review itself. It takes `sys/reviews` too, from a key that may approve.
+    #[expect(dead_code, reason = "the page with the reviews is the first to need it")]
+    pub fn store_for_reviews(&self) -> Guarded {
+        self.store().with_reviews()
+    }
+
+    /// Does work that may block. The key must still be good, now that the whole request is here.
+    ///
+    /// The work keeps its places until it is done, even if the client has left, so nobody can start more than a key
+    /// may have by hanging up.
+    pub(crate) async fn run<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        self.check_key(server).await?;
+        let own = Arc::clone(&self.turn.load.work).acquire_owned().await;
+        let place = Arc::clone(&self.workspace.turns).acquire_owned().await;
+        let caller = self.clone();
+        server
+            .blocking(move |_| {
+                let _places = (own, place);
+                work(&caller)
+            })
+            .await
+    }
+
+    /// Whether there is a ready task for this program that was not offered to another one a moment ago.
+    pub(crate) async fn offer(&self, server: &Arc<Server>, commit: u64) -> Result<bool, Refused> {
+        let mut offers = self.turn.load.offers.lock().await;
+        let known = offers.looked.is_some_and(|(seen, at)| seen >= commit && at.elapsed() < OFFERED / 2);
+        if !known {
+            let look = |caller: &Self| Ok(block_on(caller.workspace.team.inbox(&caller.who))?.ready_total);
+            offers.ready = self.run(server, look).await?;
+            offers.looked = Some((commit, Instant::now()));
+        }
+        offers.open.retain(|at| at.elapsed() < OFFERED);
+        let free = offers.open.len() < offers.ready;
+        if free {
+            offers.open.push(Instant::now());
+        }
+        Ok(free)
+    }
+
+    /// Someone took a task, so one offer is used. Never from inside [`Self::run`]: whoever makes an offer waits for
+    /// a place there while the offers are locked.
+    pub(crate) async fn took(&self) {
+        let mut offers = self.turn.load.offers.lock().await;
+        offers.ready = offers.ready.saturating_sub(1);
+        if !offers.open.is_empty() {
+            offers.open.remove(0);
+        }
+    }
+
+    /// A place to read a file, to keep until its last byte is sent.
+    pub(crate) fn download(&self) -> Result<OwnedSemaphorePermit, Refused> {
+        let place = Arc::clone(&self.turn.load.downloads).try_acquire_owned();
+        place.map_err(|_| Refused::busy("your key reads too many files at once: finish some first"))
+    }
+
+    /// Refuses if the key has ended. Many may wait with one key, so one look counts for all of them for a moment.
+    pub(crate) async fn check_key(&self, server: &Arc<Server>) -> Result<(), Refused> {
+        let mut looked = self.turn.load.looked.lock().await;
+        if looked.is_none_or(|at| at.elapsed() >= FRESH) {
+            server.still_good(self.key.id.clone()).await?.ok_or_else(Refused::no_key)?;
+            *looked = Some(Instant::now());
+        }
+        Ok(())
+    }
 }
 
 /// Bounds what one key can take of the server.
 pub(crate) struct Load {
     turns: Arc<Semaphore>,
+    work: Arc<Semaphore>,
     waits: Arc<Semaphore>,
+    downloads: Arc<Semaphore>,
+    looked: Mutex<Option<Instant>>,
+    offers: Mutex<Offers>,
+}
+
+/// Which ready tasks were offered to waiting programs of this key. One task wakes one of them, not a thousand.
+#[derive(Default)]
+struct Offers {
+    /// The commit and the moment of the last look.
+    looked: Option<(u64, Instant)>,
+    ready: usize,
+    /// When each offer was made that nobody has taken yet.
+    open: Vec<Instant>,
 }
 
 impl Default for Load {
     fn default() -> Self {
-        Self { turns: Arc::new(Semaphore::new(AT_ONCE)), waits: Arc::new(Semaphore::new(WAITING)) }
+        Self {
+            turns: Arc::new(Semaphore::new(AT_ONCE)),
+            work: Arc::new(Semaphore::new(WORKING)),
+            waits: Arc::new(Semaphore::new(WAITING)),
+            downloads: Arc::new(Semaphore::new(DOWNLOADS)),
+            looked: Mutex::default(),
+            offers: Mutex::default(),
+        }
     }
 }
 
@@ -142,16 +246,18 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
             ))),
         },
     };
+    let instance = said(INSTANCE)?;
+    let named = instance.is_some();
     let who = Who {
         name: line.name.clone(),
         role: line.role,
-        instance: said(INSTANCE)?.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
+        instance: instance.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
         model: said(MODEL)?,
     };
     let turn = Arc::new(Turn::take(server.load_of(&line.id)).await?);
     let name = line.workspace.clone();
     let workspace = server.blocking(move |server| server.workspace(&name)).await?;
-    Ok(Caller { key: line, who, workspace, turn })
+    Ok(Caller { key: line, who, named, workspace, turn })
 }
 
 /// A browser sends a cookie for whatever page asks, so a page must show that it is ours.

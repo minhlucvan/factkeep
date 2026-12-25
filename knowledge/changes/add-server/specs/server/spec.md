@@ -23,6 +23,11 @@ A request SHALL be answered only with a key that is known and has not ended. The
 - **WHEN** its key is ended with the command
 - **THEN** the next request is refused, and the waiting one gets the same refusal within a few seconds
 
+#### Scenario: A key ends while its request is still coming
+- **GIVEN** a commit and a file of which only a part has come
+- **WHEN** the key is ended and then the rest comes
+- **THEN** both are refused, and nothing is written
+
 ### Requirement: A key is shown once
 A key SHALL hold 256 random bits and be printed once, when it is made. The server SHALL keep only its SHA-256, and MUST NOT write a key to a file, a log or an answer.
 
@@ -31,7 +36,7 @@ A key SHALL hold 256 random bits and be printed once, when it is made. The serve
 - **THEN** no key is found, and the list of keys shows names, roles and ends
 
 ### Requirement: The role decides what is written
-The server SHALL put the name of the key on every commit. With `read`, nothing can be written. With `work`, a commit SHALL hold only proposals and nothing below `sys/`. No raw commit MUST touch a task or a lock. A key for a name below `agents/` SHALL have at most `work`.
+The server SHALL put the name of the key on every commit. With `read`, nothing can be written. With `work`, a commit SHALL hold only proposals. No raw commit MUST touch `sys` or anything below it, whatever the role. A key for a name below `agents/` SHALL have at most `work`.
 
 #### Scenario: An agent tries to accept
 - **WHEN** a key with `work` writes an accepted fact by the store route, by the MCP tool and by a push
@@ -42,7 +47,7 @@ The server SHALL put the name of the key on every commit. With `read`, nothing c
 - **THEN** the stored author is the name of the key
 
 #### Scenario: Someone goes around the tasks
-- **WHEN** a key with any role commits a fact below `sys/tasks/` or `sys/locks/`
+- **WHEN** a key with any role commits a fact at `sys` or below it, such as a task, a lock or a review
 - **THEN** it is refused
 
 #### Scenario: A key for an agent is made too strong
@@ -70,6 +75,14 @@ The server SHALL limit the size of a request, the time it may take, and how many
 #### Scenario: A client is slow
 - **WHEN** many clients open connections and send a header or a body one byte at a time
 - **THEN** they are cut off after a limit, and other requests are answered meanwhile
+
+#### Scenario: A request is cheap to send and dear to answer
+- **WHEN** a request asks for far too many tasks, or for more than an answer can carry
+- **THEN** it is refused at once and says how to ask for less
+
+#### Scenario: One key has a thousand instances
+- **WHEN** 1,000 instances with one key wait for tasks at the same time, and tasks are made
+- **THEN** all of them wait without a refusal, other requests are answered meanwhile, and each task is done once
 
 #### Scenario: A body is huge
 - **WHEN** a request sends more than the limit, with or without saying its length

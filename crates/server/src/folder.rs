@@ -86,7 +86,8 @@ impl Folder {
         }
         make_private(&path.join(FILES))?;
         SqliteStore::open(&path.join(FACTS), self.clock.clone())?;
-        Ok(())
+        sync(&path)?;
+        sync(&self.path.join(WORKSPACES))
     }
 
     /// Makes a key to a workspace. The text beside the line is the key itself, which nobody can see again.
@@ -151,9 +152,13 @@ impl Folder {
             // Facts first: a file is there before a fact names it, and none is ever changed or removed.
             copy_database(&from.join(FACTS), &to.join(FACTS))?;
             copy_files(&from.join(FILES), &to.join(FILES))?;
+            sync(&to)?;
         }
+        sync(&unfinished.join(WORKSPACES))?;
         sync(&unfinished)?;
-        fs::rename(&unfinished, to).map_err(|error| unusable(to, &error))
+        fs::rename(&unfinished, to).map_err(|error| unusable(to, &error))?;
+        let above = to.parent().filter(|above| !above.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        sync(above)
     }
 }
 
@@ -166,6 +171,11 @@ fn check_name(name: &str) -> Result<(), Error> {
     Err(Error::Invalid(format!(
         "`{name}` is not the name of a workspace: use 1 to 60 of a-z, 0-9 and `-`, such as acme-research"
     )))
+}
+
+/// Whether a folder holds files that are complete.
+fn is_shelf(name: &str) -> bool {
+    name.len() == 2 && name.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// A copy of one moment, while others go on writing.
@@ -184,7 +194,7 @@ fn copy_database(from: &Path, to: &Path) -> Result<(), Error> {
 fn copy_files(from: &Path, to: &Path) -> Result<(), Error> {
     for shelf in fs::read_dir(from).map_err(|error| unusable(from, &error))?.flatten() {
         // Files on their way have no shelf yet, and nothing names them.
-        if !shelf.file_name().to_str().is_some_and(crate::files::is_shelf) {
+        if !shelf.file_name().to_str().is_some_and(is_shelf) {
             continue;
         }
         let target = to.join(shelf.file_name());
@@ -210,7 +220,12 @@ pub(crate) fn make_private(path: &Path) -> Result<(), Error> {
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path).map_err(|error| unusable(path, &error))
+    builder.create(path).map_err(|error| unusable(path, &error))?;
+    // A folder that was there before keeps its rights, as the place of a container does.
+    #[cfg(unix)]
+    fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+        .map_err(|error| unusable(path, &error))?;
+    Ok(())
 }
 
 pub(crate) fn unusable(path: &Path, error: &std::io::Error) -> Error {

@@ -88,13 +88,14 @@ fn an_address_is_a_hash_and_nothing_else() {
         "..%2F..%2F..%2F..%2Fkeys.db".into(),
         format!("{sha}%00"),
         format!("..%2F{}", &sha[..61]),
-        "on-the-way".into(),
+        "coming".into(),
         "%ff".into(),
     ];
     for wrong in wrong {
         for method in ["GET", "PUT"] {
             let answer = server.with(&agent, method, &address(&wrong), bytes);
             assert!(matches!(answer.status, 400 | 404), "{method} {wrong}: {}", answer.text());
+            assert!(answer.status == 400 || wrong.contains(['.', '%']), "{method} {wrong}");
             assert!(!contains(&answer.body, "SQLite") && !contains(&answer.body, "hello"), "{wrong}");
         }
     }

@@ -1,6 +1,8 @@
 //! What can be asked over HTTP, and the answers as JSON.
 
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use axum::Extension;
@@ -13,18 +15,20 @@ use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Scan, Since};
-use factkeep_contract::{CommitId, Key, Store};
+use factkeep_contract::{At, CommitId, Key, Page, Store};
+use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, GiveUp, Held, Inbox, Push, Role, Who,
+    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Push, Role, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use tokio::io::{AsyncRead, ReadBuf};
+use tokio::sync::{OwnedSemaphorePermit, watch};
 use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
 use crate::caller::{Caller, enter};
-use crate::files::Sha;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
 use crate::{Server, body, log, mcp, page, web};
@@ -34,7 +38,7 @@ const MOST_WAIT: u64 = 60;
 /// While waiting, look again after this long: a claim may have ended, or another program may have written.
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 /// While waiting, see this often whether the key is still good.
-const KEY_AGAIN: Duration = Duration::from_secs(2);
+const KEY_AGAIN: Duration = Duration::from_secs(1);
 
 type Answered<T> = Result<Json<T>, Refused>;
 
@@ -101,11 +105,13 @@ async fn me(Extension(caller): Extension<Caller>) -> Json<serde_json::Value> {
     }))
 }
 
-fn few(keys: usize) -> Result<(), Refused> {
+pub(crate) fn few(keys: usize) -> Result<(), Refused> {
     if keys <= MOST_KEYS {
         return Ok(());
     }
-    Err(Refused::invalid(format!("this asks for {keys} keys, and {MOST_KEYS} is the most: ask in parts")))
+    Err(Refused::invalid(format!(
+        "this names {keys} facts, and {MOST_KEYS} is the most at once: do it in parts"
+    )))
 }
 
 async fn store_get(
@@ -115,7 +121,7 @@ async fn store_get(
 ) -> Answered<Records> {
     let Get { keys, at } = body::json(request.into_body()).await?;
     few(keys.len())?;
-    let records = server.blocking(move |_| Ok(block_on(caller.store().get_many(&keys, at))?)).await?;
+    let records = caller.run(&server, move |caller| caller.store().read(&keys, at)).await?;
     Ok(Json(Records { records }))
 }
 
@@ -126,7 +132,7 @@ async fn store_history(
 ) -> Answered<Histories> {
     let Get { keys, at } = body::json(request.into_body()).await?;
     few(keys.len())?;
-    let histories = server.blocking(move |_| Ok(block_on(caller.store().history(&keys, at))?)).await?;
+    let histories = caller.run(&server, move |caller| caller.store().read_history(&keys, at)).await?;
     Ok(Json(Histories { histories }))
 }
 
@@ -137,8 +143,18 @@ async fn store_scan(
 ) -> Answered<Keys> {
     let Scan { scope, page, at } = body::json(request.into_body()).await?;
     few(page.limit)?;
-    let keys = server.blocking(move |_| Ok(block_on(caller.store().scan(scope.as_ref(), page, at))?)).await?;
+    let keys = caller
+        .run(&server, move |caller| Ok(block_on(caller.store().scan(scope.as_ref(), page, at))?))
+        .await?;
     Ok(Json(Keys { keys }))
+}
+
+/// Refuses a commit that is newer than all of ours. After a restore, whoever follows would wait for it in silence.
+fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
+    if commit.0 > 0 {
+        block_on(caller.store().scan(None, Page { after: None, limit: 1 }, At::Commit(commit)))?;
+    }
+    Ok(())
 }
 
 async fn store_changed(
@@ -148,7 +164,11 @@ async fn store_changed(
 ) -> Answered<factkeep_contract::Changed> {
     let Since { after, limit } = body::json(request.into_body()).await?;
     few(limit)?;
-    Ok(Json(server.blocking(move |_| Ok(block_on(caller.store().changed(after, limit))?)).await?))
+    let look = move |caller: &Caller| {
+        is_here(caller, after)?;
+        caller.store().read_changed(after, limit)
+    };
+    Ok(Json(caller.run(&server, look).await?))
 }
 
 async fn store_commit(
@@ -158,24 +178,47 @@ async fn store_commit(
 ) -> Answered<factkeep_contract::Committed> {
     let Commit { writes, expected, by } = body::json(request.into_body()).await?;
     few(writes.len().max(expected.len()))?;
-    Ok(Json(server.blocking(move |_| Ok(block_on(caller.store().commit(writes, expected, by))?)).await?))
+    Ok(Json(
+        caller.run(&server, move |caller| Ok(block_on(caller.store().commit(writes, expected, by))?)).await?,
+    ))
 }
 
-fn address(sha: &str) -> Result<Sha, Refused> {
-    Sha::parse(sha)
-        .ok_or_else(|| Refused::invalid("a file is named by its SHA-256, as 64 lower case hex digits"))
+fn address(sha: &str) -> Result<Hash, Refused> {
+    sha.parse().map_err(|error: factkeep_team::files::InvalidHash| Refused::invalid(error.to_string()))
+}
+
+/// A file on its way out. It keeps its place among the downloads of the key until the end.
+struct Download {
+    file: tokio::fs::File,
+    _place: OwnedSemaphorePermit,
+}
+
+impl AsyncRead for Download {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.get_mut().file).poll_read(cx, buf)
+    }
 }
 
 /// Also answers `HEAD`, for which the body is left out.
 async fn file_get(
+    State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     Path(sha): Path<String>,
 ) -> Result<Response, Refused> {
     let sha = address(&sha)?;
-    let found = caller.workspace.files.read(&sha).await;
-    let found = found.map_err(|error| Refused::broken(&format!("a file could not be read: {error}")))?;
+    let place = caller.download()?;
+    let files = Arc::clone(&caller.workspace.files);
+    let found = server.blocking(move |_| Ok(files.get(&sha)?)).await?;
     let (file, size) = found.ok_or_else(|| Refused::not_found("this file is not here: send it first"))?;
-    let mut response = Response::new(Body::from_stream(ReaderStream::with_capacity(file, 64 * 1024)));
+    let file = tokio::fs::File::from_std(file);
+    let mut response = Response::new(Body::from_stream(ReaderStream::with_capacity(
+        Download { file, _place: place },
+        64 * 1024,
+    )));
     let headers = response.headers_mut();
     // Someone else made these bytes. No browser may take them for a page of ours.
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
@@ -192,22 +235,47 @@ async fn file_put(
 ) -> Result<Response, Refused> {
     may_write(&caller.who)?;
     let sha = address(&sha)?;
-    let failed = |error: std::io::Error| Refused::broken(&format!("a file could not be kept: {error}"));
     let files = Arc::clone(&caller.workspace.files);
-    let mut coming = body::Coming::new(request.into_body(), server.most_file)?;
-    let mut file = files.start().await?;
-    while let Some(piece) = coming.next().await? {
-        file.add(&piece).await.map_err(failed)?;
+    let most = server.most_file;
+    let mut pieces = body::Coming::new(request.into_body(), most)?;
+    let mut coming = server.blocking(move |_| Ok(files.start(most)?)).await?;
+    while let Some(piece) = pieces.next().await? {
+        // A thread is taken for each piece, not for as long as a slow client sends.
+        coming = server
+            .blocking(move |_| {
+                coming.add(&piece)?;
+                Ok(coming)
+            })
+            .await?;
     }
-    match files.finish(file, &sha).await.map_err(failed)? {
-        Some(new) => {
-            let status = if new { StatusCode::CREATED } else { StatusCode::OK };
-            Ok((status, Json(json!({"new": new}))).into_response())
-        }
-        None => Err(Refused::invalid(
-            "the bytes have another SHA-256 than the address: nothing was kept. Send the whole file again",
-        )),
+    // Sending may take long, and the key may have ended meanwhile.
+    let keep = move |caller: &Caller| Ok(caller.workspace.files.finish(coming, Some(&sha))?);
+    let new = caller.run(&server, keep).await?;
+    let status = if new { StatusCode::CREATED } else { StatusCode::OK };
+    Ok((status, Json(json!({"new": new}))).into_response())
+}
+
+/// The most tasks that one request may ask for.
+const MOST_TASKS: usize = 200;
+
+/// Refuses too many before anyone compares them with each other.
+pub(crate) fn few_tasks(tasks: usize) -> Result<(), factkeep_team::Error> {
+    if tasks <= MOST_TASKS {
+        return Ok(());
     }
+    let help = format!("this asks for {tasks} tasks, and {MOST_TASKS} is the most at once: ask in parts");
+    Err(factkeep_team::Error::Invalid(help))
+}
+
+pub(crate) fn few_parts(push: &Push) -> Result<(), factkeep_team::Error> {
+    few_tasks(push.next.len())?;
+    let parts = push.artifacts.len() + push.facts.len();
+    if parts <= MOST_KEYS {
+        return Ok(());
+    }
+    let help =
+        format!("this push has {parts} parts, and {MOST_KEYS} is the most: push in parts, without `done`");
+    Err(factkeep_team::Error::Invalid(help))
 }
 
 pub(crate) fn may_write(who: &Who) -> Result<(), Refused> {
@@ -230,7 +298,7 @@ where
     T: Send + 'static,
 {
     let ask = body::json(request.into_body()).await?;
-    Ok(Json(server.blocking(move |_| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
+    Ok(Json(caller.run(&server, move |caller| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
 }
 
 #[derive(Default, Deserialize)]
@@ -250,14 +318,51 @@ async fn inbox(
 
 /// The inbox, as soon as a task is ready or the time is over.
 pub(crate) async fn inbox_after(server: &Arc<Server>, caller: &Caller, wait: u64) -> Result<Inbox, Refused> {
-    news(
-        server,
-        caller,
-        wait,
-        |inbox: &Inbox| !inbox.ready.is_empty(),
-        |workspace, who| block_on(workspace.team.inbox(who)),
-    )
-    .await
+    in_time(wait)?;
+    let end = Instant::now() + Duration::from_secs(wait);
+    let mut written = caller.workspace.store.news();
+    let mut stop = server.stop.subscribe();
+    if wait > 0 {
+        let place = caller.turn.wait().await?;
+        loop {
+            // Marked before looking, so a commit that comes while we look is seen after it.
+            let commit = *written.borrow_and_update();
+            if caller.offer(server, commit).await? || Instant::now() >= end || *stop.borrow() {
+                break;
+            }
+            something(server, caller, &mut written, &mut stop, end).await?;
+        }
+        drop(place);
+        caller.turn.go_on().await;
+    }
+    caller.run(server, |caller| Ok(block_on(caller.workspace.team.inbox(&caller.who))?)).await
+}
+
+fn in_time(wait: u64) -> Result<(), Refused> {
+    if wait <= MOST_WAIT {
+        return Ok(());
+    }
+    Err(Refused::invalid(format!("`wait` is at most {MOST_WAIT} seconds: then ask again")))
+}
+
+/// Ends when something was written, the server stops, or it is time to look again. Refuses if the key ends.
+async fn something(
+    server: &Arc<Server>,
+    caller: &Caller,
+    written: &mut watch::Receiver<u64>,
+    stop: &mut watch::Receiver<bool>,
+    end: Instant,
+) -> Result<(), Refused> {
+    let again = end.min(Instant::now() + LOOK_AGAIN);
+    loop {
+        tokio::select! {
+            _ = written.changed() => break,
+            _ = stop.changed() => break,
+            () = tokio::time::sleep_until(again) => break,
+            () = tokio::time::sleep(KEY_AGAIN) => caller.check_key(server).await?,
+        }
+    }
+    Ok(())
 }
 
 /// Looks until there is news, the time is over, or the server stops.
@@ -268,35 +373,23 @@ async fn news<T: Send + 'static>(
     is_news: impl Fn(&T) -> bool,
     look: impl Fn(&Workspace, &Who) -> Result<T, factkeep_team::Error> + Clone + Send + 'static,
 ) -> Result<T, Refused> {
-    if wait > MOST_WAIT {
-        return Err(Refused::invalid(format!("`wait` is at most {MOST_WAIT} seconds: then ask again")));
-    }
+    in_time(wait)?;
     let end = Instant::now() + Duration::from_secs(wait);
     let mut written = caller.workspace.store.news();
     let mut stop = server.stop.subscribe();
     loop {
         // Marked before looking, so a commit that comes while we look is seen after it.
         written.borrow_and_update();
-        let (workspace, who, look) = (Arc::clone(&caller.workspace), caller.who.clone(), look.clone());
-        let seen = server.blocking(move |_| Ok(look(&workspace, &who)?)).await?;
+        let look = look.clone();
+        let seen = caller.run(server, move |caller| Ok(look(&caller.workspace, &caller.who)?)).await?;
         if is_news(&seen) || Instant::now() >= end || *stop.borrow() {
             return Ok(seen);
         }
         let place = caller.turn.wait().await?;
-        let again = end.min(Instant::now() + LOOK_AGAIN);
-        loop {
-            tokio::select! {
-                _ = written.changed() => break,
-                _ = stop.changed() => break,
-                () = tokio::time::sleep_until(again) => break,
-                () = tokio::time::sleep(KEY_AGAIN) => {
-                    server.still_good(caller.key.id.clone()).await?.ok_or_else(Refused::no_key)?;
-                }
-            }
-        }
+        something(server, caller, &mut written, &mut stop, end).await?;
         drop(place);
         caller.turn.go_on().await;
-        server.still_good(caller.key.id.clone()).await?.ok_or_else(Refused::no_key)?;
+        caller.check_key(server).await?;
     }
 }
 
@@ -304,8 +397,15 @@ async fn claim(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> impl IntoResponse {
-    team(server, caller, request, |space, who, ask: ClaimAsk| block_on(space.team.claim(who, &ask))).await
+) -> Answered<Option<Claimed>> {
+    let asks = caller.clone();
+    let claimed =
+        team(server, asks, request, |space, who, ask: ClaimAsk| block_on(space.team.claim(who, &ask)))
+            .await?;
+    if claimed.0.is_some() {
+        caller.took().await;
+    }
+    Ok(claimed)
 }
 
 #[derive(Deserialize)]
@@ -332,7 +432,11 @@ async fn assign(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> impl IntoResponse {
-    team(server, caller, request, |space, who, ask: Assign| block_on(space.team.assign(who, &ask))).await
+    team(server, caller, request, |space, who, ask: Assign| {
+        few_tasks(ask.tasks.len())?;
+        block_on(space.team.assign(who, &ask))
+    })
+    .await
 }
 
 async fn push(
@@ -340,7 +444,11 @@ async fn push(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> impl IntoResponse {
-    team(server, caller, request, |space, who, ask: Push| block_on(space.team.push(who, &ask))).await
+    team(server, caller, request, |space, who, ask: Push| {
+        few_parts(&ask)?;
+        block_on(space.team.push(who, &ask))
+    })
+    .await
 }
 
 async fn ask(
@@ -422,6 +530,7 @@ async fn changed(
 ) -> Answered<Changes> {
     let ChangedAsk { since, limit, wait } = body::json(request.into_body()).await?;
     few(limit)?;
+    caller.run(&server, move |caller| is_here(caller, since)).await?;
     let is_news = |changes: &Changes| !changes.changed.is_empty();
     let look = move |space: &Workspace, who: &Who| block_on(space.team.changed(who, since, limit));
     Ok(Json(news(&server, &caller, wait, is_news, look).await?))

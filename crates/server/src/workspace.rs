@@ -1,7 +1,7 @@
 //! One open workspace, and the store that a caller gets of it.
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
 use factkeep_contract::{
@@ -10,38 +10,56 @@ use factkeep_contract::{
 };
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
+use factkeep_team::files::Files;
 use factkeep_team::shapes::{Role, Who};
+use pollster::block_on;
+use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::watch;
+use tokio::sync::{Semaphore, watch};
 
-use crate::files::{Files, Sha, parts};
-use crate::folder::{FACTS, FILES};
+use crate::files::parts;
+use crate::folder::{FACTS, FILES, make_private};
+use crate::refused::Refused;
+
+/// How much work of one workspace runs at once.
+const IN_A_WORKSPACE: usize = 32;
+/// How many facts are read at once, before anyone looks how large they are.
+const PART: usize = 10;
+/// The most bytes that an answer with facts may have.
+const MOST_ANSWER: usize = 64 * 1024 * 1024;
 
 /// The facts, files and tasks behind one kind of key.
 pub(crate) struct Workspace {
     pub store: Arc<Told>,
     pub files: Arc<Files>,
     pub team: Team<Told>,
+    /// Bounds the threads that one team can hold, so that the others go on.
+    pub turns: Arc<Semaphore>,
 }
 
 impl Workspace {
     pub(crate) fn open(path: &Path, clock: &Clock) -> Result<Self, Error> {
         let store = Arc::new(Told {
             store: SqliteStore::open(&path.join(FACTS), clock.clone())?,
-            news: watch::Sender::new(()),
+            news: watch::Sender::new(0),
+            still: RwLock::new(()),
         });
-        let files = Arc::new(Files::open(&path.join(FILES))?);
+        let place = path.join(FILES);
+        make_private(&place)?;
+        let files = Files::open_alone(&place)
+            .map_err(|error| Error::Address(format!("{}: {error}", place.display())))?;
+        let files = Arc::new(files);
         let kept = Arc::clone(&files);
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |key, value| missing(&kept, key, value).map_or(Ok(()), Err));
-        Ok(Self { store, files, team })
+        Ok(Self { store, files, team, turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)) })
     }
 }
 
 /// Says which file of an artifact was not sent, if one is missing.
 fn missing(files: &Files, key: &Key, value: &Value) -> Option<String> {
     let gone =
-        parts(value).into_iter().find(|part| !Sha::parse(&part.sha256).is_some_and(|sha| files.has(&sha)))?;
+        parts(value).into_iter().find(|part| !part.sha256.parse().is_ok_and(|hash| files.has(&hash)))?;
     Some(format!(
         "`{key}` names the file {} with the SHA-256 {}, which is not here: send its bytes first, then this again",
         gone.name, gone.sha256
@@ -51,11 +69,14 @@ fn missing(files: &Files, key: &Key, value: &Value) -> Option<String> {
 /// A store that tells those who wait when something was written.
 pub(crate) struct Told {
     store: SqliteStore,
-    news: watch::Sender<()>,
+    /// Counts the commits, so that those who wait can tell them apart.
+    news: watch::Sender<u64>,
+    /// Held to read by whoever reads in parts, so that all parts are of one moment.
+    still: RwLock<()>,
 }
 
 impl Told {
-    pub(crate) fn news(&self) -> watch::Receiver<()> {
+    pub(crate) fn news(&self) -> watch::Receiver<u64> {
         self.news.subscribe()
     }
 }
@@ -79,8 +100,12 @@ impl Store for Told {
         expected: Vec<Expected>,
         by: Author,
     ) -> Result<Committed, StoreError> {
-        let done = self.store.commit(writes, expected, by).await?;
-        self.news.send_replace(());
+        // This store does its work at once and never waits, so the lock is not held over anything else.
+        let done = {
+            let _still = self.still.write().unwrap_or_else(PoisonError::into_inner);
+            block_on(self.store.commit(writes, expected, by))?
+        };
+        self.news.send_modify(|count| *count += 1);
         Ok(done)
     }
 
@@ -96,35 +121,104 @@ pub struct Guarded {
     store: Arc<Told>,
     files: Arc<Files>,
     who: Who,
+    reviews: bool,
 }
 
 impl Guarded {
     pub(crate) fn new(workspace: &Workspace, who: Who) -> Self {
-        Self { store: Arc::clone(&workspace.store), files: Arc::clone(&workspace.files), who }
+        Self { store: Arc::clone(&workspace.store), files: Arc::clone(&workspace.files), who, reviews: false }
+    }
+
+    /// The same, which also takes reviews from someone who may accept. Only for the code that makes a review itself.
+    pub(crate) fn with_reviews(self) -> Self {
+        Self { reviews: true, ..self }
+    }
+
+    /// Reads many facts for an answer, but refuses before the answer is larger than this server can carry.
+    pub(crate) fn read(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, Refused> {
+        self.in_parts(keys, |part| block_on(self.store.get_many(part, at)))
+    }
+
+    /// The same for all versions.
+    pub(crate) fn read_history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, Refused> {
+        self.in_parts(keys, |part| block_on(self.store.history(part, at)))
+    }
+
+    fn in_parts<T: Serialize>(
+        &self,
+        keys: &[Key],
+        read: impl Fn(&[Key]) -> Result<Vec<T>, StoreError>,
+    ) -> Result<Vec<T>, Refused> {
+        let _still = self.store.still.read().unwrap_or_else(PoisonError::into_inner);
+        let (mut found, mut room) = (Vec::with_capacity(keys.len()), MOST_ANSWER);
+        for part in keys.chunks(PART) {
+            for one in read(part)? {
+                room = room.checked_sub(size(&one)).ok_or_else(Refused::long_answer)?;
+                found.push(one);
+            }
+        }
+        Ok(found)
+    }
+
+    /// What changed, up to `limit` facts or as many as fit into an answer.
+    pub(crate) fn read_changed(&self, after: CommitId, limit: usize) -> Result<Changed, Refused> {
+        let _still = self.store.still.read().unwrap_or_else(PoisonError::into_inner);
+        let (mut all, mut size_now) = (Changed { records: Vec::new(), upto: after }, 0);
+        while all.records.len() < limit && size_now < MOST_ANSWER {
+            let part = block_on(self.store.changed(all.upto, PART.min(limit - all.records.len())))?;
+            let last = part.upto == all.upto;
+            size_now += size(&part.records);
+            all.records.extend(part.records);
+            all.upto = part.upto;
+            if last {
+                break;
+            }
+        }
+        Ok(all)
     }
 
     fn check(&self, Write { key, fact }: &Write) -> Result<(), StoreError> {
         let refuse = |problem: String| Err(StoreError::NotAllowed(problem));
-        let below = |place: &str| key.as_str().starts_with(place);
+        let within = |place: &str| {
+            key.as_str().strip_prefix(place).is_some_and(|rest| matches!(rest.as_bytes(), [] | [b'/', ..]))
+        };
         if self.who.role == Role::Read {
             return refuse("your key may only read: ask for a key that may work".into());
         }
-        if below("sys/tasks/") || below("sys/locks/") {
-            return refuse(format!("`{key}` belongs to the tasks: use claim, push, assign and the like"));
+        let may_review = self.reviews && self.who.role >= Role::Approve && within("sys/reviews");
+        if within("sys") && !may_review {
+            return refuse(format!(
+                "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the \
+                 server for reviews"
+            ));
         }
-        if self.who.role == Role::Work {
-            if below("sys/") {
-                return refuse(format!("`{key}` belongs to the people of this workspace: use another key"));
-            }
-            if fact.status != Status::Proposed {
-                return refuse(format!(
-                    "your key may only propose, and `{key}` is {}: give it the status `proposed`",
-                    json(&fact.status)
-                ));
-            }
+        if self.who.role == Role::Work && fact.status != Status::Proposed {
+            return refuse(format!(
+                "your key may only propose, and `{key}` is {}: give it the status `proposed`",
+                json(&fact.status)
+            ));
         }
         missing(&self.files, key, &fact.value).map_or(Ok(()), |problem| Err(StoreError::NotAllowed(problem)))
     }
+}
+
+/// How many bytes something has as JSON.
+fn size(value: &impl Serialize) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    // Counting never fails, and what cannot be written as JSON fails later, in the answer.
+    let _ = serde_json::to_writer(&mut count, value);
+    count.0
 }
 
 fn json(status: &Status) -> String {

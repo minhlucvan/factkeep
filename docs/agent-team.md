@@ -21,9 +21,9 @@ factkeep server run team
 Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for each agent. These lines keep them in this terminal and show them to nobody:
 
 ```sh
-ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team | head -n 1)
-RESEARCHER_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --dir team | head -n 1)
-WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team | head -n 1)
+ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
+RESEARCHER_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --dir team)
+WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
 export ANA_KEY RESEARCHER_KEY WRITER_KEY
 ```
 
@@ -209,8 +209,7 @@ factkeep artifact put agents/researcher researcher --title Researcher
 An agent that has no shell uses the server over MCP. Any program that speaks MCP over HTTP and can send a header works. For Claude Code, go to the folder where the agent should work, and type:
 
 ```sh
-claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp \
-  --header 'Authorization: Bearer ${FACTKEEP_KEY}' --header 'X-Factkeep-Instance: ${COPY:-one}'
+claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Authorization: Bearer ${FACTKEEP_KEY}'
 ```
 
 **Keep the single quotes.** Then the settings of Claude Code hold only the name `FACTKEEP_KEY`, and not the key. Give the key when you start the agent:
@@ -230,17 +229,17 @@ The agent has the [tools for facts](for-agents.md#mcp-server) and six for the te
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, or gives a task up |
 
-The second header names the running copy. Several copies can work with one key at once, if each has a name of its own in `COPY`. Without that, they would share their claims.
+Several copies can work with one key at once. Each claim belongs to the copy that made it.
 
 ## Your own program
 
 A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header:
 
 ```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" http://127.0.0.1:4600/v1/team/claim -d '{}'
+echo "Authorization: Bearer $RESEARCHER_KEY" | curl -H @- http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 
-The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. [Routes](server.md#routes) lists them all.
+The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. If several copies of your program use one key, give each a name of its own in the header `X-Factkeep-Instance`. [Routes](server.md#routes) lists them all.
 
 ## When it does not go smoothly
 

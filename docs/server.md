@@ -25,8 +25,8 @@ Next:
 Made the workspace acme
 Next:
   factkeep server key add --workspace acme --name people/YOU --role manage --dir team
+Keep this key now: nobody can see it again. Its id is ...
 fk_...
-Keep it now: nobody can see it again. Its id is ...
 ```
 
 The line that begins with `fk_` is your key. Put it into your password manager now.
@@ -57,10 +57,12 @@ Open <http://127.0.0.1:4600> in a browser and sign in with your key.
 Every agent gets a key of its own. This keeps the key in the terminal that you are in, and shows it to nobody:
 
 ```sh
-FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team | head -n 1)
+FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team)
 export FACTKEEP_KEY
-curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/me
+echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1/me
 ```
+
+`curl -H @-` reads the key from `echo`. If the key stood in the `curl` line itself, other programs on this computer could see it.
 
 The answer names the workspace `acme`, the name `agents/researcher` and the role `work`. The server works. Go on with [A team of agents](agent-team.md), or read on to let other computers in.
 
@@ -184,16 +186,14 @@ Whoever has a key can use it. So:
 
 ### End one, or lose one
 
-List the keys. The first column is the id. These lines show them all, and then end every key of one name. To end only one, give its id to `factkeep server key end`.
+The first line shows all keys, with the id of each in the first column. The second ends every key of one name. To end only one, give its id instead: `factkeep server key end 3fa9c1d2 --dir team`.
 
 ```sh
 factkeep server key list --dir team
-for id in $(factkeep server key list --dir team | grep " agents/researcher " | cut -d " " -f 1); do
-  factkeep server key end "$id" --dir team
-done
+factkeep server key end --workspace acme --name agents/researcher --dir team
 ```
 
-The key stops within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
+They stop within two seconds, also in a server that runs. If a key is lost or someone else may have seen it:
 
 1. End it at once, with every other key of the same name.
 2. Look for its workspace and name in [the log](#the-log). After the end, its requests are in the log without a name, with the result 401.
@@ -235,7 +235,7 @@ factkeep server run team
 
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
-- **Restart programs that follow changes.** They remember a number that is too high now, and would hear nothing for a while.
+- **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
 
 **A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
 
@@ -257,8 +257,11 @@ The server writes one line for each request to standard error: the time, the rou
 Everything below `/v1` takes and gives JSON, with the header `Authorization: Bearer` and your key:
 
 ```sh
-FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/reader --role read --dir team | head -n 1)
-curl -H "Authorization: Bearer $FACTKEEP_KEY" http://127.0.0.1:4600/v1/store/get -d '{"keys": ["team/spend"]}'
+FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/reader --role read --dir team)
+```
+
+```sh
+echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1/store/get -d '{"keys": ["team/spend"]}'
 ```
 
 ```json
@@ -282,12 +285,14 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |
 | 409 | `taken`, `not_ready` | Claim another task |
-| 413 | `too_large` | Send less. JSON can have 8 MB. The person who runs the server sets the limit for files with `--max-file` |
+| 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
+| 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
 | 429, 503 | `busy` | Wait as long as `Retry-After` says, then try again |
 
 ## Limits
 
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
+- **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
 - **No limit for a workspace.** Each file has a limit, but many files can fill the disk. Watch it.
 - **Whoever can read the folder can read everything in it.** `server init` lets only you read it.
 - **No sign-in through another service.** Programs that need OAuth, such as a connector on claude.ai, cannot use it.

@@ -171,6 +171,19 @@ impl Keys {
         })
     }
 
+    /// Ends every key of a name in a workspace that is still good, for someone who no longer has the id.
+    pub fn end_all(&self, workspace: &str, name: &Key) -> Result<Vec<KeyLine>, Error> {
+        let now = (self.clock)();
+        let of_name = |line: &KeyLine| line.workspace == workspace && line.name == *name && line.is_good(now);
+        let good: Vec<_> = self.list()?.into_iter().filter(of_name).collect();
+        if good.is_empty() {
+            return Err(Error::Invalid(format!(
+                "`{name}` has no key in `{workspace}` that still works: `factkeep server key list` shows all"
+            )));
+        }
+        good.iter().map(|line| self.end(&line.id)).collect()
+    }
+
     /// The key that someone sent, if it is good now.
     pub(crate) fn good(&self, secret: &str) -> Result<Option<KeyLine>, Error> {
         // Only a hash is looked up, so the time this takes says nothing about any key.

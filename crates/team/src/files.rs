@@ -64,6 +64,27 @@ pub struct Files {
     folder: PathBuf,
 }
 
+/// A file on its way in.
+#[derive(Debug)]
+pub struct Coming {
+    file: tempfile::NamedTempFile,
+    hasher: Sha256,
+    size: u64,
+    limit: u64,
+}
+
+impl Coming {
+    /// Takes the next piece.
+    pub fn add(&mut self, bytes: &[u8]) -> Result<(), FilesError> {
+        self.size += bytes.len() as u64;
+        if self.size > self.limit {
+            return Err(FilesError::TooLarge { limit: self.limit });
+        }
+        self.hasher.update(bytes);
+        self.file.write_all(bytes).map_err(FilesError::Writing)
+    }
+}
+
 /// Where bytes wait until they are whole. No hash has this name, so nobody can ask for one of them.
 const COMING: &str = "coming";
 const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -129,11 +150,20 @@ impl Files {
     /// Uses this folder, and makes it if there is none. What a program that was killed left half written goes after
     /// a day.
     pub fn open(folder: &Path) -> Result<Self, FilesError> {
+        Self::open_and_clear(folder, A_DAY)
+    }
+
+    /// The same for a program that knows it is the only one here, such as a server. Everything half written goes now.
+    pub fn open_alone(folder: &Path) -> Result<Self, FilesError> {
+        Self::open_and_clear(folder, Duration::ZERO)
+    }
+
+    fn open_and_clear(folder: &Path, older: Duration) -> Result<Self, FilesError> {
         let coming = folder.join(COMING);
         fs::create_dir_all(&coming).map_err(FilesError::Writing)?;
         for half in fs::read_dir(&coming).map_err(FilesError::Writing)?.flatten() {
             let age = half.metadata().and_then(|half| half.modified()).ok().and_then(|at| at.elapsed().ok());
-            if age.is_some_and(|age| age > A_DAY) {
+            if older.is_zero() || age.is_some_and(|age| age > older) {
                 // Another program may have removed it first.
                 fs::remove_file(half.path()).ok();
             }
@@ -150,26 +180,54 @@ impl Files {
     ///
     /// The bytes go to the disk before the file gets its name, so a file with a name is whole.
     pub fn put(&self, from: &mut dyn Read, expected: Option<&Hash>, limit: u64) -> Result<Kept, FilesError> {
-        let mut coming =
-            tempfile::NamedTempFile::new_in(self.folder.join(COMING)).map_err(FilesError::Writing)?;
-        let kept = Hash::copy(from, &mut coming, limit)?;
+        let mut coming = self.start(limit)?;
+        let kept = Hash::copy(from, &mut coming.file, limit)?;
+        self.keep(coming.file, kept, expected)?;
+        Ok(kept)
+    }
+
+    /// Starts to take a file in for someone who gets the bytes in pieces. Dropping it leaves nothing behind.
+    pub fn start(&self, limit: u64) -> Result<Coming, FilesError> {
+        let file = tempfile::NamedTempFile::new_in(self.folder.join(COMING)).map_err(FilesError::Writing)?;
+        Ok(Coming { file, hasher: Sha256::new(), size: 0, limit })
+    }
+
+    /// Stores a file whose last piece is there, as [`Files::put`] does. It says whether the file is new.
+    pub fn finish(&self, coming: Coming, expected: Option<&Hash>) -> Result<bool, FilesError> {
+        let Coming { file, hasher, size, .. } = coming;
+        self.keep(file, Kept { sha256: Hash(hasher.finalize().into()), size }, expected)
+    }
+
+    fn keep(
+        &self,
+        mut coming: tempfile::NamedTempFile,
+        kept: Kept,
+        expected: Option<&Hash>,
+    ) -> Result<bool, FilesError> {
         if let Some(expected) = expected.filter(|expected| **expected != kept.sha256) {
             return Err(FilesError::WrongBytes { expected: *expected, got: kept.sha256 });
         }
-        if self.size(&kept.sha256) == Some(kept.size) {
-            return Ok(kept);
-        }
+        let here = || self.size(&kept.sha256) == Some(kept.size);
+        let new = !here();
         let place = self.place(&kept.sha256);
-        coming.flush().and_then(|()| coming.as_file().sync_all()).map_err(FilesError::Writing)?;
-        if let Some(folder) = place.parent() {
-            fs::create_dir_all(folder).map_err(FilesError::Writing)?;
+        let shelf = place.parent().unwrap_or(&self.folder);
+        if new {
+            coming.flush().and_then(|()| coming.as_file().sync_all()).map_err(FilesError::Writing)?;
+            fs::create_dir_all(shelf).map_err(FilesError::Writing)?;
+            match coming.persist(&place) {
+                Ok(_) => {}
+                // Windows refuses this while someone reads the same file, which is then there already.
+                Err(_) if here() => {}
+                Err(failed) => return Err(FilesError::Writing(failed.error)),
+            }
         }
-        match coming.persist(&place) {
-            Ok(_) => Ok(kept),
-            // Windows refuses this while someone reads the same file, which is then there already.
-            Err(_) if self.size(&kept.sha256) == Some(kept.size) => Ok(kept),
-            Err(failed) => Err(FilesError::Writing(failed.error)),
+        // The names must also be on the disk before anyone hears that the file is here. If it was here already,
+        // whoever brought it may not have come this far.
+        #[cfg(unix)]
+        for folder in [shelf, &self.folder] {
+            File::open(folder).and_then(|folder| folder.sync_all()).map_err(FilesError::Writing)?;
         }
+        Ok(new)
     }
 
     /// Opens a file, with its size. `None` means that it is not here.
