@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    At, Author, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME, MAX_NESTING, Page,
-    Period, Status, Store, StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME,
+    MAX_NESTING, Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 
 use crate::TestClock;
@@ -358,6 +358,75 @@ pub async fn accepts_a_value_as_deep_as_allowed(store: impl Store, _: TestClock)
     let deepest = nested(MAX_NESTING);
     store.commit(vec![deepest.clone()], vec![saw("deep", None)], Author::default()).await.unwrap();
     assert_eq!(value(&store, "deep", At::Latest).await, Some(deepest.fact.value));
+}
+
+async fn refusal(store: &impl Store, refused: Write) -> StoreError {
+    let expected = vec![saw("spend", None), Expected { key: refused.key.clone(), version: None }];
+    let error =
+        store.commit(vec![write("spend", 1), refused], expected, Author::default()).await.unwrap_err();
+    assert_eq!(value(store, "spend", At::Latest).await, None);
+    error
+}
+
+/// Scenario: store: A value has a name that is not known
+pub async fn refuses_a_value_with_an_unknown_name_of_ours(store: impl Store, _: TestClock) {
+    for name in ["_later", "_artifacts", "_"] {
+        let mut later = write("a", 1);
+        later.fact.value = serde_json::json!({ name: {"any": "thing"} });
+        let error = refusal(&store, later).await;
+        assert_eq!(error, StoreError::ReservedValue { key: key("a"), name: name.into() });
+        assert!(error.to_string().contains("reserved for Factkeep: use a name without `_`"), "{error}");
+    }
+}
+
+/// Scenario: store: A key is in a place that is not known
+pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: TestClock) {
+    for name in ["sys", "sys/later/a", "sys/later", "sys/reviews-old/a"] {
+        let error = refusal(&store, write(name, 1)).await;
+        assert_eq!(error, StoreError::ReservedKey(key(name)));
+        assert!(error.to_string().contains("reserved for Factkeep: use a key"), "{error}");
+    }
+}
+
+/// Scenario: store: A known name is written
+pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
+    let artifact =
+        Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
+    let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
+    let decision = Review::decision_key(&key("reports/july"));
+    let task = serde_json::json!({"_task": {"title": "Write it"}});
+    let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});
+    for (key, value) in [
+        (key("reports/july"), artifact.to_value()),
+        (decision, review.to_value()),
+        (key("sys/tasks/2026-03-02/write"), task),
+        (key("sys/locks/reports/july"), lock),
+    ] {
+        let fact = Fact::new(value, Kind::Derived, Status::Proposed);
+        let expected = vec![Expected { key: key.clone(), version: None }];
+        let writes = vec![Write { key: key.clone(), fact: fact.clone() }];
+        store.commit(writes, expected, Author::default()).await.unwrap();
+        assert_eq!(store.get_many(&[key], At::Latest).await.unwrap().remove(0).unwrap().fact, fact);
+    }
+}
+
+/// Scenario: store: Data only looks reserved
+pub async fn leaves_data_that_only_looks_reserved(store: impl Store, _: TestClock) {
+    let json = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+    for (name, data) in [
+        ("two", json(r#"{"_later": 1, "_other": 2}"#)),
+        ("deeper", json(r#"{"in": {"_later": 1}}"#)),
+        ("list", json(r#"[{"_later": 1}]"#)),
+        ("text", json(r#""_later""#)),
+        ("plain", json(r#"{"artifact": 1}"#)),
+        ("system/a", json("1")),
+        ("team/sys/a", json("1")),
+    ] {
+        let mut ordinary = write(name, 1);
+        ordinary.fact.value = data.clone();
+        store.commit(vec![ordinary], vec![saw(name, None)], Author::default()).await.unwrap();
+        assert_eq!(value(&store, name, At::Latest).await, Some(data));
+    }
 }
 
 /// Scenario: store: The same fact is written again

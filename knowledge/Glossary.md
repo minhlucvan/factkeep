@@ -24,14 +24,19 @@ One word for each thing, in code, specs and talk.
 | Evidence | A source, and its exact words if it has words | citation |
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
+| Artifact | A document, page, table, data, file or folder made from facts. It is a fact itself | work, output |
+| Place | A passage, a cell or an element of an artifact | anchor, position |
+| Cite | To say which fact a place comes from | link, reference |
+| Lost | A place that is not in this version, or could be more than one | orphaned |
+| Decision | An approval or a refusal of one version | sign-off |
+| Seal | The mark on a decision that only the holder of the key can make | signature |
 | Plugin | A separate program that gives files, proposals or scores: a connector, renderer, processor, resolver or selector | extension, add-on |
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
 | Connector | A plugin that fills a folder from a source | sync, importer |
-| Renderer | A plugin that turns a work into one file | exporter |
+| Renderer | A plugin that turns an artifact into one file | exporter |
 | Resolver | A plugin that proposes a new value for a derived fact | hook |
 | Source | A thing outside the store that a fact comes from. A tracked file is a source with versions | origin |
-| Work | Something made from facts: a document, table, page or file | artifact, output |
 | Insight | A fact that someone worked out from others. A word for talk, not a type | finding |
 | Schema | The shape that the values in a scope should have | type, model |
 | Projection | A scope of facts and a shape, which together give a surface. A report with a template is one kind | view, query |
@@ -46,8 +51,8 @@ One word for each thing, in code, specs and talk.
 | Inbox | The tasks that an agent can claim now, and those it holds | queue |
 | Outbox | The tasks that an agent asked for, and what it made that waits for approval | sent |
 | Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
-| Mark | The single name that starts with `_` and says that a value is ours, such as `_work` | tag |
+| Mark | The single name that starts with `_` and says that a value is ours, such as `_artifact` | tag |
 | Kit | A folder that works as it is and that a team copies and changes | template, starter |
 | Package | The skill and the MCP server together, for one agent program | plugin |
 
-"Pipeline" is not a word here: see [[D-links-are-the-pipeline]]. The words Tracked file, Cell address and Lost come with the change `track-a-folder`.
+"Pipeline" is not a word here: see [[D-links-are-the-pipeline]]. The words Tracked file and Cell address come with the change `track-a-folder`.

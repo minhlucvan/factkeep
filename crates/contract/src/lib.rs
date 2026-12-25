@@ -3,18 +3,23 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod artifact;
 mod author;
 mod changed;
 mod fact;
 mod key;
+mod path;
+mod reserved;
 mod shared;
 mod store;
 mod task;
 mod time;
 
+pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
 pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
+pub use reserved::{check_move, is_kept};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
 pub use store::{

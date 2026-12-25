@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{At, Key, Page, Record, Store, StoreError, Unreadable};
+use factkeep_contract::{At, Key, Page, Record, Store, StoreError, Unreadable, is_kept};
 use factkeep_core::{public_by, review};
 
 use crate::{Error, Facts, Finding, Reason, Seen, View};
@@ -24,11 +24,6 @@ impl<'a> Wanted<'a> {
     pub fn about(scope: Option<&'a Key>) -> Self {
         scope.map_or(Self::Theirs, |scope| Self::Scope(Some(scope)))
     }
-}
-
-/// Whether Factkeep keeps this fact for itself, such as a task.
-pub(crate) fn is_ours(key: &Key) -> bool {
-    key.as_str() == "sys" || key.as_str().starts_with("sys/")
 }
 
 /// The versions that were read of each fact, oldest first.
@@ -100,7 +95,7 @@ impl<S: Store> Facts<S> {
         let mut next: BTreeSet<Key> = match wanted {
             Wanted::Keys(keys) => keys.iter().cloned().collect(),
             Wanted::Scope(scope) => self.scan(scope, at).await?.into_iter().collect(),
-            Wanted::Theirs => self.scan(None, at).await?.into_iter().filter(|key| !is_ours(key)).collect(),
+            Wanted::Theirs => self.scan(None, at).await?.into_iter().filter(|key| !is_kept(key)).collect(),
         };
         let mut versions = Versions::new();
         let mut unreadable = BTreeMap::new();

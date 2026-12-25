@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use factkeep_contract::{Key, Record, Status, Store, StoreError, Unreadable, Version};
+use factkeep_contract::{Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept};
 use factkeep_core::public_by;
 
-use crate::load::{Wanted, flat, is_ours};
+use crate::load::{Wanted, flat};
 use crate::words::{holds_all, plain};
 use crate::{
     AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Read, Reason, Search, Seen,
@@ -15,7 +15,7 @@ const MOST_IN_FOLDERS: usize = 50;
 
 /// Whether a fact belongs in an answer about a scope. A fact of ours can be loaded because another rests on it.
 fn is_about(scope: Option<&Key>, key: &Key) -> bool {
-    scope.map_or_else(|| !is_ours(key), |scope| key.is_within(scope))
+    scope.map_or_else(|| !is_kept(key), |scope| key.is_within(scope))
 }
 
 impl<S: Store> Facts<S> {
@@ -43,7 +43,7 @@ impl<S: Store> Facts<S> {
         let folder = |place: &Place| if let Place::Folder(key) = place { Some(key.clone()) } else { None };
         let folders: Vec<Key> = places.iter().filter_map(folder).collect();
         let in_folders = |key: &Key| {
-            (places.is_empty() && !is_ours(key)) || folders.iter().any(|folder| key.is_within(folder))
+            (places.is_empty() && !is_kept(key)) || folders.iter().any(|folder| key.is_within(folder))
         };
 
         let mut unreadable = loaded.unreadable(None);
@@ -74,7 +74,7 @@ impl<S: Store> Facts<S> {
             }
         }
         if places.is_empty() {
-            facts.extend(left.into_values().filter(|seen| !is_ours(&seen.record.key)));
+            facts.extend(left.into_values().filter(|seen| !is_kept(&seen.record.key)));
         }
         match missing.first() {
             Some(first) if missing.len() == places.len() => Err(Error::NotFound(first.clone().into_key())),

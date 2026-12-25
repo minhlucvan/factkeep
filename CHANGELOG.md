@@ -13,6 +13,7 @@ The first release, 0.1.0.
 - Views of the past: what was recorded and public at a given time, and nothing later.
 - Evidence and review: where a fact came from, and which facts are due for another look.
 - Facts as plain files. A project can name Markdown pages, CSV tables and JSON that follow its facts and say which values not to trust.
+- Names of its own that Factkeep keeps free for later: a value with one single name starting with `_`, the key `sys` and all keys below it.
 - A store contract, a store in memory, and one shared test suite that every store must pass.
 - A skill that teaches an agent the daily commands, and a package for Claude Code with the skill and the MCP server.
 - A team wiki to copy and change, with a prompt that sets it up on notes a team already has.

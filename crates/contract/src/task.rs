@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use serde_json::{Value, json};
 
+use crate::reserved::{LOCK, TASK};
 use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
@@ -59,12 +60,12 @@ impl Task {
 
     /// Reads the task that a fact holds, if it holds one.
     pub fn read(fact: &Fact) -> Option<Self> {
-        marked(&fact.value, "_task")
+        marked(&fact.value, TASK)
     }
 
     /// The fact to store.
     pub fn fact(&self) -> Fact {
-        Fact::new(json!({"_task": self}), Kind::Asserted, Status::Supported)
+        Fact::new(json!({TASK: self}), Kind::Asserted, Status::Supported)
     }
 }
 
@@ -74,12 +75,12 @@ impl Lock {
 
     /// Reads the lock that a fact holds, if it holds one.
     pub fn read(fact: &Fact) -> Option<Self> {
-        marked(&fact.value, "_lock")
+        marked(&fact.value, LOCK)
     }
 
     /// The fact to store.
     pub fn fact(&self) -> Fact {
-        Fact::new(json!({"_lock": self}), Kind::Asserted, Status::Supported)
+        Fact::new(json!({LOCK: self}), Kind::Asserted, Status::Supported)
     }
 }
 

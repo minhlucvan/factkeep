@@ -3,6 +3,7 @@ use std::future::Future;
 use serde::{Deserialize, Serialize};
 
 use crate::author::MAX_NAME;
+use crate::reserved;
 use crate::{Author, Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
@@ -37,7 +38,10 @@ pub struct Write {
 impl Write {
     /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
     pub fn check(&self) -> Result<(), StoreError> {
-        if fits(&self.fact.value, MAX_NESTING) { Ok(()) } else { Err(StoreError::TooDeep(self.key.clone())) }
+        if !fits(&self.fact.value, MAX_NESTING) {
+            return Err(StoreError::TooDeep(self.key.clone()));
+        }
+        reserved::check(&self.key, &self.fact.value)
     }
 }
 
@@ -112,6 +116,35 @@ pub enum StoreError {
     /// A value has too many lists and objects inside each other.
     #[error("the value of `{0}` is nested more than {MAX_NESTING} levels deep: split it into several facts")]
     TooDeep(Key),
+    /// The value has a name of Factkeep's own that this version does not know.
+    #[error(
+        "the value of `{key}` has the single name {name:?}, and a single name that starts with `_` is reserved for \
+         Factkeep: use a name without `_`. If a newer Factkeep made this fact, use that version to change it"
+    )]
+    ReservedValue {
+        /// The fact.
+        key: Key,
+        /// The name in its value.
+        name: String,
+    },
+    /// The key is in a place of Factkeep's own that this version does not know.
+    #[error(
+        "`{0}` cannot be written, because `sys` and everything below it is reserved for Factkeep: use a key that \
+         does not start with `sys/`. If this is a note or a folder of your own in a vault, rename it. If a newer \
+         Factkeep made this fact, use that version to change it"
+    )]
+    ReservedKey(Key),
+    /// A move would cross the border of Factkeep's own place.
+    #[error(
+        "`{from}` cannot move to `{to}`: `sys` is reserved for Factkeep, so nothing moves into or out of it. Leave \
+         the fact where it is, or add a new one under a key that does not start with `sys/`"
+    )]
+    ReservedMove {
+        /// Where the fact is.
+        from: Key,
+        /// Where it would go.
+        to: Key,
+    },
     /// The store holds these facts, but cannot read them. It names every such key among those asked for.
     #[error("{}", unreadable(.0))]
     Unreadable(Vec<Unreadable>),
@@ -124,6 +157,9 @@ pub enum StoreError {
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
+    /// Something the write depends on has a change that is not recorded yet, so it can still move.
+    #[error("{0}")]
+    NotRecorded(String),
     /// The storage underneath failed.
     #[error("the storage failed: {0}")]
     Backend(String),

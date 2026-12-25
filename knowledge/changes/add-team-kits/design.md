@@ -2,7 +2,7 @@
 
 ## Context
 
-The parts exist or are being built: the command line, MCP, tracked folders, formulas, works and the review app. What is missing is a way in that takes minutes.
+The parts exist or are being built: the command line, MCP, tracked folders, formulas, artifacts and the review app. What is missing is a way in that takes minutes.
 
 ## Goals / Non-Goals
 

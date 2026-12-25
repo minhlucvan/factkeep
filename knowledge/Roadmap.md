@@ -21,7 +21,7 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 
 | Release | Adds | Gate |
 | --- | --- | --- |
-| 0.2 From source to approved report | Tracked folders, formulas, refresh, report templates, works, the review app, and the kit for it | One changed cell makes a correct report. A person approves it and can follow each number to its cell |
+| 0.2 From source to approved report | Tracked folders, formulas, refresh, report templates, artifacts, the review app, and the kit for it | One changed cell makes a correct report. A person approves it and can follow each number to its cell |
 | **Stop and look** | The second evaluation, and three outside users for two weeks | At least two of the three keep it, and we can say why. If not, make the project smaller |
 | 0.3 Open to others | Schemas, one plugin kind with its test, the Open Knowledge Format: read by settings, written as a shape | A stranger writes a plugin in an hour |
 | 0.4 Agent teams | Tasks, what changed since a commit, comments on both | [Journey](Journeys.md) 4, with spaces that only keep things tidy |
@@ -30,7 +30,7 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 
 Release 0.1 is proven by journeys 1, 2, 5 and 6.
 
-- **Works, review and the first loop are one release.** Alone, each is a half. The loop is in [[D-sources-in-surfaces-out]]: a local folder in, two formulas, and one report out as Markdown, HTML and CSV.
+- **Artifacts, review and the first loop are one release.** Alone, each is a half. The loop is in [[D-sources-in-surfaces-out]]: a local folder in, two formulas, and one report out as Markdown, HTML and CSV.
 - **S3 as a store, Postgres and the SDKs wait for a user who needs them.** The owner asked for them, and they stay on the list.
 - **Redis has no known use yet,** and is not made to keep history. It comes back when someone names one.
 - **Which plugin kind is first is still open:** [[Q-first-plugin-kind]]. So is whether a connector only fills a folder: [[Q-connectors-are-folders]]. Neither is needed for 0.1.

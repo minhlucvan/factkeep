@@ -26,6 +26,7 @@ Commands. A key is like team/spend. With a slash at the end, team/ is everything
   init     --store vault://./knowledge: start a project in this folder
   build    Bring the files that show facts and the lists in notes up to date
   serve    Offer the facts to an agent as MCP tools
+  review   --by NAME: start the app where a person approves artifacts, in a browser
 
 Fields for add and set. In a batch they have the same names, with _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
