@@ -7,7 +7,7 @@ Tasks that agents and people ask for, claim, finish and follow, so that a team c
 ## Requirements
 
 ### Requirement: One instance holds a task
-A task SHALL be claimed by at most one instance at a time, in every store and from any number of programs. Without a named task, the claim SHALL give the oldest task that is ready and that this caller may do.
+A task SHALL be claimed by at most one instance at a time, in every store and from any number of programs. Without a named task, the claim SHALL give the oldest task that is ready and that this caller may do. Tasks of one request SHALL be claimed and listed in the order asked.
 
 #### Scenario: Many instances want one task
 - **GIVEN** one open task
@@ -26,6 +26,10 @@ A task SHALL be claimed by at most one instance at a time, in every store and fr
 - **GIVEN** a task for one agent, and a younger one for anyone
 - **WHEN** another agent claims
 - **THEN** it gets the younger one, and cannot claim the first by name
+
+#### Scenario: Twelve months in one request
+- **WHEN** one request asks for a task for each month, in the order of the year
+- **THEN** they are claimed in that order, and the inbox, the outbox, the board and the chain show them in it
 
 ### Requirement: A claim ends by itself
 A claim SHALL end at its time. Whoever holds it MUST name it in every change. If another instance took over, a late change MUST be refused and nothing of it written. So MUST a late change to a task that a person has dropped, or that a brake has stopped since. A claim that would end much later than any claim can SHALL count as ended.
@@ -118,8 +122,17 @@ Two tasks that lock the same key MUST NOT be claimed at the same time. While a t
 - **WHEN** another task, or someone without a task, pushes or writes to it
 - **THEN** it is refused, the task that holds the lock is named, and nothing is written
 
+#### Scenario: Someone changes a fact without the team
+- **GIVEN** a claimed task that locks a fact
+- **WHEN** someone changes that fact with the command line, or takes the lock at the same moment as they do
+- **THEN** the change is refused with the name of the task, and nothing is written
+
+#### Scenario: Someone guesses the version of a lock
+- **WHEN** a plain write names the version that it expects of a lock
+- **THEN** it is refused, because only the team checks locks
+
 ### Requirement: Brakes stop work that runs on
-After three claims without a result, a task SHALL wait for a person. A task made by a task SHALL be one deeper, to a depth of at most 10. One task SHALL ask for at most 200 others. A task that an agent asks for without naming its origin SHALL count as following from the last one it holds or finished within 24 hours. One agent SHALL have at most 1,000 unfinished tasks that it asked for.
+After three claims without a result, a task SHALL wait for a person. A task made by a task SHALL be one deeper, to a depth of at most 10. One task SHALL ask for at most 200 others. A task that an agent asks for without naming its origin SHALL be one deeper than the deepest task that the same instance has worked on within 24 hours, however that ended. It MUST NOT name a parent, because that would be a guess. One agent SHALL have at most 1,000 unfinished tasks that it asked for.
 
 #### Scenario: A task fails three times
 - **WHEN** three claims of a task end without a result
@@ -142,8 +155,22 @@ After three claims without a result, a task SHALL wait for a person. A task made
 - **WHEN** it asks for one more, and a person does too
 - **THEN** the agent is refused and the person is not
 
+#### Scenario: An agent drops its task and then asks
+- **WHEN** an instance drops a task or gives it back, then asks for the next without naming the one before, again and again
+- **THEN** it is refused at the same depth as if it had named them, also by a program that has just started
+
+#### Scenario: Another instance asks
+- **GIVEN** an instance that works on a task at depth 10
+- **WHEN** another instance of the same agent asks for a task of its own
+- **THEN** it gets one at depth 0, which names no parent
+
+#### Scenario: A program that has just started counts too
+- **GIVEN** an agent with 1,000 unfinished tasks, and a program that has just started
+- **WHEN** the agent asks it for more and names its claim
+- **THEN** it is refused
+
 ### Requirement: A push is all or nothing
-A push SHALL write artifacts, facts, the state of the task and new tasks in one commit, or nothing.
+A push SHALL write artifacts, facts, the state of the task and new tasks in one commit, or nothing. It SHALL hold at most 1,000 changes. It MUST NOT end a task that gave nothing and asked for nothing, unless a note says why.
 
 #### Scenario: Two artifacts moved
 - **GIVEN** a push with three artifacts, of which two got a new version since they were read
@@ -161,6 +188,14 @@ A push SHALL write artifacts, facts, the state of the task and new tasks in one 
 #### Scenario: Bytes are missing
 - **WHEN** an artifact names a file that was not sent
 - **THEN** the push is refused and nothing is written
+
+#### Scenario: A task ends with nothing
+- **WHEN** a push ends a task that has no result, no new task and no note
+- **THEN** it is refused, and with a note it is accepted
+
+#### Scenario: A push has too many changes
+- **WHEN** a push holds 1,001 facts and artifacts
+- **THEN** it is refused before any work, and the error names the limit
 
 ### Requirement: Rights are checked for every way in
 Reading SHALL need the role `read`, working `work`, and answering `approve`. A name below `agents/` MUST NOT get more than `work`. What is written with less than `approve` MUST be a proposal.
@@ -180,6 +215,10 @@ Reading SHALL need the role `read`, working `work`, and answering `approve`. A n
 #### Scenario: A push reaches for what is not its own
 - **WHEN** a push names a key below `sys/`
 - **THEN** it is refused
+
+#### Scenario: A name says only what someone is
+- **WHEN** a caller is named exactly `agents` or `people`
+- **THEN** it is refused, and told to use a name below it
 
 ### Requirement: A person answers for a task that waits
 An instance SHALL be able to end its claim with a question. Only a person with the role `approve` can let the task go on, or drop it.
@@ -245,6 +284,11 @@ A task that cannot be started SHALL wait for a person with the reason, and MUST 
 - **WHEN** someone claims, and looks at the board
 - **THEN** both work as if it were not there
 
+#### Scenario: A task before it cannot be read
+- **GIVEN** a task that comes after one that nobody can read
+- **WHEN** a person answers for it
+- **THEN** it is refused as with an input, and it still comes after the first one
+
 ### Requirement: A request has limits
 A title SHALL be at most 200 characters. A goal, a note, a question, an answer and a reason SHALL be at most 20,000 each. A task SHALL have at most 100 inputs, 50 locks and 200 tasks before it. The refusal SHALL say what to do instead, and MUST come before any work on the request.
 
@@ -253,7 +297,7 @@ A title SHALL be at most 200 characters. A goal, a note, a question, an answer a
 - **THEN** it is refused at once, the error names the limit, and nothing is written
 
 ### Requirement: An approval is its own act
-Only a decision of a person about one exact version SHALL approve it. The status of an artifact, or who pushed it, MUST NOT count. A decision SHALL need the role `approve`, and a comment `work`.
+Only a decision of a person about one exact version SHALL approve it. The status of an artifact, or who pushed it, MUST NOT count. A decision SHALL need the role `approve`, and a comment `work`. A refusal MUST have words, or an open comment of the same person on that version. A review MAY name facts that must not have moved.
 
 #### Scenario: An agent changes itself
 - **GIVEN** an agent whose version 1 a person approved
@@ -273,6 +317,20 @@ Only a decision of a person about one exact version SHALL approve it. The status
 #### Scenario: An agent decides
 - **WHEN** a caller with an agent's name approves or refuses, whatever its role
 - **THEN** it is refused, and a comment from it is stored under its name
+
+#### Scenario: A person refuses with an open comment
+- **GIVEN** a version, and an open comment on it by the same person
+- **WHEN** that person refuses it without words
+- **THEN** it is refused, and without such a comment the refusal is not accepted
+
+#### Scenario: A person settles what was said
+- **WHEN** a person who may approve settles a comment
+- **THEN** it gets a version that is superseded, with the same words if a person wrote it, and none of them if an agent did
+
+#### Scenario: A source moves before the decision
+- **GIVEN** a review that names a source at the version that was read
+- **WHEN** the source gets a new version before the review is written
+- **THEN** the review is refused, the source is named with both versions, and nothing is written
 
 ### Requirement: Plain writes follow the same rules
 A write that is no push SHALL be checked for its role, its files and the locks in one place, for every way in.

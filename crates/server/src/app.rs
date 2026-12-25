@@ -72,7 +72,10 @@ pub(crate) fn chain(caller: &Caller, ChainAsk { task }: ChainAsk) -> Result<Valu
             arrows.push(Arrow { from: from.clone(), to: key.clone(), asked });
         }
     }
-    Ok(json!(Chain { story, lines: lines.into_values().collect(), arrows }))
+    // In the order in which they were asked for.
+    let mut lines: Vec<Line> = lines.into_values().collect();
+    lines.sort_by_key(|line| tasks.get(&line.key).map(|task| (task.asked_at, task.number)));
+    Ok(json!(Chain { story, lines, arrows }))
 }
 
 fn by_key(line: &Line) -> (Key, Line) {
@@ -260,36 +263,42 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
     Ok(json!({"key": server.folder.keys().end(id)?}))
 }
 
-/// A decision or a comment of a person. The page's own checks come first, and then the team writes it.
-///
-/// A source that moves between the two is not noticed here. The approval then stands beside what moved, as if the source
-/// had moved right after it.
+/// A decision or a comment of a person. The page's own checks come first, and then the team writes it, but only if
+/// nothing that was checked has moved since.
 pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) -> Result<Answer, Refused> {
-    if caller.who.role < Role::Approve {
-        let message = "your key may not decide or comment here: ask a person whose key may approve";
-        return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", message));
-    }
+    may_review(caller)?;
     let checked = match block_on(desk.checked(asked.path == "/api/decide", asked.body)) {
         Ok(Some(checked)) => checked,
         Ok(None) => return Ok(Answer::json(&json!({}))),
         Err(answer) => return Ok(answer),
     };
-    // Not a precedent: the team wants words for every refusal, and an open comment says what is wrong as well.
-    if checked.act == Act::Refuse && checked.words.trim().is_empty() {
-        return Ok(block_on(desk.answer(asked)));
-    }
-    let Checked { key, version, act, words, at } = checked;
-    let done = block_on(
-        caller.workspace.team.review(&caller.who, &Judge { key, saw: version, act, text: words, at }),
-    )?;
+    let Checked { key, version, act, words, at, unmoved } = checked;
+    let judge = Judge { key, saw: version, act, text: words, at, unmoved };
+    let done = block_on(caller.workspace.team.review(&caller.who, &judge))?;
     Ok(Answer::json(&if act == Act::Comment { json!({"key": done.key}) } else { json!({}) }))
 }
 
-/// The person at the artifacts of their workspace.
+fn may_review(caller: &Caller) -> Result<(), Refused> {
+    if caller.who.role >= Role::Approve {
+        return Ok(());
+    }
+    let message = "your key may not decide or comment here: ask a person whose key may approve";
+    Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", message))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SettleAsk {
+    key: Key,
+}
+
+pub(crate) fn settle(caller: &Caller, SettleAsk { key }: &SettleAsk) -> Result<Value, Refused> {
+    may_review(caller)?;
+    block_on(caller.workspace.team.settle(&caller.who, key))?;
+    Ok(json!({}))
+}
+
+/// The person at the artifacts of their workspace. The desk only reads here: what a person does is written by the team.
 pub(crate) fn desk(caller: &Caller) -> Desk<Guarded> {
-    Desk::new(
-        Arc::new(caller.store_for_reviews()),
-        caller.key.name.to_string(),
-        Arc::clone(&caller.workspace.room),
-    )
+    Desk::new(Arc::new(caller.store()), caller.key.name.to_string(), Arc::clone(&caller.workspace.room))
 }

@@ -541,8 +541,7 @@ function drawNew(view) {
 async function make(event, items) {
   const inputs = (form.inputs ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((name) => ({ key: name }));
   const last = items.length - 1;
-  // The board goes by the name, so t02 must come before t10.
-  const called = (index) => `t${String(index + 1).padStart(2, "0")}`;
+  const called = (index) => `t${index + 1}`;
   const after = (index) => form.shape === "sequence" && index ? [called(index - 1)] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => called(other)) : [];
   const tasks = items.map(({ title, goal, agent }, index) => ({
     name: called(index), title: title.trim(), goal, after: after(index),

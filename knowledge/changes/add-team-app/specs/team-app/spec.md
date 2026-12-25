@@ -40,7 +40,7 @@ A task SHALL show its goal, who holds it and until when, its inputs and outputs 
 #### Scenario: A person opens a task in a chain
 - **GIVEN** tasks where two come after the first and a last one comes after both
 - **WHEN** a person opens one of the two
-- **THEN** the picture has all four with their states and arrows, and each opens its task
+- **THEN** the picture has all four with their states and arrows, in the order in which they were asked for, and each opens its task
 
 #### Scenario: A person follows an output
 - **WHEN** a person opens an output of a task that has changed since
@@ -87,11 +87,15 @@ The app SHALL show artifacts as the review app does, with the task, the agent's 
 
 #### Scenario: Something changed under the artifact
 - **WHEN** a person approves an artifact after a fact under it moved, or after a newer version arrived
-- **THEN** nothing is written, and the app says what changed
+- **THEN** nothing is written, and the app says what changed, also when both happen at the same moment
 
 #### Scenario: A person comments, refuses and settles
 - **WHEN** a person comments on a version, refuses it with no more words, and settles the comment
 - **THEN** each carries the name on their key, and the comment no longer asks for anything
+
+#### Scenario: A person refuses without a reason
+- **WHEN** a person refuses a version without words and has no open comment of their own on it
+- **THEN** nothing is written, and the app asks what is wrong, also if someone else commented
 
 #### Scenario: Someone wonders who made it
 - **WHEN** a person opens an artifact that a task gave

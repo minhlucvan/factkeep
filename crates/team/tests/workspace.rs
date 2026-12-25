@@ -130,6 +130,8 @@ impl Office {
             state: State::Claimed(claim),
             outputs: vec![],
             note: String::new(),
+            number: 0,
+            held_by: vec![],
         };
         Claimed { held: self.set_task(&task), task }
     }

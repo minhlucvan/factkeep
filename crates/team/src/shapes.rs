@@ -433,12 +433,16 @@ pub struct Judge {
     pub saw: Version,
     /// Approves it, refuses it, or only says something.
     pub act: Act,
-    /// The words. Only an approval needs none.
+    /// The words. An approval needs none, and neither does a refusal if the same person has an open comment on that
+    /// version.
     #[serde(default)]
     pub text: String,
     /// Where in the artifact, if it is about one place.
     #[serde(default)]
     pub at: Option<Place>,
+    /// Facts that must still be at these versions, such as the sources that were read with it.
+    #[serde(default)]
+    pub unmoved: Vec<Dependency>,
 }
 
 /// Which task made a version of an artifact.

@@ -7,7 +7,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Lock, Page, Record, Store, StoreError,
+    Write,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -152,17 +153,11 @@ impl Store for Told {
 pub struct Guarded {
     space: Arc<Workspace>,
     who: Who,
-    reviews: bool,
 }
 
 impl Guarded {
     pub(crate) fn new(space: &Arc<Workspace>, who: Who) -> Self {
-        Self { space: Arc::clone(space), who, reviews: false }
-    }
-
-    /// The same, which also takes reviews from someone who may accept. Only for the code that makes a review itself.
-    pub(crate) fn with_reviews(self) -> Self {
-        Self { reviews: true, ..self }
+        Self { space: Arc::clone(space), who }
     }
 
     /// Reads many facts for an answer, but refuses before the answer is larger than this server can carry.
@@ -215,11 +210,10 @@ impl Guarded {
 
     /// The team checks the role, the files and the locks. Here everything of ours is closed, for every role.
     fn check(&self, key: &Key) -> Result<(), StoreError> {
-        let within = |place: &str| is_within(key.as_str(), place);
-        if !within("sys") || self.reviews && within("sys/reviews") {
-            return Ok(());
+        if is_within(key.as_str(), "sys") {
+            return Err(StoreError::NotAllowed(not_yours(key.as_str())));
         }
-        Err(StoreError::NotAllowed(not_yours(key.as_str())))
+        Ok(())
     }
 }
 
@@ -270,10 +264,14 @@ impl Store for Guarded {
     async fn commit(
         &self,
         writes: Vec<Write>,
-        expected: Vec<Expected>,
+        mut expected: Vec<Expected>,
         by: Author,
     ) -> Result<Committed, StoreError> {
         writes.iter().try_for_each(|write| self.check(&write.key))?;
+        // Our own programs send what they saw of the locks. The team looks at each lock itself and trusts no caller.
+        let is_lock =
+            |key: &Key| key.as_str().strip_prefix(Lock::SCOPE).is_some_and(|of| of.starts_with('/'));
+        expected.retain(|one| !is_lock(&one.key));
         // The key proves the name. The rest is what the program says.
         let mut who = self.who.clone();
         who.model = by.model.or(who.model);

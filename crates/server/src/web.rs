@@ -110,6 +110,7 @@ fn data(
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
             return whole(answer);
         }
+        (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(caller, &desk),
         (false, "/api/made") => app::made(caller, query),
         (false, "/api/activity") => app::activity(caller, since(query)?),

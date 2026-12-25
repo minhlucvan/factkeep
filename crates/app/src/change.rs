@@ -6,7 +6,11 @@ use factkeep_contract::{
 };
 
 use crate::load::Wanted;
+use crate::locks::unlocked;
 use crate::{AnyStore, Built, Change, Error, Facts, Fields, Moved, Source, View, Written, WrittenFact};
+
+/// How often a write is tried again because a lock changed at the same moment.
+const TRIES: usize = 10;
 
 /// With `dry_run`, every change here makes the same checks and writes nothing.
 impl<S: Store> Facts<S> {
@@ -191,8 +195,9 @@ impl<S: Store> Facts<S> {
             plan.push(change.key.clone(), now, fact);
         }
         plan.check_versions()?;
-        plan.facts.sort_by_key(|fact| changes.iter().position(|change| change.key == fact.key));
-        plan.writes.sort_by_key(|write| changes.iter().position(|change| change.key == write.key));
+        let place: BTreeMap<&Key, usize> = changes.iter().map(|change| &change.key).zip(0..).collect();
+        plan.facts.sort_by_key(|fact| place.get(&fact.key));
+        plan.writes.sort_by_key(|write| place.get(&write.key));
         Ok(plan)
     }
 
@@ -201,15 +206,28 @@ impl<S: Store> Facts<S> {
         // The store checks this too, but a dry run never reaches the store.
         allowed(&writes)?;
         self.by.check()?;
-        if dry_run {
-            return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });
-        }
-        let done = match self.store.commit(writes, expected, self.by.clone()).await {
-            Err(StoreError::Conflict { key, expected, .. }) => {
-                let current = self.current(std::slice::from_ref(&key)).await?.remove(&key).map(Box::new);
-                return Err(Error::Conflict { key, saw: expected, current });
+        let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
+        let mut tries = 0;
+        let done = loop {
+            let mut all = expected.clone();
+            all.extend(unlocked(&*self.store, &keys, &BTreeSet::new(), (self.clock)()).await?);
+            if dry_run {
+                return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });
             }
-            done => done?,
+            match self.store.commit(writes.clone(), all, self.by.clone()).await {
+                // Someone locked or freed one of them at the same moment.
+                Err(StoreError::Conflict { key, .. }) if belongs_to_tasks(&key) => {
+                    tries += 1;
+                    if tries == TRIES {
+                        return Err(Error::Busy);
+                    }
+                }
+                Err(StoreError::Conflict { key, expected, .. }) => {
+                    let current = self.current(std::slice::from_ref(&key)).await?.remove(&key).map(Box::new);
+                    return Err(Error::Conflict { key, saw: expected, current });
+                }
+                done => break done?,
+            }
         };
         for (fact, version) in facts.iter_mut().zip(done.versions) {
             fact.version = version;

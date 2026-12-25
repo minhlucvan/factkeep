@@ -49,7 +49,7 @@ struct Ready {
     /// The name of what is under the version, which an approval covers too.
     under: String,
     /// What must not have changed until the decision is written.
-    expected: Vec<Expected>,
+    unmoved: Vec<Dependency>,
 }
 
 /// A decision or a comment that the person may make, and that is not written yet.
@@ -64,11 +64,14 @@ pub struct Checked {
     pub words: String,
     /// Where in the artifact, if it is about one place.
     pub at: Option<Place>,
+    /// What must still be at these versions when it is written: with a decision the version itself, and with an
+    /// approval everything under it.
+    pub unmoved: Vec<Dependency>,
 }
 
 impl Checked {
-    fn new(act: Act, Said { key, version, words, at, .. }: Said) -> Self {
-        Self { key, version, act, words, at }
+    fn new(act: Act, Said { key, version, words, at, .. }: Said, unmoved: Vec<Dependency>) -> Self {
+        Self { key, version, act, words, at, unmoved }
     }
 }
 
@@ -102,7 +105,7 @@ impl<S: Store> Desk<S> {
     pub(crate) async fn decide(&self, Decided { act, said }: Decided) -> Result<Value, Refusal> {
         let spoken = !said.words.trim().is_empty();
         for _ in 0..TRIES {
-            let Some(Ready { record, reviewed, under, mut expected }) = self.ready(act, &said).await? else {
+            let Some(Ready { record, reviewed, under, unmoved }) = self.ready(act, &said).await? else {
                 return Ok(json!({}));
             };
             let record = &record;
@@ -122,6 +125,8 @@ impl<S: Store> Desk<S> {
             let review = Review { act, at: None, by: self.by.clone(), seal: None };
             let under = if act == Act::Approve { under.as_str() } else { "" };
             self.room.trust.close(&key, next(last), &mut fact, review, record, under);
+            let still = |Dependency { key, version }| Expected { key, version: Some(version) };
+            let mut expected: Vec<_> = unmoved.into_iter().map(still).collect();
             expected
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
@@ -169,7 +174,7 @@ impl<S: Store> Desk<S> {
         if act == Act::Refuse && !spoken && !self.has_open_comment(&record, &reviewed).await? {
             return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
         }
-        let mut expected = vec![Expected { key: record.key.clone(), version: Some(record.version) }];
+        let mut still = vec![Dependency { key: record.key.clone(), version: record.version }];
         if act == Act::Approve {
             let mut bad = Bad::new();
             let underneath = self.underneath(std::slice::from_ref(&record), &mut bad).await?;
@@ -183,9 +188,9 @@ impl<S: Store> Desk<S> {
                 );
                 return Err(Refusal::new(409, problem));
             }
-            expected.extend(unmoved(&underneath).filter(|source| source.key != record.key));
+            still.extend(unmoved(&underneath).filter(|source| source.key != record.key));
         }
-        Ok(Some(Ready { record, reviewed, under, expected }))
+        Ok(Some(Ready { record, reviewed, under, unmoved: still }))
     }
 
     /// Checks a decision or a comment for whoever writes it in another way. `None` if there is nothing to write.
@@ -193,14 +198,14 @@ impl<S: Store> Desk<S> {
         let checked = async {
             if decides {
                 let Decided { act, said } = parse(body)?;
-                return Ok(self.ready(act, &said).await?.map(|_| Checked::new(act, said)));
+                return Ok(self.ready(act, &said).await?.map(|ready| Checked::new(act, said, ready.unmoved)));
             }
             let said: Said = parse(body)?;
             words(&said.words)?;
             let reviewed = self.one(&said.key, &mut Bad::new()).await?;
             self.present(&said.key).await?;
             self.as_shown(at_version(&reviewed.versions, said.version)?, &said).await?;
-            Ok(Some(Checked::new(Act::Comment, said)))
+            Ok(Some(Checked::new(Act::Comment, said, Vec::new())))
         };
         checked.await.map_err(|refusal: Refusal| refusal.into())
     }

@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use factkeep_contract::{
-    Act, At, Expected, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable, Version,
-    is_kept,
+    Act, At, Dependency, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable,
+    Version, is_kept,
 };
 use factkeep_core::{Finding, Reason, Stand, review, standing};
 
@@ -420,8 +420,8 @@ impl Ground {
 }
 
 /// What must not have moved for a decision to be about what the person saw.
-pub fn unmoved(records: &[Record]) -> impl Iterator<Item = Expected> {
+pub fn unmoved(records: &[Record]) -> impl Iterator<Item = Dependency> {
     let versions: BTreeMap<_, _> =
         records.iter().map(|record| (record.key.clone(), record.version)).collect();
-    versions.into_iter().map(|(key, version)| Expected { key, version: Some(version) })
+    versions.into_iter().map(|(key, version)| Dependency { key, version })
 }

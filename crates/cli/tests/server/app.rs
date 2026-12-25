@@ -1,5 +1,7 @@
 //! The web app for a team: what the page asks for, and what each key gets.
 
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server, commit};
@@ -158,12 +160,10 @@ fn a_chain_has_all_its_arrows() {
     // Its brother is no ancestor and no follower, and a picture without it would tell a wrong story.
     let chain = ana.post("/api/chain", &json!({"task": keys[1]})).is(200).json();
     assert_eq!(chain["story"]["task"]["title"], "Do left");
-    let mut lines: Vec<_> =
-        chain["lines"].as_array().unwrap().iter().map(|line| line["key"].clone()).collect();
-    lines.sort_by_key(ToString::to_string);
-    let mut all: Vec<Value> = keys.iter().map(|key| json!(key)).collect();
-    all.sort_by_key(ToString::to_string);
-    assert_eq!(lines, all);
+    // In the order in which the person asked, and not by name.
+    let lines: Vec<&str> =
+        chain["lines"].as_array().unwrap().iter().map(|line| line["key"].as_str().unwrap()).collect();
+    assert_eq!(lines, keys);
     let arrow = |from: usize, to: usize| json!({"from": keys[from], "to": keys[to], "asked": false});
     let arrows = chain["arrows"].as_array().unwrap();
     for wanted in [arrow(0, 1), arrow(0, 2), arrow(1, 3), arrow(2, 3)] {
@@ -232,6 +232,8 @@ fn only_who_may_approve_can() {
         assert_eq!(someone.decide(&view, "refuse", "No").status, 403);
         let comment = json!({"key": "reports/a", "version": 1, "shown": view["shown"], "words": "Hm"});
         assert_eq!(someone.post("/api/comment", &comment).status, 403);
+        let settle = json!({"key": "sys/reviews/reports/a/1"});
+        assert_eq!(someone.post("/api/settle", &settle).status, 403);
         for status in ["proposed", "supported"] {
             let review = json!({"_review": {"act": "approve", "by": "people/ana"}});
             let raw = commit("sys/reviews/reports/a/decision", &review, status);
@@ -613,10 +615,12 @@ fn only_a_decision_approves_in_the_app_and_for_a_claim() {
 
 /// Scenario: team-app: Something changed under the artifact
 /// Scenario: team-app: A person comments, refuses and settles
+/// Scenario: team-app: A person refuses without a reason
 #[test]
 fn a_decision_on_the_server_keeps_the_checks_of_the_page() {
     let folder = Folder::new();
     let person = folder.key("acme", "people/ana", "approve").1;
+    let other = folder.key("acme", "people/cy", "approve").1;
     let server = folder.serve();
     let ana = Browser::new(&server, &person);
     let set = |key: &str, value: &Value, saw: Option<u64>, on: Option<u64>| {
@@ -642,13 +646,21 @@ fn a_decision_on_the_server_keeps_the_checks_of_the_page() {
     // Words are needed, or an open comment that has them.
     let seen = ana.artifact("reports/july");
     ana.decide(&seen, "refuse", "").is(400);
+    let judge = json!({"key": "reports/july", "saw": 1, "act": "comment", "text": "Too short"});
+    server.post(&other, "/v1/team/review", &judge).is(200);
+    let problem = ana.decide(&seen, "refuse", "").is(400).text();
+    assert!(problem.contains("say what is wrong"), "{problem}");
     let said = json!({"key": seen["key"], "version": 1, "shown": seen["shown"], "words": "The search moved"});
     let comment = ana.post("/api/comment", &said).is(200).json()["key"].clone();
     ana.decide(&seen, "refuse", "").is(200);
     let view = ana.artifact("reports/july");
-    assert_eq!((&view["standing"], &view["comments"][0]["by"]), (&json!("refused"), &json!("people/ana")));
+    let own = |view: &Value| {
+        let all = view["comments"].as_array().unwrap().clone();
+        all.into_iter().find(|one| one["key"] == comment).unwrap()
+    };
+    assert_eq!((&view["standing"], &own(&view)["by"]), (&json!("refused"), &json!("people/ana")));
     ana.post("/api/settle", &json!({"key": comment})).is(200);
-    assert_eq!(ana.artifact("reports/july")["comments"][0]["open"], false);
+    assert_eq!(own(&ana.artifact("reports/july"))["open"], false);
 
     // The person saw version 1, and version 2 is there now.
     set("reports/july", &document("reports/july", None, "# July 2")["artifact"], Some(1), Some(2));
@@ -656,4 +668,63 @@ fn a_decision_on_the_server_keeps_the_checks_of_the_page() {
     ana.decide(&ana.artifact("reports/july"), "approve", "Good").is(200);
     let view = ana.artifact("reports/july");
     assert_eq!((&view["standing"], &view["decision"]["by"]), (&json!("approved"), &json!("people/ana")));
+}
+
+/// Scenario: team-app: Something changed under the artifact
+#[test]
+fn no_approval_slips_in_while_a_source_moves() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let write = |key: &str, value: &Value, saw: Option<u64>, rests: bool| {
+        let mut made = commit(key, value, "supported");
+        made["expected"][0]["version"] = json!(saw);
+        if rests {
+            made["writes"][0]["fact"]["rests_on"] =
+                json!([{"key": key.replace("reports", "spend"), "version": 1}]);
+        }
+        server.post(&person, "/v1/store/commit", &made).is(200);
+    };
+    let (mut approved, mut refused) = (0, 0);
+    let mut took = Duration::ZERO;
+    // The first round only measures. Then the source moves clearly before the approval, clearly after it, and at the
+    // same moment. The gap between the last look and the writing is short, so most rounds are of the third kind.
+    for round in 0..80_u32 {
+        let (source, report) = (format!("spend/r{round}"), format!("reports/r{round}"));
+        write(&source, &json!(1), None, false);
+        write(&report, &document(&report, None, "# One")["artifact"], None, true);
+        let seen = ana.artifact(&report);
+        let (move_after, decide_after) = match round {
+            0..6 => (Duration::ZERO, took * 2),
+            6..12 => (took * 2, Duration::ZERO),
+            _ => (Duration::from_micros(u64::from(round % 20) * 100), Duration::ZERO),
+        };
+        std::thread::scope(|both| {
+            both.spawn(|| {
+                std::thread::sleep(move_after);
+                if round > 0 {
+                    write(&source, &json!(2), Some(1), false);
+                }
+            });
+            std::thread::sleep(decide_after);
+            let start = Instant::now();
+            ana.decide(&seen, "approve", "");
+            if round == 0 {
+                took = start.elapsed();
+            }
+        });
+        let ask = json!({"keys": [source, format!("sys/reviews/{report}/decision")]});
+        let found = server.post(&person, "/v1/store/get", &ask).is(200).json()["records"].clone();
+        if found[1].is_null() {
+            refused += 1;
+        } else {
+            approved += 1;
+            assert!(
+                round == 0 || found[1]["commit"].as_u64() < found[0]["commit"].as_u64(),
+                "round {round}: approved after its source had moved: {found}"
+            );
+        }
+    }
+    assert!(approved > 1 && refused > 0, "both orders must come up: {approved} approved, {refused} refused");
 }
