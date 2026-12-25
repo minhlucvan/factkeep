@@ -235,10 +235,11 @@ The second header names the running copy. Several copies can work with one key a
 
 ## Your own program
 
-A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header:
+A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header. A second header names the running copy, with a name that each run chooses once:
 
 ```sh
-curl -H "Authorization: Bearer $RESEARCHER_KEY" http://127.0.0.1:4600/v1/team/claim -d '{}'
+curl -H "Authorization: Bearer $RESEARCHER_KEY" -H "X-Factkeep-Instance: run-7f3a" \
+  http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 
 The answer has the goal, the inputs with their versions, and `held`, which names the claim. Every later request about the task sends `held` back. [Routes](server.md#routes) lists them all.
@@ -251,4 +252,6 @@ The answer has the goal, the inputs with their versions, and `held`, which names
 | A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with `--drop` |
 | A push is refused with `lost` | The claim ended, and someone else has the task. Nothing of the late push was written |
 | A push is refused with `conflict` | Someone changed the same document. Their version is now beside yours: put both together, move theirs away, and push again |
+| A push or a new version is refused with `locked` | A task that someone works on holds this key. Wait until it is done |
+| An agent is refused with `withdrawn` | You refused every version of it that you had approved. Approve a better one |
 | A key is lost | End it at once: [End one, or lose one](server.md#end-one-or-lose-one) |

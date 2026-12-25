@@ -304,7 +304,10 @@ pub(crate) async fn call(
                     block_on(space.team.assign(&who, &assign(tasks, held)?))?;
                 let mut shown = json!({"tasks": tasks});
                 if !existed.is_empty() {
-                    shown["existed"] = json!(existed);
+                    // Asked for before, for the same reason. An agent must hear that it made no new ones.
+                    let stands =
+                        existed.iter().map(|line| json!({"task": line.line.key, "stage": line.stage}));
+                    shown["existed"] = stands.collect();
                 }
                 if let Some(held) = held {
                     shown["held"] = held_shown(caller, &who, &held);
@@ -435,6 +438,7 @@ fn shown(space: &Workspace, record: &Record, most: usize) -> Value {
     }
     let (mut left, mut looks) = (most, LOOKS);
     let files: Vec<Value> = parts(&record.fact.value)
+        .unwrap_or_default()
         .iter()
         .map(|part| {
             let mut shown = json!({"file": part.name, "size": part.size});
@@ -483,7 +487,7 @@ fn content(value: &Value) -> (Option<&str>, Content<'_>) {
         Content::Text("html", text)
     } else if let Some(data) = body.get("json").or_else(|| body.get("table")) {
         Content::Data(data)
-    } else if parts(value).is_empty() {
+    } else if parts(value).unwrap_or_default().is_empty() {
         Content::Data(body)
     } else {
         Content::Files
@@ -505,6 +509,9 @@ fn file_text(space: &Workspace, part: &Part) -> Result<String, String> {
     let hash = part.sha256.parse().map_err(|_| "its SHA-256 is wrong")?;
     let failed = "it cannot be read now: try again";
     let (mut file, size) = space.files.get(&hash).map_err(|_| failed)?.ok_or("it is not here")?;
+    if size != part.size {
+        return Err(format!("it has {size} bytes here, and not the {} that its document says", part.size));
+    }
     if size > FILE {
         return Err("it is too large to show here".into());
     }
@@ -528,7 +535,7 @@ fn read(space: &Workspace, ReadInput { key, version, file, from }: ReadInput) ->
         }
         return Ok(shown);
     };
-    let files = parts(&record.fact.value);
+    let files = parts(&record.fact.value).map_err(Refused::invalid)?;
     let part = files.iter().find(|part| part.name == name).ok_or_else(|| {
         let names: Vec<&str> = files.iter().map(|part| part.name.as_str()).collect();
         Refused::not_found(format!("`{key}` has no file `{name}`. It has: {}", names.join(", ")))

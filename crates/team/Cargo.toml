@@ -29,4 +29,3 @@ factkeep-store-sqlite.workspace = true
 factkeep-store-vault.workspace = true
 pollster.workspace = true
 rusqlite.workspace = true
-tempfile.workspace = true

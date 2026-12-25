@@ -500,7 +500,7 @@ An artifact in Markdown, HTML, CSV or JSON up to 256 KB is kept in the store. Al
 | `factkeep server key` | Has the three commands below |
 | `factkeep server key add` | Makes a key and prints it once. `--workspace`, `--name` and `--role` say what it opens, for whom and how far, and `--days` when it ends |
 | `factkeep server key list` | Lists the keys by their id, without the keys themselves |
-| `factkeep server key end` | Ends a key at once |
+| `factkeep server key end` | Ends a key at once, by its id. If you lost the id, `--workspace` and `--name` end every key with that name |
 
 `--dir` names the folder of the server. Without it, it is the folder you are in.
 

@@ -247,7 +247,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Totals: 18 passed, 0 failed (18 items)
 verify passed
 
-836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored.
+836 passed, 0 failed, 47 ignored. After the merge of the page about agent teams and the fix for large answers, `verify passed` again: 838 passed, 0 failed, 47 ignored. After the merge of the changed task engine and the newest server, with `approve` and `refuse`: 907 passed, 0 failed, 68 ignored, `verify passed`.
 ```
 
 ## Not run
@@ -256,6 +256,6 @@ verify passed
 - A disk that is really full. A limit on the size of files stood in for it.
 - A real Factkeep server behind TLS, and a server on another computer.
 - The loop with a real agent program. `writer.sh` stood in for it.
-- The 47 tests that are ignored by default, such as measurements of speed.
+- The 68 tests that are ignored by default, such as measurements of speed.
 - `cargo deny`, which is not installed here, so the new licences in `deny.toml` were not checked.
 - `running::a_kill_loses_no_answered_write` failed once while all tests ran at the same time under load, and passed alone. It belongs to the server.
