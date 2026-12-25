@@ -3,6 +3,9 @@
 //! Each document gets an empty folder and is followed from top to bottom, as a reader would:
 //!
 //! - A `sh` block is run. It must end with 0, or with the code in a comment above it: `<!-- ends with 1 -->`.
+//! - Below `<!-- keeps running -->` stands one command that starts a server. It runs on until the document ends or
+//!   says `<!-- stops the server -->`. It gets a free port in place of 4600, as do the blocks around it.
+//! - What a block exports is there in the next one, as in one terminal.
 //! - A `text` block after it must be what it printed. `...` stands for anything within a line, and the recorded
 //!   date is not compared.
 //! - A `json` block after it must mean the same as what it printed. Its layout is free.
@@ -15,11 +18,37 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write;
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+
+const LINUX: &str = r#"sudo install "$(command -v factkeep)" /usr/local/bin/factkeep
+sudo useradd --system --home-dir /var/lib/factkeep --create-home --shell /usr/sbin/nologin factkeep
+sudo -u factkeep factkeep server init /var/lib/factkeep/team
+sudo -u factkeep factkeep server workspace add acme --dir /var/lib/factkeep/team
+sudo -u factkeep factkeep server key add --workspace acme --name people/ana --role manage --dir /var/lib/factkeep/team
+sudo cp deploy/factkeep.service /etc/systemd/system/
+sudo systemctl enable --now factkeep
+systemctl status factkeep
+"#;
+const LAUNCHD: &str = r#"mkdir -p ~/factkeep ~/Library/LaunchAgents
+factkeep server init ~/factkeep/team
+factkeep server workspace add acme --dir ~/factkeep/team
+factkeep server key add --workspace acme --name people/ana --role manage --dir ~/factkeep/team
+cp deploy/factkeep.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/factkeep.plist
+"#;
+const CONTAINER: &str = r#"docker build -f deploy/Containerfile -t factkeep .
+docker volume create factkeep
+docker run --rm -v factkeep:/data factkeep server init /data/team
+docker run --rm -v factkeep:/data factkeep server workspace add acme --dir /data/team
+docker run --rm -v factkeep:/data factkeep server key add --workspace acme --name people/ana --role manage --dir /data/team
+docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v factkeep:/data -p 127.0.0.1:4600:4600 factkeep
+"#;
 
 /// Blocks that a test cannot run, and why. Keep this short: nothing checks them.
 const NOT_RUN: &[(&str, &str)] = &[
@@ -31,16 +60,12 @@ const NOT_RUN: &[(&str, &str)] = &[
          claude plugin install factkeep@factkeep --scope local\n",
         "it needs Claude Code",
     ),
-    ("factkeep server run team\n", "it runs until someone stops it. The tests of the server start many"),
-    ("factkeep server run team --behind-tls-proxy\n", "it runs until someone stops it"),
+    (LINUX, "it needs root on Linux with systemd"),
+    (LAUNCHD, "it starts a service that stays. The line in the file was run by hand"),
+    (CONTAINER, "it needs Docker, which downloads what it builds on"),
     (
-        "claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header \"Authorization: Bearer $FACTKEEP_KEY\"\n",
-        "it needs Claude Code",
-    ),
-    (
-        "curl -H \"Authorization: Bearer $FACTKEEP_KEY\" http://127.0.0.1:4600/v1/me\n\
-         curl -H \"Authorization: Bearer $FACTKEEP_KEY\" http://127.0.0.1:4600/v1/store/get -d '{\"keys\": [\"team/spend\"]}'\n",
-        "it needs a server that runs. The tests of the server ask the same",
+        "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
+        "it needs Caddy and a name on the internet",
     ),
 ];
 
@@ -52,17 +77,76 @@ struct Block {
     line: usize,
     language: String,
     text: String,
-    /// The code that the comment above it names.
+    /// What the comment above it says.
+    run: Run,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Run {
     ends_with: i32,
+    keeps_running: bool,
+    stops_the_server: bool,
+}
+
+/// The port that a server takes if nobody names another.
+const PORT: &str = "4600";
+
+/// A server that a document started.
+struct Server(Child);
+
+impl Server {
+    /// Runs one command until it listens.
+    fn start(line: &str, folder: &Path, home: &Path, port: &str) -> Result<Self, String> {
+        let log = home.join("server.log");
+        let output = fs::File::create(&log).unwrap();
+        let line = format!("exec {} --listen 127.0.0.1:{port}", line.trim_end());
+        let mut shell = shell(&line, folder, home);
+        let mut server = Self(shell.stdout(Stdio::null()).stderr(output).spawn().unwrap());
+        for _ in 0..500 {
+            let said = fs::read_to_string(&log).unwrap();
+            if said.contains("listening on") {
+                return Ok(server);
+            }
+            if server.0.try_wait().unwrap().is_some() {
+                return Err(said);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Err("it did not listen after ten seconds".into())
+    }
+
+    /// Stops it as a system would, and says how it ended.
+    fn stop(mut self) -> Option<i32> {
+        Command::new("kill").arg(self.0.id().to_string()).status().unwrap();
+        self.0.wait().unwrap().code()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        // After `stop` there is nothing left to end.
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// A port that nothing uses at the moment, so that two runs of these tests do not meet.
+fn free_port() -> String {
+    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string()
 }
 
 fn blocks(document: &str) -> Result<Vec<Block>, String> {
     let mut blocks = Vec::new();
-    let mut ends_with = 0;
+    let mut run = Run::default();
     let mut lines = document.lines().enumerate();
     while let Some((index, line)) = lines.next() {
         if let Some(code) = line.strip_prefix("<!-- ends with ").and_then(|rest| rest.strip_suffix(" -->")) {
-            ends_with = code.parse().map_err(|_| format!("line {}: `{code}` is not a code", index + 1))?;
+            run.ends_with =
+                code.parse().map_err(|_| format!("line {}: `{code}` is not a code", index + 1))?;
+        } else if line == "<!-- keeps running -->" {
+            run.keeps_running = true;
+        } else if line == "<!-- stops the server -->" {
+            run.stops_the_server = true;
         } else if let Some(language) = line.strip_prefix("```") {
             let mut text = String::new();
             loop {
@@ -73,10 +157,10 @@ fn blocks(document: &str) -> Result<Vec<Block>, String> {
                 }
             }
             let language = language.to_owned();
-            blocks.push(Block { line: index + 1, language, text, ends_with: std::mem::take(&mut ends_with) });
+            blocks.push(Block { line: index + 1, language, text, run: std::mem::take(&mut run) });
         } else if line.trim_start().starts_with("```") {
             return Err(format!("line {}: start the block at the edge, or it is not checked", index + 1));
-        } else if !line.is_empty() && ends_with != 0 {
+        } else if !line.is_empty() && run != Run::default() {
             return Err(format!("line {}: put the comment right above its block", index + 1));
         }
     }
@@ -105,6 +189,8 @@ impl Place {
         let (home, work) = (whole.path().join("home"), whole.path().join("work"));
         fs::create_dir(&home).unwrap();
         fs::create_dir(&work).unwrap();
+        // In a terminal, curl shows no progress. An answer that refuses must fail, as other commands do.
+        fs::write(home.join(".curlrc"), "silent\nshow-error\nfail-with-body\n").unwrap();
         Self { _whole: whole, home, work }
     }
 
@@ -131,13 +217,30 @@ fn follow_in(place: &Place, document: &str) -> Vec<String> {
     let mut folder = place.work.clone();
     let mut problems = Vec::new();
     let mut said: Option<String> = None;
-    for Block { line, language, text, ends_with } in &blocks {
+    let port = free_port();
+    let mut server: Option<Server> = None;
+    for Block { line, language, text, run: Run { ends_with, keeps_running, stops_the_server } } in &blocks {
+        if *stops_the_server {
+            let ended = server.take().map(Server::stop);
+            if ended != Some(Some(0)) {
+                problems.push(format!("line {line}: the server ended with {ended:?}"));
+            }
+        }
         match language.as_str() {
             "sh" if NOT_RUN.iter().any(|(known, _)| known == text) => said = None,
+            "sh" if *keeps_running => {
+                said = None;
+                // The old one ends first, or it would hold the port.
+                drop(server.take());
+                match Server::start(text, &folder, home, &port) {
+                    Ok(started) => server = Some(started),
+                    Err(why) => problems.push(format!("line {line}: the server does not run: {why}")),
+                }
+            }
             "sh" => {
                 let after = home.join("folder");
-                let output = run(text, &folder, home, &after);
-                let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+                let output = run(&text.replace(PORT, &port), &folder, home, &after);
+                let printed = String::from_utf8_lossy(&output.stdout).replace(&port, PORT);
                 if output.status.code() != Some(*ends_with) {
                     let code = output.status.code();
                     problems.push(format!(
@@ -168,21 +271,28 @@ fn follow_in(place: &Place, document: &str) -> Vec<String> {
 
 /// Runs lines of shell as someone with nothing set up. The first line that fails ends them.
 fn run(lines: &str, folder: &Path, home: &Path, after: &Path) -> Output {
+    let script = format!(
+        "exec 2>&1\n[ ! -f \"$AFTER.env\" ] || . \"$AFTER.env\"\n\
+         trap 'pwd > \"$AFTER\"; export -p > \"$AFTER.env\"' EXIT\nset -e\n{lines}"
+    );
+    shell(&script, folder, home).env("AFTER", after).output().unwrap()
+}
+
+/// A shell of someone with nothing set up.
+fn shell(script: &str, folder: &Path, home: &Path) -> Command {
     let path = std::env::var("PATH").unwrap();
-    let script = format!("exec 2>&1\ntrap 'pwd > \"$AFTER\"' EXIT\nset -e\n{lines}");
-    Command::new("sh")
-        .args(["-c", &script])
+    let mut shell = Command::new("sh");
+    shell
+        .args(["-c", script])
         .current_dir(folder)
         .stdin(Stdio::null())
         .env_clear()
         .env("PATH", format!("{}:{path}", factkeep().parent().unwrap().display()))
         .env("HOME", home)
-        .env("AFTER", after)
         // Some computers let Git guess a name. A document must work on the others too.
         .envs([("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CONFIG_COUNT", "1")])
-        .envs([("GIT_CONFIG_KEY_0", "user.useConfigOnly"), ("GIT_CONFIG_VALUE_0", "true")])
-        .output()
-        .unwrap()
+        .envs([("GIT_CONFIG_KEY_0", "user.useConfigOnly"), ("GIT_CONFIG_VALUE_0", "true")]);
+    shell
 }
 
 fn same_text(expected: &str, printed: &str) -> bool {
@@ -326,6 +436,25 @@ fn every_document_works_as_written() {
     assert!(problems.is_empty(), "correct the document, or the program:\n\n{}", problems.join("\n\n"));
 }
 
+/// The files for a service name the same program as the documents.
+#[test]
+fn what_a_service_runs_exists() {
+    let mut seen = 0;
+    for (path, bytes) in contents(&repository().join("deploy")) {
+        let text = String::from_utf8(bytes).unwrap();
+        // The container file writes its command as a list.
+        let text = text.replace("CMD [", "factkeep ").replace("\", \"", " ").replace('"', " ");
+        for line in text.lines().filter(|line| !line.trim_start().starts_with('#')) {
+            if let Some(at) = line.find("server run") {
+                let command = line[at..].split(" 2>>").next().unwrap().trim_end_matches(" ]");
+                assert_eq!(unknown_names(&format!("`factkeep {command}`")), Vec::<String>::new(), "{path:?}");
+                seen += 1;
+            }
+        }
+    }
+    assert_eq!(seen, 3, "a service, a Mac and a container");
+}
+
 #[test]
 fn the_reference_names_everything() {
     let page = fs::read_to_string(repository().join("docs/commands.md")).unwrap();
@@ -379,6 +508,18 @@ fn a_wrong_document_is_noticed() {
     ] {
         assert!(good.contains(right), "{right}");
         assert!(!follow(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
+    }
+    let server = "```sh\nfactkeep server init t\n```\n\n<!-- keeps running -->\n```sh\nfactkeep server run t\n```\n\n\
+                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true}\n```\n\n\
+                  <!-- stops the server -->\n```sh\necho $A\n```\n\n```text\n1\n```\n";
+    assert_eq!(follow(server), Vec::<String>::new());
+    for (right, wrong) in [
+        ("server run t", "server run u"),
+        ("<!-- keeps running -->\n```sh\nfactkeep server run t\n```\n", ""),
+        ("export A", "A"),
+        ("true", "false"),
+    ] {
+        assert!(!follow(&server.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
     }
     for (right, wrong) in [
         ("--limit 5", "--most 5"),
@@ -611,7 +752,7 @@ fn the_setup_prompt_changes_no_line() {
             "sh" => {
                 let output = run(&block.text, &place.work, &place.home, &place.home.join("folder"));
                 last = String::from_utf8(output.stdout).unwrap();
-                assert_eq!(output.status.code(), Some(block.ends_with), "line {}:\n{last}", block.line);
+                assert_eq!(output.status.code(), Some(block.run.ends_with), "line {}:\n{last}", block.line);
             }
             other => panic!("line {}: `{other}`", block.line),
         }
