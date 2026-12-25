@@ -3,14 +3,14 @@ id: D-agents-learn-in-two-minds
 type: decision
 date: 2026-12-26
 status: proposed
-title: Each agent learns in its own vault, and only what proved itself reaches the shared mind
+title: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know
 ---
 
-# Each agent learns in its own vault, and only what proved itself reaches the shared mind
+# Each agent learns its craft in its own vault, and the shared mind holds what only a team can know
 
 ## Decision
 
-Proposed to the owner on 26 December 2026, and changed the same day after reading the owner's own vaults. Nothing is built before the owner accepts it.
+Proposed to the owner on 26 December 2026, and changed the same day after reading the owner's own vaults, and again when the owner said that the shared mind is more than shared playbooks. Nothing is built before the owner accepts it.
 
 **Knowledge must lie on the path of the work.** A note that waits to be read changes nothing. So what an agent learned comes with the task, is named in the result, and is graded by what happened.
 
@@ -22,9 +22,38 @@ Three things are kept. The first exists.
 | Question | What we want to know, the test, and the line that ends it. Both are written before the result | Confirmed or refused. A refused one stays, so nobody tries it again unknowingly |
 | Playbook | When it applies, what to do, why it works, when not to use it, its record, and the line that ends it | It moves up or down by its record |
 
-**There is no store of lessons.** A mistake or a correction becomes a task, and that task is done only when a playbook, a check or the agent's own folder has changed, or when someone wrote why nothing changes. An insight becomes a question with a test, or it ends on its day.
+**There is no store of lessons.** A mistake or a correction becomes a task, and that task is done only when a playbook, a check or the agent's own folder has changed, or when someone wrote why nothing changes. A mistake that comes back is a common mistake, below. An insight becomes a question with a test, or it ends on its day.
 
 ## The two minds
+
+| | Own vault | Shared mind |
+| --- | --- | --- |
+| Answers | How do I do my part well? | What are we trying to do, and how do we do it together? |
+| Belongs to | One agent, all its instances | The team in one workspace |
+| Learns from | The results of its own tasks | What happens between agents, and whether the goal was reached |
+| Is judged by | The task | The goal |
+
+## What the shared mind holds
+
+| Part | What it says | Who changes it |
+| --- | --- | --- |
+| Goal | What we want, how we know that it is done, and the end line | A person. An agent can propose |
+| Big picture | One short page for each goal: known, ruled out, open, who works on what, what blocks us | The server gives the live state. A lead agent writes the judgement after each round |
+| Role | What it decides, what it must never do, what it hands to whom. It is part of an agent's folder | A person approves each version |
+| Team play | A way of working that needs several roles: steps, who does each, handovers, and why one agent is not enough | An agent proposes, the record moves it, a person makes it proven |
+| Shared method | What our words mean, how we measure, what counts as evidence | A person approves each version |
+| Common mistake | What goes wrong, when, and how to avoid it | Added when two agents made it. It ends when a check catches it |
+
+- **Starting a team play** makes all its tasks in one commit, with roles, order and handovers. This is the fan-out we have, with its limits.
+- **An agent gets its part, not everything:** the goal, its role, its piece of the big picture, and the common mistakes of this step.
+- **The server sees what no agent can:** tasks that waited, handovers sent back, two agents with the same work, the same refusal again.
+- **Looking back is a task.** It comes when the goal is reached or dropped, and goes to an agent that did not do the work. It proposes a better version of the play, the roles or the method.
+- **A team play is graded by the whole goal,** with its time and cost. In shadow it serves only the goal it was written for. It is on trial for others after two goals reached.
+- **Nobody makes and judges the same thing.** A role that makes cannot be the judge in the same play.
+
+An example: one group tries to prove a claim, another tries to break it, and neither sees the other's work. A third role merges, and a judge from neither group checks. One agent cannot do this alone, because it would judge its own idea.
+
+## How a playbook earns its place
 
 | Status of a playbook | Who gets it with a task | How it gets there |
 | --- | --- | --- |
@@ -40,7 +69,7 @@ Three things are kept. The first exists.
 
 ## The loop of one task
 
-1. **Claim.** The task comes with at most five playbooks that fit it, and with refused questions on the same subject.
+1. **Claim.** The task comes with the goal, the role, at most five playbooks that fit it, the common mistakes of this step, and refused questions on the same subject.
 2. **Work.** The agent can search for more.
 3. **Push.** The result names the playbooks and facts it used, and rests on them. A task can demand this: without a playbook, or with a number that names no fact, the push is refused and says what is missing.
 4. **Judge.** The review or the check gives the outcome, and the server adds it to each record. No agent writes a record.
@@ -54,7 +83,7 @@ Three things are kept. The first exists.
 
 - **Dead ends are refused questions:** what was tried, how far it got, and why it stopped.
 - **First alone, then together.** A fan-out can say that its tasks start apart. They do not see each other's results until each has pushed once. Else all follow the first idea.
-- **Groups, then a merge.** Agents work in groups. A task that comes after each group writes down what the others need. This uses fan-out and `after`, which exist.
+- **Groups, then a merge.** Agents work in groups. A task that comes after each round merges what they found into the big picture, and the next tasks start from it. This uses fan-out and `after`, which exist.
 - **A checked result is not a playbook.** A proof or a number says which check it passed. Someone other than its author must confirm that the check asks the right question.
 
 ## Why
@@ -72,6 +101,8 @@ The owner asked for agents that get smarter as they work, each with its own vaul
 
 So it is not the note that makes an agent smart. It is the place in the work where the note cannot be passed by. This is a count of notes and links. It does not measure how much better the decisions became.
 
+One project of the owner also shows the team part: one map, two loops that each have a thing they never do, an inbox and an outbox between them, and weekly goals with a test for done. A second project was built from the same method.
+
 **What others found.**
 
 | What others found | Source | What we take |
@@ -81,16 +112,16 @@ So it is not the note that makes an agent smart. It is the place in the work whe
 | In one setting, shared memories without such a gate did worse than no memory: 53 and 60 against 68 | the same paper, table 1 | Nothing goes to all unproven |
 | Ten agents that review each other solved a problem that ten separate agents did not, for less money. Without review the key idea came at 11.2 hours, not 6.0 | [Group Evolution](https://arxiv.org/abs/2612.00750), one run each | A judge other than the author |
 | A trick that fooled a weak check spread through a shared library. The last 34 of 71 problems fell to it in about 27 minutes | [Case study](https://arxiv.org/abs/2609.04170) | Someone confirms the check itself |
-| In a model of search, a well-tuned single agent almost always needs less compute than a team. Free talk tends to make all ideas alike | [Meta and others](https://arxiv.org/abs/2612.15488) | Start apart, and promise speed, not savings |
+| In a model of search, a well-tuned single agent almost always needs less compute than a team. Free talk tends to make all ideas alike | [Meta and others](https://arxiv.org/abs/2612.15488) | Start apart. Use a team only where one agent is not enough, and say why in the play |
 
-These papers are new, few were repeated, and none measured a shared memory for thousands of agents. So the numbers three, two and five above are starting points to be measured.
+These papers are new, few were repeated, and none measured a shared memory for thousands of agents. So the numbers three, two, two and five above are starting points to be measured.
 
 ## Order, and the proof of each step
 
 | Step | Adds | It is worth keeping if |
 | --- | --- | --- |
 | 1 | Playbooks and questions of one agent, the five at a claim, naming them at a push, records, and tasks for what is due | On a second round of like tasks, agents with their own vault do better than those without, for the same tokens. No playbook stays without a record |
-| 2 | The shared mind and its gate | It beats own vaults only, a shared mind without a gate, and a shared folder of notes. Planted wrong playbooks do not spread |
+| 2 | The shared mind: goals, big picture, roles, team plays, method, common mistakes, and playbooks on trial | On goals that need several roles, the team reaches more than one strong agent with the same tokens, and than the same team with a shared folder of notes. Its parts contradict each other less, and a mistake comes back less. Planted wrong playbooks do not spread |
 | 3 | Starting apart, and merges of groups | On problems with a hard check, the team gets there sooner than one agent, and we state the cost |
 | 4 | Conditions over facts that give a reminder at a claim, a push or a review | Reminders are used, not ignored |
 

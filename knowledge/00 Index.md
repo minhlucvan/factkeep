@@ -19,7 +19,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
-- [[D-agents-learn-in-two-minds]]: Each agent learns in its own vault, and only what proved itself reaches the shared mind (proposed)
+- [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (proposed)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
