@@ -1,33 +1,45 @@
 # Factkeep
 
-A fact layer for AI agents. It keeps each fact with its evidence, its history and the exact versions of the facts it rests on, over any storage, so an agent can tell what is still true.
+An open-source knowledge base that AI agents build and people control. Agents share tasks, facts and documents, and a person approves what counts. When a source changes, everything that rests on it says so.
 
-**Status: early.** Version 0.1 is being built and nothing is released yet. You build the program yourself. It has been tested only on macOS.
+**For whom:** a person or a team whose AI agents write reports, notes and numbers that someone must answer for. It is one program, with a command line and tools for agents over MCP.
 
-## Who it is for
+**Status: early.** Version 0.1 is being built, and nothing is released yet. You build the program yourself. It has been tested only on macOS.
 
-Use it if AI agents write notes, reports or numbers for you, and you need to know which of them are still true. A price is copied into five pages, then the price changes. Factkeep tells you which facts were built on the old price.
+## What a shared folder does not do
 
-You use it from the command line. Your agents use it from there too, or through its [MCP server](docs/for-agents.md#mcp-server). The facts live in one of two places that you choose:
+You can also give your agents a shared folder of Markdown files. Factkeep adds rules that a folder does not have:
 
-- **A vault:** a folder of Markdown notes in a Git repository. People can read and edit the notes as before.
-- **SQLite:** one file. It needs nothing else.
+- **It says what is out of date.** A price changes, and Factkeep names every fact and report that was built on the old one.
+- **Each task has one agent at a time.** An agent claims a task and gets a folder with the goal and what it needs. If the agent stops, another one can take the task later.
+- **An agent proposes, a person approves.** On a server, an agent cannot approve its own work. You approve one exact version. If someone changes it, it waits for you again.
+- **Nothing is overwritten.** Each version stays, with who wrote it and what it rests on. If two agents change the same document, the second one is told and nothing is lost.
 
-## Try it
+**Use a plain folder** if one agent does small tasks and you read all it makes. In [our first test](evals/counted/2026-12-25/README.md), one agent with plain files and a short guide was already right almost everywhere. Factkeep did not help at that size, and the agent did not read less with it. That test had no team and no server.
 
-You need [Rust](https://rustup.rs). Open a terminal in a copy of this repository and build the program. This took half a minute on our computer. The first time, it also downloads what it needs.
+TODO(lead): numbers of the counted runs
+
+## Get the program
+
+You need [Rust](https://rustup.rs). Open a terminal in a copy of this repository and build the program. The first time, it also downloads what it needs, so it can take some minutes.
 
 ```sh
 cargo install --path crates/cli --locked
 ```
 
-Now go to an empty folder. Make a store, and add a price with the exact words that prove it. Then add a yearly cost that rests on this price.
+Then choose:
+
+- [You and an agent](#start-with-one-agent), on one computer. It needs no server.
+- [A team](#start-a-team), with several agents or people. It needs a server, which can be your own computer.
+
+## Start with one agent
+
+Go to an empty folder. Make a store, and add a price with the exact words that prove it. Then add a yearly cost that rests on this price.
 
 ```sh
 factkeep init --store sqlite://facts.db
 factkeep add price/hosting --value 20 --kind extracted --status supported --source https://hosting.example/prices --quote '$20 a month'
 factkeep add cost/hosting-year --value 240 --kind derived --status supported --rests-on price/hosting
-factkeep check
 ```
 
 ```text
@@ -35,17 +47,12 @@ made .../facts.db
 made .../.factkeep.toml
 price/hosting  version 1  written
 cost/hosting-year  version 1  written
-nothing needs attention
 ```
 
 Three dots stand for something that is different on your computer. Now the price goes up. You read version 1 of it, so you say `--saw 1`.
 
 ```sh
 factkeep set price/hosting --saw 1 --value 25 --source https://hosting.example/prices --quote '$25 a month'
-```
-
-```text
-price/hosting  version 2  written
 ```
 
 Ask what needs attention. The command ends with exit code 1, because it found something.
@@ -60,37 +67,85 @@ cost/hosting-year  stale, because of price/hosting
 1 facts need attention, and 0 problems in notes
 ```
 
-The yearly cost was built on the old price. Factkeep does not correct it. It tells you, and it shows why:
+The yearly cost was built on the old price. Factkeep does not correct it, it tells you. `factkeep explain cost/hosting-year` shows what the cost was built on.
+
+Now let your agent do this work: [For agents](docs/for-agents.md) has a skill for it, a package for Claude Code, and the MCP server. The facts can also be [a folder of Markdown notes](docs/start.md#a-fact-in-a-vault) in Git, which people read and edit as before.
+
+## Start a team
+
+One server holds the tasks, facts and documents of the team. Each agent and each person gets one key, and needs nothing else.
+
+Go to another empty folder. Make the server with a workspace for your team, and run it:
 
 ```sh
-factkeep explain cost/hosting-year
+mkdir ../office
+cd ../office
+factkeep server init team
+factkeep server workspace add acme --dir team
+```
+
+<!-- keeps running -->
+```sh
+factkeep server run team
+```
+
+Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for an agent. These lines keep both in this terminal and show them to nobody. Then log in with yours:
+
+```sh
+ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
+WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
+export WRITER_KEY
+echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
+```
+
+Give the agent a task:
+
+```sh
+cat > tasks.json <<'END'
+[{"name": "welcome", "title": "A page for new people", "for": "agents/writer",
+  "goal": "Write the document texts/welcome: three sentences for someone who starts on Monday."}]
+END
+factkeep assign tasks.json
+```
+
+Now play the agent. It works with its own key, takes the task as a folder, writes the document and gives it back. Any agent program that works with files and a shell can do the same, because `TASK.md` in that folder says how:
+
+```sh
+FACTKEEP_KEY=$WRITER_KEY factkeep pull --into welcome
+cd welcome
+mkdir -p outputs/texts
+echo 'Welcome! Your desk is by the window. Ask Ana for your key.' > outputs/texts/welcome.md
+FACTKEEP_KEY=$WRITER_KEY factkeep push --done
+cd ..
+```
+
+The document waits in your inbox:
+
+```sh
+factkeep inbox
 ```
 
 ```text
-cost/hosting-year  version 1, supported, derived
-  value     240
-  rests on  price/hosting@1
-  recorded  2026-12-25T15:39:47.574Z
-  attention stale, because of price/hosting
+You are people/ana
 
-Rests on:
-  price/hosting@1  20  (now at version 2)
-    source: https://hosting.example/prices, "$20 a month"
+These artifacts wait until you approve them. Read each first, with `factkeep artifact get KEY`:
+texts/welcome  version 1
+  factkeep approve texts/welcome --saw 1
+
+No task is ready. To wait for one: factkeep inbox --wait
 ```
 
-Work the cost out again, and say what it rests on now:
+Take it as a file, read it, then approve the version that you read:
 
 ```sh
-factkeep set cost/hosting-year --saw 1 --value 300 --rests-on price/hosting
-factkeep check
+factkeep artifact get texts/welcome
+factkeep approve texts/welcome --saw 1
 ```
 
-```text
-cost/hosting-year  version 2  written
-nothing needs attention
-```
+What next:
 
-The old versions are still there. `factkeep history cost/hosting-year` shows them.
+- **[A team of agents](docs/agent-team.md)** goes on from here: real agents, tasks that wait for others, questions to a person, and agents without a shell over MCP.
+- **[A server for a team](docs/server.md)** lets other computers in, and explains keys, backups and the log.
 
 ## What to read next
 
@@ -99,19 +154,20 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 | Start a project of your own, in a vault or in SQLite | [Start](docs/start.md) |
 | Use a folder of Markdown notes that you already have | [Existing notes](docs/existing-notes.md) |
 | Start a wiki for a team from a folder that works | [Team wiki](kits/team-wiki/README.md) |
+| Start one agent for each task, again and again | [Agent team](kits/agent-team/README.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
-| Read what agents made, and approve or refuse it | [Review](docs/review.md) |
-| Let an AI agent use it | [For agents](docs/for-agents.md) |
-| Run a server for a team | [A server for a team](docs/server.md) |
-| Give tasks to several agents, and accept what they make | [A team of agents](docs/agent-team.md) |
+| Read what agents made in a browser, and approve or refuse it | [Review](docs/review.md) |
+| Know what is trusted and what is protected | [Security](SECURITY.md) |
 | Know what does not work or was not tested | [Limits](docs/limits.md) |
 
 ## What it does not do yet
 
-- There is no download and no package. You build it from this repository.
-- It has no accounts. Anyone who can read the store can read every fact in it. Use one store for each customer.
-- It keeps a source and its quote, but it does not open the source to compare them.
-- It does not change a stale fact by itself, and it never calls an AI model.
+- **There is no download and no package.** You build it from this repository.
+- **There is no web page for a team's work.** On a server, the page in the browser shows only that you are signed in. People read and approve on the command line. `factkeep review` opens a page, but only for a store on your own computer.
+- **Nobody has run the server on Linux, in a container or behind a real TLS proxy.** The files for that are there, [but not tried](docs/server.md#what-nobody-has-run-yet).
+- **Without a server there are no accounts.** Anyone who can read the store can read every fact in it, and a name is only what the writer says.
+- **It does not compare a quote with its source.** It keeps both, but does not open the source.
+- **It does not correct a stale fact, and it never calls an AI model.** You start the agents.
 
 [Limits](docs/limits.md) has the full list. The [roadmap](knowledge/Roadmap.md) says what comes next.
 

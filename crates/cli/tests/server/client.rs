@@ -179,7 +179,17 @@ impl Server {
 
     /// Calls a tool. `Err` holds what it said when it refused.
     pub fn tool(&self, key: &str, name: &str, given: &Value) -> Result<Value, Value> {
-        let answer = self.rpc(key, "tools/call", &json!({"name": name, "arguments": given})).json();
+        self.tool_as(key, None, name, given)
+    }
+
+    /// The same for a program that may send a name of its own.
+    pub fn tool_as(&self, key: &str, run: Option<&str>, name: &str, given: &Value) -> Result<Value, Value> {
+        let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": name, "arguments": given}});
+        let key = format!("Bearer {key}");
+        let mut headers = mcp_headers(&key).to_vec();
+        headers.extend(run.map(|run| ("X-Factkeep-Instance", run)));
+        let answer = self.ask("POST", "/mcp", &headers, call.to_string().as_bytes()).json();
         let Some(text) = answer["result"]["content"][0]["text"].as_str() else { return Err(answer) };
         let said = serde_json::from_str(text).unwrap();
         if answer["result"]["isError"] == true { Err(said) } else { Ok(said) }

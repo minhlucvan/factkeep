@@ -294,10 +294,11 @@ impl<S: Store> Team<S> {
         match &task.state {
             State::Claimed(claim) if is_mine(claim, who) && version == held.claim => {}
             State::Claimed(claim) if is_mine(claim, who) => {
-                return lost(format!(
-                    "your claim has a newer number, {}, and only that one counts",
-                    version.0
-                ));
+                return Err(Error::Invalid(format!(
+                    "you hold `{}`, but `held.claim` is {} and your claim is {} now: nothing was written. Send \
+                     \"task\": \"{0}\", \"claim\": {2}, and the rest of `held` as it is",
+                    held.task, held.claim.0, version.0
+                )));
             }
             State::Claimed(claim) => {
                 return lost(format!("{} claimed it until {}", holder(claim), claim.until));

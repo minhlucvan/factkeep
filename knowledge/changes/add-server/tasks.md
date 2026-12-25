@@ -8,5 +8,5 @@
 - [x] 1.6 MCP over HTTP
 - [x] 1.7 Sign-in, and the place for the page
 - [x] 1.8 Backup
-- [ ] 1.9 Attacks, breaks on purpose and agents that have only a key; `verification.md`
-- [ ] 1.10 The guide `docs/server.md`; `cargo xtask verify` passes
+- [x] 1.9 Attacks, breaks on purpose and agents that have only a key; `verification.md`
+- [x] 1.10 The guide `docs/server.md`; `cargo xtask verify` passes

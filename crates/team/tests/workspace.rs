@@ -764,7 +764,13 @@ fn a_lost_answer_of_the_real_engine_is_found_again() {
         let now: Clock = Arc::new(|| Timestamp::from_millis(0).unwrap());
         let store = Arc::new(MemoryStore::new(Arc::clone(&now)));
         let team = Team::new(Arc::clone(&store), now);
-        let who = Who { name: key("agents/writer"), role: Role::Work, instance: "run-1".into(), model: None };
+        let who = Who {
+            name: key("agents/writer"),
+            role: Role::Work,
+            instance: "run-1".into(),
+            chosen: true,
+            model: None,
+        };
         let engine = Engine { team, store, who, loses: Cell::new(true) };
         let tasks = json!({"tasks": [{"name": "report", "title": "Report", "goal": "Write it."}]});
         block_on(engine.team.assign(&engine.who, &serde_json::from_value(tasks).unwrap())).unwrap();

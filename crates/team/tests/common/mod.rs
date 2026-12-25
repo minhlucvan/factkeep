@@ -82,7 +82,7 @@ pub fn key(text: &str) -> Key {
 }
 
 pub fn who(name: &str, role: Role, instance: &str) -> Who {
-    Who { name: key(name), role, instance: instance.into(), model: None }
+    Who { name: key(name), role, instance: instance.into(), chosen: true, model: None }
 }
 
 /// An agent such as `agents/writer`, in the instance `one`.

@@ -4,18 +4,39 @@ Only the owner releases. A version tag builds a draft on GitHub, and a person pu
 
 ## Once, before the first release
 
-On GitHub:
+### The name
+
+The product will be called Knowstrata: [the decision](../knowledge/decisions/D-the-name-is-knowstrata.md). Nothing may be published under the old name, because a name on crates.io stays for ever.
+
+1. Merge all open branches first. The rename touches almost every file.
+2. Run the rename script, which the lead keeps outside this repository. It also changes the names in this page, in the workflow and in the folders. Then run `cargo fmt`, `cargo xtask index` and `cargo xtask verify`.
+3. Look again whether the crate names are free, and check the trademark registers, as the decision asks.
+4. Rename the repository on GitHub, and put its new address into the metadata of the crates.
+
+### The crates
+
+`Cargo.toml` is not ready to publish yet:
+
+1. Under `workspace.package`, take out `publish = false` and add `repository`. Put `publish = false` into `crates/conformance/Cargo.toml` and `xtask/Cargo.toml`, which stay here.
+2. Under `workspace.dependencies`, give each Factkeep crate a `version` beside its `path`, but not `factkeep-conformance`. With a version, Cargo would look for it on crates.io.
+3. In `crates/store-remote/Cargo.toml`, change the dependency for tests to `factkeep-server = { path = "../server" }`. The server needs `store-remote`, and the tests of `store-remote` need the server. With a version, neither can be published first.
+
+We tried rules 2 and 3 with small invented crates and `cargo publish --workspace --dry-run`: it stopped without them and passed with them. Nobody has tried it with the real crates.
+
+### GitHub
 
 1. Make the repository public. On the Free, Pro and Team plans, [required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and [build attestations](https://github.com/actions/attest) need that.
 2. Create an environment named `release`. Add yourself as a required reviewer, and allow only tags that match `v*`. Do this before the first tag: GitHub [creates a missing environment by itself, with no protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
 3. Add a ruleset for `main` that requires the `verify`, `windows` and `dependencies` jobs, and one for tags `v*` that lets only you create, move or delete them.
 4. Turn on [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository). SECURITY.md depends on it.
 
-On crates.io: sign in and confirm your email address. The crates must have their publish metadata, including the real repository address.
+### crates.io
+
+Sign in and confirm your email address.
 
 ## Each release
 
-1. On a branch, set the version in `Cargo.toml`: once under `workspace.package`, and once for each Factkeep crate under `workspace.dependencies`. Run `cargo update --workspace`.
+1. On a branch, set the version in `Cargo.toml`: once under `workspace.package`, and once for each Factkeep crate that has one under `workspace.dependencies`. Run `cargo update --workspace`.
 2. In `CHANGELOG.md`, rename `Unreleased` to `## [0.1.0] - YYYY-MM-DD`. Complete every line marked for the lead. The release stops if one is left.
 3. Run the gate and a practice publish. The second command uploads nothing.
 
@@ -43,7 +64,7 @@ On crates.io: sign in and confirm your email address. The crates must have their
 
 Create an API token on crates.io with the scopes `publish-new` and `publish-update`, and a short life. `cargo login` asks for it.
 
-Order matters, because each crate needs the ones before it. For the first version, so does the pace: crates.io accepts [five new crates at once, then one every ten minutes](https://crates.io/docs/rate-limits).
+Twelve crates are published. Order matters, because each crate needs the ones before it. For the first version, so does the pace: crates.io accepts [five new crates at once, then one every ten minutes](https://crates.io/docs/rate-limits). So the first version takes more than an hour.
 
 ```bash
 git switch --detach v0.1.0
@@ -51,16 +72,21 @@ cargo login
 cargo publish --locked -p factkeep-contract -p factkeep-core -p factkeep-store-memory -p factkeep-store-sqlite -p factkeep-store-vault
 ```
 
-Ten minutes later:
+Then these, one at a time and in this order, with ten minutes before each:
 
 ```bash
+cargo publish --locked -p factkeep-store-remote
 cargo publish --locked -p factkeep-app
+cargo publish --locked -p factkeep-team
+cargo publish --locked -p factkeep-mcp
+cargo publish --locked -p factkeep-review
+cargo publish --locked -p factkeep-server
+cargo publish --locked -p factkeep
 ```
 
-Ten minutes after that:
+At the end:
 
 ```bash
-cargo publish --locked -p factkeep
 cargo logout
 ```
 
@@ -83,3 +109,7 @@ Then delete the token on crates.io, and check the result with `cargo install fac
 | `*-pc-windows-msvc.zip` | Windows on x64. The C runtime is built in |
 
 The Markdown store also needs `git` on the computer.
+
+**The workflow has never run.** Since it was written, the program got a client and a server for teams. They bring a second library in C, `aws-lc-sys`, for TLS. It needs a C compiler for each system, and on Windows the assembler NASM or the setting `AWS_LC_SYS_PREBUILT_NASM=1`, as its own README says. So expect that a build can fail the first time.
+
+The files for a service, a container and a proxy in `deploy` are not part of a release. They are used from a copy of the repository.
