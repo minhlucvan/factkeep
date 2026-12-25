@@ -5,21 +5,23 @@
 
 use serde_json::Value;
 
-use crate::{Key, StoreError};
+use crate::{Key, Lock, StoreError, Task};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
+pub(crate) const TASK: &str = "_task";
+pub(crate) const LOCK: &str = "_lock";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, "_task", "_lock"];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
-const PLACES: &[&str] = &[REVIEWS, "sys/tasks", "sys/locks"];
+const PLACES: &[&str] = &[REVIEWS, Task::SCOPE, Lock::SCOPE];
 
 /// Refuses a name of ours that this version does not know.
 pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
-    if is_ours(key) && !is_used(key) {
+    if is_ours(key) && !is_kept(key) {
         return Err(StoreError::ReservedKey(key.clone()));
     }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
@@ -31,9 +33,9 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     }
 }
 
-/// Whether a key is in a place that Factkeep fills by itself, such as with tasks and reviews. A vault may have had
-/// other facts below `sys` before the name was ours, and those are someone's own.
-pub fn is_used(key: &Key) -> bool {
+/// Whether a key is in a place where Factkeep keeps something, such as a review or a task. Other facts below `sys`
+/// can only be those that someone had before.
+pub fn is_kept(key: &Key) -> bool {
     PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 

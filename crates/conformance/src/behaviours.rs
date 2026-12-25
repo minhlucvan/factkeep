@@ -394,7 +394,14 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));
-    for (key, value) in [(key("reports/july"), artifact.to_value()), (decision, review.to_value())] {
+    let task = serde_json::json!({"_task": {"title": "Write it"}});
+    let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});
+    for (key, value) in [
+        (key("reports/july"), artifact.to_value()),
+        (decision, review.to_value()),
+        (key("sys/tasks/2026-03-02/write"), task),
+        (key("sys/locks/reports/july"), lock),
+    ] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];
         let writes = vec![Write { key: key.clone(), fact: fact.clone() }];
@@ -520,6 +527,8 @@ pub async fn says_what_changed_after_a_commit(store: impl Store, _: TestClock) {
     let newest = store.get_many(&[key("pace"), key("spend")], At::Latest).await.unwrap();
     assert_eq!(changed.records, newest.into_iter().flatten().collect::<Vec<_>>());
     assert_eq!(changed.upto, last);
+    let all = store.changed(CommitId(0), 10).await.unwrap();
+    assert_eq!(all, changed, "a fact that changed twice comes once, with its newest version");
     let again = store.changed(changed.upto, 10).await.unwrap();
     assert_eq!((again.records, again.upto), (Vec::new(), last));
 }

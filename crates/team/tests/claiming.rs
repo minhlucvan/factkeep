@@ -15,6 +15,7 @@ over_both! {
     twenty_share_a_hundred
     a_named_task_is_taken
     a_task_for_another_agent
+    the_oldest_first
     a_late_instance_is_refused
     nobody_took_over
     a_claim_is_renewed
@@ -105,6 +106,16 @@ fn a_task_for_another_agent<S: Store>(world: World<S>) {
     assert_eq!(world.claim(&reader).unwrap().held.task, second);
     assert!(world.claim(&reader).is_none());
     assert_eq!(world.claim(&agent("writer")).unwrap().held.task, first);
+}
+
+fn the_oldest_first<S: Store>(world: World<S>) {
+    let mut asked = Vec::new();
+    for name in ["first", "second", "third"] {
+        asked.extend(world.assign(vec![new(name)]));
+        world.later(1);
+    }
+    let claimed: Vec<_> = (0..3).map(|_| world.claim(&agent("writer")).unwrap().held.task).collect();
+    assert_eq!(claimed, asked);
 }
 
 /// Scenario: agent-tasks: An instance stops in the middle
