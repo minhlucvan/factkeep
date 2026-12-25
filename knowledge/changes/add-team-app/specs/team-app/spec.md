@@ -73,6 +73,11 @@ The app SHALL show artifacts as the review app does, with the task, the agent's 
 - **WHEN** a person with a key that may approve writes a version as `supported`
 - **THEN** it waits like any other, until a person decides on that exact version
 
+#### Scenario: A person refuses an older version
+- **GIVEN** an artifact or agent whose newest version is approved
+- **WHEN** a person then refuses an older version
+- **THEN** the newest one is still approved, in the app and for a claim
+
 #### Scenario: An approved artifact was stored as a proposal
 - **WHEN** a person opens an artifact that is stored as `proposed` or `supported`
 - **THEN** its top names only the decision, and the stored status stands with everything that is stored

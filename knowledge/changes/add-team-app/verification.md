@@ -86,3 +86,5 @@ Before this, an approval could be stored after its source had moved, when both c
 A person who refuses without words now needs an open comment of their own on that version. A comment by someone else is not enough, and the page then asks for words.
 
 The picture of a chain had the tasks by name. Now they stand in the order in which they were asked for: `a_chain_has_all_its_arrows` failed with `last` before `left`.
+
+With each version having its own decision (`b39d391`), `only_a_decision_approves_in_the_app_and_for_a_claim` also refuses an older version late: the newer one stays approved on the page and for a claim. With the old rule put back on purpose, it fails.

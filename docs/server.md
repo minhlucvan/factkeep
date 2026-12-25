@@ -4,6 +4,8 @@ One server keeps the facts, files and tasks of one or many teams. An agent or a 
 
 This page first starts a server on your own computer, in about five minutes. Then it makes one that other computers can use. [A team of agents](agent-team.md) shows the work itself. The commands are in [Commands](commands.md#run-a-server).
 
+**Nobody has yet run it on Linux, in a container or behind a real TLS proxy.** [What nobody has run yet](#what-nobody-has-run-yet) says what we did instead.
+
 ## Start on your computer
 
 You need the program `factkeep`. [Start](start.md#install) says how to install it.
@@ -88,6 +90,19 @@ Stopping takes at most a minute: requests that wait end, and those that run are 
 Three parts work together on one computer: the server, a service that starts it again when it stops, and a proxy that encrypts. The server speaks HTTP without encryption, so on its own it refuses every address that others can reach.
 
 The files that this part uses are in the folder [`deploy`](../deploy). Run its commands in a copy of the repository.
+
+### What nobody has run yet
+
+We ran the server on a Mac: from the first key to agents that hand on work, also killed, restored and updated. These parts are written with care, but **nobody has run them yet:**
+
+| Part | What we did instead |
+| --- | --- |
+| [Linux with systemd](#linux-a-service-with-systemd) | Only checked that its command has the right names. We had no Linux |
+| [The container](#or-a-container) | The same. It was never built |
+| [Caddy](#the-proxy), or another real proxy with a certificate from the internet | Tried the server behind a small TLS proxy of our own, on one computer |
+| [The service on a Mac](#mac-a-service-with-launchd) | Checked the file, and ran its command by hand. The service was not installed |
+
+If you try one, please tell us in an issue what happened.
 
 ### Linux: a service with systemd
 
@@ -187,6 +202,7 @@ Whoever has a key can use it. So:
 
 - **To a person:** share it through a password manager, not in a chat or an email.
 - **To an agent:** put it where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
+- **One for each place:** every `key add` makes another key, and those with the same name stay good.
 - **With an end:** `--days 90` ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
 
 ### End one, or lose one

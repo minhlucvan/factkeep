@@ -571,6 +571,7 @@ fn the_board_can_be_narrowed() {
 
 /// Scenario: team-app: Someone who may approve writes an artifact as supported
 /// Scenario: team-app: A person takes back every approval of an agent
+/// Scenario: team-app: A person refuses an older version
 #[test]
 fn only_a_decision_approves_in_the_app_and_for_a_claim() {
     let folder = Folder::new();
@@ -611,6 +612,12 @@ fn only_a_decision_approves_in_the_app_and_for_a_claim() {
     push(&server, &person, &[document("agents/reader", Some(1), "Read more")]);
     assert_eq!(stands(), ("waiting".into(), json!(1), false));
     assert_eq!(worked("three"), json!(1));
+    // Each version has its own decision, so a late refusal of the old one leaves the new one as it is.
+    ana.decide(&ana.artifact("agents/reader"), "approve", "").is(200);
+    let old = json!({"key": "agents/reader", "saw": 1, "act": "refuse", "text": "Too short"});
+    server.post(&person, "/v1/team/review", &old).is(200);
+    assert_eq!(stands(), ("approved".into(), json!(2), false));
+    assert_eq!(worked("four"), json!(2));
 }
 
 /// Scenario: team-app: Something changed under the artifact

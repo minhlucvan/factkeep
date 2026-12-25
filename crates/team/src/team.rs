@@ -4,14 +4,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Record, Store, StoreError, Task, Timestamp,
-    Unreadable, Version, Write,
+    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Record, Review, Store, StoreError, Task,
+    Timestamp, Unreadable, Version, Write,
 };
+use factkeep_core::{Standing, standing};
 use serde_json::Value;
 
 use crate::Error;
 use crate::asking::is_agent;
-use crate::index::{Index, is_below};
+use crate::index::{Index, by_a_person, is_below};
 use crate::shapes::{
     Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
 };
@@ -82,6 +83,9 @@ impl<S: Store> Team<S> {
             Err(error) => return Err(error),
         };
         self.refresh().await?;
+        if role(who) >= Role::Approve {
+            self.look_up_decisions().await?;
+        }
         let (now, index) = (self.now(), self.index());
         let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
@@ -122,6 +126,7 @@ impl<S: Store> Team<S> {
     pub async fn outbox(&self, who: &Who) -> Result<Outbox, Error> {
         self.may(who, Role::Read, "looking at an outbox")?;
         self.refresh().await?;
+        self.look_up_decisions().await?;
         let (now, index) = (self.now(), self.index());
         let (asked_total, asked) = index.asked(who.name.as_str());
         let asked = asked.take(ASKED_SHOWN).filter_map(|key| index.line(key, now)).map(|shown| shown.line);
@@ -306,6 +311,26 @@ impl<S: Store> Team<S> {
             }
         }
         *answered = all;
+        Ok(())
+    }
+
+    /// Finds out about the drafts whose newest decision is about another version. That is rare, and each is looked up
+    /// once.
+    async fn look_up_decisions(&self) -> Result<(), Error> {
+        let unsure = self.index().unsure();
+        for (key, draft, decision) in unsure {
+            let keys = [key.clone(), Review::decision_key(&key)];
+            let histories = match self.store.history(&keys, At::Latest).await {
+                // It still waits then, and everyone else is not held up.
+                Err(StoreError::Unreadable(_)) => continue,
+                histories => histories?,
+            };
+            let [versions, decisions] = histories.as_slice() else { continue };
+            let Some(record) = versions.iter().find(|record| record.version == draft) else { continue };
+            let stand = standing(record, versions, decisions, by_a_person).standing;
+            let decided = matches!(stand, Standing::Approved | Standing::Refused);
+            self.index().looked_up(key, draft, decision, decided);
+        }
         Ok(())
     }
 

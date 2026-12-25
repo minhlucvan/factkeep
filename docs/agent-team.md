@@ -35,9 +35,9 @@ A key says who you are and what you may do. [Keys](server.md#keys) explains the 
 echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
 ```
 
-From now on, every command in this terminal works on the server, and you are Ana. The login stays in `~/.config/factkeep` on this computer, so you do it once. If you cannot write there, set `XDG_CONFIG_HOME` to another folder.
+From now on, every command in this terminal works on the server, and you are Ana. The login stays in `~/.config/factkeep` on this computer, so you do it once. The key is in that folder as plain text, which only you can read. If you cannot write there, set `XDG_CONFIG_HOME` to another folder.
 
-An agent on another computer logs in there in the same way, with its own key. On this page one computer plays everyone. So the commands of an agent begin with its key, which goes before the login: `FACTKEEP_KEY=$RESEARCHER_KEY factkeep inbox`.
+An agent on another computer logs in there in the same way, with its own key. On this page one computer plays everyone. So the commands of an agent begin with its key, which counts more than the login. The server stays the same: `FACTKEEP_KEY=$RESEARCHER_KEY factkeep inbox`.
 
 ## 3. The first task
 
@@ -151,7 +151,7 @@ factkeep outbox
 ```
 
 - **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
-- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you approve them.
+- **`outbox`** shows where each task stands. The summary waits until the other three are done, but not until you approve them. If you want to read a result before anyone builds on it, assign the next task after you approved it.
 - **To take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). `outbox` shows the names. A task without a `reason` gets one from the date. Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
 - **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
@@ -215,7 +215,7 @@ An agent that has no shell uses the server over MCP. Any program that speaks MCP
 claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Authorization: Bearer ${FACTKEEP_KEY}'
 ```
 
-**Keep the single quotes.** Then the settings of Claude Code hold only the name `FACTKEEP_KEY`, and not the key. Give the key when you start the agent:
+**Keep the single quotes.** Claude Code keeps this line in your own settings, for this folder only. With single quotes, it holds only the name `FACTKEEP_KEY`, and not the key. Give the key when you start the agent:
 
 ```sh
 FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
