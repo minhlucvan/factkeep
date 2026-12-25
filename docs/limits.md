@@ -16,6 +16,16 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **The MCP server works only on your own computer.** It speaks over standard input and output, not over a network.
 - **No command to copy a store** from a vault to SQLite or back.
 
+## Reserved for later
+
+Version 0.1 stores these like any other data, but Factkeep gives them a meaning of its own, now or in a later version. Do not use them for something else:
+
+- a value that is an object with the single name `work`, `review`, `tracked_folder` or `tracked_file`
+- a source of evidence that starts with `=`
+- keys below `reviews/`
+
+The names of fields and settings can still change before 1.0. The [changelog](../CHANGELOG.md) will say so.
+
 ## Vaults
 
 - The folder must be inside a Git repository with its full history. A shallow clone and a bare repository are refused.
