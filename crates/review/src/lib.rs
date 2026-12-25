@@ -35,6 +35,8 @@ pub struct Options {
     pub by: String,
     /// A name for this store that never changes and that no other store has. An approval counts only in its own store.
     pub store: String,
+    /// How many minutes the person's days are ahead of UTC. A store may say it itself, and that comes first.
+    pub utc_offset: i32,
     /// The file with the key that seals decisions. It is made if it does not exist. Keep it outside the store.
     pub seal_key: PathBuf,
     /// The folder of large files, each named by its SHA-256, if there is one.
@@ -86,7 +88,7 @@ impl Drop for App {
 
 /// Starts the app on this computer only, and returns at once.
 pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App, StartError> {
-    let Options { port, by, store: name, seal_key, files } = options;
+    let Options { port, by, store: name, utc_offset, seal_key, files } = options;
     let seal = Seal::open(&seal_key, name)?;
     let secret = seal::secret().map_err(StartError::Random)?;
     let listen = |error: std::io::Error| StartError::Listen(port, error.to_string());
@@ -94,7 +96,7 @@ pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App,
     let address = listener.address().map_err(listen)?.to_string();
     let link = format!("http://{address}/#open={secret}");
     let (listener, door) = (Arc::new(listener), Door { address, secret });
-    let desk = Desk { store, seal, by, files, tickets: Mutex::default() };
+    let desk = Desk { store, seal, by, utc_offset, files, tickets: Mutex::default() };
     let serving = Arc::clone(&listener);
     let thread = std::thread::spawn(move || server::serve(&serving, &door, &desk));
     Ok(App { link, listener, thread: Some(thread) })

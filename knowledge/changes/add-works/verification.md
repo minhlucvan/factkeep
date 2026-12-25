@@ -67,5 +67,4 @@ Later, with the rules for words that are not shown and for texts that grow, 9 mo
 ## Not run
 
 - The trial that measured 58% and 91% was not repeated here. Its numbers come from the task.
-- SQLite and vault stores: they are on other branches. Works are ordinary values, and the shared suite already checks that any value comes back.
 - Linux and Windows.

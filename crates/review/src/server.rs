@@ -7,7 +7,7 @@ use pollster::block_on;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use crate::desk::{Desk, Refusal};
+use crate::desk::{Bad, Desk, Refusal};
 use crate::files;
 use crate::http::{Listener, Request, Response};
 use crate::view::{at_version, read};
@@ -218,7 +218,7 @@ fn field(query: &str, name: &str) -> Option<String> {
 
 /// An agent-made page or drawing, with the rules that close it in.
 async fn frame<S: Store>(desk: &Desk<S>, key: &Key, version: Version) -> Result<Answer, Refusal> {
-    let reviewed = desk.one(key).await?;
+    let reviewed = desk.one(key, &mut Bad::new()).await?;
     let record = at_version(&reviewed.versions, version)?;
     match read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body {
         Body::Html(html) => Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER)),
@@ -254,7 +254,7 @@ async fn content<S: Store>(
     version: Option<Version>,
     all: bool,
 ) -> Result<Answer, Refusal> {
-    let reviewed = desk.one(key).await?;
+    let reviewed = desk.one(key, &mut Bad::new()).await?;
     let newest = reviewed.versions[reviewed.versions.len() - 1].version;
     let record = at_version(&reviewed.versions, version.unwrap_or(newest))?;
     if all {

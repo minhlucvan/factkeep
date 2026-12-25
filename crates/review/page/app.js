@@ -54,8 +54,10 @@ const button = (label, act, props) => h("button", { type: "button", class: "butt
 const key = (name) => h("span", { class: "key" }, name);
 const many = (count, one, more) => `${count} ${count === 1 ? one : more ?? one + "s"}`;
 
-const dates = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
-const when = (text) => h("time", { datetime: text, title: text }, dates.format(new Date(text)));
+/** Dates are shown in the time zone of the store, not of the browser. A public date is the end of a day, and in another
+    zone it would be another day. */
+const dates = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const when = (text) => h("time", { datetime: text, title: text }, dates.format(new Date(Date.parse(text) + state.view.utc_offset * 60000)));
 
 const address = (name, version) => `/w/${name}${version ? `?v=${version}` : ""}`;
 const go = (name, version, ...children) =>
@@ -209,19 +211,28 @@ function drawHome(view) {
     view.facts_total > view.facts.length && h("p", { class: "soft small" }, `The first ${view.facts.length} are shown.`));
   const empty = !view.works.length && h("p", { class: "empty" },
     "No works yet. When an agent makes a document, a table or a page, it appears here for you to review.");
-  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Works"), find || "", empty || lists, facts || ""));
+  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Works"), cannotRead(view, "A work that waits for you may be missing here.") || "", find || "", empty || lists, facts || ""));
+}
+
+/** Facts that the store holds and cannot read, each with the fix. The words come from files, so they are only text. */
+function cannotRead(view, so) {
+  if (!view.cannot_read_total) return null;
+  return h("section", { class: "alert bad unread", "aria-label": "Cannot be read" },
+    h("p", {}, h("strong", {}, `${many(view.cannot_read_total, "fact")} cannot be read.`), ` ${so}`),
+    h("ul", { class: "list" }, view.cannot_read.map((bad) => h("li", {}, key(bad.key), ": ", h("bdi", {}, bad.problem)))),
+    view.cannot_read_total > view.cannot_read.length && h("p", {}, `The first ${view.cannot_read.length} are shown.`));
 }
 
 function workRow(work) {
   const stale = work.moved.length > 0;
-  const [name, label] = stale ? ["moved", work.standing === "approved" ? "Approved, no longer holds" : "No longer holds"]
+  const [name, label] = work.unchecked ? ["moved", "Cannot be checked"] : stale ? ["moved", work.standing === "approved" ? "Approved, no longer holds" : "No longer holds"]
     : { waiting: ["waiting", work.before ? "New version" : "New"], approved: ["approved", "Approved"], refused: ["refused", "Refused"] }[work.standing];
   return h("li", {}, h("a", { href: address(work.key), onclick: follow },
     h("bdi", { class: "name" }, work.title || work.key), h("span", { class: `state ${name}` }, label),
     h("span", { class: "about" }, key(work.key), h("span", {}, `${work.kind}, version ${work.version}`), when(work.recorded_at),
       work.aside && h("span", {}, `marked ${work.aside}`),
       work.open > 0 && h("span", {}, many(work.open, "open comment")),
-      stale && h("span", { class: "warn" }, many(work.moved.length, "source"), " moved"),
+      stale && !work.unchecked && h("span", { class: "warn" }, many(work.moved.length, "source"), work.moved.length === 1 ? " moved or is gone" : " moved or are gone"),
       work.weak.length > 0 && h("span", { class: "warn" }, "rests on a wrong or disputed fact"),
       work.ignored > 0 && h("span", { class: "warn" }, many(work.ignored, "unconfirmed decision")))));
 }
@@ -765,7 +776,9 @@ const STATES = { waiting: "Waiting for your decision", approved: "Approved", ref
 
 function warnings(view) {
   return [
-    view.moved.length > 0 && h("p", { class: "alert" }, "This work no longer holds. ", many(view.moved.length, "source"), " moved: ", list(view.moved.map((name) => go(name)))),
+    view.gone && h("p", { class: "alert bad" }, "This is no longer in the store. You are reading its last version."),
+    cannotRead(view, view.unchecked ? "So nobody can say where this work stands." : "It may be a comment on this work."),
+    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "This work no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
     view.weak.length > 0 && h("p", { class: "alert" }, "It rests on a fact that is wrong or disputed: ", list(view.weak.map((name) => go(name)))),
     view.ignored > 0 && h("p", { class: "alert bad" }, `${many(view.ignored, "decision was", "decisions were")} written without your seal and ${view.ignored === 1 ? "does" : "do"} not count.`),
     view.problems?.slice(0, 5).map((problem) => h("p", { class: "alert" }, sentence(problem))),
@@ -783,19 +796,20 @@ function decisionCard(view) {
   const about = decision && decision.version === view.version
     ? h("p", { class: "soft small" }, `By ${decision.by}, `, when(decision.recorded_at))
     : decision && h("p", { class: "soft small" }, `Version ${decision.version} was ${decision.act === "approve" ? "approved" : "refused"}, `, when(decision.recorded_at));
-  add(card, [h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : STATES[standing]), about]);
+  add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : STATES[standing]), about]);
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
-  if (old || view.unreadable) return card;
+  if (old || view.unreadable || view.gone) return card;
   if (state.refusing) {
     const said = words("What is wrong?", "refusal");
     add(card, [said.box, h("div", { class: "row" }, button(`Refuse version ${view.version}`, () => decide("refuse", said), { class: "button main" }), button("Cancel", () => { state.refusing = false; drawSide(); }))]);
     return card;
   }
   card.append(h("div", { class: "row" },
-    standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: view.moved.length > 0 }),
+    standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
     standing !== "refused" && button("Refuse", refuse)));
-  if (view.moved.length && standing !== "approved") card.append(h("p", { class: "soft small" }, "It can be approved again when an agent has brought it up to date."));
+  if (view.unchecked) card.append(h("p", { class: "soft small" }, "It can be approved when everything under it can be read."));
+  else if (view.moved.length && standing !== "approved") card.append(h("p", { class: "soft small" }, "It can be approved again when an agent has brought it up to date."));
   return card;
 }
 
@@ -810,9 +824,9 @@ function refuse() {
 
 /** On a phone the decision stays in reach at the foot of the page. */
 function dock(view) {
-  if (view.version !== view.latest || view.unreadable) return "";
-  const stale = view.moved.length > 0;
-  return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
+  if (view.version !== view.latest || view.unreadable || view.gone) return "";
+  const stale = view.unchecked || view.moved.length > 0;
+  return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
     h("div", { class: "row" }, view.standing !== "refused" && button("Refuse", refuse),
       view.standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: stale })));
 }
@@ -843,10 +857,12 @@ function placeCard(view, place) {
 
 function sourceDetails(source) {
   const row = (name, ...value) => [h("dt", {}, name), h("dd", {}, value)];
+  if (source.problem) return h("p", { class: "alert bad" }, "Its source cannot be read: ", key(source.key), ": ", h("bdi", {}, source.problem));
   if (source.missing) return h("p", { class: "alert bad" }, "Its source is missing: ", key(source.key), ` version ${source.version}.`);
   const newer = source.latest !== source.version;
   return [
-    source.moved && h("p", { class: "alert" }, newer ? [`The source moved to version ${source.latest}, `, when(source.latest_recorded_at), ". It is now ", h("strong", {}, h("bdi", {}, start(source.latest_value, 200))), "."] : "Something under this source moved, so it may be wrong."),
+    source.gone && h("p", { class: "alert bad" }, "The source is no longer in the store. This is what it said when it was used."),
+    source.moved && !source.gone && h("p", { class: "alert" }, newer ? [`The source moved to version ${source.latest}, `, when(source.latest_recorded_at), ". It is now ", h("strong", {}, h("bdi", {}, start(source.latest_value, 200))), "."] : "Something under this source moved, so it may be wrong."),
     ["wrong", "superseded", "disputed"].includes(source.status) && h("p", { class: "alert bad" }, `The source is marked ${source.status}.`),
     h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
       row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)),
@@ -897,8 +913,8 @@ function sourcesCard(view) {
   const row = (source) => {
     const cite = view.cites?.find((cite) => cite.key === source.key && cite.spot);
     return h("li", {}, h("p", { class: "top" }, cite ? h("button", { type: "button", class: "plain", onclick: () => show(cite) }, key(source.key)) : go(source.key, source.moved && !source.missing ? source.version : null),
-      source.missing ? h("span", { class: "state moved" }, "missing") : h("bdi", {}, start(source.value, 60))),
-      source.moved && !source.missing && h("p", { class: "state moved" }, source.latest === source.version ? "Something under it moved" : `Moved to version ${source.latest}`));
+      source.missing ? h("span", { class: "state moved" }, source.problem ? "cannot be read" : "missing") : h("bdi", {}, start(source.value, 60))),
+      source.moved && !source.missing && h("p", { class: "state moved" }, source.gone ? "No longer in the store" : source.latest === source.version ? "Something under it moved" : `Moved to version ${source.latest}`));
   };
   return h("section", { class: "card", "aria-label": "Sources" }, h("h2", {}, many(sources.length, "source")), h("ul", { class: "list compact" }, sources.slice(0, 100).map(row)), sources.length > 100 && h("p", { class: "soft small" }, "The first 100 are shown."));
 }

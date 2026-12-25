@@ -90,6 +90,15 @@ Approving names the exact version on the button. If a newer version arrives mean
 
 The page asks every few seconds whether there is something new and then offers it. It never swaps text under the reader.
 
+## What cannot be read
+
+A person can edit a vault by hand, so one note can be broken while the rest is fine. The store then names every fact that it cannot read. The app reads the others, and shows those with the fix at the top of the first page and beside each work that rests on them. The words come from files, so they are shown as text like all the rest.
+
+- A work with such a source cannot be approved, because nobody knows whether it holds. It can be refused or commented on.
+- If the decision itself cannot be read, no new one is written: the app would not know what it replaces.
+- A removed fact is different: its history can be read, but it is gone. The app says so.
+- **Known gap:** a vault also finds mistakes in notes that are no facts, such as a status with a typing error. Those are not part of the store contract. `factkeep check` lists them, and here the fact is shown as gone.
+
 ## Large works
 
 Rows and paragraphs are drawn in parts as the reader scrolls. A work above 8 MB, or one that would grow above 32 MB when it is read, is not drawn: its size and a download are offered. A chart shows up to 2,000 rows, and a document up to 50 charts. Comparing two versions stops after a second and then shows whole paragraphs as changed.
@@ -99,7 +108,7 @@ Rows and paragraphs are drawn in parts as the reader scrolls. A work above 8 MB,
 The command line calls this for `factkeep review`:
 
 ```rust
-let app = factkeep_review::start(store /* Arc<impl Store> */, Options { port, by, store, seal_key, files })?;
+let app = factkeep_review::start(store /* Arc<impl Store> */, Options { port, by, store, utc_offset, seal_key, files })?;
 println!("{}", app.link());
 app.wait();
 ```
@@ -109,6 +118,7 @@ app.wait();
 | `port` | 0, a free port. A fixed port keeps the address of a work the same, but see "Who may ask". That choice is the owner's |
 | `by` | The person's name, shown beside their comments |
 | `store` | A name that never changes and that no other store has, such as a random one kept beside the seal key. If it changes, every earlier approval stops counting |
+| `utc_offset` | Minutes ahead of UTC: `store.utc_offset()?`, or else that of the project |
 | `seal_key` | A file in the user's own settings folder. Never inside the store or the repository |
 | `files` | The folder of large files, if there is one |
 

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use factkeep_contract::{
     Act, At, Body, Bytes, Cite, Committed, Evidence, Expected, Fact, File, Key, Kind, Page, Place, Record,
-    Review, Status, Store, StoreError, Write,
+    Review, Status, Store, StoreError, Unreadable, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
@@ -381,6 +381,7 @@ fn a_seal_key_that_others_could_plant_is_refused() {
             port: 0,
             by: "Mai".into(),
             store: "test".into(),
+            utc_offset: 0,
             seal_key: path.into(),
             files: None,
         };
@@ -474,4 +475,157 @@ fn an_altered_comment_is_not_confirmed() {
     let Desk { app, folder, .. } = desk;
     drop(app);
     assert_eq!(open_in(Arc::new(store), folder).see(REPORT)["comments"][0]["yours"], false);
+}
+
+/// A store that holds some facts it cannot read, like a vault with a broken note.
+struct Broken {
+    inner: MemoryStore,
+    bad: Vec<&'static str>,
+    /// Facts that someone removed. Their history can still be read.
+    gone: std::sync::Mutex<Vec<&'static str>>,
+}
+
+const PROBLEM: &str = "`status` says `maybe` <script>: use one of the known words";
+
+impl Broken {
+    fn readable(&self, keys: &[Key]) -> Result<(), StoreError> {
+        let bad = keys.iter().filter(|key| self.bad.contains(&key.as_str()));
+        let bad: Vec<_> = bad.map(|key| Unreadable { key: key.clone(), problem: PROBLEM.into() }).collect();
+        if bad.is_empty() { Ok(()) } else { Err(StoreError::Unreadable(bad)) }
+    }
+}
+
+impl Store for Broken {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.readable(keys)?;
+        let mut found = self.inner.get_many(keys, at).await?;
+        for (key, found) in keys.iter().zip(&mut found) {
+            if self.gone.lock().expect("no test fails while it holds this").contains(&key.as_str()) {
+                *found = None;
+            }
+        }
+        Ok(found)
+    }
+
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.readable(keys)?;
+        self.inner.history(keys, at).await
+    }
+
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        self.inner.scan(scope, page, at).await
+    }
+
+    async fn commit(&self, writes: Vec<Write>, expected: Vec<Expected>) -> Result<Committed, StoreError> {
+        self.inner.commit(writes, expected).await
+    }
+}
+
+fn broken(bad: &[&'static str]) -> Desk<Broken> {
+    let store = MemoryStore::new(clock());
+    put(&store, "spend/raw", number(1, "ads-july.csv"));
+    let mut spend = number(41_200, "ads-july.csv");
+    spend.rests_on = work("x", Body::Markdown(String::new()), vec![], &[("spend/raw", 1)]).rests_on;
+    put(&store, "spend/search", spend);
+    put(&store, REPORT, report("41,200", SENTENCE, 1));
+    put(&store, "notes/other", markdown("Other", "Fine."));
+    let decision = format!("reviews/{REPORT}/decision");
+    put(&store, &decision, comment(REPORT, "bot", "x"));
+    put(&store, &format!("reviews/{REPORT}/c1"), comment(REPORT, "bot", "x"));
+    open(Broken { inner: store, bad: bad.to_vec(), gone: std::sync::Mutex::default() })
+}
+
+/// Scenario: review-app: A fact cannot be read
+#[test]
+fn one_broken_fact_does_not_hide_the_others() {
+    let desk = broken(&["notes/other", "spend/raw"]);
+    let home = desk.get("/api/home").json();
+    assert_eq!(home["works"].as_array().unwrap().len(), 1, "{home}");
+    assert_eq!(
+        home["cannot_read"],
+        json!([{"key": "notes/other", "problem": PROBLEM}, {"key": "spend/raw", "problem": PROBLEM}])
+    );
+    assert_eq!(home["cannot_read_total"], 2);
+    // The report rests on it two levels down, so nobody can say that it still holds.
+    assert_eq!(home["works"][0]["unchecked"], true);
+    assert_eq!(broken(&["notes/other"]).get("/api/home").json()["works"][0]["unchecked"], false);
+    assert_eq!(desk.get("/api/pulse").status, 200);
+
+    let answer = desk.get("/api/work?key=notes/other");
+    assert_eq!(answer.status, 409);
+    assert!(answer.text().contains("use one of the known words"), "{}", answer.text());
+}
+
+/// Scenario: review-app: A source of a work cannot be read
+#[test]
+fn a_source_that_cannot_be_read_is_named_with_the_fix() {
+    for (bad, direct) in [("spend/search", true), ("spend/raw", false)] {
+        let desk = broken(&[bad]);
+        let seen = desk.see(REPORT);
+        assert_eq!(seen["cannot_read"], json!([{"key": bad, "problem": PROBLEM}]));
+        let problem = &seen["sources"]["spend/search"]["problem"];
+        assert_eq!(*problem, if direct { json!(PROBLEM) } else { json!(null) });
+        let answer = desk.decide(REPORT, 1, "approve", "");
+        assert_eq!(answer.status, 409);
+        assert!(answer.text().contains(bad) && answer.text().contains("known words"), "{}", answer.text());
+        // The person can still say what they think of it.
+        assert_eq!(desk.decide(REPORT, 1, "refuse", "Wrong.").status, 200);
+    }
+}
+
+/// Scenario: review-app: The decision on a work cannot be read
+#[test]
+fn a_decision_that_cannot_be_read_is_not_taken_for_none() {
+    let desk = broken(&["reviews/reports/july/decision", "reviews/reports/july/c1"]);
+    let seen = desk.see(REPORT);
+    assert_eq!(seen["cannot_read"].as_array().unwrap().len(), 2);
+    let home = desk.get("/api/home").json();
+    let report = home["works"].as_array().unwrap().iter().find(|work| work["key"] == REPORT).unwrap().clone();
+    assert_eq!(report["unchecked"], true);
+    let before = latest(&desk.store.inner, "reviews/reports/july/decision").unwrap().version;
+    for act in ["approve", "refuse"] {
+        let answer = desk.decide(REPORT, 1, act, "Words.");
+        assert_eq!(answer.status, 409, "{}", answer.text());
+        assert!(answer.text().contains("known words"), "{}", answer.text());
+    }
+    assert_eq!(latest(&desk.store.inner, "reviews/reports/july/decision").unwrap().version, before);
+    let said = desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    assert_eq!(said.status, 200, "{}", said.text());
+}
+
+/// Scenario: review-app: A source was removed
+#[test]
+fn a_removed_fact_is_not_shown_as_present() {
+    let desk = broken(&[]);
+    let before = desk.see(REPORT)["mark"].clone();
+    assert_eq!(
+        (&desk.see(REPORT)["gone"], &desk.see(REPORT)["sources"]["spend/search"]["gone"]),
+        (&json!(false), &json!(false))
+    );
+    desk.store.gone.lock().unwrap().push("spend/search");
+    let seen = desk.see(REPORT);
+    assert_ne!(seen["mark"], before, "the open page must hear of it");
+    assert_eq!(
+        (&seen["sources"]["spend/search"]["gone"], &seen["moved"]),
+        (&json!(true), &json!(["spend/search"]))
+    );
+    assert_eq!(desk.decide(REPORT, 1, "approve", "").status, 409);
+
+    desk.store.gone.lock().unwrap().push("reports/july");
+    assert_eq!(desk.see(REPORT)["gone"], true);
+    for act in ["approve", "refuse"] {
+        let answer = desk.decide(REPORT, 1, act, "Words.");
+        assert_eq!(answer.status, 409);
+        assert!(answer.text().contains("no longer in the store"), "{}", answer.text());
+    }
+    let said = desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    assert_eq!(said.status, 409);
+}
+
+/// Scenario: review-app: A date is shown
+#[test]
+fn days_are_those_of_the_store() {
+    let desk = desk();
+    assert_eq!(desk.see(REPORT)["utc_offset"], 420);
+    assert_eq!(desk.get("/api/home").json()["utc_offset"], 420);
 }

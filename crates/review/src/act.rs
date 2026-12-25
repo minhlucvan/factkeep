@@ -10,7 +10,7 @@ use factkeep_core::{Standing, find};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::desk::{Desk, Ground, Refusal, Reviewed, comment, unmoved};
+use crate::desk::{Bad, Desk, Ground, Refusal, Reviewed, comment, unmoved, whole};
 use crate::view::{at_version, read, shown_blocks};
 
 /// How often to try again when an agent wrote at the same moment.
@@ -43,7 +43,8 @@ impl<S: Store> Desk<S> {
     pub async fn say(&self, said: Said) -> Result<Value, Refusal> {
         words(&said.words)?;
         for _ in 0..TRIES {
-            let reviewed = self.one(&said.key).await?;
+            let reviewed = self.one(&said.key, &mut Bad::new()).await?;
+            self.present(&said.key).await?;
             let write = self.comment_on(at_version(&reviewed.versions, said.version)?, &said).await?;
             let key = write.key.clone();
             match self.store.commit(vec![write], vec![Expected { key: key.clone(), version: None }]).await {
@@ -63,7 +64,10 @@ impl<S: Store> Desk<S> {
             words(&said.words)?;
         }
         for _ in 0..TRIES {
-            let reviewed = self.one(&said.key).await?;
+            let mut bad = Bad::new();
+            let reviewed = self.one(&said.key, &mut bad).await?;
+            self.present(&said.key).await?;
+            whole(bad)?;
             let record = at_version(&reviewed.versions, said.version)?;
             let newest = &reviewed.versions[reviewed.versions.len() - 1];
             if newest.version != record.version {
@@ -86,7 +90,10 @@ impl<S: Store> Desk<S> {
 
             let mut expected = vec![Expected { key: record.key.clone(), version: Some(record.version) }];
             if act == Act::Approve {
-                let underneath = self.underneath(std::slice::from_ref(record)).await?;
+                let mut bad = Bad::new();
+                let underneath = self.underneath(std::slice::from_ref(record), &mut bad).await?;
+                // What cannot be read also counts as moved, so say this first.
+                whole(bad)?;
                 let moved = Ground::under(record, &underneath).moved;
                 if !moved.is_empty() {
                     let moved = moved.iter().map(Key::as_str).collect::<Vec<_>>().join(", ");
@@ -144,7 +151,7 @@ impl<S: Store> Desk<S> {
             let review = review.ok_or_else(not_a_comment)?;
             let source = first.fact.rests_on.iter().find(|source| comment(&source.key, &key).is_some());
             let Dependency { key: of, version } = source.ok_or_else(not_a_comment)?;
-            let reviewed = self.one(of).await?;
+            let reviewed = self.one(of, &mut Bad::new()).await?;
             let record = at_version(&reviewed.versions, *version)?;
             let (mut fact, review) = if self.sealed(first, &reviewed.versions) {
                 // The words the person wrote, whatever an agent wrote on top of them.
@@ -189,7 +196,7 @@ impl<S: Store> Desk<S> {
     }
 
     async fn has_open_comment(&self, record: &Record, reviewed: &Reviewed) -> Result<bool, StoreError> {
-        Ok(self.comments(&record.key).await?.iter().any(|history| {
+        Ok(self.comments(&record.key, &mut Bad::new()).await?.iter().any(|history| {
             let on_this = history
                 .first()
                 .is_some_and(|first| Review::version_of(first, &record.key) == Some(record.version));

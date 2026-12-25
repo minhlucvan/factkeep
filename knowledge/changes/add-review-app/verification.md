@@ -59,6 +59,18 @@ FAILED words_that_the_page_leaves_out_are_listed
 
 The three that passed are for rules that already held and that no test guarded. Four tests came with the breaks below: an unclear length, a part of the secret, a silent connection, and more cases of the changes that must be named. The rules they test were already written, so only the breaks show that they can fail.
 
+After the vault store was merged in, the tests for facts that cannot be read:
+
+```text
+test one_broken_fact_does_not_hide_the_others ... FAILED
+test a_source_that_cannot_be_read_is_named_with_the_fix ... FAILED
+test a_decision_that_cannot_be_read_is_not_taken_for_none ... FAILED
+test days_are_those_of_the_store ... FAILED
+test a_removed_fact_is_not_shown_as_present ... FAILED
+```
+
+The last one was found by the trial over a real vault. The memory store cannot remove a fact, so no test had shown it.
+
 ## Green
 
 `cargo xtask verify`:
@@ -68,9 +80,9 @@ The three that passed are for rules that already held and that no test guarded. 
 == lint
 == checks
 == tests
-contract 9 passed; core 55; review 4 + 14 + 1 + 14 + 20; conformance 1; store-memory 22; xtask 14; 0 failed
+366 tests passed, 0 failed, 2 measurements not counted (they are `ignored`); of these the review crate has 58 and the core 55
 == specs
-Totals: 6 passed, 0 failed (6 items)
+Totals: 11 passed, 0 failed (11 items)
 verify passed
 ```
 
@@ -83,6 +95,21 @@ In a copy, one at a time, each against all tests of the crate.
 54 breaks: Sec-Fetch-Site ignored; a pipe is read; a post without Origin; a secret of the same start; an agent settles a comment; any Origin; any content type; any host; any seal holds; app can be framed; approval though sources moved; bytes of a file not checked; chunked body taken; comment on a deeper fact taken; content sent as itself; content shown, not saved; cut value not said; endless header; endless request; evidence change not named; form change not named; frame without sandbox; header sent twice; heavy work drawn; hidden words not listed; inline scripts allowed; link tags kept; next number after the last; no secret needed; old connections kept; old version decided; old version too large, not said; person's comments cut; place not looked for; refusal without a reason; seal key in an open folder; seal key made readable; seal key may be a link; seal key readable by others; seal leaves out the review; seal leaves out the store; seal leaves out the version; seal leaves out the work; set aside not said; settling keeps an agent's words; settling signs an agent's words; source change not named; source changed unseen, not said; sources may move while approving; status change not named; text change not named; title change not named; two lengths; value change not named. All are caught now. At first 11 of them were not: a secret of the same start; chunked body taken; comment on a deeper fact taken; endless header; old connections kept; seal key may be a link; settling keeps an agent's words; source change not named; source changed unseen, not said; status change not named; two lengths. Each has a test since then. An earlier round had also missed "sources may move while approving" and "seal leaves out the review".
 
 Not every break was run again after the last tests were added. Those tests only add checks, and the code did not change.
+
+After the merge, 10 more, all caught: one bad fact closes all; unchecked only one level up; approve around a bad source; decide around a bad decision; bad decision not marked on the first page; removed fact taken as present; removed source not said; removal not heard by an open page; bad facts not listed; the store's days ignored.
+
+## Over the real stores
+
+A program outside the repository opened the app over a vault in Git and over an SQLite file, with the facts and the second actor of the example.
+
+| What | Result |
+| --- | --- |
+| Journey 3 over the vault, in the browser | Refused, repaired, settled and approved. Each step is a commit |
+| Journey 3 over SQLite, by HTTP requests | The same |
+| A note gets a date that is no date, with a script in it | Named with file, line and fix. The script is text. Three works "cannot be checked", the rest are listed |
+| The note is mended while the page is open | The page offers the new state |
+| A note gets an unknown status | The fact is gone from the store, and the app says so |
+| Dates in a browser at +07:00 | The vault, set to +07:00, shows 22:35. SQLite, at UTC, shows 15:35 |
 
 ## In the browser
 
@@ -126,6 +153,6 @@ The reviewer has not looked at the fixes.
 
 ## Not run
 
-- SQLite and vault stores: they are on other branches.
-- `factkeep review`: the command line is on another branch. The example calls the same function.
+- `factkeep review`: the command line does not have it yet. The example calls the same function.
+- `cargo deny`: it is not installed here. The licences of all 90 outside crates were read from `cargo metadata`, and `deny.toml` allows each. Its list of known flaws was not consulted.
 - Safari, Firefox, a real phone, a screen reader, Linux and Windows. On Windows nothing checks who can read the seal key.

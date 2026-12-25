@@ -1,12 +1,13 @@
 //! What the page shows, as data. Nothing here is markup: the page makes every element itself.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{self, Write};
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, At, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, Value, Version, Work,
+    Act, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, StoreError, Unreadable,
+    Value, Version, Work,
 };
 use factkeep_core::{
     Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, blocks, find, left_out, problems, review, weight,
@@ -14,7 +15,7 @@ use factkeep_core::{
 use serde_json::json;
 
 use crate::change::{Line, cells, lines, words_soon};
-use crate::desk::{Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now};
+use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, unchecked};
 use crate::files::{self, Show};
 
 /// Above this many bytes a work is offered as a download.
@@ -30,7 +31,8 @@ const SOON: Duration = Duration::from_secs(1);
 
 impl<S: Store> Desk<S> {
     pub async fn home(&self) -> Result<Value, Refusal> {
-        let all = self.latest(&self.keys(None).await?).await?;
+        let mut bad = Bad::new();
+        let all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let findings = review(&all, now());
         let ground: BTreeMap<_, _> = findings.iter().map(|finding| (&finding.key, finding)).collect();
         let (reviews, facts): (Vec<_>, Vec<_>) =
@@ -38,7 +40,7 @@ impl<S: Store> Desk<S> {
         let (works, facts): (Vec<_>, Vec<_>) =
             facts.into_iter().partition(|record| Work::read(&record.fact).is_some());
         let keys: Vec<Key> = works.iter().map(|record| record.key.clone()).collect();
-        let reviewed = self.reviewed(&keys).await?;
+        let reviewed = self.reviewed(&keys, &mut bad).await?;
 
         // Comments are counted as the page of the work counts them, whatever an agent wrote on top of one.
         let mut open: HashMap<&Key, usize> = HashMap::new();
@@ -50,12 +52,14 @@ impl<S: Store> Desk<S> {
         };
         let (names, works_of): (Vec<Key>, Vec<_>) = reviews.iter().filter_map(|record| about(record)).unzip();
         for (keys, works) in names.chunks(PAGE).zip(works_of.chunks(PAGE)) {
-            let histories = self.store.history(keys, At::Latest).await?;
+            let histories = self.histories(keys, &mut bad).await?;
             for (history, (key, reviewed)) in histories.iter().zip(works) {
                 *open.entry(key).or_default() += usize::from(self.is_open(history, &reviewed.versions));
             }
         }
+        let unchecked = unchecked(&all, &bad);
         let works = works.iter().zip(&reviewed).map(|(record, reviewed)| {
+            let undecided = bad.contains_key(&Review::decision_key(&record.key));
             let stand = self.stand(record, reviewed);
             let under = Ground::of(ground.get(&record.key).copied());
             json!({
@@ -69,6 +73,7 @@ impl<S: Store> Desk<S> {
                 "ignored": stand.ignored,
                 "moved": under.moved,
                 "weak": under.weak,
+                "unchecked": undecided || unchecked.contains(&record.key),
                 "aside": matches!(record.fact.status, Status::Wrong | Status::Superseded).then_some(record.fact.status),
                 "open": open.get(&record.key).copied().unwrap_or_default(),
             })
@@ -84,9 +89,16 @@ impl<S: Store> Desk<S> {
                 json!({"key": record.key, "version": record.version, "value": short(&record.fact.value), "reasons": reasons})
             })
             .collect();
-        Ok(
-            json!({"mark": mark(&all), "by": self.by, "works": works, "facts": facts, "facts_total": listed.len()}),
-        )
+        Ok(json!({
+            "mark": mark(&all, &bad),
+            "by": self.by,
+            "utc_offset": self.utc_offset,
+            "works": works,
+            "facts": facts,
+            "facts_total": listed.len(),
+            "cannot_read": cannot_read(&bad),
+            "cannot_read_total": bad.len(),
+        }))
     }
 
     /// One version of a fact with everything a person needs to judge it.
@@ -97,13 +109,18 @@ impl<S: Store> Desk<S> {
         since: Option<Version>,
     ) -> Result<Value, Refusal> {
         let seen_at = self.mark(key).await?;
-        let reviewed = self.one(key).await?;
+        let mut bad = Bad::new();
+        let reviewed = self.one(key, &mut bad).await?;
         let newest = &reviewed.versions[reviewed.versions.len() - 1];
         let record = match version {
             Some(version) => at_version(&reviewed.versions, version)?,
             None => newest,
         };
-        let underneath = self.underneath(std::slice::from_ref(record)).await?;
+        let underneath = self.underneath(std::slice::from_ref(record), &mut bad).await?;
+        let sources = self.sources(record, &underneath, &mut bad).await?;
+        // So far only the decision and what is underneath were read. A comment is no ground for the work.
+        let unchecked = !bad.is_empty();
+        let gone = self.latest(std::slice::from_ref(key), &mut bad).await?.is_empty();
         let ground = Ground::under(record, &underneath);
         let stand = self.stand(record, &reviewed);
         let decided = self.decided(&reviewed);
@@ -130,6 +147,9 @@ impl<S: Store> Desk<S> {
             "key": key,
             "mark": seen_at,
             "by": self.by,
+            "utc_offset": self.utc_offset,
+            "unchecked": unchecked,
+            "gone": gone,
             "title": title(&record.fact),
             "kind": kind(&record.fact),
             "version": record.version,
@@ -144,7 +164,7 @@ impl<S: Store> Desk<S> {
             "weak": ground.weak,
             "due": ground.due,
             "versions": versions,
-            "sources": self.sources(record, &underneath).await?,
+            "sources": sources,
         });
         view["evidence"] = json!(record.fact.evidence);
         if key_is_plain(record) {
@@ -162,7 +182,9 @@ impl<S: Store> Desk<S> {
             .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
         view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
-        let comments = self.comments(key).await?;
+        let comments = self.comments(key, &mut bad).await?;
+        view["cannot_read"] = cannot_read(&bad);
+        view["cannot_read_total"] = json!(bad.len());
         if let Some(old) = old {
             view["also"] = Value::Array(also(old, record));
         }
@@ -316,10 +338,13 @@ impl<S: Store> Desk<S> {
     }
 
     /// The exact version of each fact that a record rests on, and what it is now.
-    async fn sources(&self, record: &Record, underneath: &[Record]) -> Result<Value, Refusal> {
+    async fn sources(&self, record: &Record, underneath: &[Record], bad: &mut Bad) -> Result<Value, Refusal> {
         let keys: Vec<Key> =
             record.fact.rests_on.iter().take(MANY).map(|source| source.key.clone()).collect();
-        let histories = self.store.history(&keys, At::Latest).await?;
+        let histories = self.histories(&keys, bad).await?;
+        // The history of a removed fact can still be read, and says nothing of its end.
+        let present: BTreeSet<Key> =
+            self.latest(&keys, bad).await?.into_iter().map(|record| record.key).collect();
         let stale = factkeep_core::stale(underneath);
         let mut found = serde_json::Map::new();
         for (source, history) in record.fact.rests_on.iter().zip(&histories) {
@@ -331,6 +356,8 @@ impl<S: Store> Desk<S> {
                 "key": source.key,
                 "version": source.version,
                 "missing": used.is_none(),
+                "problem": bad.get(&source.key),
+                "gone": !history.is_empty() && !present.contains(&source.key),
                 "latest": latest.map(|record| record.version),
                 "status": latest.map(|record| record.fact.status),
                 "latest_value": latest.map(|record| shown_value(&record.fact)),
@@ -365,11 +392,15 @@ impl<S: Store> Desk<S> {
     }
 
     /// One fact with all its versions. There is always at least one.
-    pub async fn one(&self, key: &Key) -> Result<Reviewed, Refusal> {
+    pub async fn one(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
         if Review::is_review_key(key) {
             return Err(Refusal::new(400, "this is a review: open the work it is about"));
         }
-        let found = self.reviewed(std::slice::from_ref(key)).await?.pop();
+        let found = self.reviewed(std::slice::from_ref(key), bad).await?.pop();
+        if let Some(problem) = bad.get(key) {
+            let unread = Unreadable { key: key.clone(), problem: problem.clone() };
+            return Err(StoreError::Unreadable(vec![unread]).into());
+        }
         let found = found.filter(|reviewed| !reviewed.versions.is_empty());
         found.ok_or_else(|| Refusal::new(404, format!("there is no fact named `{key}`")))
     }
@@ -404,6 +435,11 @@ pub fn read(fact: &Fact) -> Result<Work, String> {
         Some(work) => work.map_err(|error| error.to_string()),
         None => Ok(Work { title: String::new(), body: Body::Markdown(fact.text.clone()), cites: Vec::new() }),
     }
+}
+
+/// The first facts that cannot be read, with what to do about each.
+fn cannot_read(bad: &Bad) -> Value {
+    bad.iter().take(FACTS).map(|(key, problem)| json!({"key": key, "problem": cut(problem)})).collect()
 }
 
 /// The blocks of a body, unless they would be too large to show.

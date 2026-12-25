@@ -103,6 +103,10 @@ aside { position: sticky; top: 4.2rem; display: grid; gap: 1rem; max-height: cal
 .alert + .alert { margin-top: .4rem; }
 .sheet > .alert { margin: 1rem 0; }
 .alerts { margin: .6rem 0; }
+.unread { margin-bottom: 1rem; }
+.unread p, .unread ul { margin: 0; }
+.unread li { margin-top: .3rem; }
+.unread bdi { white-space: pre-wrap; }
 
 /* Text */
 .block { position: relative; max-width: 72ch; margin-top: .75rem; }

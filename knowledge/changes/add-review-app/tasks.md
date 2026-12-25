@@ -25,3 +25,8 @@ The owner approved building without a further stop.
 - [x] 4.3 Have someone who did not write it look for ways in, and fix what they find
 - [x] 4.4 Break the rules on purpose and list what caught them in `verification.md`
 - [x] 4.5 Run everything; `cargo xtask verify`
+
+## 5. Over the real stores
+
+- [x] 5.1 Show what cannot be read, what was removed, and the store's days; `cargo test -p factkeep-review`
+- [x] 5.2 Run journey 3 over a vault and an SQLite file, and break a note by hand

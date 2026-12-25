@@ -70,6 +70,32 @@ The app SHALL show all that a decision covers, or say what it does not show.
 - **WHEN** a value is cut
 - **THEN** the app says so, and the whole fact can be read as it is stored
 
+### Requirement: What cannot be read is said
+The app SHALL show every fact that the store cannot read, with the problem and the fix. It MUST show the other facts, and MUST NOT let a work be approved while something under it cannot be read.
+
+#### Scenario: A fact cannot be read
+- **WHEN** the store holds a fact that it cannot read
+- **THEN** the first page names it with the problem and the fix, lists all other works, and marks each work that rests on it as one that cannot be checked
+
+#### Scenario: A source of a work cannot be read
+- **WHEN** a person opens a work with such a source, at any depth
+- **THEN** the work is shown with the problem, an approval is refused with the same words, and a refusal is taken
+
+#### Scenario: The decision on a work cannot be read
+- **WHEN** the store cannot read the decision on a work
+- **THEN** the app says so and writes no new decision
+
+#### Scenario: A source was removed
+- **WHEN** a fact is no longer in the store, and its history is
+- **THEN** the app says that it is gone, does not show its last version as the present one, and takes no decision on it
+
+### Requirement: A day is the same day everywhere
+The app SHALL show dates in the time zone of the store, whatever the browser uses.
+
+#### Scenario: A date is shown
+- **WHEN** the app starts for a store whose days are seven hours ahead of UTC
+- **THEN** the page gets that offset with every view
+
 ### Requirement: Comments stay with their place
 A comment SHALL be kept with its place, its version and its author. After a change it MUST be shown at the same place, or listed as lost with its old words.
 

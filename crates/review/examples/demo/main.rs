@@ -31,6 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         port: std::env::var("PORT").ok().and_then(|port| port.parse().ok()).unwrap_or_default(),
         by: "Mai".into(),
         store: "demo".into(),
+        utc_offset: 420,
         seal_key: folder.join("seal"),
         files: Some(folder.join("files")),
     };

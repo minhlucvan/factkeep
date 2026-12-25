@@ -141,6 +141,7 @@ pub fn open_named<S: Store + 'static>(store: Arc<S>, folder: tempfile::TempDir, 
         port: 0,
         by: "Mai".into(),
         store: name.into(),
+        utc_offset: 420,
         seal_key: folder.path().join("seal"),
         files,
     };
