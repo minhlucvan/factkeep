@@ -542,6 +542,7 @@ fn several_tasks_are_made_together_or_not_at_all() {
     assert_eq!(last["story"]["line"]["blocked_by"].as_array().unwrap().len(), 3);
 }
 
+/// Scenario: team-app: Someone looks for one agent's tasks
 #[test]
 fn the_board_can_be_narrowed() {
     let folder = Folder::new();

@@ -8,7 +8,7 @@ Before the server had the routes, `cargo test -p factkeep --test server app::` f
 
 ## Broken on purpose
 
-Each line was changed alone, and the tests ran again. Of 13 changes, 8 were noticed at first. Two tests were made stricter and two were added, and now all 13 are noticed:
+Each line was changed alone, and the tests ran again. At first 8 of 13 changes were noticed, so two tests were made stricter and two were added. After the merge with the engine and the server, 16 changes were tried, and all 16 were noticed:
 
 | Change | Test that fails |
 | --- | --- |
@@ -25,6 +25,9 @@ Each line was changed alone, and the tests ran again. Of 13 changes, 8 were noti
 | What is wrong inside reaches the browser | `a_broken_store_tells_the_page_nothing_of_the_inside` |
 | Who may only work can decide | `only_who_may_approve_can` |
 | Anyone who may approve can write a review as a plain fact | `an_approval_has_the_name_of_the_key` |
+| The page's own checks are left out | `a_decision_on_the_server_keeps_the_checks_of_the_page` |
+| A refusal without words is lost, though a comment is open | `a_decision_on_the_server_keeps_the_checks_of_the_page` |
+| The newest version of an agent counts as approved | `only_a_decision_approves_in_the_app_and_for_a_claim` |
 
 ## In a browser
 
@@ -44,6 +47,7 @@ A second look, after the lead used the app:
 - The board stood with 10,012 tasks, and choosing `agents/writer` left 3,353.
 - A report names the task that made it below its title and leads there.
 - At 375 pixels the bar with Approve and Refuse goes away while the box with the same buttons is visible, and comes back after it.
+- An approved artifact showed "Status proposed" beside "Approved". Now its top names only the decision. `disputed` on an artifact and the status of a plain fact still stand at the top. All three were looked at.
 - A script that failed while it started left the page of the local app, which said that the key is wrong. No test noticed, because no test runs the script of the page. So a change to it needs a look in a browser.
 
 With the hardened task engine merged, the board had 10,012 tasks, could be narrowed by agent and by asker with a count for each name, and answered in 6 ms after the first time.
@@ -51,6 +55,10 @@ With the hardened task engine merged, the board had 10,012 tasks, could be narro
 ## Only a decision approves
 
 The app counted a version that a person wrote as `supported` as approved. `only_a_decision_approves_in_the_app_and_for_a_claim` failed with `left: ("approved", Number(1), false)`, `right: ("waiting", Null, false)`. Now the page of the agents asks the same function as a claim, and the test compares the two.
+
+## Checked only by hand, in a browser
+
+No test runs the script of the page. So these scenarios can break without a red test: "There are 10,000 tasks", "A person follows an output", "An approved artifact was stored as a proposal", "An artifact warns about itself", "The server was away", "The server started again" and "A phone and a keyboard". The phone was the browser at a width of 375 pixels.
 
 ## Not checked
 
