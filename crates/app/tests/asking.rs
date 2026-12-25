@@ -162,11 +162,9 @@ fn filters_must_all_fit() {
 fn a_long_answer_is_read_in_parts() {
     let world = World::new();
     let names: Vec<_> = (0..1_234).map(|n| format!("item/{n:04}")).collect();
-    let batch: Vec<_> = names
-        .iter()
-        .map(|name| json!({"key": name, "set": {"value": 1, "kind": "asserted"}}))
-        .map(|change| serde_json::from_value(change).unwrap())
-        .collect();
+    let batch: Vec<_> =
+        names.iter().map(|name| json!({"key": name, "set": {"value": 1, "kind": "asserted"}})).collect();
+    let batch = factkeep_app::Change::batch(&json!(batch).to_string(), 0).unwrap();
     block_on(world.facts.apply(&batch, false)).unwrap();
 
     let mut search = words("item");
@@ -214,7 +212,7 @@ fn an_explanation_of_a_loop_ends() {
     let world = World::new();
     let on = |name: &str| json!({"value": 1, "kind": "derived", "rests_on": [{"key": name, "version": 1}]});
     let batch = json!([{"key": "a", "set": on("b")}, {"key": "b", "set": on("a")}]).to_string();
-    block_on(world.facts.apply(&factkeep_app::Change::batch(&batch).unwrap(), false)).unwrap();
+    block_on(world.facts.apply(&factkeep_app::Change::batch(&batch, 0).unwrap(), false)).unwrap();
 
     let sources = block_on(world.facts.explain(&key("a"))).unwrap().rests_on;
     let lines: Vec<_> = sources.iter().map(|s| (s.depth, s.key.as_str(), s.repeated)).collect();

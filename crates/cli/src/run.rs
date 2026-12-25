@@ -116,7 +116,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             Said::new(show::moved(&moved), json!(moved))
         }
         Command::Apply { file, dry } => {
-            let written = block_on(facts.apply(&Change::batch(&input(&file)?)?, dry.run))?;
+            let written = block_on(facts.apply(&Change::batch(&input(&file)?, utc_offset)?, dry.run))?;
             Said::new(show::written(&written), json!(written))
         }
         Command::Due { scope, within } => {

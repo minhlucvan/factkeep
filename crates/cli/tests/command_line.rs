@@ -351,6 +351,32 @@ fn a_day_counts_where_the_vault_is() {
     assert_eq!(json(here, &["get", "rent"])["facts"][0]["fact"]["due"], "2027-03-01T16:59:59.999Z");
 }
 
+/// A batch takes the same dates as the options do.
+#[test]
+fn a_batch_takes_plain_days() {
+    let folder = folder();
+    let here = folder.path();
+    json(here, &["init", "--store", "sqlite://facts.db"]);
+    fs::write(here.join(".factkeep.toml"), "store = \"sqlite://facts.db\"\nutc_offset = \"+07:00\"\n")
+        .unwrap();
+    let apply = |set: Value| {
+        fs::write(here.join("batch.json"), json!([{"key": "rent", "set": set}]).to_string()).unwrap();
+        run(here, &["--json", "apply", "batch.json"])
+    };
+    let days = json!({"from": "2027-01-01", "until": "2027-01-31T10:00:00Z"});
+    let output = apply(json!({"value": 9, "kind": "asserted", "due": "2027-03-01",
+        "public_at": "2026-04-06", "valid": days}));
+    assert_eq!(code(&output), 0, "{}", err(&output));
+    let fact = json(here, &["get", "rent"])["facts"][0]["fact"].clone();
+    assert_eq!(fact["due"], "2027-03-01T16:59:59.999Z");
+    assert_eq!(fact["public_at"], "2026-04-06T16:59:59.999Z");
+    assert_eq!(fact["valid"], json!({"from": "2026-12-31T17:00:00Z", "until": "2027-01-31T10:00:00Z"}));
+    for wrong in [json!("2027-02-30"), json!("soon"), json!("T"), json!(5)] {
+        let output = apply(json!({"value": 9, "kind": "asserted", "due": wrong}));
+        assert_eq!(code(&output), 2, "{wrong}");
+    }
+}
+
 fn run_with(folder: &Path, variables: &[(&str, &str)], args: &[&str]) -> Output {
     let all = [&["--json", "--store", "sqlite://facts.db"], args].concat();
     command(folder, &all).envs(variables.iter().copied()).output().unwrap()
