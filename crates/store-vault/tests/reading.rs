@@ -248,3 +248,155 @@ fn a_link_to_no_fact_counts_as_missing() {
     write(&store, &[("a", fact.clone(), Some(1))]).unwrap();
     assert_eq!(get(&store, "a", At::Latest).unwrap().fact, fact);
 }
+
+/// A total of 5 that rests on links to a price and a fee, both at version 1. The price is at version 2 now.
+fn moved_under_a_note() -> Repo {
+    let repo = Repo::new();
+    repo.put("price.md", "---\nstatus: supported\nvalue: 3\n---\n");
+    repo.put("fee.md", "---\nstatus: supported\nvalue: 2\n---\n");
+    repo.put("total.md", TOTAL);
+    repo.commit_all();
+    repo.put("price.md", "---\nstatus: supported\nvalue: 4\n---\n");
+    repo.commit_all();
+    repo
+}
+
+const TOTAL: &str = "---\nstatus: supported\nvalue: 5\nrests_on:\n  - \"[[price]]\"\n---\nFor a mnth.\n";
+
+fn sources(store: &VaultStore, name: &str) -> Vec<(String, u64)> {
+    let links = get(store, name, At::Latest).unwrap().fact.rests_on;
+    links.into_iter().map(|link| (link.key.to_string(), link.version.0)).collect()
+}
+
+fn price(version: u64) -> (String, u64) {
+    ("price".into(), version)
+}
+
+/// Scenario: vault-store: Only the wording is corrected
+#[test]
+fn an_edit_of_the_words_keeps_the_warning() {
+    for (old, new) in [
+        ("mnth", "month"),
+        ("supported", "proposed"),
+        ("value: 5", "value: 5\ndue: 2027-01-01"),
+        ("value: 5", "value: 5\nevidence: a list"),
+        ("  - \"[[price]]\"", "  - \"[[price]]\" # the list price"),
+    ] {
+        let repo = moved_under_a_note();
+        let store = repo.open();
+        repo.put("total.md", &TOTAL.replace(old, new));
+        assert_eq!(sources(&store, "total"), [price(1)], "{new}, not committed");
+        repo.commit_all();
+        assert_eq!(sources(&store, "total"), [price(1)], "{new}");
+        assert_eq!(sources(&repo.open(), "total"), [price(1)], "{new}, read again");
+    }
+
+    let repo = moved_under_a_note();
+    repo.put("price.md", "---\nstatus: supported\nvalue: 6\n---\n");
+    repo.put("total.md", &TOTAL.replace("mnth", "month"));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(1)], "in one commit with the source");
+
+    let repo = moved_under_a_note();
+    let store = repo.open();
+    let mut fact = get(&store, "total", At::Latest).unwrap().fact;
+    fact.text = "For a month.\n".into();
+    write(&store, &[("total", fact, Some(1))]).unwrap();
+    assert_eq!(sources(&store, "total"), [price(1)], "with the command");
+    assert!(repo.text("total.md").contains("[[price]]"), "the link stays a link");
+}
+
+/// Only a break in reading, not a deletion, lies between the two versions.
+#[test]
+fn a_mistake_in_between_keeps_the_warning() {
+    let repo = moved_under_a_note();
+    repo.put("total.md", &TOTAL.replace("value: 5", "value: 5\ndue: soon"));
+    repo.commit_all();
+    repo.put("total.md", &TOTAL.replace("mnth", "month"));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(1)]);
+
+    std::fs::remove_file(repo.vault.join("total.md")).unwrap();
+    repo.commit_all();
+    repo.put("total.md", TOTAL);
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(2)], "a deleted note starts anew");
+}
+
+/// Scenario: vault-store: The value is worked out again
+#[test]
+fn a_new_value_takes_the_newest_sources() {
+    let repo = moved_under_a_note();
+    repo.put("total.md", &TOTAL.replace("value: 5", "value: 6"));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(2)]);
+
+    // A title is the value of a note that gives no other.
+    let titled = |title: &str| TOTAL.replace("value: 5\n", "").replace("For a mnth.", title);
+    let repo = Repo::new();
+    repo.put("price.md", "---\nstatus: supported\nvalue: 3\n---\n");
+    repo.put("total.md", &titled("# It costs 5"));
+    repo.commit_all();
+    repo.put("price.md", "---\nstatus: supported\nvalue: 4\n---\n");
+    repo.commit_all();
+    repo.put("total.md", &titled("# It costs 5\nEach month."));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(1)]);
+    repo.put("total.md", &titled("# It costs 6\nEach month."));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(2)]);
+}
+
+/// Scenario: vault-store: Someone looked, and the value is still right
+#[test]
+fn looking_again_is_said_with_a_version() {
+    let repo = moved_under_a_note();
+    let store = repo.open();
+    let mut fact = get(&store, "total", At::Latest).unwrap().fact;
+    fact.rests_on[0].version = Version(2);
+    write(&store, &[("total", fact, Some(1))]).unwrap();
+    assert_eq!(sources(&store, "total"), [price(2)]);
+    repo.put("total.md", &repo.text("total.md").replace("mnth", "month"));
+    repo.commit_all();
+    assert_eq!(sources(&store, "total"), [price(2)]);
+
+    let repo = moved_under_a_note();
+    repo.put("total.md", &TOTAL.replace("\"[[price]]\"", "price@2"));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [price(2)]);
+}
+
+/// Scenario: vault-store: One more source is linked
+#[test]
+fn a_new_link_moves_no_other() {
+    let repo = moved_under_a_note();
+    repo.put("fee.md", "---\nstatus: supported\nvalue: 9\n---\n");
+    repo.put(
+        "total.md",
+        &TOTAL.replace("  - \"[[price]]\"", "  - \"[[fee]]\"\n  - \"[[price]]\"\n  - \"[[late]]\""),
+    );
+    repo.commit_all();
+    let store = repo.open();
+    let missing = ("late".to_owned(), 0);
+    assert_eq!(sources(&store, "total"), [("fee".to_owned(), 2), price(1), missing]);
+
+    // A link that led to no fact never stood for a version, so it takes the first one there is.
+    repo.put("late.md", "---\nstatus: supported\nvalue: 1\n---\n");
+    repo.put("total.md", &repo.text("total.md").replace("mnth", "month"));
+    repo.commit_all();
+    assert_eq!(sources(&store, "total"), [("fee".to_owned(), 2), price(1), ("late".to_owned(), 1)]);
+}
+
+/// The words of the link are the same, but the note behind them is another one.
+#[test]
+fn a_link_that_leads_elsewhere_starts_anew() {
+    let repo = moved_under_a_note();
+    std::fs::remove_file(repo.vault.join("price.md")).unwrap();
+    for value in [7, 8, 9] {
+        repo.put("new/price.md", &format!("---\nstatus: supported\nvalue: {value}\n---\n"));
+        repo.commit_all();
+    }
+    repo.put("total.md", &TOTAL.replace("mnth", "month"));
+    repo.commit_all();
+    assert_eq!(sources(&repo.open(), "total"), [("new/price".to_owned(), 3)]);
+}

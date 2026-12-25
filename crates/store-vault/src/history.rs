@@ -238,7 +238,7 @@ impl State {
             fresh.iter().map(|(key, (_, version))| (key.clone(), *version)).collect();
         for (key, (draft, version)) in fresh {
             let from = self.owner(&key).unwrap_or_default().to_owned();
-            let fact = self.resolve(&draft, &from, &numbers);
+            let fact = self.resolve(&draft, &from, &numbers, self.before(&key));
             let record = Record { key: key.clone(), version, commit, recorded_at, by: by.clone(), fact };
             let timeline = self.facts.entry(key).or_default();
             timeline.records.push(Arc::new(record));
@@ -302,8 +302,35 @@ impl State {
         }
     }
 
+    /// What a new version of this key follows. A key that was gone starts anew.
+    fn before(&self, key: &Key) -> Option<&Timeline> {
+        self.facts.get(key).filter(|timeline| *timeline.now() != Standing::Absent)
+    }
+
     /// Turns links into versions. `numbers` holds the versions that this commit adds.
-    pub fn resolve(&self, draft: &Draft, from: &str, numbers: &BTreeMap<Key, Version>) -> Fact {
+    ///
+    /// Only a new value shows that someone worked it out again. So with the same value as `before`, a link that
+    /// was there keeps its version, or an edit of the words would hide that the source has moved.
+    fn resolve(
+        &self,
+        draft: &Draft,
+        from: &str,
+        numbers: &BTreeMap<Key, Version>,
+        before: Option<&Timeline>,
+    ) -> Fact {
+        let last = before.and_then(|timeline| Some((timeline.last.as_ref()?, timeline.records.last()?)));
+        let last = last.filter(|(last, _)| last.fact.value == draft.fact.value);
+        let kept = |link: &Source, key: &Key| {
+            let (last, record) = last?;
+            let index = last.sources.iter().position(|source| source == link)?;
+            // Version 0 stood for no fact, so nothing can have moved under it.
+            record
+                .fact
+                .rests_on
+                .get(index)
+                .filter(|kept| kept.key == *key && kept.version != Version(0))
+                .cloned()
+        };
         let mut fact = draft.fact.clone();
         fact.rests_on = draft
             .sources
@@ -317,6 +344,9 @@ impl State {
                     };
                     // A name that no key can be made from still has to show up as missing.
                     let key = key.or_else(|| Key::parse("unnamed").ok())?;
+                    if let Some(kept) = kept(source, &key) {
+                        return Some(kept);
+                    }
                     let current = numbers.get(&key).copied().or_else(|| match self.facts.get(&key)?.now() {
                         Standing::Present(version) => Some(*version),
                         Standing::Absent | Standing::Broken(_) => None,
@@ -338,13 +368,12 @@ impl State {
         numbers: &BTreeMap<Key, Version>,
     ) -> Option<Fact> {
         let draft = drafted(note, path).filter(|_| note.mistakes.is_empty())?;
-        let timeline = self.facts.get(key);
-        match timeline.filter(|timeline| *timeline.now() != Standing::Absent) {
+        match self.before(key) {
             // The same words add no version, so their links keep the versions they had.
             Some(timeline) if timeline.last.as_ref() == Some(&draft) => {
                 timeline.records.last().map(|record| record.fact.clone())
             }
-            _ => Some(self.resolve(&draft, path, numbers)),
+            timeline => Some(self.resolve(&draft, path, numbers, timeline)),
         }
     }
 
