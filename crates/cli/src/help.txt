@@ -24,7 +24,7 @@ Commands. A key is like team/spend. With a slash at the end, team/ is everything
   mv       FROM TO: move a fact to a new key, with every link to it
   due      List facts whose date to look again has come
   init     --store vault://./knowledge: start a project in this folder
-  build    Rewrite the generated lists in the notes of a vault
+  build    Bring the files that show facts and the lists in notes up to date
   serve    Offer the facts to an agent as MCP tools
 
 Fields for add and set. In a batch they have the same names, with _ for -:
@@ -42,4 +42,4 @@ For every command:
   --as-of <DATE>      What the store held on a date, such as 2026-12-25
   --public-by <DATE>  What anyone could have known by a date
   --help, --version   After a command, --help shows its rarer options
-What writes takes --dry-run. Exit codes: 0 done, 1 `check` found something, 2 not done.
+What writes takes --dry-run. Exit codes: 0 done, 1 something needs attention, 2 not done.
