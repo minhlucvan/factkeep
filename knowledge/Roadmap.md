@@ -26,3 +26,5 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 | 1.0 Stable | A contract that stops moving | all |
 
 Release 0.1 is proven by journeys 1, 2, 5 and 6. The review app moved from fourth place to second, because the owner wants people to review what agents make early on.
+
+Plugins are proposed in [[D-plugins-are-programs]]. If the owner agrees, selectors come first, right after 0.1, because they change only `find`. They ship only if the evaluation shows more right answers with one than without. Processors stay in 0.5, and resolvers in 0.4.
