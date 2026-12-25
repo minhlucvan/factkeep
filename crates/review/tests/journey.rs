@@ -49,7 +49,7 @@ fn a_refused_number_is_fixed_at_its_source() {
     assert_eq!((&second["moved"], &second["problems"]), (&json!([]), &json!([])));
     assert_eq!(chart(&second), json!(["Search", 39_800.0]));
     let table = second["blocks"].as_array().unwrap().iter().find(|block| block["shape"] == "table").unwrap();
-    assert_eq!(table["cells"], json!([[0, 1, "41,200"]]));
+    assert_eq!(table["cells"], json!([[0, 1, "41,200"], [0, 3, "25.00"]]), "and what is worked out from it");
     let comment = &second["comments"][0];
     assert_eq!((&comment["then"], &comment["now"]), (&json!("41,200"), &json!("39,800")));
     assert_eq!(second["sources"]["spend/search"]["value"], "39800");

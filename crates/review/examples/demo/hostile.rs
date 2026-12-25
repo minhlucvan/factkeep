@@ -31,6 +31,7 @@ pub fn fill(store: &impl Store) {
          <form action=\"/api/decide\" method=\"post\"><button id=\"send\">Send a form</button></form>\
          <p><a id=\"top\" href=\"https://attacker.example/top\" target=\"_top\">Leave the app</a>\
          <p><a id=\"out\" href=\"https://attacker.example/out\">Leave the frame</a>\
+         <p><a id=\"up\" href=\"#a\">Up to the title</a>\
          <p><a id=\"own\" href=\"/api/home\">Open the app in here</a>\
          <iframe src=\"/api/home\"></iframe><iframe srcdoc=\"{}\"></iframe><object data=\"/\"></object>",
         SCRIPT.replace('"', "&quot;")

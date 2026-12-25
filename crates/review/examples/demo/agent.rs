@@ -110,7 +110,11 @@ fn renewed(store: &impl Store, now: &BTreeMap<Key, Record>, record: &Record) -> 
     for (old, new) in changes {
         let renew = |text: &mut String| *text = text.replace(&old, &new);
         match &mut work.body {
-            Body::Markdown(text) | Body::Html(text) => renew(text),
+            Body::Markdown(text) => {
+                renew(text);
+                *text = text.lines().map(cost_per_order).collect::<Vec<_>>().join("\n");
+            }
+            Body::Html(text) => renew(text),
             _ => {}
         }
         for cite in &mut work.cites {
@@ -121,6 +125,19 @@ fn renewed(store: &impl Store, now: &BTreeMap<Key, Record>, record: &Record) -> 
     }
     fact.value = work.to_value();
     fact
+}
+
+/// A table row of the report with its last cell worked out again: spend divided by orders.
+fn cost_per_order(line: &str) -> String {
+    let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+    let number = |text: &str| text.replace(',', "").parse::<f64>().ok();
+    match cells[..] {
+        ["", name, spend, orders, _, ""] => match (number(spend), number(orders)) {
+            (Some(spent), Some(count)) => format!("| {name} | {spend} | {orders} | {:.2} |", spent / count),
+            _ => line.to_owned(),
+        },
+        _ => line.to_owned(),
+    }
 }
 
 /// A number as the works write it: 41,200.

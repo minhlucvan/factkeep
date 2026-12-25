@@ -114,7 +114,8 @@ function enter() {
   }
 }
 
-async function open(fresh) {
+/** Draws the page again. What had the focus is gone then, so `focus` says where a keyboard goes on. */
+async function open(fresh, focus = () => fresh ? $("main") : null) {
   const turn = ++state.turn;
   const name = location.pathname.startsWith("/w/") ? location.pathname.slice(3) : null;
   const asked = new URLSearchParams(location.search);
@@ -131,10 +132,8 @@ async function open(fresh) {
     urls = [];
     if (name) drawWork(view);
     else drawHome(view);
-    if (fresh) {
-      scrollTo(0, 0);
-      $("main").focus({ preventScroll: true });
-    }
+    if (fresh) scrollTo(0, 0);
+    focus()?.focus({ preventScroll: true });
   } catch (error) {
     if (turn !== state.turn) return;
     if (!error.status) console.error(error);
@@ -163,7 +162,7 @@ async function pulse() {
     news(of ? "Something about this work changed." : "There is something new.", "Show it", () => {
       const older = new URLSearchParams(location.search).has("v");
       if (older) history.pushState(null, "", address(of));
-      open(false);
+      open(false, () => $("main"));
     });
   } catch (error) {
     if (!state.stopped) news(error.message);
@@ -347,7 +346,7 @@ function drawBlock(block, cites, said) {
     if (block.problem) element.append(h("p", { class: "alert" }, `This chart cannot be drawn: ${block.problem}.`));
     element.append(text);
   }
-  if (!gone) drawn.blocks.set(block.n, known);
+  if (!gone && block.n !== undefined) drawn.blocks.set(block.n, known);
   if (!block.was) return element;
   const was = inline(block.was.text, block.was.del.map(([start, end]) => ({ start, end, kind: "mark" })));
   const both = document.createDocumentFragment();
@@ -502,14 +501,26 @@ function drawChart(element, block) {
 function drawFrame(sheet, view) {
   sheet.append(h("p", { class: "frame-note" }, "An agent made this page. It is shown without scripts, forms or network."));
   const frame = h("iframe", { class: "frame", sandbox: "", title: "The page an agent made", referrerpolicy: "no-referrer" });
-  sheet.append(frame);
-  drawn.frame = ask("/api/frame", { key: view.key, version: view.version })
-    .then((answer) => { frame.src = answer.frame; return { frame, address: answer.frame }; })
+  const again = () => { left.hidden = true; return load(); };
+  const left = h("p", { class: "alert", role: "status", hidden: true }, "Links do not open in here. ",
+    button("Show the page again", again, { class: "plain" }));
+  sheet.append(left, frame);
+  // A load we asked for is ours. Any other means a link was pressed: it was blocked, and that leaves the frame empty.
+  let ours = false;
+  frame.addEventListener("load", () => {
+    if (!frame.src) return;
+    if (!ours) left.hidden = false;
+    ours = false;
+  });
+  const aim = (address) => { ours = true; frame.src = address; };
+  const load = () => drawn.frame = ask("/api/frame", { key: view.key, version: view.version })
+    .then((answer) => { aim(answer.frame); return { frame, address: answer.frame, aim, again, empty: () => !left.hidden }; })
     .catch((error) => { frame.replaceWith(h("p", { class: "alert bad" }, sentence(error.message))); return null; });
+  load();
   if (!view.source?.lines.length) return;
-  sheet.append(h("h2", { class: "block heading level-3" }, "What changed in its source"),
+  add(sheet, [h("h2", { class: "block heading level-3" }, "What changed in its source"),
     view.source.lines.map((line) => drawBlock({ ...line, n: undefined }, [], [])),
-    view.source.total > view.source.lines.length && h("p", { class: "soft small" }, `The first ${view.source.lines.length} of ${view.source.total} lines.`));
+    view.source.total > view.source.lines.length && h("p", { class: "soft small" }, `The first ${view.source.lines.length} of ${view.source.total} lines.`)]);
 }
 
 function drawFile(sheet, view) {
@@ -517,8 +528,10 @@ function drawFile(sheet, view) {
   sheet.append(h("p", { class: "soft" }, h("bdi", {}, file.name), `, ${file.media}, ${file.size.toLocaleString("en-GB")} bytes`));
   if (file.show === "frame") drawFrame(sheet, view);
   if (file.show === "image") {
-    const image = h("img", { class: "picture", alt: view.title });
-    const holder = h("p", {}, image);
+    const holder = h("p");
+    const image = h("img", { class: "picture", alt: view.title,
+      onerror: () => holder.replaceChildren(h("span", { class: "alert bad" }, `This file says it is ${file.media}, but it cannot be shown as a picture.`)) });
+    holder.append(image);
     sheet.append(holder);
     content(view).then((blob) => { image.src = blob; }, (error) => holder.replaceChildren(h("span", { class: "alert bad" }, sentence(error.message))));
   }
@@ -586,11 +599,20 @@ function reveal(spot) {
   return target;
 }
 
+/** Where an element of the work is, so that it can be found again when the page is drawn anew. */
+function spotOf(element) {
+  const [block] = [...drawn.blocks].find(([, known]) => element && known.element.contains(element)) ?? [];
+  if (block === undefined) return null;
+  const { row, column } = element.dataset;
+  return row === undefined ? { block } : { block, row: Number(row), column: Number(column) };
+}
+
 async function show(item) {
   if (item.spot?.element) {
-    const page = await drawn.frame;
+    let page = await drawn.frame;
+    if (page?.empty()) page = await page.again();
     if (page) {
-      page.frame.src = `${page.address}#${item.at.element}`;
+      page.aim(`${page.address}#${item.at.element}`);
       page.frame.scrollIntoView({ block: "center" });
     }
     return pick(item.at, item.at.element, null);
@@ -655,6 +677,7 @@ function visibleLength(range) {
   return copy.textContent.length;
 }
 
+const side = (name) => document.querySelector(`aside [aria-label="${name}"]`);
 const focusWords = () => document.querySelector(".place textarea, .decide textarea")?.focus();
 
 // ---- The side: the decision, the place, the comments, the sources, the versions ----
@@ -682,7 +705,7 @@ async function decide(act_, box, at) {
   if (!await act("/api/decide", body, act_ === "approve" ? `Version ${view.version} is approved.` : `Version ${view.version} is refused.`)) return;
   box?.sent();
   Object.assign(state, { refusing: false, place: null });
-  await open(false);
+  await open(false, () => side("Decision"));
 }
 
 const STATES = { waiting: "Waiting for your decision", approved: "Approved", refused: "Refused" };
@@ -702,7 +725,7 @@ const list = (items) => items.flatMap((item, index) => (index ? [", ", item] : [
 function decisionCard(view) {
   const old = view.version !== view.latest;
   const { decision, standing } = view;
-  const card = h("section", { class: "card decide", "aria-label": "Decision" });
+  const card = h("section", { class: "card decide", "aria-label": "Decision", tabindex: "-1" });
   const about = decision && decision.version === view.version
     ? h("p", { class: "soft small" }, `By ${decision.by}, `, when(decision.recorded_at))
     : decision && h("p", { class: "soft small" }, `Version ${decision.version} was ${decision.act === "approve" ? "approved" : "refused"}, `, when(decision.recorded_at));
@@ -753,8 +776,9 @@ function placeCard(view, place) {
   const send = async () => {
     if (!await act("/api/comment", { key: view.key, version: view.version, at: place.at, words: said.box.value }, "Your comment is saved.")) return;
     said.sent();
+    const spot = spotOf(place.element);
     state.place = null;
-    await open(false);
+    await open(false, () => (spot && reveal(spot)) ?? side("Comments"));
   };
   return h("section", { class: "card place", "aria-label": "The place you chose" },
     h("div", { class: "head" }, h("p", { class: "soft small" }, label(place.at)), h("button", { type: "button", class: "plain", onclick: () => unpick(true) }, "Close")),
@@ -784,7 +808,7 @@ const evidence = (items) => h("div", {}, items.slice(0, 5).map((item) => h("p", 
 function commentsCard(view) {
   const open_ = view.comments.filter((comment) => comment.open);
   const done = view.comments.filter((comment) => !comment.open);
-  const card = h("section", { class: "card", "aria-label": "Comments" }, h("h2", {}, open_.length ? many(open_.length, "open comment") : "Comments"));
+  const card = h("section", { class: "card", "aria-label": "Comments", tabindex: "-1" }, h("h2", {}, open_.length ? many(open_.length, "open comment") : "Comments"));
   if (open_.length) card.append(h("ul", { class: "list" }, open_.map((comment) => commentRow(comment, view))));
   else card.append(h("p", { class: "soft small" }, "None open. Press a number or a cell, or select words, to comment on them."));
   if (done.length) card.append(h("details", {}, h("summary", { class: "soft small" }, `${done.length} settled`), h("ul", { class: "list" }, done.map((comment) => commentRow(comment, view)))));
@@ -808,7 +832,7 @@ function commentRow(comment, view) {
     comment.lost && h("p", { class: "small soft" }, "This place is no longer in the work. ", comment.version !== view.version && go(view.key, comment.version, `Open version ${comment.version}`)),
     h("p", { class: "words" }, comment.words),
     comment.open && h("p", { class: "row" }, h("button", { type: "button", class: "plain small", onclick: async () => {
-      if (await act("/api/settle", { key: comment.key }, "The comment is settled.")) open(false);
+      if (await act("/api/settle", { key: comment.key }, "The comment is settled.")) open(false, () => side("Comments"));
     } }, "Settle")));
 }
 

@@ -199,6 +199,7 @@ kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line
   .dock .row { display: flex; gap: .5rem; }
   .keys { display: none; }
   .button, .card .button { padding: .55rem .9rem; font-size: 15px; }
+  .plain { min-height: 1.75rem; }
   th, td { padding: .5rem .6rem; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
