@@ -4,6 +4,8 @@
 
 In the first evaluation agents worked as well with plain files as with Factkeep, and read less. So instead of asking every agent to learn our commands, Factkeep should give them files. See [[D-files-are-a-surface]].
 
+The owner said on 25 December 2026: build it for 0.1.
+
 ## What Changes
 
 - A project can name **surfaces**: which facts, in which shape, in which folder. For example all facts below `price/` as `out/prices.csv`.
