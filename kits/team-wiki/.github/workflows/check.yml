@@ -1,0 +1,27 @@
+# Says what no longer holds, on every push and once a week. It fails while a fact needs attention.
+name: check
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Versions and dates come from the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the program
+        env:
+          # Set this variable in your repository settings to the Git address of the program.
+          SOURCE: ${{ vars.FACTKEEP_SOURCE }}
+        run: cargo install --locked --git "${SOURCE:?set the variable FACTKEEP_SOURCE first}" factkeep
+      - run: factkeep check

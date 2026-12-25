@@ -98,6 +98,7 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 | --- | --- |
 | Start a project of your own, in a vault or in SQLite | [Start](docs/start.md) |
 | Use a folder of Markdown notes that you already have | [Existing notes](docs/existing-notes.md) |
+| Start a wiki for a team from a folder that works | [Team wiki](kits/team-wiki/README.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
 | Let an AI agent use it | [For agents](docs/for-agents.md) |
 | Know what does not work or was not tested | [Limits](docs/limits.md) |

@@ -2,6 +2,19 @@
 
 How an AI agent uses Factkeep. It is written for the agent and for the person who sets it up. An agent needs a shell in which it can run `factkeep`, or the [MCP server](#mcp-server).
 
+## Teach your agent
+
+The skill in [`packages/claude-code/skills`](../packages/claude-code/skills/factkeep/SKILL.md) holds the few commands of daily work in about 1,400 characters. Any agent program that reads skills in the format of [agentskills.io](https://agentskills.io) can use it: copy its folder to where that program looks for skills.
+
+For Claude Code there is a package, which Claude Code calls a plugin. It holds the same skill and the [MCP server](#mcp-server). Install `factkeep` itself first. Then go to your project and name the folder where you have a copy of this repository:
+
+```sh
+claude plugin marketplace add ../factkeep --scope project
+claude plugin install factkeep@factkeep --scope project
+```
+
+Both commands write to `.claude/settings.json` in your project. The project needs a `.factkeep.toml`, which `factkeep init` makes, or the server does not start.
+
 ## The short version
 
 1. Add `--json` to every command. Look at the exit code first: 0 is done, 1 means that `check` found something, 2 is an error.

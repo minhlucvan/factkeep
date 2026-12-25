@@ -1,0 +1,6 @@
+{
+  "name": "factkeep",
+  "description": "Facts with their sources and history: a skill and an MCP server",
+  "author": { "name": "Factkeep contributors" },
+  "license": "MIT OR Apache-2.0"
+}
