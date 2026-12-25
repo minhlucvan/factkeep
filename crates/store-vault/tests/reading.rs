@@ -430,3 +430,12 @@ fn a_folder_that_uses_a_reserved_name_still_works() {
     assert_eq!(repo.snapshot(), before);
     write(&store, &[("later", number(3), Some(1))]).unwrap();
 }
+
+#[test]
+fn a_note_that_cannot_be_read_is_named() {
+    let repo = Repo::new();
+    repo.put("good.md", "---\nstatus: supported\n---\n# T\n");
+    repo.put("bad.md", "---\nstatus: supported\nkind: guess\n---\n# T\n");
+    repo.commit_all();
+    factkeep_conformance::block_on(factkeep_conformance::names_what_cannot_be_read(repo.open()));
+}

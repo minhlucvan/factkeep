@@ -221,7 +221,7 @@ impl Desk for Office {
         }
         let claim = Version(held.claim.0 + 1);
         let held = (!push.done).then_some(Held { claim, ..held });
-        Ok(Pushed { written: task.outputs.split_off(before), tasks: vec![], held })
+        Ok(Pushed { written: task.outputs.split_off(before), tasks: vec![], existed: vec![], held })
     }
 }
 

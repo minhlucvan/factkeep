@@ -201,7 +201,7 @@ fn every_part_of_a_large_question_asks_about_one_moment() {
     let address = small(move |asked| {
         let ask: Value = serde_json::from_slice(&asked.body).unwrap();
         let answer = if asked.line.contains("/changed") {
-            json!({"records": [], "upto": 7})
+            json!({"records": [], "unreadable": [], "upto": 7})
         } else {
             kept.lock().unwrap().push(ask["at"].clone());
             json!({"records": vec![Value::Null; ask["keys"].as_array().unwrap().len()]})

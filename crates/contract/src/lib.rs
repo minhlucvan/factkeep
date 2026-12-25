@@ -21,7 +21,7 @@ pub use author::{Author, MAX_NAME};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
 pub use path::problem as path_problem;
-pub use reserved::{check_move, is_kept};
+pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
 pub use store::{

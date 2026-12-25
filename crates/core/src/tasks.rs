@@ -11,6 +11,20 @@ pub const MOST_DEPTH: u32 = 10;
 /// So many others may one task ask for.
 pub const MOST_ASKED: u32 = 200;
 
+/// So long may a claim last, in minutes.
+pub const LONGEST_CLAIM: u32 = 240;
+/// So many minutes may the clocks of two computers differ.
+const CLOCKS_DIFFER: u32 = 5;
+
+/// Whether a claim or a lock that ends at this time still holds.
+///
+/// One that would end much later than any claim can was made while a clock was wrong. It counts as ended, or it would
+/// keep everyone out for as long as the clock was wrong.
+pub fn holds(until: Timestamp, now: Timestamp) -> bool {
+    let left = until.as_millis().saturating_sub(now.as_millis());
+    0 < left && left <= i64::from(LONGEST_CLAIM + CLOCKS_DIFFER) * 60_000
+}
+
 /// Whose turn it is with a task.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Turn {
@@ -41,7 +55,7 @@ pub fn turn<'a>(
     match state {
         State::Done | State::Dropped(_) => return Turn::Over,
         State::Waiting(why) => return Turn::Person(why.clone()),
-        State::Claimed(claim) if now < claim.until => return Turn::Held,
+        State::Claimed(claim) if holds(claim.until, now) => return Turn::Held,
         State::Open | State::Claimed(_) => {}
     }
     let mut first = Vec::new();
@@ -58,7 +72,7 @@ pub fn turn<'a>(
     if tries >= MOST_TRIES {
         return Turn::Person(format!("it was claimed {tries} times without a result"));
     }
-    for holder in locks.into_iter().flatten().filter(|lock| now < lock.until) {
+    for holder in locks.into_iter().flatten().filter(|lock| holds(lock.until, now)) {
         if let Some(other) = holder.task.as_ref().filter(|other| *other != task && !first.contains(other)) {
             first.push(other.clone());
         }
@@ -173,6 +187,15 @@ mod tests {
         assert_eq!(now(&claimed(10), 1, &[], &[]), Turn::Ready);
         assert!(matches!(now(&claimed(10), MOST_TRIES, &[], &[]), Turn::Person(_)));
         assert_eq!(now(&claimed(11), MOST_TRIES, &[], &[]), Turn::Held, "the last try may go on");
+    }
+
+    #[test]
+    fn a_wrong_clock_holds_nothing() {
+        let longest = 10 + i64::from(LONGEST_CLAIM);
+        assert!(holds(time(longest), time(10)));
+        assert!(holds(time(longest + 5), time(10)), "the other clock may be a little ahead");
+        assert!(!holds(time(longest + 6), time(10)));
+        assert_eq!(now(&claimed(longest + 6), 1, &[], &[lock(Some("a"), longest + 6)]), Turn::Ready);
     }
 
     #[test]

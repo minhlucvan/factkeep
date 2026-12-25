@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use crate::{At, Changed, CommitId, Key, Page, Record, Store, StoreError};
+use crate::{At, Changed, CommitId, Key, Page, Record, Store, StoreError, Unreadable};
+
+/// Every fact, and those that cannot be read.
+type Everything = (BTreeMap<Key, Record>, Vec<Unreadable>);
 
 const PAGE: usize = 1_000;
 const READINGS: usize = 10;
@@ -18,7 +21,8 @@ pub(crate) async fn from_the_other_calls<S: Store + ?Sized>(
     for _ in 1..READINGS {
         let now = everything(store).await?;
         if now == before {
-            return Ok(part(now.into_values(), after, limit));
+            let (records, unreadable) = now;
+            return Ok(Changed { unreadable, ..part(records.into_values(), after, limit) });
         }
         before = now;
     }
@@ -32,20 +36,22 @@ fn part(all: impl Iterator<Item = Record>, after: CommitId, limit: usize) -> Cha
         records.retain(|record| record.commit <= last);
     }
     let upto = records.last().map_or(after, |record| record.commit);
-    Changed { records, upto }
+    Changed { records, unreadable: Vec::new(), upto }
 }
 
-async fn everything<S: Store + ?Sized>(store: &S) -> Result<BTreeMap<Key, Record>, StoreError> {
+async fn everything<S: Store + ?Sized>(store: &S) -> Result<Everything, StoreError> {
     let mut all = BTreeMap::new();
+    let mut unreadable = Vec::new();
     let mut last: Option<Key> = None;
     loop {
         let mut keys = store.scan(None, Page { after: last.clone(), limit: PAGE }, At::Latest).await?;
-        let Some(end) = keys.last() else { return Ok(all) };
+        let Some(end) = keys.last() else { return Ok((all, unreadable)) };
         last = Some(end.clone());
         let found = loop {
             match store.get_many(&keys, At::Latest).await {
                 Err(StoreError::Unreadable(bad)) if !bad.is_empty() => {
                     keys.retain(|key| !bad.iter().any(|bad| bad.key == *key));
+                    unreadable.extend(bad);
                 }
                 found => break found?,
             }

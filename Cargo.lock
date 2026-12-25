@@ -548,11 +548,13 @@ dependencies = [
  "factkeep-store-sqlite",
  "factkeep-store-vault",
  "pollster",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

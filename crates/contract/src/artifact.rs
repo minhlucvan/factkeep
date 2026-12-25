@@ -180,6 +180,15 @@ impl Artifact {
         wrap(self, ARTIFACT)
     }
 
+    /// The hash and the size of each file that is kept outside the store.
+    pub fn files(&self) -> Vec<(&str, u64)> {
+        match &self.body {
+            Body::File(File { bytes: Bytes::Outside { sha256, size }, .. }) => vec![(sha256, *size)],
+            Body::Folder(files) => files.values().map(|file| (file.sha256.as_str(), file.size)).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     fn problem(&self) -> Option<String> {
         match &self.body {
             Body::Table(Table { columns, rows }) => {
@@ -302,6 +311,30 @@ mod tests {
             let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();
             assert_eq!(Artifact::read(&stored).unwrap().unwrap(), artifact);
+        }
+    }
+
+    #[test]
+    fn names_the_files_outside() {
+        let hash = "a".repeat(64);
+        for (body, files) in [
+            (
+                json!({"folder": {"x/a.md": {"sha256": hash, "size": 3}, "b": {"sha256": hash, "size": 4}}}),
+                vec![4, 3],
+            ),
+            (
+                json!({"file": {"name": "a", "media": "b", "bytes": {"outside": {"sha256": hash, "size": 5}}}}),
+                vec![5],
+            ),
+            (json!({"file": {"name": "a", "media": "b", "bytes": {"base64": ""}}}), vec![]),
+            (json!({"markdown": "words"}), vec![]),
+        ] {
+            let artifact =
+                Artifact::read(&fact(json!({"_artifact": {"title": "A", "body": body}}))).unwrap().unwrap();
+            assert_eq!(
+                artifact.files(),
+                files.into_iter().map(|size| (hash.as_str(), size)).collect::<Vec<_>>()
+            );
         }
     }
 

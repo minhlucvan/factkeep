@@ -481,3 +481,24 @@ fn a_kill_in_a_push_leaves_all_of_it_or_nothing() {
         assert_eq!((count(0), count(1)), (wanted, wanted), "{task} is {stage}");
     }
 }
+
+/// Scenario: server: Someone writes what a task has locked
+#[test]
+fn a_locked_fact_is_not_written_beside_the_task() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let locking = json!({"name": "count", "title": "Count", "goal": "Count it", "locks": ["team/count"]});
+    let task = assign(&server, &person, &[locking])[0].clone();
+    let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
+    for (key, status) in [(&agent, "proposed"), (&person, "supported")] {
+        let refused = server.write(key, "team/count", &json!(2), status);
+        assert_ne!(refused.status, 200, "{refused:?}");
+        let text = refused.json()["message"].to_string();
+        assert!(text.contains(task.as_str().unwrap()), "{text}");
+        server.write(key, &format!("team/{status}"), &json!(2), status).is(200);
+    }
+    server.tool(&agent, "push", &json!({"held": claimed["held"], "note": "x", "done": true})).unwrap();
+    server.write(&person, "team/count", &json!(3), "supported").is(200);
+}
