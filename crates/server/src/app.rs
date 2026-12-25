@@ -272,10 +272,14 @@ pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) ->
         Ok(None) => return Ok(Answer::json(&json!({}))),
         Err(answer) => return Ok(answer),
     };
-    let Checked { key, version, act, words, at, unmoved } = checked;
-    let judge = Judge { key, saw: version, act, text: words, at, unmoved };
+    let judge = judge(checked);
     let done = block_on(caller.workspace.team.review(&caller.who, &judge))?;
-    Ok(Answer::json(&if act == Act::Comment { json!({"key": done.key}) } else { json!({}) }))
+    Ok(Answer::json(&if judge.act == Act::Comment { json!({"key": done.key}) } else { json!({}) }))
+}
+
+/// The same for the team, with all that must not have moved.
+fn judge(Checked { key, version, act, words, at, unmoved }: Checked) -> Judge {
+    Judge { key, saw: version, act, text: words, at, unmoved }
 }
 
 fn may_review(caller: &Caller) -> Result<(), Refused> {
@@ -301,4 +305,30 @@ pub(crate) fn settle(caller: &Caller, SettleAsk { key }: &SettleAsk) -> Result<V
 /// The person at the artifacts of their workspace. The desk only reads here: what a person does is written by the team.
 pub(crate) fn desk(caller: &Caller) -> Desk<Guarded> {
     Desk::new(Arc::new(caller.store()), caller.key.name.to_string(), Arc::clone(&caller.workspace.room))
+}
+
+#[cfg(test)]
+mod tests {
+    use factkeep_contract::{Act, Dependency, Key, Version};
+    use factkeep_review::Checked;
+
+    use super::judge;
+
+    /// The race itself is in the tests of the program. This one never depends on the moment.
+    #[test]
+    fn the_team_learns_what_must_not_move() {
+        let key = Key::parse("spend/search").unwrap();
+        let unmoved = vec![Dependency { key: key.clone(), version: Version(3) }];
+        let words = String::new();
+        let checked = Checked {
+            key,
+            version: Version(2),
+            act: Act::Approve,
+            words,
+            at: None,
+            unmoved: unmoved.clone(),
+        };
+        let judge = judge(checked);
+        assert_eq!((judge.saw, judge.unmoved), (Version(2), unmoved));
+    }
 }

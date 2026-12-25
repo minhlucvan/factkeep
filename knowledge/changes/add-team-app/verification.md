@@ -8,7 +8,7 @@ Before the server had the routes, `cargo test -p factkeep --test server app::` f
 
 ## Broken on purpose
 
-Each line was changed alone, and the tests ran again. At first 8 of 13 changes were noticed, so two tests were made stricter and two were added. After the merge with the engine and the server, 18 changes were tried, and all 18 were noticed:
+Each line was changed alone, and the tests ran again. At first 8 of 13 changes were noticed, so two tests were made stricter and two were added. After the merge with the engine and the server, 19 changes were tried, and all 19 were noticed:
 
 | Change | Test that fails |
 | --- | --- |
@@ -26,7 +26,8 @@ Each line was changed alone, and the tests ran again. At first 8 of 13 changes w
 | Who may only work can decide | `only_who_may_approve_can` |
 | Anyone who may approve can write a review as a plain fact | `an_approval_has_the_name_of_the_key` |
 | The page's own checks are left out | `a_decision_on_the_server_keeps_the_checks_of_the_page` |
-| What lies under an artifact may move before the approval is written | `no_approval_slips_in_while_a_source_moves` |
+| What lies under an artifact may move before the approval is written | `an_approval_names_all_that_must_not_move` |
+| The team is not told what must not have moved | `the_team_learns_what_must_not_move` |
 | Settling a comment does nothing | `a_decision_on_the_server_keeps_the_checks_of_the_page` |
 | A chain is listed by name | `a_chain_has_all_its_arrows` |
 | The newest version of an agent counts as approved | `only_a_decision_approves_in_the_app_and_for_a_claim` |
@@ -81,7 +82,7 @@ Safari, Firefox, a real phone, a screen reader, Linux and Windows.
 
 Everything that a person does with an artifact is now written by the team: deciding, commenting, refusing with an open comment, and settling. The page's own checks run before it, and name what must not have moved until it is written. The server no longer has a door for the page to `sys/reviews`.
 
-Before this, an approval could be stored after its source had moved, when both came at the same moment. `no_approval_slips_in_while_a_source_moves` lets them race 80 times. It failed on the old code three times out of three: `approved after its source had moved`. It passed five times out of five with the change, and failed five times out of five with the protection taken out again.
+Before this, an approval could be stored after its source had moved, when both came at the same moment. `no_approval_slips_in_while_a_source_moves` lets them race 80 times. It failed on the old code three times out of three: `approved after its source had moved`. It passed five times out of five with the change, and failed five times out of five with the protection taken out again. Later it missed one such break in eight, because it depends on the moment. So two exact tests stand beside it: `an_approval_names_all_that_must_not_move` and `the_team_learns_what_must_not_move`.
 
 A person who refuses without words now needs an open comment of their own on that version. A comment by someone else is not enough, and the page then asks for words.
 
