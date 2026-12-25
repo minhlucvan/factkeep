@@ -12,7 +12,7 @@ use factkeep_app::{Error, Facts, View};
 use factkeep_contract::{Author, Store};
 use rmcp::model::{JsonObject, Tool};
 
-pub use calls::Writes;
+pub use calls::{Writes, nested};
 pub use tools::instructions;
 
 /// Serves the facts over standard input and output until the client closes the connection.

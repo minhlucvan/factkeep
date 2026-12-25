@@ -61,6 +61,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         sessions: Sessions::new(options.behind_tls_proxy),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,
+        mcp: Default::default(),
         stop: watch::Sender::new(false),
     });
     let done = runtime.block_on(listen(server, options.listen));
