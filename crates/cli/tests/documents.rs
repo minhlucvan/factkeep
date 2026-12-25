@@ -522,7 +522,7 @@ fn the_wiki_is_checked_in_a_clone() {
     let workflow = fs::read_to_string(place.work.join(".github/workflows/check.yml")).unwrap();
     assert!(workflow.contains("fetch-depth: 0"), "a clone without history is refused");
     assert!(workflow.lines().any(|line| line.trim() == "- run: factkeep check"), "{workflow}");
-    place.run(&format!("{GIT}git add .\ngit commit --quiet -m Start\ngit clone --quiet . ../home/clone"));
+    place.run(&format!("{GIT}git add .\ngit commit --quiet -m Start\ngit clone --quiet . \"$HOME/clone\""));
     let clone = place.home.join("clone");
     let checked = run("factkeep check", &clone, &place.home, &place.home.join("folder"));
     assert_eq!(checked.status.code(), Some(1), "the kit has facts that need attention");

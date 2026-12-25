@@ -29,3 +29,5 @@ One word for each thing, in code, specs and talk.
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
 | Resolver | A plugin that proposes a new value for a derived fact | hook |
+| Kit | A folder that works as it is and that a team copies and changes | template, starter |
+| Package | The skill and the MCP server together, for one agent program | plugin |

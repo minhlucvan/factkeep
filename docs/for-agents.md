@@ -4,7 +4,7 @@ How an AI agent uses Factkeep. It is written for the agent and for the person wh
 
 ## Teach your agent
 
-The skill in [`packages/claude-code/skills`](../packages/claude-code/skills/factkeep/SKILL.md) holds the few commands of daily work in about 1,400 characters. Any agent program that reads skills in the format of [agentskills.io](https://agentskills.io) can use it: copy its folder to where that program looks for skills.
+The skill in [`packages/claude-code/skills`](../packages/claude-code/skills/factkeep/SKILL.md) holds the few commands of daily work in fewer than 1,500 characters. Any agent program that reads skills in the format of [agentskills.io](https://agentskills.io) can use it: copy its folder to where that program looks for skills.
 
 For Claude Code there is a package, which Claude Code calls a plugin. It holds the same skill and the [MCP server](#mcp-server). Install `factkeep` itself first. Then go to your project and name the folder where you have a copy of this repository:
 
