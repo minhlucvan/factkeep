@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen};
-use factkeep_contract::{Evidence, Fact, Key, Period, Record, Status, Timestamp, Version};
+use factkeep_contract::{Author, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -185,6 +185,9 @@ pub(crate) struct Shown {
     content: Content,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recorded_at: Option<Timestamp>,
+    /// Who wrote this version, as they said.
+    #[serde(skip_serializing_if = "Author::is_empty")]
+    pub by: Author,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     attention: Vec<Reason>,
     /// How long each field is that is not shown whole.
@@ -220,7 +223,7 @@ impl Shown {
     }
 
     fn part(record: Record, attention: Vec<Reason>, from: usize, limit: usize) -> Self {
-        let Record { key, version, recorded_at, fact, .. } = record;
+        let Record { key, version, recorded_at, by, fact, .. } = record;
         let mut cut = Cut { from, limit, lengths: BTreeMap::new() };
         let (value, value_part) = cut.value(fact.value);
         let content = Content {
@@ -238,12 +241,22 @@ impl Shown {
         };
         let kind = serde_json::to_value(fact.kind).ok();
         let recorded_at = Some(recorded_at);
-        Self { key, version, status: fact.status, kind, content, recorded_at, attention, cut: cut.lengths }
+        Self {
+            key,
+            version,
+            status: fact.status,
+            kind,
+            content,
+            recorded_at,
+            by,
+            attention,
+            cut: cut.lengths,
+        }
     }
 
     /// One row of a list.
     pub fn row(seen: Seen) -> Self {
-        let Record { key, version, fact, .. } = seen.record;
+        let Record { key, version, by, fact, .. } = seen.record;
         let mut cut = Cut { from: 0, limit: ROW, lengths: BTreeMap::new() };
         let (value, value_part) = cut.value(fact.value);
         let content = Content { value, value_part, ..Content::default() };
@@ -254,6 +267,7 @@ impl Shown {
             kind: None,
             content,
             recorded_at: None,
+            by,
             attention: unsaid(seen.reasons),
             cut: cut.lengths,
         }
@@ -265,7 +279,17 @@ impl Shown {
         let content = Content::default();
         let status = fact.status;
         let cut = BTreeMap::new();
-        Self { key, version, status, kind: None, content, recorded_at: None, attention: seen.reasons, cut }
+        Self {
+            key,
+            version,
+            status,
+            kind: None,
+            content,
+            recorded_at: None,
+            by: Author::default(),
+            attention: seen.reasons,
+            cut,
+        }
     }
 
     /// Where to go on, if a field has more characters than were shown.
@@ -426,6 +450,8 @@ pub(crate) struct Older {
     pub version: Version,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recorded_at: Option<Timestamp>,
+    #[serde(skip_serializing_if = "Author::is_empty")]
+    by: Author,
     #[serde(flatten)]
     changed: Map<String, Value>,
 }
@@ -444,6 +470,7 @@ impl Older {
                 .filter(|name| before.get(*name) != now.get(*name))
                 .collect();
             let (version, recorded_at) = (record.version, Some(record.recorded_at));
+            let by = record.by.clone();
             let mut shown = fields(&Shown::part(record, Vec::new(), 0, OLD));
             if let Some(Value::Object(cut)) = shown.get_mut("cut") {
                 let part_of = |name: &str| {
@@ -460,7 +487,7 @@ impl Older {
             let emptied = changed.iter().filter(|name| !now.contains_key(**name));
             shown.extend(emptied.map(|name| ((*name).to_owned(), Value::Null)));
             before = now;
-            all.push(Self { version, recorded_at, changed: shown });
+            all.push(Self { version, recorded_at, by, changed: shown });
         }
         all
     }

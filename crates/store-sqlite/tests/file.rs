@@ -10,8 +10,8 @@ use std::{env, fs, thread};
 
 use factkeep_conformance::{TestClock, block_on};
 use factkeep_contract::{
-    At, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError, Version,
-    Write,
+    At, Author, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
+    Version, Write,
 };
 use factkeep_store_sqlite::SqliteStore;
 use rusqlite::Connection;
@@ -51,7 +51,7 @@ fn commit(
         fact: Fact::new(value.clone(), Kind::Observed, Status::Supported),
     };
     let expected = facts.iter().map(|(key, _)| Expected { key: key.clone(), version: seen }).collect();
-    block_on(store.commit(facts.iter().map(write).collect(), expected))
+    block_on(store.commit(facts.iter().map(write).collect(), expected, Author::default()))
 }
 
 fn put(store: &SqliteStore, name: &str, value: impl Into<Value>, seen: Option<u64>) -> Committed {
@@ -327,7 +327,7 @@ fn explains_a_path_that_cannot_be_used() {
 fn refuses_a_newer_file() {
     let (_folder, path) = folder();
     drop(open(&path));
-    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 2").unwrap();
+    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 3").unwrap();
     let before = fs::read(&path).unwrap();
     let error = refusal(&path);
     assert!(error.contains("newer") && error.contains("update Factkeep"), "{error}");
@@ -340,7 +340,7 @@ fn stops_when_the_file_is_upgraded() {
     let (_folder, path) = folder();
     let store = open(&path);
     put(&store, "spend", 1, None);
-    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 2").unwrap();
+    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 3").unwrap();
     let read = block_on(store.get_many(&[key("spend")], At::Latest)).unwrap_err();
     let write = commit(&store, &[(key("pace"), json!(1))], None).unwrap_err();
     assert!(read.to_string().contains("update Factkeep"), "{read}");

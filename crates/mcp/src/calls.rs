@@ -1,7 +1,7 @@
 //! Does what a tool was called for. Everything here may block.
 
 use factkeep_app::{Change, Error, Facts, Reason, Search, Seen, Source, View, first_moment, moment};
-use factkeep_contract::{Key, Timestamp, Version};
+use factkeep_contract::{Author, Key, Timestamp, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
 use serde::Deserialize;
@@ -23,6 +23,8 @@ pub(crate) struct Calls {
     facts: Facts,
     pub view: View,
     utc_offset: i32,
+    /// Who writes, as far as the environment says.
+    author: Author,
 }
 
 #[derive(Deserialize)]
@@ -31,6 +33,7 @@ struct Find {
     #[serde(default)]
     words: String,
     scope: Option<Key>,
+    by: Option<String>,
     limit: Option<usize>,
     after: Option<Key>,
 }
@@ -79,19 +82,19 @@ fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Error> {
 
 impl Calls {
     /// Takes facts that are already fixed to this view.
-    pub fn new(facts: Facts, view: View, utc_offset: i32) -> Self {
-        Self { facts, view, utc_offset }
+    pub fn new(facts: Facts, view: View, utc_offset: i32, author: Author) -> Self {
+        Self { facts, view, utc_offset, author }
     }
 
-    /// Answers with JSON, also when it refuses.
-    pub fn call(&self, tool: Name, given: JsonObject) -> Result<String, String> {
+    /// Answers with JSON, also when it refuses. The client is the name that the caller gave itself.
+    pub fn call(&self, tool: Name, given: JsonObject, client: Option<String>) -> Result<String, String> {
         let answer = match tool {
             Name::Find => input(given).and_then(|input| self.find(input)),
             Name::Get => input(given).and_then(|input| self.get(input)),
             Name::Explain => input(given).and_then(|input| self.explain(input)),
             Name::History => input(given).and_then(|input| self.history(input)),
             Name::Check => input(given).and_then(|input| self.check(input)),
-            Name::Write => input(given).and_then(|input| self.write(input)),
+            Name::Write => input(given).and_then(|input| self.write(input, client)),
         };
         answer.map_err(|error| json(&Refusal::from(error.report())))
     }
@@ -115,10 +118,14 @@ impl Calls {
         shown
     }
 
-    fn find(&self, Find { words, scope, limit, after }: Find) -> Result<String, Error> {
-        let search = Search { words, scope, after, ..Search::default() };
+    fn find(&self, Find { words, scope, by, limit, after }: Find) -> Result<String, Error> {
+        let search = Search { words, scope, by, after, ..Search::default() };
         let found = block_on(self.facts.find(&search, limit.unwrap_or(ROWS)))?;
-        let rows = fit(found.facts.into_iter().map(Shown::row).collect());
+        let mut rows = fit(found.facts.into_iter().map(Shown::row).collect());
+        if search.by.is_none() {
+            // Who wrote it is only worth its words when someone asks.
+            rows.iter_mut().for_each(|row| row.by = Author::default());
+        }
         let more = found.total - rows.len();
         let next = rows.last().filter(|_| more > 0).map(|row| row.key.clone());
         let bad = !found.unreadable.is_empty();
@@ -127,6 +134,10 @@ impl Calls {
             _ if bad => Some(
                 "no fact that can be read fits, but those under `unreadable` might. No tool here can repair them: \
                  tell the person which file to fix",
+            ),
+            _ if search.by.is_some() => Some(
+                "no fact here fits. `by` looks at who wrote the version that is there now, and many facts name \
+                 nobody: try without `by`",
             ),
             (true, false, _) => {
                 Some("no fact here holds all of these words: try fewer words, or none to list every fact")
@@ -238,10 +249,12 @@ impl Calls {
         }))
     }
 
-    fn write(&self, Write { changes, dry_run }: Write) -> Result<String, Error> {
+    fn write(&self, Write { changes, dry_run }: Write, client: Option<String>) -> Result<String, Error> {
         let changes = changes.into_iter().map(|one| change(one, self.utc_offset));
         let changes = changes.collect::<Result<Vec<Change>, Error>>()?;
-        let written = block_on(self.facts.apply(&changes, dry_run))?;
+        let mut author = self.author.clone();
+        author.agent = author.agent.or_else(|| client.filter(|name| Author::fits(name)));
+        let written = block_on(self.facts.at(View::Latest)?.by(author).apply(&changes, dry_run))?;
         let mut facts: Vec<WroteFact> = written
             .facts
             .into_iter()

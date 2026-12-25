@@ -1,6 +1,6 @@
 //! Small records for tests.
 
-use factkeep_contract::{CommitId, Dependency, Fact, Key, Kind, Record, Status, Timestamp, Version};
+use factkeep_contract::{Author, CommitId, Dependency, Fact, Key, Kind, Record, Status, Timestamp, Version};
 
 pub fn key(text: &str) -> Key {
     Key::parse(text).unwrap()
@@ -18,5 +18,12 @@ pub fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
         .iter()
         .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
         .collect();
-    Record { key: key(name), version: Version(version), commit: CommitId(1), recorded_at: time(0), fact }
+    Record {
+        key: key(name),
+        version: Version(version),
+        commit: CommitId(1),
+        recorded_at: time(0),
+        by: Author::default(),
+        fact,
+    }
 }

@@ -5,10 +5,16 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use factkeep_contract::{StoreError, Timestamp};
+use factkeep_contract::{Author, StoreError, Timestamp};
 
 /// Set for the hooks of our own commits, so that a hook can read the store while we hold its lock.
 pub const COMMITTING: &str = "FACTKEEP_COMMITTING";
+
+/// How a commit message names its author, in the order of [`Author::names`].
+pub const TRAILERS: [&str; 4] = ["Factkeep-Agent", "Factkeep-Model", "Factkeep-Session", "Factkeep-Person"];
+
+/// Stands between the parts of a commit in the log. No name of an author can hold it.
+const BETWEEN: char = '\u{1f}';
 
 /// Settings a caller may have inherited, for example from a hook, that would point Git somewhere else.
 const INHERITED: &[&str] = &[
@@ -43,6 +49,7 @@ pub struct Git {
 /// One commit that touches the vault.
 pub struct RawCommit {
     pub recorded_at: Timestamp,
+    pub by: Author,
     /// Each changed note, and the object that now holds it. `None` means that it is gone.
     pub changes: Vec<(String, Option<String>)>,
 }
@@ -117,6 +124,7 @@ impl Git {
             .args(["--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false"])
             .args(["-c", "log.showSignature=false", "-c", "log.follow=false", "-c", "log.showRoot=true"])
             .args(["-c", "status.renames=false"])
+            .args(["-c", "trailer.separators=:"])
             .args(args)
             .env("LC_ALL", "C")
             .env("GIT_OPTIONAL_LOCKS", "0")
@@ -154,6 +162,10 @@ impl Git {
 
     /// The commits on the main line of `head` that touch the vault, oldest first.
     pub fn log(&self, head: &str) -> Result<Vec<RawCommit>, StoreError> {
+        // A trailer that stands twice gives both, so only the first counts. The Git name comes last, because it
+        // may hold anything.
+        let trailers = TRAILERS.map(|name| format!("%x1f%(trailers:key={name},valueonly,separator=%x1e)"));
+        let format = format!("--format=%ct{}%x1f%an", trailers.concat());
         let output = self.output(
             &[
                 "log",
@@ -167,7 +179,8 @@ impl Git {
                 "--no-color",
                 "--no-ext-diff",
                 "-O/dev/null",
-                "--format=%ct",
+                "--encoding=UTF-8",
+                &format,
                 "--end-of-options",
                 head,
                 "--",
@@ -179,16 +192,20 @@ impl Git {
         let mut commits: Vec<RawCommit> = Vec::new();
         let mut parts = output.split(|byte| *byte == 0);
         while let Some(part) = parts.next() {
-            let part = std::str::from_utf8(part).map_err(|_| strange())?.trim_start_matches('\n');
+            // Only a name can hold bytes that are not text, and it must not make the history unreadable.
+            let part = String::from_utf8_lossy(part);
+            let part = part.trim_start_matches('\n');
             if part.is_empty() {
                 continue;
             }
             let Some(change) = part.strip_prefix(':') else {
-                let millis = part.parse::<i64>().ok().and_then(|seconds| seconds.checked_mul(1000));
+                let mut parts = part.splitn(TRAILERS.len() + 2, BETWEEN);
+                let date = parts.next().unwrap_or_default();
+                let millis = date.parse::<i64>().ok().and_then(|seconds| seconds.checked_mul(1000));
                 let recorded_at = millis
                     .and_then(|millis| Timestamp::from_millis(millis).ok())
-                    .ok_or_else(|| failed(format!("a commit has a date the store cannot use: `{part}`")))?;
-                commits.push(RawCommit { recorded_at, changes: Vec::new() });
+                    .ok_or_else(|| failed(format!("a commit has a date the store cannot use: `{date}`")))?;
+                commits.push(RawCommit { recorded_at, by: author(parts), changes: Vec::new() });
                 continue;
             };
             let path = parts.next().ok_or_else(strange)?;
@@ -332,6 +349,15 @@ impl Git {
         run(command, Some(input.as_bytes()))
     }
 
+    /// The encoding that Git is set to give commit messages, if it is not UTF-8. Setting another for our own
+    /// commits would reach the person's hooks.
+    pub fn other_encoding(&self) -> Result<Option<String>, StoreError> {
+        let output = self.read(&["config", "--get", "i18n.commitEncoding"], None)?;
+        let name = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        let usual = name.is_empty() || ["utf-8", "utf8"].contains(&name.to_lowercase().as_str());
+        Ok((!usual).then_some(name))
+    }
+
     /// What the repository is in the middle of, if anything.
     pub fn unfinished(&self) -> Option<&'static str> {
         let markers = [
@@ -343,6 +369,15 @@ impl Git {
         ];
         markers.into_iter().find(|(file, _)| self.dir.join(file).exists()).map(|(_, name)| name)
     }
+}
+
+/// The author of a commit from its trailers, or else from its Git name. People can write anything in either.
+fn author<'a>(parts: impl Iterator<Item = &'a str>) -> Author {
+    let first = |part: &str| part.split('\u{1e}').next().unwrap_or_default().trim().to_owned();
+    let mut names = parts.map(first).map(|name| Some(name).filter(|name| Author::fits(name)));
+    let mut next = || names.next().flatten();
+    let said = Author { agent: next(), model: next(), session: next(), person: next() };
+    if said.is_empty() { Author { person: next(), ..said } } else { said }
 }
 
 pub fn stderr(output: &Output) -> String {

@@ -75,6 +75,9 @@ impl Name {
                     "words": {"type": "string", "description":
                         "A fact must hold every word, so give one or two. Case and accents do not matter"},
                     "scope": scope,
+                    "by": {"type": "string", "description":
+                        "Only facts last written by an agent, model, session or person with this in its name, as \
+                         the writer said: not proof"},
                     "limit": {"type": "integer", "description": "20 if left out"},
                     "after": after,
                 }),

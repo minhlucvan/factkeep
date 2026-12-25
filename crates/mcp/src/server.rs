@@ -62,12 +62,15 @@ impl ServerHandler for Server {
             return Err(ErrorData::invalid_params(help, None));
         };
         let calls = Arc::clone(&self.calls);
+        // Newer clients say who they are with each call, older ones once.
+        let client = context.client_info().map(|client| client.name);
         // Waiting here takes no thread, so there is always one to read and one to answer.
         let turn = Arc::clone(&self.turns).acquire_owned().await;
         let done = tokio::task::spawn_blocking(move || {
             let _turn = turn;
             // A call that was cancelled while it waited must not start.
-            (!context.ct.is_cancelled()).then(|| calls.call(tool, request.arguments.unwrap_or_default()))
+            (!context.ct.is_cancelled())
+                .then(|| calls.call(tool, request.arguments.unwrap_or_default(), client))
         });
         let result = match done.await {
             Ok(Some(Ok(answer))) => CallToolResult::success(vec![ContentBlock::text(answer)]),

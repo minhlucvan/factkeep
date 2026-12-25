@@ -17,7 +17,12 @@ const WAIT: Duration = Duration::from_secs(60);
 
 fn factkeep(folder: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
-    command.args(args).current_dir(folder).env_remove("FACTKEEP_STORE");
+    command.args(args).current_dir(folder);
+    for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
+        command.env_remove(format!("FACTKEEP_{name}"));
+    }
+    // What the program that runs the tests may set.
+    command.env_remove("AI_AGENT").env_remove("CLAUDE_CODE_SESSION_ID");
     command
 }
 
@@ -51,12 +56,12 @@ struct Answer {
 impl Client {
     /// Starts the server and says nothing yet.
     fn start(folder: &Path, args: &[&str]) -> Self {
-        let mut child = factkeep(folder, &[&["serve", "--mcp"], args].concat())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
+        Self::spawn(&mut factkeep(folder, &[&["serve", "--mcp"], args].concat()))
+    }
+
+    fn spawn(command: &mut Command) -> Self {
+        let mut child =
+            command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
         let output = BufReader::new(child.stdout.take().unwrap());
         let (send, lines) = channel();
         thread::spawn(move || {
@@ -77,8 +82,12 @@ impl Client {
     }
 
     fn greet(&mut self) -> Value {
+        self.greet_as("test")
+    }
+
+    fn greet_as(&mut self, name: &str) -> Value {
         let hello = json!({
-            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"},
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": name, "version": "1"},
         });
         let greeting = self.ask("initialize", &hello);
         self.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string());
@@ -939,4 +948,124 @@ fn a_day_counts_where_the_vault_is() {
     let note = fs::read_to_string(folder.path().join("notes/rent.md")).unwrap();
     assert!(note.contains("due: 2027-03-01\n"), "{note}");
     assert_eq!(client.ok("get", json!({"keys": ["rent"]}))["facts"][0]["due"], "2027-03-01T16:59:59.999Z");
+}
+
+/// Scenario: mcp-server: A client writes a fact
+#[test]
+fn a_client_is_named_as_the_writer() {
+    let folder = project();
+    let mut first = Client::start(folder.path(), &[]);
+    first.greet_as("one-client");
+    first.write(json!([price(20)]));
+    let fact = first.ok("get", json!({"keys": ["team/price"]}))["facts"][0].clone();
+    assert_eq!(fact["by"], json!({"agent": "one-client"}));
+
+    let mut second = Client::start(folder.path(), &[]);
+    second.greet_as("other-client");
+    let mut change = price(25);
+    change["saw"] = json!(1);
+    second.write(json!([change]));
+    let versions = second.ok("history", json!({"key": "team/price"}))["versions"].clone();
+    assert_eq!(
+        (&versions[0]["by"]["agent"], &versions[1]["by"]["agent"]),
+        (&json!("other-client"), &json!("one-client"))
+    );
+    assert_eq!(second.ok("explain", json!({"key": "team/price"}))["fact"]["by"]["agent"], "other-client");
+
+    let mut late = price(30);
+    late["saw"] = json!(1);
+    let refused = first.no("write", json!({"changes": [late]})).json;
+    assert_eq!(refused["current"]["by"]["agent"], "other-client", "{refused}");
+}
+
+/// Scenario: mcp-server: One process serves two clients
+#[test]
+fn each_call_keeps_its_own_client() {
+    let folder = project();
+    let mut client = Client::start(folder.path(), &[]);
+    for name in ["red", "blue"] {
+        let meta = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientInfo": {"name": name, "version": "1"},
+        });
+        let changes = json!([{"key": name, "value": 1, "kind": "observed"}]);
+        let call = json!({"name": "write", "arguments": {"changes": changes}, "_meta": meta});
+        assert!(!read(&client.ask("tools/call", &call)).refused);
+    }
+    drop(client);
+    let mut client = Client::open(folder.path(), &[]);
+    let facts = client.ok("get", json!({"keys": ["red", "blue"]}))["facts"].clone();
+    assert_eq!((&facts[0]["by"]["agent"], &facts[1]["by"]["agent"]), (&json!("red"), &json!("blue")));
+}
+
+/// Scenario: mcp-server: The person who starts the server names the writer
+#[test]
+fn a_name_from_outside_wins() {
+    let folder = project();
+    let mut command = factkeep(folder.path(), &["serve", "--mcp"]);
+    let mut client = Client::spawn(command.env("FACTKEEP_AGENT", "importer").env("FACTKEEP_PERSON", "Ana"));
+    client.greet_as("one-client");
+    client.write(json!([price(20)]));
+    let fact = client.ok("get", json!({"keys": ["team/price"]}))["facts"][0].clone();
+    assert_eq!(fact["by"], json!({"agent": "importer", "person": "Ana"}));
+
+    let mut command = factkeep(folder.path(), &["serve", "--mcp"]);
+    let mut client = Client::spawn(command.env("FACTKEEP_PERSON", "Ana"));
+    client.greet_as("one-client");
+    client.write(json!([{"key": "b", "value": 1, "kind": "observed"}]));
+    let fact = client.ok("get", json!({"keys": ["b"]}))["facts"][0].clone();
+    assert_eq!(fact["by"], json!({"agent": "one-client", "person": "Ana"}));
+}
+
+/// Scenario: mcp-server: A client has a name that cannot be used
+#[test]
+fn a_bad_client_name_is_left_out() {
+    let folder = project();
+    for (key, name) in [("a", "bad\nname"), ("b", ""), ("c", " x"), ("d", &"x".repeat(201))] {
+        let mut client = Client::start(folder.path(), &[]);
+        client.greet_as(name);
+        client.write(json!([{"key": key, "value": 1, "kind": "observed"}]));
+        let fact = client.ok("get", json!({"keys": [key]}))["facts"][0].clone();
+        assert_eq!((&fact["value"], &fact["by"]), (&json!(1), &Value::Null), "{name:?}");
+    }
+}
+
+/// Scenario: mcp-server: An agent tries to name the writer
+#[test]
+fn no_call_sets_the_writer() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    let by = json!({"agent": "someone-else"});
+    let fact = json!({"key": "a", "value": 1, "kind": "observed"});
+    let mut named = fact.clone();
+    named["by"] = by.clone();
+    client.no("write", json!({"changes": [named]}));
+    client.no("write", json!({"changes": [fact], "by": by}));
+    client.no("get", json!({"keys": ["a"]}));
+    let schema = client.tool("write")["inputSchema"].to_string();
+    assert!(!schema.contains("\"by\""), "{schema}");
+}
+
+/// Scenario: mcp-server: An agent searches by writer
+#[test]
+fn a_search_by_writer_finds_only_theirs() {
+    let folder = project();
+    for name in ["one-client", "other-client"] {
+        let mut client = Client::start(folder.path(), &[]);
+        client.greet_as(name);
+        client.write(json!([{"key": name, "value": 1, "kind": "observed"}]));
+    }
+    let mut client = Client::open(folder.path(), &[]);
+    let found = client.ok("find", json!({"by": "ONE-"}));
+    assert_eq!(found["facts"].as_array().unwrap().len(), 1, "{found}");
+    assert_eq!(
+        (&found["facts"][0]["key"], &found["facts"][0]["by"]["agent"]),
+        (&json!("one-client"), &json!("one-client"))
+    );
+    assert_eq!(client.ok("find", json!({}))["facts"][0].get("by"), None, "a row is short unless asked");
+    let none = client.ok("find", json!({"by": "nobody"}));
+    assert!(none["hint"].as_str().unwrap().contains("`by`"), "{none}");
+    let said = client.tool("find")["inputSchema"]["properties"]["by"]["description"].to_string();
+    assert!(said.contains("not proof"), "{said}");
 }

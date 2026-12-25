@@ -10,7 +10,12 @@ use tempfile::TempDir;
 
 fn command(folder: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
-    command.args(args).current_dir(folder).env_remove("FACTKEEP_STORE").stdin(Stdio::null());
+    command.args(args).current_dir(folder).stdin(Stdio::null());
+    // The tests may themselves be run by an agent.
+    for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
+        command.env_remove(format!("FACTKEEP_{name}"));
+    }
+    command.env_remove("AI_AGENT").env_remove("CLAUDE_CODE_SESSION_ID");
     for (name, value) in [("AUTHOR", "Test"), ("COMMITTER", "Test")] {
         command.env(format!("GIT_{name}_NAME"), value).env(format!("GIT_{name}_EMAIL"), "test@example.com");
     }
@@ -344,6 +349,64 @@ fn a_day_counts_where_the_vault_is() {
     let note = fs::read_to_string(here.join("notes/rent.md")).unwrap();
     assert!(note.contains("due: 2027-03-01\n"), "{note}");
     assert_eq!(json(here, &["get", "rent"])["facts"][0]["fact"]["due"], "2027-03-01T16:59:59.999Z");
+}
+
+fn run_with(folder: &Path, variables: &[(&str, &str)], args: &[&str]) -> Output {
+    let all = [&["--json", "--store", "sqlite://facts.db"], args].concat();
+    command(folder, &all).envs(variables.iter().copied()).output().unwrap()
+}
+
+/// Scenario: command-line: An agent writes without naming itself
+#[test]
+fn the_environment_names_the_author() {
+    let folder = folder();
+    let here = folder.path();
+    json(here, &["init", "--store", "sqlite://facts.db"]);
+    let add = |key, variables: &[(&str, &str)]| {
+        let output = run_with(here, variables, &["add", key, "--value", "1", "--kind", "asserted"]);
+        assert_eq!(code(&output), 0, "{}", err(&output));
+        json(here, &["get", key])["facts"][0]["by"].clone()
+    };
+    let found = [("AI_AGENT", "some-agent"), ("CLAUDE_CODE_SESSION_ID", "s1")];
+    assert_eq!(add("a", &found), json!({"agent": "some-agent", "session": "s1"}));
+    let given = [("AI_AGENT", "some-agent"), ("FACTKEEP_AGENT", "importer"), ("FACTKEEP_PERSON", "Ana")];
+    assert_eq!(add("b", &given), json!({"agent": "importer", "person": "Ana"}));
+    assert_eq!(add("c", &[("AI_AGENT", "a\nb"), ("FACTKEEP_AGENT", "")]), Value::Null);
+    let text = out(&run(here, &["history", "b"]));
+    assert!(text.contains("importer") && text.contains("Ana"), "{text}");
+}
+
+/// Scenario: command-line: A given name cannot be used
+#[test]
+fn a_wrong_name_is_refused() {
+    let folder = folder();
+    let here = folder.path();
+    json(here, &["init", "--store", "sqlite://facts.db"]);
+    let wrong = [("FACTKEEP_AGENT", "a\nb")];
+    let output = run_with(here, &wrong, &["add", "a", "--value", "1", "--kind", "asserted"]);
+    assert_eq!(code(&output), 2);
+    assert!(err(&output).contains("FACTKEEP_AGENT"), "{}", err(&output));
+    assert_eq!(json(here, &["find"])["total"], 0);
+}
+
+/// Scenario: asking: The facts of one agent are wanted
+#[test]
+fn facts_are_found_by_their_author() {
+    let folder = folder();
+    let here = folder.path();
+    json(here, &["init", "--store", "sqlite://facts.db"]);
+    for (agent, args) in [
+        ("importer", &["add", "a", "--value", "1", "--kind", "asserted"][..]),
+        ("importer", &["add", "b", "--value", "1", "--kind", "asserted"]),
+        ("Chécker 2", &["set", "b", "--saw", "1", "--value", "2"]),
+    ] {
+        assert_eq!(code(&run_with(here, &[("FACTKEEP_AGENT", agent)], args)), 0);
+    }
+    let by = |name| {
+        let found = json(here, &["find", "--by", name]);
+        found["facts"].as_array().unwrap().iter().map(|fact| fact["key"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!((by("import"), by("checker"), by("nobody")), (vec![json!("a")], vec![json!("b")], vec![]));
 }
 
 /// Every step is its own process, so this shows that facts last, over any address.

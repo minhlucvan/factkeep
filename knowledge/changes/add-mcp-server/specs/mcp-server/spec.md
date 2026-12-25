@@ -67,6 +67,34 @@ An answer SHALL name every fact in its scope that the store holds but cannot rea
 - **WHEN** an agent uses a server for what was public by a date
 - **THEN** calls that need the price are refused, and none names it
 
+### Requirement: A write names its client
+Every version written through the server SHALL name its writer as the environment of the server says, and if that gives no agent, by the name that the client of that call gave. A name that cannot be used SHALL be left out without stopping the server. No input of a tool MUST set the writer. Answers SHALL show it, and the tools MUST say that it is what the writer said and not proof.
+
+#### Scenario: A client writes a fact
+- **WHEN** two clients with different names each write a version of a fact
+- **THEN** reading the fact, its history and the refusal of a late write show who wrote which version
+
+#### Scenario: One process serves two clients
+- **WHEN** two calls to one server name different clients
+- **THEN** each fact names the client of its own call
+
+#### Scenario: The person who starts the server names the writer
+- **GIVEN** a server whose environment names an agent
+- **WHEN** a client with another name writes
+- **THEN** the fact names the agent of the environment
+
+#### Scenario: A client has a name that cannot be used
+- **WHEN** a client whose name is empty, too long, or holds a line break or a space at its end writes a fact
+- **THEN** the fact is stored without that name, and the server goes on
+
+#### Scenario: An agent tries to name the writer
+- **WHEN** an agent gives a writer in a change or beside it
+- **THEN** the call is refused and nothing is stored
+
+#### Scenario: An agent searches by writer
+- **WHEN** an agent finds facts by a part of a writer's name
+- **THEN** it gets only facts whose version now is from that writer, each with the writer
+
 ### Requirement: One tool writes
 A write SHALL take one or more changes and store all of them or none. It SHALL accept a day where it accepts a moment. It SHALL report facts that it wrote and that already need attention.
 

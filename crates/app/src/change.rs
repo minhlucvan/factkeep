@@ -185,10 +185,11 @@ impl<S: Store> Facts<S> {
         let Plan { writes, expected, mut facts } = plan;
         // The store checks this too, but a dry run never reaches the store.
         writes.iter().try_for_each(Write::check)?;
+        self.by.check()?;
         if dry_run {
             return Ok(Written { commit: None, recorded_at: None, facts });
         }
-        let done = match self.store.commit(writes, expected).await {
+        let done = match self.store.commit(writes, expected, self.by.clone()).await {
             Err(StoreError::Conflict { key, expected, .. }) => {
                 let current = self.current(std::slice::from_ref(&key)).await?.remove(&key).map(Box::new);
                 return Err(Error::Conflict { key, saw: expected, current });
