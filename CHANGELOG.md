@@ -19,6 +19,7 @@ The first release, 0.1.0.
 - TODO(lead): the store in one SQLite file, once merged.
 - TODO(lead): the `factkeep` command and the list of what it can do, once merged.
 - TODO(lead): the MCP server, or remove this line if it is not in 0.1.0.
+- A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP.
 
 ### Known limits
 

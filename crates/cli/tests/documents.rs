@@ -31,6 +31,17 @@ const NOT_RUN: &[(&str, &str)] = &[
          claude plugin install factkeep@factkeep --scope local\n",
         "it needs Claude Code",
     ),
+    ("factkeep server run team\n", "it runs until someone stops it. The tests of the server start many"),
+    ("factkeep server run team --behind-tls-proxy\n", "it runs until someone stops it"),
+    (
+        "claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header \"Authorization: Bearer $FACTKEEP_KEY\"\n",
+        "it needs Claude Code",
+    ),
+    (
+        "curl -H \"Authorization: Bearer $FACTKEEP_KEY\" http://127.0.0.1:4600/v1/me\n\
+         curl -H \"Authorization: Bearer $FACTKEEP_KEY\" http://127.0.0.1:4600/v1/store/get -d '{\"keys\": [\"team/spend\"]}'\n",
+        "it needs a server that runs. The tests of the server ask the same",
+    ),
 ];
 
 /// Documents for the people who make Factkeep, not for its users.
@@ -241,8 +252,18 @@ fn commands() -> BTreeMap<String, BTreeSet<String>> {
     // A deeper line is an example.
     let names = list.lines().skip(1).filter(|line| !line.starts_with("   "));
     let names = names.map(|line| line.split_whitespace().next().unwrap());
-    let known: BTreeMap<_, _> =
-        names.filter(|name| *name != "help").map(|name| (name.to_owned(), flags(&help(&[name])))).collect();
+    let mut known = BTreeMap::new();
+    let mut open: Vec<String> = names.filter(|name| *name != "help").map(str::to_owned).collect();
+    while let Some(name) = open.pop() {
+        let page = help(&name.split(' ').collect::<Vec<_>>());
+        if let Some((_, list)) = page.split_once("\nCommands:\n") {
+            let inner = list.split("\n\n").next().unwrap().lines().filter(|line| !line.starts_with("   "));
+            let inner =
+                inner.map(|line| line.split_whitespace().next().unwrap()).filter(|inner| *inner != "help");
+            open.extend(inner.map(|inner| format!("{name} {inner}")));
+        }
+        known.insert(name, flags(&page));
+    }
     assert!(known.len() > 10, "the help has changed its shape: {all}");
     known
 }
@@ -257,12 +278,21 @@ fn unknown_names(document: &str) -> Vec<String> {
         if typed.is_none() && !code.starts_with("--") {
             continue;
         }
-        let name = typed.and_then(|typed| typed.split_whitespace().next()).unwrap_or_default();
-        let is_name = name.starts_with(|c: char| c.is_ascii_lowercase());
-        if is_name && !known.contains_key(name) {
-            problems.push(format!("`{code}`: there is no command `{name}`"));
+        let mut name = String::new();
+        for word in typed.unwrap_or_default().split_whitespace() {
+            let longer = format!("{name} {word}").trim().to_owned();
+            let inner = known.keys().any(|known| known.starts_with(&format!("{name} ")));
+            let is_name = word.starts_with(|c: char| c.is_ascii_lowercase());
+            if known.contains_key(&longer) {
+                name = longer;
+                continue;
+            }
+            if is_name && (name.is_empty() || inner) {
+                problems.push(format!("`{code}`: there is no command `{longer}`"));
+            }
+            break;
         }
-        let has = known.get(name).unwrap_or(&all);
+        let has = known.get(&name).unwrap_or(&all);
         problems.extend(flags(code).difference(has).map(|flag| format!("`{code}`: there is no `{flag}`")));
     }
     problems
@@ -350,9 +380,12 @@ fn a_wrong_document_is_noticed() {
         assert!(good.contains(right), "{right}");
         assert!(!follow(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
     }
-    for (right, wrong) in
-        [("--limit 5", "--most 5"), ("`factkeep find", "`factkeep search"), ("`--json`", "`--yaml`")]
-    {
+    for (right, wrong) in [
+        ("--limit 5", "--most 5"),
+        ("`factkeep find", "`factkeep search"),
+        ("`factkeep find", "`factkeep server find"),
+        ("`--json`", "`--yaml`"),
+    ] {
         assert!(!unknown_names(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
     }
 }

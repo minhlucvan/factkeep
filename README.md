@@ -101,6 +101,7 @@ The old versions are still there. `factkeep history cost/hosting-year` shows the
 | Start a wiki for a team from a folder that works | [Team wiki](kits/team-wiki/README.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
 | Let an AI agent use it | [For agents](docs/for-agents.md) |
+| Share facts and tasks in a team | [A server for a team](docs/server.md) |
 | Know what does not work or was not tested | [Limits](docs/limits.md) |
 
 ## What it does not do yet

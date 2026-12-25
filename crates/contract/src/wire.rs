@@ -93,3 +93,57 @@ pub struct Refusal {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<StoreError>,
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::{Unreadable, Version};
+
+    /// Scenario: store: A refusal crosses the wire
+    #[test]
+    fn every_refusal_comes_back_the_same() {
+        let key = Key::parse("team/spend").unwrap();
+        let all = [
+            StoreError::Conflict { key: key.clone(), expected: None, actual: Some(Version(3)) },
+            StoreError::MissingExpectation(key.clone()),
+            StoreError::DuplicateWrite(key.clone()),
+            StoreError::TooDeep(key.clone()),
+            StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
+            StoreError::WrongName("agent".into()),
+            StoreError::NotAllowed("no".into()),
+            StoreError::UnknownCommit(CommitId(9)),
+            StoreError::Backend("full".into()),
+        ];
+        for error in all {
+            // A new refusal must be added above, or this does not build.
+            match &error {
+                StoreError::Conflict { .. }
+                | StoreError::MissingExpectation(_)
+                | StoreError::DuplicateWrite(_)
+                | StoreError::TooDeep(_)
+                | StoreError::Unreadable(_)
+                | StoreError::WrongName(_)
+                | StoreError::NotAllowed(_)
+                | StoreError::UnknownCommit(_)
+                | StoreError::Backend(_) => {}
+            }
+            let refusal =
+                Refusal { code: "x".into(), message: "y".into(), current: None, store: Some(error.clone()) };
+            let sent = serde_json::to_string(&refusal).unwrap();
+            assert_eq!(serde_json::from_str::<Refusal>(&sent).unwrap().store, Some(error), "{sent}");
+        }
+    }
+
+    #[test]
+    fn questions_are_short_to_write() {
+        let get: Get = serde_json::from_value(json!({"keys": ["a"]})).unwrap();
+        assert_eq!(get.at, At::Latest);
+        let get: Get = serde_json::from_value(json!({"keys": [], "at": {"commit": 7}})).unwrap();
+        assert_eq!(get.at, At::Commit(CommitId(7)));
+        assert!(serde_json::from_value::<Get>(json!({"keys": [], "workspace": "other"})).is_err());
+    }
+}
