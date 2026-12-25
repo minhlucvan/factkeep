@@ -81,9 +81,11 @@ fn a_stranger_sees_nothing() {
     for path in
         ["/api/home", "/api/agents", "/api/activity", "/api/keys", "/api/artifact?key=reports%2Fsecret"]
     {
-        ana.get(path);
-        let stranger = server.ask("GET", path, &[], b"");
-        assert!(stranger.status != 200 && !stranger.text().contains("secret"), "{path}: {}", stranger.text());
+        // A script must hear why, and not be led to a page.
+        server.ask("GET", path, &[], b"").refused(401, "no_key");
+    }
+    for path in ["/w/", "/w//a", "/w/A", "/t/../w/a", "/agents/x"] {
+        assert_eq!(ana.get(path).status, 404, "{path}");
     }
     server.ask("POST", "/api/decide", &origin(&server.address), b"{}").refused(401, "no_key");
 }
@@ -406,6 +408,8 @@ fn the_activity_says_who_did_what() {
         (&json!("Do a"), &json!("open"))
     );
     assert_eq!(first["changed"][0]["by"]["person"], "people/ana");
+    push(&server, &agent, &[document("reports/seen", None, "Seen")]);
+    let first = ana.get("/api/activity").is(200).json();
     let claimed = server.post(&agent, "/v1/team/claim", &json!({})).is(200).json();
     push(&server, &agent, &[document("reports/a", None, "One")]);
     let since = ana.get(&format!("/api/activity?since={}", first["upto"])).is(200).json();
@@ -443,6 +447,26 @@ fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
             assert!(!text.contains(danger), "{path} has {danger}");
         }
     }
+}
+
+/// What is wrong inside the server is for its log, and not for a browser.
+#[test]
+fn a_broken_store_tells_the_page_nothing_of_the_inside() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    assert_eq!(ana.get("/api/home").status, 200);
+    for name in ["facts.db", "facts.db-wal"] {
+        let path = folder.path.join("workspaces/acme").join(name);
+        if let Ok(old) = std::fs::read(&path) {
+            std::fs::write(&path, vec![7; old.len()]).unwrap();
+        }
+    }
+    let answer = ana.get("/api/artifact?key=reports%2Fa");
+    answer.refused(500, "storage");
+    let text = answer.text();
+    assert!(!text.contains("facts.db") && !text.contains("database") && !text.contains("sql"), "{text}");
 }
 
 /// Scenario: team-app: Several things wait

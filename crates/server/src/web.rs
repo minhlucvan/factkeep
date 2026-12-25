@@ -149,3 +149,14 @@ fn send(answer: Answer) -> Response {
     }
     response
 }
+
+#[cfg(test)]
+mod tests {
+    use super::escaped;
+
+    /// Today no name can hold any of these. If names are allowed more one day, the page must still hold.
+    #[test]
+    fn a_name_is_never_a_tag() {
+        assert_eq!(escaped("<a b=\"c\">&amp;"), "&lt;a b=&quot;c&quot;&gt;&amp;amp;");
+    }
+}
