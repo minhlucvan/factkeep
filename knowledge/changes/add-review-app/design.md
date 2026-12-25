@@ -14,7 +14,8 @@
 
 ```text
 browser                         crates/review
-  one page, one script   ---->  server.rs   who may ask, and what may be sent
+  one page, one script   ---->  http.rs     one request, one answer, with limits
+                                server.rs   who may ask, and what may be sent
   builds every element          view.rs     store + core -> what the page shows
   from text                     change.rs   what differs between two versions
                                 act.rs      comment, settle, decide
@@ -35,6 +36,8 @@ The app listens on 127.0.0.1 only. Each start makes a new secret of 32 random by
 | Another program on another port of this computer | Browsers share cookies between ports, but not storage. This is why there is no cookie |
 | Someone on the network | The app is not reachable from it |
 | An agent guesses the secret | 256 bits, compared in constant time |
+| A local program sends broken, endless or silent requests | Headers have at most 16 KB, a body at most 100 KB, and a request 10 seconds to arrive. There are at most 64 connections, and a new one takes the place of the oldest. A program that never stops can still slow the app down while it runs |
+| A program had the app's port earlier and left a worker in the browser for that address | Use port 0: each start then gets a port that nobody could know. With a fixed port this attack is possible |
 
 Rejected: a cookie. It is simpler, but a dev server that an agent runs on another port would receive it.
 
@@ -44,10 +47,20 @@ Nothing but be read.
 
 - The server sends blocks of text, never HTML. The page builds elements from a fixed list and sets their text. A strict content security policy, with trusted types, blocks any script or markup that is not the app's own.
 - **Pages made of HTML** open in a frame with an empty `sandbox`, and their response repeats that rule. They get no scripts, forms, pop-ups, storage or network, and cannot reach the app. The page's address is a ticket that works for that one version. The app's own policy stops the frame from moving to another website.
-- SVG images are shown as pages, because SVG can hold scripts. Other images are shown only if they are PNG, JPEG, GIF or WebP.
+- A `link` tag in a page gets a name that means nothing. The policy stops what it loads, but not that a browser connects early.
+- SVG images are shown as an image inside the same kind of frame, because SVG can hold scripts. Other images are shown only if they are PNG, JPEG, GIF or WebP.
 - Web images in a document are not loaded: loading one tells its owner that the document was opened. Links show their address, and open only when pressed.
-- Hidden characters that reverse the reading direction are made visible, and the key always stands beside the title.
+- Characters that reverse the reading direction or have no shape are made visible, and the key always stands beside the title.
 - Rejected: scripts in the frame. They could change what is shown after the approval, and browsers do not block every way out of a frame that runs scripts.
+
+## What a person approves is what they saw
+
+An approval covers the whole fact, so the page must not hide a part of it.
+
+- Changes outside the text are named above it: title, value, text, evidence, sources, status, form and dates. The page says that nothing changed only when the two facts are equal. If two versions could not be compared, it says that too.
+- Markdown drops some words without a sign, such as the title of a link or a cell beyond the last column. The page lists the words of the source that it does not show. It does not list the language of a code block.
+- "Everything that is stored" shows the fact as it is in the store, and every cut names itself.
+- **Known gap:** a page made of HTML can hide words with its own styles. The page does not find those. Changes to the source are shown, and the source is under "Everything that is stored".
 
 ## Forged approvals
 
@@ -55,12 +68,14 @@ Nothing but be read.
 | --- | --- |
 | Write facts through the command line, MCP or an SDK | No. The app shows the record as "not confirmed" and ignores it |
 | Edit the store's files, but not read the seal key | No. They also cannot change a work after it was approved: the seal covers its content |
-| Copy an old, real approval | No. The seal covers the work, its version, and the position of the decision in its history |
+| Copy an old, real approval | No. The seal covers the store, the work, its version, and the position of the decision in its history |
 | Run programs as the same person, with no sandbox | **Yes.** They can read the key file, read the app's memory, or press the button in a browser |
 
 The last row cannot be closed by a program on one computer where the agent and the person are the same user. A seal proves "someone who could read this key", and not "a human". To make it mean more, run agents as another user or in a sandbox that cannot read the key file. A passkey that needs a finger is the next step, and it still needs a safe place for the public key.
 
-How it works: a key of 32 random bytes in a file that only its owner can read, outside the store and the repository. The app adds an HMAC-SHA256 over the review's key, its version, its content, and the key, version and content of the work. The app counts the newest decision whose seal is right. If later ones exist, it says how many were ignored.
+How it works: a key of 32 random bytes in a file that only its owner can read, outside the store and the repository. The app refuses a key file that is a link, that others can read, or that lies in a folder where others can write. The app adds an HMAC-SHA256 over the name of the store, the review's key, its version, its content, and the key, version and content of the work. The app counts the newest decision whose seal is right. If later ones exist, it says how many were ignored.
+
+A comment that an agent wrote is shown as "Not confirmed". Settling it writes a record of the person's own, without the agent's words. The person's own comments are always shown, however many the agents write.
 
 If the key file is lost, or the store is opened on another computer, old approvals show as not confirmed. The records remain. Someone who can write to the store can also delete records from its files; keeping the store in Git shows that.
 
@@ -77,22 +92,23 @@ The page asks every few seconds whether there is something new and then offers i
 
 ## Large works
 
-Rows and paragraphs are drawn in parts as the reader scrolls. A work above 8 MB is not drawn: its size and a download are offered. Comparing two versions stops after a second and then shows whole paragraphs as changed.
+Rows and paragraphs are drawn in parts as the reader scrolls. A work above 8 MB, or one that would grow above 32 MB when it is read, is not drawn: its size and a download are offered. A chart shows up to 2,000 rows, and a document up to 50 charts. Comparing two versions stops after a second and then shows whole paragraphs as changed.
 
 ## Starting it
 
 The command line calls this for `factkeep review`:
 
 ```rust
-let app = factkeep_review::start(store /* Arc<impl Store> */, Options { port, by, seal_key, files })?;
+let app = factkeep_review::start(store /* Arc<impl Store> */, Options { port, by, store, seal_key, files })?;
 println!("{}", app.link());
 app.wait();
 ```
 
 | Option | Suggested value |
 | --- | --- |
-| `port` | 4517, so that the address of a work stays the same. 0 takes any free port |
+| `port` | 0, a free port. A fixed port keeps the address of a work the same, but see "Who may ask". That choice is the owner's |
 | `by` | The person's name, shown beside their comments |
+| `store` | A name that never changes and that no other store has, such as a random one kept beside the seal key. If it changes, every earlier approval stops counting |
 | `seal_key` | A file in the user's own settings folder. Never inside the store or the repository |
 | `files` | The folder of large files, if there is one |
 
@@ -101,7 +117,7 @@ The command line should also: open the link only when a person is at a terminal,
 ## Decisions
 
 - **Blocks of text instead of HTML from the server.** Rejected: sending cleaned HTML. A cleaner is a list of known tricks; text has none.
-- **A blocking server with a few threads.** One person uses it. Rejected: an async server, which brings some fifty crates.
+- **Our own small HTTP reader.** The first build used `tiny_http`. Any local program could end it with one false length, or stop it by never reading an answer, and it has no limits to set. The page needs one request and one answer per connection, which is about 200 lines. Rejected: an async server, which brings some fifty crates.
 - **The seal key is a file.** Rejected for now: the system's key store, because each system differs and an agent with the same rights can ask it too.
 - What would reverse these: a hosted app for several people. That needs sign-in, and a different server.
 
@@ -109,7 +125,6 @@ The command line should also: open the link only when a person is at a terminal,
 
 | Crate | Licence | Why |
 | --- | --- | --- |
-| `tiny_http` | MIT or Apache-2.0 | HTTP parsing is easy to get wrong. It has four small dependencies and no async runtime |
 | `similar` | Apache-2.0 | Compares two versions, with a time limit |
 | `hmac`, `sha2` | MIT or Apache-2.0 | The seal, and the hash of large files |
 | `getrandom` | MIT or Apache-2.0 | Random bytes from the system |
@@ -120,7 +135,7 @@ The command line should also: open the link only when a person is at a terminal,
 
 ## Risks / Trade-offs
 
-- [`tiny_http` changes rarely] → it is used for a small part of HTTP, on one computer, behind our own checks. The server is one file and can be replaced.
+- [HTTP is easy to read wrongly] → the reader refuses all that is unusual instead of guessing, nothing stands between it and the browser, and its tests send broken requests.
 - [A page asks the person to do something, such as "press approve"] → the frame has a visible border and label, and the buttons are outside it.
 - [The secret stays in the browser's storage] → it stops working when the app stops.
 - [Reading every fact for the home page] → fine for thousands. Measure before making it cleverer.

@@ -25,6 +25,13 @@ The app SHALL answer only on this computer, and only requests for its own addres
 - **WHEN** a request to approve a work comes from another origin, with or without the secret
 - **THEN** it is refused and nothing is written
 
+### Requirement: No other program can stop it
+The app SHALL limit the size, the time and the number of requests that it takes before it knows who asks.
+
+#### Scenario: A program sends broken requests
+- **WHEN** a program without the secret sends false lengths, endless headers and hundreds of silent connections
+- **THEN** the app still answers the person within two seconds
+
 ### Requirement: The person sees what waits for them
 The app SHALL list every work with where it stands, and whether it still holds.
 
@@ -48,6 +55,21 @@ The app SHALL compare a work with the last version the person decided on, or els
 - **WHEN** version 2 changes one cell and one word
 - **THEN** only that cell and that word are marked, with what stood there before
 
+#### Scenario: Only the title, the value or the reasons changed
+- **WHEN** a new version has the same text, and another title, value, evidence or form
+- **THEN** each such change is named with what stood there before, and the app never says that nothing changed
+
+### Requirement: Nothing that is approved is hidden
+The app SHALL show all that a decision covers, or say what it does not show.
+
+#### Scenario: A document holds words that are not shown
+- **WHEN** the source of a document holds words that its page leaves out
+- **THEN** the app lists those words
+
+#### Scenario: A value is too long to show
+- **WHEN** a value is cut
+- **THEN** the app says so, and the whole fact can be read as it is stored
+
 ### Requirement: Comments stay with their place
 A comment SHALL be kept with its place, its version and its author. After a change it MUST be shown at the same place, or listed as lost with its old words.
 
@@ -59,6 +81,15 @@ A comment SHALL be kept with its place, its version and its author. After a chan
 #### Scenario: A person settles a comment
 - **WHEN** a person settles a comment
 - **THEN** it leaves the open comments and stays in the history
+
+#### Scenario: An agent takes the last comment number
+- **WHEN** an agent writes comments with the first and with the highest number there is
+- **THEN** the person can still comment and refuse
+
+#### Scenario: Agents write a thousand comments
+- **GIVEN** a comment by the person
+- **WHEN** agents write 1,101 comments after it
+- **THEN** the person's comment is shown, and the app says how many others are not
 
 ### Requirement: A decision names the version that was seen
 The app SHALL record an approval or a refusal for the exact version shown. A refusal MUST have words or an open comment on that version.
@@ -95,6 +126,15 @@ The app SHALL seal each decision and comment it writes. It MUST ignore a decisio
 - **WHEN** the content of an approved version is altered underneath the store
 - **THEN** its approval no longer counts
 
+#### Scenario: An approval comes from another store
+- **GIVEN** a work that was approved in one store
+- **WHEN** the work and its approval are copied to another store
+- **THEN** the work waits there
+
+#### Scenario: An agent writes a comment under the person's name
+- **WHEN** the person settles a comment that the app did not write
+- **THEN** the settled record is the person's, and holds none of the agent's words
+
 #### Scenario: The seal key can be read by others
 - **WHEN** the key file can be read by other users of the computer
 - **THEN** the app refuses to start and says how to fix it
@@ -114,6 +154,10 @@ The app SHALL send stored text only as data. An agent-made page SHALL be sent wi
 - **WHEN** a request or a file's hash holds `..`, a slash or an encoded slash
 - **THEN** nothing outside the app's own files is sent
 
+#### Scenario: A file in the folder is not a plain file
+- **WHEN** the folder holds a pipe or a link under the name of a file
+- **THEN** it is not read
+
 #### Scenario: The bytes of a large file were changed
 - **WHEN** the bytes in the folder no longer match the hash in the fact
 - **THEN** they are not sent, and the app says so
@@ -128,3 +172,7 @@ The app SHALL open a work of 20,000 rows. It MUST offer a download in place of t
 #### Scenario: A work is too large to show
 - **WHEN** a work is larger than 8 MB
 - **THEN** the app answers with its size and no content, and the content can be downloaded
+
+#### Scenario: A small work would grow too large
+- **WHEN** a small work holds names, headings or charts that would repeat until they fill the memory
+- **THEN** the app answers within five seconds, with less than 20 MB

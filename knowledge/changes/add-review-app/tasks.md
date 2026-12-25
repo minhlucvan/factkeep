@@ -4,24 +4,24 @@ The owner approved building without a further stop.
 
 ## 1. Server and seal
 
-- [ ] 1.1 Create the crate with its import rule and `start`; `cargo xtask check`
-- [ ] 1.2 Write a test over real HTTP for each scenario and see them fail; `cargo test -p factkeep-review`
-- [ ] 1.3 Implement who may ask, the seal and the files; the same command passes for those scenarios
+- [x] 1.1 Create the crate with its import rule and `start`; `cargo xtask check`
+- [x] 1.2 Write a test over real HTTP for each scenario and see them fail; `cargo test -p factkeep-review`
+- [x] 1.3 Implement who may ask, the seal and the files; the same command passes for those scenarios
 
 ## 2. Reading and deciding
 
-- [ ] 2.1 Implement home, a work, its places and its changes; the same command
-- [ ] 2.2 Implement comment, settle and decide; the same command passes
+- [x] 2.1 Implement home, a work, its places and its changes; the same command
+- [x] 2.2 Implement comment, settle and decide; the same command passes
 
 ## 3. The page
 
-- [ ] 3.1 Build the page and look at it in a browser, light and dark, laptop and phone, and by keyboard; screenshots in `docs/review-app`
-- [ ] 3.2 Fix what is weak and look again
+- [x] 3.1 Build the page and look at it in a browser, light and dark, laptop and phone, and by keyboard; screenshots in `docs/review-app`
+- [x] 3.2 Fix what is weak and look again
 
 ## 4. Proof
 
-- [ ] 4.1 Run journey 3 in a browser over the memory store, with a separate actor that reads only the store
-- [ ] 4.2 Open hostile and very large works in the browser
-- [ ] 4.3 Have someone who did not write it look for ways in, and fix what they find
-- [ ] 4.4 Break the rules on purpose and list what caught them in `verification.md`
-- [ ] 4.5 Run everything; `cargo xtask verify`
+- [x] 4.1 Run journey 3 in a browser over the memory store, with a separate actor that reads only the store
+- [x] 4.2 Open hostile and very large works in the browser
+- [x] 4.3 Have someone who did not write it look for ways in, and fix what they find
+- [x] 4.4 Break the rules on purpose and list what caught them in `verification.md`
+- [x] 4.5 Run everything; `cargo xtask verify`

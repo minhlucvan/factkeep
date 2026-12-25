@@ -1,0 +1,131 @@
+# Verification
+
+## Red
+
+The page and the server existed as stubs. `cargo test -p factkeep-review`:
+
+```text
+test a_copied_approval_does_not_count ... FAILED
+test a_huge_work_is_offered_as_a_download ... FAILED
+test a_large_file_must_match_its_hash ... FAILED
+test a_long_table_is_whole ... FAILED
+test a_moved_source_blocks_approval ... FAILED
+test a_new_start_still_trusts_the_same_key ... FAILED
+test a_number_shows_its_source ... FAILED
+test a_page_is_sent_without_any_rights ... FAILED
+test a_refusal_and_its_comment_reach_the_agent ... FAILED
+test a_refusal_needs_a_reason ... FAILED
+test a_settled_comment_stays_in_the_history ... FAILED
+test a_shared_seal_key_is_refused ... FAILED
+test an_altered_work_loses_its_approval ... FAILED
+test an_invented_approval_does_not_count ... FAILED
+test an_old_version_cannot_be_approved ... FAILED
+test an_svg_is_a_page_and_only_known_images_are_images ... FAILED
+test another_host_name_is_refused ... FAILED
+test another_website_cannot_decide ... FAILED
+test comments_stay_or_are_listed_as_lost ... FAILED
+test data_needs_the_secret ... FAILED
+test deciding_the_same_thing_twice_changes_nothing ... FAILED
+test each_start_has_its_own_secret_on_this_computer_only ... FAILED
+test home_shows_where_each_work_stands ... FAILED
+test no_path_leaves_the_app ... FAILED
+test odd_requests_get_a_clear_answer_and_the_app_goes_on ... FAILED
+test only_what_changed_is_marked ... FAILED
+test stopping_the_app_frees_its_port_and_a_taken_port_is_explained ... FAILED
+test stored_scripts_stay_data ... FAILED
+```
+
+The tests for the security review, before its fixes. Each ran in a process of its own, because one of them ended the program:
+
+```text
+FAILED a_change_outside_the_text_is_named
+ok     a_comment_belongs_to_one_fact
+FAILED a_header_without_end_is_refused: no answer in 25 s
+FAILED a_page_cannot_open_connections
+FAILED a_person_can_always_comment
+FAILED a_pipe_or_a_link_is_no_file: no answer in 25 s
+FAILED a_seal_key_that_others_could_plant_is_refused
+FAILED a_small_work_cannot_fill_the_memory
+ok     a_source_that_moves_while_approving_stops_the_approval
+ok     an_altered_comment_is_not_confirmed
+FAILED an_approval_counts_in_one_store_only
+FAILED everything_that_is_stored_can_be_read
+FAILED no_program_can_stop_the_app_without_the_secret: the app ended: memory allocation of 1000000000000000 bytes failed
+FAILED nothing_the_person_asked_leaves_the_home_page
+FAILED settling_never_signs_an_agents_words
+FAILED the_persons_comment_is_never_buried
+FAILED words_that_the_page_leaves_out_are_listed
+```
+
+The three that passed are for rules that already held and that no test guarded. Four tests came with the breaks below: an unclear length, a part of the secret, a silent connection, and more cases of the changes that must be named. The rules they test were already written, so only the breaks show that they can fail.
+
+## Green
+
+`cargo xtask verify`:
+
+```text
+== format
+== lint
+== checks
+== tests
+contract 9 passed; core 55; review 4 + 14 + 1 + 14 + 20; conformance 1; store-memory 22; xtask 14; 0 failed
+== specs
+Totals: 6 passed, 0 failed (6 items)
+verify passed
+```
+
+One test had to change with the behaviour: `home_shows_where_each_work_stands` expected four works, and now expects the fifth, which an agent had set aside. It no longer disappears.
+
+## Broken on purpose
+
+In a copy, one at a time, each against all tests of the crate.
+
+54 breaks: Sec-Fetch-Site ignored; a pipe is read; a post without Origin; a secret of the same start; an agent settles a comment; any Origin; any content type; any host; any seal holds; app can be framed; approval though sources moved; bytes of a file not checked; chunked body taken; comment on a deeper fact taken; content sent as itself; content shown, not saved; cut value not said; endless header; endless request; evidence change not named; form change not named; frame without sandbox; header sent twice; heavy work drawn; hidden words not listed; inline scripts allowed; link tags kept; next number after the last; no secret needed; old connections kept; old version decided; old version too large, not said; person's comments cut; place not looked for; refusal without a reason; seal key in an open folder; seal key made readable; seal key may be a link; seal key readable by others; seal leaves out the review; seal leaves out the store; seal leaves out the version; seal leaves out the work; set aside not said; settling keeps an agent's words; settling signs an agent's words; source change not named; source changed unseen, not said; sources may move while approving; status change not named; text change not named; title change not named; two lengths; value change not named. All are caught now. At first 11 of them were not: a secret of the same start; chunked body taken; comment on a deeper fact taken; endless header; old connections kept; seal key may be a link; settling keeps an agent's words; source change not named; source changed unseen, not said; status change not named; two lengths. Each has a test since then. An earlier round had also missed "sources may move while approving" and "seal leaves out the review".
+
+Not every break was run again after the last tests were added. Those tests only add checks, and the code did not change.
+
+## In the browser
+
+The real page of the example `demo`, in the Chromium of the Claude app, on macOS. A second actor in the same program reads only stored records.
+
+| What | Result |
+| --- | --- |
+| Press Search 41,200, read its source, comment and refuse | Written in one step. Home lists it under what agents must fix |
+| The actor finds the refusal, corrects the fact and writes version 2 | About 6 seconds later a bar offers the new version. Nothing moves under the reader |
+| Look at version 2 | 39,800 with 41,200 struck out, 24.15 for 25.00, the comment "then 41,200, now 39,800" |
+| Settle and approve version 2 | Approved. Done again on the last build, where a script pressed these two buttons |
+| The same by keyboard only, dark | Works. One press used a focus set by a script |
+| Phone width, 390 px | No sideways scrolling, and the decision stays in reach |
+| Scripts in titles, values, comments, documents, SVG and HTML | Shown as text or as a dead page. No request left the app |
+| Links, forms and frames inside the HTML page | Blocked, and the app says how to get the page back |
+| A page on 127.0.0.1:4688 posts, reads, frames and guesses | All failed, and the work still waited |
+| A hidden change of title, text and link definition | Named above and below the text |
+| 20,000 rows; 20,000 paragraphs with 2,000 changes; 9 MB | 0.14 s; 0.76 s; offered as a download (a debug build) |
+
+Pictures: `docs/review-app`. The website, one link in the frame and the sizes were run again on the last build, because the server is new. The form and the other links were pressed only before the security fixes; the rules that stop them did not change.
+
+## Security review
+
+By an agent that did not write the code, with working proofs. It confirmed the seal, the rules for deciding, the checks on requests and the handling of paths. What it found:
+
+| Weight | Finding | Outcome |
+| --- | --- | --- |
+| High | Any local program could end or stall the server | Own reader with limits |
+| High | A program that had the port earlier could own the address in the browser | Port 0 advised. Remains with a fixed port |
+| High | "Nothing changed" was shown when the title, value or reasons had | Every change is named |
+| High | Text could be approved without being shown | Left-out words listed, all that is stored can be read. Remains for words hidden by the style of an HTML page |
+| Medium | An approval counted in another store | The seal covers the store's name |
+| Medium | A comment with the highest number stopped all later ones | First free number |
+| Medium | A thousand comments buried the person's | The person's are always shown |
+| Medium | Small works that grow with the square of their size | Weighed before they are read |
+| Medium | A pipe in the folder of files hung the app | Only plain files, up to 200 MB |
+| Medium | Settling sealed an agent's words | A record of the person's own |
+| Low | Unconfirmed author pushed out of sight; home trusted unsealed records; a source named `constructor`; early connections; a planted key file | Fixed. The early connection was not seen in this browser |
+
+The reviewer has not looked at the fixes.
+
+## Not run
+
+- SQLite and vault stores: they are on other branches.
+- `factkeep review`: the command line is on another branch. The example calls the same function.
+- Safari, Firefox, a real phone, a screen reader, Linux and Windows. On Windows nothing checks who can read the seal key.

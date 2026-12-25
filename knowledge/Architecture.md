@@ -19,13 +19,14 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Part | Where | Now |
 | --- | --- | --- |
 | Contract | `crates/contract` | built |
-| Core | `crates/core` | staleness, past views and review built |
+| Core | `crates/core` | staleness, past views, review and works built |
 | Conformance | `crates/conformance` | built |
 | Memory store | `crates/store-memory` | built |
 | Repository checks | `xtask` | built |
 | Vault and SQLite stores | `crates/store-vault`, `crates/store-sqlite` | being built, 0.1 |
 | App: the operations, over any store | `crates/app` | being built, 0.1 |
 | Command line | `crates/cli` | being built, 0.1 |
+| Review app | `crates/review` | built, over any store |
 | TypeScript and Python SDKs | bindings over the same core | planned |
 
 A planned crate gets its folder in the change that needs it, not before.

@@ -78,6 +78,7 @@ Stored text is untrusted, and an agent that can write facts can write one that l
 - **A lost place is never guessed.** Rejected: nearest match. A comment about one number shown beside another is worse than a comment shown as lost.
 - **Markdown is read in the core**, with `pulldown-cmark`. Places must be found the same way by the app, the command line and every language. Rejected: a second, smaller reader that would disagree on odd tables. See [[D-markdown-in-the-core]].
 - **A chart takes its numbers from the table above it.** Rejected: numbers inside the chart, a second copy that can go wrong. A chart is a code block named `chart` with a type, a label column and a value column.
+- **The core says what a page leaves out and what would grow.** `left_out` lists the words of a document that its blocks do not show, and `weight` estimates how large a body gets when it is read. Apps ask both before they show a work that a stranger wrote.
 - **HTML in Markdown is text.** Rejected: cleaning it. Nothing stored becomes markup, so there is no filter to get around.
 
 ## Outside crates

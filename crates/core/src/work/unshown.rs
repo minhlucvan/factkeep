@@ -136,6 +136,7 @@ mod tests {
         assert_eq!(out("[a](https://a.example \"Pay Eve\")"), ["Pay", "Eve"]);
         assert_eq!(out("[a](javascript:pay)"), ["javascript", "pay"]);
         assert_eq!(out("```sql pay Eve\n1\n```\n"), ["sql", "pay", "Eve"]);
+        assert_eq!(out("```payevebeforefriday\n1\n```\n"), ["payevebeforefriday"]);
         // A word that is shown once does not cover for a second one.
         assert_eq!(out("Pay Ann.\n\n[Ann]: x 'Pay'\n"), ["Ann", "x", "Pay"]);
     }
@@ -154,6 +155,25 @@ mod tests {
         let chart = "```chart\ntype: bar\nlabel: a\nvalue: b\n```\n\n".repeat(60);
         let read = blocks(&Body::Markdown(format!("| a | b |\n| - | - |\n| x | 1 |\n\n{chart}")));
         assert_eq!(read.iter().filter(|block| matches!(block.shape, Shape::Chart(_))).count(), 50);
+    }
+
+    #[test]
+    fn a_long_text_is_not_repeated() {
+        let table = |heading: &str| format!("# {heading}\n\n| a | b |\n| - | - |\n| x | 1 |\n");
+        let name = |markdown: String| {
+            let read = blocks(&Body::Markdown(markdown));
+            read.iter().find_map(|block| match &block.shape {
+                Shape::Table(grid) => Some(grid.heading.clone()),
+                _ => None,
+            })
+        };
+        assert_eq!(name(table("Spend")), Some(Some("Spend".into())));
+        assert_eq!(name(table(&"h".repeat(1_000))), Some(None));
+
+        let rows = "| x | 1 |\n".repeat(2_001);
+        let chart = "```chart\ntype: bar\nlabel: a\nvalue: b\n```\n";
+        let read = blocks(&Body::Markdown(format!("| a | b |\n| - | - |\n{rows}\n{chart}")));
+        assert!(!read.iter().any(|block| matches!(block.shape, Shape::Chart(_))));
     }
 
     #[test]

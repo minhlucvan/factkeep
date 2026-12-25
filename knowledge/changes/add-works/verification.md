@@ -62,6 +62,8 @@ test work::standing::tests::an_untrusted_decision_is_ignored ... ok
 
 In a copy, one at a time: text beside ignored; heading always required; any link kept; trust ignored; approval of any version hides a proposal; short words found alone; heading ignored; HTML dropped from tables; old decision counts; refusal hides a proposal; first of several taken; lost place not reported; chart problem hidden; ignored decisions not counted; settled comment listed; first cell of several taken; missing source not reported; odd commas accepted; comment taken as decision; staleness does not travel. All 20 were caught.
 
+Later, with the rules for words that are not shown and for texts that grow, 9 more: one word covers for two; table cells or link addresses not counted as shown; words of a fence ignored; path left out of the weight; a long heading names tables; any number of charts or points; an id inside another name. Three were missed at first and have a test now. All are caught.
+
 ## Not run
 
 - The trial that measured 58% and 91% was not repeated here. Its numbers come from the task.
