@@ -25,6 +25,8 @@ price/hosting  version 1  written
 cost/hosting-year  version 1  written
 ```
 
+Say who you are, so that people can find and check what you wrote. If you are Claude Code, your program and session are already known. Else set `FACTKEEP_AGENT`, and in both cases `FACTKEEP_MODEL`. [Commands](commands.md#who-wrote-it) explains the names.
+
 ## Read
 
 Search with words, then read what fits. If you know the key, use `get`.
