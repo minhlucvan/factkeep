@@ -4,7 +4,7 @@ use crate::client::{Answer, Folder, Server, commit, said};
 use crate::keys::origin;
 
 /// Signs in and gives the cookie as a browser sends it back.
-fn sign_in(server: &Server, key: &str) -> String {
+pub fn sign_in(server: &Server, key: &str) -> String {
     let answer =
         server.ask("POST", "/sign-in", &origin(&server.address), format!("key={key}").as_bytes()).is(303);
     assert_eq!(answer.header("location"), Some("/"));
@@ -15,7 +15,7 @@ fn sign_in(server: &Server, key: &str) -> String {
     cookie.split(';').next().unwrap().to_owned()
 }
 
-fn get(server: &Server, cookie: &str, path: &str) -> Answer {
+pub fn get(server: &Server, cookie: &str, path: &str) -> Answer {
     server.ask("GET", path, &[("Cookie", cookie)], b"")
 }
 

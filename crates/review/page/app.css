@@ -207,7 +207,22 @@ kbd { font: 12px var(--code); padding: .05em .35em; border: 1px solid var(--line
 .all summary { color: var(--soft); font-size: 14px; cursor: pointer; }
 .stored { max-height: 28rem; overflow: auto; padding: .75rem; background: var(--rise); border-radius: 6px; font: 12px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* Two versions side by side */
+.beside mark { background: var(--bad-soft); color: inherit; text-decoration: line-through; text-decoration-color: var(--bad); }
+.beside .cell-was { display: none; }
+main:has(.beside) { max-width: 1680px; }
+.beside { margin-top: 1rem; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2.25rem; }
+.pair.names h2 { font-size: 13px; color: var(--soft); padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+.pair .block { max-width: none; }
+.pair:not(.alike, .names) > :empty { margin-top: .75rem; border-radius: 4px; background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--rise) 6px 8px); }
+
 @media (max-width: 900px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .pair.names, .pair.alike > .before { display: none; }
+  .pair:not(.alike) > * { position: relative; margin-top: .5rem; padding: 1.4rem .6rem .5rem; border: 1px solid var(--line); border-radius: 6px; }
+  .pair:not(.alike, .names) > [data-name]::before { content: attr(data-name); position: absolute; top: .3rem; inset-inline-start: .6rem; font-size: 12px; color: var(--soft); }
+  .pair:not(.alike) > .before { margin-top: 1rem; }
   main { padding: .75rem .75rem 5.5rem; }
   header { padding: .7rem 1rem; }
   .artifact-page { grid-template-columns: minmax(0, 1fr); gap: .75rem; }

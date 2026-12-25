@@ -89,7 +89,8 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
 - `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
 - On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
-- `factkeep review` works on a store on your computer. A server has its own page.
+- `factkeep review` works on a store on your computer. A server has its own [web app](server.md#the-web-app). What was approved there does not count in `factkeep review` on a copy, because it has no seal of yours.
+- The web app draws a chain of up to 60 tasks as a picture and shows a longer one as a list. The list has about 500 tasks before a task and 500 after it, and 200 others that those after it also wait for.
 - **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
 - `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
 - Without a server, `approved by` is only what the writer said, as with every name. Over MCP, an agent reads who refused a version and why, but not who approved it.

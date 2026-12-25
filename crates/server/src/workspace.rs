@@ -1,6 +1,8 @@
 //! One open workspace, and the store that a caller gets of it.
 
+use std::io::{self, Read as _};
 use std::path::Path;
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
@@ -8,6 +10,7 @@ use factkeep_contract::{
     At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Lock, Page, Record, Store, StoreError,
     Write,
 };
+use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
 use factkeep_team::files::Files;
@@ -33,6 +36,10 @@ pub(crate) struct Workspace {
     pub store: Arc<Told>,
     pub files: Arc<Files>,
     pub team: Team<Told>,
+    /// What everyone who looks at its artifacts in a browser shares.
+    pub room: Arc<Room>,
+    /// The last commit that the web app has heard of. It may be behind, and never ahead.
+    pub seen: AtomicU64,
     /// Bounds the threads that one team can hold, so that the others go on.
     pub turns: Arc<Semaphore>,
 }
@@ -52,7 +59,30 @@ impl Workspace {
         let kept = Arc::clone(&files);
         let team =
             Team::new(Arc::clone(&store), clock.clone()).with_files(move |_, value| all_here(&kept, value));
-        Ok(Self { store, files, team, turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)) })
+        let kept = Arc::clone(&files);
+        let read = Box::new(move |sha: &str, size: u64| {
+            let Some((file, found)) =
+                kept.get(&sha.parse().map_err(io::Error::other)?).map_err(io::Error::other)?
+            else {
+                return Ok(None);
+            };
+            if found != size {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            let mut bytes = Vec::new();
+            file.take(size).read_to_end(&mut bytes)?;
+            Ok(Some(bytes))
+        });
+        // Only the team writes below `sys/`, and the name of the key goes on each commit: see `Guarded`.
+        let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, "/v1/files/")));
+        Ok(Self {
+            store,
+            files,
+            team,
+            room,
+            seen: AtomicU64::new(0),
+            turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)),
+        })
     }
 }
 
@@ -118,17 +148,11 @@ impl Store for Told {
 pub struct Guarded {
     space: Arc<Workspace>,
     who: Who,
-    reviews: bool,
 }
 
 impl Guarded {
     pub(crate) fn new(space: &Arc<Workspace>, who: Who) -> Self {
-        Self { space: Arc::clone(space), who, reviews: false }
-    }
-
-    /// The same, which also takes reviews from someone who may accept. Only for the code that makes a review itself.
-    pub(crate) fn with_reviews(self) -> Self {
-        Self { reviews: true, ..self }
+        Self { space: Arc::clone(space), who }
     }
 
     /// Reads many facts for an answer, but refuses before the answer is larger than this server can carry.
@@ -181,17 +205,23 @@ impl Guarded {
 
     /// The team checks the role, the files and the locks. Here everything of ours is closed, for every role.
     fn check(&self, key: &Key) -> Result<(), StoreError> {
-        let within = |place: &str| {
-            key.as_str().strip_prefix(place).is_some_and(|rest| matches!(rest.as_bytes(), [] | [b'/', ..]))
-        };
-        if !within("sys") || self.reviews && within("sys/reviews") {
-            return Ok(());
+        if is_within(key.as_str(), "sys") {
+            return Err(StoreError::NotAllowed(not_yours(key.as_str())));
         }
-        Err(StoreError::NotAllowed(format!(
-            "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
-             for reviews"
-        )))
+        Ok(())
     }
+}
+
+pub(crate) fn is_within(key: &str, place: &str) -> bool {
+    key.strip_prefix(place).is_some_and(|rest| matches!(rest.as_bytes(), [] | [b'/', ..]))
+}
+
+/// What to do instead of writing below `sys`.
+pub(crate) fn not_yours(key: &str) -> String {
+    format!(
+        "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
+         for reviews"
+    )
 }
 
 /// How many bytes something has as JSON.

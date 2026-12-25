@@ -27,10 +27,11 @@ The first release, 0.1.0.
 - A second skill, `factkeep-team`, and a kit with a loop that starts one agent program for each task.
 - A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP. Each team has a workspace of its own. A key has a name and a role, and an agent can only propose.
 - Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
+- A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
 
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
-- The page of the server in the browser shows only that you are signed in. People approve on the command line.
+- In the web app of the server, people cannot write or upload an artifact or an agent. It was tried in one browser on macOS, and not on a real phone or with a screen reader.
 - The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.

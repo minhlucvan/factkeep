@@ -85,6 +85,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/add-second-secret/proposal|add-second-secret]]
+- [[changes/add-team-app/proposal|add-team-app]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 
 <!-- auto:end -->

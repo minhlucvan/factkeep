@@ -64,12 +64,6 @@ impl Caller {
         Guarded::new(&self.workspace, self.who.clone())
     }
 
-    /// The store for the code that makes a review itself. It takes `sys/reviews` too, from a key that may approve.
-    #[expect(dead_code, reason = "the page with the reviews is the first to need it")]
-    pub fn store_for_reviews(&self) -> Guarded {
-        self.store().with_reviews()
-    }
-
     /// Does work that may block. The key must still be good, now that the whole request is here.
     ///
     /// The work keeps its places until it is done, even if the client has left, so nobody can start more than a key

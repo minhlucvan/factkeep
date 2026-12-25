@@ -192,7 +192,7 @@ A key opens one workspace, under one name and with one role. No request can say 
 | `read` | Read facts, files and tasks |
 | `work` | Also send files, write proposals, and ask for, claim and finish tasks |
 | `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
-| `manage` | The same as `approve` for now |
+| `manage` | Also make and end keys of the workspace in the browser |
 
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person approves it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
@@ -224,6 +224,27 @@ They stop within two seconds, also in a server that runs. If a key is lost or so
 4. Make a new key with the same name.
 
 If you lose your own key and it was the only one with `manage`, make another on the computer of the server. The commands there need no key.
+
+## The web app
+
+Open the address of the server and sign in with your key. The app has four pages, and each shows what changes while you look:
+
+| Page | What it is for |
+| --- | --- |
+| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
+| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide) |
+| **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
+| **Activity** | Who did what, the newest first |
+
+- **Give work** with "New task" on the board: one task, several in a row, or several at once and one that joins them.
+- **Answer a question** on the page of the task. The task opens again, and the next agent that claims it reads your answer.
+- **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
+- **See where a result came from**: below its title an artifact names the task that made it, and leads there.
+- **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
+- **Only a decision approves a version.** What you write yourself waits too, also as `supported`, until you or someone else approves it here.
+- **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.
+- **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
+- Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
 
 ## Back it up
 

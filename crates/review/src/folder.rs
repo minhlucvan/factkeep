@@ -54,7 +54,7 @@ fn media(path: &str) -> &'static str {
 
 impl<S: Store> Desk<S> {
     /// What the page shows of one file, and how it differs from the file at the same path in `since`.
-    pub async fn file(
+    pub(crate) async fn file(
         &self,
         key: &Key,
         version: Version,
@@ -128,7 +128,7 @@ impl<S: Store> Desk<S> {
 
     fn look(&self, file: &File) -> Result<Look, Refusal> {
         // This also checks the hash, so nothing is said about bytes that are not the ones the artifact names.
-        let bytes = files::read(file, self.files.as_deref())?;
+        let bytes = self.room.files.read(file)?;
         let show = files::show(file);
         if show != Show::Nothing {
             return Ok(Look::Seen(show));

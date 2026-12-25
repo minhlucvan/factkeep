@@ -18,7 +18,7 @@ const ROWS: usize = 20;
 /// How many old versions one answer shows.
 const VERSIONS: usize = 10;
 
-/// Finds what is wrong with the notes under the facts, if there are any.
+/// Finds what is wrong with the notes under the facts and with the files made from them, if there are any.
 pub(crate) type Problems = Box<dyn Fn() -> Result<Vec<Problem>, Error> + Send + Sync>;
 
 /// What the caller may write.

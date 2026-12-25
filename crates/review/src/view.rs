@@ -10,10 +10,12 @@ use factkeep_contract::{
     Unreadable, Value, Version,
 };
 use factkeep_core::{
-    Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, blocks, find, left_out, problems, review, weight,
+    Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, blocks, find, left_out,
+    problems, review, weight,
 };
 use serde_json::json;
 
+use crate::api::Answer;
 use crate::change::{Line, cells, cites_moved, kinds, lines, words_soon};
 use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, shown, unchecked, under};
 use crate::files::{self, Show};
@@ -31,7 +33,7 @@ const SHORT: usize = 2_000;
 const SOON: Duration = Duration::from_secs(1);
 
 impl<S: Store> Desk<S> {
-    pub async fn home(&self) -> Result<Value, Refusal> {
+    pub(crate) async fn home(&self) -> Result<Value, Refusal> {
         let mut bad = Bad::new();
         let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let mark = mark(&all, &bad);
@@ -103,12 +105,47 @@ impl<S: Store> Desk<S> {
         Ok(json!({
             "mark": mark,
             "by": self.by,
-            "utc_offset": self.utc_offset,
+            "utc_offset": self.room.utc_offset,
             "artifacts": artifacts,
             "facts": facts,
             "facts_total": listed.len(),
             "cannot_read": cannot_read(&bad),
             "cannot_read_total": bad.len(),
+        }))
+    }
+
+    /// Where each artifact below a scope stands, its newest approved version, and whether a person took back every
+    /// approval.
+    pub async fn standings(&self, scope: &Key) -> Result<Vec<Value>, Answer> {
+        let found = async {
+            let keys = self.keys(Some(scope)).await?;
+            let reviewed = self.reviewed(&keys, &mut Bad::new()).await?;
+            Ok(keys
+                .iter()
+                .zip(&reviewed)
+                .filter_map(|(key, reviewed)| self.standing(key, reviewed))
+                .collect())
+        };
+        found.await.map_err(|error: StoreError| Refusal::from(error).into())
+    }
+
+    fn standing(&self, key: &Key, reviewed: &Reviewed) -> Option<Value> {
+        let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
+        let stand = self.stand(newest, reviewed);
+        // The same function that a claim asks, so that both name the same version.
+        let artifacts: Vec<Record> =
+            reviewed.versions.iter().filter(|one| Artifact::read(&one.fact).is_some()).cloned().collect();
+        let found =
+            approval(&artifacts, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed));
+        let approved = if let Approval::Version(version) = found { Some(version) } else { None };
+        Some(json!({
+            "key": key,
+            "title": title(&newest.fact),
+            "version": newest.version,
+            "recorded_at": newest.recorded_at,
+            "standing": standing_name(stand.standing),
+            "approved": approved,
+            "taken_back": found == Approval::TakenBack,
         }))
     }
 
@@ -134,7 +171,7 @@ impl<S: Store> Desk<S> {
     }
 
     /// One version of a fact with everything a person needs to judge it.
-    pub async fn artifact(
+    pub(crate) async fn artifact(
         &self,
         key: &Key,
         version: Option<Version>,
@@ -160,7 +197,7 @@ impl<S: Store> Desk<S> {
             json!({
                 "act": Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act),
                 "version": Review::version_of(decision, key),
-                "by": said_by(decision),
+                "by": self.room.trust.by(decision),
                 "recorded_at": decision.recorded_at,
                 "words": decision.fact.text,
             })
@@ -170,16 +207,21 @@ impl<S: Store> Desk<S> {
             .iter()
             .rev()
             .map(|record| {
-                let act =
-                    decided.iter().rev().find(|(version, _)| *version == record.version).map(|(_, act)| act);
-                json!({"version": record.version, "recorded_at": record.recorded_at, "act": act, "wrote": wrote(record)})
+                let act = decided.iter().rev().find(|(version, ..)| *version == record.version);
+                json!({
+                    "version": record.version,
+                    "recorded_at": record.recorded_at,
+                    "act": act.map(|(_, act, _)| act),
+                    "act_by": act.map(|(.., by)| by),
+                    "wrote": wrote(record),
+                })
             })
             .collect();
         let mut view = json!({
             "key": key,
             "mark": seen_at,
             "by": self.by,
-            "utc_offset": self.utc_offset,
+            "utc_offset": self.room.utc_offset,
             "unchecked": unchecked,
             "gone": gone,
             "title": title(&record.fact),
@@ -212,7 +254,7 @@ impl<S: Store> Desk<S> {
         let earlier = |version: &Version| *version < record.version;
         let since = since
             .filter(earlier)
-            .or_else(|| decided.iter().rev().map(|(version, _)| *version).find(earlier))
+            .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
             .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
         view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
@@ -374,7 +416,7 @@ impl<S: Store> Desk<S> {
         let version = Review::version_of(first, &shown.key)?;
         let mut comment = json!({
             "key": first.key,
-            "by": review.by,
+            "by": self.room.trust.by(first),
             "yours": yours,
             "words": first.fact.text,
             "version": version,
@@ -457,19 +499,22 @@ impl<S: Store> Desk<S> {
         Ok((Value::Object(found), under(record, &contents)))
     }
 
-    /// The versions the person really decided on, oldest first.
-    fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act)> {
+    /// The versions that a person really decided on, oldest first, and who it was.
+    fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
         let decided = |decision: &Record| {
             let first = reviewed.versions.first()?;
             let act = Review::read(&decision.fact)?.ok()?.act;
-            self.decided_by_person(decision, reviewed)
-                .then_some((Review::version_of(decision, &first.key)?, act))
+            self.decided_by_person(decision, reviewed).then_some((
+                Review::version_of(decision, &first.key)?,
+                act,
+                self.room.trust.by(decision),
+            ))
         };
         reviewed.decisions.iter().filter_map(decided).collect()
     }
 
     /// One fact with all its versions. There is always at least one.
-    pub async fn one(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
+    pub(crate) async fn one(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
         if Review::is_review_key(key) {
             return Err(Refusal::new(400, "this is a review: open the artifact it is about"));
         }
@@ -646,10 +691,6 @@ fn standing_name(standing: Standing) -> &'static str {
 
 fn before(standing: Standing) -> Option<Version> {
     if let Standing::Waiting(before) = standing { before } else { None }
-}
-
-fn said_by(record: &Record) -> Option<String> {
-    Review::read(&record.fact)?.ok().map(|review| review.by)
 }
 
 /// What the writer of a version said about itself, each name with what it is. Anyone can claim any name.
