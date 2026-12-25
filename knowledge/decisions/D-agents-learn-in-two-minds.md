@@ -10,51 +10,69 @@ title: Each agent learns in its own vault, and only what proved itself reaches t
 
 ## Decision
 
-Proposed to the owner on 26 December 2026. Nothing is built before the owner accepts it.
+Proposed to the owner on 26 December 2026, and changed the same day after reading the owner's own vaults. Nothing is built before the owner accepts it.
 
-One new thing is stored: a **lesson**. It says when it applies, what to do, and why. It rests on the exact tasks, reviews and facts it was learned from. The rest uses what [[D-agent-teams-on-one-server]] already has.
+**Knowledge must lie on the path of the work.** A note that waits to be read changes nothing. So what an agent learned comes with the task, is named in the result, and is graded by what happened.
 
-| Level | Who is shown it | How a lesson gets there |
+Three things are kept. The first exists.
+
+| Thing | What it says | How it ends |
 | --- | --- | --- |
-| Own | Every instance of the agent that wrote it | The agent writes it at the end of a task |
-| Tried | Every agent whose task fits it, marked "tried, not approved", with its counts | It helped in at least three tasks, by at least two different agents, and nothing speaks against it |
-| Approved | The same, before tried ones | A person approves that exact version |
+| Fact | One claim, its evidence, and the day to look again | On that day a task appears: confirm it, or mark it stale or wrong |
+| Question | What we want to know, the test, and the line that ends it. Both are written before the result | Confirmed or refused. A refused one stays, so nobody tries it again unknowingly |
+| Playbook | When it applies, what to do, why it works, when not to use it, its record, and the line that ends it | It moves up or down by its record |
 
-- **"Tried" is counted, not approved.** An agent still never accepts anything. A person can approve or stop a lesson at any level.
-- **"Helped" needs a judge other than the agent:** a person approved the result, or a check that the task named has passed. The word of the agent that did the work does not count.
-- **Own is not secret.** Whoever has a key of the workspace can look it up. What must be secret needs its own workspace. No lesson crosses an account: [[D-accounts-stay-separate]].
+**There is no store of lessons.** A mistake or a correction becomes a task, and that task is done only when a playbook, a check or the agent's own folder has changed, or when someone wrote why nothing changes. An insight becomes a question with a test, or it ends on its day.
 
-## From facts to behaviour
+## The two minds
 
-| Rung | What it is | Who makes it |
+| Status of a playbook | Who gets it with a task | How it gets there |
 | --- | --- | --- |
-| Fact | What happened: results, refusals with their reason, edits before an approval, failed attempts | The server, as it happens |
-| Pattern | Something that held in many facts, with its counts | Code |
-| Insight | A pattern beside a goal and its outcome. It is stored as a lesson | An agent proposes it |
-| Behaviour | A new version of the agent's own folder | An agent proposes it, a person approves |
+| Shadow | Only the agent that wrote it, all its instances | The agent writes it at a push |
+| Trial | Every agent whose task fits it, marked "on trial", with its record | It helped in at least three tasks, by at least two different agents, and its end line was not crossed |
+| Proven | The same, before those on trial | A person approves that exact version |
+| Retired | Nobody. It can be found, with the reason | Its end line was crossed, or a person stopped it |
 
-What a person teaches starts higher. A comment such as "always name the source" becomes a lesson with the person's words as evidence, and is approved as soon as that person confirms it. What a person stated always wins over what was learned.
+- **Trial is counted, not approved.** An agent still never accepts anything. A person can approve or stop a playbook at any time.
+- **"Helped" needs a judge other than the agent:** a person approved the result, or a check that the task named has passed.
+- **What a person says starts higher.** "Always name the source" becomes a playbook with the person's words as evidence, and is proven as soon as that person confirms it. It always wins over what was learned.
+- **An agent's own vault is not secret.** Whoever has a key of the workspace can look it up. What must be secret needs its own workspace. Nothing learned crosses an account: [[D-accounts-stay-separate]].
 
 ## The loop of one task
 
-1. **Claim.** The task comes with at most five lessons that fit it: own, tried and approved. The limit keeps the prompt from growing with the vault.
-2. **Work.** The agent can search for more, dead ends included.
-3. **Push.** The agent says which lessons it used, and may add one lesson or one dead end. The result rests on the lessons it used.
-4. **Judge.** The review or the check gives the outcome, and the counts change.
-5. **Fade.** A lesson that is shown often and never helps is shown less, then not at all. It is never deleted.
+1. **Claim.** The task comes with at most five playbooks that fit it, and with refused questions on the same subject.
+2. **Work.** The agent can search for more.
+3. **Push.** The result names the playbooks and facts it used, and rests on them. A task can demand this: without a playbook, or with a number that names no fact, the push is refused and says what is missing.
+4. **Judge.** The review or the check gives the outcome, and the server adds it to each record. No agent writes a record.
+5. **Next.** What is due appears on the board as tasks: facts to look at again, questions to decide, playbooks to grade.
 
-**If a lesson turns out wrong,** each result that rests on it is stale at once. This is the rule we have, and it is what stops one bad idea in a thousand agents.
+**If a fact or a playbook turns out wrong,** each result that rests on it is stale at once. This is the rule we have, and it is what stops one bad idea in a thousand agents.
+
+**Instructions stay short.** What applies only sometimes is a playbook that comes when it applies, not one more line in a file that every agent reads every time.
 
 ## For very large work
 
-- **Dead ends are kept:** what was tried, how far it got, and why it stopped.
+- **Dead ends are refused questions:** what was tried, how far it got, and why it stopped.
 - **First alone, then together.** A fan-out can say that its tasks start apart. They do not see each other's results until each has pushed once. Else all follow the first idea.
 - **Groups, then a merge.** Agents work in groups. A task that comes after each group writes down what the others need. This uses fan-out and `after`, which exist.
-- **A checked result is not a tried lesson.** A proof or a number says which check it passed. Someone other than its author must confirm that the check asks the right question.
+- **A checked result is not a playbook.** A proof or a number says which check it passed. Someone other than its author must confirm that the check asks the right question.
 
 ## Why
 
 The owner asked for agents that get smarter as they work, each with its own vault, and one mind for thousands. The owner's own design for one product has the same rungs, and the rules that a learned thing never overrides a stated one and is confirmed before it becomes policy.
+
+**What the owner's own vaults show.** The owner has worked with such vaults for some time and finds them effective. Read on 26 December 2026, without changing them:
+
+| Lives | Waits |
+| --- | --- |
+| Playbooks with a status and an end line, where a program refuses a decision that names none | Lessons: none in the largest vault had changed a step |
+| Claims that a text must cite before it can go out: almost all are used | Insights without a test: all still open |
+| Questions with an end line written first: many were refused, and stay | Facts that nothing asks for: few are linked from another note |
+| Facts with a day to look again, which a daily list brings back | Template parts nobody filled in |
+
+So it is not the note that makes an agent smart. It is the place in the work where the note cannot be passed by. This is a count of notes and links. It does not measure how much better the decisions became.
+
+**What others found.**
 
 | What others found | Source | What we take |
 | --- | --- | --- |
@@ -71,8 +89,8 @@ These papers are new, few were repeated, and none measured a shared memory for t
 
 | Step | Adds | It is worth keeping if |
 | --- | --- | --- |
-| 1 | Lessons, dead ends, the five at a claim, "used" at a push, counts | On a second round of like tasks, agents with their own vault do better than those without, for the same tokens |
-| 2 | The shared mind and its gate | It beats own vaults only, a shared mind without a gate, and a shared folder of notes. Planted wrong lessons do not spread |
+| 1 | Playbooks and questions of one agent, the five at a claim, naming them at a push, records, and tasks for what is due | On a second round of like tasks, agents with their own vault do better than those without, for the same tokens. No playbook stays without a record |
+| 2 | The shared mind and its gate | It beats own vaults only, a shared mind without a gate, and a shared folder of notes. Planted wrong playbooks do not spread |
 | 3 | Starting apart, and merges of groups | On problems with a hard check, the team gets there sooner than one agent, and we state the cost |
 | 4 | Conditions over facts that give a reminder at a claim, a push or a review | Reminders are used, not ignored |
 
@@ -85,4 +103,4 @@ The step for the first release stays as it is. This comes after it.
 
 ## What would reverse it
 
-Step 1 or 2 shows no gain over a shared folder of notes. Then lessons stay plain facts that a person writes.
+Step 1 or 2 shows no gain over a shared folder of notes. Then playbooks stay plain facts that a person writes.
