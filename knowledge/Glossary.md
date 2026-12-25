@@ -24,7 +24,7 @@ One word for each thing, in code, specs and talk.
 | Evidence | A source, and its exact words if it has words | citation |
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
-| Plugin | A separate program that gives files, proposals or scores: a connector, renderer, processor, resolver or selector | extension, add-on, package |
+| Plugin | A separate program that gives files, proposals or scores: a connector, renderer, processor, resolver or selector | extension, add-on |
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
 | Connector | A plugin that fills a folder from a source | sync, importer |
@@ -40,6 +40,7 @@ One word for each thing, in code, specs and talk.
 | Refresh | To repeat every step that needs no judgement | sync, run |
 | Task | Something to do about some facts, that one agent claims | job, ticket |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_work` | tag |
-| Kit | An example project that people copy | template, starter |
+| Kit | A folder that works as it is and that a team copies and changes | template, starter |
+| Package | The skill and the MCP server together, for one agent program | plugin |
 
 "Pipeline" is not a word here: see [[D-links-are-the-pipeline]]. The words Tracked file, Cell address and Lost come with the change `track-a-folder`.
