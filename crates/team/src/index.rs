@@ -75,8 +75,8 @@ pub(crate) struct Index {
     /// The tasks that come after a task, or that its work asked for.
     below: HashMap<Key, BTreeSet<Age>>,
     asked_by: HashMap<String, BTreeSet<Newest>>,
-    /// What each instance of a name worked on lately, and when.
-    worked: HashMap<(String, String), BTreeSet<(Timestamp, Key)>>,
+    /// What each name worked on, when, and in which instance.
+    worked: HashMap<String, BTreeSet<(Timestamp, Key, String)>>,
     locks: HashMap<Key, Lock>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
@@ -149,8 +149,8 @@ impl Index {
             asked.remove(&newest);
         }
         for Holder { by, instance, at } in entry.held_by {
-            if let Some(worked) = self.worked.get_mut(&(by, instance)) {
-                worked.remove(&(at, key.clone()));
+            if let Some(worked) = self.worked.get_mut(&by) {
+                worked.remove(&(at, key.clone(), instance));
             }
         }
     }
@@ -169,8 +169,8 @@ impl Index {
         self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
         self.all.insert(newest);
         for Holder { by, instance, at } in &task.held_by {
-            let worked = self.worked.entry((by.clone(), instance.clone())).or_default();
-            worked.insert((*at, key.clone()));
+            let worked = self.worked.entry(by.clone()).or_default();
+            worked.insert((*at, key.clone(), instance.clone()));
         }
         let entry = Entry {
             version,
@@ -325,11 +325,15 @@ impl Index {
         (agents, askers)
     }
 
-    /// The depth of the deepest task that this instance worked on lately, however that ended.
+    /// The depth of the deepest task that this instance worked on lately, however that ended. Without a chosen name it
+    /// can be another instance each time, so all of the same name count.
     pub fn deepest(&self, who: &Who, now: Timestamp) -> Option<u32> {
-        let worked = self.worked.get(&(who.name.to_string(), who.instance.clone()))?;
-        let lately = worked.iter().rev().filter(|(at, _)| is_lately(*at, now));
-        lately.filter_map(|(_, key)| self.tasks.get(key)).map(|entry| entry.depth).max()
+        let worked = self.worked.get(who.name.as_str())?.iter().rev();
+        // They are sorted by time, so this does not read what is older.
+        let lately = worked.skip_while(|(at, ..)| *at > now && !is_lately(*at, now));
+        let lately = lately.take_while(|(at, ..)| is_lately(*at, now));
+        let own = lately.filter(|(.., instance)| !who.chosen || *instance == who.instance);
+        own.filter_map(|(_, key, _)| self.tasks.get(key)).map(|entry| entry.depth).max()
     }
 
     /// `None` if the newest decision does not tell, because an older one can be about this draft.

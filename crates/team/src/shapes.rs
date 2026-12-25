@@ -44,6 +44,10 @@ pub struct Who {
     pub role: Role,
     /// The running copy. The caller chooses it, once for each run.
     pub instance: String,
+    /// Whether the caller chose that name itself and keeps it. If not, it can be another one each time, and only the
+    /// name of the agent counts.
+    #[serde(default)]
+    pub chosen: bool,
     /// The model, as far as the caller says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
