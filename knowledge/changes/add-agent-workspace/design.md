@@ -16,6 +16,11 @@
 - **The folder of a task knows its store and its running copy.** So the program of the agent, which has a session of its own, goes on with the claim of the loop. Rejected: only an environment variable, which every program on the way would have to pass on.
 - **Without a server there is a name but no proof.** `FACTKEEP_AGENT` works and `FACTKEEP_PERSON` answers. Large files are beside the store.
 - **The path rule has its home in the contract,** because the server, the client and the review app all need it.
+- **A file in the wrong place stops the push.** In the first real run, an agent wrote `reports/may.md` as its goal said, and the task ended with nothing. Only `scratch/`, names at the top with a dot, and changes to files that came in `agent/` are passed over. Rejected: a warning, which a loop does not read, and sending the file from where it lies, which would also send notes and logs.
+- **A task without a result needs a note.** The client checks this and not the engine, so an agent over MCP is not stopped by it.
+- **The inbox of a person has `person`:** questions, artifacts and facts that wait. It comes from the index of the engine and costs no other request. `inbox --wait` still ends only for a task that can be claimed, or a loop would spin while a question is open.
+- **`approve` and `refuse` are commands of their own.** An approval is a decision about one version, and the engine counts nothing else. Rejected: `set --status supported`. It makes a new version, so everything built on the old one looked stale, and it approves nothing.
+- **Every answer looks at the decisions.** Without that, `check` went on saying "someone must accept or refuse it" after an approval. In a past view, a decision counts from its own date.
 - **The loop always gives the task back.** A program that finished its task makes this a refusal, which is ignored. So the loop never has to guess how a program ended.
 - **The folder of the agent is not sent back.** Agent programs leave their own files there. `artifact put` proposes a new version of an agent.
 

@@ -15,7 +15,7 @@ use factkeep_contract::{Key, Record, Version};
 pub use disk::Trouble;
 pub use list::{From, List};
 pub use pull::Pulled;
-pub use push::{Changes, Sent};
+pub use push::{Changes, Sent, Stray};
 pub use single::{made, save};
 
 use crate::files::Hash;
@@ -73,8 +73,8 @@ fn asides(all: &[Aside]) -> String {
     let one = |aside: &Aside| {
         let Aside { key, version, path, beside } = aside;
         format!(
-            "Version {} of `{key}` is in `{path}`: put what matters from it into `{beside}`, move it out of the \
-             folder or delete it, and push again",
+            "Version {} of `{key}` is in `{path}`: put what matters from it into `{beside}`, move it into \
+             `scratch/` or delete it, and push again",
             version.0
         )
     };

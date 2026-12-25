@@ -433,6 +433,7 @@ fn a_question_and_its_answer() {
 }
 
 /// Scenario: team-commands: An agent is a folder
+/// Scenario: team-commands: A person approves a version
 #[test]
 fn an_agent_is_a_folder() {
     for Team { asks, works, person, _place } in both() {
@@ -441,6 +442,18 @@ fn an_agent_is_a_folder() {
         person.write("editor/skills/cut.md", "Cut every second word.\n");
         person.json(&["artifact", "put", "agents/editor", "editor"]);
         works.write("other.md", "# Other\n");
+        // Who put it there does not matter. Only a decision about this version counts.
+        let error = asks.refused_in(&asks.work, &["agent", "pull", "editor"]);
+        assert!(
+            error["message"].as_str().unwrap().contains("factkeep approve agents/editor --saw 1"),
+            "{error}"
+        );
+        assert_eq!(
+            works.refused_in(&works.work, &["approve", "agents/editor", "--saw", "1"])["code"],
+            "forbidden"
+        );
+        let approved = person.json(&["approve", "agents/editor", "--saw", "1"]);
+        assert_eq!((&approved["key"], &approved["version"]), (&json!("agents/editor"), &json!(1)));
         let proposed = works.refused_in(&works.work, &["artifact", "put", "agents/editor", "other.md"]);
         assert_eq!(proposed["code"], "conflict");
         works.json(&["artifact", "put", "agents/editor", "other.md", "--saw", "1"]);
@@ -464,6 +477,13 @@ fn an_agent_is_a_folder() {
         asks.json(&["artifact", "put", "agents/new", "new.md"]);
         let error = asks.refused_in(&asks.work, &["agent", "pull", "new"]);
         assert!(error["message"].as_str().unwrap().contains("person"), "{error}");
+
+        // A person takes the approval back, and says why.
+        let silent = person.refused_in(&person.work, &["refuse", "agents/editor", " ", "--saw", "1"]);
+        assert_eq!(silent["code"], "invalid", "{silent}");
+        person.json(&["refuse", "agents/editor", "Too short.", "--saw", "1"]);
+        let error = asks.refused_in(&asks.work, &["agent", "pull", "editor", "--into", "again"]);
+        assert_eq!(error["code"], "not_found", "{error}");
     }
 }
 
@@ -514,4 +534,322 @@ fn what_a_person_reads() {
     assert!(pulled.contains("TASK.md"), "{pulled}");
     assert!(out(&["inbox"]).contains("You hold"));
     assert!(out(&["outbox"]).contains("You asked for nothing"));
+}
+
+const TWO: &str = r#"[{"name": "may", "title": "Report on May", "goal": "Write reports/may.md."},
+    {"name": "sum", "title": "Sum up", "goal": "Compare.", "after": ["may"]}]"#;
+
+/// Asks for two tasks, the second after the first, and pulls the first.
+fn pulled(team: &Team) -> PathBuf {
+    team.asks.write("tasks.json", TWO);
+    team.asks.json(&["assign", "tasks.json"]);
+    team.works.json(&["pull", "--into", "may"]);
+    team.works.work.join("may")
+}
+
+fn text(output: &Output) -> String {
+    assert!(output.status.success(), "{}", err(output));
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// Scenario: agent-workspace: Work in the wrong place
+#[test]
+fn work_in_the_wrong_place_is_not_lost() {
+    for team in both() {
+        let folder = pulled(&team);
+        let works = &team.works;
+        fs::create_dir(folder.join("reports")).unwrap();
+        fs::write(folder.join("reports/may.md"), "# May\n").unwrap();
+        fs::write(folder.join("inputs.txt"), "Mine\n").unwrap();
+        fs::create_dir_all(folder.join("scratch/deep")).unwrap();
+        fs::write(folder.join("scratch/deep/notes.txt"), "Only for me\n").unwrap();
+        fs::create_dir(folder.join(".tool")).unwrap();
+        fs::write(folder.join(".tool/settings"), "x").unwrap();
+        let dry = works.json_in(&folder, &["push", "--dry-run"]);
+        assert_eq!(
+            dry["not_sent"],
+            json!([{"path": "inputs.txt", "instead": "outputs/inputs.txt"},
+                {"path": "reports/may.md", "instead": "outputs/reports/may.md"}])
+        );
+        let words = text(&works.run_in(&folder, &["push", "--dry-run"]));
+        assert!(words.contains("reports/may.md") && words.contains("outputs/reports/may.md"), "{words}");
+        for args in [&["push"][..], &["push", "--done"], &["push", "--done", "--note", "All is there."]] {
+            let error = works.refused_in(&folder, args);
+            let message = error["message"].as_str().unwrap();
+            assert_eq!(error["code"], "folder", "{message}");
+            assert!(message.contains("`reports/may.md`") && message.contains("`outputs/reports/may.md`"));
+            assert!(message.contains("scratch/") && !message.contains("notes.txt"), "{message}");
+        }
+        assert_eq!(works.json(&["inbox"])["holds"].as_array().unwrap().len(), 1, "it is still held");
+        fs::create_dir(folder.join("outputs/reports")).unwrap();
+        fs::rename(folder.join("reports/may.md"), folder.join("outputs/reports/may.md")).unwrap();
+        fs::remove_file(folder.join("inputs.txt")).unwrap();
+        let sent = works.json_in(&folder, &["push", "--done"]);
+        assert_eq!(sent["written"], json!([{"key": "reports/may", "version": 1}]));
+    }
+}
+
+/// Scenario: agent-workspace: Finished without a result
+#[test]
+fn no_task_ends_with_nothing_in_silence() {
+    for team in both() {
+        let folder = pulled(&team);
+        let error = team.works.refused_in(&folder, &["push", "--done"]);
+        assert!(error["message"].as_str().unwrap().contains("--note"), "{error}");
+        assert_eq!(team.works.json(&["inbox"])["holds"].as_array().unwrap().len(), 1);
+        // What was sent before counts.
+        fs::write(folder.join("outputs/may.md"), "# May\n").unwrap();
+        team.works.json_in(&folder, &["push"]);
+        assert_eq!(team.works.json_in(&folder, &["push", "--done"])["finished"], true);
+        team.works.json(&["pull", "--into", "sum"]);
+        let folder = team.works.work.join("sum");
+        let sent = team.works.json_in(&folder, &["push", "--done", "--note", "There is only one month."]);
+        assert_eq!(sent["finished"], true);
+    }
+}
+
+/// Scenario: agent-workspace: The examples in the task are followed
+#[test]
+fn the_examples_in_the_task_go_through() {
+    for team in both() {
+        let folder = pulled(&team);
+        let task = fs::read_to_string(folder.join("TASK.md")).unwrap();
+        let goal = task.split("\n## ").next().unwrap();
+        assert!(goal.contains("Write reports/may.md.") && goal.contains("`outputs/`"), "{goal}");
+        for file in ["facts.json", "next.json"] {
+            let line = task.lines().find(|line| line.contains(file)).unwrap();
+            let example = line.split('`').find(|part| part.starts_with('[')).unwrap();
+            fs::write(folder.join(file), example).unwrap();
+        }
+        let sent = team.works.json_in(&folder, &["push", "--done"]);
+        assert_eq!((sent["written"].as_array().unwrap().len(), &sent["finished"]), (1, &json!(true)));
+        assert_eq!(sent["tasks"].as_array().unwrap().len(), 1, "{sent}");
+        let key = sent["written"][0]["key"].as_str().unwrap();
+        let fact = team.asks.json(&["get", key])["facts"][0]["fact"].clone();
+        assert!(fact["evidence"][0]["source"].is_string(), "{fact}");
+    }
+}
+
+/// Scenario: team-commands: A person looks into the inbox
+#[test]
+fn a_person_sees_what_waits() {
+    for team in both() {
+        let folder = pulled(&team);
+        fs::write(folder.join("outputs/may.md"), "# May\n").unwrap();
+        let facts = r#"[{"key": "team/may", "set": {"value": 5, "kind": "extracted", "source": "may.md"}}]"#;
+        fs::write(folder.join("facts.json"), facts).unwrap();
+        team.works.json_in(&folder, &["push"]);
+        team.works.json_in(&folder, &["ask", "With or without tax?"]);
+
+        let inbox = team.person.json(&["inbox"]);
+        let waits = &inbox["person"];
+        assert_eq!(waits["questions"][0]["state"], json!({"waiting": "With or without tax?"}), "{inbox}");
+        assert_eq!(
+            (&waits["questions_total"], &waits["artifacts_total"], &waits["facts_total"]),
+            (&json!(1), &json!(1), &json!(1))
+        );
+        assert_eq!(waits["artifacts"], json!([{"key": "may", "version": 1}]));
+        assert_eq!(waits["facts"], json!([{"key": "team/may", "version": 1}]));
+        assert!(team.asks.json(&["inbox"])["person"].is_null(), "an agent cannot decide");
+
+        let words = text(&team.person.run(&["inbox"]));
+        assert!(words.contains("With or without tax?"), "{words}");
+        let (question, task) = (words.find("factkeep answer").unwrap(), words.find("ready").unwrap());
+        assert!(question < task, "what waits comes first: {words}");
+        let commands: Vec<&str> = words
+            .lines()
+            .map(str::trim)
+            .filter(|line| {
+                ["factkeep answer", "factkeep approve"].iter().any(|start| line.starts_with(start))
+            })
+            .collect();
+        assert_eq!(commands.len(), 3, "{words}");
+        for command in commands {
+            let args: Vec<String> = command
+                .split('\'')
+                .enumerate()
+                .flat_map(|(at, part)| match at % 2 {
+                    0 => part.split_whitespace().map(str::to_owned).collect::<Vec<_>>(),
+                    _ => vec![part.to_owned()],
+                })
+                .collect();
+            let args: Vec<&str> = args.iter().skip(1).map(|arg| &**arg).collect();
+            text(&team.person.run(&args));
+        }
+        let after = team.person.json(&["inbox"])["person"].clone();
+        for what in ["questions_total", "artifacts_total", "facts_total"] {
+            assert_eq!(after[what], 0, "{after}");
+        }
+        // An approval is no new version, so nothing that rests on it goes stale.
+        assert_eq!(team.asks.json(&["get", "may"])["facts"][0]["version"], 1);
+        for key in ["may", "team/may"] {
+            let output = team.asks.run(&["check", key]);
+            assert_eq!(output.status.code(), Some(0), "{key}: {}", String::from_utf8_lossy(&output.stdout));
+        }
+        assert_eq!(team.works.json(&["inbox"])["ready_total"], 1);
+    }
+}
+
+/// Scenario: team-commands: A person forgets the version
+#[test]
+fn a_decision_without_a_version_names_it() {
+    for team in both() {
+        let Team { person, .. } = &team;
+        person.write("may.md", "# May\n");
+        person.json(&["artifact", "put", "reports/may", "may.md"]);
+        person.json(&["add", "price/may", "--value", "5", "--kind", "asserted"]);
+        for (args, read, next) in [
+            (
+                &["approve", "reports/may"][..],
+                "artifact get reports/may",
+                "factkeep approve reports/may --saw 1",
+            ),
+            (&["refuse", "price/may", "Too low."], "get price/may", "factkeep refuse price/may WHY --saw 1"),
+        ] {
+            let error = person.refused_in(&person.work, args);
+            let message = error["message"].as_str().unwrap();
+            assert_eq!(error["code"], "invalid", "{message}");
+            assert!(message.contains(&format!("factkeep {read}")) && message.contains(next), "{message}");
+        }
+        let error = person.refused_in(&person.work, &["approve", "reports/june"]);
+        assert_eq!(error["code"], "not_found", "{error}");
+        assert_eq!(person.json(&["inbox"])["person"]["artifacts_total"], 1, "nothing was decided");
+    }
+}
+
+/// Scenario: team-commands: A person puts up an agent of their own
+#[test]
+fn a_person_writes_and_approves_at_once() {
+    for team in both() {
+        let Team { asks, works, person, .. } = &team;
+        for desk in [works, person] {
+            desk.write("editor.md", "# Editor\n");
+        }
+        let put = ["artifact", "put", "agents/editor", "editor.md", "--approve"];
+        assert_eq!(works.refused_in(&works.work, &put)["code"], "forbidden");
+        let error = asks.refused_in(&asks.work, &["artifact", "get", "agents/editor"]);
+        assert_eq!(error["code"], "not_found", "refused before anything is written: {error}");
+
+        let words = text(&person.run(&put));
+        assert_eq!(words, "agents/editor  version 1  written\nagents/editor  version 1  approved\n");
+        asks.json(&["agent", "pull", "editor"]);
+        assert_eq!(person.json(&["inbox"])["person"]["artifacts_total"], 0);
+
+        person.write("editor.md", "# Editor\nShort words.\n");
+        let again =
+            person.json(&["artifact", "put", "agents/editor", "editor.md", "--saw", "1", "--approve"]);
+        assert_eq!(again["written"], json!([{"key": "agents/editor", "version": 2}]));
+        assert_eq!(asks.json(&["agent", "pull", "editor", "--into", "new"])["version"], 2);
+    }
+}
+
+/// Scenario: agent-tasks: A person takes an approval back
+#[test]
+fn an_agent_that_was_taken_back_hears_it() {
+    for team in both() {
+        team.asks.write("tasks.json", TWO);
+        team.asks.json(&["assign", "tasks.json"]);
+        team.works.write("writer.md", "# Writer\n");
+        team.works.json(&["artifact", "put", "agents/writer", "writer.md"]);
+        team.person.json(&["approve", "agents/writer", "--saw", "1"]);
+        team.person.json(&["refuse", "agents/writer", "It invents numbers.", "--saw", "1"]);
+
+        let error = team.works.refused_in(&team.works.work, &["pull", "--into", "may"]);
+        assert_eq!(error["code"], "withdrawn", "{error}");
+        assert!(!team.works.work.join("may").exists(), "no folder without a task");
+
+        team.person.json(&["approve", "agents/writer", "--saw", "1"]);
+        team.works.json(&["pull", "--into", "may"]);
+        let instructions = fs::read_to_string(team.works.work.join("may/agent/writer.md"));
+        assert!(instructions.is_ok_and(|text| text == "# Writer\n"));
+    }
+}
+
+/// Scenario: team-commands: Another task holds the key
+#[test]
+fn a_locked_key_names_the_task_that_holds_it() {
+    for team in both() {
+        let tasks =
+            r#"[{"name": "may", "title": "May", "goal": "Write reports/may.", "locks": ["reports/may"]}]"#;
+        team.asks.write("tasks.json", tasks);
+        team.asks.json(&["assign", "tasks.json"]);
+        team.works.json(&["pull", "--into", "may"]);
+
+        team.asks.write("may.md", "# Mine\n");
+        let error = team.asks.refused_in(&team.asks.work, &["artifact", "put", "reports/may", "may.md"]);
+        assert_eq!(error["code"], "locked", "{error}");
+        assert!(error["message"].as_str().unwrap().contains("/may` until"), "{error}");
+        assert_eq!(team.asks.refused_in(&team.asks.work, &["get", "reports/may"])["code"], "not_found");
+
+        let folder = team.works.work.join("may");
+        fs::create_dir_all(folder.join("outputs/reports")).unwrap();
+        fs::write(folder.join("outputs/reports/may.md"), "# May\n").unwrap();
+        team.works.json_in(&folder, &["push", "--done"]);
+        let error = team.asks.refused_in(&team.asks.work, &["artifact", "put", "reports/may", "may.md"]);
+        assert_eq!(error["code"], "conflict", "the lock is over, and the version counts again: {error}");
+    }
+}
+
+/// Scenario: team-commands: An agent pushes after its question
+#[test]
+fn a_push_after_a_question_says_what_it_waits_for() {
+    for team in both() {
+        let folder = pulled(&team);
+        team.works.json_in(&folder, &["ask", "With or without tax?"]);
+        for args in [&["push"][..], &["push", "--note", "Half."], &["push", "--done"]] {
+            let error = team.works.refused_in(&folder, args);
+            let message = error["message"].as_str().unwrap();
+            assert_eq!(error["code"], "lost", "{message}");
+            assert!(
+                message.contains("With or without tax?") && message.contains("factkeep pull"),
+                "{message}"
+            );
+        }
+    }
+}
+
+#[test]
+fn what_waits_for_others_is_blocked() {
+    for team in both() {
+        pulled(&team);
+        let words = text(&team.asks.run(&["outbox"]));
+        let line = words.lines().find(|line| line.contains("/sum ")).unwrap();
+        assert!(line.contains("blocked") && !line.contains("open"), "{words}");
+    }
+}
+
+#[test]
+fn a_key_and_a_path_that_are_swapped_are_named() {
+    for team in both() {
+        fs::create_dir(team.works.work.join("reader")).unwrap();
+        team.works.write("reader/AGENTS.md", "# Reader\n");
+        let error = team.works.refused_in(&team.works.work, &["artifact", "put", "reader", "agents/reader"]);
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("no file or folder `agents/reader`"), "{message}");
+        assert!(message.contains("factkeep artifact put agents/reader reader"), "{message}");
+        assert!(!message.contains("free space"), "{message}");
+        let error = team.works.refused_in(&team.works.work, &["artifact", "put", "reader", "gone.md"]);
+        assert!(error["message"].as_str().unwrap().contains("key comes first"), "{error}");
+    }
+}
+
+/// Scenario: agent-workspace: Work in the wrong place
+#[test]
+fn work_beside_the_agent_or_behind_a_dot_is_not_lost() {
+    for team in both() {
+        team.person.write("writer.md", "# Writer\n");
+        team.person.json(&["artifact", "put", "agents/writer", "writer.md"]);
+        team.person.json(&["approve", "agents/writer", "--saw", "1"]);
+        let folder = pulled(&team);
+        assert!(folder.join("agent").is_dir());
+        fs::write(folder.join("agent/may.md"), "# May\n").unwrap();
+        fs::write(folder.join("outputs/.may.md"), "# May\n").unwrap();
+        let dry = team.works.json_in(&folder, &["push", "--dry-run"]);
+        assert_eq!(
+            dry["not_sent"],
+            json!([{"path": "agent/may.md", "instead": "outputs/may.md"},
+                {"path": "outputs/.may.md", "instead": "outputs/may.md"}])
+        );
+        assert_eq!(team.works.refused_in(&folder, &["push"])["code"], "folder");
+    }
 }

@@ -11,8 +11,6 @@ use factkeep_contract::{Artifact, Fact, Kind, Status};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::artifact::outside;
-
 /// The SHA-256 of some bytes. As text it is 64 lower case hex digits, and nothing else can become one, so it is
 /// safe as the name of a file.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -257,8 +255,8 @@ impl Files {
         let Some(artifact) = Artifact::read(&fact) else { return Ok(()) };
         let artifact = artifact.map_err(|error| error.to_string())?;
         let here = |sha256: &str| sha256.parse().is_ok_and(|sha256| self.has(&sha256));
-        match outside(&artifact.body).into_iter().find(|sha256| !here(sha256)) {
-            Some(sha256) => Err(format!("the file {sha256} is not here")),
+        match artifact.files().into_iter().find(|(sha256, _)| !here(sha256)) {
+            Some((sha256, _)) => Err(format!("the file {sha256} is not here")),
             None => Ok(()),
         }
     }

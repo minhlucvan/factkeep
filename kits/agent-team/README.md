@@ -75,7 +75,7 @@ sys/tasks/.../compare  version 3, done
 Version 1 of compare-the-months is in compare-the-months.md
 ```
 
-What an agent makes is a proposal until a person accepts it, for example with `factkeep review`.
+What an agent makes is a proposal until a person approves it, with `factkeep approve` or in the browser with `factkeep review`.
 
 ## Use your own
 
@@ -93,17 +93,19 @@ The program must end its task with `factkeep push --done`, as `TASK.md` says. If
 factkeep login https://facts.example.com < key.txt
 ```
 
-**An agent of your own.** An agent is a folder of files, such as instructions and examples. Store it under the name on its key, and let a person accept it. From then on, each task it claims has that folder as `agent/`:
+**An agent of your own.** An agent is a folder of files, such as instructions and examples. Store it under the name on its key, and let a person approve it. From then on, each task it claims has that folder as `agent/`:
 
 ```sh
+unset FACTKEEP_AGENT
 mkdir writer
 echo '# Writer: short words, one idea in each sentence.' > writer/AGENTS.md
-FACTKEEP_PERSON=Ana factkeep artifact put agents/writer writer
+FACTKEEP_PERSON=Ana factkeep artifact put agents/writer writer --approve
 FACTKEEP_PERSON=Ana factkeep agent pull writer --into copy-of-writer
 ```
 
 ```text
 agents/writer  version 1  written
+agents/writer  version 1  approved
 Version 1 of agents/writer is in copy-of-writer
 ```
 

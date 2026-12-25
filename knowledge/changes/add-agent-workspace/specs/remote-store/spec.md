@@ -33,3 +33,7 @@ The client MUST NOT send a key over an open connection to another computer, to a
 - **GIVEN** a project file or the folder of a task that names a server where the person never logged in
 - **WHEN** a command runs there, also with a key in the environment
 - **THEN** that server gets no request, and the error says how to log in
+
+#### Scenario: An answer would be too large
+- **WHEN** the server refuses a question because its answer is too large
+- **THEN** the client asks for fewer keys at a time, all at one moment, and only a single fact that is too large is an error

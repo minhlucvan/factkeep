@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{At, Key, Page, Record, Store, StoreError, Unreadable, is_kept};
+use factkeep_contract::{At, Key, Page, Record, Review, Status, Store, StoreError, Unreadable, is_kept};
 use factkeep_core::{public_by, review};
 
 use crate::{Error, Facts, Finding, Reason, Seen, View};
@@ -29,8 +29,17 @@ impl<'a> Wanted<'a> {
 /// The versions that were read of each fact, oldest first.
 type Versions = BTreeMap<Key, Vec<Record>>;
 
+/// One reading of the store.
+#[derive(PartialEq)]
+struct Read {
+    versions: Versions,
+    unreadable: BTreeMap<Key, String>,
+    /// What people decided about the proposals among them. It only helps to judge, and is no part of an answer.
+    decisions: Versions,
+}
+
 pub(crate) struct Loaded {
-    /// Every fact the view shows, among those asked for and those below them.
+    /// Every fact the view shows, among those asked for, those below them, and the decisions about them.
     pub facts: BTreeMap<Key, Seen>,
     /// Every version that was read. Without `history`, a view that needs no older ones reads only the newest.
     pub versions: Versions,
@@ -81,11 +90,7 @@ impl<S: Store> Facts<S> {
         Err(Error::Busy)
     }
 
-    async fn read(
-        &self,
-        wanted: Wanted<'_>,
-        history: bool,
-    ) -> Result<(Versions, BTreeMap<Key, String>), Error> {
+    async fn read(&self, wanted: Wanted<'_>, history: bool) -> Result<Read, Error> {
         let (at, history) = match self.view {
             View::Latest => (At::Latest, history),
             View::AsOf(date) => (At::Time(date), history),
@@ -102,13 +107,7 @@ impl<S: Store> Facts<S> {
         let asked = |bad: &Unreadable| matches!(wanted, Wanted::Keys(keys) if keys.contains(&bad.key));
         while !next.is_empty() {
             let keys: Vec<Key> = std::mem::take(&mut next).into_iter().collect();
-            let found = if history {
-                self.store.history(&keys, at).await
-            } else {
-                let found = self.store.get_many(&keys, at).await;
-                found.map(|found| found.into_iter().map(|one| one.into_iter().collect()).collect())
-            };
-            match found {
+            match self.versions(&keys, at, history).await {
                 Ok(found) => versions.extend(keys.into_iter().zip(found)),
                 // The date of a bad fact is unknown, so naming it could show it too early.
                 Err(StoreError::Unreadable(_)) if matches!(self.view, View::PublicBy(_)) => {
@@ -127,7 +126,35 @@ impl<S: Store> Facts<S> {
             let unseen = |key: &&Key| !versions.contains_key(*key) && !unreadable.contains_key(*key);
             next = sources.map(|source| &source.key).filter(unseen).cloned().collect();
         }
-        Ok((versions, unreadable))
+        let decisions = self.decisions(&versions, at, history).await?;
+        Ok(Read { versions, unreadable, decisions })
+    }
+
+    /// The decisions about every proposal. One that cannot be read decides nothing.
+    async fn decisions(&self, about: &Versions, at: At, history: bool) -> Result<Versions, Error> {
+        let proposed = |record: &Record| record.fact.status == Status::Proposed;
+        let open = about.iter().filter(|(key, all)| !is_kept(key) && all.iter().any(proposed));
+        let mut keys: Vec<Key> =
+            open.map(|(key, _)| Review::decision_key(key)).filter(|key| !about.contains_key(key)).collect();
+        while !keys.is_empty() {
+            match self.versions(&keys, at, history).await {
+                Ok(found) => return Ok(keys.into_iter().zip(found).collect()),
+                Err(StoreError::Unreadable(bad)) if bad.iter().any(|bad| keys.contains(&bad.key)) => {
+                    keys.retain(|key| !bad.iter().any(|bad| bad.key == *key));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(Versions::new())
+    }
+
+    /// Every version of each fact, or only the newest.
+    async fn versions(&self, keys: &[Key], at: At, history: bool) -> Result<Vec<Vec<Record>>, StoreError> {
+        if history {
+            return self.store.history(keys, at).await;
+        }
+        let found = self.store.get_many(keys, at).await?;
+        Ok(found.into_iter().map(|one| one.into_iter().collect()).collect())
     }
 
     async fn scan(&self, scope: Option<&Key>, at: At) -> Result<Vec<Key>, StoreError> {
@@ -142,14 +169,12 @@ impl<S: Store> Facts<S> {
         }
     }
 
-    fn judge(
-        &self,
-        (versions, unreadable): (Versions, BTreeMap<Key, String>),
-        within_days: u32,
-    ) -> Result<Loaded, Error> {
+    fn judge(&self, read: Read, within_days: u32) -> Result<Loaded, Error> {
+        let Read { versions, unreadable, decisions } = read;
+        let all = || versions.values().chain(decisions.values());
         let shown: Vec<Record> = match self.view {
-            View::PublicBy(date) => public_by(&flat(&versions), date),
-            _ => versions.values().filter_map(|all| all.last().cloned()).collect(),
+            View::PublicBy(date) => public_by(&all().flatten().cloned().collect::<Vec<_>>(), date),
+            _ => all().filter_map(|all| all.last().cloned()).collect(),
         };
         let mut reasons: BTreeMap<Key, Vec<Reason>> = review(&shown, self.horizon(within_days)?)
             .into_iter()
