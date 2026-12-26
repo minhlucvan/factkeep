@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::path;
 use crate::reserved::{ARTIFACT, REVIEW, REVIEWS};
-use crate::{Dependency, Fact, Key, Record, Version};
+use crate::{Dependency, Fact, FromFile, Key, Record, Version};
 
 /// Something an agent made from facts. It is the value of a fact, under the single name `_artifact`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -19,6 +19,9 @@ pub struct Artifact {
     /// Which places in it come from which facts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cites: Vec<Cite>,
+    /// The file of a folder outside that it is, if it came from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_file: Option<FromFile>,
 }
 
 /// What an artifact holds.
@@ -190,6 +193,9 @@ impl Artifact {
     }
 
     fn problem(&self) -> Option<String> {
+        if let Some(problem) = self.from_file.as_ref().and_then(|file| bad_hash(&file.sha256)) {
+            return Some(format!("`from_file`: {problem}"));
+        }
         match &self.body {
             Body::Table(Table { columns, rows }) => {
                 let (index, row) = rows.iter().enumerate().find(|(_, row)| row.len() != columns.len())?;
@@ -307,6 +313,11 @@ mod tests {
         let key = Key::parse("spend/search").unwrap();
         let places = [cell, quote, Place::Element("total".into())];
         let cites: Vec<_> = places.into_iter().map(|at| Cite { at, key: key.clone() }).collect();
+        let from = Some(FromFile {
+            folder: Key::parse("sys/folders/shop").unwrap(),
+            path: "Chi tiêu/Tháng 7.md".into(),
+            sha256: "0f".repeat(32),
+        });
         let file = |bytes| Body::File(File { name: "a.png".into(), media: "image/png".into(), bytes });
         for body in [
             Body::Markdown("# Spend\n".into()),
@@ -321,7 +332,8 @@ mod tests {
             )])),
             Body::Folder(BTreeMap::new()),
         ] {
-            let artifact = Artifact { title: "Chi tiêu".into(), body, cites: cites.clone() };
+            let artifact =
+                Artifact { title: "Chi tiêu".into(), body, cites: cites.clone(), from_file: from.clone() };
             let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();
             assert_eq!(Artifact::read(&stored).unwrap().unwrap(), artifact);

@@ -1,0 +1,219 @@
+=== README.md
+# Larkmoor Seeds
+
+We grow, test and pack seed of old vegetable varieties. Four people, two polytunnels, one cold room, about 80 varieties.
+
+| Who | Does |
+| --- | --- |
+| Ines | The beds, the trials, what we grow next year |
+| Tobias | Orders, packing, the shop |
+| Ruta | The catalogue, suppliers, money |
+| Elio | Photos, the newsletter, everything with a cable |
+
+Three agents help us: see [who does what](how%20we%20work/who%20does%20what.md).
+
+## Where things are
+
+- `varieties/` one page for each variety that we sell or test
+- `suppliers/` who we buy from
+- `trials/` what Ines saw in the beds, one page each week
+- `meetings/` Tuesdays at nine
+- `how we work/` read this first if you are new
+- `newsletter/` what we sent, and the drafts of the agent
+- `orders/` one table each month, out of the shop
+- `customers/` the restaurants and market gardens that buy by the kilo. **Do not pass these on**
+- `notes/` everything that has no better place
+- `old/` the folder from before the move. Do not trust it
+- `raw/` what the scales and the thermometers write. Too much for people
+=== CLAUDE.md
+# Orders for every agent in this folder
+
+You work for Larkmoor Seeds. Read `README.md` and `how we work/who does what.md` first.
+
+- Write in plain English, short sentences, no exclamation marks.
+- Weights are in grams, temperatures in °C, dates as 2026-05-12.
+- Stock is what `varieties/` says. Never take a number from `old/`.
+- Ask Ruta before you name a price anywhere that a customer can read it.
+- Never send mail. Write a draft, and a person sends it.
+- `customers/` stays in this folder.
+- If two pages disagree, say so and name both. Do not pick one.
+=== .gitignore
+raw/
+*.log
+.env
+=== .claude/settings.json
+{
+  "permissions": {
+    "allow": ["Read", "Edit(varieties/**)", "Bash(sh scripts/nightly-report.sh)"],
+    "deny": ["Bash(curl *)"]
+  }
+}
+=== .claude/agents/stock.md
+---
+name: stock
+description: Answers questions about stock, sowing dates and suppliers. Use it whenever someone asks how much seed there is or what to sow now.
+tools: Read, Grep
+---
+
+You are stock. You answer questions about the seed of Larkmoor Seeds, and you do nothing else.
+
+- Look into `varieties/` and `suppliers/`. For the state of the beds, look into the newest page of `trials/2026/`.
+- Say which page your answer comes from.
+- If the stock of a variety is below 100 g, say so, even if nobody asked.
+- If a page has no number, say that it has none. Do not guess, and do not work it out from old orders.
+- You change no file. If a number looks wrong, tell the person who asked, and they tell Ruta.
+
+People know you as the one who always answers in three lines.
+=== how we work/who does what.md
+# Who does what
+
+| Task | Who | Who decides |
+| --- | --- | --- |
+| Weekly report from the beds | reporter | Ines reads it before Tuesday |
+| Newsletter, first of the month | penna writes the draft | Elio changes it and sends it |
+| Questions about stock and sowing | stock | nobody, it only answers |
+| Prices | Ruta | Ruta |
+| Taking a variety out of the catalogue | Ruta with Ines | both must agree |
+| Packing | Tobias | Tobias |
+
+The agents run in Claude Code on the computer in the packing room. reporter and penna each have a folder below `agents/`. stock has no folder, because it keeps nothing.
+
+If an agent did something odd, write it down in its journal, so that it is still there next week.
+=== how we work/germination test.md
+---
+owner: Ines
+checked: 2026-03-02
+---
+
+# Germination test
+
+Every lot is tested before it is packed, and again after twelve months.
+
+1. Count 50 seeds. Fewer only if the lot is smaller than 20 g, and then write that down.
+2. Damp paper in a box with a lid. Write the lot and the date on the lid, not on the paper.
+3. Put the box where it is warm enough:
+   - tomatoes, peppers, squash, beans: 24 °C
+   - lettuce, spinach, peas: 16 °C. Lettuce sleeps when it is warmer than 20 °C
+   - carrots, parsley, onions: 20 °C, and be patient
+4. Count on day 7 and on day 14. Carrots and parsley also on day 21.
+5. Write the share into the page of the variety, as `germination: 86`.
+
+Below 70 we do not sell. Between 70 and 80 we put more seeds into the bag.
+=== how we work/packing.md
+# Packing
+
+- One variety on the table at a time. This is the rule that we broke in 2024, and we sent out 300 bags of the wrong bean.
+- Weigh the lot before and after. The difference goes into `stock_g`.
+- Tare the small scale every morning. It drifts when the door is open.
+- Label: name, lot, year, and the date until which we promise 70 percent.
+- Bags with a crooked seal go back. Do not tape them.
+=== how we work/cold room.md
+# Cold room
+
+4 °C and 35 percent humidity. If the red light is on, call Elio first, then open the door.
+
+Shelves A to C are for sale, D is for our own seed, E waits for a test. **Nothing leaves E without a number.**
+
+The meter writes into `raw/` every ten minutes. Nobody has to read that, but if a lot fails, look there.
+=== how we work/a new variety.md
+# A new variety
+
+It takes two summers before we sell something new.
+
+1. Ines grows ten plants and writes about them in the weekly report.
+2. We taste it with everybody who is there. No scores, only words.
+3. Second summer: a full row, and seed from the best third of the plants.
+4. Ruta makes the page in `varieties/` with `status: trial`.
+5. Ines and Ruta say yes together. Then `status: for sale`.
+
+Two varieties of squash must be 400 m apart, or bagged by hand. We learned this with [Red Kuri](../varieties/Red%20Kuri.md).
+=== how we work/taking something out.md
+# Taking a variety out
+
+We take it out if it failed two tests in a row, if nobody bought it for two years, or if we cannot keep it apart from its neighbours.
+
+Ruta and Ines both have to agree. The page stays, with `status: gone` and one sentence that says why. We never delete a page, because people ask for old varieties for years.
+=== how we work/buying seed.md
+# Buying seed
+
+- At least two suppliers for whatever we sell more than 2 kg of.
+- Ask for the year of harvest. "Fresh" is not an answer.
+- A new supplier starts with a small order, and we test it before we order more.
+- Beans go into the freezer for five days when they come in, because of weevils.
+- Ruta orders. If you need something, put it on the list for Tuesday.
+=== how we work/the newsletter.md
+# The newsletter
+
+It goes out on the first of the month. penna writes a draft into `agents/penna/drafts/` a week before. Elio changes it, puts a photo in, and sends it.
+
+- One story, one variety, one thing to do in the garden this month. Not more.
+- No prices, because they change.
+- We say when something went wrong. People like that more than the photos.
+- About 350 words.
+
+What was sent lies in `newsletter/`.
+=== how we work/weekly report.md
+# The weekly report
+
+reporter writes `trials/2026/week-NN.md` on Monday evening from what Ines wrote on the clipboard and what is in `notes/`. Ines reads it before the meeting.
+
+It says, in this order: the weather, what was sown, what was picked, what worries us, what to decide on Tuesday. If there is nothing to decide, it says that.
+
+It never makes a number up. If Ines did not write one, the report says "not weighed".
+=== how we work/if something is wrong.md
+# If something is wrong with an order
+
+1. Say sorry, and send the right seed on the same day.
+2. Ask for a photo only if we need it to find the mistake. We do not ask people to prove anything.
+3. Write the lot number into `notes/`.
+4. If it is the second time for one lot, Tobias stops the lot.
+=== how we work/words we use.md
+# Words we use
+
+| Word | Means |
+| --- | --- |
+| Lot | Seed of one variety, from one place and one year |
+| Row | 12 m, whatever is in it |
+| Clean | Sieved and blown. It does not mean tested |
+| Trial | We grow it, and do not sell it |
+| Gone | We had it once |
+=== how we work/holidays.md
+# Holidays and who opens the tunnels
+
+Somebody opens the tunnels before eight and closes them at sunset, also on Sundays. The list hangs beside the door. If you swap, write it on the list and tell the other person yourself.
+
+In July nobody takes more than ten days in one go.
+=== scripts/nightly-report.sh
+#!/bin/sh
+# Starts reporter on Monday evening. cron calls this on the computer in the packing room.
+cd "$(dirname "$0")/.." || exit 1
+claude -p "$(cat agents/reporter/CLAUDE.md)" --allowedTools "Read,Write(trials/**),Edit(agents/reporter/journal.md)" >> scripts/nightly.log 2>&1
+=== scripts/nightly.log
+2026-11-02 19:00 reporter started
+2026-11-02 19:06 reporter wrote trials/2026/week-44.md
+2026-11-09 19:00 reporter started
+2026-11-09 19:01 reporter: the clipboard page of this week is missing, wrote nothing
+2026-11-10 08:15 reporter wrote trials/2026/week-45.md
+=== scripts/export_orders.py
+"""Makes one table a month out of the shop. Run it with the key of the shop in SHOP_KEY."""
+import csv
+import os
+import sys
+
+month = sys.argv[1]
+print("asking the shop for", month, "with a key of", len(os.environ["SHOP_KEY"]), "letters")
+with open(f"orders/{month}.csv", "w", newline="") as out:
+    csv.writer(out).writerow(["order", "date", "variety", "bags"])
+=== scripts/low_stock.py
+"""Prints each variety with less than 100 g."""
+import pathlib
+import re
+
+for page in sorted(pathlib.Path("varieties").glob("*.md")):
+    grams = re.search(r"^stock_g: (\d+)", page.read_text(encoding="utf-8"), re.M)
+    if grams and int(grams[1]) < 100:
+        print(page.stem, grams[1])
+=== scripts/labels.sh
+#!/bin/sh
+# Prints the labels for one lot: labels.sh "Black Krim" 2026-14 40
+lp -n "$3" -o media=Custom.62x29mm labels.pdf && echo "printed $3 labels for $1, lot $2"

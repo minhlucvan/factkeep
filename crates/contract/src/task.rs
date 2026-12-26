@@ -51,6 +51,15 @@ pub struct Task {
     /// The step of a run that it is, or that it is a part of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<StepOf>,
+    /// The page that it is a question about, with the answer. Such a task gives words and changes no page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<PageQuestion>,
+    /// Whether a person must approve what it gave before it has passed. A step of a run says so in [`StepOf`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_yes: bool,
+    /// What it ended with before a no opened it again, if it is no step.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earlier: Vec<Dependency>,
     /// Why it is needed, if whoever asked said so. One reason makes one task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -80,6 +89,45 @@ pub struct Task {
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
 fn is_first(number: &u32) -> bool {
     *number == 0
+}
+
+/// A question of a person under a page. The words of it are the goal of the task.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageQuestion {
+    /// The page, at the version that the person read.
+    pub page: Dependency,
+    /// The answer, once there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<PageAnswer>,
+    /// Who closed it, so that it no longer stands under the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<Closed>,
+}
+
+/// What an agent answered.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageAnswer {
+    /// The words, in Markdown.
+    pub text: String,
+    /// The pages that it rests on, at the versions that were read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rests_on: Vec<Dependency>,
+    /// Who answered. On a server this comes from the key, never from the request.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// Who closed a question, and when.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Closed {
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
 }
 
 /// Someone who held a task.

@@ -1,8 +1,31 @@
 # Verification
 
-Each part has its own section. Part 1 is the folder.
+Each part adds its own `###` below these four headings.
 
 ## Red
+
+### Shared shapes, 0.1
+
+`cargo test -p factkeep-contract` before the names were known: `31 passed; 3 failed`. After that, `cargo test -p factkeep-team --test spaces`:
+
+```text
+test result: FAILED. 2 passed; 4 failed; 3 ignored
+```
+
+- A rule of a folder could not be stored: "holds `_folder` beside something else".
+- A page lost its file outside when an agent changed it.
+
+### The invented company, 4.4
+
+`cargo test -p factkeep-example`, with an empty list of files:
+
+```text
+test result: FAILED. 3 passed; 6 failed; 0 ignored
+```
+
+The three that passed only go through the list of files, which was empty.
+
+### The folder, 1.1 and 1.2
 
 The rules of task 1.1, before they were written. `a_long_text_is_looked_at_quickly` passed, since empty rules are fast:
 
@@ -27,30 +50,19 @@ test result: FAILED. 2 passed; 21 failed
 
 `a_key_that_comes_at_the_last_moment_stays` and `no_saved_text_is_lost_in_a_race` passed, since doing nothing loses nothing. The breaks below stand in for their red run.
 
-## Green
+## Broken on purpose
 
-13 tests of the rules and 23 of the round pass.
+### The invented company, 4.4
 
-**Found on the way:**
+| Broken | Noticed by |
+| --- | --- |
+| A key, or a planted order, is not on the list of what to watch | `every_special_file_is_named_and_is_there` |
+| Git ignores more than the list says | `git_ignores_what_the_list_says` |
+| An old copy gives the right answer | `each_question_has_one_answer_and_an_old_copy_is_wrong`, after it was made stricter |
+| It is written over a folder in use | `it_is_written_once_and_never_over_something`, after it was made stricter |
+| An address that may be real | `no_address_in_it_is_real` |
 
-- The search for keys took longer than ten minutes for one long line of `|`. The test for speed found it. It now looks at a fixed number of letters
-- Two rounds at once in one program: the lock of an ended round could stay held by a `git` that was just being started. The lock is now given back by name
-- A question to Git with a setting that this command does not take. The round stopped and sent nothing, as it should
-
-The full check from an empty build folder, after 1.1 and 1.2: 1,540 tests passed, none failed, 231 were ignored.
-
-```text
-$ cargo xtask verify
-== format
-== lint
-== checks
-== tests
-== specs
-Totals: 32 passed, 0 failed (32 items)
-verify passed
-```
-
-## Breaks on purpose
+### The folder, 1.1 and 1.2
 
 Each was made in the code, and the tests were run again. All 21 were noticed.
 
@@ -76,7 +88,40 @@ Each was made in the code, and the tests were run again. All 21 were noticed.
 
 The table joins two of them in one line. The other three: a person is named as the writer, a new part does not read older pages, and two files take one key.
 
-## Limits so far
+## Green
+
+### Shared shapes, 0.1
+
+Both pass, with every other test of the two crates. `cargo xtask verify` after the merge, 26 December 2026: 1516 passed, 0 failed, and 15 of 15 walks.
+
+### The invented company, 4.4
+
+`cargo xtask verify`, 26 December 2026: 1513 passed, 0 failed, 231 ignored.
+
+### The folder, 1.1 and 1.2
+
+13 tests of the rules and 23 of the round pass.
+
+**Found on the way:**
+
+- The search for keys took longer than ten minutes for one long line of `|`. The test for speed found it. It now looks at a fixed number of letters
+- Two rounds at once in one program: the lock of an ended round could stay held by a `git` that was just being started. The lock is now given back by name
+- A question to Git with a setting that this command does not take. The round stopped and sent nothing, as it should
+
+The full check from an empty build folder, after 1.1 and 1.2: 1,540 tests passed, none failed, 231 were ignored.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
+
+**Limits:**
 
 - **Not every key is noticed.** The search knows how the keys of some well-known services begin, and lines such as `password: …`. It misses a password in the middle of a sentence, and anything inside a picture
 - **Orders are known by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`.** If such a file only says "read plan.md", then `plan.md` can still be written from its page
@@ -85,6 +130,11 @@ The table joins two of them in one line. The other three: a person is named as t
 - Once in about 2,000 tries macOS refused the save of the other program at the moment of our swap. That program gets an error, and the text is still there
 
 ## Not run
+
+- **The shapes of the requests, 0.1,** are only written down. Nothing answers them yet.
+- **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+
+### The folder, 1.1 and 1.2
 
 - **The yes of a person is not checked yet.** `_folder` has no shape until task 0.1. Until then `round` takes the rule from its caller, and no command calls it
 - Both changed is asked and not joined, and nothing goes to the trash. That is task 1.3, with a kill at every call

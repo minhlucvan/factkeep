@@ -426,8 +426,12 @@ pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: Tes
 
 /// Scenario: store: A known name is written
 pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
-    let artifact =
-        Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
+    let artifact = Artifact {
+        title: "July".into(),
+        body: Body::Markdown("We spent 20.".into()),
+        cites: vec![],
+        from_file: None,
+    };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));
     let task = serde_json::json!({"_task": {"title": "Write it"}});
