@@ -9,7 +9,7 @@ from pathlib import Path
 import second
 import team
 
-FAULTS = {"": set(), "wrong": {"counts", "rows"}, "row": {"rows"}, "total": {"total"}, "stale": {"counts", "again"}, "lost": {"rows"}, "place": {"again"}}
+FAULTS = {"": set(), "wrong": {"counts", "rows"}, "row": {"rows"}, "total": {"total"}, "stale": {"counts", "again"}, "lost": {"rows"}, "place": {"again"}, "leave": set()}
 
 
 def words():
@@ -27,12 +27,13 @@ def main():
     problems = len(wrong)
     for arm in ("folder", "server"):
         for fault, wanted in FAULTS.items():
-            r = team.run(arm, 1000, Path(tempfile.mkdtemp()) / "out", "", claude=(sys.executable, str(team.HERE / "fake_second.py")), extra_env={"FAKE_FAULT": fault, "FAKE_SLOW": "3" if fault == "lost" else "0.3"}, limit=240, test=second.Second)
+            r = team.run(arm, 1000, Path(tempfile.mkdtemp()) / "out", "", claude=(sys.executable, str(team.HERE / "fake_second.py")), extra_env={"FAKE_FAULT": fault, "FAKE_SLOW": "3" if fault == "lost" else "0.3"}, limit=600 if fault == "leave" else 240, test=second.Second)
             short = {k for k in r["of"] if r["right"][k] < r["of"][k]}
-            good = short == wanted if not fault else wanted <= short
-            good = good and (not fault or len(r["bad"]) > 0) and (fault != "" or r["true_report"] and len(r["corrected"]) == 6)
+            good = short == wanted if fault in ("", "leave") else wanted <= short
+            good = good and r.get("answered", []) == (["east-1"] if fault == "leave" and arm == "server" else [])
+            good = good and (fault in ("", "leave") or len(r["bad"]) > 0) and (fault != "" or r["true_report"] and len(r["corrected"]) == 6)
             problems += not good
-            print(f"{'ok  ' if good else 'FAIL'}  {arm}, {'sound work' if not fault else 'fault `' + fault + '`'}: {json.dumps(r['right'])} of {sum(r['of'].values())}, bad {len(r['bad'])}, killed {sum(s['killed'] for s in r['sessions'])}, {r['seconds']} s", flush=True)
+            print(f"{'ok  ' if good else 'FAIL'}  {arm}, {'sound work' if not fault else 'fault `' + fault + '`'}: {json.dumps(r['right'])} of {sum(r['of'].values())}, bad {len(r['bad'])}, killed {sum(s['killed'] for s in r['sessions'])}, answered {r.get('answered')}, {r['seconds']} s", flush=True)
             if not good:
                 print("      " + "\n      ".join(r["bad"][:6]))
     print(f"\n{problems} problems" if problems else "\nThe harness of the second test tells good work from bad.")

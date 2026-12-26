@@ -13,6 +13,7 @@ import random
 import re
 import statistics
 import sys
+import time
 from pathlib import Path
 
 import api
@@ -93,6 +94,9 @@ class Folder(team.Folder):
         team.git(self.own, "pull", "-q", "--rebase")
         self.write({f"shops/{shop}.md": text}, f"a corrected list of {shop}")
 
+    def go_on(self, answered):
+        return []  # in the folder no task ever waits for a person
+
     def ask_rest(self):
         team.git(self.own, "pull", "-q", "--rebase")
         self.write({"TASKS.md": (self.own / "TASKS.md").read_text().rstrip("\n") + "\n" + self.listed(REST(self.tasks))}, "the rest of the work")
@@ -144,6 +148,18 @@ class CommandLine(team.Server):
 
     def correct(self, shop, text):
         self.write(f"shops/{shop}", text)
+
+    def go_on(self, answered):
+        """The person answers once for each task that three claims left unfinished: the server keeps it for them. Gives the names."""
+        now, told = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()), []
+        for name, key in self.key_of.items():
+            fact = self.boss.get(key).body
+            task = fact["fact"]["value"]["_task"]
+            claimed = task["state"].get("claimed") if isinstance(task["state"], dict) else None
+            if name not in answered and task.get("tries", 0) >= 3 and claimed and claimed["until"][:19] < now:
+                if self.boss.answer(key, fact["version"], "Go on.").ok:
+                    told.append(name)
+        return told
 
     def ask_rest(self):
         self.ask(REST(self.tasks))
@@ -232,12 +248,13 @@ class Second:
 
     def __init__(self, seed, trial):
         self.tasks, self.lists, self.changed = world(seed)
-        self.corrected, self.asked = [], False
+        self.corrected, self.asked, self.answered = [], False, []
 
     def make(self, arm, place, kind):
         return Folder(place, self.tasks, self.lists) if arm == "folder" else CommandLine(place, self.tasks, self.lists, kind)
 
     def step(self, team, done):
+        self.answered += team.go_on(self.answered)
         counts = len(done & set(SHOPS))
         for shop in self.changed[len(self.corrected):EARLY] if counts >= 5 else []:
             team.correct(shop, self.lists[shop][1])
@@ -251,7 +268,7 @@ class Second:
 
     def result(self, team):
         out = team.outcome()
-        return {"corrected": self.corrected, "out": out, **grade(self.tasks, self.lists, self.corrected, out)}
+        return {"corrected": self.corrected, "answered": self.answered, "out": out, **grade(self.tasks, self.lists, self.corrected, out)}
 
 
 # ---------- the words

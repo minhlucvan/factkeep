@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays `claude` for second.py, by the folder's guide or by the command `factkeep`. FAKE_FAULT makes it a bad worker:
 `wrong` counts wrong, `row` leaves its row out, `total` leaves the total as it was, `stale` corrects nothing, `lost` throws away what others wrote,
-`place` puts the first count of a shop in the wrong place."""
+`place` puts the first count of a shop in the wrong place, `leave` leaves one task three times after the claim."""
 
 import json
 import os
@@ -15,6 +15,21 @@ import fake_agent
 import second
 import team
 from fake_agent import FAULT, SLOW, git
+
+PLACE = Path.cwd().parent  # all sessions of a run have their folders here
+
+
+def leaves(name):
+    """Whether this session leaves its task: the first three that claim `east-1`."""
+    if FAULT != "leave" or name != "east-1":
+        return False
+    for n in range(3):
+        try:
+            (PLACE / f"left-{n}").touch(exist_ok=False)
+            return True
+        except FileExistsError:
+            pass
+    return False
 
 
 def table(text, news):
@@ -53,6 +68,8 @@ def folder(agent, me):
     if not got:
         return ""
     name, found, mark = got
+    if leaves(name):
+        return ""
     time.sleep(SLOW)
     base = {k: Path(f"{k}.md").read_text() for k in ("takings", "summary")}
     at = git("log", "-1", "--format=%h", "--", f"agents/{agent}.md").stdout.strip()
@@ -78,6 +95,8 @@ def command_line(agent, me):
         return ""
     time.sleep(SLOW)
     name, do = re.match(r"# (\S+)\n\n(.*?)\n\n", (here / "TASK.md").read_text(), re.S).groups()
+    if leaves(name):
+        return ""
     made, shared = work(name, do, lambda k: next(p for p in (here / f"inputs/{k}.md", here / f"inputs/{k}") if p.exists()).read_text())
     for key, text in made.items():
         place = here / f"inputs/{key}.md"
