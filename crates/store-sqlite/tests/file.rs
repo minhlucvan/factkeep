@@ -318,7 +318,9 @@ fn explains_a_path_that_cannot_be_used() {
     let (folder, _) = folder();
     let missing = refusal(&folder.path().join("none/facts.db"));
     assert!(missing.contains("folder"), "{missing}");
-    assert!(refusal(folder.path()).contains("may read and write"));
+    // Windows refuses a folder one step earlier than other systems.
+    let a_folder = refusal(folder.path());
+    assert!(a_folder.contains("read and write") && a_folder.contains("folder"), "{a_folder}");
     assert!(refusal(Path::new("")).contains("path"));
 }
 

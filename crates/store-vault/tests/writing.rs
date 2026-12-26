@@ -64,7 +64,8 @@ fn a_refused_commit_leaves_no_trace() {
 
 #[test]
 fn a_refused_commit_leaves_no_trace_in_a_larger_repository() {
-    let repo = Repo::with_vault("docs/my \"vault\"");
+    // Windows allows no such sign in a name.
+    let repo = Repo::with_vault(if cfg!(windows) { "docs/my 'vault'" } else { "docs/my \"vault\"" });
     repo.put("a.md", "---\nstatus: supported\nkind: observed\nvalue: 1\n---\n");
     repo.commit_all();
     let store = repo.open();

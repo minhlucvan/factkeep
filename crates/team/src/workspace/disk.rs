@@ -70,7 +70,9 @@ impl Disk {
         if fs::symlink_metadata(&lock).is_ok_and(|lock| !lock.is_file()) {
             return Err(Stopped::Folder(format!("`{LOCK}` is not a file: delete it")));
         }
-        let lock = File::options().create(true).append(true).open(lock).map_err(trouble(&shown))?;
+        // Windows locks no file that is open only to append.
+        let lock =
+            File::options().read(true).create(true).append(true).open(lock).map_err(trouble(&shown))?;
         match lock.try_lock() {
             Ok(()) => Ok(Self { root: root.to_owned(), _lock: Some(lock) }),
             Err(TryLockError::WouldBlock) => Err(Stopped::Folder(format!(

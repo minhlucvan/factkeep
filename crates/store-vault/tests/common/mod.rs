@@ -41,6 +41,8 @@ impl Repo {
             ("core.autocrlf", "false"),
             ("core.excludesFile", ""),
             ("core.hooksPath", ".git/hooks"),
+            // docs/limits.md tells people on Windows to set this for long keys.
+            ("core.longpaths", "true"),
         ] {
             repo.git(&["config", name, value]);
         }
