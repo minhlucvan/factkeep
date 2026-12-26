@@ -21,14 +21,15 @@ Commands. A key is like team/spend, and team/ is all below it:
   history  KEY: show every version
   link     KEY SOURCE: rest a fact on one more
   mv       FROM TO: move a fact, with every link
-  due      List facts to look at again
+  due      Facts to look at again
   init     --store vault://./knowledge: start a project
   build    Update files made from facts
   serve    Offer facts as MCP tools
   review   --by NAME: approve in a browser
   server   Run a team server
 For a team. Each --help has an example:
-  login    https://SERVER: keep the key from stdin
+  login    https://SERVER: log this computer in
+  start    Print an order for an agent
   inbox    Show your tasks. --wait for one
   pull     Claim a task as a folder with TASK.md
   push     Send changes. --done ends the task
@@ -59,7 +60,7 @@ A batch adds a fact, or with `saw` changes one. batch.json:
 For every command:
   --json            Print JSON
   --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
-  --as-of DATE      What the store held, such as on 2026-12-25
+  --as-of DATE      What the store held on a day
   --public-by DATE  What anyone could have known
   --help, --version
 Fact writes and push take --dry-run. Exit codes: 0 done, 1 needs attention, 2 not done.

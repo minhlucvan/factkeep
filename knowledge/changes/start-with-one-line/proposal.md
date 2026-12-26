@@ -17,7 +17,7 @@ People also have such managers already. [Paperclip](https://github.com/paperclip
 | **Server** | The same runner on a server or in a container | The same program |
 | **Manager** | Paperclip, a timer, the CI or anything else | What the manager needs |
 
-- **A page "Start"** in the web app. You choose what you want to do, and copy a short text for your agent. For Claude Code there is also a link that opens it with the text filled in.
+- **A page "Start"** in the web app. You copy one short text for your agent, and need not choose anything. For Claude Code there is also a link that opens it with the text filled in.
 - **The text has no key in it.** The computer asks to join, and you allow it on that page with one click.
 - **Five things to begin with:** a new project, a project that exists, a workflow, one task that you describe, and the next task that waits. Each is an order that our program holds, so the text to paste stays short.
 - **The runner starts agents for any waiting task,** not only for tools of a bundle, if you turned that on. It can start with the computer, and a page shows what runs, with a button to stop it.

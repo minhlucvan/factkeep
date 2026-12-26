@@ -113,6 +113,12 @@ impl Desktop {
         })
     }
 
+    /// How many tasks this agent could claim now, and how many it holds.
+    pub fn waiting(&self) -> Result<(usize, usize), Problem> {
+        let inbox = self.office()?.0.inbox(None)?;
+        Ok((inbox.ready_total, inbox.holds.len()))
+    }
+
     /// The same for a write that names no claim.
     fn office_to_write(&self) -> Result<Office, Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;

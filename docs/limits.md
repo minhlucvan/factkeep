@@ -81,7 +81,9 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 - **The computer must trust the certificate of the server.** Factkeep uses the certificates of the system. A small container often has none: install the package `ca-certificates` in it.
 - **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
-- `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
+- **A stranger can use up the codes.** At most 100 computers wait for a code at once, for the whole server, and anyone who reaches the server can ask. Then `factkeep login` without a key is refused for up to 10 minutes. Logging in with a key still works, and so does everything else.
+- If the server starts again while a computer waits, its code works no more. Run `factkeep login` again.
+- **An agent program may hide the code.** Some show an agent what a command printed only when it ends, or stop it after two minutes. The text of the page "Start" says so. If you see no code, run `factkeep login` in your own terminal.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
 - **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
 - What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.

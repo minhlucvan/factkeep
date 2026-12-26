@@ -95,8 +95,9 @@ fn routes_in_the_source() -> BTreeSet<String> {
         let after = text.split(".route(\"").skip(1);
         found.extend(after.map(|rest| rest.split('"').next().unwrap().to_owned()));
     }
-    for (index, part) in source("web.rs").split('"').enumerate() {
-        if index % 2 == 1 && part.starts_with("/api/") && part.len() > 5 {
+    // Nothing is counted here: one lone quote in the source would hide every route after it.
+    for part in source("web.rs").split('"') {
+        if part.starts_with("/api/") && part.len() > 5 {
             found.insert(part.to_owned());
         }
     }
@@ -182,6 +183,10 @@ impl World<'_> {
             ("POST", "/api/settle", json!({"key": comment}), 403),
             ("GET", "/api/agents", Value::Null, 200),
             ("GET", "/api/activity", Value::Null, 200),
+            ("GET", "/api/start", Value::Null, 200),
+            ("POST", "/api/join", json!({"code": "BBBB-BBBB"}), 403),
+            ("POST", "/api/join/allow", json!({"code": "BBBB-BBBB"}), 403),
+            ("POST", "/api/join/refuse", json!({"code": "BBBB-BBBB"}), 403),
             ("GET", "/api/logins", Value::Null, 403),
             ("POST", "/api/logins/end", json!({"id": ana_id}), 403),
             ("GET", "/api/keys", Value::Null, 403),
@@ -191,6 +196,8 @@ impl World<'_> {
         // The rest answers without a key, has no such address, or is tried below in a way of its own.
         let elsewhere = [
             "/healthz",
+            "/v1/join",
+            "/v1/join/wait",
             "/sign-in",
             "/sign-out",
             "/v1/{*rest}",

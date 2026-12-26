@@ -8,6 +8,7 @@ mod client;
 mod commands;
 mod computers;
 mod files;
+mod joining;
 mod keys;
 mod links;
 mod logins;

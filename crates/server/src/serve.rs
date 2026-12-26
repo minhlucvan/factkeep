@@ -16,6 +16,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{Semaphore, watch};
 
 use crate::door::Door;
+use crate::join::Joins;
 use crate::line::Line;
 use crate::load::Loads;
 use crate::page::Sessions;
@@ -70,6 +71,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         open: Mutex::default(),
         loads: Loads::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
+        joins: Joins::new(),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,
         mcp: Default::default(),

@@ -10,7 +10,9 @@ mod run;
 mod runner;
 mod server;
 mod settings;
+mod setup;
 mod show;
+mod start;
 mod team;
 #[cfg(test)]
 mod tests;

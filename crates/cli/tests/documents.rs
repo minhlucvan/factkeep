@@ -91,6 +91,14 @@ cd ..
         "it needs a server at that name. The tests of the server log in",
     ),
     (
+        "factkeep init --skills --dry-run\n",
+        "it takes the server of a login, or names what this page made. The tests of the server run it",
+    ),
+    (
+        "order=$(FACTKEEP_AGENT=agents/helper factkeep start next) && FACTKEEP_AGENT=agents/helper claude -p \"$order\" --permission-mode acceptEdits --allowedTools \"Bash(factkeep *)\"\n",
+        "it needs Claude Code and an account.",
+    ),
+    (
         "factkeep login https://facts.example.com --as agents/researcher\n",
         "it needs a server at that name. agent-team.md runs it without the address",
     ),
@@ -479,6 +487,23 @@ fn every_document_works_as_written() {
         problems.extend(found.map(|problem| format!("{name}: {problem}")));
     }
     assert!(problems.is_empty(), "correct the document, or the program:\n\n{}", problems.join("\n\n"));
+}
+
+/// An agent does what an order says, word for word. So nothing in one may be a command that is not there.
+#[test]
+fn an_order_names_only_what_exists() {
+    let mut seen = 0;
+    for (path, bytes) in contents(&repository().join("crates/cli/src/orders")) {
+        let order = String::from_utf8(bytes).unwrap();
+        assert_eq!(unknown_names(&order), Vec::<String>::new(), "{path:?}");
+        for line in order.lines().map(str::trim).filter(|line| line.starts_with("factkeep ")) {
+            // What stands in quotes is a value.
+            let line: String = line.split('\'').step_by(2).collect();
+            assert_eq!(unknown_names(&format!("`{line}`")), Vec::<String>::new(), "{path:?}");
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 6);
 }
 
 /// The files for a service name the same program as the documents.

@@ -111,3 +111,19 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .playbook .newer { margin-top: 1.2rem; padding-top: .4rem; border-top: 1px solid var(--line); }
 .playbook .changed { margin-left: .5rem; color: var(--act); font-size: 12px; }
 .origin + .alert { margin-bottom: .6rem; }
+
+/* Start */
+.start { max-width: 720px; }
+.start > p { margin-top: .5rem; max-width: 68ch; }
+.start .card { margin-top: 1.2rem; }
+.start .card > * + * { margin-top: .7rem; }
+.start .ways { gap: .7rem; }
+.start .ways strong, .start .ways .small { display: block; }
+.start .paste { margin: .5rem 0 0; padding: .7rem .9rem; border-radius: 6px; background: var(--rise); font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.start .card > .paste:first-child { margin-top: 0; }
+.start .code { max-width: 14rem; font-family: var(--code); letter-spacing: .08em; text-transform: uppercase; }
+.start .code::placeholder { opacity: .55; }
+.start a.button { color: inherit; text-decoration: none; }
+.start .joined:focus, .start .who:focus { outline: none; }
+.start .act > * + * { margin-top: .7rem; }
+.start .act li + li { margin-top: .4rem; }

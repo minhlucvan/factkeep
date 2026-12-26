@@ -22,10 +22,11 @@ use serde_json::Value;
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
-use crate::{Server, app, body, login, texts};
+use crate::{Server, app, body, join, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
+const START: &str = include_str!("../page/start.js");
 const STYLE: &str = include_str!("../page/team.css");
 
 const MARKDOWN: &str = "text/markdown; charset=utf-8";
@@ -67,8 +68,8 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
             let person = reads && !is_data && html && !request.headers.contains_key(AUTHORIZATION);
             if reads && path == "/llms.txt" && no_key {
                 as_words(texts::START.into(), PLAIN)
-            } else if person && path == "/" {
-                ask_for_key(Asking::First)
+            } else if person && matches!(&*path, "/" | "/start") {
+                ask_for_key(Asking::First, path == "/start")
             } else if person {
                 (StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_static("/"))]).into_response()
             } else if no_key {
@@ -132,6 +133,7 @@ async fn answer(
         }
         let part = match path.as_str() {
             "/team.js" => Some(Answer::script(SCRIPT)),
+            "/start.js" => Some(Answer::script(START)),
             "/team.css" => Some(Answer::style(STYLE)),
             _ => Answer::part(&path),
         };
@@ -147,7 +149,7 @@ async fn answer(
 /// The pages of the app. The script reads the address and draws what it names.
 fn is_page(path: &str) -> bool {
     let named = |place: &str| path.strip_prefix(place).is_some_and(|key| Key::parse(key).is_ok());
-    matches!(path, "/" | "/artifacts" | "/agents" | "/playbooks" | "/activity" | "/new")
+    matches!(path, "/" | "/artifacts" | "/agents" | "/playbooks" | "/activity" | "/new" | "/start")
         || named("/t/")
         || named("/w/")
 }
@@ -187,6 +189,10 @@ fn data(
         (false, "/api/activity") => app::activity(caller, since(query)?),
         (false, "/api/logins") => login::logins(server, caller),
         (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
+        (false, "/api/start") => Ok(start::ways()),
+        (true, "/api/join") => join::look(server, caller, &read(sent)?),
+        (true, "/api/join/allow") => join::allow(server, caller, read(sent)?),
+        (true, "/api/join/refuse") => join::refuse(server, caller, &read(sent)?),
         (false, "/api/keys") => app::keys(server, caller),
         (true, "/api/keys/add") => app::add_key(server, caller, &read(sent)?),
         (true, "/api/keys/end") => app::end_key(server, caller, &read(sent)?),

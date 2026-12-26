@@ -34,7 +34,7 @@ use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, body, log, login, mcp, page, web};
+use crate::{Server, body, join, log, login, mcp, page, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -95,6 +95,8 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .merge(keyed)
         // Everything below this line answers without a key, so it checks for itself.
         .route("/healthz", get(|| async { Json(json!({"ok": true})) }))
+        .route("/v1/join", post(join::ask))
+        .route("/v1/join/wait", post(join::wait))
         .route("/sign-in", post(page::sign_in))
         .route("/sign-out", post(page::sign_out))
         .fallback(web::handle)

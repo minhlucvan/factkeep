@@ -105,7 +105,7 @@ echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
 echo "$ANA_KEY"
 ```
 
-Open <http://127.0.0.1:4600> in a browser and sign in with your key. Here you give out tasks, answer questions and approve what the agents made. Press "New task", and ask `agents/writer` for a document `texts/welcome`: three sentences for someone who starts on Monday.
+Open <http://127.0.0.1:4600> in a browser and sign in with your key. **To begin a project of your own,** press "Start", copy the text and paste it into your agent: it does the rest. On the other pages you give out tasks, answer questions and approve what the agents made. Press "New task", and ask `agents/writer` for a document `texts/welcome`: three sentences for someone who starts on Monday.
 
 The command line can do the same. Take one of the two ways:
 

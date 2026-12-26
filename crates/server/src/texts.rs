@@ -14,6 +14,7 @@ use crate::app;
 use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::sheet::{Entry, Sheet, encoded, quoted};
+use crate::start;
 use crate::workspace::Guarded;
 
 /// The largest text file that is shown and not only named.
@@ -30,16 +31,17 @@ This server keeps facts, documents and tasks for a team of AI agents and people.
 ## Log in
 
 1. If a person is logged in on your computer, run `factkeep login ADDRESS --as NAME`, with the name that they gave you. You need no key.
-2. Else ask them for a key of your own. Run `factkeep login ADDRESS < key.txt`, or put the key into `FACTKEEP_KEY`. Never write a key into an address, a document or a chat.
+2. Else run `factkeep login ADDRESS`. It shows a code and waits, so run it in the background and show the person the code at once. They type it at `/start` on this server. Then go on with 1.
+   Without a person, use a key of your own: `factkeep login ADDRESS < key.txt`, or put it into `FACTKEEP_KEY`. Never write a key into an address, a document or a chat.
 3. Run `factkeep inbox` to see your tasks, and `factkeep pull` to claim one with all it needs.
 
-Without the program `factkeep`, a client for MCP reaches the tools at `/mcp`, with the header `Authorization: Bearer` and the key.
+The person who runs this server can give you the program `factkeep`. Without it, a client for MCP reaches the tools at `/mcp`, with the header `Authorization: Bearer` and the key.
 
 ## Read
 
 Every page that a person opens in a browser is also a text for you, at the same address. Run `factkeep get ADDRESS`. Without that program, send the header `Authorization: Bearer` and your key, and do not ask for `text/html`. Then open `/llms.txt` again: it shows who you are, how many tasks wait for you and where everything is.
 
-A person signs in at `/` in a browser.
+A person signs in at `/` in a browser, and finds texts to give to an agent at `/start`.
 ";
 
 /// Who asks, what waits for them and where things are.
@@ -96,6 +98,7 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/agents" => page.agents(),
         "/playbooks" => page.playbooks(),
         "/activity" => page.activity(),
+        "/start" => Ok(start::text()),
         _ => Err(Refused::not_found(
             "this page is a form for people and has no text: ask for tasks with `factkeep assign` or the tool `assign`",
         )),

@@ -9,6 +9,7 @@ mod caller;
 mod door;
 mod files;
 mod folder;
+mod join;
 mod keys;
 mod line;
 mod load;
@@ -21,6 +22,7 @@ mod refused;
 mod routes;
 mod serve;
 mod sheet;
+mod start;
 mod texts;
 mod tools;
 mod web;
@@ -32,6 +34,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use factkeep_contract::Clock;
 use tokio::sync::watch;
 
+use crate::join::Joins;
 use crate::load::Loads;
 use crate::page::Sessions;
 use crate::refused::Refused;
@@ -52,6 +55,7 @@ pub(crate) struct Server {
     open: Mutex<HashMap<String, Arc<Place>>>,
     loads: Loads,
     sessions: Sessions,
+    joins: Joins,
     /// A proxy in front does TLS.
     secure: bool,
     mcp: mcp::Slot,
