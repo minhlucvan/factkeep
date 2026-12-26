@@ -75,7 +75,8 @@ pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
 }
 
 /// Whether the latest decision about a record approves this version. It does not ask who wrote the decision: this
-/// only shortens a list of things to look at.
+/// only shortens a list of things to look at. An approval that a later decision about another version follows is not
+/// among the latest records, so whoever has the history must look there too, with [`crate::standing`].
 fn approved(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
     current.get(&Review::decision_key(&record.key)).is_some_and(|decision| {
         let review = Review::read(&decision.fact).and_then(Result::ok);

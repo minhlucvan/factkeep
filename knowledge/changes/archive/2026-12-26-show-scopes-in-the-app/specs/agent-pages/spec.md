@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+What an agent or another program reads when it opens the address of a page of the web app, so that it sees the same as a person.
+
 ## ADDED Requirements
 
 ### Requirement: The text shows where work belongs

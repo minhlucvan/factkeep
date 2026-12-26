@@ -499,6 +499,41 @@ fn a_project_in_a_vault() {
     a_project_from_start_to_finish("vault://./knowledge");
 }
 
+/// Scenario: review: Someone reads what was approved
+/// Scenario: review: Someone reads what was refused
+#[test]
+fn deciding_an_older_version_again_hides_no_decision() {
+    for (newest, older, act) in [
+        (&["refuse", "price", "Wrong.", "--saw", "2"][..], &["approve", "price", "--saw", "1"][..], "refuse"),
+        (&["approve", "price", "--saw", "2"], &["refuse", "price", "Old.", "--saw", "1"], "approve"),
+    ] {
+        let folder = folder();
+        let here = folder.path();
+        let ana = |args: &[&str]| {
+            let output = run_with(here, &[("FACTKEEP_PERSON", "ana")], args);
+            assert_eq!(code(&output), 0, "{args:?}: {}", err(&output));
+        };
+        json(here, &["init", "--store", "sqlite://facts.db"]);
+        ana(&["add", "price", "--value", "1", "--kind", "asserted"]);
+        ana(&["set", "price", "--saw", "1", "--value", "2"]);
+        ana(newest);
+        let answers = || {
+            let check: Value = serde_json::from_slice(&run(here, &["check", "--json"]).stdout).unwrap();
+            [
+                json(here, &["get", "price"])["facts"][0].clone(),
+                json(here, &["find", "price"])["facts"][0].clone(),
+                json(here, &["explain", "price"])["fact"].clone(),
+                check,
+            ]
+        };
+        let before = answers();
+        assert_eq!(before[0]["decision"]["act"], act, "{}", before[0]);
+        assert_eq!(before[3].to_string().contains("Wrong."), act == "refuse", "{}", before[3]);
+        ana(older);
+        assert_eq!(answers(), before);
+    }
+}
+
 /// Scenario: review: There is nothing to check
 #[test]
 fn an_empty_check_does_not_look_clean() {
