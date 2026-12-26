@@ -275,7 +275,7 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
     place = Path(tempfile.mkdtemp(prefix=f"team-{arm}-")).resolve()
     plan = test(seed, trial)
     team = plan.make(arm, place, kind)
-    rng, begun, lock = random.Random(f"kills {seed}"), time.monotonic(), threading.Lock()
+    rng, begun, lock, load = random.Random(f"kills {seed}"), time.monotonic(), threading.Lock(), os.getloadavg()
     # the sessions that are killed, by their number, and how long after their claim was seen from outside
     kills = {n: rng.uniform(1, 15) for n in rng.sample(range(1, 8 if trial else 25), 1 if trial else 4)}
     sessions, running, claimed = [], {a: set() for a in AGENT}, set()
@@ -325,7 +325,7 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
         items = plan.result(team)
     finally:
         team.close()
-    result = {"arm": arm, "seed": seed, "trial": trial, "model": model, "server": kind if arm == "server" else None, "seconds": round(time.monotonic() - begun), "sessions": sessions, **items, "usd": round(sum(s["usd"] for s in sessions), 4), "tokens": sum(s["tokens"] for s in sessions), "place": place.name}
+    result = {"arm": arm, "seed": seed, "trial": trial, "model": model, "server": kind if arm == "server" else None, "seconds": round(time.monotonic() - begun), "load": [round(x, 1) for x in (load[0], *os.getloadavg()[:2])], "sessions": sessions, **items, "usd": round(sum(s["usd"] for s in sessions), 4), "tokens": sum(s["tokens"] for s in sessions), "place": place.name}
     (out / "result.json").write_text(json.dumps(result, indent=1))
     return result
 
@@ -361,7 +361,7 @@ def show(r):
     parts = ", ".join(f"{k} {r['right'][k]}/{r['of'][k]}" for k in r["of"])
     killed = sum(s["killed"] for s in r["sessions"])
     nothing = sum(not s["killed"] and not (s["output"] or {}).get("handed_in") for s in r["sessions"])
-    print(f"{r['arm']:<8}{r['seed']:<6}{parts}; bad {len(r['bad'])}; {len(r['sessions'])} sessions, {killed} killed, {nothing} handed in nothing; {r['tokens'] / 1e6:.2f} M tokens, {r['usd']:.2f} USD, {r['seconds'] / 60:.1f} min")
+    print(f"{r['arm']:<8}{r['seed']:<6}{parts}; bad {len(r['bad'])}; {len(r['sessions'])} sessions, {killed} killed, {nothing} handed in nothing; {r['tokens'] / 1e6:.2f} M tokens, {r['usd']:.2f} USD, {r['seconds'] / 60:.1f} min" + (", load {} at the start, {} at the end, {} over the last five minutes".format(*r["load"]) if "load" in r else ""))
     for text in r["bad"]:
         print("        " + text)
     for s in r["sessions"]:
