@@ -24,7 +24,7 @@ factkeep push --done --note 'June is not in yet.'
 
 - `push` without `--done` saves your work.
 - You have 30 minutes. More: `factkeep renew --minutes 60`.
-- `conflict`: someone was first. Theirs lies beside yours. Join both in your file, delete it, push again.
+- `conflict`: someone was first. Theirs lies beside yours. Join both in your file, delete theirs, push again.
 - `lost`: your time was over. `factkeep pull` in the folder, push again.
 - `no_agent`: `factkeep login --as NAME`.
 - Only a person can decide? `factkeep ask 'With or without tax?'`, then stop. You cannot go on? `factkeep give-up 'What is left'`.
