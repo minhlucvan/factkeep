@@ -4,7 +4,9 @@ mod artifact;
 mod bundles;
 mod past;
 mod plain;
+mod playbooks;
 mod review;
+mod runs;
 mod scopes;
 mod spread;
 mod staleness;
@@ -22,7 +24,12 @@ pub use artifact::{
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
+pub use playbooks::playbook_problem;
 pub use review::{Finding, Reason, review};
+pub use runs::{
+    RunStage, StepRecord, StepStage, barred, counts_as, has_begun, is_stuck, passed_on, run_stage, stands_by,
+    step_stage,
+};
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};

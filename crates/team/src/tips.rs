@@ -127,7 +127,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Reads what is not known of these facts, with the decisions about them. Gives those that nobody can read.
-    async fn read_all(&self, keys: Vec<Key>) -> Result<BTreeSet<Key>, Error> {
+    pub(crate) async fn read_all(&self, keys: Vec<Key>) -> Result<BTreeSet<Key>, Error> {
         let mut lost = BTreeSet::new();
         let unread = self.index().unread(keys);
         for part in unread.chunks(PART) {

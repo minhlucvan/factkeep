@@ -11,7 +11,8 @@ use factkeep_core::{Approval, Standing, approval, blocks, find, standing, verdic
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
-use crate::shapes::{Doubt, Judge, Origin, Role, Who};
+use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
+use crate::steps::No;
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
@@ -21,7 +22,7 @@ const PAGE: usize = 1_000;
 impl<S: Store> Team<S> {
     /// Approves or refuses one exact version, or says something about it. A decision needs `approve`, and a comment
     /// `work`. Gives the decision, or the comment.
-    pub async fn review(&self, who: &Who, judge: &Judge) -> Result<Dependency, Error> {
+    pub async fn review(&self, who: &Who, judge: &Judge) -> Result<Decided, Error> {
         let Judge { key, saw, act, text, at, unmoved } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version")?,
@@ -59,13 +60,15 @@ impl<S: Store> Team<S> {
                 text.clone_into(&mut fact.text);
                 fact
             };
-            let (mut writes, mut expected) = (Vec::new(), self.still(unmoved).await?);
+            let (mut writes, mut expected, mut said) = (Vec::new(), self.still(unmoved).await?, None);
             if *act == Act::Refuse && text.is_empty() {
-                expected.push(self.open_comment(who, key, *saw).await?.ok_or_else(|| {
+                let (comment, words) = self.open_comment(who, key, *saw).await?.ok_or_else(|| {
                     Error::Invalid(
                         "the text is empty: say what is wrong, or comment on this version first".into(),
                     )
-                })?);
+                })?;
+                expected.push(comment);
+                said = Some(words);
             }
             if *act != Act::Comment {
                 let (status, words) = match act {
@@ -96,9 +99,20 @@ impl<S: Store> Team<S> {
                 let fact = about(Act::Comment, at.clone(), Status::Proposed, text);
                 writes.push(Write { key: comment, fact });
             }
+            let mut no = No::default();
+            if *act == Act::Refuse {
+                let words = match text {
+                    "" => said.unwrap_or_default(),
+                    text => text.to_owned(),
+                };
+                no = self.no(who, &Dependency { key: key.clone(), version: *saw }, &words).await?;
+            }
             let first = writes.first().map(|write| write.key.clone());
+            writes.extend(no.writes);
+            expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
-                return Ok(Dependency { key, version: done.versions[0] });
+                let at = Dependency { key, version: done.versions[0] };
+                return Ok(Decided { at, opened: no.opened, begun: no.begun });
             }
         }
         Err(Error::Busy)
@@ -215,8 +229,13 @@ impl<S: Store> Team<S> {
         Ok(unmoved.iter().map(|one| Expected { key: one.key.clone(), version: Some(one.version) }).collect())
     }
 
-    /// An open comment of this person on this version, which must stay open until the commit.
-    async fn open_comment(&self, who: &Who, of: &Key, saw: Version) -> Result<Option<Expected>, Error> {
+    /// An open comment of this person on this version, which must stay open until the commit, and its words.
+    async fn open_comment(
+        &self,
+        who: &Who,
+        of: &Key,
+        saw: Version,
+    ) -> Result<Option<(Expected, String)>, Error> {
         let keys: Vec<Key> = self.reviews(of).await?.into_iter().collect();
         let histories = self.store().history(&keys, At::Latest).await?;
         let theirs = |versions: &&Vec<Record>| {
@@ -228,8 +247,13 @@ impl<S: Store> Team<S> {
                     && Review::version_of(first, of) == Some(saw)
             }) && !is_settled(versions)
         };
-        let last = histories.iter().find(theirs).and_then(|versions| versions.last());
-        Ok(last.map(|last| Expected { key: last.key.clone(), version: Some(last.version) }))
+        // The newest says best what is wrong now.
+        let open = histories.iter().filter(|versions| theirs(versions));
+        let newest = open.max_by_key(|versions| versions.first().map(|first| first.commit));
+        let both = newest.and_then(|versions| Some((versions.first()?, versions.last()?)));
+        Ok(both.map(|(first, last)| {
+            (Expected { key: last.key.clone(), version: Some(last.version) }, first.fact.text.clone())
+        }))
     }
 
     /// The first number that no comment has.
@@ -281,9 +305,11 @@ impl<S: Store> Team<S> {
             // The version before it holds the claim, also if this push finished the task.
             let before = Task::read(&steps[pushed.checked_sub(1)?].fact)?;
             let State::Claimed(claim) = before.state else { return None };
+            let step = before.step.map(|step| StepAt { run: step.run, step: step.name });
             Some(Origin {
                 version: record.version,
                 task,
+                step,
                 by: claim.by,
                 instance: claim.instance,
                 agent: claim.agent,

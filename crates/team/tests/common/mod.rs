@@ -126,6 +126,7 @@ pub fn nothing(held: Option<&Held>) -> Push {
         facts: Vec::new(),
         done: false,
         note: String::new(),
+        stays: std::collections::BTreeMap::new(),
         next: Vec::new(),
     }
 }

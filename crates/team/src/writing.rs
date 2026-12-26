@@ -2,8 +2,8 @@
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Artifact, Author, Committed, Edge, Expected, Key, Lock, Review, Status, Store, StoreError, Tip, Write,
-    belongs_to_tasks, mark,
+    Act, Artifact, Author, Committed, Edge, Expected, Key, Lock, Review, Status, Store, StoreError, Tip,
+    Write, belongs_to_tasks, mark,
 };
 
 use crate::Error;
@@ -55,14 +55,76 @@ impl<S: Store> Team<S> {
             let grips = grips.into_iter().filter(|grip| !expected.iter().any(|one| one.key == grip.key));
             all.extend(grips);
             all.extend(self.unlocked(&keys, None).await?);
-            match self.store().commit(writes.clone(), all, by.clone()).await {
-                // Someone locked or freed one of them at the same moment, or a claim changed.
-                Err(StoreError::Conflict { key, .. })
-                    if belongs_to_tasks(&key) && !expected.iter().any(|one| one.key == key) => {}
-                done => return Ok(done?),
+            if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                return Ok(done);
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Commits what the app on the computer of a person has prepared, under the name and with the seal that it gave.
+    /// What a no does to the steps of runs comes into the same commit. Needs `approve`.
+    pub async fn write_sealed(
+        &self,
+        who: &Who,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, Error> {
+        self.may(who, Role::Approve, "writing a decision")?;
+        for _ in 0..ROUNDS {
+            if let Some(done) = self.with_noes(who, &writes, &expected, expected.clone(), &by).await? {
+                return Ok(done);
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// Commits these writes together with what the refusals among them do. `None` means that a task or a lock moved
+    /// which the caller does not know of, so all must be looked at again.
+    async fn with_noes(
+        &self,
+        who: &Who,
+        writes: &[Write],
+        expected: &[Expected],
+        mut all: Vec<Expected>,
+        by: &Author,
+    ) -> Result<Option<Committed>, Error> {
+        let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let (opened, unmoved) = self.noes(who, writes).await?;
+        all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
+        let both = writes.iter().cloned().chain(opened).collect();
+        match self.store().commit(both, all, by.clone()).await {
+            // Someone locked or freed one of them at the same moment, or a claim changed.
+            Err(StoreError::Conflict { key, .. }) if belongs_to_tasks(&key) && !known(&key) => Ok(None),
+            done => {
+                let mut done = done?;
+                done.versions.truncate(writes.len());
+                Ok(Some(done))
+            }
+        }
+    }
+
+    /// What the refusals among these writes do to the steps of runs.
+    async fn noes(&self, who: &Who, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let (mut opened, mut unmoved) = (Vec::new(), Vec::new());
+        for Write { key, fact } in writes {
+            let said = Review::read(fact).and_then(Result::ok);
+            let Some(of) = Review::decides(key).filter(|_| said.is_some_and(|said| said.act == Act::Refuse))
+            else {
+                continue;
+            };
+            let Some(about) = fact.rests_on.iter().find(|one| one.key == of) else { continue };
+            // What the person said may be a comment beside the decision.
+            let comment = writes.iter().find(|one| {
+                let said = Review::read(&one.fact).and_then(Result::ok);
+                said.is_some_and(|said| said.act == Act::Comment) && one.fact.rests_on.contains(about)
+            });
+            let no = self.no(who, about, &comment.map_or(fact, |one| &one.fact).text).await?;
+            opened.extend(no.writes);
+            unmoved.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
+        }
+        Ok((opened, unmoved))
     }
 
     fn may_write(&self, who: &Who, Write { key, fact }: &Write) -> Result<(), Error> {
@@ -90,7 +152,8 @@ impl<S: Store> Team<S> {
                 self.files(key, &fact.value).map_err(|problem| {
                     Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
                 })?;
-                self.is_bundle(key, &fact.value)
+                self.is_bundle(key, &fact.value)?;
+                self.is_playbook(key, &fact.value)
             }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {

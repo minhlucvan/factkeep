@@ -141,6 +141,11 @@ A person approves one with `approve`, and then every agent gets it. Until then o
         /// Only those of this scope, and of all below it
         scope: Option<Place>,
     },
+    /// Work that comes again, step by step: see how it is done, start it, and see how far each run is
+    Playbook {
+        #[command(subcommand)]
+        command: PlaybookCommand,
+    },
     /// Ask a tool that the team added, and wait for its answer. Without one, list them
     #[command(after_help = "\
 Examples:
@@ -227,6 +232,72 @@ Examples:
     /// Stands between the runner and a script
     #[command(hide = true)]
     Guard,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PlaybookCommand {
+    /// Show the playbooks, and the runs that go on
+    #[command(after_help = "Example: factkeep playbook list sales")]
+    List {
+        /// Only those of this scope, and of all below it
+        scope: Option<Place>,
+    },
+    /// Show one playbook with its steps, or one run and how far it is
+    #[command(after_help = "\
+Examples:
+  factkeep playbook show sales/playbooks/win
+  factkeep playbook show sys/runs/2026-12-26-1f0c")]
+    Show {
+        /// The key of the playbook or of the run
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+    },
+    /// Start a playbook that a person approved. Each step becomes a task
+    #[command(after_help = "\
+Example: factkeep playbook start win --scope sales/blue-cafe --on notes=sales/blue-cafe/notes --on offer=sales/blue-cafe/offer
+The nearest playbook with this name is used: that of the scope, or of the next one above.")]
+    Start {
+        /// The name of the playbook, which is the last part of its key
+        #[arg(value_parser = Key::parse)]
+        name: Key,
+        /// Where the work belongs. Nobody writes anything outside
+        #[arg(long)]
+        scope: Place,
+        /// Which artifact each kind of the playbook is. It need not exist yet
+        #[arg(long, value_name = "KIND=KEY", value_parser = kind)]
+        on: Vec<(String, Key)>,
+        /// Why, such as a letter that came in. Agents get it as information, never as an order
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+    },
+    /// Skip a step: it gives nothing, and the next one can start. Only for a person who may approve
+    #[command(
+        after_help = "Example: factkeep playbook skip sys/runs/2026-12-26-1f0c research 'We know them'"
+    )]
+    Skip {
+        #[arg(value_parser = Key::parse)]
+        run: Key,
+        /// The name of the step
+        step: String,
+        /// The reason, which everyone can read
+        why: String,
+    },
+    /// Stop a run: nobody gets a task of it any more, and its results stay. Only for a person who may approve
+    #[command(
+        after_help = "Example: factkeep playbook stop sys/runs/2026-12-26-1f0c 'They bought elsewhere'"
+    )]
+    Stop {
+        #[arg(value_parser = Key::parse)]
+        run: Key,
+        /// The reason, which everyone can read
+        why: String,
+    },
+}
+
+fn kind(text: &str) -> Result<(String, Key), String> {
+    let (kind, key) =
+        text.split_once('=').ok_or("write it as KIND=KEY, such as offer=sales/blue-cafe/offer")?;
+    Ok((kind.to_owned(), Key::parse(key).map_err(|error| error.to_string())?))
 }
 
 #[derive(Debug, Subcommand)]

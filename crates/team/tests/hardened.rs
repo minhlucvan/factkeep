@@ -616,13 +616,13 @@ fn refuses_with_a_comment<S: Store>(world: World<S>) {
     let refuse = |saw| say(&ana(), saw, Act::Refuse, "");
     assert!(matches!(refuse(1), Err(Error::Invalid(_))), "the comments of others are not hers");
     let settled = say(&ana(), 1, Act::Comment, "Too short").unwrap();
-    block_on(world.team.settle(&ana(), &settled.key)).unwrap();
+    block_on(world.team.settle(&ana(), &settled.at.key)).unwrap();
     assert!(matches!(refuse(1), Err(Error::Invalid(_))), "it is settled");
     say(&ana(), 1, Act::Comment, "Still too short").unwrap();
     world.push(&me, &one("report", Some(1), "two")).unwrap();
     assert!(matches!(refuse(2), Err(Error::Invalid(_))), "it is about another version");
     let decision = refuse(1).unwrap();
-    assert_eq!(world.get(decision.key.as_str()).unwrap().fact.status, Status::Disputed);
+    assert_eq!(world.get(decision.at.key.as_str()).unwrap().fact.status, Status::Disputed);
 }
 
 /// Scenario: agent-tasks: A person settles what was said
@@ -632,15 +632,15 @@ fn settles_a_comment<S: Store>(world: World<S>) {
     let say = |who: &Who, text| block_on(world.team.review(who, &judge("report", 1, Act::Comment, text)));
     for (by, words) in [(ana(), true), (me.clone(), false)] {
         let said = say(&by, "Too short").unwrap();
-        assert!(matches!(block_on(world.team.settle(&me, &said.key)), Err(Error::Forbidden { .. })));
-        let settled = block_on(world.team.settle(&ana(), &said.key)).unwrap();
-        assert_eq!((&settled.key, settled.version), (&said.key, Version(2)));
-        let record = world.get(said.key.as_str()).unwrap();
+        assert!(matches!(block_on(world.team.settle(&me, &said.at.key)), Err(Error::Forbidden { .. })));
+        let settled = block_on(world.team.settle(&ana(), &said.at.key)).unwrap();
+        assert_eq!((&settled.key, settled.version), (&said.at.key, Version(2)));
+        let record = world.get(said.at.key.as_str()).unwrap();
         assert_eq!(record.fact.status, Status::Superseded);
         assert_eq!(record.fact.rests_on, [at("report", 1)]);
         assert_eq!(record.by.person.as_deref(), Some("people/ana"));
         assert_eq!(record.fact.text == "Too short", words, "{}", record.fact.text);
-        let again = block_on(world.team.settle(&ana(), &said.key)).unwrap();
+        let again = block_on(world.team.settle(&ana(), &said.at.key)).unwrap();
         assert_eq!(again, settled, "it is settled already");
     }
     world.judge("report", 1, Act::Approve);
@@ -716,21 +716,21 @@ fn who_decides<S: Store>(world: World<S>) {
     }
     let said = block_on(world.team.review(&me, &judge(Act::Comment))).unwrap();
     let again = block_on(world.team.review(&worker, &judge(Act::Comment))).unwrap();
-    assert_ne!(said.key, again.key);
-    let comment = world.get(said.key.as_str()).unwrap();
+    assert_ne!(said.at.key, again.at.key);
+    let comment = world.get(said.at.key.as_str()).unwrap();
     assert_eq!((comment.by.agent.as_deref(), comment.fact.text.as_str()), (Some("agents/writer"), "Good"));
     assert_eq!(comment.fact.rests_on, [at("agents/writer", 1)]);
     for wrong in [
         Judge { saw: Version(2), ..judge(Act::Approve) },
         Judge { saw: Version(0), ..judge(Act::Approve) },
         Judge { key: key("nothing"), ..judge(Act::Approve) },
-        Judge { key: said.key.clone(), ..judge(Act::Approve) },
+        Judge { key: said.at.key.clone(), ..judge(Act::Approve) },
         Judge { text: " ".into(), ..judge(Act::Refuse) },
     ] {
         assert!(block_on(world.team.review(&ana(), &wrong)).is_err(), "{wrong:?}");
     }
     let decided = block_on(world.team.review(&ana(), &judge(Act::Approve))).unwrap();
-    assert_eq!(decided, at("sys/reviews/agents/writer/decision", 1));
+    assert_eq!(decided.at, at("sys/reviews/agents/writer/decision", 1));
     assert_eq!(world.get("agents/writer").unwrap().version, Version(1), "an approval changes no artifact");
     assert_eq!(agent_of(&world), Some(1));
 }

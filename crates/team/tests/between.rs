@@ -4,17 +4,20 @@
 
 mod common;
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    At, Author, Changed, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State, Status, Store,
-    StoreError, Write,
+    Act as Judged, At, Author, Changed, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State,
+    Status, Store, StoreError, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
-use factkeep_team::shapes::{Assign, ClaimAsk, Made, NewTask, Push, Role, Who};
+use factkeep_team::shapes::{
+    Assign, ClaimAsk, Held, Judge, Made, NewTask, Push, Query, Role, Skip, Start, Started, Stop, Who,
+};
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
@@ -90,7 +93,7 @@ fn at_every_call<P>(
         });
         let between = Between { store: Arc::clone(&world.store), act: Mutex::new(Some((call, act))) };
         let between = Arc::new(between);
-        first(&Team::new(Arc::clone(&between), Arc::clone(&world.clock)), &prepared);
+        first(&with_files(&between, &world), &prepared);
         if between.act.lock().unwrap().is_some() {
             assert!(call >= 2, "the other one was hardly ever in between");
             return;
@@ -487,4 +490,323 @@ fn a_claim_ends_while_its_agent_writes_without_the_team() {
         }
     }
     panic!("the write never ended");
+}
+
+const BOOK: &str = r#"
+title = "Write a text"
+when = "Always"
+owner = "people/ana"
+[works_on]
+offer = "The text"
+[[steps]]
+name = "write"
+title = "Write"
+done_when = "It is there"
+gives = ["offer"]
+needs_yes = true
+[[steps]]
+name = "send"
+title = "Send"
+done_when = "They have it"
+after = ["write"]
+[[steps]]
+name = "judge"
+title = "Judge"
+done_when = "It was read"
+not_by = ["write"]
+"#;
+
+/// A run of the playbook above, and the claim of the step `write`, which gave version 1 and has not ended.
+#[derive(Clone)]
+struct Begun {
+    run: Started,
+    held: Held,
+}
+
+impl Begun {
+    fn state(&self, world: &World<MemoryStore>, step: &str) -> State {
+        world.state(&self.run.tasks[step])
+    }
+
+    fn end(&self) -> Push {
+        done(&self.held)
+    }
+}
+
+const SALES: &str = r#"
+name = "sales"
+version = "0.1.0"
+protocol = 1
+[tools.lines]
+about = "The sales of a month"
+run = ["python3", "lines.py"]
+"#;
+
+/// The same team with two files: `aa…` is the playbook, and `bb…` the bundle.
+fn with_files<S: Store>(store: &Arc<S>, world: &World<MemoryStore>) -> Team<S> {
+    let read = |sha256: &str| Ok(if sha256.starts_with('a') { BOOK } else { SALES }.as_bytes().to_vec());
+    Team::new(Arc::clone(store), Arc::clone(&world.clock)).with_reader(read)
+}
+
+fn started(world: &World<MemoryStore>) -> Started {
+    proposed(world);
+    world.judge("playbooks/write", 1, Judged::Approve);
+    start(&with_files(&world.store, world)).unwrap()
+}
+
+fn start(team: &Team<impl Store>) -> Result<Started, Error> {
+    let works_on = BTreeMap::from([("offer".into(), key("shop/offer"))]);
+    let start = Start { playbook: key("write"), scope: key("shop"), works_on, why: String::new() };
+    block_on(team.start(&common::ana(), &start))
+}
+
+fn proposed(world: &World<MemoryStore>) {
+    let team = with_files(&world.store, world);
+    let file = json!({"playbook.toml": {"sha256": "a".repeat(64), "size": BOOK.len()}});
+    let artifact = json!({"_artifact": {"title": "Write", "body": {"folder": file}}});
+    let book = Made { key: key("playbooks/write"), saw: None, artifact };
+    block_on(team.push(&two(), &Push { artifacts: vec![book], ..nothing(None) })).unwrap();
+}
+
+fn begun(world: &World<MemoryStore>) -> Begun {
+    let run = started(world);
+    let held = world.claim_named(&two(), &run.tasks["write"]).unwrap().held;
+    let push = Push { artifacts: vec![made("shop/offer", None, "Tea")], ..nothing(Some(&held)) };
+    let held = world.push(&two(), &push).unwrap().held.unwrap();
+    Begun { run, held }
+}
+
+/// The same after the step ended and a person said yes.
+fn passed(world: &World<MemoryStore>) -> Begun {
+    let begun = begun(world);
+    world.push(&two(), &begun.end()).unwrap();
+    world.judge("shop/offer", 1, Judged::Approve);
+    begun
+}
+
+fn no(team: &Team<impl Store>) {
+    let judge = Judge {
+        key: key("shop/offer"),
+        saw: Version(1),
+        act: Judged::Refuse,
+        text: "Too short".into(),
+        at: None,
+        unmoved: Vec::new(),
+    };
+    block_on(team.review(&common::ana(), &judge)).unwrap();
+}
+
+fn stop(team: &Team<impl Store>, begun: &Begun) {
+    let stop = Stop { run: begun.run.run.clone(), why: "Enough".into() };
+    block_on(team.stop(&common::ana(), &stop)).unwrap();
+}
+
+fn claims(team: &Team<impl Store>, who: &Who, task: &Key) {
+    let claimed = block_on(team.claim(who, &ClaimAsk { task: Some(task.clone()), ..ClaimAsk::default() }));
+    assert!(matches!(claimed, Ok(Some(_)) | Err(Error::NotReady { .. })), "{claimed:?}");
+}
+
+fn ends(team: &Team<impl Store>, begun: &Begun) {
+    let pushed = block_on(team.push(&two(), &begun.end()));
+    assert!(matches!(pushed, Ok(_) | Err(Error::Invalid(_) | Error::Lost { .. })), "{pushed:?}");
+}
+
+/// Scenario: runs: The no comes late
+#[test]
+fn a_no_and_the_next_claim_never_cross() {
+    let check = |world: &World<MemoryStore>, begun: &Begun| {
+        let opened = begun.state(world, "write") != State::Done;
+        let next = matches!(begun.state(world, "send"), State::Claimed(_));
+        assert!(opened != next, "either the step is open again, or the next one has begun");
+    };
+    at_every_call(
+        passed,
+        |team, _| no(team),
+        |world, begun| claims(&world.team, &agent("sender"), &begun.run.tasks["send"]),
+        check,
+    );
+    at_every_call(
+        passed,
+        |team, begun| claims(team, &agent("sender"), &begun.run.tasks["send"]),
+        |world, _| no(&world.team),
+        check,
+    );
+}
+
+/// Scenario: runs: A person says no
+#[test]
+fn a_step_never_ends_with_a_no() {
+    let check = |world: &World<MemoryStore>, begun: &Begun| {
+        assert_ne!(begun.state(world, "write"), State::Done, "nobody would work on it again");
+    };
+    at_every_call(begun, |team, _| no(team), |world, begun| ends(&world.team, begun), check);
+    at_every_call(begun, ends, |world, _| no(&world.team), check);
+}
+
+/// Scenario: runs: A run is stopped
+#[test]
+fn nothing_goes_on_in_a_stopped_run() {
+    let check = |world: &World<MemoryStore>, begun: &Begun| {
+        for step in ["write", "send", "judge"] {
+            let state = begun.state(world, step);
+            assert!(matches!(state, State::Done | State::Dropped(_)), "{step}: {state:?}");
+        }
+    };
+    let claim = |begun: &Begun| (agent("sender"), begun.run.tasks["send"].clone());
+    at_every_call(
+        passed,
+        stop,
+        move |world, begun| claims(&world.team, &claim(begun).0, &claim(begun).1),
+        check,
+    );
+    at_every_call(
+        passed,
+        move |team, begun| claims(team, &claim(begun).0, &claim(begun).1),
+        |world, begun| stop(&world.team, begun),
+        check,
+    );
+    at_every_call(passed, |team, _| no(team), |world, begun| stop(&world.team, begun), check);
+    at_every_call(passed, stop, |world, _| no(&world.team), check);
+    at_every_call(begun, stop, |world, begun| ends(&world.team, begun), check);
+    let all = |world: &World<MemoryStore>, begun: &Begun| {
+        let page = Page { after: None, limit: 99 };
+        let all = block_on(world.store.scan(Some(&key("sys/tasks")), page, At::Latest)).unwrap();
+        for task in all {
+            assert!(matches!(world.state(&task), State::Done | State::Dropped(_)), "{task} goes on");
+            let ended = world.get(task.as_str()).unwrap().commit;
+            assert_eq!(ended, world.get(begun.run.run.as_str()).unwrap().commit, "all in one commit");
+        }
+    };
+    let split = |team: &Team<MemoryStore>, begun: &Begun| {
+        let ask = Assign { tasks: vec![new("part")], from: Some(begun.held.clone()) };
+        drop(block_on(team.assign(&two(), &ask)));
+    };
+    at_every_call(begun, stop, move |world, begun| split(&world.team, begun), all);
+    let asks = |world: &World<MemoryStore>, _: &Begun| {
+        let team = with_files(&world.store, world);
+        let ask = Query { tool: key("shop/plugins/sales/lines"), question: "May".into(), event: None };
+        block_on(team.query(&two(), &ask)).unwrap();
+    };
+    let and_a_tool = |world: &World<MemoryStore>| {
+        let team = with_files(&world.store, world);
+        let file = |digit: &str, size| json!({"sha256": digit.repeat(64), "size": size});
+        let folder = json!({"plugin.toml": file("b", SALES.len()), "lines.py": file("c", 1)});
+        let artifact = json!({"_artifact": {"title": "Sales", "body": {"folder": folder}}});
+        let bundle = Made { key: key("shop/plugins/sales"), saw: None, artifact };
+        block_on(team.push(&two(), &Push { artifacts: vec![bundle], ..nothing(None) })).unwrap();
+        world.judge("shop/plugins/sales", 1, Judged::Approve);
+        begun(world)
+    };
+    // After the stop the question belongs to no run, so only what came before it must have ended.
+    let none_left = |world: &World<MemoryStore>, begun: &Begun| {
+        let page = Page { after: None, limit: 99 };
+        let all = block_on(world.store.scan(Some(&key("sys/tasks")), page, At::Latest)).unwrap();
+        for key in all {
+            let task = world.task(&key);
+            let of_run = task.step.is_some_and(|step| step.run == begun.run.run);
+            assert!(!of_run || matches!(task.state, State::Done | State::Dropped(_)), "{key} goes on");
+        }
+    };
+    at_every_call(and_a_tool, stop, asks, none_left);
+    at_every_call(
+        and_a_tool,
+        |team, _| {
+            let ask = Query { tool: key("shop/plugins/sales/lines"), question: "May".into(), event: None };
+            block_on(team.query(&two(), &ask)).unwrap();
+        },
+        |world, begun| stop(&world.team, begun),
+        none_left,
+    );
+}
+
+/// Scenario: runs: The writer wants to look back
+#[test]
+fn nobody_writes_and_judges_at_one_moment() {
+    let check = |world: &World<MemoryStore>, run: &Started| {
+        let at = |step: &str| {
+            let task = &run.tasks[step];
+            let claimed = matches!(world.state(task), State::Claimed(_));
+            claimed.then(|| world.get(task.as_str()).unwrap().commit)
+        };
+        let (Some(write), Some(judge)) = (at("write"), at("judge")) else { return };
+        assert!(judge < write, "whoever wrote got the step that they must not do");
+    };
+    at_every_call(
+        started,
+        |team, run| claims(team, &agent("writer"), &run.tasks["judge"]),
+        |world, run| claims(&world.team, &two(), &run.tasks["write"]),
+        check,
+    );
+}
+
+/// Scenario: runs: No person has approved it
+#[test]
+fn a_playbook_is_refused_while_it_starts() {
+    at_every_call(
+        |world| {
+            proposed(world);
+            world.judge("playbooks/write", 1, Judged::Approve);
+        },
+        |team, ()| drop(start(team)),
+        |world, ()| world.judge("playbooks/write", 1, Judged::Refuse),
+        |world, ()| {
+            let page = Page { after: None, limit: 9 };
+            let runs = block_on(world.store.scan(Some(&key("sys/runs")), page, At::Latest)).unwrap();
+            let refused = world.get("sys/reviews/playbooks/write/decision").unwrap().commit;
+            for run in runs {
+                assert!(world.get(run.as_str()).unwrap().commit < refused, "it started after the no");
+            }
+        },
+    );
+}
+
+/// Scenario: runs: A step is skipped
+#[test]
+fn a_no_opens_no_skipped_step() {
+    let skip = |team: &Team<MemoryStore>, begun: &Begun| {
+        let skip = Skip { run: begun.run.run.clone(), step: "write".into(), why: "Not now".into() };
+        block_on(team.skip(&common::ana(), &skip)).unwrap();
+    };
+    at_every_call(
+        |world| {
+            let begun = begun(world);
+            world.push(&two(), &begun.end()).unwrap();
+            begun
+        },
+        |team, _| no(team),
+        move |world, begun| skip(&world.team, begun),
+        |world, begun| {
+            let state = begun.state(world, "write");
+            assert!(matches!(state, State::Done | State::Dropped(_)), "{state:?}");
+        },
+    );
+}
+
+/// Scenario: runs: The next step was given back
+#[test]
+fn a_late_end_and_a_no_never_cross() {
+    let late = |world: &World<MemoryStore>| {
+        let begun = passed(world);
+        let held = world.claim_named(&agent("sender"), &begun.run.tasks["send"]).unwrap().held;
+        world.later(31);
+        (begun, held)
+    };
+    let end = |team: &Team<MemoryStore>, held: &Held| {
+        let pushed = block_on(team.push(&agent("sender"), &done(held)));
+        assert!(matches!(pushed, Ok(_) | Err(Error::Lost { .. })), "{pushed:?}");
+    };
+    let check = |world: &World<MemoryStore>, (begun, _): &(Begun, Held)| {
+        let opened = begun.state(world, "write") != State::Done;
+        assert!(opened != (begun.state(world, "send") == State::Done), "it was sent, or it is written again");
+    };
+    at_every_call(late, |team, _| no(team), move |world, (_, held)| end(&world.team, held), check);
+    at_every_call(
+        late,
+        |team, (_, held)| {
+            let pushed = block_on(team.push(&agent("sender"), &done(held)));
+            assert!(matches!(pushed, Ok(_) | Err(Error::Lost { .. })), "{pushed:?}");
+        },
+        |world, _| no(&world.team),
+        check,
+    );
 }

@@ -10,14 +10,14 @@ Each part is merged and checked before the next one that needs it. Part 3 needs 
 
 ## 2. Playbook, run and the yes
 
-- [ ] 2.1 Contract: the shape of `playbook.toml`, the value `_run`, and the run and step of a task. `cargo test -p factkeep-contract`
-- [ ] 2.2 A failing test for each scenario of `playbooks` and `runs`, except the events and the stops of part 6. The red run goes into `verification.md`. `cargo test -p factkeep-team`
-- [ ] 2.3 Core: whether a playbook is whole, how far a run is, whether a step is passed, and the record, as pure rules. `cargo test -p factkeep-core`
-- [ ] 2.4 Team: start, claim, end, the yes and the no in one commit, skip, stop. `cargo test -p factkeep-team`
-- [ ] 2.5 The folder of a task: the step, the artifacts, and the text from outside in a file of its own. `cargo test -p factkeep-team`
-- [ ] 2.6 Command line, MCP and HTTP. The two limits of words stay as they are. `cargo test -p factkeep -p factkeep-mcp -p factkeep-server`
-- [ ] 2.7 Many agents at once: 50 instances work on 20 runs that share artifacts, the server is killed in between, and nothing is lost or done twice. `cargo test -p factkeep --test server`
-- [ ] 2.8 Breaks on purpose: each rule of the yes, of `not_by` and of stopping taken out, and a test that fails for it. The runs go into `verification.md`
+- [x] 2.1 Contract: the shape of `playbook.toml`, the value `_run`, and the run and step of a task. `cargo test -p factkeep-contract`
+- [x] 2.2 A failing test for each scenario of `playbooks` and `runs`, except the events and the stops of part 6. The red run goes into `verification.md`. `cargo test -p factkeep-team`
+- [x] 2.3 Core: whether a playbook is whole, how far a run is, whether a step is passed, and the record, as pure rules. `cargo test -p factkeep-core`
+- [x] 2.4 Team: start, claim, end, the yes and the no in one commit, skip, stop. `cargo test -p factkeep-team`
+- [x] 2.5 The folder of a task: the step, the artifacts, and the text from outside in a file of its own. `cargo test -p factkeep-team`
+- [x] 2.6 Command line, MCP and HTTP. The two limits of words stay as they are. `cargo test -p factkeep -p factkeep-mcp -p factkeep-server`
+- [x] 2.7 Many agents at once: 50 instances work on 20 runs that share artifacts, the server is killed in between, and nothing is lost or done twice. `cargo test -p factkeep --test server`
+- [x] 2.8 Breaks on purpose: each rule of the yes, of `not_by` and of stopping taken out, and a test that fails for it. The runs go into `verification.md`
 
 ## 3. Pages
 

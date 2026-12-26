@@ -48,7 +48,7 @@ A step MUST NOT end before each artifact that it gives has a new version from it
 - **THEN** the step is done, and the run shows the reason
 
 ### Requirement: A step can wait for a yes
-If a step needs a yes, the steps after it SHALL be ready only when a person approved the version it gave of each artifact, or a later one. A no SHALL open the step again in the same commit, with the words of the person. An agent MUST NOT be able to give the yes.
+If a step needs a yes, the steps after it SHALL be ready only when a person approved the version it gave of each artifact, or a later one. A no SHALL open the step again in the same commit, with the words of the person, unless a step after it has begun. A step has begun while an agent holds it, when it is done, and when it has given something. A step that a person skipped does not stand in between: those after it count. An agent MUST NOT be able to give the yes.
 
 #### Scenario: Nobody has decided
 - **GIVEN** a finished step that needs a yes
@@ -77,6 +77,21 @@ If a step needs a yes, the steps after it SHALL be ready only when a person appr
 - **GIVEN** a step that a person approved, and a next step that an agent has claimed
 - **WHEN** the person takes the approval back
 - **THEN** no step opens again by itself, and the answer names the steps that have begun
+
+#### Scenario: The next step was given back
+- **GIVEN** a step that a person approved, and a next step that an agent claimed and gave back, or whose claim ran out, without giving anything
+- **WHEN** the person takes the approval back
+- **THEN** the step is open again, the next step waits for it, and an agent whose claim ran out cannot end the next step any more
+
+#### Scenario: The next step has begun and is free again
+- **GIVEN** a next step that had begun when the no came, and that nobody holds any more
+- **WHEN** a person looks at what waits for people
+- **THEN** the next step is there, and its reason names the ways out: approve a version, skip a step, or stop the run
+
+#### Scenario: A skipped step lies in between
+- **GIVEN** a step that a person approved, a next step that a person skipped, and a finished step after that
+- **WHEN** the person takes the approval back
+- **THEN** no step opens again by itself, and the answer names the finished step
 
 #### Scenario: The program stops in between
 - **WHEN** the server is killed while it writes a no

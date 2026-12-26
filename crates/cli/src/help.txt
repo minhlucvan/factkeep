@@ -3,13 +3,13 @@ Facts with evidence, history and freshness
 Usage: factkeep [OPTIONS] <COMMAND>
 
 Commands. A key is like team/spend. team/ is all below:
-  get      Show facts by key, or all, or a linked page
+  get      Show facts by key, all, or a linked page
     factkeep get team/spend
   find     Find facts by words. Also --scope team/ --status stale --kind derived
     factkeep find spend
-  check    List what needs attention
+  check    What needs attention
     factkeep check team/
-  explain  Show what a fact rests on, and what rests on it
+  explain  What a fact rests on, and what rests on it
     factkeep explain team/pace
   add      Add a fact, from a source or from other facts
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
@@ -24,16 +24,16 @@ Commands. A key is like team/spend. team/ is all below:
   due      Facts to look at again
   init     --store vault://./knowledge: start here
   build    Update files made from facts
-  serve    Offer facts over MCP
+  serve    Facts over MCP
   review   --by NAME: approve in a browser
   server   Run a team server
   edge     Copy a server to Git
 For a team. Each --help has an example:
   login    https://SERVER: log in
   start    An order for an agent
-  inbox    Show your tasks. --wait for one
+  inbox    Your tasks. --wait for one
   pull     Claim a task as a folder with TASK.md
-  push     Send changes. --done ends the task
+  push     Send changes. --done ends it
   renew    Hold it longer
   ask      Ask a person
   answer   Answer, as a person
@@ -42,8 +42,9 @@ For a team. Each --help has an example:
   give-up  Give it back
   assign   Give out tasks
   outbox   What you asked for
-  claim    Claim without a folder
+  claim    Without a folder
   tips     What was learned
+  playbook list, show, start, skip, stop
   query    TOOL 'QUESTION': ask a tool
   runner   Answer for tools
   plugin   test FOLDER: try tools

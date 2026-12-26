@@ -112,7 +112,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     if let Command::Review { by, files } = cli.command {
         let by = by.or(author.person);
         let files = files.or_else(|| files_of(&address).filter(|folder| folder.is_dir()));
-        let (said, app) = review(store, &address, Review { by, files, named, utc_offset })?;
+        let (said, app) = review(store, &address, Review { by, files, named, utc_offset }, clock)?;
         return Ok((said, Some(app)));
     }
     let view = match (cli.as_of, cli.public_by) {

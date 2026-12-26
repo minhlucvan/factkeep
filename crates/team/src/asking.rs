@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, Store, Task, Timestamp, Tips, Write};
+use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Write};
 use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -39,6 +39,15 @@ pub(crate) struct Origin {
     pub depth: u32,
     /// How many it asked for before.
     pub asked: u32,
+    /// The step of a run that they become a part of.
+    pub step: Option<StepOf>,
+}
+
+/// The same step for a task that its work asks for.
+fn part_of(step: &StepOf) -> StepOf {
+    let StepOf { run, name, not_by, .. } = step.clone();
+    let (reads, gives, stays, earlier) = Default::default();
+    StepOf { run, name, part: true, reads, gives, needs_yes: false, not_by, stays, earlier }
 }
 
 /// How the reason begins of a task that an event makes. Nobody can give such a reason, or they could take the place of
@@ -120,7 +129,10 @@ impl<S: Store> Team<S> {
             self.has_a_place(who, new).await?;
         }
         let origin = match parent {
-            Some((key, task)) => Some(Origin { key: Some(key.clone()), depth: task.depth, asked }),
+            Some((key, task)) => {
+                let step = task.step.as_ref().map(part_of);
+                Some(Origin { key: Some(key.clone()), depth: task.depth, asked, step })
+            }
             None => self.origin(who).await?,
         };
         let scope = parent.and_then(|(_, parent)| parent.scope.as_ref());
@@ -226,6 +238,7 @@ impl<S: Store> Team<S> {
                 applies: Vec::new(),
                 tips: Tips { needed: task.needs_tip, ..Tips::default() },
                 question: None,
+                step: origin.as_ref().and_then(|origin| origin.step.clone()),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,
@@ -315,7 +328,7 @@ impl<S: Store> Team<S> {
                 "you work on `{task}`: name that claim when you ask for tasks, so that everyone can follow them"
             )));
         }
-        Ok(index.deepest(who, now).map(|depth| Origin { key: None, depth, asked: 0 }))
+        Ok(index.deepest(who, now).map(|depth| Origin { key: None, depth, asked: 0, step: None }))
     }
 }
 

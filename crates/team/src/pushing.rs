@@ -35,6 +35,12 @@ impl<S: Store> Team<S> {
     /// Checks what can be checked without the store, and reads the facts.
     fn check(&self, push: &Push) -> Result<Vec<Change>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
+        if !push.stays.is_empty() && !push.done {
+            return wrong(
+                "only the end of a step says what stays: say that the task is done too, or leave out `stays`"
+                    .into(),
+            );
+        }
         let empty = push.artifacts.is_empty()
             && push.facts.is_empty()
             && push.next.is_empty()
@@ -94,6 +100,7 @@ impl<S: Store> Team<S> {
                 Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
             })?;
             self.is_bundle(key, artifact)?;
+            self.is_playbook(key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {
@@ -160,6 +167,7 @@ impl<S: Store> Team<S> {
         }
         // A push that names its claim expects it below, so it is not named twice.
         expected.extend(in_scope.into_iter().filter(|_| holding.is_none()));
+        let known_already: BTreeSet<Dependency> = same.iter().cloned().collect();
         expected.extend(same.iter().map(|one| Expected { key: one.key.clone(), version: Some(one.version) }));
         written.extend(same);
         let asked = push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key));
@@ -180,6 +188,12 @@ impl<S: Store> Team<S> {
             let books: BTreeSet<&Key> = books.collect();
             let (learned, results): (Vec<_>, Vec<_>) =
                 written.iter().cloned().partition(|new| books.contains(&new.key));
+            let results = results.into_iter().filter(|one| {
+                let promised = task.step.as_ref().is_some_and(|step| step.gives.contains(&one.key));
+                // The same words again are no contribution of this step, unless they were its own.
+                !promised || !known_already.contains(one) || task.outputs.contains(one)
+            });
+            let results: Vec<Dependency> = results.collect();
             for old in [&mut task.outputs, &mut task.tips.learned] {
                 old.retain(|old| !written.iter().any(|new| new.key == old.key));
             }
@@ -226,6 +240,7 @@ impl<S: Store> Team<S> {
                 }
             }
             if push.done {
+                expected.extend(self.ends(task, &push.stays).await?);
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
             }
