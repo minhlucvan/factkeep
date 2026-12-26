@@ -52,50 +52,90 @@ pub fn edge(
         return Err(Error::Edge(help.into()).into());
     };
     let to = Address::parse(&asked.to, here)?;
-    let Address::Vault(folder) = &to else {
-        let help = "--to is a folder in Git for now: write `vault://` and the folder";
-        return Err(Error::Edge(help.into()).into());
+    let path = match &to {
+        Address::Vault(path) | Address::Sqlite(path) => path,
+        _ => {
+            let help = "--to is a place on this computer: write `vault://` and a folder in Git, or `sqlite://` and \
+                        a file";
+            return Err(Error::Edge(help.into()).into());
+        }
     };
-    if !folder.is_dir() {
-        let place = visible(&folder.display().to_string());
-        return Err(Error::Edge(format!(
-            "there is no folder {place}: make one with a branch for this copy alone, such as `git init -b shop-facts \
-             {place}`"
-        ))
-        .into());
+    let place = visible(&path.display().to_string());
+    if asked.push && !matches!(to, Address::Vault(_)) {
+        let help = "--push sends a branch of Git, and a database has none: leave it out. To give others the facts, \
+                    make a copy in Git with `--to vault://`";
+        return Err(Error::Edge(help.into()).into());
     }
     let hand = Hand::new(clock());
-    let edge = AnyStore::open(&to, hand.clock())?;
-    if let AnyStore::Vault(vault) = &edge
-        && !vault.is_whole()
-    {
-        return Err(Error::Edge(format!(
-            "{} is a folder inside a repository, so other people's commits would be pushed with the copy: give the \
-             copy a branch and a folder of its own, such as `git worktree add --orphan -b shop-facts ../shop-facts`",
-            visible(&folder.display().to_string())
-        ))
-        .into());
-    }
+    let edge = if matches!(to, Address::Vault(_)) {
+        open_vault(&to, path, &place, &hand)?
+    } else {
+        let folder = path.parent().unwrap_or(path);
+        if !folder.is_dir() {
+            let folder = visible(&folder.display().to_string());
+            return Err(Error::Edge(format!("there is no folder {folder}: make it, or correct --to")).into());
+        }
+        // To open a database makes its file, and nothing may be made before the yes.
+        if path.exists() {
+            AnyStore::open(&to, hand.clock())?
+        } else {
+            AnyStore::open(&Address::Memory, hand.clock())?
+        }
+    };
     let (client, _) = locate::client(&server, Some(&asked.from), here, author, &locate::instance(author)?)?;
     let me: Value = client.get("/v1/me")?;
     let workspace = me["workspace"].as_str().unwrap_or_default().to_owned();
     let origin = Origin { ledger: server, workspace, scope: asked.scope.clone() };
-    let place = visible(&folder.display().to_string());
-    let job = Job { asked, ledger: RemoteStore::new(client), origin, edge, hand, place };
-    let round = job.round()?;
+    let mut job = Job { asked, ledger: RemoteStore::new(client), origin, edge, hand, place };
+    let ahead = job.look()?;
+    if matches!(job.edge, AnyStore::Memory(_)) {
+        job.edge = AnyStore::create(&to, job.hand.clock())?;
+    }
+    let round = job.copy(ahead)?;
     if !asked.watch {
         return Ok(round.said);
     }
     job.watch(round, json)
 }
 
+fn open_vault(to: &Address, path: &Path, place: &str, hand: &Hand) -> Result<AnyStore, Problem> {
+    if !path.is_dir() {
+        return Err(Error::Edge(format!(
+            "there is no folder {place}: make one with a branch for this copy alone, such as `git init -b shop-facts \
+             {place}`"
+        ))
+        .into());
+    }
+    let edge = AnyStore::open(to, hand.clock())?;
+    if let AnyStore::Vault(vault) = &edge
+        && !vault.is_whole()
+    {
+        return Err(Error::Edge(format!(
+            "{place} is a folder inside a repository, so other people's commits would be pushed with the copy: give \
+             the copy a branch and a folder of its own, such as `git worktree add --orphan -b shop-facts \
+             ../shop-facts`"
+        ))
+        .into());
+    }
+    Ok(edge)
+}
+
 impl Job<'_> {
-    fn round(&self) -> Result<Round, Problem> {
-        let named = |error: Error| Problem::from(error.with_name_from(&self.edge));
-        let ahead = block_on(look(&self.ledger, &self.edge, &self.origin)).map_err(named)?;
+    fn named(&self, error: Error) -> Problem {
+        error.with_name_from(&self.edge).into()
+    }
+
+    /// What is missing at the edge, if someone said yes to it. It writes nothing.
+    fn look(&self) -> Result<Ahead, Problem> {
+        let ahead =
+            block_on(look(&self.ledger, &self.edge, &self.origin)).map_err(|error| self.named(error))?;
         if ahead.reached.is_none() && !self.asked.yes {
             return Err(Problem::new("not_confirmed", self.question(&ahead)?));
         }
+        Ok(ahead)
+    }
+
+    fn copy(&self, ahead: Ahead) -> Result<Round, Problem> {
         let (all, upto) = (ahead.commits(), ahead.upto);
         let mut made = 0;
         let mut sign = |_: &_| {
@@ -104,7 +144,8 @@ impl Job<'_> {
                 eprintln!("factkeep: {made} of {all} commits");
             }
         };
-        let copied = block_on(copy(&self.edge, &self.hand, ahead, &mut sign)).map_err(named)?;
+        let copied =
+            block_on(copy(&self.edge, &self.hand, ahead, &mut sign)).map_err(|error| self.named(error))?;
         let pushed = if self.asked.push { Some(self.push()?) } else { None };
         let is_news = copied.commits > 0 || pushed.as_ref().is_some_and(|pushed| pushed.changed);
         Ok(Round { said: said(&self.origin, &copied, pushed.as_ref()), is_news, upto })
@@ -119,12 +160,16 @@ impl Job<'_> {
         } else {
             String::new()
         };
+        let forever = if matches!(self.edge, AnyStore::Vault(_)) {
+            ", and what was pushed cannot be called back"
+        } else {
+            ""
+        };
         let facts = if ahead.facts == 1 { "1 fact".into() } else { format!("{} facts", ahead.facts) };
         Ok(format!(
             "nothing is copied yet. {facts} in `{scope}`, with every old version, who wrote it and what was decided \
              about it, would be copied from the workspace {workspace} at {ledger} to {}{push}.\nThe rights of the \
-             server do not hold there: whoever can open that place reads all of it, and what was pushed cannot be \
-             called back.\nIf you want that, run the same command again with --yes",
+             server do not hold there: whoever can open that place reads all of it{forever}.\nIf you want that, run the same command again with --yes",
             self.place
         ))
     }
@@ -132,7 +177,7 @@ impl Job<'_> {
     fn vault(&self) -> Result<&factkeep_app::VaultStore, Error> {
         match &self.edge {
             AnyStore::Vault(vault) => Ok(vault),
-            _ => Err(Error::Edge("--push is for a copy in Git: leave it out".into())),
+            _ => Err(Error::Edge("only a copy in Git can be pushed".into())),
         }
     }
 
@@ -165,7 +210,7 @@ impl Job<'_> {
             sleep(PAUSE);
             let round = match block_on(self.ledger.changed(upto, 1)) {
                 Ok(new) if new.upto == upto && trouble.is_none() => continue,
-                Ok(_) => self.round(),
+                Ok(_) => self.look().and_then(|ahead| self.copy(ahead)),
                 Err(error) => Err(Error::Away(error.to_string()).into()),
             };
             match round {

@@ -82,6 +82,20 @@ With the code back, 12 passed and one still failed, for a mistake that was real:
 
 The tests of the command itself, in `crates/cli/tests/server/edges.rs`, were written after the command. Their first failures were mistakes in the tests, so they count as proof only through the breaks below.
 
+**A database, task 1.10.** The tests came first. `cargo test -p factkeep --test server databases`, before the command knew `sqlite://`:
+
+```text
+databases::a_write_into_the_database_stops_the_copy --- FAILED
+databases::a_database_is_made_only_after_a_yes --- FAILED
+databases::a_wrong_file_is_left_as_it_was --- FAILED
+databases::a_database_needs_and_holds_no_more_than_a_key_to_read --- FAILED
+databases::a_killed_copy_into_a_database_goes_on --- FAILED
+error: --to is a folder in Git for now: write `vault://` and the folder
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 234 filtered out
+```
+
+`a_database_and_git_give_the_same_answers`, in `crates/app/tests/edge.rs`, passed at its first run. The copy uses only the calls that every store has, so the app needed no new code. Its proof is the breaks below.
+
 ## Broken on purpose
 
 Each was put in alone, seen to fail, and taken out again. The hashes of the sources were the same afterwards.
@@ -106,21 +120,32 @@ Each was put in alone, seen to fail, and taken out again. The hashes of the sour
 | The vault keeps no list of what it writes | all 4 tests of `killed.rs` |
 | Git does not hold the lock of the vault | `a_commit_that_git_finishes_alone_stays` |
 
+For the database:
+
+| Broken | Noticed by |
+| --- | --- |
+| The file is made before the yes | `a_database_is_made_only_after_a_yes` |
+| `--push` is not refused | `a_wrong_file_is_left_as_it_was` |
+| The copy stays in memory | 4 of the 5 tests of the command |
+| No look for later commits | `a_write_into_the_database_stops_the_copy` |
+| The progress is not used | `a_killed_copy_into_a_database_goes_on` and one more |
+| The date of now, or only whole seconds | `a_database_and_git_give_the_same_answers` |
+| A version is left out | `a_database_and_git_give_the_same_answers` |
+
 ## Green
 
 `cargo xtask verify`, at the end:
 
 ```text
-1206 passed, 0 failed, 145 ignored
-Totals: 32 passed, 0 failed (32 items)
+1311 passed, 0 failed, 162 ignored
+Totals: 31 passed, 0 failed (31 items)
 verify passed
 ```
 
-`a_killed_copy_goes_on` kills the real command again and again, more than five times in each run, while it copies 60 commits from a real server. At the end both histories are the same, and Git counts 60 commits. `every_document_works_as_written` follows the page `docs/edges.md` from top to bottom.
+`a_killed_copy_goes_on` kills the real command again and again, more than five times in each run, while it copies 60 commits from a real server. At the end both histories are the same, and Git counts 60 commits. `a_killed_copy_into_a_database_goes_on` does the same with 150 commits and SQLite, and demands that at least three kills fell in the middle of the copy. There the dates are compared too, to the millisecond. `every_document_works_as_written` follows the page `docs/edges.md` from top to bottom.
 
 ## Not run
 
-- **SQLite as an edge**, task 1.10. The copy uses only the calls that every store has, but no test of this change copies into SQLite.
 - **A real host such as GitHub**, and a push that needs a login. The remote in every test is a bare repository in a temporary folder.
 - **Linux and Windows.** The tests that kill a program run on macOS and Linux only, and were seen on macOS.
 - **A power cut.** A killed program was tried, not a computer that stops.

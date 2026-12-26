@@ -18,19 +18,21 @@ fn git(folder: &Path, args: &[&str]) -> String {
 }
 
 /// A team with a server, a person who approves, and someone who keeps a copy and may only read.
-struct World {
-    folder: Folder,
-    server: Server,
-    ana: String,
-    writer: String,
-    reader: String,
-    keeper: Someone,
-    place: PathBuf,
+pub struct World {
+    pub folder: Folder,
+    pub server: Server,
+    pub ana: String,
+    pub writer: String,
+    pub reader: String,
+    pub keeper: Someone,
+    /// The folder that holds the copy, and what `--to` says.
+    pub place: PathBuf,
+    to: &'static str,
     _other_side: TempDir,
 }
 
 impl World {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let folder = Folder::new();
         let ana = folder.key("acme", "people/ana", "approve").1;
         let writer = folder.key("acme", "agents/writer", "work").1;
@@ -45,11 +47,33 @@ impl World {
         git(&place, &["config", "user.name", "Mai"]);
         git(&place, &["config", "user.email", "mai@example.com"]);
         git(&place, &["remote", "add", "origin", other_side.path().to_str().unwrap()]);
-        Self { folder, server, ana, writer, reader, keeper, place, _other_side: other_side }
+        Self {
+            folder,
+            server,
+            ana,
+            writer,
+            reader,
+            keeper,
+            place,
+            to: "vault://shop-facts",
+            _other_side: other_side,
+        }
+    }
+
+    /// The same, but the copy goes into a database that is not there yet.
+    pub fn with_a_database() -> Self {
+        let world = Self::new();
+        let place = world.keeper.work.join("copy");
+        std::fs::create_dir(&place).unwrap();
+        Self { place, to: "sqlite://copy/shop.db", ..world }
+    }
+
+    fn is_in_git(&self) -> bool {
+        self.to.starts_with("vault:")
     }
 
     /// Writes facts in one commit, each on top of the version it has.
-    fn write(&self, facts: &[(&str, Value)]) {
+    pub fn write(&self, facts: &[(&str, Value)]) {
         let keys: Vec<&str> = facts.iter().map(|(key, _)| *key).collect();
         let now = self.server.post(&self.writer, "/v1/store/get", &json!({"keys": keys})).is(200).json();
         let writes = facts.iter().map(|(key, value)| {
@@ -63,21 +87,21 @@ impl World {
 
     fn args(&self, more: &[&str]) -> Vec<String> {
         let from = format!("http://{}", self.server.address);
-        let all = ["edge", "--from", &from, "--scope", "shop", "--to", "vault://shop-facts"];
+        let all = ["edge", "--from", &from, "--scope", "shop", "--to", self.to];
         all.iter().chain(more).map(|arg| (*arg).to_owned()).collect()
     }
 
-    fn command(&self, more: &[&str]) -> Command {
+    pub fn command(&self, more: &[&str]) -> Command {
         let args = self.args(more);
         self.keeper.command(&self.keeper.work, &args.iter().map(String::as_str).collect::<Vec<_>>())
     }
 
-    fn copy(&self, more: &[&str]) -> std::process::Output {
+    pub fn copy(&self, more: &[&str]) -> std::process::Output {
         self.command(more).output().unwrap()
     }
 
     /// What each side says about every version, without what must differ.
-    fn histories(&self) -> [Vec<Value>; 2] {
+    pub fn histories(&self) -> [Vec<Value>; 2] {
         let mut keys = Vec::new();
         for scope in ["shop", "sys/reviews/shop"] {
             let ask = json!({"scope": scope, "page": {"after": null, "limit": 1000}});
@@ -88,31 +112,34 @@ impl World {
             self.server.post(&self.writer, "/v1/store/history", &json!({"keys": keys})).is(200).json();
         let there =
             there["histories"].as_array().unwrap().iter().flat_map(|all| all.as_array().unwrap().clone());
-        let store = format!("vault://{}", self.place.display());
         let here = keys.iter().flat_map(|key| {
-            let said = self.keeper.json(&["--store", &store, "history", key.as_str().unwrap()]);
+            let said = self.keeper.json(&["--store", self.to, "history", key.as_str().unwrap()]);
             said["versions"].as_array().unwrap().clone()
         });
         let plain = |mut record: Value| {
-            record.as_object_mut().unwrap().retain(|name, _| name != "commit" && name != "recorded_at");
+            record.as_object_mut().unwrap().retain(|name, _| {
+                // Git keeps only whole seconds.
+                name != "commit" && (name != "recorded_at" || !self.is_in_git())
+            });
             record
         };
         [there.map(plain).collect(), here.map(plain).collect()]
     }
 
-    fn assert_same(&self) {
+    pub fn assert_same(&self) {
         let [there, here] = self.histories();
         assert_eq!(here, there);
-        assert_eq!(git(&self.place, &["status", "--porcelain", "--untracked-files=all"]), "");
+        if self.is_in_git() {
+            assert_eq!(git(&self.place, &["status", "--porcelain", "--untracked-files=all"]), "");
+        }
     }
 
-    fn last_commit(&self) -> Value {
+    pub fn last_commit(&self) -> Value {
         self.server.post(&self.ana, "/v1/store/changed", &json!({"after": 0, "limit": 1000})).is(200).json()
     }
 
-    fn at_the_edge(&self, args: &[&str]) -> std::process::Output {
-        let store = format!("vault://{}", self.place.display());
-        self.keeper.run(&[&["--store", &store], args].concat())
+    pub fn at_the_edge(&self, args: &[&str]) -> std::process::Output {
+        self.keeper.run(&[&["--store", self.to], args].concat())
     }
 }
 
@@ -298,9 +325,9 @@ fn a_wrong_place_is_named() {
         assert!(err(&output).contains(word), "{word} is not in: {}", err(&output));
     };
     refused("vault://shop-facts", "vault://shop-facts", "--from is the server");
-    refused(&from, "sqlite://facts.db", "a folder in Git for now");
+    refused(&from, "memory://", "vault://");
+    refused(&from, &from, "vault://");
     refused(&from, "vault://nowhere", "git init -b shop-facts");
     std::fs::create_dir(world.place.join("inside")).unwrap();
     refused(&from, "vault://shop-facts/inside", "git worktree add");
-    assert!(!world.keeper.work.join("facts.db").exists());
 }

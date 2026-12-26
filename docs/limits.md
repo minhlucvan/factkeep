@@ -13,7 +13,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
 - **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
-- **Only a server can be copied, and only into Git:** see [Copies in Git](edges.md#what-to-know). No command copies a vault to SQLite or back.
+- **Only a server can be copied, into Git or SQLite:** see [Copies of a server](edges.md#what-to-know). No command copies a vault to SQLite or back.
 - **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
 ## Names that belong to Factkeep

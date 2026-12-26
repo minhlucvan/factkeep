@@ -10,5 +10,5 @@ The owner said go on 26 December 2026. Task 1.1 can run at once. The rest starts
 - [x] 1.6 Git: the push of one branch, only forward. `cargo test -p factkeep`
 - [x] 1.7 Kill the copy at many points, and compare both histories each time
 - [x] 1.8 Guide with an invented team, limits, `SECURITY.md`, and the words "Ledger" and "Edge" in the glossary. `cargo xtask verify`
-- [ ] 1.9 Breaks on purpose: leave out a version, a date, the progress and the check for foreign commits, and see a test fail
-- [ ] 1.10 SQLite as an edge, with its scenario. It starts after the lead has seen the Git edge
+- [x] 1.9 Breaks on purpose: leave out a version, a date, the progress and the check for foreign commits, and see a test fail
+- [x] 1.10 SQLite as an edge, with its scenario. It started after the lead had seen the Git edge. `cargo test -p factkeep --test server databases`

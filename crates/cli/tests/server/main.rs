@@ -8,6 +8,7 @@ mod bundles;
 mod client;
 mod commands;
 mod computers;
+mod databases;
 mod edges;
 mod files;
 mod joining;

@@ -15,6 +15,7 @@ use factkeep_contract::{
     MAX_PART, Page, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
+use factkeep_store_sqlite::SqliteStore;
 use factkeep_store_vault::VaultStore;
 use serde_json::json;
 
@@ -257,6 +258,38 @@ fn a_scope_is_copied_with_its_history() {
     let commits = place.commits();
     assert_eq!(place.copy(&ledger).unwrap().commits, 0);
     assert_eq!(place.commits(), commits);
+}
+
+/// Scenario: edge-stores: The same scope goes to a database
+#[test]
+fn a_database_and_git_give_the_same_answers() {
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let hand = Hand::new(moment(START));
+    let file = folder.path().join("shop.db");
+    let database = || SqliteStore::open(&file, hand.clock()).unwrap();
+    let ahead = block_on(look(&ledger, &database(), &origin())).unwrap();
+    let copied = block_on(copy(&database(), &hand, ahead, &mut |_| {})).unwrap();
+    assert_eq!((copied.commits, copied.edge), (5, Some(progress(&place))));
+    // Here every date is the very one of the server.
+    assert_eq!(versions(&database()), versions(&ledger.store));
+
+    let clock = ledger.clock();
+    let answers = |store: AnyStore, view: View| {
+        let facts = Facts::new(store, clock.clone()).at(view).unwrap();
+        seen(block_on(facts.find(&scope("shop"), 100)).unwrap().facts)
+    };
+    for millis in (START - 1_000..START + 65_000).step_by(250) {
+        for view in [View::AsOf(moment(millis)), View::PublicBy(moment(millis))] {
+            let here = Facts::new(Arc::clone(&ledger.store), clock.clone()).at(view).unwrap();
+            let here = seen(block_on(here.find(&scope("shop"), 100)).unwrap().facts);
+            assert_eq!(answers(AnyStore::Sqlite(database()), view), here, "{view:?}");
+            if millis % 1_000 == 0 {
+                assert_eq!(answers(place.open().0, view), here, "{view:?}");
+            }
+        }
+    }
 }
 
 /// Scenario: edge-stores: Git keeps only whole seconds

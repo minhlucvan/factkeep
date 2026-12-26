@@ -338,10 +338,10 @@ that decides nothing. An agent needs neither, because the person who is logged i
         #[command(subcommand)]
         order: Option<Order>,
     },
-    /// Copy a scope of a server into a folder in Git, with its whole history. Run it again for what is new
+    /// Copy a scope of a server into Git or SQLite, with its whole history. Run it again for what is new
     #[command(after_help = "\
 Example: factkeep edge --from https://facts.example.com --scope shop --to vault://shop-facts --push
-The folder has a branch of its own, and only this command writes there. The guide is docs/edges.md.")]
+Only this command writes there, and a folder in Git has a branch of its own. The guide is docs/edges.md.")]
     Edge(EdgeAsk),
     #[command(flatten)]
     Team(TeamCommand),
@@ -394,16 +394,16 @@ pub struct EdgeAsk {
     /// This key and everything below it, with the reviews of it
     #[arg(long, value_name = "KEY", value_parser = scope)]
     pub scope: Key,
-    /// vault:// and a folder that is there, with a Git branch for this copy alone
+    /// vault:// and a folder that is there, with a Git branch for this copy alone. Or sqlite:// and a file
     #[arg(long, value_name = "ADDRESS")]
     pub to: String,
-    /// Push that branch too, with your own Git login. It only adds commits there
+    /// Push that branch too, with your own Git login. It only adds commits there. Not for SQLite
     #[arg(long)]
     pub push: bool,
     /// Go on, and copy what is new every few seconds, until Ctrl-C
     #[arg(long)]
     pub watch: bool,
-    /// Yes to the first copy: whoever can open the folder reads everything in it
+    /// Yes to the first copy: whoever can open the place reads everything in it
     #[arg(long)]
     pub yes: bool,
 }

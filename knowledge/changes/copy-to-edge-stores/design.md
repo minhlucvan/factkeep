@@ -49,6 +49,16 @@ A killed program can leave a Git behind that still commits. So Git gets the lock
 
 **A folder that is the top of its repository.** In a folder inside a repository, a push would send the commits of other people too.
 
+## SQLite
+
+The copy is the same code, because it uses only the calls that every store has. Three things differ:
+
+- **To open a database makes its file.** So before the yes, and before the first look at the server is done, the command compares with an empty store in memory. Only then it makes the file.
+- **Dates are exact,** because SQLite keeps milliseconds.
+- **`--push` is refused,** because there is no branch. Whoever wants to share the facts makes a copy in Git.
+
+SQLite writes the facts and the progress in one transaction, so a killed program leaves all of a commit or nothing.
+
 ## What the command checks each time
 
 Before it writes, it looks whether each commit at the edge wrote its own version of `sys/edge`, whether there is a later one, whether a note was edited or deleted, and whether the last copied commit is still the same on the server. The last one finds a server that was set up again from an old backup. It does not compare older commits each time: someone who rewrites the history of the branch is found only if the numbers or the last commit no longer agree.
