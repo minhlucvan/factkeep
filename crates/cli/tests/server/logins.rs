@@ -203,6 +203,14 @@ impl World<'_> {
             ("GET", &page, Value::Null, 200),
             ("GET", "/api/pages", Value::Null, 200),
             ("GET", "/api/pages/find", Value::Null, 200),
+            ("POST", "/api/collection", json!({"in": "teas"}), 200),
+            (
+                "POST",
+                "/api/collection/save",
+                json!({"in": own, "views": {"views": [{"name": "All", "layout": "list"}]}}),
+                200,
+            ),
+            ("POST", "/api/page/field", json!({"key": "teas/none", "name": "a", "now": "b"}), 404),
             (
                 "POST",
                 "/api/page/save",

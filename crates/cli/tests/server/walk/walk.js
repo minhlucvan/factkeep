@@ -1310,7 +1310,7 @@ async function pages(step) {
   });
   await step("a place without a page of its own lists what is in it", async () => {
     all(".crumbs a").at(-1).click();
-    await until("the place", () => text("h1") === "black" && text(".below").includes("Assam"));
+    await until("the place", () => text("h1") === "black" && text(".collection").includes("Assam"));
     is("open in the list too", open("Pages below black").getAttribute("aria-expanded") === "true");
   });
   await step("words are found, and the address can be shared", async () => {
@@ -1458,10 +1458,194 @@ async function spaces(step) {
   });
 }
 
+// ---- Collections ----
+
+const tea = (name, front, title) => document_(`teas/${name}`, null, `---\n${front}\n---\n\n# ${title}\n\n* _mild_\n`, title);
+const rowOf = (title) => all(".collection [data-key]").find((it) => it.textContent.includes(title));
+const cellOf = (title, name) => [...rowOf(title).querySelectorAll("button")].find((it) => it.dataset.name === name);
+const titles = () => all(".collection .go").map((link) => link.textContent.trim());
+const put = (box, value) => {
+  box.value = value;
+  box.dispatchEvent(new view.Event("input", { bubbles: true }));
+  box.dispatchEvent(new view.Event("change", { bubbles: true }));
+};
+const strike = (box, key) => box.dispatchEvent(new view.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+const textOf = async (name) => (await as("people/di", "/v1/store/get", { keys: [name], at: "latest" })).records[0].fact.value._artifact.body.markdown;
+
+async function collection(step) {
+  const zhu = "kind:  green # ours\nleft: 90\ntested: 2026-02-06\nsold: true";
+  await push("people/di", [tea("zhu", zhu, "Zhu"), tea("assam", "kind: black\nleft: 810\ntested: 2026-01-30\nsold: false", "Assam"), tea("old/keemun", "kind: black\nleft: 1200", "Keemun"), tea("evil", `kind: ${JSON.stringify(EVIL)}\nleft: 5`, "Odd"), document_("alone", null, "Nothing below", "Alone")]);
+
+  await step("a folder is a table of its pages with their properties", async () => {
+    await load("/pages/teas");
+    await until("the table", () => titles().length === 4);
+    is("the columns", all(".collection thead th").map((it) => it.textContent.trim()).join() === "Page,kind,left,tested,sold");
+    is("only text", !ran && !one(".collection img") && rowOf("Odd").textContent.includes("<img"));
+  });
+  await step("a value is changed where it stands, and no other byte", async () => {
+    cellOf("Zhu", "left").click();
+    const box = await until("a field", () => one(".collection td input"));
+    is("the keyboard is in it", page.activeElement === box && box.value === "90");
+    put(box, "75");
+    strike(box, "Escape");
+    await until("as it was", () => !one(".collection td input") && cellOf("Zhu", "left").textContent === "90");
+    cellOf("Zhu", "left").click();
+    put(one(".collection td input"), "80");
+    strike(one(".collection td input"), "Enter");
+    await until("it is there", () => cellOf("Zhu", "left")?.textContent === "80");
+    is("the text", await textOf("teas/zhu") === `---\n${zhu.replace("90", "80")}\n---\n\n# Zhu\n\n* _mild_\n`);
+    cellOf("Zhu", "sold").click();
+    await until("no", () => cellOf("Zhu", "sold")?.textContent === "No");
+  });
+  await step("someone was faster: both values are known, and what was typed stays", async () => {
+    cellOf("Assam", "left").click();
+    const box = await until("a field", () => one(".collection td input"));
+    put(box, "700");
+    await as("people/di", "/v1/team/push", { artifacts: [{ ...tea("assam", "kind: black\nleft: 650\ntested: 2026-01-30\nsold: false", "Assam"), saw: 1 }] });
+    await pause(1500);
+    is("nothing takes the field away", one(".collection td input")?.value === "700");
+    strike(one(".collection td input"), "Enter");
+    await until("theirs is said", () => news().includes("650"));
+    is("mine is still there", one(".collection td input").value === "700");
+    strike(one(".collection td input"), "Enter");
+    await until("now mine", () => cellOf("Assam", "left")?.textContent === "700");
+  });
+  await step("words, a condition and an order", async () => {
+    type(field("find in collection"), "keem");
+    await until("found", () => titles().join() === "Keemun" && text(".collection").includes("1 of 4"));
+    type(field("find in collection"), "");
+    await until("all", () => titles().length === 4);
+    one(".change-view > summary").click();
+    await click("Add a condition");
+    put(field("condition field"), "left");
+    put(field("condition test"), "over");
+    put(field("condition value"), "100");
+    await until("two", () => titles().length === 2);
+    put(field("order"), "left");
+    put(field("direction"), "down");
+    await until("the largest first", () => titles().join() === "Keemun,Assam");
+    is("it is only here so far", text(".collection").includes("Only you see this"));
+    await click("Undo the changes");
+    await until("as saved", () => titles().length === 4);
+  });
+  await step("a board has a column for each value, and a page moves with the keyboard or the mouse", async () => {
+    await click("New view");
+    put(field("view name"), "By kind");
+    put(field("layout"), "board");
+    put(field("groups"), "kind");
+    const group = (name) => all(".collection .group").find((it) => it.querySelector("h3").textContent.startsWith(name));
+    await until("the columns", () => group("black") && group("green") && group("No kind"));
+    const to = rowOf("Assam").querySelector("select");
+    put(to, [...to.options].find((it) => it.textContent === "green").value);
+    await until("it moved", () => group("green").textContent.includes("Assam"));
+    is("the text", (await textOf("teas/assam")).includes("kind: green\nleft: 700\n"));
+    const data = new view.DataTransfer();
+    const drag = (it, kind) => it.dispatchEvent(new view.DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: data }));
+    drag(rowOf("Keemun"), "dragstart");
+    drag(group("green"), "dragover");
+    drag(group("green"), "drop");
+    await until("it moved too", () => group("green").textContent.includes("Keemun"));
+    is("the empty one stays", !group("black") || !group("black").querySelector("[data-key]"));
+    await click("Save for everybody");
+    await until("saved", () => !text(".collection").includes("Only you see this"));
+  });
+  await step("the view is there again, and has an address", async () => {
+    await load("/pages/teas");
+    await until("two views", () => all(".views a").map((it) => it.textContent).join() === "All,By kind");
+    await click("By kind");
+    await until("the board", () => all(".collection .group").length > 1);
+    const here = page.location.pathname + page.location.search;
+    is(`the address: ${here}`, here === "/pages/teas?view=By+kind");
+    await load(here);
+    await until("the board again", () => all(".collection .group").length > 1);
+  });
+  await step("a calendar, cards and a list", async () => {
+    one(".change-view > summary").click();
+    put(field("layout"), "calendar");
+    put(field("groups"), "tested");
+    await until("February", () => text(".month").includes("February 2026") && all(".day [data-key]").length === 1);
+    await click("Earlier");
+    await until("January", () => text(".month").includes("January 2026") && text(".days").includes("Assam"));
+    put(field("layout"), "gallery");
+    await until("cards", () => all(".cards [data-key]").length === 4);
+    put(field("layout"), "list");
+    await until("lines", () => all(".lines [data-key]").length === 4);
+    await click("Undo the changes");
+  });
+  await step("what someone else writes comes by itself", async () => {
+    await load("/pages/teas");
+    await until("the table", () => titles().length === 4);
+    await push("people/cy", [tea("new", "kind: white", "Bai")]);
+    await until("the new one", () => titles().includes("Bai"));
+  });
+  await step("a page alone is no collection, and one with pages below shows them", async () => {
+    await load("/pages/alone");
+    await until("the page", () => text("h1") === "Alone");
+    is("nothing below", !one(".collection"));
+    await push("people/cy", [document_("teas", null, "All of them", "Our teas")]);
+    await load("/pages/teas");
+    await until("both", () => text(".page").includes("All of them") && titles().length === 5);
+  });
+  await step("a phone is wide enough", async () => {
+    for (const where of ["/pages/teas", "/pages/teas?view=By+kind"]) {
+      await load(where, 375);
+      await until("the pages", () => titles().length >= 5);
+      one(".change-view > summary").click();
+      is(`nothing is cut off: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
+    }
+  });
+  await step("who only reads changes nothing, and can still look in their own way", async () => {
+    await set({ who: "people/bo" });
+    await load("/pages/teas");
+    await until("the table", () => titles().length === 5);
+    is("no field", !cellOf("Zhu", "left") && !named("New view"));
+    one(".change-view > summary").click();
+    put(field("order"), "left");
+    await until("ordered", () => titles()[0] === "Odd");
+    is("nothing to save", !named("Save for everybody") && !!named("Undo the changes"));
+  });
+}
+
+async function many_pages(step) {
+  const kinds = ["black", "green", "white", "red"];
+  const all_ = Array.from({ length: 5000 }, (_, at) => tea(`p${String(at).padStart(4, "0")}`, `kind: ${kinds[at % 4]}\nleft: ${at}\ntested: 2026-0${1 + at % 9}-1${at % 10}`, `Tea ${at}`));
+  for (let at = 0; at < all_.length; at += 250) await as("people/di", "/v1/team/push", { artifacts: all_.slice(at, at + 250) });
+  const within = async (what, look, most = 1000) => {
+    const start = performance.now();
+    await until(what, look);
+    const took = Math.round(performance.now() - start);
+    took_.push(`${what} ${took} ms`);
+    is(`${what} took ${took} ms`, took < most);
+  };
+  const took_ = [];
+  await load("/pages");
+  await step("5,000 pages are there within a second", async () => {
+    await until("the list", () => all("#side a").length);
+    all("#side a").find((it) => it.textContent.trim() === "teas").click();
+    await within("the first pages", () => titles().includes("Tea 0") && text(".collection").includes("5,000 pages"));
+    is("not all at once", titles().length <= 100 && all("#side li").length < 300);
+  });
+  await step("and so is what was found", async () => {
+    type(field("find in collection"), "tea 4321");
+    await within("one page", () => titles().join() === "Tea 4321");
+    type(field("find in collection"), "");
+    await until("all", () => titles().length === 100);
+  });
+  await step("more comes when it is wanted, also in a board", async () => {
+    await click("Show more");
+    await within("200 rows", () => titles().length === 200);
+    one(".change-view > summary").click();
+    put(field("groups"), "kind");
+    put(field("layout"), "board");
+    await within("the board", () => all(".collection .group").length === 5 && text(".group h3").includes("1,250"));
+  });
+  await step(`it took: ${took_.join(", ")}`, async () => {});
+}
+
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

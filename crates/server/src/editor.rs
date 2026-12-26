@@ -17,7 +17,7 @@ use crate::refused::Refused;
 use crate::routes::may_write;
 
 /// How often to join anew if someone else saves in the same moment.
-const TRIES: usize = 20;
+pub(crate) const TRIES: usize = 20;
 /// For so many milliseconds do the versions of one person count as one change.
 const AT_ONCE: u64 = 10 * 60_000;
 
@@ -72,11 +72,7 @@ pub(crate) struct Save {
 /// Saves a page. If someone else saved it meanwhile, both changes are joined, or both are shown.
 pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
     may_write(&caller.who)?;
-    if !is_listed(key) {
-        return Err(Refused::invalid(format!(
-            "`{key}` is no page that anyone changes: say yes to it, or send it back with a sentence"
-        )));
-    }
+    is_page(key)?;
     for _ in 0..TRIES {
         let history = history(caller, key)?;
         let newest = history.iter().max_by_key(|record| record.version);
@@ -104,31 +100,48 @@ pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Re
             return Ok(answer(shown(caller, newest, newest.version)?, false, faster));
         }
         (artifact.title, artifact.body) = (title, Body::Markdown(text));
-        let made = Made { key: key.clone(), saw: now, artifact: artifact.to_value() };
-        let push = Push {
-            held: None,
-            used: Vec::new(),
-            artifacts: vec![made],
-            facts: Vec::new(),
-            done: false,
-            note: String::new(),
-            stays: BTreeMap::new(),
-            next: Vec::new(),
-        };
-        match block_on(caller.workspace.team.push(&caller.who, &push)) {
-            // Someone was faster between our look and our write.
-            Err(Error::Conflict(_)) => {}
-            Err(error) => return Err(error.into()),
-            Ok(pushed) => {
-                let written = pushed.written.first().map(|written| written.version);
-                let history = self::history(caller, key)?;
-                let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
-                let page = shown(caller, at(&history, written.unwrap_or(newest))?, newest)?;
-                return Ok(answer(page, true, faster));
-            }
+        if let Some(written) = write(caller, key, now, &artifact)? {
+            let history = self::history(caller, key)?;
+            let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
+            return Ok(answer(shown(caller, at(&history, written)?, newest)?, true, faster));
         }
     }
     Err(Refused::busy("many people save this page at this moment: save it again"))
+}
+
+/// Refuses what we keep for ourselves.
+pub(crate) fn is_page(key: &Key) -> Result<(), Refused> {
+    if is_listed(key) {
+        return Ok(());
+    }
+    Err(Refused::invalid(format!(
+        "`{key}` is no page that anyone changes here: a draft waits for a yes or a sentence, and the views of a \
+         collection are changed where they are shown"
+    )))
+}
+
+/// Writes a new version. `None` means that someone was faster between our look and our write.
+pub(crate) fn write(
+    caller: &Caller,
+    key: &Key,
+    saw: Option<Version>,
+    artifact: &Artifact,
+) -> Result<Option<Version>, Refused> {
+    let push = Push {
+        held: None,
+        used: Vec::new(),
+        artifacts: vec![Made { key: key.clone(), saw, artifact: artifact.to_value() }],
+        facts: Vec::new(),
+        done: false,
+        note: String::new(),
+        stays: BTreeMap::new(),
+        next: Vec::new(),
+    };
+    match block_on(caller.workspace.team.push(&caller.who, &push)) {
+        Err(Error::Conflict(_)) => Ok(None),
+        Err(error) => Err(error.into()),
+        Ok(pushed) => Ok(Some(pushed.written.first().ok_or_else(|| gone(key))?.version)),
+    }
 }
 
 fn answer(mut page: Value, written: bool, joined: bool) -> Value {
@@ -148,7 +161,7 @@ fn both(clashes: &[Clash], newest: Option<Version>) -> Refused {
     Refused::with(StatusCode::CONFLICT, "both", message, more)
 }
 
-fn gone(key: &Key) -> Refused {
+pub(crate) fn gone(key: &Key) -> Refused {
     Refused::not_found(format!("there is no page `{key}`: look for its name in the list of pages"))
 }
 
@@ -164,7 +177,7 @@ fn at(history: &[Record], version: Version) -> Result<&Record, Refused> {
 }
 
 /// The page and its text.
-fn page(record: &Record) -> Result<(Artifact, String), Refused> {
+pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
     match Artifact::read(&record.fact) {
         Some(Ok(artifact)) => match &artifact.body {
             Body::Markdown(text) => {

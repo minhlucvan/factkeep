@@ -2,7 +2,9 @@
 
 mod artifact;
 mod bundles;
+mod collections;
 mod editing;
+mod fields;
 mod past;
 mod plain;
 mod playbooks;
@@ -23,9 +25,11 @@ pub use artifact::{
     blocks, find, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
+pub use collections::{Column, Group, PageRow, arranged, columns};
 pub use editing::{
     Clash, Item, Kind, Left, Line, Look, Part, Row, Says, Side, Unsaved, Word, joined, parts, saved,
 };
+pub use fields::{Field, Held, Unwritten, fields, with_field};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::playbook_problem;
