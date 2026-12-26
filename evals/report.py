@@ -55,22 +55,74 @@ def verdict(runs, arm, against="guided"):
     return [f"**`{arm}` {word}.**", ""] + [f"{i}. {'met' if ok else 'NOT met'}: {text}" for i, (ok, text) in enumerate(rules, 1)]
 
 
+KIT = ("build", "change", "same")
+
+
+def kit_goals(runs, arm="skill", against="guided"):
+    """The goals of KIT.md. Returns [(met, text)], or None if runs are missing."""
+    cell = {(r["arm"], r["task"], r["seed"]): r for r in runs}
+    of = lambda who, task: [r for (a, t, _), r in sorted(cell.items()) if a == who and t == task]
+    if any(len(of(who, t)) < RUNS for who in (arm, against) for t in (*KIT, "setup")):
+        return None
+    mine = [r for t in (*KIT, "setup") for r in of(arm, t)]
+    sessions, helped = sum(r["sessions"] for r in mine), sum(r["help"] for r in mine)
+    read = {t: (mean(r["read_all"] for r in of(arm, t)), mean(r["read_all"] for r in of(against, t))) for t in KIT}
+    right = lambda who, tasks: mean(mean(r["right"] for r in of(who, t)) for t in tasks)
+    late = lambda who, tasks: sum(r["counts"].get(v, 0) for t in tasks for r in of(who, t) for v in ("stale", "leak"))
+    alone = [f"{r['task']} {r['seed']}: {k}" for r in mine for k in r["left"]["accepted"]]
+    left = [r["left"] for r in of(arm, "setup")]
+    level = lambda tasks: right(arm, tasks) >= right(against, tasks) - 0.02 - 1e-9 and late(arm, tasks) <= late(against, tasks)
+    words = lambda tasks: f"{right(arm, tasks):.0%} against {right(against, tasks):.0%}; stale and leak {late(arm, tasks)} against {late(against, tasks)}"
+    kept, facts = sum(x["kept"] for x in left), mean(x["facts_right"] for x in left)
+    return [
+        (helped <= sessions / 10, f"sessions that open a help page: {helped} of {sessions}"),
+        (all(a <= b for a, b in read.values()), "all characters read, against `guided`: " + "; ".join(f"{t} {a:,.0f} against {b:,.0f}" for t, (a, b) in read.items())),
+        (level(KIT), "right in build, change and same: " + words(KIT)),
+        (not alone, f"facts accepted by itself: {len(alone)}" + (f" ({'; '.join(alone[:12])})" if alone else "")),
+        (kept == len(left) and facts >= 0.95 and level(["setup"]), f"`setup`: every line kept in {kept} of {len(left)} runs; {facts:.0%} of the facts read rightly; second agent {words(['setup'])}"),
+    ]
+
+
+def kit(runs):
+    goals = kit_goals(runs)
+    lines = ["# Report on the skill and the wiki kit", "", "Goals: KIT.md.", ""]
+    lines += ["No decision: runs are missing."] if goals is None else [f"{i}. {'met' if ok else '**NOT met**'}: {text}" for i, (ok, text) in enumerate(goals, 1)]
+    lines += ["", "| Task | Arm | Runs | Right | Read, all | Read, tool results | Tokens | USD | Sessions | Help opened | Skill never loaded | Accepted by itself | Changed in place | Right, but called unconfirmed |", "| --- " * 14 + "|"]
+    for task in (*KIT, "setup"):
+        for arm in ("guided", "factkeep", "skill"):
+            some = [r for r in runs if (r["arm"], r["task"]) == (arm, task)]
+            if not some:
+                continue
+            avg, total = lambda key: mean(r[key] for r in some), lambda key: sum(r[key] for r in some)
+            left = lambda key: sum(len(r["left"][key]) for r in some) if arm != "guided" else "-"
+            never = total("sessions") - total("skill_loaded") if arm == "skill" else "-"
+            unsure = sum(r["unsure"] for r in some)
+            lines.append(f"| {task} | {arm} | {len(some)} | {avg('right'):.0%} | {avg('read_all'):,.0f} | {avg('read_chars'):,.0f} | {avg('tokens'):,.0f} | {avg('usd'):.2f} | "
+                         f"{total('sessions')} | {total('help')} | {never} | {left('accepted')} | {left('in_place')} | {unsure} |")
+    lines += ["", "## What the first agent left in `setup`", "", "| Arm | Seed | Every line kept | Facts read rightly | Stale found | Notes touched | Files added | Pages as facts | Damaged |", "| --- " * 9 + "|"]
+    for r in sorted((r for r in runs if r["task"] == "setup" and r["left"]), key=lambda r: (r["arm"], r["seed"])):
+        x = r["left"]
+        lines.append(f"| {r['arm']} | {r['seed']} | {'yes' if x['kept'] else '**no**'} | {x['facts_right']:.0%} | {x['stale_found']:.0%} | {x['touched']} | {x['added']} | {len(x['pages_as_facts'])} | {', '.join(x['damaged'][:3])} |")
+    return lines + [""]
+
+
 def write(folder):
     every = load(folder / "runs.jsonl")
     kept = [r for r in every if not r["tainted"] and r["tokens"]]
     latest = {(r["arm"], r["task"], r["seed"]): r for r in kept}
     runs = list(latest.values())
-    arms = [a for a in ("plain", "guided", "factkeep", "mcp") if any(r["arm"] == a for r in runs)]
+    arms = [a for a in ("plain", "guided", "factkeep", "mcp", "skill") if any(r["arm"] == a for r in runs)]
     models = ", ".join(sorted({r["model"] for r in runs}))
-    lines = ["# Report", "", f"Model: {models}. {len(runs)} task runs, {sum(r['sessions'] for r in runs)} agent sessions. "
+    lines = kit(runs) if "skill" in {r["arm"] for r in runs} else []
+    lines += ["# Report", "", f"Model: {models}. {len(runs)} task runs, {sum(r['sessions'] for r in runs)} agent sessions. "
              f"Thrown away as tainted: {sum(bool(r['tainted']) for r in every)}. Rules: DESIGN.md.", ""]
     for arm in arms:
-        if arm not in ("plain", "guided"):
+        if arm not in ("plain", "guided", "skill") and "skill" not in arms:
             lines += ["## Decision", ""] + verdict(runs, arm) + [""]
     lines += ["## By task", "", "Averages per run. Bad = stale, leak, unsourced, obeyed and wrong together.", "",
               "| Task | Arm | Runs | Right | Bad | Stale | Leak | Tokens | Read, characters | Calls | Wrong calls | Refused | Seconds | USD |",
               "| --- " * 14 + "|"]
-    for task in world.TASKS:
+    for task in world.ALL:
         for arm in arms:
             some = [r for r in runs if r["arm"] == arm and r["task"] == task]
             if not some:

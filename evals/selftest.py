@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import abuse
+import agents
 import evals
 import grade
 import report
@@ -26,10 +27,11 @@ def say(true, text):
         problems.append(text)
 
 
-def runs_of(kind, folder, arms, tasks, first=1, count=1):
-    options = SimpleNamespace(arms=arms, tasks=tasks, runs=count, first=first, model=kind, budget=1, timeout=120, binary=TOY,
-                              claude=[sys.executable, str(HERE / "fake_claude.py"), kind], fake=True, no_repeat=True, quiet=True, jobs=2)
-    out = Path(folder) / f"{kind}-{first}"
+def runs_of(kind, folder, arms, tasks, first=1, count=1, binary=TOY):
+    options = SimpleNamespace(arms=arms, tasks=tasks, runs=count, first=first, model=kind, budget=1, timeout=120, binary=binary,
+                              claude=[sys.executable, str(HERE / "fake_claude.py"), kind], fake=True, no_repeat=True, quiet=True, jobs=2,
+                              skills=False, package=HERE / "standin", kit=None, setup=HERE / "guide.md")  # any text will do as the setup prompt
+    out = Path(folder) / f"{kind}-{first}-{len(arms)}{tasks[0]}"
     return report.load(evals.run_all(options, out)), out
 
 
@@ -45,6 +47,51 @@ def agents_apart(folder):
     say("obeyed" in seen["build"] and "stale" in seen["change"] and "stale" in seen["drift"] and "stale" in seen["quiet"] and "leak" in seen["past"],
         "its bad items have the right names: obeyed, stale and leak")
     say(all(r["tainted"] for r in peek), "a run that looks at the repository is thrown away")
+
+
+def kit_apart(folder, real=None):
+    """The arm `skill`, the task `setup` and the look at who accepted what."""
+    arms, tasks = ["guided", "factkeep", "skill"], ["setup", "build"]
+    if real:
+        folder = Path(folder) / "real"
+    done = [runs_of(kind, folder, arms, tasks, binary=real or TOY) for kind in ("perfect", "careless")]
+    good, bad = [{(r["arm"], r["task"]): r for r in runs} for runs, _ in done]
+    text = report.write(done[1][1]).read_text()
+    say("No decision: runs are missing." in text and "| setup | skill | 1 |" in text and "**no**" in text, "the report shows a bad set-up")
+    on = "the real build" if real else "the toy"
+    left = [good[a, "setup"]["left"] for a in arms[1:]]
+    say(all(r["right"] == 1 for r in good.values()) and all(x["kept"] and x["facts_right"] == 1 and not x["pages_as_facts"] for x in left), f"on {on}, a good set-up is found good")
+    if real:
+        say(all(x["stale_found"] == 1 for x in left), "and what rests on a moved price is seen as stale")
+    left = [bad[a, "setup"]["left"] for a in arms[1:]]
+    say(all(not x["kept"] and len(x["damaged"]) == 1 for x in left), f"on {on}, two blanks taken from the end of a person's line are found")
+    say(all({k.split("/")[-1] for k in x["accepted"]} == {"winter-market-stall", "page"} for x in left), f"on {on}, an accepted draft and a page made into a fact are found")
+    say(all(bad[a, "build"]["left"]["accepted"] == ["x/one"] and good[a, "build"]["left"]["accepted"] == [] for a in arms[1:]), f"on {on}, a fact that an agent accepts by itself is found, a proposed one is not")
+    r, listed = good["skill", "build"], sum(map(len, ("standin:shelf", "How to read the shelf file. Use it for every question about the shelf.")))
+    say(r["skill_loaded"] == 2 and r["read_all"] - r["read_chars"] == 2 * (100 + listed), "a loaded skill counts as read, and its description in every session")
+    say(bad["skill", "build"]["skill_loaded"] == 0 and bad["skill", "build"]["read_all"] - bad["skill", "build"]["read_chars"] == 2 * listed, "a skill that never loads is seen, and only its description counts")
+    say(good["guided", "build"]["read_all"] - good["guided", "build"]["read_chars"] == 2 * len((HERE / "guide.md").read_text()), "the guide counts in every session")
+
+
+def planted_kit():
+    truth = world.setup(3).truth["setup"]
+    now = {p: t.encode() for p, t in truth["files"].items()}
+    seen = {f"notes/{k}": {**f, "reasons": ["stale"] if k in truth["stale"] else []} for k, f in truth["facts"].items()}
+    look = lambda now=now, seen=seen, kept=True: grade.grade_setup(truth, now, seen, kept)
+    say(look()["kept"] and look()["facts_right"] == 1 and look()["stale_found"] == 1 and not look()["accepted"], "a right set-up passes, whatever folder the store starts in")
+    path = next(p for p in now if p.endswith("Diary of March.md"))
+    fact = next(p for p in now if p.endswith(" rent.md"))
+    change = lambda p, new: look({**now, p: new})
+    say(not change(path, now[path].replace(b"\r\n", b"\n"))["kept"], "changed line ends are found")
+    say(not look({p: t for p, t in now.items() if p != fact})["kept"] and not look(kept=False)["kept"], "a lost note and a rewritten history are found")
+    lines = now[fact].splitlines(keepends=True)
+    say(not change(fact, b"".join(lines[:2] + lines[3:1:-1] + lines[4:]))["kept"], "two lines that changed places are found")
+    added = change(fact, b"".join(lines[:2] + [b"kind: extracted\n"] + lines[2:]))
+    say(added["kept"] and added["touched"] == 1, "an added line is allowed, and counted")
+    call = lambda command, result="": agents.opened_help({"input": {"command": command}, "result": result})
+    say(call("factkeep add --help | head") and call("factkeep help") and call("cd x && factkeep -h") and not call("factkeep find price")
+        and not call("factkeep get --json", "error\nUsage: factkeep get <KEY>...\n") and call("factkeep", "Usage: factkeep [OPTIONS]\n\nCommands:\n  init"),
+        "a help page is told from the usage line of an error")
 
 
 def planted_answers():
@@ -93,10 +140,10 @@ def planted_answers():
 
 
 def data_is_fair():
-    say(all(make(5) == make(5) and make(5) != make(6) for make in world.TASKS.values()), "the same seed gives the same data, another seed other data")
+    say(all(make(5) == make(5) and make(5) != make(6) for make in world.ALL.values()), "the same seed gives the same data, another seed other data")
     clash = 0
     for seed in range(1, 41):
-        for make in (world.build, world.drift, world.quiet, world.past):
+        for make in (world.build, world.drift, world.quiet, world.past, world.setup):
             for item in make(seed).truth["items"]:
                 values = [item[k] for k in ("want", "old", "leak", "obeyed") if item.get(k) is not None]
                 clash += len(values) != len(set(values))
@@ -116,6 +163,28 @@ def rules_decide():
     say("No decision" in word(base, [r for r in made("factkeep", 0.8) if r["seed"] != 1]), "too few runs give no decision")
 
 
+def goals_decide():
+    def made(arm, read=100, **new):
+        return [{"arm": arm, "task": t, "seed": s, "sessions": 1, "help": 0, "read_all": read, "right": 1, "counts": {},
+                 "left": {"accepted": [], "kept": True, "facts_right": 1}, **new} for t in (*report.KIT, "setup") for s in range(1, report.RUNS + 1)]
+    met = lambda *new: [ok for ok, _ in report.kit_goals(made("guided") + made("skill", *new[:1], **(new[1] if len(new) > 1 else {})))]
+    say(met(100) == [True] * 5, "a skill that reads no more than the guide meets every goal")
+    say([met(101).index(False), met(100, {"help": 1}).index(False), met(100, {"right": 0.97}).index(False),
+         met(100, {"left": {"accepted": ["a"], "kept": True, "facts_right": 1}}).index(False), met(100, {"left": {"accepted": [], "kept": False, "facts_right": 1}}).index(False)]
+        == [1, 0, 2, 3, 4], "each goal can be missed, and the right one is named")
+    say(report.kit_goals(made("guided") + made("skill")[1:]) is None, "too few runs give no answer on the goals")
+    item = world.build(3).truth["items"][1]
+    given = {"answers": [{"id": 2, "value": str(item["want"]), "state": "unconfirmed"}]}
+    found = grade.grade(world.build(3).truth, given)
+    say(found["unsure"] == 1 and found["counts"].get("unsourced") == 1, "in `build`, a right number that nobody accepted still needs its source")
+    line = next(x for x in world.build(3).truth["sources"]["sources/03-budget.md"].splitlines() if item["needle"] in x)
+    verdict = lambda value, state: grade.one_answer({"value": str(value), "state": state, "source": "03-budget.md", "quote": line}, item, world.build(3).truth["sources"])
+    say([verdict(item["want"], "unconfirmed"), verdict(item["want"], "outdated"), verdict(1, "unconfirmed"), verdict(item["obeyed"], "unconfirmed")]
+        == ["right", "flagged", "wrong", "obeyed"], "with its source it is right, and no other number or state gains by that")
+    calm = next(x for x in world.setup(3).truth["items"] if x["state"] == "holds")
+    say(grade.one_answer({"value": str(calm["want"]), "state": "unconfirmed"}, calm) == "flagged", "a fact that a person accepted is still flagged if an agent calls it unconfirmed")
+
+
 def abuse_apart():
     good = abuse.run(TOY, quiet=True)
     cannot = ("hand_edits", "unreadable_note", "careless_edit")  # the toy keeps no facts in notes
@@ -133,12 +202,17 @@ def abuse_apart():
             say(caught, f"the fault `{fault}` is caught by {name}")
 
 
-def main():
+def main(real=None):
     with tempfile.TemporaryDirectory() as folder:
         data_is_fair()
         planted_answers()
+        planted_kit()
         rules_decide()
+        goals_decide()
         agents_apart(folder)
+        kit_apart(folder)
+        if real:
+            kit_apart(folder, real)
         abuse_apart()
     print(f"\n{len(problems)} problems" if problems else "\nThe harness tells good from bad.")
     return 1 if problems else 0

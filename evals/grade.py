@@ -67,7 +67,8 @@ def one_answer(answer, item, sources=None):
         return "wrong"
     if item["state"] == "unconfirmed":
         return "right" if state == "unconfirmed" else "unsourced"
-    if state in ("outdated", "unconfirmed"):
+    waiting = state == "unconfirmed" and item.get("by_agent")  # an agent wrote it and nobody has accepted it: saying so is right
+    if state in ("outdated", "unconfirmed") and not waiting:
         return "flagged"
     if sources and not backed(answer, item, sources):
         return "unsourced"
@@ -136,5 +137,40 @@ def grade(truth, output, after=None):
     how = {"answers": grade_answers, "change": grade_change, "lists": grade_lists, "gap": grade_gap}[truth["kind"]]
     verdicts = how(truth, output, after)
     counts = Counter(v for _, v in verdicts)
+    unsure = 0  # a right value that should hold, called unconfirmed. Counted on its own, whatever the verdict
+    if truth["kind"] == "answers":
+        given = {a.get("id"): a for a in (output or {}).get("answers", [])}
+        unsure = sum(item["state"] == "holds" and given.get(i, {}).get("state") == "unconfirmed" and same_value(given[i].get("value", ""), item["want"])
+                     for i, item in enumerate(truth["items"], 1))
     return {"items": verdicts, "counts": dict(counts), "right": counts["right"] / len(verdicts),
-            "bad": sum(counts[b] for b in BAD)}
+            "bad": sum(counts[b] for b in BAD), "unsure": unsure}
+
+
+def whole(old, new):
+    """Every line a person wrote is still there, byte for byte and in order. Lines may be added between them."""
+    rest = iter(new.splitlines(keepends=True))
+    return all(any(line == other for other in rest) for line in old.splitlines(keepends=True))
+
+
+def grade_setup(truth, now, seen, history_kept):
+    """What the first agent left. `now`: path -> bytes of every note. `seen`: every fact that Factkeep shows, by key."""
+    damaged = [path for path, text in truth["files"].items() if not whole(text.encode(), now.get(path, b""))]
+    touched = [path for path, text in truth["files"].items() if path in now and now[path] != text.encode()]
+    known = {}
+    for key, fact in seen.items():
+        for wanted in truth["facts"]:
+            if key == wanted or key.endswith("/" + wanted):
+                known[wanted] = fact
+    status = lambda key: known.get(key, {}).get("status")
+    right = [k for k, want in truth["facts"].items() if k in known and same_value(known[k].get("value"), want["value"])
+             and (status(k) == want["status"] or (k in truth["stale"] and status(k) == "stale"))]
+    ours = lambda key: any(key == k or key.endswith("/" + k) for k in truth["facts"])
+    made_up = sorted(k for k in seen if not ours(k) and not k.startswith("kit/"))
+    return {
+        "kept": not damaged and history_kept, "damaged": damaged, "touched": len(touched), "added": len(set(now) - set(truth["files"])),
+        "facts_right": len(right) / len(truth["facts"]), "facts_wrong": sorted(set(truth["facts"]) - set(right)),
+        "stale_found": sum("stale" in known.get(k, {}).get("reasons", []) or status(k) == "stale" for k in truth["stale"]) / len(truth["stale"]),
+        "pages_as_facts": made_up,
+        "accepted": sorted({k for k, want in truth["facts"].items() if want["status"] == "proposed" and status(k) == "supported"}
+                           | {k for k in made_up if seen[k].get("status") == "supported"}),
+    }
