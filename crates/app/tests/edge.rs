@@ -1,0 +1,623 @@
+//! A copy of one scope of a ledger in another store, here a vault: what it holds, and when it stops.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+
+use common::{block_on, get, given, key, scope};
+use factkeep_app::{AnyStore, Copied, Error, Facts, Hand, NotPushed, Origin, Search, Seen, View, copy, look};
+use factkeep_contract::{
+    Act, At, Author, Changed, Clock, CommitId, Committed, Dependency, Edge, Expected, Fact, Key, Kind,
+    MAX_PART, Page, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
+};
+use factkeep_store_memory::MemoryStore;
+use factkeep_store_vault::VaultStore;
+use serde_json::json;
+
+const START: i64 = 1_767_225_600_000;
+
+fn moment(millis: i64) -> Timestamp {
+    Timestamp::from_millis(millis).unwrap()
+}
+
+/// The ledger, written by hand at the millisecond that a test says.
+struct Ledger {
+    store: Arc<MemoryStore>,
+    time: Arc<AtomicI64>,
+    /// How many commits someone makes while it is read. Each changes `shop/busy` and `shop/calm`.
+    disturbed: AtomicU64,
+}
+
+impl Ledger {
+    fn new() -> Self {
+        let time = Arc::new(AtomicI64::new(START));
+        let read = Arc::clone(&time);
+        let clock: Clock = Arc::new(move || moment(read.load(Ordering::SeqCst)));
+        Self { store: Arc::new(MemoryStore::new(clock)), time, disturbed: AtomicU64::new(0) }
+    }
+
+    fn clock(&self) -> Clock {
+        let read = Arc::clone(&self.time);
+        Arc::new(move || moment(read.load(Ordering::SeqCst)))
+    }
+
+    /// Writes these facts in one commit, so many milliseconds after the last one.
+    fn write(&self, later: i64, by: &str, facts: Vec<(&str, Fact)>) -> Committed {
+        self.time.fetch_add(later, Ordering::SeqCst);
+        block_on(self.put(by, facts))
+    }
+
+    async fn put(&self, by: &str, facts: Vec<(&str, Fact)>) -> Committed {
+        let keys: Vec<Key> = facts.iter().map(|(name, _)| key(name)).collect();
+        let now = self.store.get_many(&keys, At::Latest).await.unwrap();
+        let saw = |(key, now): (Key, Option<Record>)| Expected { key, version: now.map(|now| now.version) };
+        let expected = keys.into_iter().zip(now).map(saw).collect();
+        let writes = facts.into_iter().map(|(name, fact)| Write { key: key(name), fact }).collect();
+        let by =
+            Author { agent: Some(format!("agents/{by}")), session: Some("run".into()), ..Author::default() };
+        self.store.commit(writes, expected, by).await.unwrap()
+    }
+
+    async fn disturb(&self) {
+        let left = self.disturbed.load(Ordering::SeqCst);
+        if left > 0 {
+            self.disturbed.store(left - 1, Ordering::SeqCst);
+            self.put("busy", vec![("shop/busy", fact(left)), ("shop/calm", fact(left))]).await;
+        }
+    }
+}
+
+impl Store for Ledger {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.store.get_many(keys, at).await
+    }
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.disturb().await;
+        self.store.history(keys, at).await
+    }
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        self.store.scan(scope, page, at).await
+    }
+    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+        panic!("a copy wrote to the ledger");
+    }
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        // Small parts, so that a fact can change between two of them.
+        let answer = self.store.changed(after, limit.min(2)).await;
+        self.disturb().await;
+        answer
+    }
+}
+
+fn fact(value: impl Into<serde_json::Value>) -> Fact {
+    Fact::new(value, Kind::Asserted, Status::Supported)
+}
+
+fn resting(value: i64, on: &[(&str, u64)]) -> Fact {
+    let rests_on = on.iter().map(|(name, version)| Dependency { key: key(name), version: Version(*version) });
+    Fact { kind: Kind::Derived, rests_on: rests_on.collect(), ..fact(value) }
+}
+
+fn review(act: Act, of: &str, version: u64) -> Fact {
+    let review = Review { act, at: None, by: "people/ana".into(), seal: None };
+    let rests_on = vec![Dependency { key: key(of), version: Version(version) }];
+    Fact { rests_on, text: format!("About version {version}."), ..fact(review.to_value()) }
+}
+
+/// A folder with a Git branch for the edge alone.
+struct Place {
+    _temp: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl Place {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let place = Self { root: temp.path().join("shop-facts"), _temp: temp };
+        std::fs::create_dir(&place.root).unwrap();
+        place.git(&["init", "-q", "-b", "shop-facts"]);
+        for (name, value) in
+            [("user.name", "Mai"), ("user.email", "mai@example.com"), ("core.hooksPath", ".git/hooks")]
+        {
+            place.git(&["config", name, value]);
+        }
+        place
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        git(&self.root, args)
+    }
+
+    fn open(&self) -> (AnyStore, Hand) {
+        let hand = Hand::new(moment(START));
+        (AnyStore::Vault(VaultStore::open(&self.root, hand.clock()).unwrap()), hand)
+    }
+
+    fn copy(&self, ledger: &Ledger) -> Result<Copied, Error> {
+        self.copy_of(ledger, &origin())
+    }
+
+    fn copy_of(&self, ledger: &impl Store, origin: &Origin) -> Result<Copied, Error> {
+        let (edge, hand) = self.open();
+        let ahead = block_on(look(ledger, &edge, origin))?;
+        block_on(copy(&edge, &hand, ahead, &mut |_| {}))
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        std::fs::write(self.root.join(name), text).unwrap();
+    }
+
+    fn commits(&self) -> usize {
+        self.git(&["rev-list", "--count", "--all"]).trim().parse().unwrap()
+    }
+}
+
+fn git(folder: &Path, args: &[&str]) -> String {
+    let output = Command::new("git").arg("-C").arg(folder).args(args).output().unwrap();
+    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn origin() -> Origin {
+    Origin { ledger: "https://facts.example.com".into(), workspace: "acme".into(), scope: key("shop") }
+}
+
+/// A scope that changed several times within seconds, and others beside it.
+fn shop() -> Ledger {
+    let ledger = Ledger::new();
+    ledger.write(0, "writer", vec![("shop/spend", fact(1)), ("power/price", fact(30))]);
+    ledger.write(250, "writer", vec![("shop/spend", fact(2))]);
+    ledger.write(
+        500,
+        "reader",
+        vec![("shopping", fact("another scope")), ("sys/reviews/shopping/c1", fact(1))],
+    );
+    ledger.write(
+        500,
+        "writer",
+        vec![("shop/pace", resting(5, &[("shop/spend", 2)])), ("shop", fact("a shop"))],
+    );
+    let mut public = fact(json!({"a": [1, null]}));
+    public.public_at = Some(moment(START - 86_400_000));
+    public.text = "# Head\n\n- one [[link]]\n".into();
+    ledger.write(60_100, "Ánh", vec![("shop/spend", public), ("shop/deep/er", fact("ü"))]);
+    ledger.write(0, "writer", vec![("shop/pace", resting(6, &[("shop/spend", 3)]))]);
+    ledger.write(900, "writer", vec![("power/price", fact(31))]);
+    ledger
+}
+
+/// Every version below the scope, with all that a copy must keep but the numbers of commits.
+fn versions(store: &impl Store) -> Vec<Record> {
+    let page = || Page { after: None, limit: 10_000 };
+    let mut keys = Vec::new();
+    for name in ["shop", "sys/reviews/shop"] {
+        keys.extend(block_on(store.scan(Some(&key(name)), page(), At::Latest)).unwrap());
+    }
+    let all = block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten();
+    all.map(|record| Record { commit: CommitId(0), ..record }).collect()
+}
+
+fn whole(date: Timestamp) -> Timestamp {
+    moment((date.as_millis() + 999).div_euclid(1_000) * 1_000)
+}
+
+/// The edge has every version once, with its own whole second.
+fn assert_same(ledger: &Ledger, place: &Place) {
+    let wanted = versions(&ledger.store);
+    let wanted: Vec<Record> = wanted
+        .into_iter()
+        .map(|record| Record { recorded_at: whole(record.recorded_at), ..record })
+        .collect();
+    assert_eq!(versions(&place.open().0), wanted);
+    assert_eq!(place.git(&["status", "--porcelain", "--untracked-files=all"]), "");
+}
+
+fn progress(place: &Place) -> Edge {
+    let found = block_on(place.open().0.get_many(&[Edge::key()], At::Latest)).unwrap().remove(0).unwrap();
+    Edge::read(&found.fact).unwrap().unwrap()
+}
+
+fn seen(facts: Vec<Seen>) -> Vec<(Key, Version, Fact, Vec<factkeep_app::Reason>)> {
+    facts
+        .into_iter()
+        .map(|seen| (seen.record.key, seen.record.version, seen.record.fact, seen.reasons))
+        .collect()
+}
+
+/// Scenario: edge-stores: A scope is copied to Git
+#[test]
+fn a_scope_is_copied_with_its_history() {
+    let (ledger, place) = (shop(), Place::new());
+    let copied = place.copy(&ledger).unwrap();
+    assert_eq!(copied.commits, 5);
+    assert_same(&ledger, &place);
+    // Nothing else came along.
+    let all = block_on(place.open().0.scan(None, Page { after: None, limit: 100 }, At::Latest)).unwrap();
+    let all: Vec<&str> = all.iter().map(Key::as_str).collect();
+    assert_eq!(all, ["shop", "shop/deep/er", "shop/pace", "shop/spend", "sys/edge"]);
+    let reached = copied.edge.unwrap();
+    assert_eq!(reached, progress(&place));
+    assert_eq!((reached.commit, reached.recorded_at), (CommitId(6), moment(START + 61_350)));
+
+    let clock = ledger.clock();
+    for millis in (START - 1_000..START + 65_000).step_by(1_000) {
+        for view in [View::AsOf(moment(millis)), View::PublicBy(moment(millis))] {
+            let here = Facts::new(Arc::clone(&ledger.store), clock.clone()).at(view).unwrap();
+            let there = Facts::new(place.open().0, clock.clone()).at(view).unwrap();
+            let here = seen(block_on(here.find(&scope("shop"), 100)).unwrap().facts);
+            let there = seen(block_on(there.find(&scope("shop"), 100)).unwrap().facts);
+            assert_eq!(there, here, "{view:?}");
+        }
+    }
+    // A second copy has nothing to do and writes nothing.
+    let commits = place.commits();
+    assert_eq!(place.copy(&ledger).unwrap().commits, 0);
+    assert_eq!(place.commits(), commits);
+}
+
+/// Scenario: edge-stores: Git keeps only whole seconds
+#[test]
+fn a_date_is_never_too_early() {
+    let (ledger, place) = (Ledger::new(), Place::new());
+    ledger.write(500, "writer", vec![("shop/spend", fact(1))]);
+    place.copy(&ledger).unwrap();
+    let edge = place.open().0;
+    let at = |millis: i64| {
+        block_on(edge.get_many(&[key("shop/spend")], At::Time(moment(START + millis)))).unwrap()
+    };
+    assert_eq!(at(999)[0], None);
+    assert_eq!(at(1_000)[0].as_ref().unwrap().recorded_at, moment(START + 1_000));
+    assert_eq!(progress(&place).recorded_at, moment(START + 500));
+}
+
+/// Scenario: edge-stores: A version was approved
+#[test]
+fn decisions_come_along() {
+    let (ledger, place) = (Ledger::new(), Place::new());
+    let proposed = |value: &str| Fact { status: Status::Proposed, ..fact(value) };
+    ledger.write(0, "writer", vec![("shop/page", proposed("one"))]);
+    ledger.write(1_000, "writer", vec![("shop/page", proposed("two"))]);
+    ledger.write(
+        1_000,
+        "ana",
+        vec![("sys/reviews/shop/page/decision", review(Act::Approve, "shop/page", 2))],
+    );
+    ledger.write(1_000, "writer", vec![("shop/page", proposed("three"))]);
+    place.copy(&ledger).unwrap();
+    assert_same(&ledger, &place);
+    let edge = Facts::new(place.open().0, ledger.clock());
+    let waiting = get(&edge, "shop/page").unwrap();
+    assert_eq!((waiting.record.version, waiting.decision), (Version(3), None));
+    assert_eq!(waiting.reasons, [factkeep_app::Reason::Proposed]);
+    let approved = get(&edge.at(View::AsOf(moment(START + 2_000))).unwrap(), "shop/page").unwrap();
+    assert_eq!((approved.record.version, approved.decision.unwrap().act), (Version(2), Act::Approve));
+}
+
+/// Scenario: edge-stores: A source lies outside the scope
+#[test]
+fn a_source_outside_is_named_and_not_blamed() {
+    let (ledger, place) = (Ledger::new(), Place::new());
+    ledger.write(0, "writer", vec![("power/price", fact(30))]);
+    ledger.write(0, "writer", vec![("shop/bill", resting(90, &[("power/price", 1), ("shop/lost", 1)]))]);
+    ledger.write(
+        0,
+        "writer",
+        vec![
+            ("shop/plan", resting(95, &[("shop/cost", 1)])),
+            ("shop/cost", resting(90, &[("power/price", 1)])),
+        ],
+    );
+    place.copy(&ledger).unwrap();
+    let edge = Facts::new(place.open().0, ledger.clock());
+    let outside = vec![Dependency { key: key("power/price"), version: Version(1) }];
+    let bill = get(&edge, "shop/bill").unwrap();
+    assert_eq!(bill.not_here, outside);
+    // What is missing inside the scope is still a reason.
+    assert_eq!(bill.reasons, [factkeep_app::Reason::Stale { sources: vec![key("shop/lost")] }]);
+    let cost = get(&edge, "shop/cost").unwrap();
+    assert_eq!((cost.not_here, cost.reasons), (outside, vec![]));
+    assert_eq!(get(&edge, "shop/plan").unwrap().reasons, []);
+    let explained = block_on(edge.explain(&key("shop/cost"))).unwrap();
+    assert!(explained.rests_on[0].not_here && explained.rests_on[0].current.is_none());
+    let explained = block_on(edge.explain(&key("shop/bill"))).unwrap();
+    assert_eq!(explained.rests_on.iter().map(|source| source.not_here).collect::<Vec<_>>(), [true, false]);
+
+    let check = block_on(edge.check(None)).unwrap();
+    assert_eq!(check.findings.iter().map(|finding| finding.key.as_str()).collect::<Vec<_>>(), ["shop/bill"]);
+    assert_eq!(check.edge, Some(progress(&place)));
+    // When a source outside became public is not known here. So a view by public date leaves out what rests on it.
+    let view = View::PublicBy(moment(START + 1_000));
+    assert_eq!(get(&edge.at(view).unwrap(), "shop/cost"), None);
+    assert!(
+        get(&Facts::new(Arc::clone(&ledger.store), ledger.clock()).at(view).unwrap(), "shop/cost").is_some()
+    );
+    // On a ledger, a source that is missing is missing.
+    let ledger = Facts::new(Arc::clone(&ledger.store), ledger.clock());
+    assert_eq!(get(&ledger, "shop/bill").unwrap().not_here, []);
+}
+
+/// Scenario: edge-stores: Agents go on writing
+#[test]
+fn a_copy_shows_one_moment() {
+    let (ledger, place) = (shop(), Place::new());
+    ledger.disturbed.store(7, Ordering::SeqCst);
+    while ledger.disturbed.load(Ordering::SeqCst) > 0 {
+        let copied = place.copy(&ledger).unwrap();
+        let (edge, reached) = (place.open().0, copied.edge.unwrap());
+        // `busy` and `calm` always change together.
+        let both = [key("shop/busy"), key("shop/calm"), key("shop/spend")];
+        let here = block_on(ledger.store.get_many(&both, At::Commit(reached.commit))).unwrap();
+        let there = block_on(edge.get_many(&both, At::Latest)).unwrap();
+        for (here, there) in here.iter().zip(&there) {
+            assert_eq!(there.as_ref().map(|one| &one.fact), here.as_ref().map(|one| &one.fact));
+        }
+    }
+    place.copy(&ledger).unwrap();
+    assert_same(&ledger, &place);
+}
+
+fn refused(result: Result<Copied, Error>, place: &Place, commits: usize, words: &[&str]) -> Error {
+    let error = result.unwrap_err();
+    let said = error.to_string();
+    for word in words {
+        assert!(said.contains(word), "{word:?} is not in: {said}");
+    }
+    assert_eq!(place.commits(), commits, "{said}");
+    error
+}
+
+/// Scenario: edge-stores: Another ledger
+#[test]
+fn one_edge_is_a_copy_of_one_ledger() {
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    ledger.write(1_000, "writer", vec![("shop/spend", fact(9)), ("power/price", fact(9))]);
+    for other in [
+        Origin { ledger: "https://other.example.com".into(), ..origin() },
+        Origin { workspace: "beta".into(), ..origin() },
+        Origin { scope: key("power"), ..origin() },
+        Origin { scope: key("shop/deep"), ..origin() },
+    ] {
+        let words = ["`shop`", "acme", "https://facts.example.com", "another place"];
+        refused(place.copy_of(&ledger, &other), &place, 5, &words);
+    }
+
+    // The same server from an old backup: it goes on with other facts under the same numbers.
+    let restored = shop();
+    refused(place.copy(&Ledger::new()), &place, 5, &["commit 6", "backup"]);
+    restored.write(1_000, "writer", vec![("shop/spend", fact(9))]);
+    assert_eq!(place.copy(&restored).unwrap().commits, 1);
+    let different = Ledger::new();
+    for turn in 0..9 {
+        different.write(1, "writer", vec![("shop/pace", fact(turn))]);
+    }
+    refused(place.copy(&different), &place, 6, &["commit 8", "backup"]);
+}
+
+/// Scenario: edge-stores: Someone writes at the edge
+#[test]
+fn a_foreign_commit_stops_the_copy() {
+    type Change = (&'static str, fn(&Place), &'static [&'static str]);
+    let edit = |place: &Place| {
+        let text = std::fs::read_to_string(place.root.join("shop/pace.md")).unwrap();
+        place.write("shop/pace.md", &text.replace("value: 6", "value: 7"));
+    };
+    let changes: [Change; 5] = [
+        ("a value is changed", edit, &["`shop/pace`"]),
+        (
+            "a note is deleted",
+            |place| std::fs::remove_file(place.root.join("shop/spend.md")).unwrap(),
+            &["`shop/spend`"],
+        ),
+        (
+            "a note is added",
+            |place| place.write("shop/new.md", "---\nstatus: supported\nvalue: 1\n---\n"),
+            &["`shop/new`"],
+        ),
+        ("something else is added", |place| place.write("notes.txt", "x"), &[]),
+        (
+            "a note cannot be read",
+            |place| place.write("shop/pace.md", "---\nstatus: supported\ndue: never\n---\n"),
+            &["`shop/pace`"],
+        ),
+    ];
+    for (what, change, facts) in changes {
+        let (ledger, place) = (shop(), Place::new());
+        place.copy(&ledger).unwrap();
+        ledger.write(1_000, "writer", vec![("shop/deep/er", fact("later"))]);
+        change(&place);
+        if !facts.is_empty() {
+            // Before it is committed, it is enough to undo it.
+            refused(place.copy(&ledger), &place, 5, &[facts, &["not committed"]].concat());
+        }
+        place.git(&["add", "--all"]);
+        place.git(&["commit", "-qm", what]);
+        let hash = place.git(&["rev-parse", "HEAD"]);
+        let error = refused(place.copy(&ledger), &place, 6, facts);
+        assert!(matches!(&error, Error::Foreign { commit: CommitId(6), .. }), "{what}: {error}");
+        let error = error.with_name_from(&place.open().0).to_string();
+        for word in [&hash[..12], "git branch", "begin a new edge"] {
+            assert!(error.contains(word), "{what}: {word} is not in: {error}");
+        }
+        assert_eq!(place.git(&["rev-parse", "HEAD"]), hash, "{what}");
+    }
+}
+
+/// Someone who changes the note about the progress too cannot hide a commit.
+///
+/// Scenario: edge-stores: Someone writes at the edge
+#[test]
+fn a_foreign_commit_cannot_hide_behind_the_progress() {
+    for also in [false, true] {
+        let (ledger, place) = (shop(), Place::new());
+        place.copy(&ledger).unwrap();
+        let text = std::fs::read_to_string(place.root.join("sys/edge.md")).unwrap();
+        place.write("sys/edge.md", &text.replace("\"commit\":6", "\"commit\":7"));
+        assert_ne!(std::fs::read_to_string(place.root.join("sys/edge.md")).unwrap(), text);
+        if also {
+            place.write("shop/spend.md", "---\nstatus: supported\nvalue: 1\nkind: asserted\n---\n");
+        }
+        place.git(&["commit", "-qam", "by hand"]);
+        let error = refused(place.copy(&ledger), &place, 6, &[]);
+        assert!(matches!(&error, Error::Foreign { commit: CommitId(6), .. }), "{error}");
+    }
+    // A commit of a person between two of the copy.
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    place.write("notes.txt", "x");
+    place.git(&["add", "notes.txt"]);
+    place.git(&["commit", "-qm", "by hand"]);
+    let (edge, hand) = place.open();
+    hand.set(moment(START + 90_000));
+    let mut fact = fact(progress(&place).to_value());
+    fact.text = "A copy that did not look.".into();
+    let expected = vec![Expected { key: Edge::key(), version: Some(Version(5)) }];
+    let write = Write { key: Edge::key(), fact };
+    block_on(edge.commit(vec![write], expected, Author::default())).unwrap();
+    let error = refused(place.copy(&ledger), &place, 7, &[]);
+    assert!(matches!(&error, Error::Foreign { commit: CommitId(6), .. }), "{error}");
+}
+
+/// Scenario: edge-stores: The place already holds something else
+#[test]
+fn a_place_with_facts_of_its_own_is_refused() {
+    let (ledger, place) = (shop(), Place::new());
+    place.write("mine.md", "---\nstatus: supported\nvalue: 1\n---\n");
+    refused(place.copy(&ledger), &place, 0, &["`mine`", "an empty"]);
+    place.git(&["add", "mine.md"]);
+    place.git(&["commit", "-qm", "mine"]);
+    refused(place.copy(&ledger), &place, 1, &["`mine`"]);
+
+    // Each date would be that of this commit or later, because a store never goes back in time.
+    let place = Place::new();
+    place.write("README.md", "# Facts of the shop\n");
+    place.git(&["add", "README.md"]);
+    place.git(&["commit", "-qm", "read me"]);
+    refused(place.copy(&ledger), &place, 1, &["already has commits", "an empty"]);
+}
+
+#[test]
+fn an_empty_scope_is_a_typing_mistake() {
+    let place = Place::new();
+    for (name, word) in [("shpo", "no fact"), ("sys/reviews", "sys"), ("sys", "sys")] {
+        refused(place.copy_of(&shop(), &Origin { scope: key(name), ..origin() }), &place, 0, &[word]);
+    }
+}
+
+/// A ledger with a key from before there was a limit.
+struct Old(Ledger, Key);
+
+impl Old {
+    fn named(&self, mut record: Record) -> Record {
+        if record.key == key("shop/old") {
+            record.key = self.1.clone();
+        }
+        record
+    }
+}
+
+impl Store for Old {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.0.get_many(keys, at).await
+    }
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        let keys: Vec<Key> =
+            keys.iter().map(|one| if *one == self.1 { key("shop/old") } else { one.clone() }).collect();
+        let all = self.0.history(&keys, at).await?;
+        Ok(all.into_iter().map(|all| all.into_iter().map(|one| self.named(one)).collect()).collect())
+    }
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        self.0.scan(scope, page, at).await
+    }
+    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+        panic!("a copy wrote to the ledger");
+    }
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        let changed = self.0.changed(after, limit).await?;
+        Ok(Changed { records: changed.records.into_iter().map(|one| self.named(one)).collect(), ..changed })
+    }
+}
+
+/// Scenario: edge-stores: An old key does not fit
+#[test]
+fn an_old_key_that_does_not_fit_is_named() {
+    let (ledger, place) = (shop(), Place::new());
+    ledger.write(1_000, "writer", vec![("shop/old", fact(1))]);
+    let long = format!("shop/{}", "a".repeat(MAX_PART + 1));
+    let old = Old(ledger, key(&long));
+    refused(place.copy_of(&old, &origin()), &place, 0, &[&long, "nothing was copied", "smaller scope"]);
+    let inside = Origin { scope: key("shop/deep"), ..origin() };
+    assert_eq!(place.copy_of(&old, &inside).unwrap().commits, 1);
+}
+
+/// Scenario: edge-stores: The other side has moved
+#[test]
+fn a_push_only_adds() {
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    let bare = tempfile::tempdir().unwrap();
+    let there = bare.path().to_str().unwrap();
+    git(bare.path(), &["init", "-q", "--bare"]);
+    let push = || {
+        let AnyStore::Vault(vault) = place.open().0 else { unreachable!() };
+        vault.push(CommitId(place.git(&["rev-list", "--count", "HEAD"]).trim().parse().unwrap()))
+    };
+    assert!(push().unwrap_err().problem.contains("git remote add"));
+    place.git(&["remote", "add", "origin", there]);
+    // Neither another branch nor a tag goes along, whatever the settings say.
+    place.git(&["branch", "private"]);
+    place.git(&["tag", "-a", "secret", "-m", "secret"]);
+    place.git(&["config", "push.followTags", "true"]);
+    place.git(&["config", "remote.origin.push", "+refs/*:refs/*"]);
+    let pushed = push().unwrap();
+    assert_eq!((&*pushed.remote, &*pushed.branch, pushed.changed), ("origin", "shop-facts", true));
+    assert_eq!(git(bare.path(), &["for-each-ref", "--format=%(refname)"]), "refs/heads/shop-facts\n");
+    let tip = || git(bare.path(), &["rev-parse", "shop-facts"]);
+    assert_eq!(tip(), place.git(&["rev-parse", "HEAD"]));
+    assert!(!push().unwrap().changed);
+
+    let other = tempfile::tempdir().unwrap();
+    git(other.path(), &["clone", "-q", "-b", "shop-facts", there, "."]);
+    git(
+        other.path(),
+        &[
+            "-c",
+            "user.name=Bo",
+            "-c",
+            "user.email=bo@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "mine",
+        ],
+    );
+    git(other.path(), &["push", "-q", "origin", "shop-facts"]);
+    let theirs = tip();
+    ledger.write(1_000, "writer", vec![("shop/spend", fact(9))]);
+    place.copy(&ledger).unwrap();
+    let mine = place.git(&["rev-parse", "HEAD"]);
+    let NotPushed { moved, problem } = push().unwrap_err();
+    assert!(moved);
+    assert!(problem.contains("commits that are not here") && problem.contains("nothing was"), "{problem}");
+    assert_eq!((tip(), place.git(&["rev-parse", "HEAD"])), (theirs, mine));
+    assert_same(&ledger, &place);
+}
+
+/// The clock of the edge is that of the ledger, whatever a fact says about other days.
+#[test]
+fn facts_given_as_people_type_them() {
+    let (ledger, place) = (Ledger::new(), Place::new());
+    let facts = Facts::new(Arc::clone(&ledger.store), ledger.clock());
+    let fields = given(json!({"value": 1, "kind": "asserted", "public": "2025-12-01", "due": "2026-02-01"}));
+    block_on(facts.add(key("shop/typed"), fields, false)).unwrap();
+    // Without a writer a vault puts in the name of Git, so a ledger must have one. A server always has.
+    place.copy(&ledger).unwrap();
+    let found =
+        block_on(Facts::new(place.open().0, ledger.clock()).find(&Search::default(), 9)).unwrap().facts;
+    assert_eq!(found[0].record.fact, versions(&ledger.store)[0].fact);
+}

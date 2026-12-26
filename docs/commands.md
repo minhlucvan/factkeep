@@ -64,6 +64,7 @@ END
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 | `factkeep login` | [Logs this computer in](#login) to a server, or an agent | no |
 | `factkeep start` | Prints an [order for an agent](#start), such as to set up a project | no |
+| `factkeep edge` | Copies a part of a server into a folder in Git, with its history. See [edge](#edge) | only the copy |
 | `factkeep inbox` and [16 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
@@ -393,6 +394,21 @@ factkeep review --by Mai
 ### serve
 
 `factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
+
+### edge
+
+`factkeep edge --from https://facts.example.com --scope shop --to vault://shop-facts` copies `shop` and everything below it from a server into a folder in Git. [Copies in Git](edges.md) shows it from the first step.
+
+| Option | Meaning |
+| --- | --- |
+| `--from` | The server. A key that may only read is enough |
+| `--scope` | The key to copy, with everything below it and the reviews of it |
+| `--to` | `vault://` and a folder with a Git branch of its own |
+| `--yes` | Agrees to the first copy. Without it, the command only says what it would copy, and ends with 2 |
+| `--push` | Pushes that branch after the copy, with your own Git login. It only adds commits |
+| `--watch` | Goes on, and copies what is new every few seconds until you press Ctrl-C |
+
+With `--json`, `commits` is how many commits were made now, `edge` says how far the copy goes, and `pushed` where it was sent. `--store`, `--as-of` and `--public-by` do not work here.
 
 ## Work in a team
 
@@ -805,6 +821,10 @@ The message can change between releases. The code does not. `current` is there w
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
 | `no_key` | There is no key for this server, or it is wrong or has ended | Run `factkeep login`, or ask for a new key |
 | `no_agent` | You are an agent and have not logged in, so nothing was done in the name of your owner | Run the line in the message: `factkeep login --as agents/NAME` |
+| `not_confirmed` | A first copy needs a yes. Nothing was copied | Read what would be copied and who can read it, then add `--yes` |
+| `edge` | A copy cannot be made or pushed like this | Do what the message says. What was copied before is still there |
+| `foreign_commit` | Someone else wrote where only `factkeep edge` may write. Nothing was copied | Put their commit on another branch, and begin a new copy in an empty place |
+| `away` | The server gave no answer during a copy, or a push failed | Look at the line and the message, then run the same command again. It goes on where it stopped |
 | `network` | The server gave no answer that Factkeep can read | Check the address and the line. If you wrote something, look before you do it again |
 | `folder` | Something in the folder of a task must be put right | Do what the message says. Nothing was sent |
 | `disk` | A file could not be read or written | Look at its rights and the free space, then type the same command again |

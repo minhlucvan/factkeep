@@ -37,11 +37,29 @@ To prove in task 1.1, before anything else: a vault accepts the dates and versio
 - **Someone commits to that branch.** Every change in Git counts as a version, so the numbers would no longer agree, and undoing it adds one more. The command stops, names the commit, and says to put it on another branch and begin a new edge. It never resets or forces anything.
 - **Push** uses the person's own Git login, sends only this branch, and only forward.
 
+### A copy that is killed
+
+A vault writes notes, and then lets Git commit them. A program that was killed between the two left notes without a commit, and the next copy would have refused them as somebody's edit. So the vault now writes down in `factkeep-writing.json`, in the folder of Git, what it is about to write. The next program that uses the vault reads it. If the commit is not there, it takes the notes back, but only those that still are what was written.
+
+A killed program can leave a Git behind that still commits. So Git gets the lock of the vault, and the next program waits until that Git is gone too.
+
+### What the first copy needs
+
+**A place without any commit.** A vault never gives a commit an earlier date than the one before. One commit from today, even of a README, would give all facts of last month the date of today.
+
+**A folder that is the top of its repository.** In a folder inside a repository, a push would send the commits of other people too.
+
+## What the command checks each time
+
+Before it writes, it looks whether each commit at the edge wrote its own version of `sys/edge`, whether there is a later one, whether a note was edited or deleted, and whether the last copied commit is still the same on the server. The last one finds a server that was set up again from an old backup. It does not compare older commits each time: someone who rewrites the history of the branch is found only if the numbers or the last commit no longer agree.
+
+A push names the exact commit that was checked, so a commit that someone adds in between is not sent.
+
 ## What a reader must know
 
 - **A copy can be behind.** `sys/edge` says up to which commit and date it goes, and `factkeep check` at the edge shows it.
 - **Approval is a decision beside the note.** `factkeep` shows it at the edge. Someone who only opens the Markdown sees the status that the writer gave.
-- **Sources outside the scope are missing.** The edge names them with their version and says that they are not here. It does not say that they are wrong.
+- **Sources outside the scope are missing.** The edge names them with their version and says that they are not here. It does not say that they are wrong, and does not call a fact stale because of them. A view by public date leaves such a fact out.
 - **The rights of the server end at the edge.** Whoever can open the repository, database or bucket reads all of it, with every old version. What was pushed cannot be called back. The command says so before the first copy.
 
 ## Looked at instead

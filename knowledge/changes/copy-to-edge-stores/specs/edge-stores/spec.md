@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+An edge is a store that holds a copy of one scope of a server, so that people and programs can read those facts, with their history, where they already work and also when the server is away.
+
 ## ADDED Requirements
 
 ### Requirement: An edge holds the same history
@@ -27,6 +31,12 @@ An edge SHALL hold every version of each fact in its scope with the number, cont
 - **GIVEN** a fact in `shop` that rests on a fact in `power`
 - **WHEN** only `shop` is copied
 - **THEN** the edge names the source with its version, and says that it is not here
+- **AND** a view by public date leaves out what rests on it, because nobody can know at the edge when that source was public
+
+#### Scenario: An old key does not fit
+- **GIVEN** a fact in the scope whose key was written before there was a rule against it
+- **WHEN** someone copies the scope
+- **THEN** nothing is written, and they see the key and why no store takes it
 
 ### Requirement: A copy goes on where it stopped
 The edge SHALL keep how far it is in the same commit as the facts. A copy MUST NOT leave out a version or write it twice.
@@ -62,6 +72,7 @@ A copy SHALL need only a key that may read. Nothing that is written at an edge m
 #### Scenario: The place already holds something else
 - **WHEN** someone names a store with facts that is not an edge
 - **THEN** it is refused, and the store is as before
+- **AND** the same holds for a branch that already has a commit, because no fact could then have an earlier date
 
 ### Requirement: Nobody shares by accident
 Before the first copy the command SHALL say what it copies, where to, and that the rights of the server do not hold there. It SHALL go on only with a yes. A push MUST only add to the branch of the edge.

@@ -61,3 +61,67 @@ With the change (`read-only-new-commits`), the vault took all 10,000 commits in 
 - A ledger behind a server, a copy that is killed and goes on, and one that goes on in a program started later.
 - Views by public date. They follow from the versions and dates that were compared.
 - Linux and Windows. Windows also refuses some names, such as `con.md`.
+
+## Red
+
+The edge to Git, on 26 December 2026.
+
+**The kept key.** `cargo test -p factkeep-conformance` before `sys/edge` was known: `accepts_the_names_it_knows` failed with `ReservedKey(Key("sys/edge"))`.
+
+**The copy.** `cargo test -p factkeep-app --test edge`, with a copy that finds nothing to do. The types were written together with the code, so this run came after the first draft of it, and the code was taken out for it:
+
+```text
+test result: FAILED. 0 passed; 13 failed; 0 ignored
+```
+
+With the code back, 12 passed and one still failed, for a mistake that was real: `a_foreign_commit_stops_the_copy`. Someone had deleted a note without a commit, and the copy went on.
+
+**A killed vault.** `cargo test -p factkeep-store-vault --test killed`, before the vault kept a list of what it writes: 4 of 4 failed. Notes stayed staged without a commit, and the next write was refused.
+
+**The guide.** `every_document_works_as_written` failed because a new folder has no name for Git. The guide now has that step.
+
+The tests of the command itself, in `crates/cli/tests/server/edges.rs`, were written after the command. Their first failures were mistakes in the tests, so they count as proof only through the breaks below.
+
+## Broken on purpose
+
+Each was put in alone, seen to fail, and taken out again. The hashes of the sources were the same afterwards.
+
+| Broken | Noticed by |
+| --- | --- |
+| A version is left out | `a_scope_is_copied_with_its_history` and 6 more |
+| The date of now in place of the ledger's | `a_date_is_never_too_early` and 8 more |
+| The reviews are left out | `decisions_come_along` |
+| The progress is one commit too far | `a_copy_shows_one_moment` and 4 more |
+| No look for later commits at the edge | `a_foreign_commit_stops_the_copy` |
+| No look at commits in between | `a_foreign_commit_cannot_hide_behind_the_progress` |
+| No look at deleted notes | `a_foreign_commit_stops_the_copy` |
+| The last commit is not compared with the server | `one_edge_is_a_copy_of_one_ledger` |
+| Another scope or server is accepted | `one_edge_is_a_copy_of_one_ledger` |
+| A place that is in use is accepted | `a_place_with_facts_of_its_own_is_refused` |
+| The writer is left out | `a_scope_is_copied_with_its_history` and 4 more |
+| The push forces | `a_push_only_adds` |
+| The push sends what was not checked | `a_push_only_adds` |
+| A source outside the scope makes a fact stale | `a_source_outside_is_named_and_not_blamed` |
+| No question before the first copy | `the_first_copy_needs_a_yes` |
+| The vault keeps no list of what it writes | all 4 tests of `killed.rs` |
+| Git does not hold the lock of the vault | `a_commit_that_git_finishes_alone_stays` |
+
+## Green
+
+`cargo xtask verify`, at the end:
+
+```text
+1206 passed, 0 failed, 145 ignored
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
+
+`a_killed_copy_goes_on` kills the real command again and again, more than five times in each run, while it copies 60 commits from a real server. At the end both histories are the same, and Git counts 60 commits. `every_document_works_as_written` follows the page `docs/edges.md` from top to bottom.
+
+## Not run
+
+- **SQLite as an edge**, task 1.10. The copy uses only the calls that every store has, but no test of this change copies into SQLite.
+- **A real host such as GitHub**, and a push that needs a login. The remote in every test is a bare repository in a temporary folder.
+- **Linux and Windows.** The tests that kill a program run on macOS and Linux only, and were seen on macOS.
+- **A power cut.** A killed program was tried, not a computer that stops.
+- **Someone who rewrites the history of the branch** with the same number of commits and the same last one. The command does not look for that.

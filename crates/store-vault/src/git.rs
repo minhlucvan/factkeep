@@ -1,6 +1,8 @@
 //! Talks to the `git` program. Nothing else in this crate starts a program.
 
 use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsString;
+use std::fs::File;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -336,31 +338,107 @@ impl Git {
     }
 
     /// Puts these files, as they are on disk, into this index.
-    pub fn add(&self, index: &Path, paths: &[&str]) -> Result<Output, StoreError> {
+    ///
+    /// Git holds the lock of the store too, as its standard input. If this program is killed, Git goes on alone, and
+    /// nobody may touch the files before it has ended.
+    pub fn add(&self, lock: &File, index: &Path, paths: &[&str]) -> Result<Output, StoreError> {
         let mut command = self.command();
+        command.stdin(held(lock)?);
         command.args(["--literal-pathspecs", "add", "--"]).args(paths).env("GIT_INDEX_FILE", index);
         run(command, None)
     }
 
     /// Commits only these files, as the person would: with their hooks, signing and language.
+    /// Git holds the lock of the store, as in [`Git::add`].
     pub fn commit(
         &self,
+        lock: &File,
         index: &Path,
         paths: &[&str],
         message: &str,
         date: &str,
     ) -> Result<Output, StoreError> {
-        let input: String =
+        let listed: String =
             paths.iter().map(|path| format!(":(top,literal){}{path}\0", self.prefix)).collect();
+        let list = self.dir.join("factkeep-paths");
+        std::fs::write(&list, listed)
+            .map_err(|error| failed(format!("{} cannot be written: {error}", list.display())))?;
+        let mut from = OsString::from("--pathspec-from-file=");
+        from.push(&list);
         let mut command = self.command();
         command
             .args(["commit", "--quiet", "--only", "-m", message])
-            .args(["--pathspec-from-file=-", "--pathspec-file-nul"])
+            .arg(from)
+            .arg("--pathspec-file-nul")
+            .stdin(held(lock)?)
             .env("GIT_AUTHOR_DATE", date)
             .env("GIT_COMMITTER_DATE", date)
             .env("GIT_INDEX_FILE", index)
             .env(COMMITTING, &self.dir);
-        run(command, Some(input.as_bytes()))
+        run(command, None)
+    }
+
+    /// What the index holds of these files, by its name in Git.
+    pub fn staged(&self, paths: &[&str]) -> Result<HashMap<String, String>, StoreError> {
+        let output = self.output(&[&["ls-files", "--stage", "-z", "--"], paths].concat(), None)?;
+        let output = String::from_utf8_lossy(&output).into_owned();
+        let entry = |line: &str| {
+            let (about, path) = line.split_once('\t')?;
+            Some((path.to_owned(), about.split(' ').nth(1)?.to_owned()))
+        };
+        Ok(output.split('\0').filter_map(entry).collect())
+    }
+
+    /// Lets the index hold these files as the last commit has them. The files on disk stay.
+    pub fn unstage(&self, paths: &[&str]) -> Result<(), StoreError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        self.output(&[&["reset", "--quiet", "--"], paths].concat(), None).map(drop)
+    }
+
+    /// Writes a file on disk as the index has it, without running a hook.
+    pub fn put_back(&self, path: &str) -> Result<(), StoreError> {
+        self.output(&["checkout-index", "--force", "--quiet", "--", path], None).map(drop)
+    }
+
+    /// The name of the commit with this number, counted as [`Git::log`] does.
+    pub fn name(&self, number: u64) -> Result<Option<String>, StoreError> {
+        let args = ["rev-list", "--first-parent", "--reverse", "--end-of-options", "HEAD", "--", "."];
+        let names = String::from_utf8_lossy(&self.output(&args, None)?).into_owned();
+        let index = usize::try_from(number).ok().and_then(|number| number.checked_sub(1));
+        Ok(index.and_then(|index| names.lines().nth(index)).map(str::to_owned))
+    }
+
+    /// The name of the branch that is checked out.
+    pub fn branch(&self) -> Result<Option<String>, StoreError> {
+        let output = self.read(&["symbolic-ref", "--quiet", "--short", "HEAD"], None)?;
+        Ok(output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned()))
+    }
+
+    /// Where this branch goes: as it is set, or else the only remote, or `origin`.
+    pub fn remote(&self, branch: &str) -> Result<Option<String>, StoreError> {
+        let set = self.read(&["config", "--get", &format!("branch.{branch}.remote")], None)?;
+        let set = String::from_utf8_lossy(&set.stdout).trim().to_owned();
+        if !set.is_empty() && set != "." {
+            return Ok(Some(set));
+        }
+        let all = String::from_utf8_lossy(&self.output(&["remote"], None)?).into_owned();
+        let all: Vec<&str> = all.lines().collect();
+        let one =
+            if let [one] = all[..] { Some(one) } else { all.into_iter().find(|name| *name == "origin") };
+        Ok(one.map(str::to_owned))
+    }
+
+    /// Sends this commit, and what is below it, to this one branch. It never forces, and sends no tag and no other
+    /// branch, whatever the settings say. Git asks for no password here, so the login must be one that Git keeps.
+    pub fn push(&self, remote: &str, commit: &str, branch: &str) -> Result<Output, StoreError> {
+        let mut command = self.command();
+        command
+            .args(["push", "--porcelain", "--no-follow-tags", "--recurse-submodules=no", "--", remote])
+            .arg(format!("{commit}:refs/heads/{branch}"))
+            .env("LC_ALL", "C");
+        run(command, None)
     }
 
     /// The encoding that Git is set to give commit messages, if it is not UTF-8. Setting another for our own
@@ -392,6 +470,11 @@ fn author<'a>(parts: impl Iterator<Item = &'a str>) -> Author {
     let mut next = || names.next().flatten();
     let said = Author { agent: next(), model: next(), session: next(), person: next() };
     if said.is_empty() { Author { person: next(), ..said } } else { said }
+}
+
+fn held(lock: &File) -> Result<Stdio, StoreError> {
+    let copy = lock.try_clone();
+    copy.map(Stdio::from).map_err(|error| failed(format!("the lock of the store cannot be shared: {error}")))
 }
 
 pub fn stderr(output: &Output) -> String {

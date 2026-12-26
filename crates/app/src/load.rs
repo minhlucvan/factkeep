@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, Dependency, Key, Page, Record, Review, Status, Store, StoreError, Unreadable, Version, is_kept,
+    Act, At, Dependency, Edge, Fact, Key, Kind, Page, Record, Review, Status, Store, StoreError, Unreadable,
+    Value, Version, is_kept,
 };
 use factkeep_core::{Standing, review, standing, versions_public_by};
 
@@ -38,6 +39,8 @@ struct Read {
     unreadable: BTreeMap<Key, String>,
     /// What people decided about them, and what they said with it.
     decisions: Versions,
+    /// If this store is a copy, the scope that it has. It is looked up only if a source is missing.
+    copied: Option<Key>,
 }
 
 pub(crate) struct Loaded {
@@ -47,9 +50,20 @@ pub(crate) struct Loaded {
     pub versions: Versions,
     /// The facts that cannot be read, and why. None of them was asked for by its key.
     pub unreadable: BTreeMap<Key, String>,
+    copied: Option<Key>,
+}
+
+/// Whether a copy of this scope never has this key.
+fn outside(copied: Option<&Key>, key: &Key) -> bool {
+    copied.is_some_and(|scope| !key.is_within(scope) && !is_kept(key))
 }
 
 impl Loaded {
+    /// Whether this store is a copy of one scope, and the key lies outside it.
+    pub fn is_outside(&self, key: &Key) -> bool {
+        outside(self.copied.as_ref(), key)
+    }
+
     /// The facts in a scope that cannot be read, as findings.
     pub fn unreadable(&self, scope: Option<&Key>) -> Vec<Finding> {
         let inside = self.unreadable.iter().filter(|(key, _)| scope.is_none_or(|scope| key.is_within(scope)));
@@ -130,7 +144,20 @@ impl<S: Store> Facts<S> {
         }
         let named = if let Wanted::Keys(keys) = wanted { keys } else { &[] };
         let decisions = self.decisions(&versions, named, at, history).await?;
-        Ok(Read { versions, unreadable, decisions })
+        let is_missing = versions.values().any(Vec::is_empty);
+        let copied = if is_missing { self.edge().await?.map(|edge| edge.scope) } else { None };
+        Ok(Read { versions, unreadable, decisions, copied })
+    }
+
+    /// What this store is a copy of, as far as the view shows it. `None` for a store that is no copy.
+    pub(crate) async fn edge(&self) -> Result<Option<Edge>, Error> {
+        let at = if let View::AsOf(date) = self.view { At::Time(date) } else { At::Latest };
+        let found = match self.store.get_many(&[Edge::key()], at).await {
+            // Someone wrote over it. The next copy says so, and the facts can still be read.
+            Err(StoreError::Unreadable(_)) => None,
+            found => found?.pop().flatten(),
+        };
+        Ok(found.and_then(|record| Edge::read(&record.fact)?.ok()))
     }
 
     /// The decisions about these facts. One that cannot be read decides nothing. The words of a refusal come with it.
@@ -208,7 +235,7 @@ impl<S: Store> Facts<S> {
     }
 
     fn judge(&self, read: Read, within_days: u32) -> Result<Loaded, Error> {
-        let Read { versions, unreadable, decisions } = read;
+        let Read { versions, unreadable, decisions, copied } = read;
         let others = || decisions.iter().filter(|(key, _)| !versions.contains_key(*key)).map(|(_, all)| all);
         let all = || versions.values().chain(others());
         let public = if let View::PublicBy(date) = self.view {
@@ -230,7 +257,8 @@ impl<S: Store> Facts<S> {
             Some(public) => public.get(key),
             None => decisions.get(key).or_else(|| versions.get(key)),
         });
-        let mut reasons: BTreeMap<Key, Vec<Reason>> = review(&shown, self.horizon(within_days)?)
+        let known = [&shown[..], &sources_outside(&shown, copied.as_ref())].concat();
+        let mut reasons: BTreeMap<Key, Vec<Reason>> = review(&known, self.horizon(within_days)?)
             .into_iter()
             .map(|finding| (finding.key, finding.reasons.into_iter().map(Reason::from).collect()))
             .collect();
@@ -244,9 +272,12 @@ impl<S: Store> Facts<S> {
             if let Some(Decision { act: Act::Refuse, by, why }) = decision.as_ref().filter(|_| !retired) {
                 reasons.push(Reason::Refused { by: by.clone(), why: why.clone() });
             }
-            (record.key.clone(), Seen { record, reasons, decision })
+            let sources = record.fact.rests_on.iter();
+            let not_here = sources.filter(|source| outside(copied.as_ref(), &source.key)).cloned().collect();
+            (record.key.clone(), Seen { record, reasons, not_here, decision })
         };
-        Ok(Loaded { facts: shown.into_iter().map(seen).collect(), versions, unreadable })
+        let facts = shown.into_iter().map(seen).collect();
+        Ok(Loaded { facts, versions, unreadable, copied })
     }
 
     fn horizon(&self, days: u32) -> Result<factkeep_contract::Timestamp, Error> {
@@ -254,6 +285,23 @@ impl<S: Store> Facts<S> {
         factkeep_contract::Timestamp::from_millis(millis)
             .map_err(|_| Error::Invalid(format!("{days} days from now is too far: ask for fewer")))
     }
+}
+
+/// The sources that a copy cannot have, at the newest version that a fact here rests on. That one was there, so only
+/// who rests on an older one is known to be behind.
+fn sources_outside(shown: &[Record], copied: Option<&Key>) -> Vec<Record> {
+    let mut newest: BTreeMap<&Key, Record> = BTreeMap::new();
+    for record in shown {
+        for source in record.fact.rests_on.iter().filter(|source| outside(copied, &source.key)) {
+            if newest.get(&source.key).is_none_or(|known| known.version < source.version) {
+                let fact = Fact::new(Value::Null, Kind::Asserted, Status::Supported);
+                let stand_in =
+                    Record { key: source.key.clone(), version: source.version, fact, ..record.clone() };
+                newest.insert(&source.key, stand_in);
+            }
+        }
+    }
+    newest.into_values().collect()
 }
 
 fn act(record: &Record) -> Option<Act> {

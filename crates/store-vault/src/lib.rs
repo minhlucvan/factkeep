@@ -9,12 +9,15 @@ mod flow;
 mod git;
 mod history;
 mod index;
+mod journal;
 mod links;
 mod lists;
 mod names;
 mod note;
+mod push;
 mod store;
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -25,6 +28,8 @@ use factkeep_contract::{
 use crate::git::{Git, Status, failed};
 use crate::history::{Change, History, Standing, State};
 use crate::note::{Mistake, Note};
+
+pub use push::{NotPushed, Pushed};
 
 /// Something in the folder that the store cannot use, or a link that leads nowhere.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -92,6 +97,11 @@ impl VaultStore {
         }
         let store =
             Self { git: Git::open(&root)?, root, clock, known: Mutex::default(), edits: Mutex::default() };
+        // A hook of our own commit reads while that commit is still being made.
+        if journal::is_there(&store.git) && !files::inside_own_commit(&store.git) {
+            // Whoever may only read here can still read, and a write says what is wrong.
+            store.lock().ok();
+        }
         store.recorded()?;
         Ok(store)
     }
@@ -111,8 +121,15 @@ impl VaultStore {
         if dry_run {
             return lists::build(&self.root, &self.latest()?, true);
         }
-        let _lock = files::lock(&self.git)?;
+        let _lock = self.lock()?;
         lists::build(&self.root, &self.latest_unlocked()?, false)
+    }
+
+    /// Keeps every other program out, and takes back what a killed one left.
+    fn lock(&self) -> Result<File, StoreError> {
+        let lock = files::lock(&self.git)?;
+        journal::take_back(&self.root, &self.git)?;
+        Ok(lock)
     }
 
     /// The history up to Git's last commit.

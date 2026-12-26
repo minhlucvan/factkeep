@@ -150,6 +150,7 @@ impl<S: Store> Facts<S> {
                 key: source.key.clone(),
                 used: source.version,
                 current: now.map(|now| now.record.version),
+                not_here: loaded.is_outside(&source.key),
                 fact: used.cloned().map(|mut fact| {
                     fact.text.clear();
                     fact
@@ -223,7 +224,10 @@ impl Facts<AnyStore> {
         let problems = self.problems()?;
         let (checked, findings) = self.findings(scope, 0).await?;
         let files = self.behind().await?;
-        Ok(Check { checked, problems, findings, files })
+        // Nobody corrects a note of a copy there, so what is wrong with its links is no work for anyone.
+        let edge = self.edge().await?;
+        let problems = problems.filter(|_| edge.is_none());
+        Ok(Check { checked, problems, edge, findings, files })
     }
 
     /// What is wrong with the notes of a vault. `None` if there are no notes to judge.

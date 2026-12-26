@@ -1,6 +1,7 @@
 //! The `factkeep` command.
 
 mod args;
+mod edge;
 mod locate;
 mod login;
 mod page;

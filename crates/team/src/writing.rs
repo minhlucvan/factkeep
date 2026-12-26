@@ -2,8 +2,8 @@
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Artifact, Author, Committed, Expected, Key, Lock, Playbook, Review, Status, Store, StoreError, Write,
-    belongs_to_tasks, mark,
+    Artifact, Author, Committed, Edge, Expected, Key, Lock, Playbook, Review, Status, Store, StoreError,
+    Write, belongs_to_tasks, mark,
 };
 
 use crate::Error;
@@ -69,6 +69,9 @@ impl<S: Store> Team<S> {
         let invalid = |what: String| Err(Error::Invalid(what));
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
+        }
+        if *key == Edge::key() {
+            return invalid(format!("`{key}` says what a copy holds, and a server holds the original"));
         }
         if role(who) < Role::Approve {
             if Review::is_review_key(key) {

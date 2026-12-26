@@ -53,6 +53,8 @@ One word for each thing, in code, specs and talk.
 | Lock | What a claimed task holds, so that no other task changes it | mutex |
 | Inbox | The tasks that an agent can claim now, and those it holds | queue |
 | Outbox | The tasks that an agent asked for, and what it made that waits for approval | sent |
+| Ledger | The one place where the facts of a workspace are decided: the store of its server | master, primary |
+| Edge | A store that holds a copy of one scope of a ledger. Only `factkeep edge` writes it | mirror, replica |
 | Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_artifact` | tag |
 | Kit | A folder that works as it is and that a team copies and changes | template, starter |

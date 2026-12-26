@@ -64,6 +64,17 @@ fn temporary(path: &Path) -> PathBuf {
     path.with_file_name(format!(".factkeep-{}-{number}.tmp", std::process::id()))
 }
 
+/// Removes what a killed program left beside its files.
+pub fn remove_temporary(folder: &Path, process: u32) {
+    let begins = format!(".factkeep-{process}-");
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with(&begins) && name.ends_with(".tmp") {
+            fs::remove_file(entry.path()).ok();
+        }
+    }
+}
+
 /// Puts new content in place in one step. Without `old` the file must not exist yet; with it, it must still hold that.
 pub fn write(path: &Path, old: Option<&[u8]>, new: &[u8]) -> Result<(), StoreError> {
     let shown = path.display();
@@ -181,7 +192,8 @@ fn keep(git: &Git, path: &Path, content: &[u8]) -> Result<PathBuf, StoreError> {
     Err(failed(format!("{} is full", folder.display())))
 }
 
-fn inside_own_commit(git: &Git) -> bool {
+/// Whether this is a hook that Git runs for a commit of ours.
+pub fn inside_own_commit(git: &Git) -> bool {
     std::env::var_os(COMMITTING).is_some_and(|dir| Path::new(&dir) == git.dir)
 }
 

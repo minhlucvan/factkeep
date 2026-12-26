@@ -338,6 +338,11 @@ that decides nothing. An agent needs neither, because the person who is logged i
         #[command(subcommand)]
         order: Option<Order>,
     },
+    /// Copy a scope of a server into a folder in Git, with its whole history. Run it again for what is new
+    #[command(after_help = "\
+Example: factkeep edge --from https://facts.example.com --scope shop --to vault://shop-facts --push
+The folder has a branch of its own, and only this command writes there. The guide is docs/edges.md.")]
+    Edge(EdgeAsk),
     #[command(flatten)]
     Team(TeamCommand),
     /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault
@@ -378,6 +383,29 @@ pub enum Order {
     },
     /// Do the task that waits longest. If nothing waits, it says so and ends with 1
     Next,
+}
+
+/// What to copy, and where to.
+#[derive(Debug, clap::Args)]
+pub struct EdgeAsk {
+    /// The server. A key that may only read is enough
+    #[arg(long, value_name = "ADDRESS")]
+    pub from: String,
+    /// This key and everything below it, with the reviews of it
+    #[arg(long, value_name = "KEY", value_parser = scope)]
+    pub scope: Key,
+    /// vault:// and a folder that is there, with a Git branch for this copy alone
+    #[arg(long, value_name = "ADDRESS")]
+    pub to: String,
+    /// Push that branch too, with your own Git login. It only adds commits there
+    #[arg(long)]
+    pub push: bool,
+    /// Go on, and copy what is new every few seconds, until Ctrl-C
+    #[arg(long)]
+    pub watch: bool,
+    /// Yes to the first copy: whoever can open the folder reads everything in it
+    #[arg(long)]
+    pub yes: bool,
 }
 
 /// Who logs in, and where.

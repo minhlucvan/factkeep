@@ -12,11 +12,14 @@ pub(crate) const REVIEW: &str = "_review";
 pub(crate) const TASK: &str = "_task";
 pub(crate) const LOCK: &str = "_lock";
 pub(crate) const PLAYBOOK: &str = "_playbook";
+pub(crate) const EDGE: &str = "_edge";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
+/// The one key that says what an edge is a copy of. There is no place below it.
+pub(crate) const EDGE_KEY: &str = "sys/edge";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, PLAYBOOK];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, PLAYBOOK, EDGE];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[REVIEWS, Task::SCOPE, Lock::SCOPE];
 
@@ -47,7 +50,7 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
 /// Whether a key is in a place where Factkeep keeps something, such as a review or a task. Other facts below `sys`
 /// can only be those that someone had before.
 pub fn is_kept(key: &Key) -> bool {
-    PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
+    key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
 /// Whether a key belongs to a task or a lock. Only a team changes those, because each change has rules of its own.

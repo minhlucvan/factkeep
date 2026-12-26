@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
 use crate::shown::{
-    Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, short_problem, unsaid,
+    Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, names_of, short_problem, unsaid,
 };
 use crate::tools::{ALSO, FIELDS, Name, named};
 
@@ -149,6 +149,7 @@ impl<S: Store> Calls<S> {
 
     fn whole(&self, seen: Seen, from: usize) -> Shown {
         let mut shown = Shown::whole(seen.record, unsaid(seen.reasons), from);
+        shown.not_here = names_of(&seen.not_here);
         if let Some(decision) = seen.decision {
             shown.decided(decision, self.proved);
         }

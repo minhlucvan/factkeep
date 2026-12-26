@@ -32,15 +32,20 @@ impl Index {
     pub fn hold(git: &Git) -> Result<Option<Self>, StoreError> {
         let at = |name: &str| git.dir.join(name);
         let lock = at("index.lock");
-        // We have the lock of the store, so whoever left this one is gone.
-        if fs::read(&lock).is_ok_and(|content| content == MARK) {
-            fs::remove_file(&lock).map_err(|error| broken(&lock, &error))?;
-        }
-        let mut file = match File::options().write(true).create_new(true).open(&lock) {
-            Ok(file) => file,
+        Self::forget(git)?;
+        let marked = at("factkeep-index-mark");
+        fs::write(&marked, MARK).map_err(|error| broken(&marked, &error))?;
+        // A link has our mark from the start, so a kill never leaves a lock that nobody knows as ours.
+        match fs::hard_link(&marked, &lock) {
+            Ok(()) => {}
             Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
-            Err(error) => return Err(broken(&lock, &error)),
-        };
+            // Some file systems have no hard links.
+            Err(_) => match File::options().write(true).create_new(true).open(&lock) {
+                Ok(mut file) => file.write_all(MARK).map_err(|error| broken(&lock, &error))?,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
+                Err(error) => return Err(broken(&lock, &error)),
+            },
+        }
         let index = Self {
             shown: at("index"),
             ours: at("factkeep-index"),
@@ -49,11 +54,16 @@ impl Index {
             is_shown: false,
             held: true,
         };
-        file.write_all(MARK).map_err(|error| broken(&index.lock, &error))?;
         remove(&at("factkeep-index.lock"))?;
         copy(&index.shown, &index.ours)?;
         copy(&index.shown, &index.old)?;
         Ok(Some(index))
+    }
+
+    /// Takes away a lock of ours whose program is gone. Only call this with the lock of the store.
+    pub fn forget(git: &Git) -> Result<(), StoreError> {
+        let lock = git.dir.join("index.lock");
+        if fs::read(&lock).is_ok_and(|content| content == MARK) { remove(&lock) } else { Ok(()) }
     }
 
     /// Lets everyone see what is in ours. Nobody can commit it, because we hold the lock.

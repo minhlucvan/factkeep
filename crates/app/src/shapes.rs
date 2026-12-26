@@ -5,7 +5,8 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use factkeep_contract::{
-    Act, CommitId, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status, Timestamp, Version,
+    Act, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status,
+    Timestamp, Version,
 };
 use factkeep_store_vault::Problem;
 use serde::de::value::{MapAccessDeserializer, StrDeserializer};
@@ -90,6 +91,10 @@ pub struct Seen {
     pub record: Record,
     /// Why it needs attention. Empty if it can be relied on, or if it is superseded or wrong.
     pub reasons: Vec<Reason>,
+    /// The sources that a copy of one scope does not have, because they lie outside it. Whether they moved is known
+    /// only where the copy comes from.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_here: Vec<Dependency>,
     /// What someone decided about this version.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
@@ -226,6 +231,9 @@ pub struct SourceSeen {
     pub used: Version,
     /// The version it has now, if it still exists.
     pub current: Option<Version>,
+    /// This store is a copy of one scope, and the source lies outside it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_here: bool,
     /// The content of the version that was used, without its text. `None` if it cannot be found.
     pub fact: Option<Fact>,
     /// Why the source needs attention now.
@@ -262,6 +270,9 @@ pub struct Check {
     /// What a person should fix in the notes. `None` if the store has no notes, or in a past view, where they
     /// were not looked at.
     pub problems: Option<Vec<Problem>>,
+    /// If this store is a copy of one scope of a server: of which, and how far it goes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edge: Option<Edge>,
     /// The facts that need attention.
     pub findings: Vec<Finding>,
     /// Files made from facts that do not show what the store holds now.

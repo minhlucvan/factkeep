@@ -8,6 +8,7 @@ use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, Order, Wanted, input};
+use crate::edge::edge;
 use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::page::page;
@@ -48,6 +49,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         Command::Init { .. }
             | Command::Login { .. }
             | Command::Start { .. }
+            | Command::Edge(_)
             | Command::Team(_)
             | Command::Review { .. }
     );
@@ -69,6 +71,13 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
             start(order.as_ref().unwrap_or(&Order::Begin), &Desktop { here, typed, author, clock })?,
             None,
         ));
+    }
+    if let Command::Edge(asked) = &cli.command {
+        if typed.is_some() {
+            let problem = "a copy goes --from a server --to a place: leave --store out";
+            return Err(Error::Invalid(problem.into()).into());
+        }
+        return Ok((edge(asked, &here, &author, &clock, cli.json)?, None));
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
@@ -140,6 +149,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
         Command::Init { .. }
         | Command::Login { .. }
         | Command::Start { .. }
+        | Command::Edge(_)
         | Command::Team(_)
         | Command::Review { .. }
         | Command::Serve { .. }
