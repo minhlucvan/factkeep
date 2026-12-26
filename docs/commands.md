@@ -64,6 +64,7 @@ END
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 | `factkeep login` | [Logs this computer in](#login) to a server, or an agent | no |
 | `factkeep start` | Prints an [order for an agent](#start), such as to set up a project | no |
+| `factkeep hook` | Called by [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code). Nobody types it | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
 | `factkeep inbox` and [16 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |

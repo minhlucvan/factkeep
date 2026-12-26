@@ -191,9 +191,12 @@ pub enum Command {
         #[command(flatten)]
         dry: Dry,
     },
-    /// What the plugin for Claude Code calls
-    #[command(hide = true)]
-    Hook { event: HookEvent },
+    /// What the plugin for Claude Code calls, with JSON on standard input. In a window that is no agent it says nothing
+    #[command(after_help = "Example: factkeep hook stop < event.json")]
+    Hook {
+        /// The moment in the window
+        event: HookEvent,
+    },
     /// Show facts, with why any of them needs attention
     #[command(
         after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/w/reports/may"

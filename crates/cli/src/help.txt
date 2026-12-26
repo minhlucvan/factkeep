@@ -21,11 +21,11 @@ Commands. A key is like team/spend. team/ is all below:
   history  KEY: every version
   link     KEY SOURCE: add a source
   mv       FROM TO: move a fact, with every link
-  due      Facts to look at again
+  due      Facts to check again
   init     --store vault://./knowledge: start here
-  build    Update files made from facts
+  build    Update files from facts
   serve    Facts over MCP
-  review   --by NAME: approve in a browser
+  review   --by NAME: approve in browser
   server   Run a team server
   edge     Copy a server to Git
 For a team. Each --help has an example:
@@ -49,7 +49,8 @@ For a team. Each --help has an example:
   query    TOOL 'QUESTION'
   runner   Answer for tools
   plugin   test FOLDER: try tools
-  agent    pull NAME: get an agent
+  agent    pull NAME
+  hook     For a plugin
   artifact get KEY, or put KEY PATH
 
 Fields for add and set. In a batch, write _ for -:
