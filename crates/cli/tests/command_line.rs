@@ -234,8 +234,16 @@ fn one_past_view_at_most() {
     }
 }
 
+/// Runs Git. A new vault gets a name of its own, because a build machine has none.
 fn git(folder: &Path, args: &[&str]) {
-    assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
+    let run = |args: &[&str]| {
+        assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
+    };
+    run(args);
+    if args[0] == "init" {
+        run(&["config", "user.name", "Ana"]);
+        run(&["config", "user.email", "ana@example.com"]);
+    }
 }
 
 /// A vault with one good fact and two notes that cannot be read.
