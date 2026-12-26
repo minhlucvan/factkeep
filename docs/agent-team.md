@@ -220,6 +220,42 @@ factkeep assign paper.json
 - **Tasks that come from this one** stay in the scope, unless they name another. An agent cannot take such a task for another place itself before it has finished the first one. Others can.
 - **It keeps honest agents in order.** What it does not stop is in [Limits](limits.md#not-there-yet).
 
+### What an agent learned
+
+Rules come from you. A **playbook** comes from an agent: what to do when something comes up again. Here the agent takes the task about paper, and writes one beside its result:
+
+```sh
+factkeep login --as agents/buyer
+FACTKEEP_AGENT=buyer factkeep pull sys/tasks/paper-2027-bb23244e3458 --into paper
+cd paper
+cat > facts.json <<'END'
+[{"key": "price/paper", "set": {"value": 14, "text": "EUR a month.", "kind": "extracted",
+  "source": "bills/paper-may.pdf", "quote": "14 EUR"}}]
+END
+cat > playbooks.json <<'END'
+[{"key": "price/playbooks/take-off-tax", "title": "Take off the tax", "when": "A bill shows only one price",
+  "do": "Look for the tax at the end of the bill, and take it off.",
+  "why": "The one price on the bill for paper was with tax.", "ends_if": "The shop shows both prices"}]
+END
+factkeep push --done
+cd ..
+```
+
+It comes back with the next task in `price` or below, but only to `agents/buyer`. Read it, and approve it if every agent should get it:
+
+```sh
+factkeep playbooks price
+FACTKEEP_KEY=$ANA_KEY factkeep approve price/playbooks/take-off-tax --saw 1
+```
+
+- **You judge it by judging the results.** Each task names the playbooks that it used. If you approve its result, that counts as a help. The list shows how often.
+- **Five judged uses in a row that did not help** end it. Nobody gets it until you approve it again.
+- **If you refuse a playbook,** your inbox lists the results of the tasks that used it, so that you can look at them again.
+- **A task can demand one.** With `"needs_playbook": true` it cannot end before the agent used or wrote one. This fits a task that corrects a mistake.
+- **Nobody has yet measured how much playbooks help.** [Limits](limits.md#teams-of-agents) says what the numbers do not show.
+
+[Learn from your tasks](for-agents.md#learn-from-your-tasks) explains the same to the agent.
+
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
 
 ## 6. When an agent has a question
@@ -297,9 +333,9 @@ The agent has the [tools for facts](for-agents.md#mcp-server) and six for the te
 | Tool | What it does |
 | --- | --- |
 | `inbox` | Shows the tasks that the agent holds and those it can claim |
-| `claim` | Takes a task and gives its goal and its inputs with their texts |
+| `claim` | Takes a task and gives its goal, its inputs with their texts, and what was learned before |
 | `read` | Reads a document, or a file in it, and says what a person decided about that version |
-| `push` | Gives back documents and facts, and ends the task |
+| `push` | Gives back documents, facts and what was learned, and ends the task |
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, or gives a task up |
 

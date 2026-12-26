@@ -100,7 +100,7 @@ impl Agents {
             .and_then(|()| File::options().create(true).append(true).open(folder.join(LOCK)))
             .and_then(|file| file.lock().map(|()| file));
         let lock = lock.map_err(|error| {
-            Error::Invalid(format!("no login can be kept in {}: {error}", folder.display()))
+            Problem::new("storage", format!("no login can be kept in {}: {error}", folder.display()))
         })?;
         let mut agents: Self = read(AGENTS)?;
         let done = change(agents.0.entry(address.to_owned()).or_default())?;

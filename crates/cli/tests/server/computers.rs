@@ -190,6 +190,39 @@ fn an_agent_needs_a_person_who_logged_in() {
     assert!(message.contains("FACTKEEP_AGENT"), "{message}");
 }
 
+/// Programs often let an agent write only in its own folder. Then its owner logs it in.
+#[cfg(unix)]
+#[test]
+fn an_agent_that_cannot_write_there_hears_what_helps() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Someone::logged_in(&server, &key);
+    let kept = ana.home.join(".config/factkeep");
+    let open_to = |mode: u32| {
+        for entry in fs::read_dir(&kept).unwrap() {
+            fs::set_permissions(entry.unwrap().path(), fs::Permissions::from_mode(mode & 0o600)).unwrap();
+        }
+        fs::set_permissions(&kept, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    open_to(0o500);
+    let (_, message) = desk(&ana, &[(SESSION, "s-1")]).refused(&["login", "--as", "researcher"]);
+    for part in ["factkeep login --as agents/researcher", "FACTKEEP_AGENT=agents/researcher", "own terminal"]
+    {
+        assert!(message.contains(part), "{message}");
+    }
+    assert!(keys_of(&folder, "agents/researcher").is_empty(), "a key was made and lost");
+    // What the message says works.
+    open_to(0o700);
+    desk(&ana, &[]).json(&["login", "--as", "agents/researcher"]);
+    open_to(0o500);
+    let named = desk(&ana, &[(SESSION, "s-1"), ("FACTKEEP_AGENT", "agents/researcher")]);
+    named.add("team/spend");
+    assert_eq!(author(&server, &key, "team/spend"), "agents/researcher");
+    open_to(0o700);
+}
+
 /// Scenario: team-commands: Two agents on one computer
 /// Scenario: team-commands: Helpers in one session
 #[test]
