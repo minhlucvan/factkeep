@@ -72,6 +72,13 @@ fn a_warning_stands_at_the_top() {
     walk("warnings");
 }
 
+/// Scenario: agent-pages: One link for both
+#[test]
+#[ignore = "it needs a browser"]
+fn a_drawn_page_and_its_text_say_the_same() {
+    walk("texts");
+}
+
 /// Scenario: team-app: Many facts wait
 #[test]
 #[ignore = "it needs a browser"]

@@ -18,6 +18,8 @@ mod page;
 mod refused;
 mod routes;
 mod serve;
+mod sheet;
+mod texts;
 mod tools;
 mod web;
 mod workspace;
