@@ -1,6 +1,6 @@
 # Tasks
 
-Not before the owner accepts the plan and the change to the Vision.
+The owner accepted the plan, the change to the Vision and leaving the desktop app for later on 26 December 2026.
 
 ## 1. Paste
 
