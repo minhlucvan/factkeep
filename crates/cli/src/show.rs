@@ -159,8 +159,14 @@ fn seen(fact: &Seen) -> String {
     text
 }
 
-pub fn facts(read: &Read) -> String {
-    let mut blocks: Vec<String> = read.facts.iter().map(seen).collect();
+/// Facts, each with the address of its page if it has one.
+pub fn facts(read: &Read, page: impl Fn(&Key) -> Option<String>) -> String {
+    let block = |fact: &Seen| {
+        let mut text = seen(fact);
+        part(&mut text, "page", &page(&fact.record.key).unwrap_or_default());
+        text
+    };
+    let mut blocks: Vec<String> = read.facts.iter().map(block).collect();
     blocks.extend(read.missing.iter().map(|place| format!("{place}  not in this view\n")));
     blocks.extend(Some(findings(&read.unreadable)).filter(|text| !text.is_empty()));
     if blocks.is_empty() {

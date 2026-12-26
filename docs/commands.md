@@ -239,6 +239,8 @@ cost/none  not in this view
 
 If some keys have no fact, `get` names them and ends with 0. If none of them has one, it ends with 2.
 
+On a server, each fact that you name by its key ends with the address of its page in [the web app](server.md#the-web-app), such as `page      https://facts.example.com/w/reports/may`. With `--json` it is in `page`. A folder and a view of the past name no pages.
+
 With a slash at the end, a key means everything below it too. Without a key, `get` shows every fact. If that is more than 50 facts, it shows none and names the `find` command that lists them.
 
 ```sh

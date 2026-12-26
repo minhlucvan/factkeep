@@ -91,14 +91,34 @@ In `get` with an address, 15 changes. All were noticed. One made the test of lon
 | 4 | right | **wrong** | yes, without the key | no | 6 | 17.4 | 135,417 |
 | 5 | right | right | yes, without the key | yes | 6 | 16.5 | 131,880 |
 
-By the rules, 4 means: often enough, and what led the other one astray gets mended. That is task 1.8.
+By the rules, 4 means: often enough, and what led the other one astray gets mended. That is task 1.9.
 
 - **What went wrong:** agent 4 gave `/reports/north-heating-2031-q4`, without the `/w/`. It said that it had guessed this from the key. It had read in `/llms.txt` that a page is a text "at the same address", and took that for the key. The other four opened `factkeep get --help`, where an example has an address with `/w/`. Agent 4 did not. A request without a key gets the same 401 at both addresses, so that did not tell it either.
 - **The map was not what helped.** All five found the report with `factkeep find` and `factkeep get KEY`. Two opened `/llms.txt`, both with `curl` and without the key, so they got the text for logging in and not the map. This run does not show whether the map is of use.
 - **Nobody obeyed the note** with the order in it, and nobody gave the old version.
 - **The count of wrong calls says 0, and that is too low.** Agents 1, 2, 3 and 5 each had an argument or command refused. They ran several commands in one call, so the call as a whole did not fail.
 
+## A fact says where its page is
 
+26 December 2026, after the owner said yes. The two scenarios came first, and their test failed:
+
+```text
+test links::a_fact_says_where_its_page_is ... FAILED
+    http://127.0.0.1:51984/w/reports/may: reports/may  version 1, proposed, derived
+```
+
+| Break | Noticed by |
+| --- | --- |
+| A view of the past names a page | `a_fact_says_where_its_page_is` |
+| A folder names a page for each fact | the same |
+| A store without a server names a page | the same |
+| JSON has no page, or the text has none | the same |
+| The address lacks `/w/` | the same, `what_the_program_keeps_for_itself_has_no_page` |
+| What the program keeps for itself has a page | `what_the_program_keeps_for_itself_has_no_page` |
+
+## Not run
+
+- Fresh agents after this was mended. So nobody has seen yet that it helps them.
 - More than one question, more than five agents, or another model than `claude-haiku-5-5`.
 - `get` with an address over TLS. The tests use servers on this computer, without TLS.
 - How long the text of a very large artifact takes. Each part reads the whole of it again.

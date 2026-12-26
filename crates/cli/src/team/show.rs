@@ -349,4 +349,12 @@ mod tests {
         assert!(computer.contains("https://facts.example.com/w/reports/may"), "{computer}");
         assert!(!computer.contains("factkeep approve"), "{computer}");
     }
+
+    #[test]
+    fn what_the_program_keeps_for_itself_has_no_page() {
+        let page = |key: &str| super::super::page_of("https://facts.example.com/", &Key::parse(key).unwrap());
+        assert_eq!(page("system/a").unwrap(), "https://facts.example.com/w/system/a");
+        assert_eq!(page("sys/tasks/a/b").unwrap(), "https://facts.example.com/t/a/b");
+        assert_eq!(page("sys/reviews/reports/may"), None);
+    }
 }

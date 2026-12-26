@@ -92,6 +92,12 @@ pub fn page(app: &str, key: &Key) -> String {
     }
 }
 
+/// The page of any key. Of what the program keeps for itself, only tasks have one.
+pub fn page_of(app: &str, key: &Key) -> Option<String> {
+    let has_page = !key.as_str().starts_with("sys/") || key.as_str().starts_with("sys/tasks/");
+    has_page.then(|| page(app, key))
+}
+
 /// A server does not know under which address it was reached, so it names its pages without one.
 fn whole_pages(address: &str, words: &str) -> String {
     words.replace("`/w/", &format!("`{address}/w/"))
