@@ -56,8 +56,8 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     if is_past && is_about_now {
         return Err(Error::PastView.into());
     }
-    if let Command::Init { dry, skills: true } = &cli.command {
-        return Ok((setup(&here, named, clock, dry.run)?, None));
+    if let Command::Init { dry, skills: true, allow_commands } = &cli.command {
+        return Ok((setup(&here, named, clock, *allow_commands, dry.run)?, None));
     }
     if let Command::Init { dry, .. } = &cli.command {
         let store = named.ok_or_else(no_store)?;

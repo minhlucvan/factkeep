@@ -74,8 +74,8 @@ impl Way {
             if self.name == "next" { format!("`factkeep login --as {AGENT}`, then ") } else { String::new() };
         format!(
             "{first}\n\
-             1. Run `factkeep login {SERVER}` in the background. If it shows a code, show me the code and the page at \
-             once, and wait.\n\
+             1. Run `factkeep login {SERVER}` in the background. If it shows a code, write me the code and the page, \
+             and end your turn: I must read them first. Go on by yourself when the command ends.\n\
              2. Run {login}`{run}`, and do what it prints.\n\
              If `factkeep` is not installed, show me {SERVER}/llms.txt."
         )

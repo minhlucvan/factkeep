@@ -515,6 +515,14 @@ It lists what it would write: `.factkeep.toml`, and the skills `factkeep` and `f
 
 **It replaces nothing.** A file with other content stays as it is, the command names it, and it ends with 1. It does not touch `AGENTS.md` or `CLAUDE.md`, and prints two lines that you can add there. A second run changes nothing.
 
+**One yes instead of many.** Claude Code asks you before each command that you have not allowed. In a project that uses a server, `factkeep start` has the agent ask you once. After your yes it runs `factkeep init --skills --allow-commands`:
+
+- **It allows the commands for the work,** such as `find`, `pull`, `push` and `assign`, and lists them all. Making keys, letting computers in and approving are not among them.
+- **It is for you and this project alone.** It stands in `.claude/settings.local.json`, and Git does not take that file. What stood there stays.
+- **To take it back,** delete the lines with `factkeep` there.
+
+With a store of your own nothing is allowed this way, because no server would check what an agent accepts. The same holds in a worktree of Git, and below the top folder of a repository.
+
 ### start
 
 `factkeep start` prints an order for an agent, as Markdown. It changes nothing itself. [The page "Start"](start.md#begin-with-one-text) of a server gives you the text that makes your agent run it.

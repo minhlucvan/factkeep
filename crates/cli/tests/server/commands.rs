@@ -49,9 +49,14 @@ impl Someone {
 
     pub fn command(&self, folder: &Path, args: &[&str]) -> std::process::Command {
         let mut command = factkeep(args);
-        for name in
-            ["FACTKEEP_KEY", "FACTKEEP_INSTANCE", "AI_AGENT", "CLAUDE_CODE_SESSION_ID", "XDG_CONFIG_HOME"]
-        {
+        for name in [
+            "FACTKEEP_KEY",
+            "FACTKEEP_INSTANCE",
+            "AI_AGENT",
+            "CLAUDE_CODE_SESSION_ID",
+            "CLAUDECODE",
+            "XDG_CONFIG_HOME",
+        ] {
             command.env_remove(name);
         }
         command.current_dir(folder).env("HOME", &self.home).env("APPDATA", &self.home);

@@ -174,6 +174,9 @@ pub enum Command {
         /// the server of your last login
         #[arg(long)]
         skills: bool,
+        /// Let Claude Code run the commands for the work here without asking. Only after a person said yes
+        #[arg(long, requires = "skills")]
+        allow_commands: bool,
         #[command(flatten)]
         dry: Dry,
     },

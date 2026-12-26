@@ -5,7 +5,7 @@
 1. Open the address of your [server](server.md) in a browser, sign in with your key, and press "Start".
 2. Copy the text and paste it into your AI agent, such as Claude Code or Codex, in the folder of your project.
 
-**The agent does the rest.** It sets up the folder, writes down the goal and the first tasks, and begins with them. It asks you only what it cannot find out.
+**The agent does the rest.** It sets up the folder, writes down the goal and the first tasks, and begins with them. It asks you only what it cannot find out. Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 
 The first time on a computer, it shows you a code of eight letters. Type it on the page "Start". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 

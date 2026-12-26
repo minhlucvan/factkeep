@@ -496,6 +496,14 @@ fn an_order_names_only_what_exists() {
     for (path, bytes) in contents(&repository().join("crates/cli/src/orders")) {
         let order = String::from_utf8(bytes).unwrap();
         assert_eq!(unknown_names(&order), Vec::<String>::new(), "{path:?}");
+        // An agent program asks its person before a command like this, however harmless it is.
+        assert!(!order.contains("<<"), "{path:?} writes a file with the shell");
+        // It asks before a folder is deleted too. So the folder stays, and hides itself from Git.
+        let is_part = path.parent().is_some_and(|folder| folder.ends_with("setup"));
+        assert!(
+            is_part || order.contains("`factkeep-work/.gitignore`"),
+            "{path:?} leaves files that Git would take"
+        );
         for line in order.lines().map(str::trim).filter(|line| line.starts_with("factkeep ")) {
             // What stands in quotes is a value.
             let line: String = line.split('\'').step_by(2).collect();
@@ -503,7 +511,7 @@ fn an_order_names_only_what_exists() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 6);
+    assert_eq!(seen, 8);
 }
 
 /// The files for a service name the same program as the documents.

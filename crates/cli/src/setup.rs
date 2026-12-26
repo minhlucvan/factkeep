@@ -10,6 +10,7 @@ use factkeep_contract::Clock;
 use serde_json::json;
 
 use crate::Said;
+use crate::allow::{self, PERSONAL, State};
 use crate::locate::no_store;
 use crate::problem::Problem;
 use crate::settings::Logins;
@@ -39,16 +40,24 @@ enum Found {
 }
 
 /// Writes what is missing, and names what is in the way.
-pub fn setup(folder: &Path, named: Option<String>, clock: Clock, dry_run: bool) -> Result<Said, Problem> {
+pub fn setup(
+    folder: &Path,
+    named: Option<String>,
+    clock: Clock,
+    allows: bool,
+    dry_run: bool,
+) -> Result<Said, Problem> {
     let settings = folder.join(PROJECT_FILE);
     let mut found = Vec::new();
     let mut made = Vec::new();
+    let store;
     if settings.symlink_metadata().is_ok() {
         let known = Project::find(folder)?.map(|project| project.store);
         let same = named.is_none() || named == known;
+        store = known.unwrap_or_default();
         found.push((PROJECT_FILE, if same { Found::Same } else { Found::Other("it names another store") }));
     } else {
-        let store = match named {
+        store = match named {
             Some(store) => store,
             None => Logins::read()?.last.ok_or_else(no_store)?,
         };
@@ -88,10 +97,46 @@ pub fn setup(folder: &Path, named: Option<String>, clock: Clock, dry_run: bool) 
     if !in_the_way.is_empty() {
         text += "What is in the way may be yours. If you do not need it, delete it yourself and run this again.\n";
     }
+    let mut refused = None;
+    if allows {
+        match allow::look(folder, &store) {
+            State::Allowed => text += "allowed already: the commands for the work\n",
+            State::Open(settings) => {
+                if !dry_run {
+                    allow::write(folder, &settings).map_err(|error| {
+                        Problem::new("storage", format!("{PERSONAL} cannot be written: {error}"))
+                    })?;
+                }
+                let done = if dry_run { "would allow" } else { "allowed" };
+                let rules: Vec<_> = allow::rules().collect();
+                text += &format!(
+                    "{done} for you alone, in {PERSONAL}: {}\nTo take it back, delete those lines there.\n",
+                    rules.join(", ")
+                );
+            }
+            State::Cannot(why) => {
+                text += &format!("nothing is allowed: {why}\n");
+                refused = Some(why);
+            }
+        }
+    }
     text +=
         &format!("AGENTS.md and CLAUDE.md are not touched. You can add these two lines to them:\n\n{LINES}");
-    let json = json!({"made": paths, "in_the_way": in_the_way, "lines": LINES, "dry_run": dry_run});
-    Ok(Said { found_problems: !in_the_way.is_empty(), ..Said::new(text, json) })
+    let json = json!({"made": paths, "in_the_way": in_the_way, "lines": LINES, "dry_run": dry_run, "not_allowed": refused});
+    Ok(Said { found_problems: !in_the_way.is_empty() || refused.is_some(), ..Said::new(text, json) })
+}
+
+/// How an order has its agent set the project up. It asks for the yes only where that changes something.
+pub fn steps(folder: &Path) -> Result<&'static str, Problem> {
+    let store = match Project::find(folder)? {
+        Some(project) => Some(project.store),
+        None => Logins::read()?.last,
+    };
+    let in_claude_code = std::env::var_os("CLAUDECODE").is_some_and(|is| !is.is_empty());
+    let asks =
+        in_claude_code && store.is_some_and(|store| matches!(allow::look(folder, &store), State::Open(_)));
+    Ok(if asks { include_str!("orders/setup/ask.md") } else { include_str!("orders/setup/plain.md") }
+        .trim_end())
 }
 
 fn shown(folder: &Path, path: &Path) -> String {

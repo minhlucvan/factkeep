@@ -64,3 +64,24 @@ Setting up a folder SHALL write only the settings and the skill, and SHALL show 
 #### Scenario: It runs twice
 - **WHEN** `init --skills` runs a second time
 - **THEN** nothing changes
+
+### Requirement: One yes instead of many
+In a project that uses a server, the order to begin SHALL have an agent in Claude Code ask its person once whether the commands for its work may run unasked. Only after a yes SHALL setting up allow them, for this person and this project alone. Commands that make keys, let a computer in, end a login or decide MUST NOT be among them.
+
+#### Scenario: The person says yes
+- **GIVEN** a project in Git whose person has allowed something else before
+- **WHEN** `init --skills --allow-commands` runs
+- **THEN** the commands for the work are allowed in the person's own settings, what stood there is still there, and Git does not see the file
+
+#### Scenario: Nobody was asked
+- **WHEN** `init --skills` runs, or the other one with `--dry-run`
+- **THEN** nothing is allowed
+
+#### Scenario: The question comes once
+- **WHEN** an agent runs `start` in Claude Code, before and after the yes
+- **THEN** the order has the question before it, and not after it. Other programs never get it
+
+#### Scenario: Allowing would reach too far
+- **GIVEN** a store of one's own, or a project that is not the top folder of its Git repository
+- **WHEN** `init --skills --allow-commands` runs
+- **THEN** nothing is allowed, and the command says why

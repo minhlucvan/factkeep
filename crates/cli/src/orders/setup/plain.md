@@ -1,0 +1,1 @@
+Tell the person in one sentence that you write `.factkeep.toml` and the skills for Factkeep into this project, and that nothing is replaced. Run `factkeep init --skills`. If a file is in the way, leave it.

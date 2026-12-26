@@ -463,3 +463,136 @@ fn setting_up_never_writes_outside_the_project() {
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
     assert!(someone.work.join(SKILLS[3]).exists());
 }
+
+const PERSONAL: &str = ".claude/settings.local.json";
+
+/// What Claude Code would run unasked, as the text of the file has it.
+fn allowed(someone: &Someone) -> Vec<String> {
+    let Ok(text) = fs::read_to_string(someone.work.join(PERSONAL)) else { return Vec::new() };
+    let settings: Value = serde_json::from_str(&text).unwrap();
+    let rules = settings["permissions"]["allow"].as_array().cloned().unwrap_or_default();
+    rules.iter().map(|rule| rule.as_str().unwrap().to_owned()).collect()
+}
+
+/// Scenario: first-steps: The person says yes
+#[test]
+fn one_yes_allows_the_work_and_nothing_that_decides() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let ana = Someone::logged_in(&server, &key);
+    fs::create_dir_all(ana.work.join(".git/info")).unwrap();
+    ana.write(".git/info/exclude", "*.log");
+    fs::create_dir(ana.work.join(".claude")).unwrap();
+    let before = json!({"permissions": {"allow": ["Bash(make *)"], "deny": ["Read(./.env)"]}, "model": "x"});
+    ana.write(PERSONAL, &before.to_string());
+
+    let said = text(&ana.run(&["init", "--skills", "--allow-commands"]));
+    assert!(said.contains(PERSONAL) && said.contains("factkeep push"), "it shows what is allowed: {said}");
+    let after: Value = serde_json::from_str(&fs::read_to_string(ana.work.join(PERSONAL)).unwrap()).unwrap();
+    assert_eq!((&after["model"], &after["permissions"]["deny"]), (&json!("x"), &json!(["Read(./.env)"])));
+    let rules = allowed(&ana);
+    assert_eq!(rules[0], "Bash(make *)");
+    for work in ["find *", "pull *", "push *", "assign *", "artifact put *", "login --as *", "start *"] {
+        assert!(rules.contains(&format!("Bash(factkeep {work})")), "{work}: {rules:?}");
+    }
+    // A rule with a star allows all that begins like it, and any other only itself.
+    for never in [
+        "server key add",
+        "server run",
+        "login https://zebra.example",
+        "login",
+        "logout",
+        "answer x",
+        "review",
+        "artifact approve x",
+        "artifact refuse x",
+        "init --skills --allow-commands",
+        "init --store sqlite://x",
+        "apply x",
+        "serve --mcp",
+    ] {
+        for rule in rules.iter().skip(1) {
+            let rule = rule.strip_prefix("Bash(factkeep ").and_then(|rule| rule.strip_suffix(')')).unwrap();
+            let allows = match rule.strip_suffix('*') {
+                Some(start) => format!("{never} ").starts_with(start),
+                None => rule == never,
+            };
+            assert!(!allows, "`{rule}` allows `factkeep {never}`");
+        }
+    }
+    let hidden = fs::read_to_string(ana.work.join(".git/info/exclude")).unwrap();
+    assert_eq!(hidden, format!("*.log\n/{PERSONAL}\n"), "Git does not take it");
+
+    let all = everything(&ana.work);
+    assert!(text(&ana.run(&["init", "--skills", "--allow-commands"])).contains("allowed already"));
+    assert_eq!(everything(&ana.work), all, "a second time changes nothing");
+}
+
+/// Scenario: first-steps: Nobody was asked
+#[test]
+fn nothing_is_allowed_without_the_word() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Someone::logged_in(&server, &key);
+    let dry = text(&ana.run(&["init", "--skills", "--allow-commands", "--dry-run"]));
+    assert!(dry.contains(PERSONAL), "{dry}");
+    assert_eq!(everything(&ana.work).len(), 0);
+    text(&ana.run(&["init", "--skills"]));
+    assert!(!ana.work.join(PERSONAL).exists());
+}
+
+/// Scenario: first-steps: The question comes once
+#[test]
+fn an_agent_asks_for_the_yes_once() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Someone::logged_in(&server, &key);
+    let order = |claude: bool, name: &[&str]| {
+        let mut command = ana.command(&ana.work, &[&["start"], name].concat());
+        if claude {
+            command.env("CLAUDECODE", "1");
+        }
+        text(&command.output().unwrap())
+    };
+    for name in [&[][..], &["new-project"], &["this-project"]] {
+        let asks = order(true, name);
+        assert!(asks.contains("--allow-commands") && asks.contains("wait for the answer"), "{asks}");
+        let other = order(false, name);
+        assert!(!other.contains("--allow-commands") && other.contains("factkeep init --skills"), "{other}");
+        assert!(!asks.contains("{setup}") && !other.contains("{setup}"));
+    }
+    text(&ana.run(&["init", "--skills", "--allow-commands"]));
+    assert!(!order(true, &[]).contains("--allow-commands"), "it is not asked again");
+}
+
+/// Scenario: first-steps: Allowing would reach too far
+#[test]
+fn nothing_is_allowed_where_it_would_reach_too_far() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Someone::logged_in(&server, &key);
+    let ask = |folder: &std::path::Path, store: &[&str]| {
+        let output = ana.run_in(folder, &[&["init", "--skills", "--allow-commands"], store].concat());
+        assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+        assert!(!folder.join(PERSONAL).exists());
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    // Nobody but the person checks what is written there.
+    let (own, part) = (ana.work.join("own"), ana.work.join("repository/part"));
+    fs::create_dir_all(&own).unwrap();
+    assert!(ask(&own, &["--store", "sqlite://facts.db"]).contains("a server"));
+    // Claude Code keeps the file in the top folder of a repository.
+    fs::create_dir_all(&part).unwrap();
+    fs::create_dir(ana.work.join("repository/.git")).unwrap();
+    assert!(ask(&part, &[]).contains("top folder"));
+    // A file that cannot be read stays as it is.
+    fs::create_dir(ana.work.join(".claude")).unwrap();
+    ana.write(PERSONAL, "{ // mine\n}");
+    let output = ana.run(&["init", "--skills", "--allow-commands"]);
+    assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+    assert_eq!(fs::read_to_string(ana.work.join(PERSONAL)).unwrap(), "{ // mine\n}");
+}
