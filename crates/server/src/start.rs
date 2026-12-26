@@ -75,6 +75,15 @@ const ADMIN: Way = Way {
     run: "factkeep start admin",
 };
 
+/// The way of any other agent whose handbook a person approved.
+const AGENT_OF_A_SPACE: Way = Way {
+    name: "agent",
+    title: "An agent",
+    about: "It reads its handbook, and takes the work that is for it.",
+    first: "Be the agent {agent} of our space on Factkeep.",
+    run: "factkeep start agent {agent}",
+};
+
 impl Way {
     /// As short as it can be, because a person shall read it before they paste it.
     fn text(&self) -> String {
@@ -89,6 +98,14 @@ impl Way {
              If `factkeep` is not installed, show me {SERVER}/llms.txt."
         )
     }
+}
+
+/// What a person pastes to start an agent of the space at this address, by its name without `agents/`.
+pub(crate) fn agent(address: &str, name: &str) -> String {
+    if name == ADMIN.name {
+        return admin(address);
+    }
+    AGENT_OF_A_SPACE.text().replace(AGENT, name).replace(SERVER, address)
 }
 
 /// What a person pastes to start the first agent of the space at this address.

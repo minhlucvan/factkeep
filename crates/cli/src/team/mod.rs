@@ -6,11 +6,13 @@ mod playbooks;
 mod show;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push, Query, Reply, Stage, TipsAsk,
+    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Query, Reply, Stage,
+    TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -18,7 +20,8 @@ use serde_json::{Value, json};
 use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
-pub use office::{Me, Office, Waits, files_of, page_of, refusal};
+use office::Answered;
+pub use office::{Me, Office, Waits, files_of, page_of, refusal, whole_pages};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -36,6 +39,41 @@ pub struct Desktop {
     pub typed: Option<String>,
     pub author: Author,
     pub clock: Clock,
+}
+
+/// What waits for an agent.
+#[derive(Default)]
+pub struct Work {
+    /// How many tasks it could claim now.
+    pub ready: usize,
+    /// How many it holds.
+    pub holds: usize,
+    /// The agents without a window that have work. Only admin looks after them.
+    pub beside: Vec<Key>,
+}
+
+impl Work {
+    fn is_some(&self) -> bool {
+        self.ready + self.holds + self.beside.len() > 0
+    }
+}
+
+/// The agent that comes with a space, and looks after the ones without a window.
+const ADMIN: &str = "agents/admin";
+
+/// What waits for this agent. With `waits` it can take a while, and still find nothing.
+fn work(office: &Office, is_admin: bool, waits: bool) -> Answered<Work> {
+    let one = |inbox: Inbox, beside| Work { ready: inbox.ready_total, holds: inbox.holds.len(), beside };
+    if !is_admin {
+        return Ok(one(office.inbox(waits.then_some(None))?, Vec::new()));
+    }
+    let (beside, upto) = office.beside()?;
+    let found = one(office.inbox(None)?, beside);
+    if waits && !found.is_some() {
+        // What was written while it looked ends this at once.
+        office.changed(upto)?;
+    }
+    Ok(found)
 }
 
 /// A task that is held: by the folder around us, or by a claim that was named.
@@ -129,10 +167,35 @@ impl Desktop {
         })
     }
 
-    /// How many tasks this agent could claim now, and how many it holds.
-    pub fn waiting(&self) -> Result<(usize, usize), Problem> {
-        let inbox = self.office()?.0.inbox(None)?;
-        Ok((inbox.ready_total, inbox.holds.len()))
+    /// What waits for this agent now.
+    pub fn waiting(&self) -> Result<Work, Problem> {
+        let office = self.office()?.0;
+        Ok(work(&office, office.me()?.name == ADMIN, false)?)
+    }
+
+    /// Waits until there is work, and counts it for this day. `None` means that this agent began `most` today already.
+    pub fn wait_for_work(&self, most: u32) -> Result<Option<Work>, Problem> {
+        let office = self.office()?.0;
+        let me = office.me()?;
+        let mut pause = 1;
+        let found = loop {
+            match work(&office, me.name == ADMIN, true) {
+                Ok(found) if found.is_some() => break found,
+                Ok(_) => pause = 1,
+                // The server may only have been started again, and nobody is here to look.
+                Err(refusal) if refusal.code == "network" => {
+                    std::thread::sleep(Duration::from_secs(pause));
+                    pause = (pause * 2).min(60);
+                }
+                Err(refusal) => return Err(refusal.into()),
+            }
+        };
+        if found.ready == 0 && found.beside.is_empty() {
+            return Ok(Some(found));
+        }
+        let counted = ["waits", &me.store, me.workspace.as_deref().unwrap_or_default(), &me.name].join(" ");
+        let day: String = (self.clock)().to_string().chars().take_while(|letter| *letter != 'T').collect();
+        Ok(settings::count(&counted, &day, most, true)?.then_some(found))
     }
 
     /// The same for a write that names no claim.

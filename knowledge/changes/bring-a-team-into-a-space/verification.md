@@ -40,6 +40,10 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 
 `cargo test -p factkeep --test server members`: `0 passed; 4 failed`. The routes were not there.
 
+### admin and agents by the command line, 4.2 and 4.3
+
+`cargo test -p factkeep --test server starting`: `0 passed; 5 failed`. There was no `start admin`. A sixth test came later, because nothing told admin that an agent without a window has work: "nobody told admin".
+
 ### A question under a page, 2.1
 
 The team first, with the functions empty, then the ways in, without a route:
@@ -100,6 +104,19 @@ test result: FAILED. 3 passed; 1 failed
 | The login of a computer counts as someone who looks after the space | `a_login_may_never_do_more_than_the_person` |
 | The file of the keys ends a key of another space | Nobody. The route looks at the space before that, so this is a second lock |
 
+### admin and agents by the command line, 4.2 and 4.3
+
+| Broken | Noticed by |
+| --- | --- |
+| An agent gets a login without a yes | `no_agent_comes_in_before_a_yes` |
+| A handbook that changed after the yes asks for no new one | the same |
+| A key made by hand goes round the yes | the same |
+| The order holds the newest handbook, not the approved one | `nobody_else_writes_into_the_order` |
+| A helper takes over the window of admin | `each_window_is_its_own_agent` |
+| admin is woken for an agent that has a window | Nothing at first. The test now has such an agent, and notices it |
+| No limit for one day | `the_command_line_is_enough` |
+| A new space is empty | all six |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -127,7 +144,8 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 | Does a hook with `asyncRewake` wake a window that is idle? | **Yes.** After 60 seconds without a word it went on by itself. A `Stop` hook of this kind did so three times in a row |
 | Can the person type meanwhile? | **Yes.** They are answered at once, and the hook goes on waiting |
 | Does a refusal hold? | **Yes** in the modes `dontAsk`, `acceptEdits` and `auto`, also for a tool that was allowed by name. The mode that asks nothing at all, `bypassPermissions`, was not tried |
-| What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on beside the new one.** So we must allow only one for each window |
+| What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on, and later wakes the new session.** So we must allow only one for each window |
+| For how long can a hook wait? | **At least 25 minutes,** with `timeout` set to a day. Without that it ends after 10 minutes. The documents name no longest time, and nobody tried more |
 | What happens when the window closes? | The waiting program gets a signal and ends |
 | What does a wake look like? | It also runs the `UserPromptSubmit` hooks. The person sees "Stop hook feedback" and the text |
 

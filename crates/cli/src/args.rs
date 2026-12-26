@@ -392,7 +392,25 @@ pub enum Order {
         words: Vec<String>,
     },
     /// Do the task that waits longest. If nothing waits, it says so and ends with 1
-    Next,
+    Next {
+        /// Wait until there is one. It uses no model meanwhile
+        #[arg(long)]
+        wait: bool,
+        /// With --wait: how many tasks this agent begins on one day
+        #[arg(long, value_name = "NUMBER", default_value_t = 50, requires = "wait")]
+        most: u32,
+    },
+    /// Become admin, the first agent of a space: it brings others in, and approves nothing
+    Admin,
+    /// Become an agent whose handbook a person approved, in this window
+    #[command(after_help = "Example: factkeep start agent writer")]
+    Agent {
+        /// Its name, such as writer
+        name: String,
+        /// Do the work that waits, and stop: for a helper beside another agent
+        #[arg(long)]
+        once: bool,
+    },
 }
 
 /// What to copy, and where to.

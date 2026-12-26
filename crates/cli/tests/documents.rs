@@ -511,7 +511,7 @@ fn an_order_names_only_what_exists() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 8);
+    assert_eq!(seen, 11);
 }
 
 /// The files for a service name the same program as the documents.

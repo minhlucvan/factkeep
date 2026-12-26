@@ -18,11 +18,11 @@ use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::Server;
 use crate::caller::Caller;
 use crate::keys::{Change, KeyLine};
 use crate::refused::Refused;
 use crate::workspace::Guarded;
+use crate::{Server, login, start};
 
 /// How many commits back the activity begins, and how many changes it shows at most.
 const BACK: u64 = 200;
@@ -334,6 +334,9 @@ pub(crate) struct NewKey {
 /// Makes a key. This answer is the only place where it stands.
 pub(crate) fn add_key(server: &Server, caller: &Caller, new: &NewKey) -> Result<Value, Refused> {
     may_manage(caller)?;
+    if new.name.as_str().starts_with("agents/") {
+        login::has_a_yes(server, caller, &new.name)?;
+    }
     let (key, secret) = server.folder.keys().add(&caller.key.workspace, &new.name, new.role, new.days)?;
     Ok(json!({"key": key, "secret": secret}))
 }
@@ -357,6 +360,26 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
     let keys = server.folder.keys();
     done(keys.end_other(&caller.key, id)?)?;
     Ok(json!({"key": keys.end(id)?}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StartAsk {
+    agent: Key,
+}
+
+/// The text that a person pastes to start an agent. It holds no key.
+pub(crate) fn start_text(
+    server: &Server,
+    caller: &Caller,
+    StartAsk { agent }: &StartAsk,
+    address: &str,
+) -> Result<Value, Refused> {
+    let name = agent.as_str().strip_prefix("agents/").ok_or_else(|| {
+        Refused::invalid(format!("`{agent}` is not the name of an agent: use one such as agents/researcher"))
+    })?;
+    login::has_a_yes(server, caller, agent)?;
+    Ok(json!({"agent": agent, "text": start::agent(address, name)}))
 }
 
 /// Everyone in the workspace who has a good key, and what each may do.

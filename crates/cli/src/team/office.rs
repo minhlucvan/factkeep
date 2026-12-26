@@ -3,9 +3,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use factkeep_app::{Address, AnyStore, Error, worker};
+use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
-use factkeep_contract::{At, Author, Clock, CommitId, Key, Question, Record, Review, Store, Version};
+use factkeep_contract::{
+    Artifact, At, Author, Body, Clock, CommitId, Key, Page, Question, Record, Review, Seat, Store, Version,
+};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
@@ -26,6 +28,8 @@ use crate::problem::Problem;
 
 /// The longest that a server is asked to wait at once.
 const WAIT: u64 = 50;
+/// How many pages of a handbook are read at most.
+const MOST_PAGES: usize = 50;
 /// So often is a store without a server looked at while something is awaited.
 const HERE: Duration = Duration::from_millis(500);
 
@@ -59,7 +63,7 @@ enum Side {
     There(Client),
 }
 
-type Answered<T> = Result<T, Box<Refusal>>;
+pub type Answered<T> = Result<T, Box<Refusal>>;
 
 fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
     let report = error.report();
@@ -99,7 +103,7 @@ pub fn page_of(app: &str, key: &Key) -> Option<String> {
 }
 
 /// A server does not know under which address it was reached, so it names its pages without one.
-fn whole_pages(address: &str, words: &str) -> String {
+pub fn whole_pages(address: &str, words: &str) -> String {
     words.replace("`/w/", &format!("`{address}/w/"))
 }
 
@@ -371,6 +375,28 @@ impl Office {
         }
     }
 
+    /// The agents without a window of their own that have work, and up to which commit that is known.
+    /// Only a version of their folder that a person approved says so.
+    pub fn beside(&self) -> Answered<(Vec<Key>, CommitId)> {
+        let ask = BoardAsk { stage: Some(Stage::Ready), limit: Some(200), ..BoardAsk::default() };
+        let board: Board = match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.board(who, &ask)).map_err(|error| refused(&error))?
+            }
+            Side::There(client) => client.ask("/v1/team/board", &ask)?,
+        };
+        let mut found: Vec<Key> = board.lines.into_iter().filter_map(|asked| asked.line.agent).collect();
+        found.sort();
+        found.dedup();
+        found.retain(|agent| self.has_no_window(agent));
+        Ok((found, board.upto))
+    }
+
+    fn has_no_window(&self, agent: &Key) -> bool {
+        let words = self.agent(agent.as_str()).and_then(|record| self.file(&record, Seat::FILE));
+        words.ok().and_then(|words| from_toml::<Seat>(&words).ok()).is_some_and(|seat| !seat.window)
+    }
+
     /// Ends when something was written after this commit, or when it is time to look again: a claim can end alone.
     pub fn changed(&self, since: CommitId) -> Answered<()> {
         match &self.side {
@@ -490,6 +516,44 @@ impl Office {
             }
             Side::There(client) => Self::ask_there(client, "review", judge),
         }
+    }
+
+    /// What a person approved below this scope, by key: the version and its words. Whatever nobody approved is left out.
+    pub fn approved_below(&self, scope: &Key) -> Result<Vec<(Record, String)>, Problem> {
+        let page = Page { after: None, limit: MOST_PAGES };
+        let keys = block_on(self.store.scan(Some(scope), page, At::Latest)).map_err(Error::from)?;
+        let mut found = Vec::new();
+        for key in keys {
+            let (versions, decisions) = self.history(&key)?;
+            let approved = approved_version(&versions, &decisions);
+            if let Some(record) = versions.into_iter().find(|record| Some(record.version) == approved) {
+                let words = self.words(&record)?;
+                found.push((record, words));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The words of a document, or of `AGENTS.md` if it is a folder.
+    pub fn words(&self, record: &Record) -> Result<String, Problem> {
+        self.file(record, "AGENTS.md")
+    }
+
+    /// The words of a document, or of this file if it is a folder.
+    fn file(&self, record: &Record, name: &str) -> Result<String, Problem> {
+        let nothing = || {
+            let help = format!("`{}` has no words to read: it needs a file {name}", record.key);
+            Problem::new("invalid", help)
+        };
+        let artifact = Artifact::read(&record.fact).and_then(Result::ok).ok_or_else(nothing)?;
+        let file = match artifact.body {
+            Body::Markdown(text) => return Ok(text),
+            Body::Folder(mut files) => files.remove(name).ok_or_else(nothing)?,
+            _ => return Err(nothing()),
+        };
+        let mut bytes = Vec::new();
+        self.fetch(&file.sha256.parse().map_err(|_| nothing())?, &mut bytes)?;
+        String::from_utf8(bytes).map_err(|_| nothing())
     }
 
     /// The newest version of an agent that a person approved.

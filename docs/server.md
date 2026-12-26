@@ -355,6 +355,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
 | `POST /v1/members` | Everyone with a good key here: `name`, `role`, and for an agent how it `stands` |
 | `POST /v1/members/role` | Says what a person may do from now on: `name` and `role`. It needs `manage` and your own key. All their computers and agents follow at once. The place of an agent stands in its handbook instead |
+| `POST /v1/start` | The text that a person pastes to start an agent: `agent` gives `agent` and `text`. It holds no key |
 | `POST /v1/spaces` | Makes a space from `{"name": "..."}`, for a person with `manage` and their own key. It answers `address`, `name`, `you` and, once, your key as `secret`. A browser is then signed in to it |
 | `GET /begin`, `POST /begin` | The page of the link, and its form with `code`, `name` and `space`. The code stands behind `#` in the link, so it is in no log. Once it is used or older than 10 minutes, both answer 410 |
 | `GET /sign-in`, `POST /sign-in`, `POST /sign-out` | The page for a key, the form of it with `key` and `to`, and the way out |
@@ -373,6 +374,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
 | 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
+| 403 | `needs_yes` | In a space, an agent gets a login only after a person approved its handbook. If that changed before the first login, the yes is asked again. The message names the page to read. A workspace from `factkeep server workspace add` does not ask for this |
 | 403 | `outside_scope` | You hold a task with a `scope`, and what you push is outside. Leave it out, or ask for a task there, as the message shows. A plain fact gets `forbidden` with the same message |
 | 403 | `withdrawn` | A person refused every version of this agent that they had approved. Ask them to approve one |
 | 408 | `slow` | Send the request again, over a better line |
@@ -417,9 +419,7 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 | `/v1/team/seen` | `read`, a person | `upto`, and `page` for only one | Nothing |
 | `/v1/team/journal` | `read` | `by`, `before`, `limit` | Who did what, the newest first, and `next` |
 | `/v1/members` | `read` | It answers already. Later it also says when an agent was last heard from, as `heard_at` and `quiet` | |
-| `/v1/start` | `read` | `agent` | The text to paste, without a key |
 
-- **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
 - **An agent whose place is `sees`** gets 403 `only_sees` for whatever it writes, except `claim`, `renew`, `reply` and `give_up` of a question under a page.
 - The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else.
 

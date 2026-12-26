@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::header::{CONTENT_SECURITY_POLICY, SET_COOKIE};
 use axum::http::uri::PathAndQuery;
-use axum::http::{HeaderValue, StatusCode, Uri};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Clock, Key, Timestamp};
 use factkeep_review::{Answer, field};
@@ -118,6 +118,12 @@ pub(crate) async fn script() -> Response {
     send(Answer::script(SCRIPT))
 }
 
+/// The whole address of a space, as whoever asks reached this server.
+pub(crate) fn address(server: &Server, headers: &HeaderMap, space: &str) -> String {
+    let host = headers.get("host").and_then(|host| host.to_str().ok()).unwrap_or_default();
+    format!("{}://{host}{}", if server.secure { "https" } else { "http" }, place(space))
+}
+
 /// Makes the first space, signs its person in and shows their key.
 pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) -> Result<Response, Refused> {
     let headers = request.headers().clone();
@@ -136,9 +142,8 @@ pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) ->
     };
     // `None` in it stands for a key that ended meanwhile, and here none was needed.
     let Some(Some((line, secret))) = server.blocking(make).await? else { return Ok(gone()) };
-    let host = headers.get("host").and_then(|host| host.to_str().ok()).unwrap_or_default();
     let place = place(&line.workspace);
-    let address = format!("{}://{host}{place}", if server.secure { "https" } else { "http" });
+    let address = address(&server, &headers, &line.workspace);
     let page = [
         ("{person}", line.name.as_str()),
         ("{key}", &secret),

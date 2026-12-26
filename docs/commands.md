@@ -546,7 +546,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 
 ### start
 
-`factkeep start` prints an order for an agent, as Markdown. It changes nothing itself. [The page "Start"](start.md#begin-with-one-text) of a server gives you the text that makes your agent run it.
+`factkeep start` prints an order for an agent, as Markdown. Only `admin` and `agent` change something: this window is that agent from then on. [The page "Start"](start.md#begin-with-one-text) of a server gives you the text that makes your agent run it.
 
 | Command | What the agent then does |
 | --- | --- |
@@ -556,8 +556,14 @@ With a store of your own nothing is allowed this way, because no server would ch
 | `factkeep start workflow` | Asks what comes again and who decides, makes tasks of it, and tries them once with invented data |
 | `factkeep start task` | Makes one task from the words that you give, does it, and hands it in |
 | `factkeep start next` | Does the task that has waited longest |
+| `factkeep start admin` | Becomes admin, the first agent of a space. It looks at the folder, prepares a handbook for each agent that you want, and answers for those without a window. It approves nothing |
+| `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent |
 
 **The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
+
+**An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. In a program that does not tell its windows apart, the order says how the agent names itself.
+
+`factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
 
 If nothing waits, `factkeep start next` says so and ends with 1. So a timer can ask it first, and starts an agent only if there is work. This is one line for `cron` or a CI job, with an agent that has logged in as `agents/helper`:
 

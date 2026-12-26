@@ -297,6 +297,16 @@ impl Keys {
         Ok(shown)
     }
 
+    /// Whether a person made this workspace in the browser. In such a one no agent gets a login before a yes.
+    pub(crate) fn is_space(&self, workspace: &str) -> Result<bool, Error> {
+        self.lock()
+            .query_row("SELECT count(*) FROM spaces WHERE address = ?1", [workspace], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map(|found| found > 0)
+            .map_err(failed)
+    }
+
     /// What people call a workspace. One that was made by hand has only the name that its folder has.
     pub fn title(&self, workspace: &str) -> Result<String, Error> {
         let connection = self.lock();
