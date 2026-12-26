@@ -1,0 +1,46 @@
+# Tasks
+
+The owner approved the design and asked for it by the next release on 26 December 2026. Parts 1 to 4 run at the same time after 0. Each part is reviewed and merged by itself. For each: failing test first, breaks on purpose, limits named, `cargo xtask verify` from an empty build folder.
+
+## 0. Shared shapes
+
+- [ ] 0.1 In `crates/contract` and the shapes of `crates/team`: the rule of a folder, the origin of a page (folder and path), a question and its answer, a task that needs a yes, the place and trial of an agent. Written and read, not yet used. The routes of parts 2 and 4 in `docs/server.md`, so that the app can start. `cargo test -p factkeep-contract -p factkeep-team`
+
+## 1. The folder
+
+- [ ] 1.1 The rule, what never leaves, what never comes back, as pure rules. `cargo test -p factkeep-core`
+- [ ] 1.2 `crates/sync`: one round in both directions, over an invented folder. `cargo test -p factkeep-sync`
+- [ ] 1.3 Both changed, gone, many gone, killed at every call, two programs at once. `cargo test -p factkeep-sync`
+- [ ] 1.4 Commands, `--watch`, and a round of 5,000 files with its time. `cargo test -p factkeep`
+- [ ] 1.5 Attacks: names, links, orders for agents, keys in text. The runs go into `verification.md`
+
+## 2. Questions, the yes, places and the day
+
+- [ ] 2.1 A question under a page and its answer. `cargo test -p factkeep-team -p factkeep-server`
+- [ ] 2.2 A task that needs a yes, by the rule that steps have. `cargo test -p factkeep-team`
+- [ ] 2.3 The place of an agent, held over every way in, and the trial. `cargo test -p factkeep-team -p factkeep --test server`
+- [ ] 2.4 Last heard from, Today, what was seen, the journal, with 10,000 tasks and 5,000 pages. `cargo test -p factkeep-team -p factkeep-server`
+
+## 3. The app
+
+- [ ] 3.1 Tiptap in the repository from a fixed list, with its licences and a check of its hash. No page loads anything from elsewhere. `cargo xtask verify`
+- [ ] 3.2 The text stays the same: open and save over a large set of pages. `cargo test -p factkeep-server`
+- [ ] 3.3 The shell with spaces, pages, search and history. A page as the editor, saving, someone was faster. A walk in a browser
+- [ ] 3.4 Collections with their five views and properties. A walk with 5,000 pages
+- [ ] 3.5 Marks of values that changed, and the new look at an approved page. A walk
+- [ ] 3.6 Questions, work, the page of an agent, setting up a space, Today and the journal, over the routes of 1, 2 and 4. A walk at 375 pixels and one with keys only
+- [ ] 3.7 Attacks with stored text. The runs go into `verification.md`
+
+## 4. The beginning and the agents
+
+- [ ] 4.1 `server new`, the link, the first space, and a browser with two spaces. `cargo test -p factkeep-server -p factkeep`
+- [ ] 4.2 admin with its handbook, `start admin` and `start agent NAME`, and waiting without a model. `cargo test -p factkeep`
+- [ ] 4.3 No login before a yes, and an agent beside admin. `cargo test -p factkeep --test server`
+- [ ] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
+
+## 5. The whole journey
+
+- [ ] 5.1 A walk in a browser that plays the journey from the first command to the journal, with stand-ins for the agents
+- [ ] 5.2 The same with real agents on the invented company. What went wrong, how long it took and what it cost goes into `verification.md`
+- [ ] 5.3 On a copy of a real folder of the owner, outside this repository. Only numbers without names come back
+- [ ] 5.4 Guides, limits, glossary, and the start page of the documents. `cargo xtask verify`

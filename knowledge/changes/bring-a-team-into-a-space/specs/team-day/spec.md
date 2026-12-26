@@ -1,0 +1,36 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Today shows what is for this person
+Today SHALL show what needs the yes of this person, what agents ask, and what others changed since they last looked. It MUST be worked out from what is stored, and hold no messages of its own.
+
+#### Scenario: Work is finished
+- **GIVEN** a result that waits, a question of an agent, and a page that an agent changed
+- **WHEN** a person opens Today
+- **THEN** each stands in its part, with who and when, and leads to the page
+
+#### Scenario: A folder came in
+- **GIVEN** a round of the folder that brought 3,000 pages
+- **WHEN** a person opens Today
+- **THEN** it is one line, and none of these pages waits for a yes
+
+#### Scenario: Someone who cannot say yes
+- **WHEN** a person who only writes opens Today
+- **THEN** nothing stands under what needs a yes
+
+#### Scenario: Two people
+- **WHEN** one person has seen a change
+- **THEN** it is still new for the other
+
+### Requirement: The journal shows who did what
+The journal SHALL show what was done, learned and asked, with the name, the space and the page of each. It MUST NOT be possible to write or change an entry.
+
+#### Scenario: A day of three agents
+- **GIVEN** a day on which agents finished work, answered, asked and learned
+- **WHEN** a person opens the journal, and asks for one agent
+- **THEN** each act is there once, the newest first, and then only those of that agent
+
+#### Scenario: Nobody did anything
+- **WHEN** an agent only looked for work
+- **THEN** the journal has no entry for it

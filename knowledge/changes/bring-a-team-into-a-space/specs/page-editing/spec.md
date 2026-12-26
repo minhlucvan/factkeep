@@ -1,0 +1,63 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A page is its own editor
+A person who may write SHALL change a page where they read it. Only the parts that they changed MUST differ in the stored text. A part that the editor does not know SHALL be shown and stay as it is.
+
+#### Scenario: A page is opened and saved
+- **GIVEN** pages with front matter, tables, code, comments, links and HTML that people wrote by hand
+- **WHEN** each is opened and nothing is changed
+- **THEN** no version is written, and the text that would be written is the same byte for byte
+
+#### Scenario: One line is changed
+- **WHEN** a person changes one line in the middle of such a page
+- **THEN** the new version differs only in that part
+
+#### Scenario: Someone was faster
+- **GIVEN** two people who opened the same version
+- **WHEN** both save, one after the other
+- **THEN** changes to different parts are joined. For the same part the second one sees both and chooses, and no words are lost
+
+#### Scenario: The connection is lost
+- **WHEN** the server cannot be reached while a person types
+- **THEN** the page says that it is not saved, keeps the words, and saves them when the server is back
+
+### Requirement: Folders are collections
+Pages below one place SHALL be shown as a collection with their properties, as a table, a board, a gallery, a list or a calendar. A person SHALL be able to filter, sort, group and hide, and the view SHALL be there again for everybody.
+
+#### Scenario: A large collection
+- **GIVEN** a collection of 5,000 pages
+- **WHEN** a person opens it, and searches in it
+- **THEN** the first pages are there within a second, and so is what was found
+
+#### Scenario: A property is changed
+- **WHEN** a person moves a page on a board from one group to another
+- **THEN** that field of the front matter has the new value, and every other byte of the page is the same
+
+### Requirement: A page says what still holds
+A page SHALL mark a value that others changed, and say what it was, who changed it and when. An approved page that changed SHALL ask for a new look.
+
+#### Scenario: A price moves below an approved page
+- **GIVEN** an approved page that shows a price from another page
+- **WHEN** the price changes
+- **THEN** the page shows the new price with a mark, and says that it changed since the approval
+
+#### Scenario: Still right
+- **WHEN** a person who may say yes confirms that page
+- **THEN** exactly this version is approved, and the history shows both decisions
+
+### Requirement: What others wrote can do nothing
+Text, names and links from anyone SHALL be shown as text. The rules for scripts and styles of the server MUST stay as strict as they are, and no page SHALL load anything from another address.
+
+#### Scenario: A page tries to act
+- **GIVEN** pages with scripts, event attributes, `javascript:` links, styles and pictures from elsewhere
+- **WHEN** a person opens and edits them
+- **THEN** nothing runs, and the browser asks no other address for anything
+
+### Requirement: Nobody needs a mouse
+Everything in the editor and the menus SHALL work with the keyboard and at a width of 375 pixels.
+
+#### Scenario: A phone and a keyboard
+- **WHEN** a person makes, moves and changes a page at 375 pixels, and another one with keys only
+- **THEN** both can do it, and nothing is cut off

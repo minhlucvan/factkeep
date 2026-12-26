@@ -1,0 +1,84 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A person says what comes in
+Nothing of a folder SHALL be sent before a person approved the rule that names it. An agent MAY suggest the rule, with the number of files, the place of each part, and what stays out and why.
+
+#### Scenario: An agent suggests a rule
+- **WHEN** an agent hands in a rule and starts the first round without a yes
+- **THEN** no file is sent, and the message says who must approve which version
+
+#### Scenario: The rule changes
+- **GIVEN** a folder in step
+- **WHEN** an agent adds a part to the rule
+- **THEN** the old rule goes on, and nothing of the new part is sent before a yes
+
+### Requirement: Some files never leave
+The program SHALL hold back names that begin with a dot, what Git ignores, links that lead outside the folder, files for keys and logins, and text that looks like a key, also if the rule names them. It SHALL list what it held back by name and reason, without the content.
+
+#### Scenario: A key stands in a note
+- **GIVEN** an approved part with a note that holds something like a key
+- **WHEN** a round runs
+- **THEN** that note is not sent, its name and the reason are shown, and the key is in no message, log or fact
+
+#### Scenario: A link leads outside
+- **WHEN** a file of an approved part is a link to a file outside the folder
+- **THEN** it is held back
+
+### Requirement: Both sides stay in step
+A change on one side SHALL reach the other as a new version or a written file. A file that nobody changed MUST come back byte for byte. A round that stops at any moment MUST be finished by the next one without losing or doubling anything.
+
+#### Scenario: A file changes
+- **WHEN** a file is changed in the folder
+- **THEN** its page has one new version with exactly these bytes
+
+#### Scenario: A page changes
+- **WHEN** a person changes a page in the space
+- **THEN** the file has the new text, and no other byte of the folder changed
+
+#### Scenario: Both change
+- **GIVEN** a file and its page that both changed since the last round
+- **WHEN** a round runs
+- **THEN** parts that do not touch are joined. If they touch, both texts are kept, the file stays as it is, and a person is asked
+
+#### Scenario: Someone types during a round
+- **GIVEN** a file that changes after it was read and before it is written
+- **WHEN** the round comes to it
+- **THEN** it is not overwritten, and the next round looks again
+
+#### Scenario: The program is killed
+- **WHEN** a round is killed at any call, and another one runs
+- **THEN** both sides are the same as if nothing had happened
+
+### Requirement: Nothing is deleted
+A file that is gone SHALL move its page to the trash with all its versions. A page in the trash SHALL move its file to a trash on that computer. If many files are gone at once, nothing SHALL move before a person agrees.
+
+#### Scenario: A disk is missing
+- **GIVEN** a part with 300 files
+- **WHEN** all are gone at the next round
+- **THEN** no page moves, and a person is asked
+
+#### Scenario: One file is deleted and changed
+- **WHEN** a file is deleted while its page got a new version
+- **THEN** the page stays, and a person is asked
+
+### Requirement: A page gives no orders through the folder
+The program MUST NOT write outside the approved parts, or into a file that an agent takes as an order or that runs by itself. It SHALL show such a change as a suggestion.
+
+#### Scenario: Someone rewrites the orders of the agents
+- **GIVEN** a page that came from `CLAUDE.md`
+- **WHEN** it is changed in the space
+- **THEN** the file stays as it is, and the page shows the text to copy
+
+#### Scenario: A name leads outside
+- **WHEN** a page in the space would become a file with `..`, an absolute path or a link in its way
+- **THEN** nothing is written, and the page is listed with the reason
+
+### Requirement: Everyone sees whether it is in step
+A page from a folder SHALL say which file it is and whether both are in step. A version that came from the folder SHALL say so, and MUST NOT name a person as its writer.
+
+#### Scenario: Nobody runs the program any more
+- **GIVEN** a folder that was not heard from for an hour
+- **WHEN** a person opens one of its pages
+- **THEN** the page says since when, and how to start it again

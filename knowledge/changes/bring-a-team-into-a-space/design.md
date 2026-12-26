@@ -1,0 +1,94 @@
+# Design
+
+## A space is a workspace
+
+The server already keeps workspaces apart, and hundreds of attacks on that found no hole. A key has one of four roles in one workspace. These are the four rights of the design:
+
+| In the app | Role |
+| --- | --- |
+| sees | `read` |
+| writes | `work` |
+| says yes | `approve` |
+| looks after | `manage` |
+
+So rights per space need no new check in each query. The alternative was rights on parts of one workspace. It was rejected: every read, search, list, file, page and count would need the check, and one forgotten place shows a private page. See [[D-a-space-is-a-workspace]].
+
+- The browser can be signed in to several spaces. The menu shows those, and each request names one of them. The server looks up the right for that one.
+- A new space gets a name for people and an address that nobody can guess from it. So making a space tells nobody which others there are.
+- The handbook of the company is `handbook/` in the space. With several spaces it is in each. A shared one waits for a real need.
+
+**The start.** `factkeep server new FOLDER` makes the folder, runs the server and prints a link that works once and for 10 minutes. The page asks for the name of the person and of the space. It then shows the key once, for the password manager.
+
+## The folder
+
+`crates/sync` compares three things for each file: what is in the folder, what is in the space, and what both had last.
+
+| Folder | Space | What happens |
+| --- | --- | --- |
+| changed | same | A new version in the space |
+| same | changed | The file is written |
+| changed | changed | Parts that do not touch are joined. Else both stay, the page shows them beside each other, and a person chooses |
+| gone | same | The page goes to the trash. Its versions stay |
+| same | in the trash | The file moves to a trash of ours beside our settings, never deleted |
+| gone | changed | Nothing is removed. It is asked |
+
+**The rule of the folder** is a value of ours, `_folder` at `sys/folders/NAME`: which parts come in, where each goes, and what stays out and why. An agent suggests it. Only a version that a person approved counts, and each change needs a new yes.
+
+**What never leaves,** also if the rule names it. The program checks this, not the agent:
+
+- names that begin with a dot, what Git ignores, links that lead outside, and files that are neither text nor a picture
+- files for keys and logins by name, and text that looks like a key. The file is held back and listed by name, without its content
+
+**What never comes back into the folder:** a file outside the parts of the rule; a file that gives orders to an agent or runs by itself, such as `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, scripts and settings. Else someone who can write a page could give orders to every agent in that folder. These come in to be read, and a change is shown as a suggestion with the text to copy.
+
+**Two more stops.** If more than 20 files and more than a tenth of a part are gone at once, nothing is moved to the trash and a person is asked: a disk may be missing. And a file that changed since the last look is never overwritten: it is read again right before writing.
+
+**Exactly the same.** A file comes back byte for byte if nobody changed it. The path is kept with the page, so names with capitals and spaces survive.
+
+**Who wrote it.** The name on a version is that of the login that sent it, with the words "from the folder". We cannot know who typed in the folder, so we never say it was the person.
+
+**Commands:** `factkeep folder look` counts and suggests, `suggest` hands in a rule, `sync` does one round, `sync --watch` goes on, and `status` says what is not in step. The page shows when the folder was last heard from.
+
+## Pages
+
+The text that is stored stays the Markdown of the file, with its front matter. The editor shows it, and writes back **only the parts that a person changed**. Each part of the page remembers its lines. A part that the editor does not understand is shown as it is and is never touched. Test: every page of a large folder is opened and saved without a change, and not one byte differs.
+
+- **Properties** are the fields of the front matter. The kind of a field is guessed from its values in that collection, and a person can set it.
+- **A collection** is a folder. Its views (table, board, gallery, list, calendar) with filter, sort and groups are kept as one artifact beside it, so a person can change them.
+- **Saving** happens two seconds after the last key. Each save is a version. The history shows those of one person within ten minutes as one.
+- **Approval stays with one exact version.** An approved page that changed says so and asks for a new look, as decided on 26 December 2026.
+- **What a page can do:** nothing. Text from others is shown by the editor from its own parts, never as HTML. The rule for scripts and styles of the server does not get weaker.
+
+## Questions and work
+
+Both are tasks, so claims, limits and history stay as they are.
+
+- **A question** has a page with its exact version, and an agent. It ends with an answer: words, and the pages it rests on. It makes no artifact. The answer stands under the page until someone closes it.
+- **Work that needs a yes:** a task can say so. Then the result waits in Today. A no opens it again with the words of the person, by the rule that steps of a run have.
+- **From an answer** a person can put the words into the page, as their own edit that names the agent, or make work for someone with the answer as an input.
+
+## Agents
+
+- **The page of an agent is its folder** `agents/NAME`: the handbook in `AGENTS.md` with five headings (role, how it works, what it decides alone, what it asks first, what it must never do), its skills, and a small file with its place, its tools and whether it needs a window.
+- **Nothing starts without a yes.** In a space, an agent gets a login only if a person approved a version of its folder. If the folder changes before that, the yes is asked again.
+- **The place is held by the server.** An agent that only sees can read, answer questions, and nothing else. That is checked where the team writes.
+- **Tools are words.** The page says so: "The agent is told this. Nobody can enforce it from here."
+- **First results.** A person takes the agent into the team at once, or reads five results first. Until then each result of it waits for a yes.
+- **What it learned** counts at once and is a tip, as before. It never counts more than a handbook.
+- **When it was last heard from** comes from its requests. After 26 hours it is called quiet.
+- **admin** is part of the program: its handbook comes with a new space, already approved, because the person makes the space. It writes, and it can approve nothing and let nobody in.
+
+**The window.** `factkeep start admin` and `factkeep start agent NAME` print the order. Each says: wait for work in the background, which costs nothing, do it, wait again. An agent without a window of its own is answered by admin, as a helper with that agent's own login and handbook.
+
+## Today and the journal
+
+Both are worked out from versions, tasks and decisions. No messages are stored. Only what a person has seen is kept, for each person, in the file of the server and not as a fact.
+
+- **Needs your yes:** results that wait, handbooks, the rule of the folder, playbooks, and approved pages that changed. Pages that came in from the folder do not wait for a yes.
+- **Questions for you:** what agents ask.
+- **New since you last looked:** what others changed, five lines and then more. Many pages in one round of the folder are one line.
+- **The journal:** did, learned, not sure. By whom, about which page.
+
+## Order
+
+Four parts are built at once, each in its own crate as far as possible. Shared shapes come first, in one commit, so nobody waits for the other. Part 5 plays the whole journey, with stand-ins for the agents, then with real ones on an invented company.

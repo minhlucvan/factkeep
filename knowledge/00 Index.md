@@ -18,6 +18,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Decisions
 
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
+- [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
@@ -94,6 +95,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
+- [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
