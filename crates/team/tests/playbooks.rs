@@ -45,6 +45,7 @@ over_both! {
     a_no_opens_the_step_again
     the_third_no_waits_for_a_person
     a_late_no_opens_nothing
+    a_part_of_a_step_comes_back_with_what_was_refused
     a_no_and_its_step_are_one_commit
     the_writer_does_not_look_back
     the_writer_may_look_back_elsewhere
@@ -977,6 +978,25 @@ fn work_that_was_split_off_belongs_to_the_step<S: Store>(world: World<S>) {
     office.stop(&ana(), &run).unwrap();
     assert!(matches!(office.world.state(&asked[1]), State::Dropped(_)));
     assert_eq!(office.world.state(&asked[0]), State::Done);
+}
+
+/// Scenario: page-questions: A person says no
+fn a_part_of_a_step_comes_back_with_what_was_refused<S: Store>(world: World<S>) {
+    let office = selling(world);
+    let run = office.start("win", SCOPE);
+    let held = office.claim(&helper(), &run, "research").unwrap();
+    let next = vec![factkeep_team::shapes::NewTask { needs_yes: true, ..new("price") }];
+    let part = office.world.try_assign(&helper(), next, Some(&held.held)).unwrap().remove(0);
+    let price = &*format!("{SCOPE}/price");
+    let claimed = office.world.claim_named(&writer(), &part).unwrap();
+    office.world.push(&writer(), &office.end(&claimed, price, "3 a cup")).unwrap();
+    assert_eq!(office.judge(price, 1, Act::Refuse, "Too dear").opened_tasks, [part.clone()]);
+    let claimed = office.world.claim_named(&writer(), &part).unwrap();
+    let refused = claimed.task.inputs.iter().find(|input| input.key.as_str() == price);
+    assert_eq!(refused.unwrap().version, Some(Version(1)));
+    office.world.push(&writer(), &office.end(&claimed, price, "2 a cup")).unwrap();
+    let rests_on = office.world.get(price).unwrap().fact.rests_on;
+    assert!(rests_on.iter().all(|one| one.key.as_str() != price), "{rests_on:?}");
 }
 
 /// Whoever may approve can write a decision past the pages. It is a no all the same.

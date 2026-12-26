@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Task, Tip,
+    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Tip,
     Version, Write, mark,
 };
 use serde_json::Value;
@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
 use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
+use crate::steps::refused;
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
@@ -282,9 +283,11 @@ fn change(
         // What was learned is not worked out from the inputs, so a newer one does not make it stale.
         _ if is_tip(&made.artifact) => Vec::new(),
         Some(holding) => {
-            let Task { outputs, earlier, .. } = &holding.task;
+            let task = &holding.task;
             // It has what a person refused only to change it.
-            let own = |key: &Key| pushed(key) || outputs.iter().chain(earlier).any(|one| one.key == *key);
+            let own = |key: &Key| {
+                pushed(key) || task.outputs.iter().chain(refused(task)).any(|one| one.key == *key)
+            };
             sources(&holding.task.inputs, own)
         }
         None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),

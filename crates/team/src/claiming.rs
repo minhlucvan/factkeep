@@ -12,7 +12,7 @@ use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
 use crate::members::only_answers;
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
-use crate::steps::{First, noes, wanted as wanted_by, way_out, with_noes};
+use crate::steps::{First, noes, refused, wanted as wanted_by, way_out, with_noes};
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
@@ -146,9 +146,10 @@ impl<S: Store> Team<S> {
             task.inputs = wanted_by(step);
         }
         // Whoever takes it after a no changes what was refused, so they must have it.
-        for refused in task.earlier.iter().map(|one| &one.key) {
-            if self.is_free(&task) && !task.inputs.iter().any(|input| input.key == *refused) {
-                task.inputs.push(Input { key: refused.clone(), version: None, newest: false });
+        let refused: Vec<Key> = refused(&task).map(|one| one.key.clone()).collect();
+        for key in refused {
+            if self.is_free(&task) && !task.inputs.iter().any(|input| input.key == key) {
+                task.inputs.push(Input { key, version: None, newest: false });
             }
         }
         let from_outside = self.said_at_start(&task).await?;

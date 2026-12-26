@@ -395,9 +395,14 @@ pub(crate) fn way_out(stuck: &[Dependency], is_free: bool) -> Option<String> {
     ))
 }
 
+/// What a person refused of what a task gave. A step keeps it, and any other task by itself.
+pub(crate) fn refused(task: &Task) -> impl Iterator<Item = &Dependency> {
+    task.earlier.iter().chain(task.step.iter().flat_map(|step| &step.earlier))
+}
+
 /// How often a person refused what a task gave.
 pub(crate) fn noes(task: &Task) -> usize {
-    task.earlier.len() + task.step.as_ref().map_or(0, |step| step.earlier.len())
+    refused(task).count()
 }
 
 /// Says with the reason why a task waits for a person how often its result was refused, because a try that ended
