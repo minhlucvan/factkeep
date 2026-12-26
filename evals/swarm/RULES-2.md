@@ -68,4 +68,11 @@ Ten seeds find only large differences. One model, one computer, no slow network,
 
 ## Changes
 
-None yet.
+All before the first counted run. No task, agent, guide, number or word above changed.
+
+1. **26 December, before the trial.** Each run notes the load of the computer.
+2. **26 December, after the trial.** The trial ran on the named build 2d1d242.
+   - **A fault of the harness, repaired:** the server keeps an output without `.md` in its name as a file, and the grader stopped at the first one. It now reads every form that the contract allows. `gradertest.py` has eight more cases, and seven of them failed before.
+   - A run saves its sessions before it is graded.
+   - **Not changed, though it cost the server points:** five answers of the server arm lacked the word `ANSWER:`, which `counter` and `writer` demand in both arms, and one was stored as `all` and not as `results/all`. They count as missing. Each run now lists the answers without that word, beside the points.
+   - The first try of the trial was cut off from outside after six minutes, in the folder arm. We do not know by what.

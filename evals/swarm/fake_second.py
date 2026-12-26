@@ -72,10 +72,10 @@ def command_line(agent, me):
         return ""
     time.sleep(SLOW)
     name, do = re.match(r"# (\S+)\n\n(.*?)\n\n", (here / "TASK.md").read_text(), re.S).groups()
-    made, shared = work(name, do, lambda k: (here / f"inputs/{k}.md").read_text())
+    made, shared = work(name, do, lambda k: next(p for p in (here / f"inputs/{k}.md", here / f"inputs/{k}") if p.exists()).read_text())
     for key, text in made.items():
         place = here / f"inputs/{key}.md"
-        place = place if place.exists() else here / f"outputs/{key}.md"
+        place = place if place.exists() else here / f"outputs/{key}{'' if name[-1] in '13s' else '.md'}"  # real agents leave `.md` out too, and then it is stored as a file
         place.parent.mkdir(parents=True, exist_ok=True)
         place.write_text(text)
     for key, change in shared.items():

@@ -222,7 +222,8 @@ def grade(tasks, lists, corrected, out):
             if task["kind"] == "line" and name != "report":
                 item("summary", task["region"], None, None, True)
     true = sum(sum(final[s] for s in SHOPS if s.startswith(r)) * tasks[f"{r}-marks"]["rate"] // 7 for r in REGIONS)
-    return {"right": {k: sum(v) for k, v in items.items()}, "of": {k: len(v) for k, v in items.items()}, "bad": sorted(bad), "true_report": (answers["report"] or "").rstrip(".") == f"everybody took {true} marks"}
+    unmarked = sorted(n for n in tasks if out["results"].get(n) and answers[n] is None)  # an answer without `ANSWER:`, which counts as missing
+    return {"unmarked": unmarked, "right": {k: sum(v) for k, v in items.items()}, "of": {k: len(v) for k, v in items.items()}, "bad": sorted(bad), "true_report": (answers["report"] or "").rstrip(".") == f"everybody took {true} marks"}
 
 
 class Second:
