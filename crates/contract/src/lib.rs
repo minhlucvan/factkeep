@@ -44,6 +44,8 @@ pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
     Unreadable, Write,
 };
-pub use task::{Applied, Claim, Closed, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips};
+pub use task::{
+    Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips,
+};
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;

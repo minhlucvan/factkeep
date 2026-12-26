@@ -1,0 +1,348 @@
+//! What a person looks at first, and who did what. Both are worked out, and nobody can write them.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod common;
+
+use std::collections::BTreeMap;
+
+use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
+use factkeep_contract::{
+    Act, Artifact, Author, Body, CommitId, Dependency, Expected, Fact, Folder, FromFile, Kind, Part, Status,
+    Store, Version, Write,
+};
+use factkeep_team::Error;
+use factkeep_team::files::Hash;
+use factkeep_team::shapes::{
+    Answer, Ask, AskPage, Did, GiveUp, Journal, JournalAsk, Judged, Made, NewTask, News, Push, Reply, Role,
+    SeenBy, Today, Wants, Who,
+};
+use serde_json::json;
+
+over_both! {
+    today_has_three_parts
+    a_folder_is_one_line
+    an_approved_page_that_changed_waits
+    what_an_earlier_keeper_brought_still_came_from_the_folder
+    someone_who_only_writes_has_nothing_to_approve
+    what_one_has_seen_is_new_for_the_other
+    an_answer_is_news_for_whoever_asked
+    what_is_refused_waits_no_more
+    each_act_is_there_once
+    one_commit_of_many_pages_is_one_entry
+    whoever_did_nothing_is_not_there
+    the_journal_goes_on_where_it_stopped
+    only_people_have_a_day
+}
+
+fn bo() -> Who {
+    who("people/bo", Role::Work, "page")
+}
+
+fn seen(upto: CommitId) -> SeenBy {
+    SeenBy { upto, pages: BTreeMap::new() }
+}
+
+fn today<S: Store>(world: &World<S>, who: &Who, seen: &SeenBy) -> Today {
+    block_on(world.team.today(who, seen)).unwrap()
+}
+
+fn journal<S: Store>(world: &World<S>, by: Option<&str>) -> Journal {
+    let ask = JournalAsk { by: by.map(str::to_owned), ..JournalAsk::default() };
+    block_on(world.team.journal(&ana(), &ask)).unwrap()
+}
+
+fn page<S: Store>(world: &World<S>, who: &Who, name: &str, saw: Option<u64>, text: &str) {
+    world.push(who, &Push { artifacts: vec![made(name, saw, text)], ..nothing(None) }).unwrap();
+}
+
+/// A result that waits, a question of an agent, and a page that an agent changed. Gives the draft of the result.
+fn a_morning<S: Store>(world: &World<S>) -> Dependency {
+    page(world, &ana(), "notes/plan", None, "Buy");
+    let tasks = world.assign(vec![NewTask { needs_yes: true, ..new("write") }, new("sort")]);
+    let held = world.claim_named(&agent("writer"), &tasks[0]).unwrap().held;
+    let offer = Push { artifacts: vec![made("notes/offer", None, "Tea")], ..done(&held) };
+    let draft = world.push(&agent("writer"), &offer).unwrap().written.remove(0);
+    let held = world.claim_named(&agent("sorter"), &tasks[1]).unwrap().held;
+    block_on(world.team.ask(&agent("sorter"), &Ask { held, question: "By name or by date?".into() }))
+        .unwrap();
+    page(world, &agent("writer"), "notes/plan", Some(1), "Buy tea");
+    draft
+}
+
+/// Scenario: team-day: Work is finished
+fn today_has_three_parts<S: Store>(world: World<S>) {
+    let draft = a_morning(&world);
+    let shown = today(&world, &ana(), &SeenBy::default());
+    let yes: Vec<_> = shown.yes.iter().map(|one| (one.kind, one.what.clone(), one.by.as_deref())).collect();
+    assert_eq!(yes, [(Wants::Result, draft, Some("agents/writer"))]);
+    assert_eq!((shown.yes_total, shown.yes[0].title.as_str()), (1, "notes/offer"));
+    assert!(shown.yes[0].task.is_some());
+    assert_eq!((shown.questions_total, shown.questions[0].title.as_str()), (1, "Do sort"));
+    let [News::Page { page: changed, by, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
+    assert_eq!((changed, by.as_deref()), (&at("notes/plan", 2), Some("agents/writer")));
+
+    // An approved page that changed waits too.
+    world.judge("notes/plan", 2, Act::Approve);
+    page(&world, &agent("writer"), "notes/plan", Some(2), "Buy more tea");
+    for (name, kind) in [("agents/sorter", Wants::Agent), ("shop/playbooks/win", Wants::Playbook)] {
+        world.put(name, Fact::new(made(name, None, "x").artifact, Kind::Derived, Status::Proposed));
+        let shown = today(&world, &ana(), &SeenBy::default());
+        assert!(shown.yes.iter().any(|one| one.kind == kind && one.what.key.as_str() == name), "{shown:?}");
+    }
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert!(shown.yes.iter().any(|one| one.kind == Wants::Page && one.what == at("notes/plan", 3)));
+    assert_eq!((shown.yes_total, shown.news_total), (4, 0), "each stands in one part");
+}
+
+/// Suggests what comes in from the folder, and who keeps it in step.
+fn rule<S: Store>(world: &World<S>, by: &str) -> Version {
+    let part = Part { path: "Notes".into(), to: key("notes"), files: 3_000 };
+    let rule = Folder { parts: vec![part], out: Vec::new(), kept_by: key(by) };
+    world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed))
+}
+
+/// Commits pages as one round of a folder does.
+fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String, Option<Version>)>) {
+    let write = |(name, text, saw): (String, String, Option<Version>)| {
+        let file = FromFile {
+            folder: key("sys/folders/shop"),
+            path: format!("{name}.md"),
+            sha256: Hash::of(text.as_bytes()).to_string(),
+        };
+        let page = Artifact {
+            title: name.clone(),
+            body: Body::Markdown(text),
+            cites: Vec::new(),
+            from_file: Some(file),
+        };
+        let write =
+            Write { key: key(&name), fact: Fact::new(page.to_value(), Kind::Extracted, Status::Proposed) };
+        (Expected { key: write.key.clone(), version: saw }, write)
+    };
+    let (expected, writes) = pages.map(write).unzip();
+    let by = Author { agent: Some("agents/admin".into()), ..Author::default() };
+    block_on(world.store.commit(writes, expected, by)).unwrap();
+}
+
+/// Scenario: team-day: A folder came in
+fn a_folder_is_one_line<S: Store>(world: World<S>) {
+    // Its rule waits for a yes.
+    rule(&world, "agents/admin");
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes_total, shown.yes[0].kind, shown.yes[0].title.as_str()), (1, Wants::Folder, "shop"));
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
+    for part in 0..3 {
+        round(
+            &world,
+            (0..1_000).map(|number| (format!("notes/{part}-{number}"), format!("Page {number}"), None)),
+        );
+    }
+    let shown = today(&world, &who("people/bo", Role::Approve, "page"), &SeenBy::default());
+    assert_eq!((shown.yes_total, shown.news_total), (0, 1));
+    let [News::Folder { folder, pages, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
+    assert_eq!((folder, *pages), (&key("sys/folders/shop"), 3_000));
+}
+
+/// Scenario: team-day: An approved page changed
+fn an_approved_page_that_changed_waits<S: Store>(world: World<S>) {
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    round(&world, [("notes/a".into(), "One".into(), None)].into_iter());
+    world.judge("notes/a", 1, Act::Approve);
+    round(&world, [("notes/a".into(), "Two".into(), Some(Version(1)))].into_iter());
+    // Also from who keeps the folder. That can be an agent, and it says itself which bytes the file has.
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 2)));
+    assert_eq!(shown.news_total, 0, "it is no line of the folder");
+    page(&world, &agent("writer"), "notes/a", Some(2), "Three");
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 3)));
+    // The bytes of the file again, but from someone who does not keep the folder.
+    page(&world, &agent("writer"), "notes/a", Some(3), "Two");
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 4)));
+    let shown = today(&world, &bo(), &SeenBy::default());
+    assert!(matches!(shown.news.as_slice(), [News::Page { .. }]), "{shown:?}");
+}
+
+/// Else a new keeper would make 3,000 pages new.
+fn what_an_earlier_keeper_brought_still_came_from_the_folder<S: Store>(world: World<S>) {
+    let came = |world: &World<S>| {
+        let news = today(world, &ana(), &SeenBy::default()).news;
+        matches!(news.as_slice(), [News::Folder { pages: 2, .. }])
+    };
+    let pages = |saw| (0..2).map(move |n| (format!("notes/{n}"), format!("Page {n}"), saw));
+    round(&world, pages(None));
+    assert!(!came(&world), "there is no rule");
+    rule(&world, "agents/admin");
+    assert!(!came(&world), "nobody approved it");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    assert!(came(&world));
+    let version = rule(&world, "agents/writer");
+    world.judge("sys/folders/shop", version.0, Act::Approve);
+    assert!(came(&world));
+    world.judge("sys/folders/shop", 1, Act::Refuse);
+    assert!(!came(&world), "a person took it back");
+}
+
+/// Scenario: team-day: Someone who cannot say yes
+fn someone_who_only_writes_has_nothing_to_approve<S: Store>(world: World<S>) {
+    a_morning(&world);
+    let shown = today(&world, &bo(), &SeenBy::default());
+    assert_eq!((shown.yes_total, shown.yes.len(), shown.questions_total), (0, 0, 1));
+    assert_eq!(shown.news_total, 1, "a draft is no page yet, so only the plan is news");
+    page(&world, &ana(), "notes/tea", None, "Green");
+    world.judge("notes/tea", 1, Act::Approve);
+    page(&world, &agent("writer"), "notes/tea", Some(1), "Black");
+    let shown = today(&world, &bo(), &SeenBy::default());
+    assert_eq!((shown.yes_total, shown.news_total), (0, 2), "what waits for others is news for them");
+}
+
+/// Scenario: team-day: Two people
+fn what_one_has_seen_is_new_for_the_other<S: Store>(world: World<S>) {
+    a_morning(&world);
+    page(&world, &agent("writer"), "notes/tea", None, "Green");
+    let shown = today(&world, &bo(), &SeenBy::default());
+    assert_eq!(today(&world, &bo(), &seen(shown.upto)).news_total, 0);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).news_total, 2);
+    let one = SeenBy { pages: BTreeMap::from([(key("notes/plan"), shown.upto)]), ..SeenBy::default() };
+    assert_eq!(today(&world, &bo(), &one).news_total, 1, "only this page was seen");
+    page(&world, &agent("writer"), "notes/plan", Some(2), "Buy coffee");
+    assert_eq!(today(&world, &bo(), &one).news_total, 2);
+    assert_eq!(today(&world, &bo(), &seen(shown.upto)).news_total, 1);
+    // The store went back to a backup, so what was seen is ahead of it.
+    assert_eq!(today(&world, &bo(), &seen(CommitId(9_999))).news_total, 2);
+}
+
+fn an_answer_is_news_for_whoever_asked<S: Store>(world: World<S>) {
+    page(&world, &ana(), "notes/plan", None, "Buy");
+    let ask = AskPage { page: at("notes/plan", 1), agent: key("agents/writer"), question: "Why?".into() };
+    block_on(world.team.ask_page(&ana(), &ask)).unwrap();
+    let held = world.claim(&agent("writer")).unwrap().held;
+    let reply = Reply { held, text: "It is cheap.".into(), rests_on: Vec::new() };
+    block_on(world.team.reply(&agent("writer"), &reply)).unwrap();
+    let shown = today(&world, &ana(), &SeenBy::default());
+    let [News::Answer { by, page, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
+    assert_eq!((by.as_str(), page), ("agents/writer", &at("notes/plan", 1)));
+    assert_eq!(today(&world, &ana(), &seen(shown.upto)).news_total, 0);
+    let theirs = today(&world, &bo(), &SeenBy::default());
+    assert!(matches!(theirs.news.as_slice(), [News::Page { .. }]), "{theirs:?}");
+}
+
+fn what_is_refused_waits_no_more<S: Store>(world: World<S>) {
+    let draft = a_morning(&world);
+    world.judge(draft.key.as_str(), 1, Act::Refuse);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
+
+    // A no that comes after the next task has begun opens nothing, and the person has decided all the same.
+    let tasks =
+        world.assign(vec![NewTask { needs_yes: true, ..new("cook") }, common::after("serve", &["cook"])]);
+    let held = world.claim_named(&agent("cook"), &tasks[0]).unwrap().held;
+    let soup = Push { artifacts: vec![made("notes/soup", None, "Hot")], ..done(&held) };
+    let draft = world.push(&agent("cook"), &soup).unwrap().written.remove(0);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 1);
+    world.judge(draft.key.as_str(), 1, Act::Approve);
+    world.claim_named(&agent("waiter"), &tasks[1]).unwrap();
+    world.judge("notes/soup", 1, Act::Refuse);
+    assert_eq!(world.state(&tasks[0]), factkeep_contract::State::Done);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
+}
+
+/// Scenario: team-day: A day of three agents
+fn each_act_is_there_once<S: Store>(world: World<S>) {
+    let draft = a_morning(&world);
+    world.later(7);
+    let decided = (world.clock)();
+    world.judge(draft.key.as_str(), 1, Act::Refuse);
+    let tip = json!({"_tip": {"title": "Ask first", "when": "Always", "do": "Ask", "why": "So", "ends_if": "Never"}});
+    let tip = Made { key: key("notes/tips/ask"), saw: None, artifact: tip };
+    world.push(&agent("writer"), &Push { artifacts: vec![tip], ..nothing(None) }).unwrap();
+    let ask = AskPage { page: at("notes/plan", 2), agent: key("agents/reader"), question: "Why tea?".into() };
+    let question = block_on(world.team.ask_page(&ana(), &ask)).unwrap().question;
+    let held = world.claim_named(&agent("reader"), &question).unwrap().held;
+    let reply = Reply { held, text: "It is cheap.".into(), rests_on: vec![at("notes/plan", 2)] };
+    block_on(world.team.reply(&agent("reader"), &reply)).unwrap();
+
+    let shown = journal(&world, None).entries;
+    let acts: Vec<_> = shown.iter().map(|one| (one.by.as_str(), one.act, one.title.as_str())).collect();
+    assert_eq!(
+        acts,
+        [
+            ("agents/reader", Did::Did, "Why tea?"),
+            ("agents/writer", Did::Learned, "Ask first"),
+            ("people/ana", Did::Did, "notes/offer"),
+            ("agents/writer", Did::Did, "notes/plan"),
+            ("agents/sorter", Did::NotSure, "Do sort"),
+            ("agents/writer", Did::Did, "Do write"),
+            ("people/ana", Did::Did, "notes/plan"),
+        ]
+    );
+    let words = |place: usize| shown[place].words.as_str();
+    assert_eq!(
+        (words(0), words(2), words(4), words(5)),
+        ("It is cheap.", "Not yet", "By name or by date?", "Finished")
+    );
+    assert_eq!((shown[2].judged, &shown[2].pages), (Some(Judged::Refused), &vec![draft.clone()]));
+    assert_eq!(shown[2].at, decided, "this is when the person said so, and not when the page was written");
+    assert_eq!(shown[5].pages, [draft], "the page stands with the task that made it");
+    assert!(shown[5].task.is_some());
+
+    let theirs = journal(&world, Some("agents/writer")).entries;
+    assert_eq!(theirs.len(), 3);
+    assert!(theirs.iter().all(|one| one.by == "agents/writer"));
+
+    // A question that was answered was asked all the same.
+    let task = shown[4].task.clone().unwrap();
+    let saw = world.get(task.as_str()).unwrap().version;
+    block_on(world.team.answer(&ana(), &Answer { task, saw, text: "By date".into(), drop: false })).unwrap();
+    let after = journal(&world, Some("agents/sorter")).entries;
+    assert_eq!(after, [shown[4].clone()]);
+}
+
+fn one_commit_of_many_pages_is_one_entry<S: Store>(world: World<S>) {
+    round(&world, (0..100).map(|number| (format!("notes/{number:03}"), format!("Page {number}"), None)));
+    let shown = journal(&world, None).entries;
+    assert_eq!((shown.len(), shown[0].pages.len(), shown[0].title.as_str()), (1, 100, "notes/000"));
+}
+
+/// Scenario: team-day: Nobody did anything
+fn whoever_did_nothing_is_not_there<S: Store>(world: World<S>) {
+    world.assign(vec![new("write")]);
+    let writer = agent("writer");
+    let held = world.claim(&writer).unwrap().held;
+    let held = block_on(world.team.renew(&writer, &held, None)).unwrap().held;
+    block_on(world.team.give_up(&writer, &GiveUp { held, note: "Not mine".into(), drop: false })).unwrap();
+    block_on(world.team.inbox(&writer)).unwrap();
+    assert_eq!(journal(&world, None), Journal::default());
+}
+
+/// Scenario: team-day: A day of three agents
+fn the_journal_goes_on_where_it_stopped<S: Store>(world: World<S>) {
+    for number in 0..5 {
+        page(&world, &agent("writer"), &format!("notes/{number}"), None, "x");
+    }
+    let ask = |before: Option<String>| JournalAsk { before, limit: Some(2), ..JournalAsk::default() };
+    let titles = |journal: &Journal| journal.entries.iter().map(|one| one.title.clone()).collect::<Vec<_>>();
+    let first = block_on(world.team.journal(&ana(), &ask(None))).unwrap();
+    assert_eq!(titles(&first), ["notes/4", "notes/3"]);
+    // What comes meanwhile moves nothing.
+    page(&world, &agent("writer"), "notes/5", None, "x");
+    let second = block_on(world.team.journal(&ana(), &ask(first.next))).unwrap();
+    assert_eq!(titles(&second), ["notes/2", "notes/1"]);
+    let last = block_on(world.team.journal(&ana(), &ask(second.next))).unwrap();
+    assert_eq!((titles(&last), last.next), (vec!["notes/0".to_owned()], None));
+    let wrong = JournalAsk { before: Some("yesterday".into()), ..JournalAsk::default() };
+    assert!(matches!(block_on(world.team.journal(&ana(), &wrong)), Err(Error::Invalid(_))));
+    // Another copy of the team, which was not there, says the same.
+    let other = factkeep_team::Team::new(world.store.clone(), world.clock.clone());
+    let all = block_on(other.journal(&ana(), &JournalAsk::default())).unwrap();
+    assert_eq!(all, journal(&world, None));
+}
+
+fn only_people_have_a_day<S: Store>(world: World<S>) {
+    assert!(matches!(
+        block_on(world.team.today(&agent("writer"), &SeenBy::default())),
+        Err(Error::Invalid(_))
+    ));
+}

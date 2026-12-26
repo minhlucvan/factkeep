@@ -64,8 +64,13 @@ fn is_run(key: &Key) -> bool {
 }
 
 /// What a no did to the steps of runs and to other tasks.
-pub fn after_a_no(Decided { opened, begun, opened_tasks, begun_tasks, .. }: &Decided) -> String {
+pub fn after_a_decision(
+    Decided { opened, begun, opened_tasks, begun_tasks, stands, .. }: &Decided,
+) -> String {
     let mut text = String::new();
+    if let Some(stands) = stands {
+        text += &format!("It stands at {} as version {}\n", stands.key, stands.version.0);
+    }
     for task in opened_tasks {
         text += &format!("The task {task} is open again, with what you said\n");
     }

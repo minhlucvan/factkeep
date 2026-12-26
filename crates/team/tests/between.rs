@@ -11,12 +11,13 @@ use std::sync::{Arc, Mutex};
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    Act as Judged, At, Author, Changed, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State,
-    Status, Store, StoreError, Version, Write,
+    Act as Judged, At, Author, Changed, CommitId, Committed, Dependency, Expected, Fact, Key, Kind, Page,
+    Record, Stands, State, Status, Store, StoreError, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Assign, ClaimAsk, Held, Judge, Made, NewTask, Push, Query, Role, Skip, Start, Started, Stop, Who,
+    Assign, ClaimAsk, Decided, Held, Judge, Made, NewTask, Push, Query, Role, SetMember, Skip, Start,
+    Started, Stop, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -585,15 +586,26 @@ fn passed(world: &World<MemoryStore>) -> Begun {
 }
 
 fn no(team: &Team<impl Store>) {
+    says(team, &common::at("shop/offer", 1), Judged::Refuse, None).unwrap();
+}
+
+fn says(
+    team: &Team<impl Store>,
+    about: &Dependency,
+    act: Judged,
+    place: Option<&str>,
+) -> Result<Decided, Error> {
     let judge = Judge {
-        key: key("shop/offer"),
-        saw: Version(1),
-        act: Judged::Refuse,
-        text: "Too short".into(),
+        key: about.key.clone(),
+        saw: about.version,
+        act,
+        text: if act == Judged::Refuse { "Too short".into() } else { String::new() },
         at: None,
         unmoved: Vec::new(),
+        place: place.map(key),
+        leave: false,
     };
-    block_on(team.review(&common::ana(), &judge)).unwrap();
+    block_on(team.review(&common::ana(), &judge))
 }
 
 fn stop(team: &Team<impl Store>, begun: &Begun) {
@@ -811,18 +823,116 @@ fn a_late_end_and_a_no_never_cross() {
     );
 }
 
-/// A plain task that needs a yes, and one after it. The first one gave its result, and has ended if `is_over`.
-fn given(world: &World<MemoryStore>, is_over: bool) -> (Vec<Key>, Held) {
+/// A plain task that needs a yes, and one after it. The first one gave a draft, and has ended with a yes if `is_over`.
+fn given(world: &World<MemoryStore>, is_over: bool) -> (Vec<Key>, Held, Dependency) {
     let first = NewTask { needs_yes: true, ..new("write") };
     let tasks = world.assign(vec![first, common::after("send", &["write"])]);
     let claimed = world.claim_named(&two(), &tasks[0]).unwrap();
     let push = Push { artifacts: vec![made("shop/offer", None, "Buy")], ..nothing(Some(&claimed.held)) };
-    let held = world.push(&two(), &push).unwrap().held.unwrap();
+    let mut pushed = world.push(&two(), &push).unwrap();
+    let (held, draft) = (pushed.held.unwrap(), pushed.written.remove(0));
     if is_over {
         world.push(&two(), &done(&held)).unwrap();
-        world.judge("shop/offer", 1, Judged::Approve);
+        says(&world.team, &draft, Judged::Approve, None).unwrap();
     }
-    (tasks, held)
+    (tasks, held, draft)
+}
+
+/// Scenario: page-questions: Something stands there already
+#[test]
+fn a_draft_goes_to_one_place_and_replaces_nothing() {
+    let waits = |world: &World<MemoryStore>| {
+        let (tasks, held, draft) = given(world, false);
+        world.push(&two(), &done(&held)).unwrap();
+        (tasks, draft)
+    };
+    fn yes(team: &Team<impl Store>, draft: &Dependency, place: Option<&str>) {
+        let said = says(team, draft, Judged::Approve, place);
+        assert!(matches!(said, Ok(_) | Err(Error::Invalid(_) | Error::PlaceTaken(_))), "{said:?}");
+    }
+    let stands = |world: &World<MemoryStore>, name: &str| world.get(name).is_some();
+    // Someone writes a page at the place.
+    at_every_call(
+        waits,
+        |team, (_, draft)| yes(team, draft, None),
+        |world, _| {
+            let mine = Push { artifacts: vec![made("shop/offer", None, "Mine")], ..nothing(None) };
+            world.push(&common::ana(), &mine).unwrap();
+        },
+        |world, (tasks, draft)| {
+            let page = world.get("shop/offer").unwrap();
+            assert_eq!(
+                (page.version, page.fact.value),
+                (Version(1), made("shop/offer", None, "Mine").artifact)
+            );
+            assert_eq!(
+                world.task(&tasks[0]).outputs,
+                std::slice::from_ref(draft),
+                "nothing of the yes was written"
+            );
+            assert!(world.get(&format!("sys/reviews/{}/decision", draft.key)).is_none());
+        },
+    );
+    // Another person chose another place.
+    at_every_call(
+        waits,
+        |team, (_, draft)| yes(team, draft, None),
+        |world, (_, draft)| yes(&world.team, draft, Some("shop/other")),
+        move |world, _| assert!(stands(world, "shop/offer") != stands(world, "shop/other"), "it stands once"),
+    );
+    // Another person said no.
+    at_every_call(
+        waits,
+        |team, (_, draft)| yes(team, draft, None),
+        |world, (_, draft)| drop(says(&world.team, draft, Judged::Refuse, None)),
+        move |world, (tasks, _)| {
+            assert!(
+                stands(world, "shop/offer") != (world.state(&tasks[0]) == State::Open),
+                "one of both counts"
+            );
+        },
+    );
+}
+
+/// Scenario: page-questions: An agent on trial makes a page
+#[test]
+fn a_trial_and_a_first_page_never_cross() {
+    at_every_call(
+        |world| {
+            let task = world.assign(vec![new("write")]).remove(0);
+            world.claim_named(&two(), &task).unwrap().held
+        },
+        |team, held| {
+            let push = Push { artifacts: vec![made("shop/offer", None, "Buy")], ..nothing(Some(held)) };
+            block_on(team.push(&two(), &push)).unwrap();
+        },
+        |world, _| {
+            let trial = SetMember { agent: two().name, stands: Stands::Trial { results: 5 } };
+            block_on(world.team.set_member(&common::ana(), &trial)).unwrap();
+        },
+        |world, held| {
+            // The trial was there before the page, in each round.
+            assert!(world.get("shop/offer").is_none(), "a page of an agent on trial stands among the pages");
+            assert_eq!(world.task(&held.task).drafts.len(), 1);
+        },
+    );
+    // Whoever is taken out in between writes nothing.
+    at_every_call(
+        |world| {
+            let task = world.assign(vec![new("write")]).remove(0);
+            world.claim_named(&two(), &task).unwrap().held
+        },
+        |team, held| {
+            let push = Push { artifacts: vec![made("shop/offer", None, "Buy")], ..nothing(Some(held)) };
+            let pushed = block_on(team.push(&two(), &push));
+            assert!(matches!(pushed, Ok(_) | Err(Error::Out(_))), "{pushed:?}");
+        },
+        |world, _| {
+            let out = SetMember { agent: two().name, stands: Stands::Out };
+            block_on(world.team.set_member(&common::ana(), &out)).unwrap();
+        },
+        |world, _| assert!(world.get("shop/offer").is_none(), "one that is out wrote a page"),
+    );
 }
 
 /// Scenario: page-questions: A person says no
@@ -852,9 +962,22 @@ fn a_no_to_a_plain_task_never_crosses() {
         assert!(matches!(pushed, Ok(_) | Err(Error::Invalid(_) | Error::Lost { .. })), "{pushed:?}");
     }
     let going = |world: &World<MemoryStore>| given(world, false);
-    let open = |world: &World<MemoryStore>, (tasks, _): &(Vec<Key>, Held)| {
+    let open = |world: &World<MemoryStore>, (tasks, ..): &(Vec<Key>, Held, Dependency)| {
         assert_ne!(world.state(&tasks[0]), State::Done, "nobody would work on it again");
     };
-    at_every_call(going, |team, _| no(team), |world, (_, held)| ends(&world.team, held), open);
-    at_every_call(going, |team, (_, held)| ends(team, held), |world, _| no(&world.team), open);
+    fn refuses(team: &Team<impl Store>, draft: &Dependency) {
+        says(team, draft, Judged::Refuse, None).unwrap();
+    }
+    at_every_call(
+        going,
+        |team, (.., draft)| refuses(team, draft),
+        |world, (_, held, _)| ends(&world.team, held),
+        open,
+    );
+    at_every_call(
+        going,
+        |team, (_, held, _)| ends(team, held),
+        |world, (.., draft)| refuses(&world.team, draft),
+        open,
+    );
 }

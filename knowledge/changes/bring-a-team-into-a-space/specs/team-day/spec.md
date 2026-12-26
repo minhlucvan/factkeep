@@ -15,6 +15,11 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **WHEN** a person opens Today
 - **THEN** it is one line, and none of these pages waits for a yes
 
+#### Scenario: An approved page changed
+- **GIVEN** a page that came from the folder, and that a person approved
+- **WHEN** it changes, here or by the folder
+- **THEN** the change waits for a yes, and does not hide in the line of the folder
+
 #### Scenario: Someone who cannot say yes
 - **WHEN** a person who only writes opens Today
 - **THEN** nothing stands under what needs a yes

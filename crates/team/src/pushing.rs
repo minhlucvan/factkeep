@@ -4,14 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Task, Tip,
-    Version, Write, mark,
+    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Stands, State, Status,
+    Store, Tip, Version, Write, mark,
 };
 use serde_json::Value;
 
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::placing::is_draft;
 use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
+use crate::steps::refused;
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
@@ -22,9 +24,13 @@ impl<S: Store> Team<S> {
     /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
-        self.may_work(who, "pushing")?;
+        self.may_work(who, "pushing").await?;
         let facts = self.check(push)?;
-        for _ in 0..ROUNDS {
+        for round in 0..ROUNDS {
+            if round > 0 {
+                // What moved may be how this agent stands.
+                self.may_work(who, "pushing").await?;
+            }
             if let Some(pushed) = self.try_push(who, push, &facts).await? {
                 return Ok(pushed);
             }
@@ -70,7 +76,7 @@ impl<S: Store> Team<S> {
         too_long(&push.note, "the note")?;
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
-            if is_ours(key) {
+            if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
                 return wrong(format!(
                     "`{key}` is below `sys/`, which changes only through tasks: use another key"
                 ));
@@ -101,6 +107,7 @@ impl<S: Store> Team<S> {
             })?;
             self.is_bundle(key, artifact)?;
             self.is_playbook(key, artifact)?;
+            self.is_handbook(key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {
@@ -125,11 +132,26 @@ impl<S: Store> Team<S> {
                 holding.key
             )));
         }
+        let asked = push;
+        let (stands, still) = self.stands(who);
+        if stands == Stands::Out {
+            return Err(Error::Out(who.name.clone()));
+        }
+        let is_on_trial = matches!(stands, Stands::Trial { .. });
+        let push = &self.as_drafts(asked, holding.as_mut(), is_on_trial).await?;
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
-        let named: Vec<Key> = seen.keys().map(|&key| key.clone()).collect();
+        // A draft is held to the place where it should stand.
+        let named: Vec<Key> = asked
+            .artifacts
+            .iter()
+            .map(|made| &made.key)
+            .filter(|key| !is_draft(key))
+            .chain(facts.iter().map(|change| &change.key))
+            .cloned()
+            .collect();
         let in_scope = self.in_scope(who, &named, holding.as_ref()).await?;
         let known = self.newest(seen.keys().map(|&key| key.clone()).collect()).await?;
         let mut moved = Vec::new();
@@ -165,6 +187,7 @@ impl<S: Store> Team<S> {
             };
             writes = prepared.writes;
             expected = prepared.expected;
+            expected.extend(self.origins(who, &writes, &expected).await?);
             written = prepared
                 .facts
                 .into_iter()
@@ -246,6 +269,8 @@ impl<S: Store> Team<S> {
                 }
             }
             if push.done {
+                // Of an agent on trial, a person reads each result. One that gives none has nothing to read.
+                task.needs_yes |= is_on_trial && !task.outputs.is_empty();
                 expected.extend(self.ends(task, &push.stays).await?);
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
@@ -254,13 +279,18 @@ impl<S: Store> Team<S> {
             expected.extend(holding.expected());
             writes.push(Write { key: holding.key.clone(), fact: holding.task.fact() });
         }
+        // Whether it may write, and whether its new pages are drafts, depends on this.
+        expected.extend(still);
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
+        let drafts = holding.iter().flat_map(|holding| &holding.task.drafts);
+        let drafts: Vec<Drafted> =
+            drafts.filter(|draft| written.iter().any(|one| one.key == draft.key)).cloned().collect();
         let held = holding.filter(|_| !push.done).map(|holding| Held {
             task: holding.key,
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, tasks: making.keys, existed, held }))
+        Ok(Some(Pushed { written, drafts, tasks: making.keys, existed, held }))
     }
 }
 
@@ -276,9 +306,11 @@ fn change(
         // What was learned is not worked out from the inputs, so a newer one does not make it stale.
         _ if is_tip(&made.artifact) => Vec::new(),
         Some(holding) => {
-            let Task { outputs, earlier, .. } = &holding.task;
+            let task = &holding.task;
             // It has what a person refused only to change it.
-            let own = |key: &Key| pushed(key) || outputs.iter().chain(earlier).any(|one| one.key == *key);
+            let own = |key: &Key| {
+                pushed(key) || task.outputs.iter().chain(refused(task)).any(|one| one.key == *key)
+            };
             sources(&holding.task.inputs, own)
         }
         None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),

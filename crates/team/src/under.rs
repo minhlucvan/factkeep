@@ -28,7 +28,7 @@ impl<S: Store> Team<S> {
     /// Asks an agent something under a page. Needs `work`, and a person.
     pub async fn ask_page(&self, who: &Who, ask: &AskPage) -> Result<AskedPage, Error> {
         a_person(who, "asks under a page")?;
-        self.may_work(who, "asking under a page")?;
+        self.may_work(who, "asking under a page").await?;
         let words = needed(&ask.question, "the question")?;
         if !is_below(&ask.agent, "agents") {
             return Err(Error::Invalid(format!(
@@ -62,7 +62,7 @@ impl<S: Store> Team<S> {
 
     /// Answers a question that the caller holds, and ends its task. Needs `work`.
     pub async fn reply(&self, who: &Who, reply: &Reply) -> Result<Line, Error> {
-        self.may_work(who, "answering a question")?;
+        self.may_answer(who, "answering a question").await?;
         let text = needed(&reply.text, "the answer")?;
         for _ in 0..ROUNDS {
             let mut holding = self.held(who, &reply.held).await?;
@@ -106,6 +106,8 @@ impl<S: Store> Team<S> {
                 asked_by: task.asked_by,
                 asked_at: task.asked_at,
                 agent: task.agent?,
+                heard_at: None,
+                quiet: false,
                 stage: index.line(&question, now)?.stage,
                 answer: under.answer,
                 work: index.asked_from(&question),
@@ -119,7 +121,7 @@ impl<S: Store> Team<S> {
     /// Puts an answer into its page, as a version by this person. Needs `work`, and a person.
     pub async fn keep(&self, who: &Who, keep: &Keep) -> Result<Dependency, Error> {
         a_person(who, "puts an answer into a page")?;
-        self.may_work(who, "putting an answer into a page")?;
+        self.may_work(who, "putting an answer into a page").await?;
         let text = needed(&keep.text, "the new text of the page")?;
         for _ in 0..ROUNDS {
             let (question, under) = self.standing_question(&keep.question, keep.saw).await?;
@@ -171,7 +173,7 @@ impl<S: Store> Team<S> {
     /// Makes a task of an answer. Needs `work`, and a person.
     pub async fn make_work(&self, who: &Who, ask: &MakeWork) -> Result<Line, Error> {
         a_person(who, "makes work of an answer")?;
-        self.may_work(who, "making work of an answer")?;
+        self.may_work(who, "making work of an answer").await?;
         let from = Dependency { key: ask.question.clone(), version: ask.saw };
         let new = |under: &PageQuestion| NewTask {
             name: "from-an-answer".into(),
@@ -203,7 +205,7 @@ impl<S: Store> Team<S> {
     /// Takes a question away from under its page. One that nobody has answered is then over. Needs `work`, and a person.
     pub async fn close(&self, who: &Who, close: &CloseQuestion) -> Result<(), Error> {
         a_person(who, "closes a question")?;
-        self.may_work(who, "closing a question")?;
+        self.may_work(who, "closing a question").await?;
         let (expected, mut under) = self.standing_question(&close.question, close.saw).await?;
         let (_, mut task) = self.read_task(&close.question).await?;
         let by = who.name.to_string();

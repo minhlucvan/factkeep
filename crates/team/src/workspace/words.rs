@@ -101,9 +101,18 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
              one is right as it is, write why into `{STAYS}`, such as `{{\"{first}\": \"Each price still holds\"}}`.\n"
         );
     }
-    if task.needs_yes {
-        text += "\n## Who says that it is good\n\nA person must approve what you hand in, so this task cannot end without a \
-                 result. If they refuse it, the task is open again with their words.\n";
+    if task.needs_yes || claimed.on_trial {
+        text += "\n## Who says that it is good\n\n";
+        text += if task.needs_yes {
+            "A person must approve what you hand in, so this task cannot end without a result."
+        } else {
+            "You are on trial, so what you hand in waits for the yes of a person."
+        };
+        text += " If they refuse it, the task is open again with their words.\n";
+        if task.step.is_none() && task.question.is_none() {
+            text += "\nA new page is a draft until then. Give it the name of the place where it should stand, and the yes \
+                     puts it there.\n";
+        }
     }
     let books = scope.as_ref().map_or("tips".into(), |scope| format!("{scope}/tips"));
     let needed = if tips.needed { ". This task must not end without a tip, used or new" } else { "" };
@@ -165,8 +174,7 @@ fn about_a_page(
              - The answer is words. Change no page: nothing in this folder is sent but your answer.\n\
              - Write it in Markdown into `scratch/answer.md`. Then run `factkeep reply scratch/answer.md --rests-on {}@{}`, \
              with one `--rests-on KEY@VERSION` for each page that the answer rests on. That ends the task.\n\
-             - If only a person can decide, run `factkeep ask \"your question\"`. If you cannot answer, run \
-             `factkeep give-up \"why\"`.\n",
+             - If only a person can decide, say so in the answer. If you cannot answer, run `factkeep give-up \"why\"`.\n",
         page.key, page.version.0
     )
 }

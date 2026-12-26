@@ -602,7 +602,16 @@ fn ends_with_nothing<S: Store>(world: World<S>) {
 }
 
 fn judge(name: &str, saw: u64, act: Act, text: &str) -> Judge {
-    Judge { key: key(name), saw: Version(saw), act, text: text.into(), at: None, unmoved: Vec::new() }
+    Judge {
+        key: key(name),
+        saw: Version(saw),
+        act,
+        text: text.into(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    }
 }
 
 /// Scenario: agent-tasks: A person refuses with an open comment
@@ -705,6 +714,8 @@ fn who_decides<S: Store>(world: World<S>) {
         text: "Good".into(),
         at: None,
         unmoved: Vec::new(),
+        place: None,
+        leave: false,
     };
     let boss = Who { role: Role::Manage, ..me.clone() };
     let worker = who("people/ben", Role::Work, "page");

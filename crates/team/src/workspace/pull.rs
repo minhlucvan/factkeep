@@ -97,7 +97,9 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let mut inputs = Vec::new();
     for record in records.into_iter().flatten() {
         let (is, entry) = lay_out(record)?;
-        let path = taken.place("inputs", &names::path_of(&entry.key), &is.ending);
+        let draft = task.drafts.iter().find(|draft| draft.key == entry.key);
+        let name = draft.map_or(&entry.key, |draft| &draft.place);
+        let path = taken.place("inputs", &names::path_of(name), &is.ending);
         inputs.push(is.settle(entry, path, &mut sources));
     }
     let agent = match agent {
@@ -128,7 +130,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let question = instructions.is_some().then(|| file(QUESTION, question_in_words(&task.goal, event)));
     let from_outside = claimed.from_outside.as_ref().map(|text| file(OUTSIDE, outside_in_words(text)));
     let file = file("TASK.md", text);
-    let list = List {
+    let mut list = List {
         held: claimed.held.clone(),
         from: from.clone(),
         whole: false,
@@ -145,9 +147,11 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
         going: Vec::new(),
         asides: Vec::new(),
         looked_at: BTreeMap::new(),
+        drafts: BTreeMap::new(),
         told: BTreeSet::new(),
         sending: None,
     };
+    list.know(&task.drafts);
     Ok((list, sources))
 }
 

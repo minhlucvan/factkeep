@@ -37,7 +37,7 @@ impl<S: Store> Team<S> {
         expected: Vec<Expected>,
     ) -> Result<Committed, Error> {
         let by = Author { session: Some(session.to_owned()), ..author(who) };
-        self.may_work(who, "writing a fact")?;
+        self.may_work(who, "writing a fact").await?;
         for write in &writes {
             self.may_write(who, write)?;
         }
@@ -80,7 +80,7 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// Commits these writes together with what the refusals among them do. `None` means that a task or a lock moved
+    /// Commits these writes together with what the refusals among them do. `None` means that something moved
     /// which the caller does not know of, so all must be looked at again.
     async fn with_noes(
         &self,
@@ -91,12 +91,15 @@ impl<S: Store> Team<S> {
         by: &Author,
     ) -> Result<Option<Committed>, Error> {
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        all.extend(self.origins(who, writes, expected).await?);
         let (opened, unmoved) = self.noes(who, writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
-        let both = writes.iter().cloned().chain(opened).collect();
+        let placed = self.placed_by(who, writes).await?;
+        all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
+        let both = writes.iter().cloned().chain(opened).chain(placed.writes).collect();
         match self.store().commit(both, all, by.clone()).await {
-            // Someone locked or freed one of them at the same moment, or a claim changed.
-            Err(StoreError::Conflict { key, .. }) if belongs_to_tasks(&key) && !known(&key) => Ok(None),
+            // Someone locked or freed one of them at the same moment, or a claim or a page changed.
+            Err(StoreError::Conflict { key, .. }) if !known(&key) => Ok(None),
             done => {
                 let mut done = done?;
                 done.versions.truncate(writes.len());
@@ -153,7 +156,8 @@ impl<S: Store> Team<S> {
                     Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
                 })?;
                 self.is_bundle(key, &fact.value)?;
-                self.is_playbook(key, &fact.value)
+                self.is_playbook(key, &fact.value)?;
+                self.is_handbook(key, &fact.value)
             }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {

@@ -345,8 +345,10 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let line = office.answer(&answer).map_err(|refusal| office.not_decided(refusal, &answer.task))?;
             Said::new(show::line(&line), json!(line))
         }
-        TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
-        TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
+        TeamCommand::Approve { key, saw, place, leave } => {
+            decided(desktop, key, saw, Act::Approve, String::new(), (place, leave))?
+        }
+        TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why, (None, false))?,
         TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
         TeamCommand::Query { tool, question, no_wait, wait, event } => {
             desktop.query(tool, question, no_wait, wait, event)?
@@ -390,6 +392,7 @@ fn decided(
     saw: Option<Version>,
     act: Act,
     text: String,
+    (place, leave): (Option<Key>, bool),
 ) -> Result<Said, Problem> {
     let office = desktop.office()?.0;
     let Some(saw) = saw else {
@@ -405,9 +408,9 @@ fn decided(
         .into());
     };
     let word = if act == Act::Approve { "approved" } else { "refused" };
-    let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() };
+    let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new(), place, leave };
     let decision = office.review(&judge).map_err(|refusal| office.not_decided(refusal, &key))?;
-    let shown = format!("{key}  version {}  {word}\n{}", saw.0, playbooks::after_a_no(&decision));
+    let shown = format!("{key}  version {}  {word}\n{}", saw.0, playbooks::after_a_decision(&decision));
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }
 
@@ -435,6 +438,8 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
                 text: String::new(),
                 at: None,
                 unmoved: Vec::new(),
+                place: None,
+                leave: false,
             };
             let decision = office.review(&judge).map_err(|refusal| {
                 let mut problem = Problem::from(refusal);

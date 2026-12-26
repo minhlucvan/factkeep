@@ -169,6 +169,16 @@ impl World<'_> {
             ),
             ("POST", "/v1/team/reply", json!({"held": held, "text": "x"}), 409),
             ("POST", "/v1/team/under", json!({"page": report}), 200),
+            ("POST", "/v1/team/agents", json!({}), 200),
+            ("POST", "/v1/team/member", json!({"agent": "agents/writer", "stands": "out"}), 403),
+            ("POST", "/v1/team/today", json!({}), if name.starts_with("agents/") { 400 } else { 200 }),
+            (
+                "POST",
+                "/v1/team/seen",
+                json!({"upto": 1}),
+                if name.starts_with("agents/") { 400 } else { 200 },
+            ),
+            ("POST", "/v1/team/journal", json!({}), 200),
             ("POST", "/v1/team/keep", json!({"question": task, "saw": 1, "page": 1, "text": "x"}), 400),
             (
                 "POST",

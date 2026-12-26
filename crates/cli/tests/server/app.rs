@@ -9,13 +9,13 @@ use crate::keys::origin;
 use crate::people::{HTML, sign_in};
 
 /// A browser that signed in with a key, or a program that sends its key to the same addresses.
-struct Browser<'a> {
+pub struct Browser<'a> {
     server: &'a Server,
     sends: (&'static str, String),
 }
 
 impl<'a> Browser<'a> {
-    fn new(server: &'a Server, key: &str) -> Self {
+    pub fn new(server: &'a Server, key: &str) -> Self {
         Self { server, sends: ("Cookie", sign_in(server, key)) }
     }
 
@@ -34,11 +34,11 @@ impl<'a> Browser<'a> {
         self.server.ask("POST", path, &headers, body.to_string().as_bytes())
     }
 
-    fn artifact(&self, key: &str) -> Value {
+    pub fn artifact(&self, key: &str) -> Value {
         self.get(&format!("/api/artifact?key={key}")).is(200).json()
     }
 
-    fn decide(&self, view: &Value, act: &str, words: &str) -> Answer {
+    pub fn decide(&self, view: &Value, act: &str, words: &str) -> Answer {
         let body = json!({
             "key": view["key"], "version": view["version"], "shown": view["shown"], "act": act, "words": words,
         });

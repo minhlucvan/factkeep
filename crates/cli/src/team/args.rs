@@ -115,6 +115,12 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         /// The version that you read. Without it, nothing is decided and the newest one is named
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
+        /// Where the draft of a task goes. Without it, where the agent suggested
+        #[arg(long, value_name = "KEY", value_parser = Key::parse)]
+        place: Option<Key>,
+        /// Leave the draft with its task, so that it goes nowhere
+        #[arg(long, conflicts_with = "place")]
+        leave: bool,
     },
     /// Refuse one version of a fact or an artifact, or take an approval back. Only for a person who may approve
     #[command(after_help = "Example: factkeep refuse reports/weekly 'June is missing.' --saw 2")]
