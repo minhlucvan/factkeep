@@ -59,6 +59,23 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 
 `cargo xtask verify`, 26 December 2026: 1513 passed, 0 failed, 231 ignored.
 
+### How a space begins, 4.1
+
+`cargo xtask verify`, 26 December 2026: 1538 passed, 0 failed, 234 ignored. The 15 walks in a browser passed before the last change to the link, which I then went through by hand.
+
+### Hooks in real windows, 4.2a
+
+Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plugin-dir` for one window at a time, and nothing was installed.
+
+| Question | Answer |
+| --- | --- |
+| Does a hook with `asyncRewake` wake a window that is idle? | **Yes.** After 60 seconds without a word it went on by itself. A `Stop` hook of this kind did so three times in a row |
+| Can the person type meanwhile? | **Yes.** They are answered at once, and the hook goes on waiting |
+| Does a refusal hold? | **Yes** in the modes `dontAsk`, `acceptEdits` and `auto`, also for a tool that was allowed by name. The mode that asks nothing at all, `bypassPermissions`, was not tried |
+| What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on beside the new one.** So we must allow only one for each window |
+| What happens when the window closes? | The waiting program gets a signal and ends |
+| What does a wake look like? | It also runs the `UserPromptSubmit` hooks. The person sees "Stop hook feedback" and the text |
+
 ## Not run
 
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
