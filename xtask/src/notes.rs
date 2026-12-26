@@ -17,7 +17,8 @@ const START: &str = "<!-- auto:start -->";
 const END: &str = "<!-- auto:end -->";
 
 pub fn relative(root: &Path, file: &Path) -> String {
-    file.strip_prefix(root).unwrap_or(file).to_string_lossy().into_owned()
+    // With `/` on every system, because the rules and the messages name paths in this way.
+    file.strip_prefix(root).unwrap_or(file).to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/")
 }
 
 /// The folders directly inside `folder`. Links are skipped, so nothing is read twice.

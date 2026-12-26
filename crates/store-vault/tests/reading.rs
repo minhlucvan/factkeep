@@ -114,7 +114,7 @@ fn an_unreadable_field_is_an_error() {
 #[test]
 fn makes_keys_from_hostile_names() {
     let repo = Repo::new();
-    let expected = [
+    let mut expected = vec![
         ("Chi phí/Đường đi.md", "chi-phi/duong-di"),
         ("a \"quoted\" name.md", "a-quoted-name"),
         ("two\nlines.md", "two-lines"),
@@ -124,7 +124,9 @@ fn makes_keys_from_hostile_names() {
         ("v1.2_x.md", "v1.2_x"),
         ("tab\there $(echo no) `no`.md", "tab-here-echo-no-no"),
     ];
-    for (name, _) in expected {
+    // Windows allows none of these signs in a name.
+    expected.retain(|(name, _)| !cfg!(windows) || !name.contains(['"', '\n', '\t', ':', '*']));
+    for (name, _) in &expected {
         repo.put(name, "---\nstatus: supported\nvalue: 1\n---\n");
     }
     repo.put(".hidden/x.md", "---\nstatus: supported\n---\n");

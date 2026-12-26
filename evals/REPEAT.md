@@ -46,4 +46,6 @@ The repairs were chosen from transcripts of these same three tasks. New seeds ch
 
 ## Changes
 
-None yet. The commit of the new build goes here.
+**1. On 25 December 2026, before any run and before the new build.** In `build`, a right number with its source that the second agent calls "unconfirmed" counts as right, in every arm alike, because an agent should leave its facts `proposed` (change 1 in [KIT.md](KIT.md)). Graded again by this rule, the runs of the first evaluation keep every verdict. How often it happens is reported.
+
+The commit of the new build goes here.

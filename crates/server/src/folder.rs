@@ -224,8 +224,14 @@ fn is_plain(found: &fs::DirEntry, wanted: fn(&fs::FileType) -> bool) -> Result<(
 }
 
 /// Asks the disk to keep a file, or the names in a folder, through a power cut.
+///
+/// Windows has no way to ask it for a folder, and for a file it wants one that is open to write.
 fn sync(path: &Path) -> Result<(), Error> {
-    File::open(path).and_then(|file| file.sync_all()).map_err(|error| unusable(path, &error))
+    if cfg!(windows) && path.is_dir() {
+        return Ok(());
+    }
+    let file = OpenOptions::new().read(true).write(cfg!(windows)).open(path);
+    file.and_then(|file| file.sync_all()).map_err(|error| unusable(path, &error))
 }
 
 /// Makes a folder, and those above it that are missing, for its owner only.

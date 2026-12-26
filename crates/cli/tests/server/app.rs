@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server, commit};
 use crate::keys::origin;
-use crate::people::sign_in;
+use crate::people::{HTML, sign_in};
 
 /// A browser that signed in with a key, or a program that sends its key to the same addresses.
 struct Browser<'a> {
@@ -25,7 +25,7 @@ impl<'a> Browser<'a> {
     }
 
     fn get(&self, path: &str) -> Answer {
-        self.server.ask("GET", path, &[(self.sends.0, &self.sends.1)], b"")
+        self.server.ask("GET", path, &[(self.sends.0, &self.sends.1), HTML], b"")
     }
 
     fn post(&self, path: &str, body: &Value) -> Answer {
@@ -82,7 +82,7 @@ fn a_stranger_sees_nothing() {
         let policy = page.header("content-security-policy").unwrap();
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
-        let stranger = server.ask("GET", path, &[], b"");
+        let stranger = server.ask("GET", path, &[HTML], b"");
         assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
     }
     for path in

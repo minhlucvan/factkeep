@@ -15,8 +15,11 @@ pub fn sign_in(server: &Server, key: &str) -> String {
     cookie.split(';').next().unwrap().to_owned()
 }
 
+/// What a browser asks for when it opens a page. Without it, the server gives the text for programs.
+pub const HTML: (&str, &str) = ("Accept", "text/html,application/xhtml+xml,*/*;q=0.8");
+
 pub fn get(server: &Server, cookie: &str, path: &str) -> Answer {
-    server.ask("GET", path, &[("Cookie", cookie)], b"")
+    server.ask("GET", path, &[("Cookie", cookie), HTML], b"")
 }
 
 /// Scenario: server: A person signs in
@@ -25,10 +28,10 @@ fn a_person_signs_in_and_out() {
     let folder = Folder::new();
     let key = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let page = server.ask("GET", "/", &[], b"").is(200);
+    let page = server.ask("GET", "/", &[HTML], b"").is(200);
     assert!(page.text().contains("name=\"key\"") && !page.text().contains("acme"));
     assert!(page.header("content-security-policy").unwrap().contains("default-src 'none'"));
-    server.ask("GET", "/some/page", &[], b"").is(303);
+    server.ask("GET", "/some/page", &[HTML], b"").is(303);
     let wrong = server.ask("POST", "/sign-in", &origin(&server.address), b"key=fk_0").is(401);
     assert!(wrong.text().contains("not good") && wrong.header("set-cookie").is_none());
 

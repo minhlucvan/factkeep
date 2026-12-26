@@ -118,7 +118,8 @@ fn create_private(path: &Path) -> Result<(), StoreError> {
         Ok(_) => Ok(()),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
         Err(error) => Err(StoreError::Backend(format!(
-            "`{}` could not be created: {error}: check that its folder exists and that you may write there",
+            "`{}` could not be created: {error}: check that it is no folder, that its own folder exists and that \
+             you may read and write there",
             path.display()
         ))),
     }
