@@ -668,6 +668,19 @@ The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_dra
 
 The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and one more step in the walk `pages`. In the walk with 5,000 pages the first pages, a search and a board must each come within one second, and they do in a debug build too. `any_words_can_stand_in_any_field` writes 1,056 values in eight fields and reads each back.
 
+### The test that kills a writer at any moment
+
+`a_kill_at_any_moment_leaves_whole_commits` failed in two full runs here, with 24 and 26 commits where it wants more than 30. It now makes up to 60 more turns of the same kind until there are enough. The 30 turns, their waiting times and every check stay.
+
+| Tried | Before | Now |
+| --- | --- | --- |
+| Three runs at once with the background priority of macOS | 3 failed: 21, 25 and 26 commits | 3 passed: 31 commits each, after 39 to 44 turns |
+| Not slowed down | Passes | 91 commits after 30 turns |
+| A commit holds only one of the two facts | Not tried | Fails at turn 1 |
+| The same, but only after 20 commits | Not tried | Fails at turn 53 |
+| The store does not take back what a killed program left | Not tried | Fails at turn 0 |
+| The writer writes nothing | Not tried | Fails after 90 turns: "the writers made 0 commits, and more than 30 are needed" |
+
 ## Not run
 
 ### Collections and the trash, 3.4
