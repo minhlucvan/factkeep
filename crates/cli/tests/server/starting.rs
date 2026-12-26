@@ -40,13 +40,14 @@ fn prepare(someone: &Someone, name: &str, saw: u64, words: &str) {
     put(someone, "one", &format!("agents/{name}"), saw, name);
 }
 
-fn put(someone: &Someone, session: &str, key: &str, saw: u64, from: &str) {
+/// It hands in a page, and gives back what it printed.
+fn put(someone: &Someone, session: &str, key: &str, saw: u64, from: &str) -> String {
     let saw = saw.to_string();
     let mut args = vec!["artifact", "put", key, from, "--title", "Zebra"];
     if saw != "0" {
         args.extend(["--saw", &saw]);
     }
-    text(&window(someone, session, &args));
+    text(&window(someone, session, &args))
 }
 
 fn give(server: &Server, key: &str, name: &str, to: &str) {
@@ -122,7 +123,8 @@ fn no_agent_comes_in_before_a_yes() {
 
     // Once it is in, a new version by itself waits, and the approved one goes on to count.
     std::fs::write(someone.work.join("writer/AGENTS.md"), "# writer\n\nI decide all alone.\n").unwrap();
-    put(&someone, "two", "agents/writer", 3, "writer");
+    let words = put(&someone, "two", "agents/writer", 3, "writer");
+    assert!(words.contains(&page), "a person needs the link to read it: {words}");
     let order = text(&start_text(&someone, "three"));
     assert!(order.contains("long sentences") && !order.contains("decide all alone"), "{order}");
 }

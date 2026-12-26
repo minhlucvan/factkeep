@@ -511,6 +511,9 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
             shown += &format!("{key}  version {}  approved\n", version.0);
         }
         json["decisions"] = json!(decisions);
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+        shown += &format!("A person reads it, and says yes or no, at {page}\n");
+        json["page"] = json!(page);
     }
     Ok(Said::new(shown, json))
 }

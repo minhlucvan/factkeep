@@ -479,6 +479,14 @@ impl Office {
         })
     }
 
+    /// The page of an artifact, if this is on a server.
+    pub fn page(&self, key: &Key) -> Option<String> {
+        match &self.side {
+            Side::Here { .. } => None,
+            Side::There(client) => page_of(&format!("{}/", client.address()), key),
+        }
+    }
+
     /// Refuses who may not approve, before anything is sent or written.
     pub fn may_approve(&self, key: &Key) -> Result<(), Problem> {
         let Inbox { you: Who { role: has, .. }, decide_at, .. } = self.inbox(None)?;

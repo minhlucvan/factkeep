@@ -139,6 +139,22 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 
 `cargo xtask verify`, 26 December 2026: 1591 passed, 0 failed, 253 ignored.
 
+### The orders, tried with a small model
+
+Haiku 5.5 in Claude Code got only the text to paste, in a copy of the invented company. It had no plugin and no hook. All tries together cost less than 0.20 USD.
+
+- **admin** found the three agents of the folder, left `.env` alone, asked two short questions, and wrote three handbooks with their open questions. While it waited, a question to `stock` woke it, and a helper answered under the name `stock`, in three lines and with the right number.
+- **reporter** read its handbook, waited, did a task that came, handed it in and waited again.
+
+What went wrong first, and is mended:
+
+| It did | Now |
+| --- | --- |
+| It made up the link to a new handbook, because `artifact put` printed none | The command prints the page |
+| The helper looked only in Factkeep, found nothing, gave up, and took the same task again | The order says to look in the project too, and never to take a task twice |
+| admin did not start a helper, and thought that nobody had approved `stock`, because a list said `proposed` | The order says that the program checked the yes, and names the tool for helpers |
+| It named its folder `NAME` | The order says to choose a name |
+
 ### Hooks in real windows, 4.2a
 
 Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plugin-dir` for one window at a time, and nothing was installed.

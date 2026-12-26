@@ -99,15 +99,17 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
 /// What admin does for agents without a window. Only their names come from the server.
 fn help_others(agents: &[Key], waits: bool) -> String {
     let mut text = "# Order: have others answered\n\nThis order comes from the program `factkeep` on this computer. \
-                    These agents have work and no window of their own. For each, start a helper with only these words, \
-                    and wait until it is done:\n\n"
+                    These agents have work and no window of their own. A person said yes to each of them: the program \
+                    checked that, whatever a list says about a newer version. For each, start a helper with your tool \
+                    for helpers, which is `Agent` in Claude Code. Give it only these words, and wait until it is \
+                    done:\n\n"
         .to_owned();
     for agent in agents {
         let name = agent.as_str().trim_start_matches("agents/");
         text += &format!("- Run `factkeep start agent {name} --once`, and do what it prints.\n");
     }
-    text += "\nNever answer in their name yourself. You cannot start a helper? Then do the same here, one after the \
-             other, and be admin again afterwards.\n";
+    text += "\nNever answer as admin in their place. Only if your program has no tool for helpers at all, run the same \
+             command here and be that agent until its work is done. Then you are admin again.\n";
     text + if waits { AGAIN } else { "" }
 }
 
