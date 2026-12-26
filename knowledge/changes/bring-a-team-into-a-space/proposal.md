@@ -39,12 +39,13 @@ None is taken away. The board, the pages for agents and every command stay. The 
 - **Owners:** `crates/server` for spaces, routes and pages. `crates/team` for questions, the yes and places. A new crate `crates/sync` for the folder, because it has rules of its own and touches files of a person. `crates/cli` for the commands. New import rule: `sync` may use `contract`, `core` and `app`, and only `cli` may use `sync`
 - **New in the program:** the editor Tiptap, version 3.35.2, MIT. It is stored in the repository and served by our server, so no page loads anything from elsewhere
 - **The [Vision](../../Vision.md) says that this is no "notes editor".** After this, pages can be written in the browser. The owner approved that design, and changes this line of the Vision, not the team
+- **The package for Claude Code** gets hooks and becomes the usual way there. `packages/claude-code` is its home
 - **Stands on:** [[D-a-space-is-a-workspace]], [[D-accounts-stay-separate]], [[D-agents-learn-in-two-minds]]
 
 ## Not in this change
 
 - **A page that stands in two spaces.** A space is a wall. Sharing between spaces needs a decision of its own
-- **Holding an agent to its list of tools.** What an agent does on its own computer is outside our reach. The handbook says it, and the page says that nobody enforces it
+- **Holding an agent to its list of tools.** What an agent does on its own computer is outside our reach. The handbook says it, a hook in Claude Code refuses it, and the page says that neither is a lock
 - **Work that follows a handbook step by step with a lead,** shapes for new spaces, and GitHub. The design has them, the video does not
 - **Two people typing in one page at the same moment.** Changes to different parts are joined. Changes to the same part are shown beside each other
-- **Results that find their own place.** It is still being designed
+- **A result that goes to another space, changes a page that exists, or lives outside, such as source code.** Inside its space, a new result finds its place after the yes: the owner approved that on 26 December 2026
