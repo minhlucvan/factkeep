@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Act, CommitId, Key, Record, Review, Status, Version};
+use factkeep_contract::{Act, Artifact, CommitId, Key, Record, Review, Status, Version};
 
 /// Where a fact stands with the person who reviews it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,7 +85,7 @@ pub enum Approval {
     Never,
     /// The newest version whose approval still counts.
     Version(Version),
-    /// Some were approved, and a person took back all of them.
+    /// Some were approved, and a person took back all of them, or agreed that it goes to the trash.
     TakenBack,
 }
 
@@ -97,7 +97,12 @@ pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Rec
     let ever = |decision: &Record| {
         trusted(decision) && decided(decision, key).is_some_and(|(act, _)| act == Act::Approve)
     };
+    let is_trashed = |version: &Version| {
+        versions.iter().any(|record| record.version == *version && Artifact::is_trashed(&record.fact))
+    };
     match said.iter().rev().find(|(_, said)| said.0 == Act::Approve) {
+        // A person agreed that it goes, and what they approved before must not come back by that.
+        Some((version, _)) if is_trashed(version) => Approval::TakenBack,
         Some((version, _)) => Approval::Version(*version),
         None if decisions.iter().any(ever) => Approval::TakenBack,
         None => Approval::Never,
@@ -176,6 +181,25 @@ mod tests {
         assert_eq!(stand.decision, Some(&decisions[1]));
         let none = standing(&record("report", 1, &[]), &[], &decisions, |_| false);
         assert_eq!((none.standing, none.decision, none.ignored), (Standing::Waiting(None), None, 4));
+    }
+
+    /// Scenario: trash: An approved page goes to the trash
+    #[test]
+    fn what_a_person_let_go_to_the_trash_counts_no_more() {
+        let page = |version: u64, trashed: bool| {
+            let mut one = record("report", version, &[]);
+            one.fact.value = serde_json::json!({"_artifact": {"title": "R", "body": {"markdown": "x"}, "trashed": trashed}});
+            one
+        };
+        let versions = [page(1, false), page(2, true)];
+        let yes = |version| decision("report", version, Act::Approve, version);
+        assert_eq!(
+            approval(&versions, &[yes(1)], |_| true),
+            Approval::Version(Version(1)),
+            "nobody agreed yet"
+        );
+        let both = [yes(1), yes(2)];
+        assert_eq!(approval(&versions, &both, |_| true), Approval::TakenBack);
     }
 
     #[test]

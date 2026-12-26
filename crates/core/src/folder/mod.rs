@@ -151,5 +151,10 @@ pub fn step<T: PartialEq>(file: Option<T>, page: Option<T>, both: Option<T>) -> 
 
 /// Whether so many files of one part are gone at once that a disk may be missing. Then nothing moves to the trash.
 pub fn too_many_gone(all: usize, gone: usize) -> bool {
-    (gone > 20 && gone * 10 > all) || (gone > 1 && gone == all)
+    too_many(all, gone) || (gone > 1 && gone == all)
+}
+
+/// Whether so many files of one part change that a person must say whether it is right.
+pub fn too_many(all: usize, some: usize) -> bool {
+    some > 20 && some * 10 > all
 }

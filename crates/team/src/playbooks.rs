@@ -406,7 +406,11 @@ impl<S: Store> Team<S> {
         let keys = self.index().all_playbooks(ask.scope.as_ref());
         let mut playbooks = Vec::new();
         for key in keys {
-            playbooks.push(self.playbook_line(key).await?);
+            let line = self.playbook_line(key).await?;
+            // If a person approved it, it works until one agrees that it goes.
+            if line.approved.is_some() || !self.index().is_trashed(&line.key) {
+                playbooks.push(line);
+            }
         }
         Ok(PlaybookList { playbooks })
     }

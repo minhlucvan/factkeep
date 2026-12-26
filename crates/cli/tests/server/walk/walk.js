@@ -1662,6 +1662,7 @@ async function many_pages(step) {
     await within("the board", () => all(".collection .group").length === 5 && text(".group h3").includes("1,250"));
   });
   await step(`it took: ${took_.join(", ")}`, async () => {});
+}
 
 // ---- The whole journey ----
 

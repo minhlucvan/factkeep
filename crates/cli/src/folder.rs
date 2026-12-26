@@ -77,11 +77,14 @@ pub struct Sync {
     #[command(flatten)]
     which: Which,
     /// Go on, and look again every few seconds, until Ctrl-C
-    #[arg(long, conflicts_with_all = ["gone", "run"])]
+    #[arg(long, conflicts_with_all = ["gone", "changed", "run"])]
     watch: bool,
     /// So many are gone at once, and a person said that this is right. They go to the trash
     #[arg(long, value_name = "NUMBER")]
     gone: Option<usize>,
+    /// So many files get another text from the space, and a person said that this is right
+    #[arg(long, value_name = "NUMBER")]
+    changed: Option<usize>,
     #[command(flatten)]
     dry: Dry,
 }
@@ -250,11 +253,11 @@ pub fn folder(command: &FolderCommand, desktop: &Desktop, json: bool) -> Result<
             if asked.watch {
                 return job.watch(json);
             }
-            job.round(asked.dry.run, asked.gone).map(|round| job.said(&round, asked.dry.run))
+            job.round(asked.dry.run, asked.gone, asked.changed).map(|round| job.said(&round, asked.dry.run))
         }
         FolderCommand::Status { which } => {
             let job = Job::new(which, desktop)?;
-            job.round(true, None).map(|round| job.said(&round, true))
+            job.round(true, None, None).map(|round| job.said(&round, true))
         }
     }
 }
@@ -345,16 +348,16 @@ impl<'a> Job<'a> {
         Ok(Self { name, desktop, side, root, state })
     }
 
-    fn round(&self, dry: bool, gone: Option<usize>) -> Result<Round, Problem> {
+    fn round(&self, dry: bool, gone: Option<usize>, changed: Option<usize>) -> Result<Round, Problem> {
         let place = Place { name: self.name, root: &self.root, state: &self.state, space: &self.side.space };
-        let how = How { now: (self.desktop.clock)(), dry, gone };
+        let how = How { now: (self.desktop.clock)(), dry, gone, changed };
         block_on(round(&self.side.store, &self.side.shelf, &place, &self.side.by, how)).map_err(problem)
     }
 
     /// Goes on until it is stopped. Whatever is wrong is said once, and the next round tries again.
     fn watch(&self, json: bool) -> Result<Said, Problem> {
         let mut begun = Instant::now();
-        let mut last = self.round(false, None)?;
+        let mut last = self.round(false, None, None)?;
         let mut trouble: Option<String> = None;
         let is_open = Cell::new(true);
         let show = |round: &Round| {
@@ -367,7 +370,7 @@ impl<'a> Job<'a> {
         while is_open.get() {
             sleep(PAUSE.max(begun.elapsed() * REST));
             begun = Instant::now();
-            match self.round(false, None) {
+            match self.round(false, None, None) {
                 Ok(round) => {
                     let is_other =
                         (&round.waits, &round.suggested, &round.held, round.rule, round.rule_waiting)
@@ -446,6 +449,7 @@ impl<'a> Job<'a> {
             "sent": round.sent, "written": round.written, "joined": round.joined,
             "pages_away": round.pages_away, "files_away": round.files_away, "saved": round.saved,
             "in_step": round.in_step, "waits": waits.collect::<Vec<_>>(), "many_gone": round.many_gone,
+            "many_changed": round.many_changed,
             "suggested": suggested.collect::<Vec<_>>(), "held": round.held, "again": round.again,
         });
         Said { found_problems: !round.waits.is_empty(), ..Said::new(text, json) }

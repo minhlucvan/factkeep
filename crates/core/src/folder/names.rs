@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Key, Part, path_problem};
+use factkeep_contract::{Key, Part, is_views, path_problem};
 
 use super::{Held, looks_like_a_key};
 
@@ -322,9 +322,12 @@ pub fn page_key(part: &Part, path: &str, again: bool) -> Key {
     if short.len() > 300 {
         short = format!("long{}", mark(path));
     }
-    let end = if again { mark(path) } else { String::new() };
     // It has only letters that a key can have. If the scope is so long that nothing fits, the store says so.
-    Key::parse(&format!("{}/{short}{end}", part.to)).unwrap_or_else(|_| part.to.clone())
+    let key =
+        |end: &str| Key::parse(&format!("{}/{short}{end}", part.to)).unwrap_or_else(|_| part.to.clone());
+    let first = key("");
+    // The place of the views of a collection is taken for every file.
+    if again || is_views(&first) { key(&mark(path)) } else { first }
 }
 
 /// The path for a page that began in the space. `None` if it is not below the part.

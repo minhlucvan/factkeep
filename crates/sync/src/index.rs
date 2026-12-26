@@ -4,16 +4,16 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
-use std::io::{ErrorKind, Write};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use factkeep_contract::{CommitId, Key, Version};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::disk::Disk;
+use crate::disk::{Disk, hash};
 use crate::error::failed;
 
 const NAME: &str = "index.json";
@@ -23,7 +23,7 @@ const FORMAT: u64 = 1;
 /// How long to wait for another round to end. Most take less.
 const PATIENCE: Duration = Duration::from_secs(3);
 
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Index {
     format: u64,
     /// The folder and the space that this is about.
@@ -38,6 +38,32 @@ pub(crate) struct Index {
     /// Each page that gets no file, with the path that it says it has, and why. It is said again until the page changes.
     #[serde(default)]
     pub refused: BTreeMap<Key, (String, String)>,
+    /// What was taken away or got another text not long ago, so that many small steps count as one large one.
+    #[serde(default)]
+    pub recent: Vec<Recent>,
+    /// The mark of the folder that this file was made in. A copy elsewhere is not about the files there.
+    #[serde(default)]
+    pub mark: String,
+}
+
+/// One thing that was about to happen to a file or its page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Recent {
+    pub what: What,
+    pub path: String,
+    /// In milliseconds.
+    pub at: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum What {
+    /// The page goes to the trash of the space.
+    PageAway,
+    /// The file goes to the trash of this computer.
+    FileAway,
+    /// The file gets another text from the space.
+    Text,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -104,8 +130,16 @@ impl Kept {
                 Err(TryLockError::Error(error)) => return Err(failed(&shown)(error)),
             }
         }
-        let new = Index { format: FORMAT, root: root.into(), space: space.into(), ..Index::default() };
-        let (index, saved) = read_from(state)?.map_or((new, None), |(index, text)| (index, Some(text)));
+        let mark = mark_of(state).map_err(failed(&shown))?;
+        let new = Index {
+            format: FORMAT,
+            root: root.into(),
+            space: space.into(),
+            mark: mark.clone(),
+            ..Index::default()
+        };
+        let (index, saved) =
+            read_from(state)?.map_or((new.clone(), None), |(index, text)| (index, Some(text)));
         if (&*index.root, &*index.space) != (root, space) {
             return Err(Error::Wrong(format!(
                 "`{shown}` belongs to the folder `{}` and the space {}, not to `{root}` and {space}: give this \
@@ -113,6 +147,8 @@ impl Kept {
                 index.root, index.space
             )));
         }
+        // The files beside a copy can be older than it. Then an old text would look like a change of a person.
+        let index = if index.mark == mark { index } else { Index { recent: index.recent, ..new } };
         Ok(Self { state: state.to_owned(), index, saved, lock })
     }
 
@@ -135,6 +171,18 @@ impl Kept {
         self.saved = Some(text);
         Ok(())
     }
+}
+
+/// A text that a copy of this folder does not have.
+fn mark_of(state: &Path) -> io::Result<String> {
+    let is = fs::metadata(state)?;
+    let made = is.created().ok().and_then(|made| made.duration_since(UNIX_EPOCH).ok());
+    let made = made.map_or(0, |made| made.as_nanos());
+    #[cfg(unix)]
+    let number = std::os::unix::fs::MetadataExt::ino(&is);
+    #[cfg(not(unix))]
+    let number = 0;
+    Ok(hash(format!("{number} {made}").as_bytes())[..16].to_owned())
 }
 
 impl Drop for Kept {
