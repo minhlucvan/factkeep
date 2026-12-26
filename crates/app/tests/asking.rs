@@ -439,3 +439,68 @@ fn a_decision_is_shown_with_its_version_from_its_date_on() {
     let newest = world.seen("team/may");
     assert_eq!((newest.decision, &*newest.reasons), (None, &[Reason::Proposed][..]));
 }
+
+/// Scenario: review: Someone reads what was approved
+/// Scenario: review: Someone reads what was refused
+#[test]
+fn a_later_decision_about_an_older_version_hides_nothing() {
+    let may = key("team/may");
+    let (decision_key, comment) = (Review::decision_key(&may), Review::comment_key(&may, 1));
+    let said = |act, version, text: &str, status| {
+        let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
+        let mut fact = Fact::new(value, Kind::Asserted, status);
+        fact.rests_on = vec![Dependency { key: may.clone(), version: Version(version) }];
+        fact.text = text.into();
+        fact
+    };
+    let refusal = |version| said(Act::Refuse, version, "Refused.", Status::Disputed);
+    let approval = |version| said(Act::Approve, version, "", Status::Supported);
+    let ana = || Some("people/ana".to_owned());
+    let why = || Some("Without tax.".to_owned());
+
+    for (newest, older, act, words, reasons) in [
+        (refusal(2), approval(1), Act::Refuse, why(), vec![Reason::Refused { by: ana(), why: why() }]),
+        (approval(2), refusal(1), Act::Approve, None, vec![]),
+    ] {
+        let world = World::new();
+        world.on("02-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+        world.on("02-02").put_by("people/ana", vec![(decision_key.as_str(), None, refusal(1))]);
+        world.on("03-01").set("team/may", 1, json!({"value": 2}));
+        let mut both = vec![(decision_key.as_str(), Some(1), newest)];
+        if act == Act::Refuse {
+            both.push((comment.as_str(), None, said(Act::Comment, 2, "Without tax.", Status::Proposed)));
+        }
+        world.on("04-01").put_by("people/ana", both);
+        world.on("05-01").put_by("people/bo", vec![(decision_key.as_str(), Some(2), older)]);
+
+        let decided = Some(Decision { act, by: ana(), why: words });
+        let waits = vec![Reason::Proposed];
+        for (facts, decision, reasons) in [
+            (world.facts.at(View::Latest).unwrap(), &decided, &reasons),
+            (world.as_of("06-01"), &decided, &reasons),
+            (world.public_by("06-01"), &decided, &reasons),
+            (world.as_of("04-15"), &decided, &reasons),
+            (world.public_by("04-15"), &decided, &reasons),
+            (world.as_of("03-15"), &None, &waits),
+            (world.public_by("03-15"), &None, &waits),
+        ] {
+            let one = get(&facts, "team/may").unwrap();
+            assert_eq!((&one.decision, &one.reasons), (decision, reasons));
+            let listed = block_on(facts.find(&Search::default(), 10)).unwrap().facts.remove(0);
+            let explained = block_on(facts.explain(&may)).unwrap().fact;
+            // Asked for together with its decision, that decision is still the newest record.
+            let pair = block_on(facts.get(&[may.clone(), decision_key.clone()])).unwrap();
+            let [Some(beside), Some(record)] = pair.as_slice() else { panic!("both are there") };
+            assert_eq!((&listed, &explained), (&one, &one));
+            let act = |decision: &Option<Decision>| decision.as_ref().map(|decision| decision.act);
+            assert_eq!(act(&beside.decision), act(decision));
+            let history = block_on(facts.history(&decision_key)).unwrap();
+            assert_eq!(history.last(), Some(&record.record));
+            let found = block_on(facts.review(Some(&key("team")))).unwrap();
+            assert_eq!(found.first().map_or(&[][..], |finding| &finding.reasons), reasons);
+        }
+        // The decision on version 1 is no decision on version 3.
+        world.set("team/may", 2, json!({"value": 3}));
+        assert_eq!((world.seen("team/may").decision, world.seen("team/may").reasons), (None, waits));
+    }
+}

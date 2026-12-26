@@ -17,7 +17,7 @@ pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
     blocks, find, left_out, number, problems, standing, verdicts, weight,
 };
-pub use past::public_by;
+pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::{
     FADES_AFTER, Fitting, MOST_PLAYBOOKS, Outcome, Verdicts, fades, outcome, playbook_places, version_for,

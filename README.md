@@ -4,7 +4,7 @@ An open-source knowledge base that AI agents build and people control. Agents sh
 
 **For whom:** a person or a team whose AI agents write reports, notes and numbers that someone must answer for. It is one program, with a command line and tools for agents over MCP.
 
-**Status: early.** Version 0.1 is being built, and nothing is released yet. You build the program yourself. It has been tested only on macOS.
+**Status: early.** Version 0.1 is being built, and nothing is released yet. You build the program yourself. The tests pass on macOS, Linux and Windows, but we have used it only on macOS.
 
 ## What a shared folder does not do
 

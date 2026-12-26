@@ -96,8 +96,8 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
 - `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
 - Without a server, `approved by` is only what the writer said, as with every name. Over MCP, `proved` is then `false`. No MCP tool can write a decision, but an agent with a shell can.
+- `get` with a fact and the key of its decision in one call, such as `factkeep get price sys/reviews/price/decision`, can show a refusal without its words. Ask for the fact alone.
 - `history` does not show which older version was approved. On a server, the MCP tool `read` with a `version` does.
-- A decision that is made again about an older version hides the one about the newest version in `get`, `find` and `check`, on the command line and over MCP. The web app, the tasks and `read` still know it. Decide about the newest version again.
 
 ## Teams of agents
 
@@ -121,7 +121,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 ## Not tested
 
-- **Linux and Windows.** We have used Factkeep only on macOS.
+- **Daily use on Linux and Windows.** All tests that run by default pass there on the machines of GitHub, but we have used Factkeep only on macOS.
 - **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
 - Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.
