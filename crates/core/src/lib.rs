@@ -13,6 +13,7 @@ mod surface;
 mod tasks;
 #[cfg(test)]
 mod testing;
+mod triggers;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
@@ -32,3 +33,4 @@ pub use surface::{Rendered, Surface, render};
 pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,
 };
+pub use triggers::{MOST_FAILURES, MOST_PER_DAY, Stop, day_of, is_of_a_bundle, newest_day, stop};

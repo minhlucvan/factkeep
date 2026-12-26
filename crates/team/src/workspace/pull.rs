@@ -124,7 +124,8 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let playbooks =
         (!claimed.playbooks.is_empty()).then(|| file(GIVEN, all_playbooks(&claimed.playbooks, more)));
     let instructions = claimed.instructions.as_ref().map(|text| file(INSTRUCTIONS, text.clone()));
-    let question = instructions.is_some().then(|| file(QUESTION, question_in_words(&task.goal)));
+    let event = task.question.as_ref().and_then(|question| question.event.as_ref());
+    let question = instructions.is_some().then(|| file(QUESTION, question_in_words(&task.goal, event)));
     let file = file("TASK.md", text);
     let list = List {
         held: claimed.held.clone(),

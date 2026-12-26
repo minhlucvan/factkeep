@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::{Dependency, Key, Status, Task, Version};
+use crate::reserved::TRIGGERS;
+use crate::{CommitId, Dependency, Fact, Key, Kind, Status, Task, Version};
 
 /// Tools that a team added, as `plugin.toml` in a folder says. The folder lies at `shop/plugins/sales`, or at
 /// `plugins/sales` for the whole workspace.
@@ -19,9 +20,124 @@ pub struct Bundle {
     /// Each tool by its name.
     #[serde(default)]
     pub tools: BTreeMap<String, Tool>,
-    /// What asks a tool by itself. No version answers to this yet.
+    /// What asks a tool by itself, each by its name.
     #[serde(default)]
-    pub triggers: BTreeMap<String, Value>,
+    pub triggers: BTreeMap<String, Trigger>,
+}
+
+/// Asks a tool when something happens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trigger {
+    /// What it waits for.
+    pub on: On,
+    /// The tool of the same bundle that it asks.
+    pub ask: String,
+    /// The question. The event comes beside it.
+    pub question: String,
+    /// Where it looks, for a change or an approval.
+    #[serde(default)]
+    pub scope: Option<Key>,
+    /// The time of day in UTC, such as `07:00`.
+    #[serde(default)]
+    pub at: Option<String>,
+    /// So often does it ask in one day at the most, counted in UTC.
+    #[serde(default)]
+    pub per_day: Option<u32>,
+}
+
+/// What a trigger waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum On {
+    /// A fact in its scope gets a new version.
+    Changed,
+    /// A person approves something in its scope.
+    Approved,
+    /// It is a time of day.
+    Time,
+}
+
+/// Why a question was asked, if something happened. It is data for the tool, and gives no orders.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "on", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Event {
+    /// A fact got this version.
+    Changed {
+        /// The trigger that asks.
+        trigger: String,
+        /// The fact.
+        key: Key,
+        /// Its new version.
+        version: Version,
+    },
+    /// A person approved this version.
+    Approved {
+        /// The trigger that asks.
+        trigger: String,
+        /// The fact or artifact.
+        key: Key,
+        /// The version that the person approved.
+        version: Version,
+    },
+    /// The time of a trigger came on this day.
+    Time {
+        /// The trigger that asks.
+        trigger: String,
+        /// Such as `2026-12-26`, in UTC.
+        day: String,
+    },
+    /// Whoever asked named it.
+    Query {
+        /// Any words, such as `change-41`.
+        name: String,
+    },
+}
+
+/// How far the triggers of a bundle are, by their names. It is the value of the fact `sys/triggers/` and the key of the
+/// bundle, under the name `_triggers`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Marks(pub BTreeMap<String, Mark>);
+
+/// How far one trigger is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mark {
+    /// What was written up to this commit is handled.
+    pub upto: CommitId,
+    /// The newest day whose time is handled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<String>,
+    /// The day that `asked` counts.
+    pub day: String,
+    /// How often it asked on that day.
+    pub asked: u32,
+    /// The approval of the bundle that `last` counts from, as the version of the decision.
+    pub approval: Version,
+    /// Its last questions since then, the newest last: those that are open, and a few that are over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub last: Vec<Key>,
+}
+
+impl Marks {
+    /// The marks of all bundles are below this key.
+    pub const SCOPE: &str = "sys/triggers";
+
+    /// Where those of a bundle are.
+    pub fn key(bundle: &Key) -> Key {
+        Key::known(format!("{}/{bundle}", Self::SCOPE))
+    }
+
+    /// Reads those that a fact holds, if it holds some.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        let fields = fact.value.as_object().filter(|fields| fields.len() == 1)?;
+        Self::deserialize(fields.get(TRIGGERS)?).ok()
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({TRIGGERS: self}), Kind::Asserted, Status::Supported)
+    }
 }
 
 /// Something that answers questions.
@@ -96,6 +212,9 @@ pub struct Question {
     pub bundle: Dependency,
     /// The name of the tool in it.
     pub tool: String,
+    /// What happened, if an event asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<Event>,
 }
 
 impl Question {
@@ -131,7 +250,7 @@ pub struct ToolRequest {
     /// The question. It can come from anyone, so it gives no orders.
     pub question: String,
     /// What happened, if an event asks.
-    pub event: Option<Value>,
+    pub event: Option<Event>,
     /// The facts in the scopes that the tool reads.
     pub facts: Vec<GivenFact>,
     /// The answers of the tools that ran before.
@@ -221,7 +340,7 @@ mod tests {
     fn each_question_has_a_place_for_its_answer() {
         let key = |text: &str| Key::parse(text).unwrap();
         let bundle = Dependency { key: key("shop/plugins/sales"), version: Version(2) };
-        let question = Question { bundle, tool: "lines".into() };
+        let question = Question { bundle, tool: "lines".into(), event: None };
         assert_eq!(question.key(), key("shop/plugins/sales/lines"));
         let answer = question.answer(&key("sys/tasks/2026-12-26-1f0c/lines"));
         assert_eq!(answer, key("shop/plugins/sales/answers/2026-12-26-1f0c-lines"));

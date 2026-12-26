@@ -18,8 +18,8 @@ The owner accepted the plan and the change to the Vision on 26 December 2026. Ea
 
 ## 3. Events
 
-- [ ] 3.1 The rules for when a trigger asks and when it stops, as pure rules. `cargo test -p factkeep-core`
-- [ ] 3.2 The three triggers, `--event`, and going on after a stop. `cargo test -p factkeep-team -p factkeep`
+- [x] 3.1 The rules for when a trigger asks and when it stops, as pure rules. `cargo test -p factkeep-core`
+- [x] 3.2 The three triggers, `--event`, and going on after a stop. `cargo test -p factkeep-team -p factkeep`
 
 ## 4. People
 

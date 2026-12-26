@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::Decision;
 use factkeep_contract::{
-    Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Playbook, Record, Review, State, Status,
-    Store, Task, Version, Write, is_kept,
+    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Key, Kind, Page, Playbook, Record, Review, State,
+    Status, Store, Task, Version, Write, is_kept,
 };
 use factkeep_core::{Approval, Standing, approval, blocks, find, standing, verdicts};
 
@@ -105,7 +105,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Whether a person says the same again about something for which that counts: a playbook, which can have faded
-    /// since, or a result that a playbook put in doubt.
+    /// since, a bundle, whose triggers can have stopped, or a result that a playbook put in doubt.
     async fn looks_again(
         &self,
         key: &Key,
@@ -122,7 +122,7 @@ impl<S: Store> Team<S> {
         }
         self.refresh().await?;
         let is_result = |doubt: &Doubt| doubt.result.key == *key && doubt.result.version == saw;
-        Ok(Playbook::is_place(key) || self.doubts().await?.iter().any(is_result))
+        Ok(Playbook::is_place(key) || Bundle::is_place(key) || self.doubts().await?.iter().any(is_result))
     }
 
     /// What a person decided about exactly these versions, in the same order. Other versions of the same facts do not

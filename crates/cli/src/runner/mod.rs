@@ -21,7 +21,7 @@ use factkeep_contract::{
     Artifact, Body, Bundle, Dependency, GivenAnswer, GivenFact, Key, Question, Record, Task, Tool,
     ToolAnswer, ToolRequest,
 };
-use factkeep_team::shapes::{ClaimAsk, Claimed, GiveUp, Made, Push};
+use factkeep_team::shapes::{ClaimAsk, Claimed, GiveUp, Made, Push, TriggerAsk};
 use factkeep_team::workspace::{self, Desk};
 use factkeep_team::{answer_problem, folder_of};
 use serde_json::{Value, json};
@@ -100,6 +100,7 @@ impl Runner<'_> {
             );
         }
         let (mut answered, mut failed, mut asked) = (0, 0, 0);
+        let mut quiet = BTreeMap::new();
         let mut left: BTreeMap<Key, Left> = BTreeMap::new();
         let (tell, told) = channel();
         thread::scope(|scope| -> Result<(), Problem> {
@@ -116,6 +117,7 @@ impl Runner<'_> {
                 while let Ok(ended) = told.try_recv() {
                     end(&mut busy, ended);
                 }
+                self.trigger(&me, &mut quiet, !once);
                 let looked = self.look(&me, &mut busy, &mut left, !once, |ready, claimed| {
                     let (tell, task) = (tell.clone(), claimed.held.task.clone());
                     scope.spawn(move || {
@@ -169,6 +171,28 @@ impl Runner<'_> {
             json["asked"] = json!(asked);
         }
         Ok(Said::new(text, json))
+    }
+
+    /// Lets the triggers ask of the bundles that may run here. What goes wrong here holds up no question.
+    fn trigger(&self, me: &crate::team::Me, quiet: &mut BTreeMap<Key, String>, loud: bool) {
+        // The same mistake in the settings stops the questions, and is told there.
+        let bundles = Rules::read(self.file, me).ok().flatten().map(|rules| rules.allowed());
+        let Some(bundles) = bundles.filter(|bundles| !bundles.is_empty()) else { return };
+        match self.office.trigger(&TriggerAsk { bundles }) {
+            Ok(done) => {
+                if loud {
+                    done.asked.iter().for_each(|task| eprintln!("triggered {task}"));
+                    done.stopped
+                        .iter()
+                        .for_each(|task| eprintln!("stopped   {task}  a person must look at it"));
+                    let new = done.quiet.iter().filter(|(key, why)| quiet.get(*key) != Some(*why));
+                    new.for_each(|(key, why)| eprintln!("no events {key}\n  {}", visible(why)));
+                }
+                *quiet = done.quiet;
+            }
+            Err(refusal) if refusal.code == "busy" => {}
+            Err(refusal) => eprintln!("The triggers did not ask: {}", visible(&refusal.message)),
+        }
     }
 
     /// Takes each waiting question that may run here, the oldest first, until enough run at once.
@@ -359,7 +383,7 @@ impl Runner<'_> {
             protocol: Bundle::PROTOCOL,
             tool: question.tool.clone(),
             question: claimed.task.goal.clone(),
-            event: None,
+            event: question.event.clone(),
             facts,
             inputs,
         };

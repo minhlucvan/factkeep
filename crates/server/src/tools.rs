@@ -465,7 +465,7 @@ async fn query(server: &Arc<Server>, caller: &Caller, given: QueryInput) -> Resu
         tool
     } else {
         let ask = move |caller: &Caller| {
-            Ok(block_on(caller.workspace.team.query(&caller.who, &Query { tool, question }))?)
+            Ok(block_on(caller.workspace.team.query(&caller.who, &Query { tool, question, event: None }))?)
         };
         caller.run(server, ask).await?.task
     };

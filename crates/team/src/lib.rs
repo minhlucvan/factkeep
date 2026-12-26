@@ -16,11 +16,12 @@ mod querying;
 mod reviewing;
 pub mod shapes;
 mod team;
+mod triggering;
 pub mod workspace;
 mod writing;
 
 pub use error::{Error, Moved, Report};
-pub use factkeep_core::answer_problem;
+pub use factkeep_core::{MOST_PER_DAY, answer_problem};
 pub use querying::{bundle_from, fingerprint, folder_of};
 pub use reviewing::{approved_version, is_approved};
 pub use team::Team;
