@@ -82,7 +82,7 @@ impl Index {
         } else if self.playbooks.contains(key) {
             Some(Wants::Playbook)
         } else {
-            let is_outside = self.pages.get(key).is_some_and(|page| page.folder.is_some());
+            let is_outside = self.pages.get(key).is_some_and(|page| self.came_from(page).is_some());
             let was_approved = self.decided.get(key).is_some_and(|decision| decision.approves);
             (was_approved && !is_outside).then_some(Wants::Page)
         }
@@ -101,7 +101,7 @@ impl Index {
             if *commit <= seen.of(key, self.upto) || page.by.as_deref() == Some(name) || apart.contains(key) {
                 continue;
             }
-            match &page.folder {
+            match self.came_from(page) {
                 Some(folder) => {
                     let (pages, _) = folders.entry(folder.clone()).or_insert((0, page.at));
                     *pages += 1;

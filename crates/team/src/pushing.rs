@@ -166,6 +166,7 @@ impl<S: Store> Team<S> {
             };
             writes = prepared.writes;
             expected = prepared.expected;
+            expected.extend(self.origins(who, &writes, &expected).await?);
             written = prepared
                 .facts
                 .into_iter()

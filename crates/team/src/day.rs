@@ -29,6 +29,7 @@ impl<S: Store> Team<S> {
         }
         self.refresh().await?;
         self.look_up_decisions().await?;
+        self.look_up_folders().await?;
         let (now, index) = (self.now(), self.index());
         let mut yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
         let apart: BTreeSet<Key> = yes.keys().cloned().collect();
@@ -65,8 +66,8 @@ impl SeenBy {
     }
 }
 
-/// The folder outside that this version came from. One that someone changed here came from nowhere: it no longer holds
-/// the bytes of the file.
+/// The folder outside whose file this version holds, byte for byte. Anyone can write the same bytes again, so it came
+/// from there only if who keeps the folder wrote it.
 pub(crate) fn came_from(artifact: &Artifact) -> Option<Key> {
     let file = artifact.from_file.as_ref()?;
     let is_same = match &artifact.body {

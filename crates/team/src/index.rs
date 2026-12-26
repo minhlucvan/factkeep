@@ -84,7 +84,7 @@ struct Page {
     at: Timestamp,
     by: Option<String>,
     title: String,
-    /// The folder outside that this version came from.
+    /// The folder outside whose file this version holds.
     folder: Option<Key>,
 }
 
@@ -173,6 +173,8 @@ pub(crate) struct Index {
     members: HashMap<Key, (Version, Member)>,
     /// What the folder of an agent says, when it and its newest decision had these versions.
     handbooks: HashMap<Key, (Seen, Handbook)>,
+    /// Who keeps a folder outside in step, or did, when its rule and its newest decision had these versions.
+    keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -721,6 +723,24 @@ impl Index {
 
     pub fn learn_handbook(&mut self, agent: Key, seen: Seen, book: Handbook) {
         self.handbooks.insert(agent, (seen, book));
+    }
+
+    /// The folders of which pages hold a file, and about which something changed since they were read.
+    pub fn folders_to_read(&self) -> Vec<(Key, Seen)> {
+        let folders: BTreeSet<&Key> = self.pages.values().filter_map(|page| page.folder.as_ref()).collect();
+        let all = folders.into_iter().map(|folder| (folder.clone(), self.seen(folder)));
+        all.filter(|(folder, seen)| self.keepers.get(folder).is_none_or(|(then, _)| then != seen)).collect()
+    }
+
+    pub fn learn_folder(&mut self, folder: Key, seen: Seen, keepers: BTreeSet<String>) {
+        self.keepers.insert(folder, (seen, keepers));
+    }
+
+    /// The folder outside that this version came from.
+    fn came_from<'a>(&self, page: &'a Page) -> Option<&'a Key> {
+        let folder = page.folder.as_ref()?;
+        let (_, keepers) = self.keepers.get(folder)?;
+        page.by.as_ref().is_some_and(|by| keepers.contains(by)).then_some(folder)
     }
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.

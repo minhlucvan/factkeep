@@ -9,6 +9,7 @@ mod claiming;
 mod day;
 mod error;
 pub mod files;
+mod folders;
 mod index;
 mod journal;
 mod members;

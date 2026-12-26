@@ -80,7 +80,7 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// Commits these writes together with what the refusals among them do. `None` means that a task or a lock moved
+    /// Commits these writes together with what the refusals among them do. `None` means that something moved
     /// which the caller does not know of, so all must be looked at again.
     async fn with_noes(
         &self,
@@ -91,12 +91,13 @@ impl<S: Store> Team<S> {
         by: &Author,
     ) -> Result<Option<Committed>, Error> {
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        all.extend(self.origins(who, writes, expected).await?);
         let (opened, unmoved) = self.noes(who, writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let both = writes.iter().cloned().chain(opened).collect();
         match self.store().commit(both, all, by.clone()).await {
-            // Someone locked or freed one of them at the same moment, or a claim changed.
-            Err(StoreError::Conflict { key, .. }) if belongs_to_tasks(&key) && !known(&key) => Ok(None),
+            // Someone locked or freed one of them at the same moment, or a claim or a page changed.
+            Err(StoreError::Conflict { key, .. }) if !known(&key) => Ok(None),
             done => {
                 let mut done = done?;
                 done.versions.truncate(writes.len());

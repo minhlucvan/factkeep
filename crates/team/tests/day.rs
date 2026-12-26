@@ -22,6 +22,7 @@ over_both! {
     today_has_three_parts
     a_folder_is_one_line
     a_page_of_a_folder_that_changed_here_waits
+    what_an_earlier_keeper_brought_still_came_from_the_folder
     someone_who_only_writes_has_nothing_to_approve
     what_one_has_seen_is_new_for_the_other
     an_answer_is_news_for_whoever_asked
@@ -93,6 +94,13 @@ fn today_has_three_parts<S: Store>(world: World<S>) {
     assert_eq!((shown.yes_total, shown.news_total), (4, 0), "each stands in one part");
 }
 
+/// Suggests what comes in from the folder, and who keeps it in step.
+fn rule<S: Store>(world: &World<S>, by: &str) -> Version {
+    let part = Part { path: "Notes".into(), to: key("notes"), files: 3_000 };
+    let rule = Folder { parts: vec![part], out: Vec::new(), kept_by: key(by) };
+    world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed))
+}
+
 /// Commits pages as one round of a folder does.
 fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String, Option<Version>)>) {
     let write = |(name, text, saw): (String, String, Option<Version>)| {
@@ -112,12 +120,18 @@ fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String
         (Expected { key: write.key.clone(), version: saw }, write)
     };
     let (expected, writes) = pages.map(write).unzip();
-    let by = Author { person: Some("people/ana".into()), ..Author::default() };
+    let by = Author { agent: Some("agents/admin".into()), ..Author::default() };
     block_on(world.store.commit(writes, expected, by)).unwrap();
 }
 
 /// Scenario: team-day: A folder came in
 fn a_folder_is_one_line<S: Store>(world: World<S>) {
+    // Its rule waits for a yes.
+    rule(&world, "agents/admin");
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes_total, shown.yes[0].kind, shown.yes[0].title.as_str()), (1, Wants::Folder, "shop"));
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
     for part in 0..3 {
         round(
             &world,
@@ -128,19 +142,11 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     assert_eq!((shown.yes_total, shown.news_total), (0, 1));
     let [News::Folder { folder, pages, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
     assert_eq!((folder, *pages), (&key("sys/folders/shop"), 3_000));
-    // Its rule waits for a yes.
-    let rule = Folder {
-        parts: vec![Part { path: "Notes".into(), to: key("notes"), files: 3_000 }],
-        out: Vec::new(),
-    };
-    world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed));
-    let shown = today(&world, &ana(), &SeenBy::default());
-    assert_eq!((shown.yes_total, shown.yes[0].kind, shown.yes[0].title.as_str()), (1, Wants::Folder, "shop"));
-    world.judge("sys/folders/shop", 1, Act::Approve);
-    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
 }
 
 fn a_page_of_a_folder_that_changed_here_waits<S: Store>(world: World<S>) {
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
     round(&world, [("notes/a".into(), "One".into(), None)].into_iter());
     world.judge("notes/a", 1, Act::Approve);
     round(&world, [("notes/a".into(), "Two".into(), Some(Version(1)))].into_iter());
@@ -148,6 +154,32 @@ fn a_page_of_a_folder_that_changed_here_waits<S: Store>(world: World<S>) {
     page(&world, &agent("writer"), "notes/a", Some(2), "Three");
     let shown = today(&world, &ana(), &SeenBy::default());
     assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 3)));
+    // The bytes of the file again, but from someone who does not keep the folder.
+    page(&world, &agent("writer"), "notes/a", Some(3), "Two");
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 4)));
+    let shown = today(&world, &bo(), &SeenBy::default());
+    assert!(matches!(shown.news.as_slice(), [News::Page { .. }]), "{shown:?}");
+}
+
+/// Else a new keeper would make 3,000 pages new.
+fn what_an_earlier_keeper_brought_still_came_from_the_folder<S: Store>(world: World<S>) {
+    let came = |world: &World<S>| {
+        let news = today(world, &ana(), &SeenBy::default()).news;
+        matches!(news.as_slice(), [News::Folder { pages: 2, .. }])
+    };
+    let pages = |saw| (0..2).map(move |n| (format!("notes/{n}"), format!("Page {n}"), saw));
+    round(&world, pages(None));
+    assert!(!came(&world), "there is no rule");
+    rule(&world, "agents/admin");
+    assert!(!came(&world), "nobody approved it");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    assert!(came(&world));
+    let version = rule(&world, "agents/writer");
+    world.judge("sys/folders/shop", version.0, Act::Approve);
+    assert!(came(&world));
+    world.judge("sys/folders/shop", 1, Act::Refuse);
+    assert!(!came(&world), "a person took it back");
 }
 
 /// Scenario: team-day: Someone who cannot say yes
