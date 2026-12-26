@@ -1,0 +1,350 @@
+//! Questions under a page, the members of a team, and what happened there.
+
+use factkeep_contract::{Dependency, Key, PageAnswer, Seat, Stands, Timestamp, Version};
+use serde::{Deserialize, Serialize};
+
+use super::{Held, Judged, Stage};
+
+/// Asks an agent something under a page. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskPage {
+    /// The page, at the version that was read.
+    pub page: Dependency,
+    /// The agent that answers. Nobody else gets the question.
+    #[serde(rename = "for")]
+    pub agent: Key,
+    /// The question.
+    pub question: String,
+}
+
+/// The task of a question that was asked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedPage {
+    /// Its key.
+    pub question: Key,
+}
+
+/// Answers a question under a page, and ends its task. It is all that an agent may write that only sees.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reply {
+    /// The claim of the question.
+    pub held: Held,
+    /// The words, in Markdown.
+    pub text: String,
+    /// The pages that the answer rests on, at the versions that were read.
+    #[serde(default)]
+    pub rests_on: Vec<Dependency>,
+}
+
+/// Asks for what stands under a page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnderAsk {
+    /// The page.
+    pub page: Key,
+}
+
+/// The questions under a page, without those that were closed, the newest first.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Under {
+    /// At most 100.
+    pub questions: Vec<UnderPage>,
+    /// How many there are.
+    pub total: usize,
+    /// The newest version of the page. An answer about an older one says so.
+    pub newest: Option<Version>,
+}
+
+/// One question under a page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnderPage {
+    /// The task.
+    pub question: Key,
+    /// Its version. Name it when you do something with the answer.
+    pub version: Version,
+    /// The version of the page that it is about.
+    pub about: Version,
+    /// The words of the person.
+    pub text: String,
+    /// Who asked.
+    pub asked_by: String,
+    /// When.
+    pub asked_at: Timestamp,
+    /// The agent that answers.
+    #[serde(rename = "for")]
+    pub agent: Key,
+    /// How far it is.
+    pub stage: Stage,
+    /// The answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<PageAnswer>,
+    /// The tasks that a person made of the answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub work: Vec<Key>,
+}
+
+/// Puts an answer into its page: a new version by the person who does it, which names the agent and rests on what the
+/// answer rested on. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Keep {
+    /// The question.
+    pub question: Key,
+    /// Its version.
+    pub saw: Version,
+    /// The version of the page that was read.
+    pub page: Version,
+    /// The whole new text of the page, with the answer where the person wants it.
+    pub text: String,
+}
+
+/// Makes a task of an answer. It gets the page and the answer at their versions. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MakeWork {
+    /// The question.
+    pub question: Key,
+    /// Its version.
+    pub saw: Version,
+    /// Who does it. Without a name, any agent may.
+    #[serde(default, rename = "for")]
+    pub agent: Option<Key>,
+    /// What a person calls it.
+    pub title: String,
+    /// What to do, and what done looks like.
+    pub goal: String,
+    /// Whether the result waits for a yes.
+    #[serde(default)]
+    pub needs_yes: bool,
+}
+
+/// Takes a question away from under its page. It stays in the history. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloseQuestion {
+    /// The question.
+    pub question: Key,
+    /// Its version.
+    pub saw: Version,
+}
+
+/// Says how an agent stands in the team. Needs `approve`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetMember {
+    /// The agent.
+    pub agent: Key,
+    /// In the team, on trial, or out.
+    pub stands: Stands,
+}
+
+/// The agents of a team, by key.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentList {
+    /// Each agent that has a folder, a login or work.
+    pub agents: Vec<AgentLine>,
+}
+
+/// One agent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentLine {
+    /// Its key, such as `agents/writer`.
+    pub agent: Key,
+    /// The version of its folder that counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<Version>,
+    /// A newer version that waits for a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits: Option<Version>,
+    /// Its place, its tools and whether it needs a window, from the version that counts, or else from the one that
+    /// waits.
+    pub seat: Seat,
+    /// How it stands.
+    pub stands: Stands,
+    /// How its results did since the trial began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trial: Option<TrialCount>,
+    /// When it last asked the server for anything. Only a server knows this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard_at: Option<Timestamp>,
+    /// Whether that is more than 26 hours ago.
+    #[serde(default)]
+    pub quiet: bool,
+}
+
+/// The results of an agent on trial.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrialCount {
+    /// How many to read in all.
+    pub results: u32,
+    /// How many a person approved.
+    pub good: u32,
+    /// How many a person sent back, and that have not been approved since.
+    pub sent_back: u32,
+    /// Whether as many as wanted are good, so that a person decides now: into the team, more, or out.
+    pub decide: bool,
+}
+
+/// What a person has to look at. All of it is worked out, and nothing here is a message that is stored.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Today {
+    /// What needs the yes of this person, the oldest first, at most 50. Empty for someone who may not say yes.
+    pub yes: Vec<NeedsYes>,
+    /// How many there are.
+    pub yes_total: usize,
+    /// What agents ask, the oldest first, at most 50.
+    pub questions: Vec<super::Line>,
+    /// How many there are.
+    pub questions_total: usize,
+    /// What others changed since this person last looked, the newest first, at most 100.
+    pub news: Vec<News>,
+    /// How many there are.
+    pub news_total: usize,
+    /// Up to where this looked. Give it to `seen` when the person has looked.
+    pub upto: factkeep_contract::CommitId,
+}
+
+/// Something that needs a yes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NeedsYes {
+    /// What it is.
+    pub kind: Wants,
+    /// What to approve.
+    #[serde(flatten)]
+    pub what: Dependency,
+    /// What a person calls it.
+    pub title: String,
+    /// Who made this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// When.
+    pub at: Timestamp,
+    /// The task that waits for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<Key>,
+}
+
+/// Why something needs a yes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Wants {
+    /// The result of a task that needs one.
+    Result,
+    /// The folder of an agent, with its handbook.
+    Agent,
+    /// The rule of a folder outside.
+    Folder,
+    /// A playbook.
+    Playbook,
+    /// An approved page that changed.
+    Page,
+}
+
+/// Something new.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum News {
+    /// A page that someone else made or changed.
+    Page {
+        /// The page.
+        page: Dependency,
+        /// What a person calls it.
+        title: String,
+        /// Who.
+        by: Option<String>,
+        /// When.
+        at: Timestamp,
+    },
+    /// Many pages that came from one folder outside. They are one line.
+    Folder {
+        /// The rule of the folder.
+        folder: Key,
+        /// How many pages.
+        pages: usize,
+        /// When the last one came.
+        at: Timestamp,
+    },
+    /// An answer to a question of this person.
+    Answer {
+        /// The question.
+        question: Key,
+        /// The page that it stands under.
+        page: Dependency,
+        /// Who answered.
+        by: String,
+        /// When.
+        at: Timestamp,
+    },
+}
+
+/// Says that a person has looked. It is kept for this person alone, and is no fact.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeenAsk {
+    /// Everything up to here, as [`Today::upto`] says.
+    pub upto: factkeep_contract::CommitId,
+    /// Only this page. Without it, all.
+    #[serde(default)]
+    pub page: Option<Key>,
+}
+
+/// Asks for a part of the journal.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct JournalAsk {
+    /// Only what this name did, such as `agents/writer`.
+    pub by: Option<String>,
+    /// Only what came before this, as [`Journal::next`] says.
+    pub before: Option<String>,
+    /// How many, 1 to 200. Without it, 50.
+    pub limit: Option<usize>,
+}
+
+/// Who did what, the newest first. It is worked out from versions, tasks and decisions, so nobody can write it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Journal {
+    /// The entries.
+    pub entries: Vec<JournalEntry>,
+    /// Give this as `before` for the next page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<String>,
+}
+
+/// One thing that someone did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalEntry {
+    /// When.
+    pub at: Timestamp,
+    /// Who.
+    pub by: String,
+    /// What it was.
+    pub act: Did,
+    /// What a person calls it: the title of the task, the page or the tip.
+    pub title: String,
+    /// The words, if there are some: the note, the answer, the question or the reason.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub words: String,
+    /// The pages that it is about.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<Dependency>,
+    /// The task, if it was work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<Key>,
+    /// What a person said, if it is a decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judged: Option<Judged>,
+}
+
+/// What kind of thing someone did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Did {
+    /// Finished work, answered, changed a page or decided.
+    Did,
+    /// Wrote down what it learned.
+    Learned,
+    /// Asked a person.
+    NotSure,
+}

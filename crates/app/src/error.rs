@@ -185,6 +185,7 @@ impl Error {
                 | StoreError::TooDeep(_)
                 | StoreError::ReservedValue { .. }
                 | StoreError::WrongTip { .. }
+                | StoreError::WrongFolder { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongName(_)

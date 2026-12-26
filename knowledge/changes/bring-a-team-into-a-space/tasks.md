@@ -4,7 +4,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 
 ## 0. Shared shapes
 
-- [ ] 0.1 In `crates/contract` and the shapes of `crates/team`: the rule of a folder, the origin of a page (folder and path), a question and its answer, a task that needs a yes, the place and trial of an agent. Written and read, not yet used. The routes of parts 2 and 4 in `docs/server.md`, so that the app can start. `cargo test -p factkeep-contract -p factkeep-team`
+- [x] 0.1 In `crates/contract` and the shapes of `crates/team`: the rule of a folder, the origin of a page (folder and path), a question and its answer, a task that needs a yes, the place and trial of an agent. Written and read, not yet used. The routes of parts 2 and 4 in `docs/server.md`, so that the app can start. `cargo test -p factkeep-contract -p factkeep-team`
 
 ## 1. The folder
 
