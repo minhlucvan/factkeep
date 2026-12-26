@@ -7,6 +7,7 @@ mod client;
 mod commands;
 mod files;
 mod keys;
+mod logins;
 mod people;
 mod running;
 mod team;

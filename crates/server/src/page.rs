@@ -29,6 +29,9 @@ const SIGN_IN: &str = include_str!("sign-in.html");
 const WRONG: &str =
     "<p role=\"alert\">This key is not good. Look for a missing letter, or ask for a new key.</p>";
 
+const NO_PERSON: &str = "<p role=\"alert\">Only a person signs in here, with their own key. An agent logs in with \
+     <code>factkeep login --as agents/NAME</code>, on a computer where a person is logged in.</p>";
+
 /// How many browsers sign in at once, and how long each may take to send its form.
 const STARTING: usize = 64;
 const FORM: Duration = Duration::from_secs(5);
@@ -115,11 +118,23 @@ fn after(now: Timestamp, seconds: i64) -> Option<Timestamp> {
     Timestamp::from_millis(now.as_millis() + seconds * 1000).ok()
 }
 
+/// Why the page asks for a key.
+pub(crate) enum Asking {
+    First,
+    /// The key that came is not good.
+    Wrong,
+    /// It is good, and not the own key of a person.
+    NoPerson,
+}
+
 /// The page that asks for a key.
-pub(crate) fn ask_for_key(wrong: bool) -> Response {
-    let status = if wrong { StatusCode::UNAUTHORIZED } else { StatusCode::OK };
-    let page = SIGN_IN.replace("<!--wrong-->", if wrong { WRONG } else { "" });
-    let mut response = (status, page).into_response();
+pub(crate) fn ask_for_key(why: Asking) -> Response {
+    let (status, said) = match why {
+        Asking::First => (StatusCode::OK, ""),
+        Asking::Wrong => (StatusCode::UNAUTHORIZED, WRONG),
+        Asking::NoPerson => (StatusCode::FORBIDDEN, NO_PERSON),
+    };
+    let mut response = (status, SIGN_IN.replace("<!--wrong-->", said)).into_response();
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
     // Nothing on it comes from anyone, so its own style may stand in it. No script runs.
@@ -146,8 +161,11 @@ pub(crate) async fn sign_in(
     let given = form.split('&').find_map(|pair| pair.strip_prefix("key="));
     let secret = given.unwrap_or_default().trim_matches('+').to_owned();
     let Some(line) = server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await? else {
-        return Ok(ask_for_key(true));
+        return Ok(ask_for_key(Asking::Wrong));
     };
+    if !line.is_own() {
+        return Ok(ask_for_key(Asking::NoPerson));
+    }
     let token = server.sessions.start(line.id, server.clock())?;
     home(server.sessions.header(&token, LASTS_SECONDS)?)
 }

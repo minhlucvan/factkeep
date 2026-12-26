@@ -1,0 +1,55 @@
+# Verification
+
+So far this covers the keys and the server: tasks 1.1, 1.2 and 1.6.
+
+## Red
+
+With the tests written and nothing built, `cargo test -p factkeep --test server logins` failed all 11, each with 404 `there is no such route`:
+
+```text
+test result: FAILED. 0 passed; 11 failed; 0 ignored; 0 measured; 121 filtered out; finished in 2.43s
+```
+
+`cargo test -p factkeep-server --lib keys`, on a file of the version before:
+
+```text
+test keys::tests::old_keys_keep_their_name_role_and_end ... FAILED
+test keys::tests::a_file_of_someone_else_is_left_alone ... ok
+  left: (None, None)
+ right: (Some(Null), Some(Null))
+```
+
+The second one passed because the server refused such files before. The breaks below show that it can fail.
+
+## Green
+
+`cargo xtask verify` passes. A folder that the program made before this change was also opened by the new server: the two good keys worked, the ended one did not, and the list of keys was the same as before.
+
+## Every route and tool
+
+`a_login_works_and_decides_nothing` tries each route and tool with four keys: the login of a computer of someone who may manage, an agent that came from it, an agent that came from the person's own key, and an agent made by hand. Afterwards no decision, comment or key has changed. The test reads the routes from the source, so a new route fails it until someone writes there what these keys get.
+
+## Broken on purpose
+
+41 changes, one at a time. The first run noticed 39. The two others left out the second look at a key just before a new one is written, which only matters if the key ends in that moment. `a_key_that_just_ended_makes_nothing` was added for them, and now all 41 are noticed.
+
+| Changes | Test that fails |
+| --- | --- |
+| The end of a parent, or of the one above it, does not count (4) | `all_that_came_from_a_key_ends_with_it`, `a_login_lasts_no_longer_than_it_may` |
+| A login keeps the role, lasts for ever, or is swapped again, also by an agent (4) | `a_login_works_and_decides_nothing`, `a_login_lasts_no_longer_than_it_may` |
+| An agent or a reader makes agents, or someone asks for a person (3) | `who_makes_no_agent`, `only_the_name_of_an_agent_can_be_asked_for` |
+| Anyone takes a name, nobody does, or anyone with their own key (3) | `a_name_stays_with_its_owner` |
+| A name made by hand is free, or instructions count wrongly (7) | `a_name_made_by_hand_is_for_who_may_manage` |
+| The owner after a taking, and names in another workspace (2) | `a_name_stays_with_its_owner` |
+| The limit of 200 names (4) | `a_person_owns_at_most_200_names` |
+| Whose name it is, asked apart from the writing (1) | `one_of_two_gets_a_free_name` |
+| A key that just ended makes another (2) | `a_key_that_just_ended_makes_nothing` |
+| An agent or a computer signs in to the page (2) | `a_login_works_and_decides_nothing` |
+| Two programs update a file at once, or one of someone else (3) | `old_keys_keep_their_name_role_and_end`, `a_file_of_someone_else_is_left_alone` |
+| A long name, and fields nobody may choose (3) | `only_the_name_of_an_agent_can_be_asked_for`, `a_login_lasts_no_longer_than_it_may` |
+| No parent or owner is kept, or the log hides the owner (3) | `an_agent_gets_a_name_of_its_own` |
+
+## Not run
+
+- Tasks 1.3 to 1.5 and 1.7 are not built, so nothing here shows the command line, the page of the agents or the guides.
+- The tests that are ignored by default, such as the ones for size.

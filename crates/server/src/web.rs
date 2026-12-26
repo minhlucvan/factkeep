@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::caller::{Caller, find};
-use crate::page::ask_for_key;
+use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::{Server, app, body};
 
@@ -41,7 +41,7 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
             response
         }
         Err(refused) if !reads || is_data => refused.into_response(),
-        Err(_) if path == "/" => ask_for_key(false),
+        Err(_) if path == "/" => ask_for_key(Asking::First),
         Err(_) => (StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_static("/"))]).into_response(),
     }
 }
