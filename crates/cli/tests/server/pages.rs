@@ -486,7 +486,9 @@ fn a_program_without_a_key_is_not_led_to_a_page() {
     }
     // A person in a browser still comes to the page for signing in.
     assert!(server.ask("GET", "/", &[html], b"").is(200).text().contains("name=\"key\""));
-    assert_eq!(server.ask("GET", "/w/reports/a", &[html], b"").is(303).header("location"), Some("/"));
+    let page = server.ask("GET", "/w/reports/a", &[html], b"").is(200).text();
+    assert!(page.contains("name=\"key\"") && page.contains("name=\"to\" value=\"/w/reports/a\""), "{page}");
+    assert!(!page.contains("acme") && !page.contains("/team.js"), "{page}");
 }
 
 /// Scenario: agent-pages: A report gives orders

@@ -37,6 +37,10 @@ const WORDS: &str =
 const NO_KEY: &str = "this needs a good key: send `Authorization: Bearer` and your key. If you did, it is wrong or has \
                       ended: ask for a new one. `/llms.txt` on this server says how to log in";
 
+/// How long the address of a page may be that signing in leads to. A browser may send each byte of it as three, and the
+/// key must still fit into the form.
+const MOST_WANTED: usize = 1000;
+
 /// Answers the browser of someone who is signed in, and asks everyone else for their key.
 pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) -> Response {
     let (request, sent) = request.into_parts();
@@ -68,8 +72,9 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
             let person = reads && !is_data && html && !request.headers.contains_key(AUTHORIZATION);
             if reads && path == "/llms.txt" && no_key {
                 as_words(texts::START.into(), PLAIN)
-            } else if person && matches!(&*path, "/" | "/start") {
-                ask_for_key(Asking::First, path == "/start")
+            } else if person && is_page(&path) {
+                let opened = request.uri.path_and_query().map_or(&*path, |opened| opened.as_str());
+                ask_for_key(Asking::First, wanted(opened))
             } else if person {
                 (StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_static("/"))]).into_response()
             } else if no_key {
@@ -154,6 +159,15 @@ fn is_page(path: &str) -> bool {
         || named("/w/")
 }
 
+/// The page of the app that this address names, where signing in may lead. Anything else is none, so nobody can be sent
+/// to a foreign place.
+pub(crate) fn wanted(address: &str) -> Option<&str> {
+    let path = address.split_once('?').map_or(address, |(path, _)| path);
+    let is_plain = address.bytes().all(|byte| byte.is_ascii_graphic() && byte != b'\\');
+    let leads = if address.len() > MOST_WANTED { path } else { address };
+    (is_plain && is_page(path) && leads.len() <= MOST_WANTED).then_some(leads)
+}
+
 /// The page with who is signed in. It holds nothing that an agent wrote.
 fn page(caller: &Caller) -> String {
     let role = crate::keys::word(caller.who.role);
@@ -162,7 +176,7 @@ fn page(caller: &Caller) -> String {
         .replace("{role}", role)
 }
 
-fn escaped(text: &str) -> String {
+pub(crate) fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 

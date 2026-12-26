@@ -180,10 +180,12 @@ impl<S: Store> Team<S> {
         let record = versions.iter().find(|record| Some(record.version) == found).ok_or_else(|| {
             let which = version.map_or("no version".into(), |version| format!("version {}", version.0));
             let is = if version.is_some() { "is not approved" } else { "is approved" };
-            let read = version.unwrap_or(newest).0;
+            let read = version.unwrap_or(newest);
+            let how = self.how_to_approve(key, read);
             Error::Invalid(format!(
                 "{which} of `{key}` {is}, so its tools answer nothing: read it with `factkeep artifact get \
-                 {key}@{read}`, and ask a person to run `factkeep approve {key} --saw {read}`"
+                 {key}@{}`, and ask a person to {how}",
+                read.0
             ))
         })?;
         let at = Dependency { key: key.clone(), version: record.version };

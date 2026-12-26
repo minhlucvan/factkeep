@@ -39,3 +39,7 @@ This starts the five agents. Only with the word of the lead:
 ```bash
 python3 evals/links/links.py run --binary target/release/factkeep --out DIR
 ```
+
+## Later changes
+
+- 26 December 2026, after the first run: it is measured. 4 of 5 were right. The numbers are in `verification.md` of the change `let-agents-read-the-pages`. No rule was changed.

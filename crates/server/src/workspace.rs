@@ -60,7 +60,8 @@ impl Workspace {
         let small = Arc::clone(&files);
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |_, value| all_here(&kept, value))
-            .with_reader(move |sha256| small.small(sha256));
+            .with_reader(move |sha256| small.small(sha256))
+            .with_pages();
         let kept = Arc::clone(&files);
         let read = Box::new(move |sha: &str, size: u64| {
             let Some((file, found)) =

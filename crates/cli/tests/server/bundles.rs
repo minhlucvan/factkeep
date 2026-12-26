@@ -411,9 +411,29 @@ fn an_approved_version_is_not_run_until_it_is_allowed() {
 fn an_allowed_version_is_not_run_until_it_is_approved() {
     let shop = Shop::new();
     shop.hand_in(None, "", BEST);
-    shop.allow(1);
+    // On a server a person approves on a page. With the login of a computer, the command decides nothing.
+    let page = format!("http://{}/w/{BUNDLE}", shop.server.address);
+    let on_the_page = |words: &str| {
+        assert!(words.contains("approve") && words.contains(&page), "{page}: {words}");
+        assert!(!words.contains("factkeep approve"), "{words}");
+    };
+    on_the_page(&text(&shop.computer.run(&["runner", "allow", BUNDLE, "--saw", "1"])));
     let refused = shop.asks.refused_in(&shop.asks.work, &["query", TOOL, "What sold best?", "--no-wait"]);
-    assert!(refused["message"].as_str().unwrap().contains("approve"), "{refused}");
+    on_the_page(refused["message"].as_str().unwrap());
+    // An agent without the command line hears the page too, on the server that it asked.
+    let ask = json!({"tool": TOOL, "question": "What sold best?"});
+    let refused = shop.server.tool(&shop.planner, "query", &ask).unwrap_err().to_string();
+    assert!(refused.contains(&format!("/w/{BUNDLE}")) && !refused.contains("factkeep approve"), "{refused}");
+    // A runner that stays says why the triggers of this bundle do not ask.
+    let mut command = shop.computer.command(&shop.computer.work, &["runner"]);
+    let mut runner = Running(command.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap());
+    let said = BufReader::new(runner.0.stderr.take().unwrap());
+    let (tell, told) = channel();
+    thread::spawn(move || said.lines().map_while(Result::ok).for_each(|line| drop(tell.send(line))));
+    let line = || told.recv_timeout(Duration::from_secs(20)).expect("it says why");
+    while !line().starts_with("no events") {}
+    on_the_page(&line());
+    drop(runner);
     assert_eq!(shop.run(), json!({"answered": 0, "failed": 0, "left": []}));
     // Someone asked while it was approved, and then a person took that back.
     shop.judge(1, "approve");
@@ -421,7 +441,27 @@ fn an_allowed_version_is_not_run_until_it_is_approved() {
     shop.judge(1, "refuse");
     let done = shop.run();
     assert_eq!(done["answered"], 0);
-    assert!(done["left"][0]["why"].as_str().unwrap().contains("approved"), "{done}");
+    on_the_page(done["left"][0]["why"].as_str().unwrap());
+}
+
+/// Without a server there is no page, so the command stays.
+#[test]
+fn without_a_server_the_command_approves() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = format!("sqlite://{}", temp.path().join("team.db").display());
+    let init = Someone::new().run(&["init", "--store", &store]);
+    assert!(init.status.success(), "{}", err(&init));
+    let runner = Someone::new().with("FACTKEEP_STORE", &store).with("FACTKEEP_AGENT", "runner");
+    fs::create_dir(runner.work.join("sales")).unwrap();
+    fs::write(runner.work.join("sales/plugin.toml"), toml("")).unwrap();
+    fs::write(runner.work.join("sales/lines.py"), BEST).unwrap();
+    runner.json(&["artifact", "put", BUNDLE, "sales"]);
+    let command = format!("factkeep approve {BUNDLE} --saw 1");
+    let refused = runner.refused_in(&runner.work, &["query", TOOL, "What sold best?", "--no-wait"]);
+    assert!(refused["message"].as_str().unwrap().contains(&command), "{refused}");
+    let person = Someone::new().with("FACTKEEP_STORE", &store).with("FACTKEEP_PERSON", "Ana");
+    let words = text(&person.run(&["runner", "allow", BUNDLE, "--saw", "1"]));
+    assert!(words.contains(&command), "{words}");
 }
 
 /// Scenario: plugin-bundles: The same name in two workspaces

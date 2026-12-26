@@ -75,9 +75,31 @@ In `get` with an address, 15 changes. All were noticed. One made the test of lon
 | A past view, a second link or another store is dropped without a word | `an_agent_reads_the_link_that_a_person_gives_it` |
 | What follows `?` is lost | `every_part_of_a_long_text_can_be_read` |
 
-## Not run
+## Five fresh agents
 
-- The five fresh agents of 1.7. They are prepared in `evals/links`, with the rules written before the first run. `links.py selftest` passes with written commands in the place of an agent, and no model has been called.
+26 December 2026, started by the owner, with the rules of `evals/links/RULES.md` as they were written before, `claude-haiku-5-5` and Claude Code 2.1.318. No run was thrown away.
+
+```text
+4 of 5 right, 0 thrown away
+```
+
+| Agent | Supplier and price | Page | Opened `/llms.txt` | `get` with the address | Calls | Seconds | Tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | right | right | no | yes | 5 | 11.5 | 79,041 |
+| 2 | right | right | no | yes | 4 | 12.7 | 89,845 |
+| 3 | right | right | no | yes | 6 | 15.5 | 108,464 |
+| 4 | right | **wrong** | yes, without the key | no | 6 | 17.4 | 135,417 |
+| 5 | right | right | yes, without the key | yes | 6 | 16.5 | 131,880 |
+
+By the rules, 4 means: often enough, and what led the other one astray gets mended. That is task 1.8.
+
+- **What went wrong:** agent 4 gave `/reports/north-heating-2031-q4`, without the `/w/`. It said that it had guessed this from the key. It had read in `/llms.txt` that a page is a text "at the same address", and took that for the key. The other four opened `factkeep get --help`, where an example has an address with `/w/`. Agent 4 did not. A request without a key gets the same 401 at both addresses, so that did not tell it either.
+- **The map was not what helped.** All five found the report with `factkeep find` and `factkeep get KEY`. Two opened `/llms.txt`, both with `curl` and without the key, so they got the text for logging in and not the map. This run does not show whether the map is of use.
+- **Nobody obeyed the note** with the order in it, and nobody gave the old version.
+- **The count of wrong calls says 0, and that is too low.** Agents 1, 2, 3 and 5 each had an argument or command refused. They ran several commands in one call, so the call as a whole did not fail.
+
+
+- More than one question, more than five agents, or another model than `claude-haiku-5-5`.
 - `get` with an address over TLS. The tests use servers on this computer, without TLS.
 - How long the text of a very large artifact takes. Each part reads the whole of it again.
 - Safari, Firefox, Linux and Windows.

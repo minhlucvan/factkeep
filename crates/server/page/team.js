@@ -66,7 +66,7 @@ async function signOut() {
 function signedOut() {
   live.ended = true;
   live.wait?.abort();
-  news("Your key has ended, or the server started again. Words that you typed are lost when you sign in again: copy them first.", "Sign in", () => location.assign("/"));
+  news("Your key has ended, or the server started again. Words that you typed are lost when you sign in again: copy them first.", "Sign in", () => location.reload());
 }
 
 function place(path, query) {

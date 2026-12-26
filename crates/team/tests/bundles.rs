@@ -47,6 +47,7 @@ over_both! {
     a_new_approval_gives_no_second_day
     a_tool_gets_only_so_many_facts
     the_page_names_the_runner_and_what_was_refused
+    behind_a_server_the_page_is_named
 }
 
 const SALES: &str = r#"
@@ -766,6 +767,30 @@ fn only_an_approved_and_allowed_version_has_triggers<S: Store>(world: World<S>) 
     // Nothing is lost by that: the change came after the approval.
     let [task] = <[Key; 1]>::try_from(shop.fire().asked).unwrap();
     assert_eq!(shop.event(&task)["trigger"], "other");
+}
+
+/// With the login of a computer the command decides nothing, so nothing that is said behind a server names it.
+fn behind_a_server_the_page_is_named<S: Store>(world: World<S>) {
+    let mut shop = shop(world);
+    let files = shop.files.clone();
+    shop.world.team = Team::new(Arc::clone(&shop.world.store), Arc::clone(&shop.world.clock))
+        .with_reader(move |sha256| files.small(sha256))
+        .with_pages();
+    let on_the_page = |words: &str| {
+        assert!(words.contains("on the page `/w/shop/plugins/sales`"), "{words}");
+        assert!(!words.contains("factkeep approve"), "{words}");
+    };
+    shop.hand_in(None, &format!("{SALES}{PRICE_MOVED}")).unwrap();
+    on_the_page(&shop.ask(&agent("planner")).unwrap_err().to_string());
+    on_the_page(&shop.fire().quiet[&key(SALES_AT)]);
+    shop.world.judge(SALES_AT, 1, Act::Approve);
+    for price in 1..=5 {
+        shop.price("tea", price);
+        shop.fails(&shop.fire().asked[0], "no table");
+    }
+    shop.price("tea", 6);
+    assert_eq!(shop.fire().stopped.len(), 1);
+    on_the_page(&shop.told()[0]);
 }
 
 /// Scenario: plugin-bundles: An event from outside
