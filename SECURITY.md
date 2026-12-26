@@ -19,6 +19,8 @@ Only the newest release gets security fixes. Before 1.0 there are no fixes for o
 - **Without a server, your file rights are the only wall.** Anyone who can read the store can read every fact in it, and nothing is encrypted. Whoever can write to it can write any name, status or approval. Keep each customer in a store of its own.
 - **Your own settings folder holds secrets.** That is `~/.config/factkeep`, or `%APPDATA%\factkeep` on Windows. It has the logins of this computer and its agents as plain text, and the key that seals what you decide in `factkeep review`. Every program that runs as you can read both. With a login, an agent can propose and ask for tasks as you, or as another agent there. It cannot approve, answer or manage. With the seal it can decide in your name in a store without a server, so keep that folder out of its reach. A folder from before this version can still hold your own key: log in again, and it is replaced.
 
+- **A copy of a server has no keys and no roles.** [`factkeep edge`](docs/edges.md) writes facts with every old version, the writers and the decisions into a Git folder. Whoever can open that folder, or the repository it is pushed to, reads all of it, and the server cannot take it back. The command asks before the first copy. It needs a key that may only read, never writes that key into the copy, and pushes without force, with the login that Git already has.
+
 ## What the server protects
 
 - **A key opens one workspace, under one name, with one role.** The server takes all three from the key and never from a request. A key with `work` can only propose, and only `approve` and `manage` accept. A key for an agent never gets more than `work`. The server keeps a hash of each key, not the key.

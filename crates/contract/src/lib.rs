@@ -6,6 +6,7 @@
 mod artifact;
 mod author;
 mod changed;
+mod edge;
 mod fact;
 mod key;
 mod path;
@@ -19,6 +20,7 @@ pub mod wire;
 
 pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
 pub use author::{Author, MAX_NAME};
+pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
 pub use path::problem as path_problem;

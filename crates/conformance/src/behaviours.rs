@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME,
-    MAX_NESTING, Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Edge, Evidence, Expected, Fact, Key, Kind,
+    MAX_NAME, MAX_NESTING, Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 
 use crate::TestClock;
@@ -417,7 +417,7 @@ pub async fn refuses_a_value_with_an_unknown_name_of_ours(store: impl Store, _: 
 
 /// Scenario: store: A key is in a place that is not known
 pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: TestClock) {
-    for name in ["sys", "sys/later/a", "sys/later", "sys/reviews-old/a"] {
+    for name in ["sys", "sys/later/a", "sys/later", "sys/reviews-old/a", "sys/edge/a", "sys/edges"] {
         let error = refusal(&store, write(name, 1)).await;
         assert_eq!(error, StoreError::ReservedKey(key(name)));
         assert!(error.to_string().contains("reserved for Factkeep: use a key"), "{error}");
@@ -432,11 +432,19 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
     let decision = Review::decision_key(&key("reports/july"));
     let task = serde_json::json!({"_task": {"title": "Write it"}});
     let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});
+    let edge = Edge {
+        ledger: "https://facts.example.com".into(),
+        workspace: "acme".into(),
+        scope: key("reports"),
+        commit: CommitId(7),
+        recorded_at: time("2026-03-02T12:00:00.250Z"),
+    };
     for (key, value) in [
         (key("reports/july"), artifact.to_value()),
         (decision, review.to_value()),
         (key("sys/tasks/2026-03-02/write"), task),
         (key("sys/locks/reports/july"), lock),
+        (Edge::key(), edge.to_value()),
     ] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];

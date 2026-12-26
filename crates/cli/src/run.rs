@@ -8,6 +8,7 @@ use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
+use crate::edge::edge;
 use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::problem::Problem;
@@ -37,7 +38,11 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     let is_past = cli.as_of.is_some() || cli.public_by.is_some();
     let is_about_now = matches!(
         cli.command,
-        Command::Init { .. } | Command::Login { .. } | Command::Team(_) | Command::Review { .. }
+        Command::Init { .. }
+            | Command::Login { .. }
+            | Command::Edge(_)
+            | Command::Team(_)
+            | Command::Review { .. }
     );
     if is_past && is_about_now {
         return Err(Error::PastView.into());
@@ -48,6 +53,13 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     }
     if let Command::Login(asked) = &cli.command {
         return Ok((login(asked, typed.as_deref(), &here, &author)?, None));
+    }
+    if let Command::Edge(asked) = &cli.command {
+        if typed.is_some() {
+            let problem = "a copy goes --from a server --to a place: leave --store out";
+            return Err(Error::Invalid(problem.into()).into());
+        }
+        return Ok((edge(asked, &here, &author, &clock, cli.json)?, None));
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
@@ -102,6 +114,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
     Ok(match command {
         Command::Init { .. }
         | Command::Login { .. }
+        | Command::Edge(_)
         | Command::Team(_)
         | Command::Review { .. }
         | Command::Serve { .. }

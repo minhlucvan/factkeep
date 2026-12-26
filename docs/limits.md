@@ -13,7 +13,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
 - **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
-- **No command to copy a store** from a vault to SQLite or back.
+- **Only a server can be copied, and only into Git:** see [Copies in Git](edges.md#what-to-know). No command copies a vault to SQLite or back.
 - **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
 ## Names that belong to Factkeep
@@ -23,9 +23,9 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_playbook`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks and locks change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_playbook`, `_review`, `_task`, `_lock`, `_edge`, `sys/reviews/`, `sys/tasks/`, `sys/locks/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks and locks change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
-`find`, `check`, `due` and `get` without a key leave out what is in those three places. Name one to see it: `factkeep find --scope sys/reviews`.
+`find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 
@@ -47,14 +47,14 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - Git needs `user.name` and `user.email`. On some computers Git guesses them from your computer's name, and then the commits have a strange author.
 - `--dry-run` does not look at the state of the notes in Git. It can say that a change would be written when the real one is refused.
 - Factkeep writes one Git commit for each change. Your Git hooks run each time and can refuse it.
-- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists. The next write by Factkeep removes that lock. The note can stay staged, and then you commit it or throw it away.
+- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists, until the next command of Factkeep removes that lock.
 - A note with changes that are not committed cannot be written, and no new fact can rest on it.
 - Nothing can be written during a merge or a rebase, or when no branch is checked out. Reading still works.
 - **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.
 - **Dates come from Git.** The recorded date is the date of the commit, and a person can set that to anything. If one commit has a date in the future, all commits after it get at least that date. Do not use `--as-of` on a vault as proof against someone who can change the repository.
 - **A public date stays when you change a value by hand.** The commands clear it. In your editor, correct the date in the note as well, or `--public-by` shows the new value too early.
 - **A new value clears the warning of a note with links.** If a note names its sources as links, such as `[[hosting]]`, Factkeep takes a new value as worked out from the newest versions. It cannot know whether you really looked at them. Other edits keep the warning.
-- If the program is killed in the middle of a write, the changed note can stay without a commit, and a file such as `.factkeep-123-0.tmp` can stay beside it. No recorded fact is lost. Look at `git status`: commit or undo the note, and delete the file.
+- If the program is killed in the middle of a write, the next command of Factkeep puts the notes back as they were before, unless Git had already made the commit. A note that someone changed since then stays as it is: look at `git status`, and commit or undo it.
 - `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
 - If you rename a file, its key changes and its history starts again, unless the note has a `key` field.
 - Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.

@@ -10,7 +10,7 @@ use factkeep_app::{
     Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Written,
     visible, visible_json,
 };
-use factkeep_contract::{Act, Fact, Key, Record};
+use factkeep_contract::{Act, Edge, Fact, Key, Record};
 use serde_json::{Value, json};
 
 use crate::Said;
@@ -154,6 +154,8 @@ fn seen(fact: &Seen) -> String {
     let mut text = record(&fact.record);
     part(&mut text, "decision", &approval(fact).unwrap_or_default());
     part(&mut text, "attention", &reasons(&fact.reasons));
+    let not_here = fact.not_here.iter().map(|link| format!("{}@{}", link.key, link.version.0));
+    part(&mut text, "not here", &not_here.collect::<Vec<_>>().join(", "));
     text
 }
 
@@ -199,13 +201,19 @@ pub fn explanation(explained: &Explanation) -> String {
         // A very long chain would otherwise run off every screen.
         let indent = "  ".repeat(source.depth.min(20));
         let now = match source.current {
+            None if source.not_here => "not here, because it lies outside this copy".into(),
             None if source.reasons.is_empty() => "is gone".into(),
             None => "now unreadable".into(),
             Some(current) if current == source.used => "still current".into(),
             Some(current) => format!("now at version {}", current.0),
         };
-        let value = source.fact.as_ref().map_or("cannot be found".into(), |fact| short(&plain(&fact.value)));
-        let _ = writeln!(text, "{indent}{}@{}  {value}  ({now})", source.key, source.used.0);
+        let value = match &source.fact {
+            Some(fact) => short(&plain(&fact.value)),
+            None if source.not_here => String::new(),
+            None => "cannot be found".into(),
+        };
+        let value = if value.is_empty() { value } else { value + "  " };
+        let _ = writeln!(text, "{indent}{}@{}  {value}({now})", source.key, source.used.0);
         for evidence in source.fact.iter().flat_map(|fact| &fact.evidence) {
             let quote = evidence.quote.as_ref().map(|quote| format!(", \"{}\"", short(quote)));
             let _ =
@@ -280,6 +288,18 @@ fn problem(text: &mut String, found: &Problem) {
 }
 
 pub fn check(check: &Check) -> String {
+    let copy = check.edge.as_ref().map(|Edge { ledger, workspace, scope, commit, recorded_at }| {
+        format!(
+            "This is a copy of `{scope}` from the workspace {} at {}. It goes up to commit {} there, of {recorded_at}\n",
+            visible(workspace),
+            visible(ledger),
+            commit.0
+        )
+    });
+    copy.unwrap_or_default() + &found_in(check)
+}
+
+fn found_in(check: &Check) -> String {
     let empty = "there are no facts here, so none was checked: look at the store and the scope\n";
     if check.is_clean() {
         return if check.checked == 0 { empty } else { "nothing needs attention\n" }.into();

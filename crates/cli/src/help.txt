@@ -9,7 +9,7 @@ Commands. A key is like team/spend, and team/ is all below it:
     factkeep find spend
   check    List what needs attention
     factkeep check team/
-  explain  Show what a fact rests on, what moved, and what rests on it
+  explain  Show what a fact rests on, and what rests on it
     factkeep explain team/pace
   add      Add a fact, from a source or from other facts
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
@@ -22,11 +22,12 @@ Commands. A key is like team/spend, and team/ is all below it:
   link     KEY SOURCE: rest a fact on one more
   mv       FROM TO: move a fact, with every link
   due      List facts to look at again
-  init     --store vault://./knowledge: start a project here
+  init     --store vault://./knowledge: start here
   build    Bring files made from facts up to date
   serve    Offer facts as MCP tools
   review   --by NAME: approve in a browser
   server   Run a server for teams
+  edge     Copy a server to Git
    For a team. Each --help has an example:
   login    https://SERVER: keep the key from standard input
   inbox    Show your tasks. --wait for one
@@ -50,14 +51,14 @@ Fields for add and set. In a batch, write _ for -:
   --status  proposed (if you give none), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
   --public, --valid-from, --valid-until, --due  Days: public, true from, true until, look again
-A batch adds a fact, or with `saw` changes one. This is batch.json:
+A batch adds facts, or with `saw` changes them. batch.json:
   [{"key": "team/spend", "saw": 2, "set": {"value": 1260, "source": "july.md"}},
    {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]
 
 For every command:
   --json            Print JSON
   --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
-  --as-of DATE      What the store held, such as on 2026-12-25
+  --as-of DATE      What the store held, such as 2026-12-25
   --public-by DATE  What anyone could have known
   --help, --version
 Fact writes and push take --dry-run. Exit codes: 0 done, 1 needs attention, 2 not done.

@@ -1,6 +1,7 @@
 //! Commits facts without touching anything else.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
 use std::process::Output;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +14,7 @@ use crate::files::{self, Undo};
 use crate::git::{TRAILERS, failed, stderr};
 use crate::history::State;
 use crate::index::Index;
-use crate::{Latest, VaultStore, note};
+use crate::{Latest, VaultStore, journal, note};
 
 /// How long to wait for a person's own Git command.
 const PATIENCE: Duration = Duration::from_secs(3);
@@ -59,10 +60,10 @@ pub fn commit(
             return Err(StoreError::MissingExpectation(write.key.clone()));
         }
     }
-    let _lock = files::lock(&store.git)?;
+    let lock = store.lock()?;
     let started = Instant::now();
     loop {
-        match attempt(store, writes, expected, by) {
+        match attempt(store, &lock, writes, expected, by) {
             Ok(done) => return Ok(done),
             Err(Stop::Refused(error)) => return Err(error),
             Err(Stop::Busy(_)) if started.elapsed() < PATIENCE => {
@@ -79,6 +80,7 @@ pub fn commit(
 
 fn attempt(
     store: &VaultStore,
+    lock: &File,
     writes: &[Write],
     expected: &[Expected],
     by: &Author,
@@ -156,14 +158,16 @@ fn attempt(
     let sign = if minutes < 0 { '-' } else { '+' };
     let date = format!("@{seconds} {sign}{:02}{:02}", minutes.abs() / 60, minutes.abs() % 60);
 
+    journal::begin(&store.git, plans.iter().map(|plan| (plan.path.as_str(), plan.on_disk.as_slice())))?;
     let mut undo = Undo::default();
     let mut index = None;
-    let stopped = carry_out(store, &plans, &message, &date, &mut undo, &mut index).err();
+    let stopped = carry_out(store, lock, &plans, &message, &date, &mut undo, &mut index).err();
     // Git can fail after it has made the commit, and a hook can change what is in it. Only reading it tells.
     let now = store.recorded().map_err(|error| lost(&error));
     if stopped.is_some() && now.as_ref().map_or(true, |now| find(&now.state, &changes, &numbers).is_none()) {
         let shown = index.map_or(Ok(()), Index::back);
         let kept = undo.back(&store.git)?;
+        journal::end(&store.git);
         if let Err(error) = shown {
             return Err(failed(format!(
                 "the files are as before, but Git may still list the notes as staged: run `git restore --staged` on them. {error}"
@@ -188,6 +192,7 @@ fn attempt(
         });
     }
     let released = index.map_or(Ok(()), Index::keep);
+    journal::end(&store.git);
     let now = now?;
     let Some(record) = find(&now.state, &changes, &numbers) else {
         return Err(failed(
@@ -317,6 +322,7 @@ fn plan(
 
 fn carry_out(
     store: &VaultStore,
+    lock: &File,
     plans: &[Plan],
     message: &str,
     date: &str,
@@ -356,9 +362,9 @@ fn carry_out(
         }
         std::thread::sleep(Duration::from_millis(25));
     };
-    until_free(|| store.git.add(&index.ours, &paths))?;
+    until_free(|| store.git.add(lock, &index.ours, &paths))?;
     index.show()?;
-    until_free(|| store.git.commit(&index.ours, &paths, message, date))
+    until_free(|| store.git.commit(lock, &index.ours, &paths, message, date))
 }
 
 /// Runs a Git command again while someone else holds Git's own lock.

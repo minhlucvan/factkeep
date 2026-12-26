@@ -1,5 +1,7 @@
-use factkeep_contract::{Key, Record, StoreError, Timestamp, Version};
+use factkeep_contract::{CommitId, Key, Record, StoreError, Timestamp, Version};
 use serde::Serialize;
+
+use crate::AnyStore;
 
 /// Why a question or a change was refused.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
@@ -58,6 +60,24 @@ pub enum Error {
     /// The project file is missing, wrong or already there.
     #[error("{0}")]
     Project(String),
+    /// An edge cannot be filled like this.
+    #[error("{0}")]
+    Edge(String),
+    /// The server with the ledger gave no answer that can be used. The edge stays as it is.
+    #[error(
+        "{0}. Nothing more was copied, and what the edge has stays as it is: `factkeep check` there shows its date"
+    )]
+    Away(String),
+    /// An edge has a commit that the copy did not make.
+    #[error("{}", foreign(*commit, name.as_deref(), facts))]
+    Foreign {
+        /// Its number at the edge.
+        commit: CommitId,
+        /// What Git calls it.
+        name: Option<String>,
+        /// The facts it changed, as far as that can be seen.
+        facts: Vec<Key>,
+    },
     /// There are no notes and no surfaces to build.
     #[error(
         "there is nothing to build: this store has no notes with lists, and `.factkeep.toml` names no `[[surface]]` \
@@ -89,6 +109,31 @@ fn outside(key: &Key, scopes: &[Key]) -> String {
     )
 }
 
+fn foreign(commit: CommitId, name: Option<&str>, facts: &[Key]) -> String {
+    let what = named(facts).map(|facts| format!(", and changed {facts}")).unwrap_or_default();
+    let (which, keep) = match name {
+        Some(name) => (
+            format!("commit {}", name.chars().take(12).collect::<String>()),
+            format!("Keep it on a branch of its own with `git branch my-change {name}`. Then "),
+        ),
+        None => (format!("commit {}", commit.0), "Keep what you need of it. Then ".into()),
+    };
+    format!(
+        "someone else made {which} at this edge{what}. Nothing was copied, because a copy never overwrites anything, \
+         and the numbers of the versions would no longer be those of the server. {keep}begin a new edge in an empty \
+         place"
+    )
+}
+
+/// A few facts, for a message.
+pub(crate) fn named(facts: &[Key]) -> Option<String> {
+    const SHOWN: usize = 5;
+    let shown: Vec<_> = facts.iter().take(SHOWN).map(|key| format!("`{key}`")).collect();
+    let more = facts.len().saturating_sub(SHOWN);
+    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    (!facts.is_empty()).then(|| shown.join(", ") + &more)
+}
+
 /// An error as data. This is the JSON a caller gets.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Report {
@@ -102,6 +147,17 @@ pub struct Report {
 }
 
 impl Error {
+    /// The same, with the name that a store in Git has for a foreign commit.
+    pub fn with_name_from(self, edge: &AnyStore) -> Self {
+        match (self, edge) {
+            (Self::Foreign { commit, name: None, facts }, AnyStore::Vault(vault)) => {
+                // Without its name the message still has its number.
+                Self::Foreign { commit, name: vault.commit_name(commit).ok().flatten(), facts }
+            }
+            (error, _) => error,
+        }
+    }
+
     /// The error as data.
     pub fn report(&self) -> Report {
         let current = match self {
@@ -139,6 +195,9 @@ impl Error {
             Self::Store(StoreError::NotAllowed(_)) => "forbidden",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
+            Self::Edge(_) => "edge",
+            Self::Away(_) => "away",
+            Self::Foreign { .. } => "foreign_commit",
             Self::NotAVault => "not_a_vault",
             Self::Store(
                 StoreError::UnknownCommit(_) | StoreError::NotRecorded(_) | StoreError::Backend(_),

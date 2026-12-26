@@ -177,6 +177,7 @@ fn a_plain_write<S: Store>(world: World<S>) {
         ("sys/reviews/a/decision", fact(json!(1), Status::Proposed)),
         ("sys/locks/a", lock.clone()),
         ("sys/tasks/a", fact(json!({"_task": 1}), Status::Proposed)),
+        ("sys/edge", fact(json!(1), Status::Proposed)),
         ("a", fact(json!({"_artifact": {"title": "no body"}}), Status::Proposed)),
         ("a", fact(json!({"_artifact": {}, "more": 1}), Status::Proposed)),
     ] {

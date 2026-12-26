@@ -25,7 +25,7 @@ The owner accepted this plan on the same day: Git and SQLite are built after the
 
 ### Modified Capabilities
 
-None. The contract of a store stays as it is.
+- `vault-store`: takes back its own write if the program was killed in the middle of it. Without this, a killed copy could not go on. The contract of a store stays as it is
 
 ## Impact
 

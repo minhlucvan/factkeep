@@ -6,6 +6,7 @@ mod attacks;
 mod client;
 mod commands;
 mod computers;
+mod edges;
 mod files;
 mod keys;
 mod logins;
