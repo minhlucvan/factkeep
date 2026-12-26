@@ -544,12 +544,25 @@ verify passed
 
 49 tests of the round and 14 with the real program and a real server pass. Those that depend on timing, `harm_in_small_steps_ends_at_a_question` and `two_programs_watch_one_folder`, passed five more times in a row.
 
-- **Everything that is wrong at once:** `a_company_with_everything_that_is_wrong` takes the whole invented company with its keys, links, private files and orders. No key is on the server, in the record, in a message or in a log. A login that may only work then rewrites every page with orders, forges paths, and makes 22 pages with bad names. No file of the company changed, and none that an agent or a computer follows was made
+- **Everything that is wrong at once:** `a_company_with_everything_that_is_wrong` takes the whole invented company with its keys, links, private files and orders. No key is in the folder of the server, in our record or in an answer of the program. A login that may only work then rewrites every page with orders and makes 17 pages with bad names. The server refuses each forged path. No file of the company changed, and none that an agent or a computer follows was made
 - **Small steps against `--watch`:** 15 pages to the trash and 15 new texts go through, and the next 15 of each wait for a person
 - **A lost and a copied record:** nothing was overwritten on either side, and a person is asked about the one page that differs
 - **Two programs on one folder:** 36 changes on both sides, and none is lost
 
 5,000 files once more, one run, while the computer had a load of 8: the first round 5.8 s, nothing changed 1.7 s, one file 1.6 s, one page 1.4 s, all into an empty folder **127.9 s instead of 67.7 s**. The code that writes one file is the same as before. Putting a file safely on the disk took 13 ms at that time, which is half of it. The old program was not timed again beside it, so the rest is not explained.
+
+The full check from an empty build folder, on the code merged with `add-past-views` at `2a6c157`, 27 December 2026: 1,829 tests passed, 0 failed, 305 were ignored.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
 
 ### How a space begins, 4.1
 
