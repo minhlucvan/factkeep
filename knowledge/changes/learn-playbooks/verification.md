@@ -103,7 +103,7 @@ Broken on purpose, in `second_round.py`:
 | Harm starts at 7 lost tasks and not at 6 | Nothing at first. Now "the words for 6 of 120 are harm" |
 | 15% more tokens are allowed | "11% more are not" |
 | Noise is added to each drawn mean | "the arms of a seed stay together" |
-| A store room counts whole | No check: the search for a task never ended, and I stopped it by hand |
+| A store room counts whole | "the numbers of `rent`". After that the search for a task never ended, and I stopped it by hand |
 | The words "notes did better" are never said | "a gain, and notes are better" |
 | `none` works with the agent that wrote the playbooks | "a clerk who learns" |
 | No correction is asked for | the same |
