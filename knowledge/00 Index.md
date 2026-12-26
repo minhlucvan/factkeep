@@ -89,5 +89,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/give-tasks-a-scope/proposal|give-tasks-a-scope]]
+- [[changes/learn-playbooks/proposal|learn-playbooks]]
 
 <!-- auto:end -->
