@@ -80,7 +80,7 @@ The answer names the workspace `acme`, the name `agents/researcher` and the role
 
 | It runs | Stop | Start |
 | --- | --- | --- |
-| In a terminal | Ctrl-C, or `kill` with its process id | `factkeep server run team` |
+| In a terminal | Ctrl-C, or `kill` with its process id. On Windows also Ctrl-Break | `factkeep server run team` |
 | With systemd | `sudo systemctl stop factkeep` | `sudo systemctl start factkeep` |
 | With launchd | `launchctl bootout gui/$(id -u)/factkeep` | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/factkeep.plist` |
 | In a container | `docker stop factkeep` | `docker start factkeep` |

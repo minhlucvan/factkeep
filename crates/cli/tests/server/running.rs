@@ -220,8 +220,11 @@ impl Client<'_> {
 fn sha256(bytes: &[u8]) -> String {
     use std::io::Write;
     use std::process::Stdio;
-    let mut command = Command::new("shasum");
-    command.args(["-a", "256"]).stdin(Stdio::piped()).stdout(Stdio::piped());
+    let mut command = Command::new(if cfg!(windows) { "sha256sum" } else { "shasum" });
+    command
+        .args(if cfg!(windows) { &["-b"][..] } else { &["-a", "256"] })
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
     let mut child = command.spawn().unwrap();
     child.stdin.take().unwrap().write_all(bytes).unwrap();
     let output = child.wait_with_output().unwrap();
