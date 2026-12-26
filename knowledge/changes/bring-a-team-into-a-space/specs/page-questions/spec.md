@@ -47,7 +47,7 @@ A task SHALL be able to need the yes of a person. A no SHALL open it again in th
 - **THEN** the task is open again, and the next one who takes it reads the reason
 
 ### Requirement: A result finds its place
-What a task that needs a yes makes SHALL be a draft that stands only with the task. A yes SHALL put it at its place in the same space, in the same commit and with the same bytes, and the page SHALL say who made it, in which task, and who said yes. The agent SHALL suggest the place, and a person MAY choose another one in that space or leave it with the task. This is not so for a step of a playbook: the playbook that a person approved names the place, so the page stands there as a proposal, and only what comes after it waits for the yes.
+What a task that needs a yes makes SHALL be a draft that stands only with the task. A yes SHALL put it at its place in the same space, in the same commit and with the same bytes, and the page SHALL say who made it, in which task, and who said yes. The agent SHALL suggest the place, and a person MAY choose another one in that space or leave it with the task. A step of a playbook has a rule of its own.
 
 #### Scenario: A page goes to its place
 - **GIVEN** a finished task about a page, with a report as its result and a place that the agent suggested
@@ -74,6 +74,9 @@ What a task that needs a yes makes SHALL be a draft that stands only with the ta
 - **GIVEN** an agent on trial that hands in a new page before its task is finished
 - **WHEN** the trial ends, or another agent takes the task over
 - **THEN** the page is still a draft that nobody finds among the pages, and the task needs a yes, whoever ends it
+
+### Requirement: A step stands where its playbook says
+A step of a playbook SHALL give no draft. The playbook that a person approved names the place, so the page SHALL stand there as a proposal, and what comes after a step that needs a yes MUST wait for it.
 
 #### Scenario: A step of a playbook gives a page
 - **GIVEN** a playbook that a person approved, with a step that gives a page and needs a yes
