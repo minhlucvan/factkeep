@@ -1436,7 +1436,7 @@ async function spaces(step) {
     const there = link.getAttribute("href");
     await load(there);
     is("its name", text(".space > summary").includes("The garden"));
-    await until("empty", () => text().includes("There are no pages yet"));
+    await until("only what a new space begins with", () => text("#side").includes("handbook"));
     is("nothing of the other one", !text("body").includes("Only here"));
     one(".space > summary").click();
     const back = await until("the way back", () => all(".space li a").find((it) => it.getAttribute("href") !== there));
