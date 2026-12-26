@@ -135,6 +135,10 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 
 `cargo xtask verify`, 26 December 2026: 1542 passed, 0 failed, 234 ignored.
 
+### admin and agents by the command line, 4.2 and 4.3
+
+`cargo xtask verify`, 26 December 2026: 1591 passed, 0 failed, 253 ignored.
+
 ### Hooks in real windows, 4.2a
 
 Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plugin-dir` for one window at a time, and nothing was installed.
@@ -145,7 +149,7 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 | Can the person type meanwhile? | **Yes.** They are answered at once, and the hook goes on waiting |
 | Does a refusal hold? | **Yes** in the modes `dontAsk`, `acceptEdits` and `auto`, also for a tool that was allowed by name. The mode that asks nothing at all, `bypassPermissions`, was not tried |
 | What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on, and later wakes the new session.** So we must allow only one for each window |
-| For how long can a hook wait? | **At least 25 minutes,** with `timeout` set to a day. Without that it ends after 10 minutes. The documents name no longest time, and nobody tried more |
+| For how long can a hook wait? | **At least 25 minutes,** with `timeout` set to a day. Without that it ends after 10 minutes, as the documents say. They name no longest time, and nobody tried more |
 | What happens when the window closes? | The waiting program gets a signal and ends |
 | What does a wake look like? | It also runs the `UserPromptSubmit` hooks. The person sees "Stop hook feedback" and the text |
 
