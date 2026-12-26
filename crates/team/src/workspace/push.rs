@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
-use super::words::LEARNED;
+use super::words::{LEARNED, STAYS};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
@@ -107,6 +107,8 @@ struct Look {
     facts: Vec<(Hash, Value)>,
     next: Vec<(Hash, NewTask)>,
     learned: Vec<(Hash, Learned)>,
+    /// What needs no change. Only the end of the task says it.
+    stays: BTreeMap<Key, String>,
 }
 
 impl Look {
@@ -176,7 +178,7 @@ impl Workspace {
         }
         let has_result = task
             .is_some_and(|task| !task.outputs.is_empty() || task.asked > 0 || !task.tips.learned.is_empty());
-        if look.is_empty() && !has_result && note.trim().is_empty() {
+        if look.is_empty() && look.stays.is_empty() && !has_result && note.trim().is_empty() {
             return Err(Stopped::Folder(
                 "the task has no result yet: write one into `outputs/`, or say with --note why there is none"
                     .into(),
@@ -302,6 +304,7 @@ impl Workspace {
             facts: Vec::new(),
             next: Vec::new(),
             learned: Vec::new(),
+            stays: BTreeMap::new(),
         };
         let mut outputs = Vec::new();
         self.outputs("outputs", &mut outputs, &mut look.not_sent)?;
@@ -351,6 +354,13 @@ impl Workspace {
                 .map_err(|problem| Stopped::Folder(format!("`{LEARNED}` cannot be sent: {problem}")))?;
             look.learned.push((hash, entry));
         }
+        if let Some(text) = self.disk.read(STAYS)? {
+            look.stays = serde_json::from_slice(&text).map_err(|error| {
+                Stopped::Folder(format!(
+                    "`{STAYS}` cannot be read: {error}. `TASK.md` shows what it looks like"
+                ))
+            })?;
+        }
         look.not_sent.sort();
         Ok(look)
     }
@@ -362,6 +372,7 @@ impl Workspace {
             "facts.json",
             "next.json",
             LEARNED,
+            STAYS,
             "inputs",
             "outputs",
             "agent",
@@ -559,7 +570,7 @@ impl Workspace {
             facts: look.facts.iter().map(|one| one.1.clone()).collect(),
             done,
             note: note.to_owned(),
-            stays: BTreeMap::new(),
+            stays: if done { look.stays.clone() } else { BTreeMap::new() },
             next: look.next.iter().map(|one| one.1.clone()).collect(),
         };
         Ok((push, Sending { entries, told, done }))

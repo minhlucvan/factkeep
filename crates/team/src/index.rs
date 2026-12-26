@@ -15,6 +15,7 @@ use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcom
 
 use crate::asking::is_agent;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
+use crate::steps::with_noes;
 
 mod runs;
 
@@ -358,6 +359,8 @@ impl Index {
         let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
+            Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
+            Turn::Person(why) => Turn::Person(with_noes(why, entry.step.as_ref())),
             turn => turn,
         }
     }

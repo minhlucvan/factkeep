@@ -7,7 +7,8 @@ use factkeep_contract::{Artifact, Dependency, Record, State};
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
 use super::words::{
-    GIVEN, INSTRUCTIONS, PAGES, QUESTION, all_pages, all_tips, in_words, page_in_words, question_in_words,
+    GIVEN, INSTRUCTIONS, OUTSIDE, PAGES, QUESTION, all_pages, all_tips, in_words, outside_in_words,
+    page_in_words, question_in_words,
 };
 use super::{Desk, From, LARGEST, List, Stopped, Workspace};
 use crate::artifact::{Laid, Source, lay};
@@ -124,6 +125,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let instructions = claimed.instructions.as_ref().map(|text| file(INSTRUCTIONS, text.clone()));
     let event = task.question.as_ref().and_then(|question| question.event.as_ref());
     let question = instructions.is_some().then(|| file(QUESTION, question_in_words(&task.goal, event)));
+    let from_outside = claimed.from_outside.as_ref().map(|text| file(OUTSIDE, outside_in_words(text)));
     let file = file("TASK.md", text);
     let list = List {
         held: claimed.held.clone(),
@@ -135,6 +137,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
         tips,
         instructions,
         question,
+        from_outside,
         inputs,
         agent,
         outputs: Vec::new(),
@@ -276,6 +279,7 @@ fn join(disk: &Disk, before: List, mut now: List, left: &mut BTreeSet<String>) -
         (before.tips, &mut now.tips),
         (before.instructions, &mut now.instructions),
         (before.question, &mut now.question),
+        (before.from_outside, &mut now.from_outside),
     ] {
         match both {
             (Some(old), Some(new)) => new.was = kept(&old)?,
@@ -381,7 +385,8 @@ fn bring(
     disk.folder("outputs")?;
     list.going.clear();
     list.task.was = None;
-    let beside = [&mut list.pages, &mut list.tips, &mut list.instructions, &mut list.question];
+    let beside =
+        [&mut list.pages, &mut list.tips, &mut list.instructions, &mut list.question, &mut list.from_outside];
     beside.into_iter().flatten().for_each(|file| file.was = None);
     for entry in list.inputs.iter_mut().chain(&mut list.agent) {
         entry.files.iter_mut().for_each(|file| file.was = None);

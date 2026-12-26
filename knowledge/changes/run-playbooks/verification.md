@@ -24,6 +24,19 @@ nothing_goes_on_in_a_stopped_run: sys/tasks/2026-03-01-4b06fb2dd459/part goes on
 
 A step could split off a task, or ask a tool, between the look at the run and its end. Now the end looks twice, and a question names the version of the task that asks. The same test then found that a question could still follow from a task that had just been dropped, which is closed too.
 
+The review found two mistakes in the late no: a next step that was given back made it a dead end, and a step behind a skipped one was not seen. Six tests over the code of the review:
+
+```text
+test result: FAILED. 84 passed; 12 failed; 48 ignored
+```
+
+For the folder of a task (2.5) there were four new tests, two of them in memory and in SQLite. All failed: nothing came from outside, the `details` of a step never reached the agent, and nothing in the folder could say what stays:
+
+```text
+playbooks: FAILED. 94 passed; 4 failed; 49 ignored
+workspace: FAILED. 27 passed; 2 failed
+```
+
 ## Green
 
 `cargo test -p factkeep-team` passes: 42 tests of playbooks in memory and in SQLite, and 6 tests where someone else acts before each call to the store. The 42 pass over a vault too.

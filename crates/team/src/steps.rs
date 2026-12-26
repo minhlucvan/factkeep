@@ -6,7 +6,7 @@ use factkeep_contract::{
     Act, At, Dependency, Expected, Input, Key, Lock, Record, Review, Run, State, Stays, StepOf, Store, Task,
     Version, Write,
 };
-use factkeep_core::{Verdicts, barred, counts_as, passed_on, stands_by, verdicts};
+use factkeep_core::{Verdicts, barred, counts_as, has_begun, is_stuck, passed_on, stands_by, verdicts};
 
 use crate::Error;
 use crate::asking::too_long;
@@ -24,6 +24,8 @@ pub(crate) struct First {
     pub given: Vec<Dependency>,
     /// What a person has yet to approve.
     pub undecided: Vec<Dependency>,
+    /// What of it a person refused, so that nobody is asked about it any more.
+    pub stuck: Vec<Dependency>,
     /// What must not have moved so that this still holds.
     pub unmoved: Vec<Expected>,
 }
@@ -101,7 +103,13 @@ impl<S: Store> Team<S> {
                     given.retain(|output| output.key != one.key);
                     match passed_on(one.version, &judged.said) {
                         Some(version) => given.push(Dependency { version, ..one }),
-                        None => open.push(one),
+                        None => {
+                            if judged.newest.is_some_and(|newest| is_stuck(one.version, newest, &judged.said))
+                            {
+                                first.stuck.push(one.clone());
+                            }
+                            open.push(one);
+                        }
                     }
                 }
             }
@@ -110,6 +118,13 @@ impl<S: Store> Team<S> {
             first.undecided.extend(open);
         }
         Ok(first)
+    }
+
+    /// The text that came with the start of the run, for a whole step of it.
+    pub(crate) async fn said_at_start(&self, task: &Task) -> Result<Option<String>, Error> {
+        let Some(step) = whole(task) else { return Ok(None) };
+        let run = self.runs_at([step.run.clone()].into()).await?.remove(&step.run);
+        Ok(run.map(|(_, run)| run.why).filter(|why| !why.is_empty()))
     }
 
     /// Refuses whoever worked on a step that this one must not be done by. Else gives what must not have moved so that
@@ -224,8 +239,8 @@ impl<S: Store> Team<S> {
         if concerned.is_empty() {
             return Ok(no);
         }
-        let next: Vec<Key> = concerned.iter().flat_map(|key| self.index().next(key)).collect();
-        let found = self.newest(concerned.iter().cloned().chain(next).collect()).await?;
+        let all = self.index().same_runs(&concerned);
+        let found = self.newest(all.into_iter().chain(concerned.iter().cloned()).collect()).await?;
         let tasks: BTreeMap<&Key, Task> =
             found.iter().filter_map(|(key, record)| Some((key, Task::read(&record.fact)?))).collect();
         let runs = tasks.values().filter_map(|task| Some(task.step.as_ref()?.run.clone())).collect();
@@ -244,13 +259,25 @@ impl<S: Store> Team<S> {
             {
                 continue;
             }
-            let mut begun = Vec::new();
-            for next in self.index().next(key) {
-                let of_run = |task: &&Task| task.step.as_ref().is_some_and(|other| other.run == step.run);
-                let Some(after) = tasks.get(&next).filter(of_run) else { continue };
-                no.expected.insert(next.clone(), found.get(&next).map(|record| record.version));
-                if !after.held_by.is_empty() {
-                    begun.extend(after.step.as_ref().map(at));
+            let (mut begun, mut late) = (BTreeSet::new(), Vec::new());
+            for (next, after) in after(key, step, run, &tasks) {
+                no.expected.insert(next.clone(), found.get(next).map(|record| record.version));
+                let Some(other) = &after.step else { continue };
+                // What it split off goes on, so it has given something.
+                let split = tasks.values().any(|task| {
+                    task.question.is_none()
+                        && !matches!(task.state, State::Dropped(_))
+                        && task
+                            .step
+                            .as_ref()
+                            .is_some_and(|part| part.part && part.run == other.run && part.name == other.name)
+                });
+                if has_begun(&after.state, split || !after.outputs.is_empty(), self.now()) {
+                    begun.insert(at(other));
+                } else if matches!(after.state, State::Claimed(_)) {
+                    // Its claim ran out. Whoever had it could still end it if nobody took it from them.
+                    let free = Task { state: State::Open, ..after.clone() };
+                    late.push(Write { key: next.clone(), fact: free.fact() });
                 }
             }
             if !begun.is_empty() {
@@ -258,6 +285,7 @@ impl<S: Store> Team<S> {
                 continue;
             }
             no.opened.push(at(step));
+            no.writes.extend(late);
             no.writes.push(Write { key: key.clone(), fact: opened(task, who, about, words).fact() });
         }
         Ok(no)
@@ -306,6 +334,58 @@ impl<S: Store> Team<S> {
         let unmoved = found.into_values().chain(locks.into_values());
         let unmoved = unmoved.map(|one| Expected { key: one.key, version: Some(one.version) }).collect();
         Ok(Some((writes, unmoved)))
+    }
+}
+
+/// The steps that come after this one in its run. Of one that a person skipped, those after it too.
+fn after<'a>(
+    key: &'a Key,
+    step: &StepOf,
+    run: &Run,
+    tasks: &'a BTreeMap<&'a Key, Task>,
+) -> Vec<(&'a Key, &'a Task)> {
+    let (mut found, mut look) = (Vec::new(), vec![key]);
+    while let Some(first) = look.pop() {
+        for (next, task) in tasks {
+            let of_run = whole(task).filter(|other| other.run == step.run && task.after.contains(first));
+            let Some(other) = of_run.filter(|_| !found.iter().any(|(known, _)| known == next)) else {
+                continue;
+            };
+            found.push((*next, task));
+            if run.skipped.contains_key(&other.name) {
+                look.push(next);
+            }
+        }
+    }
+    found
+}
+
+/// Why a step after these cannot go on, and what a person can do. `is_free` says that it has not begun.
+pub(crate) fn way_out(stuck: &[Dependency], is_free: bool) -> Option<String> {
+    if stuck.is_empty() {
+        return None;
+    }
+    let all = |form: fn(&Dependency) -> String| stuck.iter().map(form).collect::<Vec<_>>().join(", ");
+    let again = if is_free {
+        format!(", refuse {} to open its step again", all(|one| format!("`{}@{}`", one.key, one.version.0)))
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "a person refused the newest version of {}, and this step needs a yes: approve {}{again}, skip a step, or stop \
+         the run",
+        all(|one| format!("`{}`", one.key)),
+        all(|one| format!("version {} or a later one of `{}`", one.version.0, one.key)),
+    ))
+}
+
+/// Says with the reason why a step waits for a person how often its result was refused, because a try that ended
+/// without a result counts too.
+pub(crate) fn with_noes(why: String, step: Option<&StepOf>) -> String {
+    match step.map_or(0, |step| step.earlier.len()) {
+        0 => why,
+        1 => format!("{why}, and a person refused what it gave once in all"),
+        times => format!("{why}, and a person refused what it gave {times} times in all"),
     }
 }
 

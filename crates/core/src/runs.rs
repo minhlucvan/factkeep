@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{Act, Dependency, Holder, State, StepOf, Timestamp, Version};
 
-use crate::{Turn, Verdicts};
+use crate::{Turn, Verdicts, holds};
 
 /// What a step stands by: of each artifact that it promised, the version it gave or the one it left as it was.
 pub fn stands_by(step: &StepOf, outputs: &[Dependency]) -> Vec<Dependency> {
@@ -32,6 +32,22 @@ pub fn barred<'a>(
 /// than what it gave. A later version contains it. `None` if a person has yet to decide.
 pub fn passed_on(gave: Version, said: &Verdicts) -> Option<Version> {
     said.range(gave..).rev().find(|(_, (act, _))| *act == Act::Approve).map(|(version, _)| *version)
+}
+
+/// Whether a step has begun, so that a no to what came before it is too late: someone holds it, or it gave something.
+pub fn has_begun(state: &State, gave: bool, now: Timestamp) -> bool {
+    match state {
+        State::Done => true,
+        State::Claimed(claim) if holds(claim.until, now) => true,
+        _ => gave,
+    }
+}
+
+/// Whether nothing is left to decide about what a step gave, although the next one waits for a yes: a person refused
+/// the newest version, and approved none that counts.
+pub fn is_stuck(gave: Version, newest: Version, said: &Verdicts) -> bool {
+    let refused = said.get(&newest).is_some_and(|(act, _)| *act == Act::Refuse);
+    refused && passed_on(gave, said).is_none()
 }
 
 /// How a task counts for one that comes after it. A step that a person skipped is as good as done, and one that waits
@@ -138,10 +154,32 @@ impl StepRecord {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::CommitId;
+    use factkeep_contract::{Claim, CommitId};
 
     use super::*;
     use crate::testing::time;
+
+    #[test]
+    fn a_step_begins_with_a_claim_that_holds_or_with_a_result() {
+        let claimed = |until| {
+            State::Claimed(Claim { by: "a".into(), instance: "1".into(), agent: None, until: time(until) })
+        };
+        assert!(has_begun(&claimed(11), false, time(10)));
+        assert!(!has_begun(&claimed(10), false, time(10)), "it ran out");
+        assert!(has_begun(&claimed(10), true, time(10)), "it gave something");
+        assert!(has_begun(&State::Done, false, time(10)));
+        assert!(!has_begun(&State::Open, false, time(10)));
+    }
+
+    #[test]
+    fn a_step_is_stuck_when_nobody_is_asked_any_more() {
+        let stuck = |newest, all: &[(u64, Act)]| is_stuck(Version(2), Version(newest), &said(all));
+        assert!(stuck(2, &[(2, Act::Refuse)]));
+        assert!(stuck(3, &[(3, Act::Refuse)]), "a later one was refused, and nobody sees the first");
+        assert!(!stuck(3, &[(2, Act::Refuse)]), "the later one waits for a person");
+        assert!(!stuck(3, &[(2, Act::Approve), (3, Act::Refuse)]), "it goes on");
+        assert!(!stuck(2, &[]));
+    }
 
     fn said(all: &[(u64, Act)]) -> Verdicts {
         all.iter().map(|(version, act)| (Version(*version), (*act, CommitId(1)))).collect()

@@ -781,3 +781,32 @@ fn a_no_opens_no_skipped_step() {
         },
     );
 }
+
+/// Scenario: runs: The next step was given back
+#[test]
+fn a_late_end_and_a_no_never_cross() {
+    let late = |world: &World<MemoryStore>| {
+        let begun = passed(world);
+        let held = world.claim_named(&agent("sender"), &begun.run.tasks["send"]).unwrap().held;
+        world.later(31);
+        (begun, held)
+    };
+    let end = |team: &Team<MemoryStore>, held: &Held| {
+        let pushed = block_on(team.push(&agent("sender"), &done(held)));
+        assert!(matches!(pushed, Ok(_) | Err(Error::Lost { .. })), "{pushed:?}");
+    };
+    let check = |world: &World<MemoryStore>, (begun, _): &(Begun, Held)| {
+        let opened = begun.state(world, "write") != State::Done;
+        assert!(opened != (begun.state(world, "send") == State::Done), "it was sent, or it is written again");
+    };
+    at_every_call(late, |team, _| no(team), move |world, (_, held)| end(&world.team, held), check);
+    at_every_call(
+        late,
+        |team, (_, held)| {
+            let pushed = block_on(team.push(&agent("sender"), &done(held)));
+            assert!(matches!(pushed, Ok(_) | Err(Error::Lost { .. })), "{pushed:?}");
+        },
+        |world, _| no(&world.team),
+        check,
+    );
+}

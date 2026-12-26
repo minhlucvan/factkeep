@@ -11,7 +11,7 @@ use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, holds, inp
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
-use crate::steps::wanted as wanted_by;
+use crate::steps::{First, wanted as wanted_by, way_out, with_noes};
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
@@ -143,6 +143,7 @@ impl<S: Store> Team<S> {
         if let Some(step) = task.step.as_ref().filter(|step| !step.part && self.is_free(&task)) {
             task.inputs = wanted_by(step);
         }
+        let from_outside = self.said_at_start(&task).await?;
         let lock_keys: Vec<Key> = task.locks.iter().map(Lock::key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
         let (known, unreadable) = self.readable(wanted.cloned().collect()).await?;
@@ -174,10 +175,17 @@ impl<S: Store> Team<S> {
                     task,
                     tips,
                     instructions,
+                    from_outside,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
                 return Err(Error::Taken { task: key.clone(), by: holder(claim), until: claim.until });
+            }
+            (Turn::Blocked(_), _) if !first.stuck.is_empty() => {
+                return Err(not_ready(
+                    way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default()
+                        + ": claim another one",
+                ));
             }
             (Turn::Blocked(_), _) if !first.undecided.is_empty() => {
                 let open = first.undecided.iter().map(|one| format!("`{}@{}`", one.key, one.version.0));
@@ -190,7 +198,10 @@ impl<S: Store> Team<S> {
                 let first: Vec<_> = first.iter().take(5).map(|key| format!("`{key}`")).collect();
                 return Err(not_ready(format!("it waits for {}: claim another one", first.join(", "))));
             }
-            (Turn::Person(why), _) => return Err(not_ready(format!("{why}. A person must answer first"))),
+            (Turn::Person(why), _) => {
+                let why = with_noes(why, task.step.as_ref());
+                return Err(not_ready(format!("{why}. A person must answer first")));
+            }
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
@@ -257,6 +268,7 @@ impl<S: Store> Team<S> {
             task,
             tips,
             instructions,
+            from_outside,
         }))
     }
 
@@ -318,7 +330,13 @@ impl<S: Store> Team<S> {
             remember(&mut holding.task, self.now());
             if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
                 let held = Held { task: holding.key, claim: version };
-                return Ok(Claimed { held, task: holding.task, tips: Vec::new(), instructions: None });
+                return Ok(Claimed {
+                    held,
+                    task: holding.task,
+                    tips: Vec::new(),
+                    instructions: None,
+                    from_outside: None,
+                });
             }
         }
         Err(Error::Busy)
@@ -383,7 +401,8 @@ impl<S: Store> Team<S> {
                 )));
             }
             // Whoever drops the task needs to know nothing about those that come first.
-            let before = if answer.drop { BTreeMap::new() } else { self.first(&before).await?.states };
+            let first = if answer.drop { First::default() } else { self.first(&before).await? };
+            let before = first.states;
             let states = task.after.iter().map(|key| (key, before.get(key)));
             let why = match turn(&answer.task, &task.state, task.tries, states, [], self.now()) {
                 Turn::Over => {
@@ -393,7 +412,11 @@ impl<S: Store> Team<S> {
                     )));
                 }
                 _ if answer.drop => String::new(),
-                Turn::Person(why) => why,
+                Turn::Person(why) => with_noes(why, task.step.as_ref()),
+                _ if !first.stuck.is_empty() => {
+                    let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
+                    return Err(Error::Invalid(format!("an answer does not help here: {why}")));
+                }
                 _ => {
                     return Err(Error::Invalid(format!(
                         "`{}` does not wait for a person: you can only drop it",

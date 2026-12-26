@@ -4,11 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Dependency, Key, Run, State, Timestamp};
 use factkeep_core::{
-    StepRecord, StepStage, Turn, barred, counts_as, passed_on, run_stage, stands_by, step_stage,
+    StepRecord, StepStage, Turn, barred, counts_as, is_stuck, passed_on, run_stage, stands_by, step_stage,
 };
 
 use super::{Entry, Index};
 use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine};
+use crate::steps::way_out;
 
 impl Index {
     fn is_skipped(&self, entry: &Entry) -> bool {
@@ -30,6 +31,18 @@ impl Index {
             self.known(&one.key).is_none_or(|(_, known)| passed_on(one.version, &known.said).is_none())
         });
         open
+    }
+
+    /// Why a task waits for a yes that nobody is asked for any more.
+    pub(super) fn stuck(&self, entry: &Entry) -> Option<String> {
+        let mut stuck = self.to_decide(entry);
+        stuck.retain(|one| {
+            self.known(&one.key).is_some_and(|(_, known)| {
+                let newest = known.written.last_key_value();
+                newest.is_some_and(|(newest, _)| is_stuck(one.version, *newest, &known.said))
+            })
+        });
+        way_out(&stuck, entry.outputs.is_empty())
     }
 
     /// How a task counts for those that come after it.
@@ -108,12 +121,11 @@ impl Index {
         self.promised.get(&about.key).into_iter().flatten().filter(concerned).cloned().collect()
     }
 
-    /// The tasks that come after this one.
-    pub fn next(&self, key: &Key) -> Vec<Key> {
-        let below = self.below.get(key).into_iter().flatten().map(|(.., below)| below);
-        let next =
-            below.filter(|below| self.tasks.get(*below).is_some_and(|entry| entry.after.contains(key)));
-        next.cloned().collect()
+    /// Every task of the runs that these tasks belong to.
+    pub fn same_runs(&self, tasks: &[Key]) -> Vec<Key> {
+        let run = |key| Some(&self.tasks.get(key)?.step.as_ref()?.run);
+        let runs: BTreeSet<&Key> = tasks.iter().filter_map(run).collect();
+        runs.into_iter().flat_map(|run| self.tasks_of(run, None)).collect()
     }
 
     /// What lies where playbooks are, in this scope or anywhere.

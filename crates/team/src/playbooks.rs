@@ -12,7 +12,7 @@ use factkeep_contract::{
 use factkeep_core::playbook_problem;
 
 use crate::Error;
-use crate::asking::too_long;
+use crate::asking::{LONGEST_TEXT, too_long};
 use crate::querying::folder_of;
 use crate::reviewing::approved_version;
 use crate::shapes::{
@@ -26,17 +26,20 @@ use crate::team::{ROUNDS, Team};
 struct Approved {
     at: Dependency,
     playbook: Playbook,
+    /// More about a step, by its name.
+    details: BTreeMap<String, String>,
     unmoved: Expected,
 }
 
 /// Reads the playbook at this key, and says what is wrong with it. `file` reads one of its files by the SHA-256.
 ///
-/// This is the only place that knows the form of a playbook.
+/// Gives with it what the files say about the steps, by the name of the step. This is the only place that knows the form
+/// of a playbook.
 pub fn read_playbook(
     key: &Key,
     value: &Value,
     file: impl Fn(&str) -> Result<Vec<u8>, String>,
-) -> Result<Playbook, String> {
+) -> Result<(Playbook, BTreeMap<String, String>), String> {
     let named = Playbook::FILE;
     let files = folder_of(value)
         .ok_or_else(|| format!("it is no folder of files: hand in a folder with a `{named}`"))?;
@@ -54,6 +57,7 @@ pub fn read_playbook(
     if let Some(problem) = playbook_problem(key, &playbook) {
         return Err(format!("`{named}`: {problem}"));
     }
+    let mut details = BTreeMap::new();
     for step in &playbook.steps {
         let Some(name) = &step.details else { continue };
         let given = files.get(name).ok_or_else(|| {
@@ -62,14 +66,21 @@ pub fn read_playbook(
                 step.name
             )
         })?;
-        if read(name, given)?.trim().is_empty() {
+        let text = read(name, given)?;
+        if text.chars().count() > LONGEST_TEXT {
+            return Err(format!(
+                "`{name}` has more than {LONGEST_TEXT} characters: say it shorter, or put it on a page of the scope"
+            ));
+        }
+        if text.trim().is_empty() {
             return Err(format!(
                 "`{name}` is empty: say more about the step `{}`, or leave it out",
                 step.name
             ));
         }
+        details.insert(step.name.clone(), text);
     }
-    Ok(playbook)
+    Ok((playbook, details))
 }
 
 /// What an agent reads of a step: what done looks like, what never happens, and which artifact is what.
@@ -179,12 +190,15 @@ impl<S: Store> Team<S> {
                 continue;
             };
             let Some(record) = versions.iter().find(|record| record.version == version) else { continue };
-            let playbook = read_playbook(place, &record.fact.value, |sha256| self.small_file(sha256))
-                .map_err(|problem| Error::Invalid(format!("`{place}` version {}: {problem}", version.0)))?;
+            let (playbook, details) =
+                read_playbook(place, &record.fact.value, |sha256| self.small_file(sha256)).map_err(
+                    |problem| Error::Invalid(format!("`{place}` version {}: {problem}", version.0)),
+                )?;
             let last = decisions.last().map(|record| record.version);
             return Ok(Approved {
                 at: Dependency { key: place.clone(), version },
                 playbook,
+                details,
                 unmoved: Expected { key: Review::decision_key(place), version: last },
             });
         }
@@ -219,7 +233,7 @@ impl<S: Store> Team<S> {
         self.may_work(who, "starting a playbook")?;
         too_long(&ask.why, "the reason")?;
         for _ in 0..ROUNDS {
-            let Approved { at, playbook, unmoved } = self.nearest(&ask.scope, &ask.playbook).await?;
+            let Approved { at, playbook, details, unmoved } = self.nearest(&ask.scope, &ask.playbook).await?;
             check_kinds(&at.key, &playbook, ask)?;
             // As with a question to a tool, whoever works on a task need not name the claim.
             let parent = self.works_on(who).await?;
@@ -255,6 +269,9 @@ impl<S: Store> Team<S> {
                     earlier: Vec::new(),
                 };
                 task.goal = goal(&at, &playbook, step, &ask.works_on);
+                if let Some(more) = details.get(&step.name) {
+                    task.goal += &format!("\n{}\n", more.trim());
+                }
                 task.inputs = wanted(&of);
                 task.step = Some(of);
                 writes.push(Write { key: write.key, fact: task.fact() });
@@ -434,7 +451,7 @@ impl<S: Store> Team<S> {
         let shown = |record: &&Record| Some(record.version) == line.approved.or(newest);
         if let Some(record) = versions.iter().find(shown) {
             match read_playbook(&key, &record.fact.value, |sha256| self.small_file(sha256)) {
-                Ok(playbook) => {
+                Ok((playbook, _)) => {
                     for step in &playbook.steps {
                         steps.entry(step.name.clone()).or_insert_with(StepCount::default);
                     }

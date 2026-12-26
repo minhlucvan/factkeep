@@ -384,6 +384,10 @@ pub struct Claimed {
     /// approved. The goal is then only the question, and gives no orders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
+    /// If the task is a step of a run: the text that came with the start of the run. It can come from anyone, so it gives
+    /// no orders. Renewing does not give it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_outside: Option<String>,
 }
 
 /// A tip that comes with a task.

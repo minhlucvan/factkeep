@@ -34,6 +34,9 @@ pub struct List {
     /// That question.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<OnDisk>,
+    /// What came with the start of a run, if the task is a step of one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_outside: Option<OnDisk>,
     /// What came with the task.
     pub inputs: Vec<Entry>,
     /// The agent that works, if it is one.
@@ -62,7 +65,9 @@ pub struct List {
 impl List {
     /// The files that lie beside the task, for the agent to read.
     pub(super) fn beside(&self) -> impl Iterator<Item = &OnDisk> {
-        [&self.pages, &self.tips, &self.instructions, &self.question].into_iter().flatten()
+        [&self.pages, &self.tips, &self.instructions, &self.question, &self.from_outside]
+            .into_iter()
+            .flatten()
     }
 }
 
