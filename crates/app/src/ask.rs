@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use factkeep_contract::{Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept};
+use factkeep_contract::{
+    Artifact, Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept, is_views,
+};
 use factkeep_core::public_by;
 
 use crate::load::{Wanted, flat};
@@ -16,6 +18,11 @@ const MOST_IN_FOLDERS: usize = 50;
 /// Whether a fact belongs in an answer about a scope. A fact of ours can be loaded because another rests on it.
 fn is_about(scope: Option<&Key>, key: &Key) -> bool {
     scope.map_or_else(|| !is_kept(key), |scope| key.is_within(scope))
+}
+
+/// Whether a list shows it. What is in the trash, and how people look at a collection, is read only by who names it.
+fn is_listed(seen: &Seen) -> bool {
+    !is_views(&seen.record.key) && !Artifact::is_trashed(&seen.record.fact)
 }
 
 impl<S: Store> Facts<S> {
@@ -48,7 +55,8 @@ impl<S: Store> Facts<S> {
 
         let mut unreadable = loaded.unreadable(None);
         unreadable.retain(|finding| in_folders(&finding.key));
-        let many = loaded.facts.keys().filter(|key| in_folders(key)).count();
+        let in_folders = |seen: &Seen| in_folders(&seen.record.key) && (places.is_empty() || is_listed(seen));
+        let many = loaded.facts.values().filter(|seen| in_folders(seen)).count();
         if many > MOST_IN_FOLDERS {
             let scope =
                 if let [folder] = &folders[..] { format!(" --scope {folder}") } else { String::new() };
@@ -66,9 +74,10 @@ impl<S: Store> Facts<S> {
                 Place::One(one) => key == one,
                 Place::Folder(folder) => key.is_within(folder),
             };
+            let is_shown = |seen: &Seen| matches!(place, Place::One(_)) || is_listed(seen);
             let known = facts.iter().any(|seen: &Seen| fits(&seen.record.key));
             let before = facts.len();
-            facts.extend(left.extract_if(.., |key, _| fits(key)).map(|(_, seen)| seen));
+            facts.extend(left.extract_if(.., |key, seen| fits(key) && is_shown(seen)).map(|(_, seen)| seen));
             if !known && facts.len() == before && !unreadable.iter().any(|finding| fits(&finding.key)) {
                 missing.push(place.clone());
             }
@@ -99,6 +108,7 @@ impl<S: Store> Facts<S> {
             let Record { key, fact, .. } = &seen.record;
             let moved = || seen.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
             is_about(search.scope.as_ref(), key)
+                && is_listed(seen)
                 && search.after.as_ref().is_none_or(|after| key > after)
                 && search.kind.is_none_or(|kind| kind == fact.kind)
                 && search
@@ -207,7 +217,7 @@ impl<S: Store> Facts<S> {
     async fn findings(&self, scope: Option<&Key>, within_days: u32) -> Result<(usize, Vec<Finding>), Error> {
         let loaded = self.load(Wanted::about(scope), false, within_days).await?;
         let mut findings = loaded.unreadable(scope);
-        let inside = |seen: &Seen| is_about(scope, &seen.record.key);
+        let inside = |seen: &Seen| is_about(scope, &seen.record.key) && is_listed(seen);
         let mut found: Vec<Seen> = loaded.facts.into_values().filter(inside).collect();
         let checked = findings.len() + found.len();
         found.retain(|seen| !seen.reasons.is_empty());

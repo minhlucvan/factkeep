@@ -1,6 +1,6 @@
 //! What comes in from a folder of a person, what never leaves it, and what never goes back.
 
-use factkeep_contract::{Folder, Key, LeftOut, Part};
+use factkeep_contract::{Folder, Key, LeftOut, Part, is_views};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
@@ -326,6 +326,19 @@ fn a_file_that_orders_take_in_is_named() {
         "{found:?}"
     );
     assert_eq!(loose("Docs/HÔW.md"), loose("docs/ho\u{302}w.md"));
+}
+
+/// The views of a collection are kept beside its pages, and no file may take their place.
+#[test]
+fn no_file_is_the_views_of_a_collection() {
+    let part = Part { path: "notes".into(), to: key("wiki"), files: 1 };
+    for path in ["notes/collection.views", "notes/teas/collection.views.md", "notes/Collection.Views.MD"] {
+        for again in [false, true] {
+            assert!(!is_views(&page_key(&part, path, again)), "{path}");
+        }
+        assert!(!is_page_of(&part, &key("wiki/collection.views"), path));
+        assert!(!is_page_of(&part, &key("wiki/teas/collection.views"), path));
+    }
 }
 
 #[test]

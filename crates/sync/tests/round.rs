@@ -1603,3 +1603,32 @@ fn the_invented_company() {
         }
     }
 }
+
+/// How people look at a collection is kept beside its pages. It is no page of the folder, so nobody hears about it.
+#[test]
+fn the_views_of_a_collection_are_no_file() {
+    let world = World::new(&[("notes/a.md", b"mine")]);
+    world.round();
+    let views = |trashed: bool| {
+        let body = Body::Json(serde_json::json!({"views": []}));
+        let views = Artifact { body, trashed, ..artifact("") };
+        Fact::new(views.to_value(), Kind::Asserted, Status::Proposed)
+    };
+    world.write("wiki/notes/collection.views", views(false));
+    let round = world.assert_quiet();
+    assert!(round.waits.is_empty() && round.held.is_empty() && round.suggested.is_empty(), "{round:?}");
+    world.save("notes/collection.views.md", "a file");
+    world.round();
+    assert_eq!(world.versions("wiki/notes/collection.views").len(), 1);
+    world.write("wiki/notes/collection.views", views(true));
+    let round = world.assert_quiet();
+    assert!(round.waits.is_empty(), "{round:?}");
+    assert_eq!(world.file("notes/collection.views.md"), "a file");
+    // Whoever may write can put a text there too, and a file can be the first with this name.
+    world.edit("wiki/notes/teas/collection.views", "a text");
+    let round = world.assert_quiet();
+    assert!(round.waits.is_empty() && round.held.is_empty(), "{round:?}");
+    world.save("notes/first/collection.views.md", "a file");
+    world.round();
+    assert!(world.versions("wiki/notes/first/collection.views").is_empty());
+}

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use factkeep_contract::{
-    Artifact, At, Author, CommitId, Folder, Key, Part, Record, Store, Timestamp, Version,
+    Artifact, At, Author, CommitId, Folder, Key, Part, Record, Store, Timestamp, Version, is_views,
 };
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
@@ -340,7 +340,9 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 }
             }
             for record in part.records {
-                if self.rule.parts.iter().any(|part| record.key.is_within(&part.to)) {
+                let is_inside = self.rule.parts.iter().any(|part| record.key.is_within(&part.to));
+                // How people look at a collection is no page, so nobody hears about it either.
+                if is_inside && !is_views(&record.key) {
                     self.hear(&record, &mut by_key);
                 }
             }

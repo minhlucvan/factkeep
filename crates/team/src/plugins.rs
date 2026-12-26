@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, At, Dependency, Event, FileRef, Key, Marks, Question, Record, Review, State, Store, StoreError,
-    Version,
+    Act, Artifact, At, Dependency, Event, FileRef, Key, Marks, Question, Record, Review, State, Store,
+    StoreError, Version,
 };
 use factkeep_core::{MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Standing, Stop, day_of, standing, stop};
 
@@ -121,7 +121,9 @@ impl<S: Store> Team<S> {
         let approved = approved_version(&versions, &decisions);
         let before = versions.iter().find(|record| Some(record.version) == approved);
         let newest = versions.iter().rev().find(|record| folder(record).is_some());
-        let Some(newest) = newest else { return Ok(None) };
+        // If a person approved it, it works until one agrees that it goes.
+        let is_there = |newest: &&Record| approved.is_some() || !Artifact::is_trashed(&newest.fact);
+        let Some(newest) = newest.filter(is_there) else { return Ok(None) };
         let old = before.and_then(folder);
         for record in before.into_iter().chain(Some(newest).filter(|newest| Some(newest.version) != approved))
         {

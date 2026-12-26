@@ -233,6 +233,9 @@ pub struct NeedsYes {
     /// Where a yes puts it, if it is a draft and the person chooses no other place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<Key>,
+    /// Whether this version moved it to the trash.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
 }
 
 /// Why something needs a yes.
@@ -265,6 +268,9 @@ pub enum News {
         by: Option<String>,
         /// When.
         at: Timestamp,
+        /// Whether this version moved it to the trash.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        trashed: bool,
     },
     /// Many pages that came from one folder outside. They are one line.
     Folder {
@@ -274,6 +280,9 @@ pub enum News {
         pages: usize,
         /// When the last one came.
         at: Timestamp,
+        /// How many of them were moved to the trash.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        trashed: usize,
     },
     /// An answer to a question of this person.
     Answer {
@@ -286,6 +295,10 @@ pub enum News {
         /// When.
         at: Timestamp,
     },
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// What a person has seen. A server keeps it for each person, and it is no fact.
@@ -353,6 +366,9 @@ pub struct JournalEntry {
     /// What a person said, if it is a decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub judged: Option<Judged>,
+    /// Whether it moved all these pages to the trash.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
 }
 
 /// What kind of thing someone did.
