@@ -43,6 +43,10 @@ pub(crate) struct Entry {
     pub scope: Option<Key>,
     pub question: Option<Question>,
     pub step: Option<StepOf>,
+    /// The page that it is a question about, until someone closes it.
+    under: Option<Key>,
+    /// Whether it is such a question, also after that.
+    is_under: bool,
     pub asked_by: String,
     pub asked_at: Timestamp,
     number: u32,
@@ -88,6 +92,8 @@ pub(crate) struct Index {
     /// The tasks that come after a task, or that its work asked for.
     below: HashMap<Key, BTreeSet<Age>>,
     asked_by: HashMap<String, BTreeSet<Newest>>,
+    /// The questions that stand under a page.
+    under: HashMap<Key, BTreeSet<Newest>>,
     /// The tasks that each name has claimed, the oldest first, also if the time of the claim is over.
     claimed_by: HashMap<String, BTreeSet<Age>>,
     /// What each name worked on, when, and in which instance.
@@ -221,6 +227,9 @@ impl Index {
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
             asked.remove(&newest);
         }
+        if let Some(under) = entry.under.as_ref().and_then(|page| self.under.get_mut(page)) {
+            under.remove(&newest);
+        }
         if let Some(step) = &entry.step {
             if let Some(steps) = self.steps.get_mut(&step.run) {
                 steps.remove(&age);
@@ -258,6 +267,11 @@ impl Index {
             self.below.entry(above.clone()).or_default().insert(age.clone());
         }
         self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
+        let is_under = task.under.is_some();
+        let under = task.under.filter(|under| under.closed.is_none()).map(|under| under.page.key);
+        if let Some(page) = &under {
+            self.under.entry(page.clone()).or_default().insert(newest.clone());
+        }
         self.all.insert(newest);
         for Holder { by, instance, at } in &task.held_by {
             let worked = self.worked.entry(by.clone()).or_default();
@@ -287,6 +301,8 @@ impl Index {
             scope: task.scope,
             question: task.question,
             step: task.step,
+            under,
+            is_under,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
             number: task.number,
@@ -441,12 +457,14 @@ impl Index {
     /// with the same name count.
     pub fn grips(&self, who: &Who, now: Timestamp) -> Vec<Grip> {
         let own = self.claimed(&who.name, now).filter(|(.., held)| !who.chosen || *held == who.instance);
-        own.map(|(key, entry, _)| Grip {
-            task: key.clone(),
-            version: entry.version,
-            scope: entry.scope.clone(),
-        })
-        .collect()
+        // A question gives no right to write, so it takes no limit away.
+        own.filter(|(_, entry, _)| !entry.is_under)
+            .map(|(key, entry, _)| Grip {
+                task: key.clone(),
+                version: entry.version,
+                scope: entry.scope.clone(),
+            })
+            .collect()
     }
 
     /// The task that keeps this caller from claiming another one: it is held, it has a scope, and the caller asked from
@@ -475,6 +493,24 @@ impl Index {
     pub fn asked(&self, name: &str) -> (usize, impl Iterator<Item = &Key>) {
         let asked = self.asked_by.get(name);
         (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The questions that stand under a page, the newest first.
+    pub fn under(&self, page: &Key) -> (usize, impl Iterator<Item = &Key>) {
+        let under = self.under.get(page);
+        (under.map_or(0, BTreeSet::len), under.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The tasks that a person made of an answer, the oldest first.
+    pub fn asked_from(&self, question: &Key) -> Vec<Key> {
+        let from = |key: &&Key| {
+            let entry = self.tasks.get(*key);
+            entry.is_some_and(|entry| {
+                entry.parent.as_ref() == Some(question) && !entry.asked_by.starts_with("agents/")
+            })
+        };
+        let below = self.below.get(question).into_iter().flatten().map(|(.., key)| key);
+        below.filter(from).cloned().collect()
     }
 
     /// How many tasks that this name asked for are not over.

@@ -119,6 +119,12 @@ impl<S: Store> Team<S> {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
         };
+        if let Some(holding) = holding.as_ref().filter(|holding| holding.task.under.is_some()) {
+            return Err(Error::Invalid(format!(
+                "`{}` is a question under a page, and its answer is words: give it with `reply`, and change no page",
+                holding.key
+            )));
+        }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =

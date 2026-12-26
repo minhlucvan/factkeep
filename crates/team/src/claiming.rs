@@ -12,7 +12,7 @@ use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
 use crate::steps::{First, wanted as wanted_by, way_out, with_noes};
-use crate::team::{ROUNDS, Team};
+use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
 const MINUTES: u32 = 30;
@@ -503,7 +503,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Writes a task and its locks. Without `until`, the locks are free again. `None` means that something moved.
-    async fn write_held(
+    pub(crate) async fn write_held(
         &self,
         who: &Who,
         holding: &Holding,
@@ -589,7 +589,7 @@ fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
         .map_err(|error| Error::Invalid(error.to_string()))
 }
 
-fn needed(text: &str, what: &str) -> Result<String, Error> {
+pub(crate) fn needed(text: &str, what: &str) -> Result<String, Error> {
     match text.trim() {
         "" => Err(Error::Invalid(format!("{what} is empty: say what the next one must know"))),
         text => too_long(text, what).map(|()| text.to_owned()),
@@ -605,6 +605,7 @@ pub(crate) fn the_end(note: String) -> String {
 
 /// The versions that an output rests on: what the claim fixed, but not what the same task changes.
 pub(crate) fn sources(inputs: &[Input], changed: impl Fn(&Key) -> bool) -> Vec<Dependency> {
-    let used = inputs.iter().filter(|input| !changed(&input.key));
+    // A task among them, such as one with an answer, says where the work came from. It is nothing to rest on.
+    let used = inputs.iter().filter(|input| !changed(&input.key) && !is_ours(&input.key));
     used.filter_map(|input| Some(Dependency { key: input.key.clone(), version: input.version? })).collect()
 }

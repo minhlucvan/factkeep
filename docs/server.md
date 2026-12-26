@@ -328,6 +328,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
 | `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `tips`, `playbooks`, `playbook`, `runs`, `run`, `start`, `skip`, `stop`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
+| `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
@@ -347,19 +348,26 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
 | 429, 503 | `busy` | Wait as long as `Retry-After` says, then try again |
 
+### Questions under a page
+
+A person asks an agent under a page, and only that agent gets the question. The answer is words, and it changes no page. All of these need `work`, and `under` needs `read`.
+
+| Route | Who | Takes | Gives |
+| --- | --- | --- | --- |
+| `ask_page` | A person | `page` with key and version, `for`, `question` | `question`, the key of its task |
+| `under` | Anyone | `page`, its key | `questions`, the newest first and at most 100, `total`, and `newest`, the version that the page has now. Each says in `about` which version it is about |
+| `reply` | The agent that claimed it | `held`, `text`, and `rests_on`: the pages that it rests on, at the versions that were read | The task, which is done. A page or a version that is not there is refused by name |
+| `keep` | A person | `question`, `saw`, `page` as the version that was read, and `text`, the whole new text of the page | The new version. It names the question and the agent as evidence, and rests on what the answer rested on |
+| `make_work` | A person | `question`, `saw`, `for`, `title`, `goal` | The task. Its inputs are the page and the answer, and `under` names it in `work` |
+| `close` | A person | `question`, `saw` | Nothing. The question no longer stands there, and stays in the history. One without an answer is over |
+
 ### Routes that are not built yet
 
 These come with the change `bring-a-team-into-a-space`. **None of them answers yet.** They stand here so that the pages, the commands and the server are built for the same ones. Each leaves this list when it works. All take `POST` with JSON and need a key, unless the line says otherwise.
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `/v1/team/ask_page` | `work`, a person | `page` with key and version, `for`, `question` | `question`, the key of its task |
-| `/v1/team/reply` | `work`, and the claim | `held`, `text`, `rests_on` | The task, which is done. It is the one thing that an agent may write that only sees |
-| `/v1/team/under` | `read` | `page` | The questions under a page with their answers, and the newest version of the page |
-| `/v1/team/keep` | `work`, a person | `question`, `saw`, `page` as the version that was read, `text` | The new version of the page |
-| `/v1/team/make_work` | `work`, a person | `question`, `saw`, `for`, `title`, `goal`, `needs_yes` | The task |
-| `/v1/team/close` | `work`, a person | `question`, `saw` | Nothing |
-| `/v1/team/assign` | `work` | Each task can also say `needs_yes` | As today |
+| `/v1/team/make_work`, `assign` | `work` | Each task can also say `needs_yes` | As today |
 | `/v1/team/agents` | `read` | Nothing | Each agent: the version that counts and the one that waits, its place, tools and window, how it stands, its trial, and when it was last heard from |
 | `/v1/team/member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
 | `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |
