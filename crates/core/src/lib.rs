@@ -16,7 +16,7 @@ pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
     blocks, find, left_out, number, problems, standing, weight,
 };
-pub use past::public_by;
+pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use review::{Finding, Reason, review};
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};

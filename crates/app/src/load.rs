@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_contract::{
     Act, At, Dependency, Key, Page, Record, Review, Status, Store, StoreError, Unreadable, Version, is_kept,
 };
-use factkeep_core::{public_by, review};
+use factkeep_core::{Standing, review, standing, versions_public_by};
 
 use crate::{Decision, Error, Facts, Finding, Reason, Seen, View};
 
@@ -152,6 +152,10 @@ impl<S: Store> Facts<S> {
         let mut keys: Vec<Key> =
             theirs.map(Review::decision_key).filter(|key| !about.contains_key(key)).collect();
         let mut decisions = self.readable(std::mem::take(&mut keys), at, history).await?;
+        if !history {
+            let hidden = hidden_decisions(about, &decisions);
+            decisions.extend(self.readable(hidden, at, true).await?);
+        }
         let has_words = |record: &&Record| match act(record) {
             Some(Act::Refuse) => true,
             Some(Act::Approve) => record.fact.rests_on.iter().any(|about| named.contains(&about.key)),
@@ -205,22 +209,39 @@ impl<S: Store> Facts<S> {
 
     fn judge(&self, read: Read, within_days: u32) -> Result<Loaded, Error> {
         let Read { versions, unreadable, decisions } = read;
-        let all = || versions.values().chain(decisions.values());
-        let shown: Vec<Record> = match self.view {
-            View::PublicBy(date) => public_by(&all().flatten().cloned().collect::<Vec<_>>(), date),
-            _ => all().filter_map(|all| all.last().cloned()).collect(),
+        let others = || decisions.iter().filter(|(key, _)| !versions.contains_key(*key)).map(|(_, all)| all);
+        let all = || versions.values().chain(others());
+        let public = if let View::PublicBy(date) = self.view {
+            let every: Vec<Record> = all().flatten().cloned().collect();
+            let mut public = Versions::new();
+            for record in versions_public_by(&every, date) {
+                public.entry(record.key.clone()).or_default().push(record.clone());
+            }
+            Some(public)
+        } else {
+            None
         };
+        let newest = |all: &Vec<Record>| all.last().cloned();
+        let shown: Vec<Record> = match &public {
+            Some(public) => public.values().filter_map(newest).collect(),
+            None => all().filter_map(newest).collect(),
+        };
+        let mut decided = decided(&shown, |key| match &public {
+            Some(public) => public.get(key),
+            None => decisions.get(key).or_else(|| versions.get(key)),
+        });
         let mut reasons: BTreeMap<Key, Vec<Reason>> = review(&shown, self.horizon(within_days)?)
             .into_iter()
             .map(|finding| (finding.key, finding.reasons.into_iter().map(Reason::from).collect()))
             .collect();
-        let mut decided = decided(&shown);
         let seen = |record: Record| {
             let mut reasons = reasons.remove(&record.key).unwrap_or_default();
             let decision = decided.remove(&record.key);
+            if decision.is_some() {
+                reasons.retain(|reason| *reason != Reason::Proposed);
+            }
             let retired = matches!(record.fact.status, Status::Wrong | Status::Superseded);
             if let Some(Decision { act: Act::Refuse, by, why }) = decision.as_ref().filter(|_| !retired) {
-                reasons.retain(|reason| *reason != Reason::Proposed);
                 reasons.push(Reason::Refused { by: by.clone(), why: why.clone() });
             }
             (record.key.clone(), Seen { record, reasons, decision })
@@ -239,23 +260,44 @@ fn act(record: &Record) -> Option<Act> {
     Review::read(&record.fact).and_then(Result::ok).map(|review| review.act)
 }
 
-/// What was decided about the shown version of each fact, by its key.
-fn decided(shown: &[Record]) -> BTreeMap<Key, Decision> {
-    let versions: BTreeMap<&Key, Version> =
-        shown.iter().map(|record| (&record.key, record.version)).collect();
+/// The keys of decisions whose newest record says nothing about the newest version of their fact, though an earlier one
+/// may. A decision is never older than its version, so most facts that changed after a decision need no second look.
+fn hidden_decisions(about: &Versions, decisions: &Versions) -> Vec<Key> {
+    let hidden = |(key, versions): (&Key, &Vec<Record>)| {
+        let decision_key = Review::decision_key(key);
+        let record = versions.last()?;
+        let newest = decisions.get(&decision_key).or_else(|| about.get(&decision_key))?.last()?;
+        let decides = matches!(act(newest), Some(Act::Approve | Act::Refuse))
+            && Review::version_of(newest, key) == Some(record.version);
+        (!decides && newest.version > Version(1) && newest.commit >= record.commit).then_some(decision_key)
+    };
+    about.iter().filter(|(key, _)| !is_kept(key)).filter_map(hidden).collect()
+}
+
+/// What was decided about the shown version of each fact, by its key, given the versions of a decision that the view
+/// may show.
+fn decided<'a>(
+    shown: &[Record],
+    decisions: impl Fn(&Key) -> Option<&'a Vec<Record>>,
+) -> BTreeMap<Key, Decision> {
     let mut said: BTreeMap<&Dependency, Vec<&Record>> = BTreeMap::new();
-    let mut decisions = Vec::new();
     for review in shown.iter().filter(|record| Review::is_review_key(&record.key)) {
-        let (Some(act), Some(about)) = (act(review), review.fact.rests_on.first()) else { continue };
-        if act == Act::Comment {
+        if let (Some(Act::Comment), Some(about)) = (act(review), review.fact.rests_on.first()) {
             said.entry(about).or_default().push(review);
-        } else if review.key == Review::decision_key(&about.key)
-            && versions.get(&about.key) == Some(&about.version)
-        {
-            decisions.push((act, review, about));
         }
     }
-    let decision = |(act, review, about): (Act, &Record, &Dependency)| {
+    let decided = |record: &Record| {
+        // This shows what the writer said, whoever it was, so every decision is taken. Nothing is allowed by it.
+        let stand = standing(record, &[], decisions(&Review::decision_key(&record.key))?, |_| true);
+        let act = match stand.standing {
+            Standing::Approved => Act::Approve,
+            Standing::Refused => Act::Refuse,
+            Standing::Waiting(_) => return None,
+        };
+        let about = Dependency { key: record.key.clone(), version: record.version };
+        Some((act, stand.decision?, about))
+    };
+    let decision = |(act, review, about): (Act, &Record, Dependency)| {
         // The words of an approval are written together with it. A refusal rests on every open comment of that person:
         // who refuses again adds only words, because the decision stays the same.
         let with = |comment: &&&Record| match act {
@@ -265,12 +307,12 @@ fn decided(shown: &[Record]) -> BTreeMap<Key, Decision> {
             }
             _ => comment.commit == review.commit,
         };
-        let words = said.get(about).into_iter().flatten().filter(with).max_by_key(|comment| comment.commit);
+        let words = said.get(&about).into_iter().flatten().filter(with).max_by_key(|comment| comment.commit);
         let why = words.map(|comment| comment.fact.text.clone());
         let by = review.by.agent.clone().or_else(|| review.by.person.clone());
-        (about.key.clone(), Decision { act, by, why })
+        (about.key, Decision { act, by, why })
     };
-    decisions.into_iter().map(decision).collect()
+    shown.iter().filter_map(decided).map(decision).collect()
 }
 
 pub(crate) fn flat(versions: &Versions) -> Vec<Record> {

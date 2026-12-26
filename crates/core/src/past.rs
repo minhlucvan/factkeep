@@ -9,6 +9,18 @@ use crate::spread::spread;
 /// Pass every version of the facts and of everything they rest on. A version whose sources are not all there is
 /// left out: a missing fact weakens a test, and an early one ruins it.
 pub fn public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
+    let mut shown: BTreeMap<&Key, &Record> = BTreeMap::new();
+    for record in versions_public_by(history, date) {
+        let newest = shown.entry(&record.key).or_insert(record);
+        if record.version > newest.version {
+            *newest = record;
+        }
+    }
+    shown.into_values().cloned().collect()
+}
+
+/// Every version that may appear by `date`, in the order given. The rule is that of [`public_by`].
+pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<&Record> {
     fn node(record: &Record) -> (&Key, Version) {
         (&record.key, record.version)
     }
@@ -21,15 +33,7 @@ pub fn public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
         record.fact.rests_on.iter().map(move |source| ((&source.key, source.version), node(record)))
     });
     let hidden = spread(links, too_early.map(node).collect());
-
-    let mut shown: BTreeMap<&Key, &Record> = BTreeMap::new();
-    for record in history.iter().filter(|record| !hidden.contains(&node(record))) {
-        let newest = shown.entry(&record.key).or_insert(record);
-        if record.version > newest.version {
-            *newest = record;
-        }
-    }
-    shown.into_values().cloned().collect()
+    history.iter().filter(|record| !hidden.contains(&node(record))).collect()
 }
 
 /// The first moment a record may appear, before looking at its sources.

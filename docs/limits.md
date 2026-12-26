@@ -97,7 +97,6 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
 - Without a server, `approved by` is only what the writer said, as with every name. Over MCP, `proved` is then `false`. No MCP tool can write a decision, but an agent with a shell can.
 - `history` does not show which older version was approved. On a server, the MCP tool `read` with a `version` does.
-- A decision that is made again about an older version hides the one about the newest version in `get`, `find` and `check`, on the command line and over MCP. The web app, the tasks and `read` still know it. Decide about the newest version again.
 
 ## Teams of agents
 
