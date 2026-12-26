@@ -583,7 +583,7 @@ function drawAgents(view) {
   header();
   const keys = Map.groupBy(view.keys ?? [], (line) => line.name);
   const known = new Set(view.agents.map((agent) => agent.key));
-  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0, ...whose(keys.get(name)) }));
+  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0 }));
   const all = [...view.agents, ...others];
   const part = (name, wanted, none) => {
     const found = all.filter((one) => one.key.startsWith("people/") === wanted).sort((one, two) => one.key.localeCompare(two.key));
@@ -595,12 +595,6 @@ function drawAgents(view) {
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Agents"),
     secret && secretCard(), manages && keyForm(view), loginsPart(view.mine),
     part("Agents", false, "No agent yet. An agent needs a key, and what it is stands in an artifact below agents/."), part("People", true)));
-}
-
-/** What the list of agents says of the others. This one only has a key. */
-function whose(lines) {
-  const owner = lines.filter((line) => line.kind === "agent").sort((one, two) => one.made_at.localeCompare(two.made_at)).at(-1)?.owner;
-  return { owner, by_hand: !owner && lines.some((line) => line.kind === "hand" && isGood(line)) };
 }
 
 function agentCard(agent, keys, view) {

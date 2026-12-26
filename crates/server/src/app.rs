@@ -123,16 +123,15 @@ pub(crate) fn agents(server: &Server, caller: &Caller, desk: &Desk<Guarded>) -> 
     }
     let owners = server.folder.keys().owners(&caller.key.workspace)?;
     let good = server.folder.keys().good_ones(&caller.key.workspace)?;
-    let with_a_key = |by_hand: bool| -> BTreeSet<&str> {
-        let some = good.iter().filter(|line| line.is_agent() && line.parent.is_none() == by_hand);
-        some.map(|line| line.name.as_str()).collect()
-    };
-    let (by_hand, logged_in) = (with_a_key(true), with_a_key(false));
+    let with_a_key = || good.iter().filter(|line| line.is_agent());
+    let by_hand: BTreeSet<&str> =
+        with_a_key().filter(|line| line.parent.is_none()).map(|line| line.name.as_str()).collect();
     let mut agents = known;
     let named: BTreeSet<String> =
         agents.iter().filter_map(|agent| Some(agent["key"].as_str()?.to_owned())).collect();
-    // Whoever works or logged in without a description of itself. One who works may also be a person.
-    let others: BTreeSet<&str> = works.keys().map(String::as_str).chain(logged_in).collect();
+    // Whoever works or has a key, without a description of itself. One who works may also be a person.
+    let others: BTreeSet<&str> =
+        works.keys().map(String::as_str).chain(with_a_key().map(|line| line.name.as_str())).collect();
     agents.extend(others.into_iter().filter(|name| !named.contains(*name)).map(|name| json!({"key": name})));
     for agent in &mut agents {
         let name = agent["key"].as_str().unwrap_or_default().to_owned();

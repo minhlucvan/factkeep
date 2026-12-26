@@ -658,6 +658,9 @@ fn each_agent_names_its_owner() {
     let di = folder.key("acme", "people/di", "read").1;
     let (gone, _) = folder.key("acme", "agents/gone", "work");
     let hand = folder.key("acme", "agents/by-hand", "work").1;
+    // It has a key and nothing else: no description, no task and no login.
+    let (quiet, _) = folder.key("acme", "agents/quiet", "read");
+    folder.key("beta", "agents/quiet-elsewhere", "work");
     let elsewhere = folder.key("beta", "people/eve", "work").1;
     let server = folder.serve();
     end(&folder, &gone);
@@ -687,10 +690,13 @@ fn each_agent_names_its_owner() {
         line("agents/gone", Value::Null, false),
         line("agents/mine", json!("people/ana"), false),
         line("agents/nobody", Value::Null, false),
+        line("agents/quiet", Value::Null, true),
         line("agents/taken", json!("people/cy"), false),
     ];
     assert_eq!(shown(), wanted);
     end(&folder, &mine.id);
+    end(&folder, &quiet);
+    wanted.remove(4);
     wanted.remove(2);
     assert_eq!(shown(), wanted);
 }
