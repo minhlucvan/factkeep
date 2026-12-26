@@ -150,7 +150,7 @@ fn be(order: &Order, name: &Key, once: bool, desktop: &Desktop) -> Result<String
     };
     let mut text = order.text().replace("{agent}", name.as_str()).replace("{name}", &how);
     for (record, words) in office.approved_below(&Key::parse("handbook").map_err(wrong)?)? {
-        text += &handbook("Of this space", &record, &words);
+        text += &handbook("Of this space", &record, words.as_deref());
     }
     let own = office.agent(name.as_str())?;
     let tools = office.seat(&own).tools;
@@ -158,7 +158,7 @@ fn be(order: &Order, name: &Key, once: bool, desktop: &Desktop) -> Result<String
         place.tools.insert(name.clone(), tools);
         Ok(())
     })?;
-    text += &handbook("Your own", &own, &office.words(&own)?);
+    text += &handbook("Your own", &own, Some(&office.words(&own)?));
     Ok(text)
 }
 
@@ -168,14 +168,21 @@ fn wrong(error: impl std::fmt::Display) -> Error {
 
 /// One handbook as a part of an order. A person approved it, so it stands here as it is, without signs that a terminal
 /// would obey.
-fn handbook(whose: &str, record: &Record, words: &str) -> String {
+fn handbook(whose: &str, record: &Record, words: Option<&str>) -> String {
     let (key, version) = (&record.key, record.version.0);
+    let title = format!("\n---\n\n**{whose}: `{key}`, version {version}**\n\n");
+    // Without the version it would be the newest one, which may be one that nobody approved.
+    let get = format!("`factkeep artifact get {key}@{version}`");
+    let Some(words) = words else {
+        return title
+            + &format!("Its words are not here. It counts as well, so get it and read it: {get}.\n");
+    };
     let mut shown: String =
         words.lines().take(MOST_LINES).map(|line| format!("{}\n", visible(line))).collect();
     if words.lines().nth(MOST_LINES).is_some() {
-        shown += &format!("\nThis is only its beginning. Read all of it: `factkeep artifact get {key}`.\n");
+        shown += &format!("\nThis is only its beginning. Read all of it: {get}.\n");
     }
-    format!("\n---\n\n**{whose}: `{key}`, version {version}**\n\n{shown}")
+    title + &shown
 }
 
 /// The session whose window waits. A helper that is named by hand does not wait for the window.

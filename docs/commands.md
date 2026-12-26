@@ -584,7 +584,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 
 **The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
 
-**An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. In a program that does not tell its windows apart, the order says how the agent names itself.
+**An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. The first 50 approved pages below `handbook/` stand in it with their words. The others, and those without words such as a table, are named with the command that gets the approved version. In a program that does not tell its windows apart, the order says how the agent names itself.
 
 `factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
 

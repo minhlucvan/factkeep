@@ -203,6 +203,13 @@ Four tests of the server failed before the routes were there. The walk `pages` f
 
 The walk `spaces` failed before the pages were there. It failed again after a second space was made: the page that was open went on with addresses that name no space. A draft below `sys/` counted as a page until `a_draft_is_in_no_list`.
 
+### Pages of the handbook that have no words, 4.2
+
+Found by reading. `cargo test -p factkeep --test server starting`: `6 passed; 2 failed`.
+
+- One approved table or folder below `handbook/` stopped `factkeep start` for every agent of the space.
+- The order looked only at the first 50 pages, also those that nobody approved. So 50 proposals with early names pushed every approved rule out, without a word.
+
 ### Collections and the trash, 3.4
 
 Each test failed before its part was there: the rule for fields, the rule for views, the five routes (404), and the three walks (`never: the table`). Later findings, each with a test or a picture first:
@@ -497,6 +504,10 @@ The 45 breaks of 1.1 to 1.4 ran once more, because the round changed a lot. All 
 | The tools of a version without a yes count | the same |
 | Damaged settings are shown in every window | Nothing at first. `a_window_without_an_agent_notices_nothing` now tries that |
 
+### Pages of the handbook that have no words, 4.2
+
+Four breaks, all noticed: such a page stops the start, only the first 50 pages are looked at, what does not fit is not named, and the command in the order gets the newest version instead of the approved one.
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -775,6 +786,19 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 - A handbook shows the hashes of its files. The person must open `AGENTS.md` before they see a word of it.
 - The page of a draft does not say where it will stand, and a person cannot choose another place.
 - The board said that 152 things wait for the person, when Today said that none does. It counts each page of the folder, and the spec says that those wait for no yes.
+
+### The test that kills a writer at any moment
+
+`a_kill_at_any_moment_leaves_whole_commits` failed in two full runs here, with 24 and 26 commits where it wants more than 30. It now makes up to 60 more turns of the same kind until there are enough. The 30 turns, their waiting times and every check stay.
+
+| Tried | Before | Now |
+| --- | --- | --- |
+| Three runs at once with the background priority of macOS | 3 failed: 21, 25 and 26 commits | 3 passed: 31 commits each, after 39 to 44 turns |
+| Not slowed down | Passes | 91 commits after 30 turns |
+| A commit holds only one of the two facts | Not tried | Fails at turn 1 |
+| The same, but only after 20 commits | Not tried | Fails at turn 53 |
+| The store does not take back what a killed program left | Not tried | Fails at turn 0 |
+| The writer writes nothing | Not tried | Fails after 90 turns: "the writers made 0 commits, and more than 30 are needed" |
 
 ## Not run
 
