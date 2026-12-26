@@ -290,3 +290,23 @@ pub fn sent(sent: &Sent) -> String {
 pub fn assigned(assigned: &Assigned) -> String {
     assigned.tasks.iter().map(|task| format!("{task}  asked for\n")).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use factkeep_contract::{Key, Version};
+
+    use super::*;
+
+    /// Whoever cannot decide here must not be told to run a command that will be refused.
+    #[test]
+    fn a_result_in_doubt_is_shown_where_it_can_be_decided() {
+        let one = |key: &str| Dependency { key: Key::parse(key).unwrap(), version: Version(2) };
+        let doubt = Doubt { result: one("reports/may"), because: one("playbooks/round-down") };
+        let person = ForPerson { doubted: vec![doubt], doubted_total: 1, ..ForPerson::default() };
+        let own = waiting(&person, None);
+        assert!(own.contains("factkeep refuse reports/may WHY --saw 2"), "{own}");
+        let computer = waiting(&person, Some("https://facts.example.com/"));
+        assert!(computer.contains("https://facts.example.com/w/reports/may"), "{computer}");
+        assert!(!computer.contains("factkeep approve"), "{computer}");
+    }
+}
