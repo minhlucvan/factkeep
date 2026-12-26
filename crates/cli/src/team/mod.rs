@@ -6,11 +6,13 @@ mod playbooks;
 mod show;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push, Query, Reply, Stage, TipsAsk,
+    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Query, Reply, Stage,
+    TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -18,7 +20,8 @@ use serde_json::{Value, json};
 use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
-pub use office::{Me, Office, Waits, files_of, page_of, refusal};
+use office::Answered;
+pub use office::{Me, Office, Waits, files_of, page_of, refusal, whole_pages};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -36,6 +39,41 @@ pub struct Desktop {
     pub typed: Option<String>,
     pub author: Author,
     pub clock: Clock,
+}
+
+/// What waits for an agent.
+#[derive(Default)]
+pub struct Work {
+    /// How many tasks it could claim now.
+    pub ready: usize,
+    /// How many it holds.
+    pub holds: usize,
+    /// The agents without a window that have work. Only admin looks after them.
+    pub beside: Vec<Key>,
+}
+
+impl Work {
+    fn is_some(&self) -> bool {
+        self.ready + self.holds + self.beside.len() > 0
+    }
+}
+
+/// The agent that comes with a space, and looks after the ones without a window.
+pub const ADMIN: &str = "agents/admin";
+
+/// What waits for this agent. With `waits` it can take a while, and still find nothing.
+fn work(office: &Office, is_admin: bool, waits: bool) -> Answered<Work> {
+    let one = |inbox: Inbox, beside| Work { ready: inbox.ready_total, holds: inbox.holds.len(), beside };
+    if !is_admin {
+        return Ok(one(office.inbox(waits.then_some(None))?, Vec::new()));
+    }
+    let (beside, upto) = office.beside()?;
+    let found = one(office.inbox(None)?, beside);
+    if waits && !found.is_some() {
+        // What was written while it looked ends this at once.
+        office.changed(upto)?;
+    }
+    Ok(found)
 }
 
 /// A task that is held: by the folder around us, or by a claim that was named.
@@ -129,10 +167,94 @@ impl Desktop {
         })
     }
 
-    /// How many tasks this agent could claim now, and how many it holds.
-    pub fn waiting(&self) -> Result<(usize, usize), Problem> {
-        let inbox = self.office()?.0.inbox(None)?;
-        Ok((inbox.ready_total, inbox.holds.len()))
+    /// What waits for this agent now.
+    pub fn waiting(&self) -> Result<Work, Problem> {
+        let office = self.office()?.0;
+        Ok(work(&office, office.me()?.name == ADMIN, false)?)
+    }
+
+    /// Waits until there is work, and counts it for this day. `None` means that this agent began `most` today already.
+    /// If the window is not this agent any more, it finds nothing.
+    pub fn wait_for_work(&self, most: u32, is_still: impl Fn() -> bool) -> Result<Option<Work>, Problem> {
+        let office = self.office()?.0;
+        let me = office.me()?;
+        let mut pause = 1;
+        let found = loop {
+            let looked = work(&office, me.name == ADMIN, true);
+            if !is_still() {
+                return Ok(Some(Work::default()));
+            }
+            match looked {
+                Ok(found) if found.is_some() => break found,
+                Ok(_) => pause = 1,
+                // The server may only have been started again, and nobody is here to look.
+                Err(refusal) if refusal.code == "network" => {
+                    std::thread::sleep(Duration::from_secs(pause));
+                    pause = (pause * 2).min(60);
+                }
+                Err(refusal) => return Err(refusal.into()),
+            }
+        };
+        if found.ready == 0 && found.beside.is_empty() {
+            return Ok(Some(found));
+        }
+        Ok(self.count_one(&me, most)?.then_some(found))
+    }
+
+    /// Waits for a task that this window was not told of, and gives all that are ready then, each with its version.
+    /// `None` means that it waits no more: it holds one, it is another agent now, or it began `most` today.
+    pub fn wait_for_news(
+        &self,
+        most: u32,
+        told: &[String],
+        is_still: impl Fn() -> bool,
+    ) -> Result<Option<Vec<String>>, Problem> {
+        let office = self.office()?.0;
+        let me = office.me()?;
+        let is_admin = me.name == ADMIN;
+        let look = || -> Answered<Option<Vec<String>>> {
+            // First up to where it is known, so that nothing is missed between the two.
+            let board = office.ready(if is_admin { 200 } else { 1 })?;
+            let inbox = office.inbox(None)?;
+            if !inbox.holds.is_empty() {
+                return Ok(None);
+            }
+            let beside = if is_admin { office.beside()?.0 } else { Vec::new() };
+            let others = board.lines.into_iter().map(|asked| asked.line);
+            let others =
+                others.filter(|line| line.agent.as_ref().is_some_and(|agent| beside.contains(agent)));
+            let ready = inbox.ready.into_iter().chain(others);
+            let ready: Vec<_> = ready.map(|line| format!("{}@{}", line.key, line.version.0)).collect();
+            if ready.iter().all(|task| told.contains(task)) {
+                office.changed(board.upto)?;
+                return Ok(Some(Vec::new()));
+            }
+            Ok(Some(ready))
+        };
+        let mut pause = 1;
+        while is_still() {
+            match look() {
+                Ok(None) => return Ok(None),
+                Ok(Some(ready)) if ready.is_empty() => pause = 1,
+                Ok(Some(ready)) if is_still() => {
+                    return Ok(self.count_one(&office.me()?, most)?.then_some(ready));
+                }
+                Ok(Some(_)) => {}
+                Err(refusal) if refusal.code == "network" => {
+                    std::thread::sleep(Duration::from_secs(pause));
+                    pause = (pause * 2).min(60);
+                }
+                Err(refusal) => return Err(refusal.into()),
+            }
+        }
+        Ok(None)
+    }
+
+    /// Counts that this agent begins once more today, unless it did so `most` times.
+    fn count_one(&self, me: &Me, most: u32) -> Result<bool, Problem> {
+        let counted = ["waits", &me.store, me.workspace.as_deref().unwrap_or_default(), &me.name].join(" ");
+        let day: String = (self.clock)().to_string().chars().take_while(|letter| *letter != 'T').collect();
+        Ok(settings::count(&counted, &day, most, true)?)
     }
 
     /// The same for a write that names no claim.
@@ -453,6 +575,9 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
             shown += &format!("{key}  version {}  approved\n", version.0);
         }
         json["decisions"] = json!(decisions);
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+        shown += &format!("A person reads it, and says yes or no, at {page}\n");
+        json["page"] = json!(page);
     }
     Ok(Said::new(shown, json))
 }

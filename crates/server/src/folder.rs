@@ -10,6 +10,8 @@ use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::shapes::Role;
 
 use crate::keys::{KeyLine, Keys, random};
+use crate::seed;
+use crate::workspace::Workspace;
 
 const KEYS: &str = "keys.db";
 const LOCK: &str = "server.lock";
@@ -116,7 +118,9 @@ impl Folder {
     ) -> Result<Option<(KeyLine, String)>, Error> {
         let address = random()?[..16].to_owned();
         self.add_workspace(&address)?;
-        let made = self.keys.add_space(&address, title, person, from);
+        let filled = Workspace::open(&self.workspace(&address), "", &self.clock)
+            .and_then(|space| seed::fill(&space, person));
+        let made = filled.and_then(|()| self.keys.add_space(&address, title, person, from));
         if !matches!(made, Ok(Some(_))) {
             // It was made a moment ago, nobody has a key to it, and its name is in no answer.
             let _ = fs::remove_dir_all(self.workspace(&address));

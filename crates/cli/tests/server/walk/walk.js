@@ -1275,6 +1275,11 @@ async function pages(step) {
   const side = () => all("#side a").map((link) => link.textContent.trim());
   const open = (name) => all("#side button[aria-expanded]").find((it) => it.getAttribute("aria-label") === name);
   const words = `---\nprice: 3.20\n---\n# Taste\n\nMild and **light**, see [the shop](https://example.com/tea) or [this](javascript:top.postMessage(1,"*")).\n\n- [x] tried\n- [ ] written\n\n| Tea | Price |\n| --- | ---: |\n| Sencha | 3 |\n\n<b onclick="x">bold</b> ${EVIL}\n\n<div>\nraw\n</div>\n`;
+  await step("a space without a page says so, in the list and beside it", async () => {
+    await load("/pages");
+    await until("both", () => text("#side").includes("There are no pages yet.") && text().includes("There are no pages yet."));
+    is("nothing else to press", !one("#tree a, #main a"));
+  });
   await push("people/di", [document_("teas/green", null, words, "Green tea"), document_("teas/black/assam", null, "Strong", "Assam"), document_("teas", null, "All of them", "Our teas"), document_("garden", null, "Grass", "Garden")]);
 
   await step("the list shows the first pages, and the old ones are one click away", async () => {
@@ -1448,7 +1453,7 @@ async function spaces(step) {
     const there = link.getAttribute("href");
     await load(there);
     is("its name", text(".space > summary").includes("The garden"));
-    await until("empty", () => text().includes("There are no pages yet"));
+    await until("only what a new space begins with", () => text("#side").includes("handbook"));
     is("nothing of the other one", !text("body").includes("Only here"));
     one(".space > summary").click();
     const back = await until("the way back", () => all(".space li a").find((it) => it.getAttribute("href") !== there));

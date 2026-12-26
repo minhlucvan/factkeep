@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::args::Login;
 use crate::problem::Problem;
 use crate::settings::{Agents, Logins};
+use crate::team::whole_pages;
 use crate::{Said, locate};
 
 const WHERE: &str = "give the key on standard input, or in FACTKEEP_KEY";
@@ -37,7 +38,7 @@ pub fn login(asked: &Login, typed: Option<&str>, here: &Path, author: &Author) -
         ));
     }
     match (name, address) {
-        (Some(name), _) => agent(&locate::agent(name)?, address.as_deref(), typed, here, author),
+        (Some(name), _) => agent(&locate::agent(name)?, address.as_deref(), typed, here, author, true),
         (None, Some(address)) => person(address, computer.as_deref(), author),
         (None, None) => {
             Err(Error::Invalid("name the server: factkeep login https://YOUR.SERVER".into()).into())
@@ -263,13 +264,15 @@ fn join(stranger: &Client, computer: Option<&str>, coming: Option<Coming>) -> Re
     ))
 }
 
-/// Gives an agent a key of its own, or finds the one that it has here.
-fn agent(
+/// Gives an agent a key of its own, or finds the one that it has here. `binds` says whether this session is that agent
+/// from now on, unless a name is set for the command.
+pub fn agent(
     name: &Key,
     address: Option<&str>,
     typed: Option<&str>,
     here: &Path,
     author: &Author,
+    binds: bool,
 ) -> Result<Said, Problem> {
     let address = match address {
         Some(address) => Address::parse(address, here)?,
@@ -305,12 +308,16 @@ fn agent(
         let me = if let Some(me) = known {
             me
         } else {
-            let made: Value = owner.tell("/v1/login/agent", &json!({"as": name}))?;
+            let made: Value =
+                owner.tell("/v1/login/agent", &json!({"as": name})).map_err(|mut refusal| {
+                    refusal.message = whole_pages(&server, &refusal.message);
+                    refusal
+                })?;
             place.keys.insert(name.clone(), secret(&made)?);
             made["key"].clone()
         };
         // Helpers that share a session say who they are, and leave the session to the agent they help.
-        if let (None, Some(session)) = (&named, &author.session) {
+        if let (true, None, Some(session)) = (binds, &named, &author.session) {
             place.remember(session, name.clone());
         }
         Ok(me)

@@ -146,3 +146,4 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
   .week-day { position: static; width: auto; height: auto; clip-path: none; }
 }
 .collection .short { white-space: nowrap; }
+.collection :is(th, td) bdi { overflow-wrap: inherit; }
