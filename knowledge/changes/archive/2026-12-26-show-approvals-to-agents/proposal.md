@@ -2,7 +2,7 @@
 
 ## Why
 
-A person approves a fact, and the agent that reads it next is not told. `get` over MCP still says `proposed`, and nothing else. So the agent cannot tell a checked price from a guess, which is the main thing it should learn from a shared memory. The command line shows the approval, and [the limits](../../../docs/limits.md) name this gap. We met it on 26 December 2026, when agents of another program read a price that a person had just approved.
+A person approves a fact, and the agent that reads it next is not told. `get` over MCP still says `proposed`, and nothing else. So the agent cannot tell a checked price from a guess, which is the main thing it should learn from a shared memory. The command line shows the approval, and [the limits](../../../../docs/limits.md) name this gap. We met it on 26 December 2026, when agents of another program read a price that a person had just approved.
 
 `review` already promises that an answer about a fact names who approved it. MCP does not keep that promise.
 
@@ -34,5 +34,5 @@ An answer gets longer only for a fact that is approved. The descriptions of the 
 
 - Approving over MCP. A person does that in the app or on the command line.
 - Decisions in `history`, version by version.
-- Decisions that a program writes without MCP on a store without a server, such as with `factkeep add`. [The limits](../../../docs/limits.md) name that already.
+- Decisions that a program writes without MCP on a store without a server, such as with `factkeep add`. [The limits](../../../../docs/limits.md) name that already.
 - Documents without a claimed task. The same trial showed that gap, and it needs a plan of its own.
