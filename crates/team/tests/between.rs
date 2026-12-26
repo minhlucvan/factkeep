@@ -12,11 +12,12 @@ use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, w
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     Act as Judged, At, Author, Changed, CommitId, Committed, Dependency, Expected, Fact, Key, Kind, Page,
-    Record, State, Status, Store, StoreError, Version, Write,
+    Record, Stands, State, Status, Store, StoreError, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Assign, ClaimAsk, Decided, Held, Judge, Made, NewTask, Push, Query, Role, Skip, Start, Started, Stop, Who,
+    Assign, ClaimAsk, Decided, Held, Judge, Made, NewTask, Push, Query, Role, SetMember, Skip, Start,
+    Started, Stop, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -890,6 +891,47 @@ fn a_draft_goes_to_one_place_and_replaces_nothing() {
                 "one of both counts"
             );
         },
+    );
+}
+
+/// Scenario: page-questions: An agent on trial makes a page
+#[test]
+fn a_trial_and_a_first_page_never_cross() {
+    at_every_call(
+        |world| {
+            let task = world.assign(vec![new("write")]).remove(0);
+            world.claim_named(&two(), &task).unwrap().held
+        },
+        |team, held| {
+            let push = Push { artifacts: vec![made("shop/offer", None, "Buy")], ..nothing(Some(held)) };
+            block_on(team.push(&two(), &push)).unwrap();
+        },
+        |world, _| {
+            let trial = SetMember { agent: two().name, stands: Stands::Trial { results: 5 } };
+            block_on(world.team.set_member(&common::ana(), &trial)).unwrap();
+        },
+        |world, held| {
+            // The trial was there before the page, in each round.
+            assert!(world.get("shop/offer").is_none(), "a page of an agent on trial stands among the pages");
+            assert_eq!(world.task(&held.task).drafts.len(), 1);
+        },
+    );
+    // Whoever is taken out in between writes nothing.
+    at_every_call(
+        |world| {
+            let task = world.assign(vec![new("write")]).remove(0);
+            world.claim_named(&two(), &task).unwrap().held
+        },
+        |team, held| {
+            let push = Push { artifacts: vec![made("shop/offer", None, "Buy")], ..nothing(Some(held)) };
+            let pushed = block_on(team.push(&two(), &push));
+            assert!(matches!(pushed, Ok(_) | Err(Error::Out(_))), "{pushed:?}");
+        },
+        |world, _| {
+            let out = SetMember { agent: two().name, stands: Stands::Out };
+            block_on(world.team.set_member(&common::ana(), &out)).unwrap();
+        },
+        |world, _| assert!(world.get("shop/offer").is_none(), "one that is out wrote a page"),
     );
 }
 

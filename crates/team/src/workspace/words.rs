@@ -101,10 +101,15 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
              one is right as it is, write why into `{STAYS}`, such as `{{\"{first}\": \"Each price still holds\"}}`.\n"
         );
     }
-    if task.needs_yes {
-        text += "\n## Who says that it is good\n\nA person must approve what you hand in, so this task cannot end without a \
-                 result. If they refuse it, the task is open again with their words.\n";
-        if task.step.is_none() {
+    if task.needs_yes || claimed.on_trial {
+        text += "\n## Who says that it is good\n\n";
+        text += if task.needs_yes {
+            "A person must approve what you hand in, so this task cannot end without a result."
+        } else {
+            "You are on trial, so what you hand in waits for the yes of a person."
+        };
+        text += " If they refuse it, the task is open again with their words.\n";
+        if task.step.is_none() && task.question.is_none() {
             text += "\nA new page is a draft until then. Give it the name of the place where it should stand, and the yes \
                      puts it there.\n";
         }

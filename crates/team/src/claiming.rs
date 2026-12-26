@@ -185,7 +185,7 @@ impl<S: Store> Team<S> {
                     tips,
                     instructions,
                     from_outside,
-                    on_trial: self.trial_of(who).0,
+                    on_trial: self.is_on_trial(who),
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -279,7 +279,7 @@ impl<S: Store> Team<S> {
             tips,
             instructions,
             from_outside,
-            on_trial: self.trial_of(who).0,
+            on_trial: self.is_on_trial(who),
         }))
     }
 
@@ -348,7 +348,7 @@ impl<S: Store> Team<S> {
                     tips: Vec::new(),
                     instructions: None,
                     from_outside: None,
-                    on_trial: self.trial_of(who).0,
+                    on_trial: self.is_on_trial(who),
                 });
             }
         }

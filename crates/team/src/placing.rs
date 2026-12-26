@@ -62,16 +62,25 @@ pub(crate) fn to(judge: &Judge) -> Result<Option<To<'_>>, Error> {
 }
 
 impl<S: Store> Team<S> {
-    /// The same push with each new page of a task that needs a yes as a draft of that task. The task learns of them.
+    /// The same push with each new page of a task that needs a yes, or of an agent on trial, as a draft of that task. The
+    /// task learns of them, and needs a yes from then on, whoever ends it.
     ///
     /// A page that is there already gets a new version as always, because a yes to that changes no other page. So does
-    /// all of a run, whose playbook says where each result stands.
-    pub(crate) async fn as_drafts(&self, push: &Push, holding: Option<&mut Holding>) -> Result<Push, Error> {
+    /// all of a run, whose playbook says where each result stands, and the answer of a tool, whose place its question says.
+    pub(crate) async fn as_drafts(
+        &self,
+        push: &Push,
+        holding: Option<&mut Holding>,
+        is_on_trial: bool,
+    ) -> Result<Push, Error> {
         let mut push = push.clone();
         let mut known = Vec::new();
-        if let Some(Holding { key: task, task: Task { needs_yes: true, step: None, drafts, .. }, .. }) =
-            holding
+        let waits =
+            |holding: &&mut Holding| holding.task.step.is_none() && (holding.task.needs_yes || is_on_trial);
+        if let Some(Holding { key: task, task: Task { needs_yes, question, drafts, .. }, .. }) =
+            holding.filter(waits)
         {
+            let answer = question.as_ref().map(|question| question.answer(task));
             let pages = || push.artifacts.iter().filter(|made| is_page(&made.artifact));
             let there = self.newest(pages().map(|made| made.key.clone()).collect()).await?;
             for made in push.artifacts.iter_mut().filter(|made| is_page(&made.artifact)) {
@@ -83,6 +92,7 @@ impl<S: Store> Team<S> {
                     None if made.saw.is_some() || there.contains_key(&made.key) || is_ours(&made.key) => {
                         continue;
                     }
+                    None if answer.as_ref() == Some(&made.key) => continue,
                     None => {
                         let key = Drafted::key(task, drafts.len() + 1);
                         drafts.push(Drafted { key: key.clone(), place: made.key.clone(), stands: None });
@@ -91,6 +101,7 @@ impl<S: Store> Team<S> {
                 };
                 made.key = key;
             }
+            *needs_yes |= !drafts.is_empty();
             known = drafts.iter().map(|draft| draft.key.clone()).collect();
         }
         let mut keys = BTreeSet::new();

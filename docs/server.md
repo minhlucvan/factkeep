@@ -409,7 +409,7 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - If a task after it has begun, nothing opens, and `begun_tasks` names that task.
 - The rule is the one that a step of a [playbook](commands.md#playbook) has, whose steps stand in `opened` and `begun`.
 
-**A new page of such a task is a draft first.** It is in no list and no search, and only its task shows it. This is for plain tasks. A step of a playbook writes where its playbook says, and so does a result on trial.
+**A new page of such a task is a draft first.** It is in no list and no search, and only its task shows it. The same holds for each new page of an agent on trial, from its first `push`. A task with an open draft needs a yes, whoever ends it, also when the trial is over. A step of a playbook gives no draft: the playbook that a person approved says where its page stands, so it stands there as a proposal, and the next step waits. The answer of a tool stands where its question says.
 
 - The agent hands it in at the key where it should stand. `push` answers with the key of the draft in `written`, and with both keys in `drafts`. Handed in again, under either key, it is the next version of the same draft. No other write can change it.
 - `review` with `approve` writes the page there in the same commit, with the same words, and approves its first version. The page names the agent, the task and the version of the draft as evidence. `stands` in the answer says where it is, and the task names the page from then on.
@@ -438,7 +438,7 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 | `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `trial`, `heard_at` and `quiet` |
 | `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
 
-- **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too. Pages that it writes outside a task are proposals, and do not wait for a yes.
+- **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too. A new page in a task is a draft until the yes. Pages that it writes outside a task are proposals, and do not wait for a yes.
 - **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.
 - **`heard_at`** comes from its requests, to the minute, and stands beside the keys. `quiet` means that this is more than 26 hours ago, or never. A question under a page says both of the agent that shall answer.
 

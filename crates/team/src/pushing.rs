@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store,
-    Tip, Version, Write, mark,
+    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Stands, State, Status,
+    Store, Tip, Version, Write, mark,
 };
 use serde_json::Value;
 
@@ -26,7 +26,11 @@ impl<S: Store> Team<S> {
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
         let facts = self.check(push)?;
-        for _ in 0..ROUNDS {
+        for round in 0..ROUNDS {
+            if round > 0 {
+                // What moved may be how this agent stands.
+                self.may_work(who, "pushing").await?;
+            }
             if let Some(pushed) = self.try_push(who, push, &facts).await? {
                 return Ok(pushed);
             }
@@ -129,7 +133,12 @@ impl<S: Store> Team<S> {
             )));
         }
         let asked = push;
-        let push = &self.as_drafts(asked, holding.as_mut()).await?;
+        let (stands, still) = self.stands(who);
+        if stands == Stands::Out {
+            return Err(Error::Out(who.name.clone()));
+        }
+        let is_on_trial = matches!(stands, Stands::Trial { .. });
+        let push = &self.as_drafts(asked, holding.as_mut(), is_on_trial).await?;
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
@@ -261,9 +270,7 @@ impl<S: Store> Team<S> {
             }
             if push.done {
                 // Of an agent on trial, a person reads each result. One that gives none has nothing to read.
-                let (is_on_trial, unmoved) = self.trial_of(who);
                 task.needs_yes |= is_on_trial && !task.outputs.is_empty();
-                expected.extend(unmoved);
                 expected.extend(self.ends(task, &push.stays).await?);
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
@@ -272,6 +279,8 @@ impl<S: Store> Team<S> {
             expected.extend(holding.expected());
             writes.push(Write { key: holding.key.clone(), fact: holding.task.fact() });
         }
+        // Whether it may write, and whether its new pages are drafts, depends on this.
+        expected.extend(still);
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let drafts = holding.iter().flat_map(|holding| &holding.task.drafts);
         let drafts: Vec<Drafted> =

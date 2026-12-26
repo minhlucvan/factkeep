@@ -129,14 +129,24 @@ fn a_person_reads_the_first_results() {
     let task = json!({"tasks": [{"name": "write", "title": "Write", "goal": "Write it"}]});
     server.post(&ana, "/v1/team/assign", &task).is(200);
     let claimed = server.tool(&writer, "claim", &json!({})).unwrap();
-    assert!(claimed["hand_in"].as_str().unwrap().contains("A person must approve"), "{claimed}");
+    let how = claimed["hand_in"].as_str().unwrap();
+    assert!(how.contains("on trial") && how.contains("draft"), "{claimed}");
+    let someone = crate::commands::Someone::logged_in(&server, &writer);
+    let more = json!({"tasks": [{"name": "more", "title": "More", "goal": "Write more"}]});
+    server.post(&ana, "/v1/team/assign", &more).is(200);
+    let folder = someone.json(&["pull"])["folder"].as_str().unwrap().to_owned();
+    let words = std::fs::read_to_string(std::path::Path::new(&folder).join("TASK.md")).unwrap();
+    assert!(words.contains("on trial") && words.contains("draft"), "{words}");
     let document = json!([{"key": "notes/plan", "title": "Plan", "markdown": "Short"}]);
     let push = json!({"held": claimed["held"], "documents": document, "note": "x", "done": true});
-    server.tool(&writer, "push", &push).unwrap();
+    let draft = server.tool(&writer, "push", &push).unwrap()["written"][0]["key"].clone();
     assert_eq!(line()["trial"]["good"], 0);
+    let found = || server.tool(&ana, "find", &json!({"words": "plan"})).unwrap().to_string();
+    assert!(!found().contains("notes/plan") && !found().contains("sys/drafts"), "{}", found());
     server
-        .post(&ana, "/v1/team/review", &json!({"key": "notes/plan", "saw": 1, "act": "approve", "text": ""}))
+        .post(&ana, "/v1/team/review", &json!({"key": draft, "saw": 1, "act": "approve", "text": ""}))
         .is(200);
+    assert!(found().contains("notes/plan"), "{}", found());
     assert_eq!(line()["trial"], json!({"results": 1, "good": 1, "sent_back": 0, "decide": true}));
 }
 

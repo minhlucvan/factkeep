@@ -187,11 +187,11 @@ fn each_first_result_waits_for_a_yes<S: Store>(world: World<S>) {
     let claimed = world.claim_named(&agent("writer"), &tasks[0]).unwrap();
     assert!(claimed.on_trial);
     let push = Push { artifacts: vec![made("notes/offer", None, "Buy")], ..done(&claimed.held) };
-    world.push(&agent("writer"), &push).unwrap();
+    let draft = world.push(&agent("writer"), &push).unwrap().written.remove(0);
     assert!(world.claim(&agent("sender")).is_none(), "nobody has read it");
     let board = block_on(world.team.task(&ana(), &tasks[0])).unwrap();
-    assert_eq!(board.line.line.decide, [at("notes/offer", 1)]);
-    world.judge("notes/offer", 1, Act::Approve);
+    assert_eq!(board.line.line.decide, std::slice::from_ref(&draft));
+    world.judge(draft.key.as_str(), 1, Act::Approve);
     assert!(world.claim(&agent("sender")).is_some());
     // One that gives nothing ends as before.
     let told = world.assign(vec![new("tell")]).remove(0);
@@ -214,9 +214,9 @@ fn a_person_reads_five_results<S: Store>(world: World<S>) {
     for number in 0..5 {
         world.later(1);
         let name = format!("page-{number}");
-        gives(&world, &name);
+        let draft = world.task(&gives(&world, &name)).outputs.remove(0);
         assert_eq!(line(&world, "agents/writer").trial, count(number, false), "nobody has read this one");
-        world.judge(&format!("notes/{name}"), 1, Act::Approve);
+        world.judge(draft.key.as_str(), 1, Act::Approve);
     }
     assert_eq!(line(&world, "agents/writer").trial, count(5, true));
     // Until the person decides, the next one waits too.
@@ -232,7 +232,8 @@ fn a_person_reads_five_results<S: Store>(world: World<S>) {
 fn a_result_that_was_sent_back_does_not_count<S: Store>(world: World<S>) {
     set(&world, "agents/writer", ON_TRIAL);
     let task = gives(&world, "offer");
-    world.judge("notes/offer", 1, Act::Refuse);
+    let draft = world.task(&task).outputs.remove(0).key;
+    world.judge(draft.as_str(), 1, Act::Refuse);
     let trial = |good, sent_back| Some(TrialCount { results: 5, good, sent_back, decide: false });
     assert_eq!(line(&world, "agents/writer").trial, trial(0, 1));
     let claimed = world.claim_named(&agent("writer"), &task).unwrap();
@@ -240,7 +241,7 @@ fn a_result_that_was_sent_back_does_not_count<S: Store>(world: World<S>) {
     let push = Push { artifacts: vec![made("notes/offer", Some(1), "Better")], ..done(&claimed.held) };
     world.push(&agent("writer"), &push).unwrap();
     assert_eq!(line(&world, "agents/writer").trial, trial(0, 1));
-    world.judge("notes/offer", 2, Act::Approve);
+    world.judge(draft.as_str(), 2, Act::Approve);
     assert_eq!(line(&world, "agents/writer").trial, trial(1, 0));
 }
 

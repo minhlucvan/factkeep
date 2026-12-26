@@ -116,13 +116,18 @@ impl<S: Store> Team<S> {
         Ok(self.handbook(&who.name).await?.held.map_or(Sees::Writes, |seat| seat.place))
     }
 
-    /// Whether what this caller gives must wait for a person, and what must not have moved so that this is still so.
-    pub(crate) fn trial_of(&self, who: &Who) -> (bool, Option<Expected>) {
-        let Some(key) = Member::key(&who.name) else { return (false, None) };
+    /// Whether what this caller gives must wait for a person.
+    pub(crate) fn is_on_trial(&self, who: &Who) -> bool {
+        matches!(self.stands(who).0, Stands::Trial { .. })
+    }
+
+    /// How this caller stands in the team, and what must not have moved so that this is still so.
+    pub(crate) fn stands(&self, who: &Who) -> (Stands, Option<Expected>) {
+        let Some(key) = Member::key(&who.name) else { return (Stands::Team, None) };
         let index = self.index();
         let member = index.member(&who.name);
-        let is_on_trial = member.is_some_and(|(_, member)| matches!(member.stands, Stands::Trial { .. }));
-        (is_on_trial, Some(Expected { key, version: member.map(|(version, _)| version) }))
+        let stands = member.map_or(Stands::Team, |(_, member)| member.stands);
+        (stands, Some(Expected { key, version: member.map(|(version, _)| version) }))
     }
 
     /// Reads the folder of an agent, or remembers it.

@@ -9,19 +9,20 @@ use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Author, Dependency, Expected, Fact, Key, Kind, Review, State, Status, Store, Version, Write,
+    Act, Author, Dependency, Expected, Fact, Key, Kind, Review, Stands, State, Status, Store, Version, Write,
 };
 use factkeep_team::files::Files;
 use factkeep_team::shapes::{
     Answer, BoardLine, ClaimAsk, Claimed, Decided, GiveUp, Judge, Made, PlaybookLine, PlaybooksAsk, Push,
-    Pushed, Query, Role, RunIs, RunStory, RunsAsk, Skip, Stage, Start, Started, StepAt, StepIs, StepLine,
-    Stop, Who,
+    Pushed, Query, Role, RunIs, RunStory, RunsAsk, SetMember, Skip, Stage, Start, Started, StepAt, StepIs,
+    StepLine, Stop, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
 over_both! {
     a_playbook_is_a_proposal_first
+    a_step_gives_its_page_where_the_playbook_says
     a_step_says_when_it_is_done
     a_person_looks_after_it
     steps_never_wait_in_a_circle
@@ -321,6 +322,18 @@ fn is_not_ready<T: std::fmt::Debug>(claimed: Result<T, Error>, words: &str) {
     let error = claimed.unwrap_err();
     assert!(matches!(error, Error::NotReady { .. }), "{error}");
     assert!(error.to_string().contains(words), "{error}");
+}
+
+/// Scenario: page-questions: A step of a playbook gives a page
+fn a_step_gives_its_page_where_the_playbook_says<S: Store>(world: World<S>) {
+    let office = selling(world);
+    let member = SetMember { agent: writer().name, stands: Stands::Trial { results: 5 } };
+    block_on(office.world.team.set_member(&ana(), &member)).unwrap();
+    let run = office.offered();
+    let page = office.world.get(OFFER).unwrap();
+    assert_eq!((page.version, page.fact.status), (Version(1), Status::Proposed));
+    let write = office.world.task(&run.tasks["offer"]);
+    assert_eq!((write.outputs, write.drafts), (vec![at(OFFER, 1)], Vec::new()));
 }
 
 /// Scenario: playbooks: Someone proposes a playbook

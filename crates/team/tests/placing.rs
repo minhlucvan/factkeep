@@ -5,11 +5,13 @@ mod common;
 
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing};
 use factkeep_contract::{
-    Act, Artifact, Dependency, Drafted, Expected, Fact, Key, Kind, Review, State, Status, Store, Version,
-    Write,
+    Act, Artifact, Dependency, Drafted, Expected, Fact, Folder, Key, Kind, Part, Review, Stands, State,
+    Status, Store, Version, Write,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{Decided, JournalAsk, Judge, NewTask, News, Push, SeenBy, Wants};
+use factkeep_team::shapes::{
+    Decided, GiveUp, JournalAsk, Judge, NewTask, News, Push, SeenBy, SetMember, Wants,
+};
 use serde_json::json;
 
 over_both! {
@@ -27,6 +29,11 @@ over_both! {
     it_cannot_end_with_a_refused_draft
     a_no_past_the_team_sends_a_draft_back
     a_draft_claims_no_file_of_a_folder
+    a_yes_carries_the_file_of_a_draft_over
+    a_page_of_an_agent_on_trial_is_a_draft
+    a_draft_keeps_its_task_waiting_when_the_trial_ends
+    a_trial_that_begins_in_a_task_changes_no_page
+    a_page_outside_a_task_is_a_proposal
 }
 
 const PAGE: &str = "reports/may";
@@ -287,4 +294,125 @@ fn a_draft_claims_no_file_of_a_folder<S: Store>(world: World<S>) {
     let refused = world.push(&agent("writer"), &Push { artifacts: vec![page], ..done(&held) }).unwrap_err();
     assert!(refused.to_string().contains("only the login that keeps"), "{refused}");
     assert!(Drafted::task(&task).is_none());
+}
+
+/// Whoever keeps a folder brings a new page in, in a task that needs a yes. The person is not the keeper, and says yes
+/// to exactly this page all the same.
+fn a_yes_carries_the_file_of_a_draft_over<S: Store>(world: World<S>) {
+    let part = Part { path: "Notes".into(), to: key("reports"), files: 1 };
+    let rule = Folder { parts: vec![part], out: Vec::new(), kept_by: key("agents/writer") };
+    world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed));
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    let bring = |place: &str| {
+        let task = world.assign(vec![NewTask { needs_yes: true, ..new("write") }]).remove(0);
+        let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+        let mut page = made(place, None, "Words");
+        let file =
+            json!({"folder": "sys/folders/shop", "path": format!("{place}.md"), "sha256": "0f".repeat(32)});
+        page.artifact["_artifact"]["from_file"] = file;
+        let push = Push { artifacts: vec![page.clone()], ..done(&held) };
+        (world.push(&agent("writer"), &push).unwrap().written.remove(0), page.artifact)
+    };
+    let (draft, words) = bring(PAGE);
+    yes(&world, &draft).unwrap();
+    assert_eq!(world.get(PAGE).unwrap().fact.value, words);
+    // The same from the app on the computer of a person.
+    let (draft, words) = bring("reports/june");
+    let value = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None }.to_value();
+    let mut fact = Fact::new(value, Kind::Asserted, Status::Supported);
+    fact.rests_on = vec![draft.clone()];
+    let decision = Review::decision_key(&draft.key);
+    let expected = Expected { key: decision.clone(), version: None };
+    block_on(world.team.write(&ana(), vec![Write { key: decision, fact }], vec![expected])).unwrap();
+    assert_eq!(world.get("reports/june").unwrap().fact.value, words);
+}
+
+fn stands<S: Store>(world: &World<S>, stands: Stands) {
+    block_on(world.team.set_member(&ana(), &SetMember { agent: key("agents/writer"), stands })).unwrap();
+}
+
+fn news<S: Store>(world: &World<S>) -> usize {
+    let bo = common::who("people/bo", factkeep_team::shapes::Role::Work, "page");
+    block_on(world.team.today(&bo, &SeenBy::default())).unwrap().news_total
+}
+
+/// Scenario: page-questions: An agent on trial makes a page
+fn a_page_of_an_agent_on_trial_is_a_draft<S: Store>(world: World<S>) {
+    stands(&world, Stands::Trial { results: 5 });
+    let tasks = world.assign(vec![new("write"), after("send", &["write"])]);
+    let held = world.claim_named(&agent("writer"), &tasks[0]).unwrap().held;
+    let push = Push { artifacts: vec![made(PAGE, None, "Half")], ..nothing(Some(&held)) };
+    let pushed = world.push(&agent("writer"), &push).unwrap();
+    assert_eq!((world.get(PAGE), news(&world)), (None, 0), "it stands only with its task");
+    assert_eq!(pushed.drafts[0].place.as_str(), PAGE);
+    let more = vec![made(PAGE, Some(1), "Whole"), made("reports/june", None, "June")];
+    let push = Push { artifacts: more, ..done(&pushed.held.unwrap()) };
+    let given = world.push(&agent("writer"), &push).unwrap().written;
+    assert_eq!((given[0].version, world.get(PAGE), news(&world)), (Version(2), None, 0));
+
+    // Both are one result of one task.
+    let count = || {
+        let all = block_on(world.team.agents(&ana(), &std::collections::BTreeSet::new())).unwrap().agents;
+        let trial =
+            all.into_iter().find(|line| line.agent.as_str() == "agents/writer").unwrap().trial.unwrap();
+        (trial.good, trial.sent_back)
+    };
+    judge(&world, &given[0], Act::Refuse, None, false).unwrap();
+    assert_eq!(count(), (0, 1));
+    let held = world.claim_named(&agent("writer"), &tasks[0]).unwrap().held;
+    let push = Push { artifacts: vec![made(PAGE, Some(2), "Better")], ..done(&held) };
+    let better = world.push(&agent("writer"), &push).unwrap().written.remove(0);
+    yes(&world, &better).unwrap();
+    assert_eq!(count(), (0, 1), "the other one still waits");
+    yes(&world, &given[1]).unwrap();
+    assert_eq!((count(), world.get(PAGE).is_some()), ((1, 0), true));
+    assert_eq!(world.claim(&agent("sender")).unwrap().held.task, tasks[1]);
+}
+
+/// Scenario: page-questions: An agent on trial makes a page
+fn a_draft_keeps_its_task_waiting_when_the_trial_ends<S: Store>(world: World<S>) {
+    for takes_over in [false, true] {
+        stands(&world, Stands::Trial { results: 5 });
+        let name = if takes_over { "over" } else { "ends" };
+        let task = world.assign(vec![new(name)]).remove(0);
+        let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+        let push = Push { artifacts: vec![made(PAGE, None, "Half")], ..nothing(Some(&held)) };
+        let pushed = world.push(&agent("writer"), &push).unwrap();
+        let (mut who, mut held) = (agent("writer"), pushed.held.unwrap());
+        if takes_over {
+            let give_up = GiveUp { held, note: "Not mine".into(), drop: false };
+            block_on(world.team.give_up(&who, &give_up)).unwrap();
+            who = agent("other");
+            held = world.claim_named(&who, &task).unwrap().held;
+        } else {
+            stands(&world, Stands::Team);
+        }
+        let push = Push { artifacts: vec![made(PAGE, Some(1), "Whole")], ..done(&held) };
+        let given = world.push(&who, &push).unwrap().written;
+        assert_eq!(given, [Dependency { version: Version(2), ..pushed.written[0].clone() }]);
+        assert!(world.task(&task).needs_yes && world.get(PAGE).is_none());
+        let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
+        assert_eq!(line.decide, given);
+    }
+}
+
+fn a_trial_that_begins_in_a_task_changes_no_page<S: Store>(world: World<S>) {
+    let task = world.assign(vec![new("write")]).remove(0);
+    let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+    let push = Push { artifacts: vec![made(PAGE, None, "May")], ..nothing(Some(&held)) };
+    let held = world.push(&agent("writer"), &push).unwrap().held.unwrap();
+    stands(&world, Stands::Trial { results: 5 });
+    let artifacts = vec![made(PAGE, Some(1), "May was good"), made("reports/june", None, "June")];
+    let pushed = world.push(&agent("writer"), &Push { artifacts, ..done(&held) }).unwrap();
+    assert_eq!(pushed.written[0], at(PAGE, 2), "it stood there before");
+    assert_eq!((pushed.drafts.len(), world.get("reports/june")), (1, None));
+    let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
+    assert_eq!(line.decide.len(), 2);
+}
+
+fn a_page_outside_a_task_is_a_proposal<S: Store>(world: World<S>) {
+    stands(&world, Stands::Trial { results: 5 });
+    let page = Push { artifacts: vec![made(PAGE, None, "Mine")], ..nothing(None) };
+    world.push(&agent("writer"), &page).unwrap();
+    assert!(world.get(PAGE).is_some(), "outside a task it is a proposal");
 }

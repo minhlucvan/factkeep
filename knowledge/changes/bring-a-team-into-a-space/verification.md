@@ -104,6 +104,10 @@ With the shapes and no behaviour, all but one of the first twelve tests of `carg
 
 Tests of 2.2 and 2.4 looked for the page before the yes. Those of 2.2 now run over a page that was there before, and those of 2.4 over the draft. The draft has its own tests for the same scenarios.
 
+A new page of an agent on trial stood at its place from the first push: `--test placing`: `32 passed; 6 failed`, three tests over two stores. Three other new tests passed at once, so they only hold what was there: the yes carries the file of a page over that the keeper of a folder brought, a step of a playbook gives no draft, and a page outside a task is a proposal.
+
+`a_trial_and_a_first_page_never_cross` found a fault that was there since 2.3. When the trial of an agent began while it pushed, each new try used the old answer, and the push ended with "too many others wrote". Now each try asks again how the agent stands, and an agent that is taken out in between writes nothing.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -139,6 +143,10 @@ Each alone, and then taken back:
 | A draft is news in Today | `a_draft_is_no_page` and two others |
 | The journal tells one yes twice | `a_yes_puts_the_page_at_its_place` |
 | A folder forgets which draft has the name | `a_folder_hands_a_draft_in_again` |
+| A push does not expect how its agent stands | `a_trial_and_a_first_page_never_cross` |
+| An open draft alone does not make its task need a yes | `a_draft_keeps_its_task_waiting_when_the_trial_ends` |
+| The answer of a tool is a draft when its runner is on trial | `a_runner_on_trial_answers_at_its_place` |
+| A step gives a draft when its agent is on trial | `a_step_gives_its_page_where_the_playbook_says` and one other |
 
 ### The invented company, 4.4
 
@@ -252,7 +260,7 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 
 ### A result finds its place, 2.5
 
-`cargo test -p factkeep-team --test placing`: `28 passed` over memory and SQLite, and over a vault, which is ignored by default, `14 passed`. In `between`, a page, another place or a no comes before each call to the store: `23 passed`. Over the server, a folder, the terminal and the browser: `5 passed`.
+`cargo test -p factkeep-team --test placing`: `38 passed` over memory and SQLite, and over a vault, which is ignored by default, `19 passed`. In `between`, a page, another place, a no, a trial or the end of a membership comes before each call to the store: `24 passed`. Over the server, a folder, the terminal and the browser: `5 passed`.
 
 ## Not run
 
