@@ -6,7 +6,10 @@ use factkeep_contract::{Artifact, Dependency, Record, State};
 
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
-use super::words::{GIVEN, PAGES, all_pages, all_playbooks, in_words, page_in_words};
+use super::words::{
+    GIVEN, INSTRUCTIONS, PAGES, QUESTION, all_pages, all_playbooks, in_words, page_in_words,
+    question_in_words,
+};
 use super::{Desk, From, LARGEST, List, Stopped, Workspace};
 use crate::artifact::{Laid, Source, lay};
 use crate::files::Hash;
@@ -120,6 +123,8 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let more = task.playbooks.more;
     let playbooks =
         (!claimed.playbooks.is_empty()).then(|| file(GIVEN, all_playbooks(&claimed.playbooks, more)));
+    let instructions = claimed.instructions.as_ref().map(|text| file(INSTRUCTIONS, text.clone()));
+    let question = instructions.is_some().then(|| file(QUESTION, question_in_words(&task.goal)));
     let file = file("TASK.md", text);
     let list = List {
         held: claimed.held.clone(),
@@ -129,6 +134,8 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
         task: file,
         pages,
         playbooks,
+        instructions,
+        question,
         inputs,
         agent,
         outputs: Vec::new(),
@@ -265,7 +272,12 @@ fn join(disk: &Disk, before: List, mut now: List, left: &mut BTreeSet<String>) -
         Ok(there.filter(|there| *there == old.sha256 || Some(*there) == old.was))
     };
     now.task.was = kept(&before.task)?;
-    for both in [(before.pages, &mut now.pages), (before.playbooks, &mut now.playbooks)] {
+    for both in [
+        (before.pages, &mut now.pages),
+        (before.playbooks, &mut now.playbooks),
+        (before.instructions, &mut now.instructions),
+        (before.question, &mut now.question),
+    ] {
         match both {
             (Some(old), Some(new)) => new.was = kept(&old)?,
             (Some(old), None) => going.push(old),
@@ -319,10 +331,7 @@ fn replace(
 
 fn files(list: &List) -> impl Iterator<Item = &OnDisk> {
     let entries = list.inputs.iter().chain(&list.agent);
-    std::iter::once(&list.task)
-        .chain(&list.pages)
-        .chain(&list.playbooks)
-        .chain(entries.flat_map(|entry| &entry.files))
+    std::iter::once(&list.task).chain(list.beside()).chain(entries.flat_map(|entry| &entry.files))
 }
 
 fn bring(
@@ -373,7 +382,8 @@ fn bring(
     disk.folder("outputs")?;
     list.going.clear();
     list.task.was = None;
-    list.pages.iter_mut().chain(&mut list.playbooks).for_each(|file| file.was = None);
+    let beside = [&mut list.pages, &mut list.playbooks, &mut list.instructions, &mut list.question];
+    beside.into_iter().flatten().for_each(|file| file.was = None);
     for entry in list.inputs.iter_mut().chain(&mut list.agent) {
         entry.files.iter_mut().for_each(|file| file.was = None);
     }

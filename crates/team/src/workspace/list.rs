@@ -28,6 +28,12 @@ pub struct List {
     /// The playbooks that came with it, in one file, if there are any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub playbooks: Option<OnDisk>,
+    /// What the agent does, if the task is a question to a tool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<OnDisk>,
+    /// That question.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<OnDisk>,
     /// What came with the task.
     pub inputs: Vec<Entry>,
     /// The agent that works, if it is one.
@@ -51,6 +57,13 @@ pub struct List {
     /// A push without an answer so far.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sending: Option<Sending>,
+}
+
+impl List {
+    /// The files that lie beside the task, for the agent to read.
+    pub(super) fn beside(&self) -> impl Iterator<Item = &OnDisk> {
+        [&self.pages, &self.playbooks, &self.instructions, &self.question].into_iter().flatten()
+    }
 }
 
 /// Where a task came from, and which running copy holds it. Whoever works in the folder goes on as that copy.

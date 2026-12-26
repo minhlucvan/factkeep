@@ -17,6 +17,8 @@ const LONGEST_ABOUT: usize = 300;
 const MOST_TOOLS: usize = 50;
 const MOST_WORDS: usize = 100;
 const MOST_READS: usize = 20;
+const MOST_FIRST: usize = 20;
+const AGENTS: &str = "agents/";
 /// The settings of the computer and those of ours. A bundle cannot ask for them.
 const OWN: [&str; 2] = ["PATH", "HOME"];
 const OURS: &str = "FACTKEEP";
@@ -46,22 +48,12 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         tool_problem(name, tool, scope.as_ref()).map(|problem| format!("`tools.{name}`: {problem}"))
     };
     let not_yet = |what: String| Some(format!("{what} cannot be used yet: leave it out"));
-    bundle.tools.iter().find_map(wrong).or_else(|| order_problem(&bundle.tools)).or_else(|| {
-        let (name, tool) = bundle.tools.iter().find(|(_, tool)| !is_ready(tool)).unzip();
-        match (name, tool) {
-            (Some(name), Some(tool)) => {
-                let fields = [("agent", tool.agent.is_some()), ("instructions", tool.instructions.is_some())];
-                let field =
-                    fields.into_iter().find(|(_, is_there)| *is_there).map_or("first", |(name, _)| name);
-                not_yet(format!("`tools.{name}.{field}`"))
-            }
-            _ => bundle.triggers.keys().next().and_then(|name| not_yet(format!("`triggers.{name}`"))),
-        }
-    })
-}
-
-fn is_ready(tool: &Tool) -> bool {
-    tool.agent.is_none() && tool.instructions.is_none() && tool.first.is_empty()
+    bundle
+        .tools
+        .iter()
+        .find_map(wrong)
+        .or_else(|| order_problem(&bundle.tools))
+        .or_else(|| bundle.triggers.keys().next().and_then(|name| not_yet(format!("`triggers.{name}`"))))
 }
 
 fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> {
@@ -78,6 +70,14 @@ fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> 
         (true, None) => return Some("it has neither `run` nor `agent`: give one".into()),
         (false, Some(_)) => return Some("it has both `run` and `agent`: keep one".into()),
         _ => {}
+    }
+    if let Some(problem) = agent_problem(tool) {
+        return Some(problem);
+    }
+    if tool.first.len() > MOST_FIRST {
+        return Some(format!(
+            "`first` names more than {MOST_FIRST} tools: let one of them put some together"
+        ));
     }
     if tool.run.first().is_some_and(String::is_empty)
         || tool.run.len() > MOST_WORDS
@@ -110,6 +110,28 @@ fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> 
         return Some(format!("`time_limit` must be 1 to {LONGEST_RUN} seconds"));
     }
     None
+}
+
+/// What is wrong with the agent that answers, if one does.
+fn agent_problem(tool: &Tool) -> Option<String> {
+    let Some(agent) = &tool.agent else {
+        return tool
+            .instructions
+            .is_some()
+            .then(|| "`instructions` are for an `agent`: leave them out".into());
+    };
+    if agent.as_str().strip_prefix(AGENTS).is_none_or(|name| name.contains('/')) {
+        return Some(format!("`agent` is `{agent}`: write the name of an agent, such as `agents/analyst`"));
+    }
+    if tool.instructions.is_none() {
+        return Some(
+            "an `agent` needs `instructions`: name the file of the bundle that says what it does".into(),
+        );
+    }
+    // An agent hands in by itself, so nobody could take the values out of what it writes.
+    let words = "an `agent` gets no settings, because it could write them into its answer: leave `env` out, and let a \
+                 script in `first` use them";
+    (!tool.env.is_empty()).then(|| words.into())
 }
 
 /// What is wrong with the order in which the tools run.
@@ -218,14 +240,28 @@ mod tests {
     fn what_comes_later_is_refused_by_name() {
         let both = bundle(|bundle| bundle["tools"]["lines"]["agent"] = json!("agents/analyst")).unwrap();
         assert!(both.contains("both `run` and `agent`"), "{both}");
+        let agent = |change: serde_json::Value| {
+            let mut tool = json!({"about": "x", "agent": "agents/analyst", "instructions": "report.md"});
+            for (name, value) in change.as_object().unwrap() {
+                tool[name] = value.clone();
+            }
+            bundle(|bundle| bundle["tools"]["report"] = tool.clone())
+        };
+        assert_eq!(agent(json!({"first": ["lines"], "time_limit": 900})), None);
         for (change, named) in [
-            (json!({"about": "x", "agent": "agents/analyst"}), "`tools.report.agent`"),
-            (json!({"about": "x", "run": ["a"], "instructions": "report.md"}), "`tools.report.instructions`"),
-            (json!({"about": "x", "run": ["a"], "first": ["lines"]}), "`tools.report.first`"),
+            (json!({"instructions": null}), "`instructions`"),
+            (json!({"agent": "people/ana"}), "`people/ana`"),
+            (json!({"agent": "agents/a/b"}), "`agents/a/b`"),
+            (json!({"env": ["SHOP_DB"]}), "`env`"),
+            (json!({"run": ["a"]}), "`run`"),
+            (json!({"time_limit": 901}), "`time_limit`"),
+            (json!({"first": vec!["lines"; 21]}), "`first`"),
         ] {
-            let found = bundle(|bundle| bundle["tools"]["report"] = change.clone()).unwrap();
-            assert!(found.contains(named) && found.contains("yet"), "{found}");
+            let found = agent(change).unwrap();
+            assert!(found.contains(named) && found.contains("`tools.report`"), "{named}: {found}");
         }
+        let found = bundle(|bundle| bundle["tools"]["lines"]["instructions"] = json!("a.md")).unwrap();
+        assert!(found.contains("`instructions`"), "{found}");
         let trigger =
             json!({"morning": {"on": "time", "at": "07:00", "ask": "lines", "question": "What is new?"}});
         let found = bundle(|bundle| bundle["triggers"] = trigger.clone()).unwrap();

@@ -179,6 +179,13 @@ pub fn client(
     Ok((client, agent))
 }
 
+/// A client for this agent, with the key that it got by its own login on this computer. No other key counts here.
+pub fn client_of(agent: &Key, address: &str, instance: &str) -> Result<Option<Client>, Problem> {
+    let place = Agents::at(address)?;
+    let client = place.keys.get(agent).map(|key| Client::new(address, key, instance, None));
+    Ok(client.transpose().map_err(Error::Address)?)
+}
+
 /// Opens the store at an address, as this running copy.
 pub fn open(
     address: &Address,

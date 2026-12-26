@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
-pub use office::{Me, Office, files_of};
+pub use office::{Me, Office, Waits, files_of};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -75,6 +75,15 @@ impl Desktop {
     pub fn office_of_runner(&self) -> Result<Office, Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
         Ok(self.at(address, settings::new_instance("runner"), &self.here)?.0)
+    }
+
+    /// The same as an agent that the runner starts, with the login of that agent, or `None` if it has none here.
+    pub fn office_of_agent(&self, agent: &Key) -> Result<Option<(Office, From)>, Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        let instance = settings::new_instance("runner");
+        let office = Office::open_as(agent, &address, &self.here, &instance, self.clock.clone())?;
+        let from = From { store: address.to_string(), instance, agent: Some(agent.clone()) };
+        Ok(office.map(|office| (office, from)))
     }
 
     /// Asks a tool, or looks at an earlier question, or lists the tools.

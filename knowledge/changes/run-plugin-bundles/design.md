@@ -47,7 +47,7 @@ question = "What stands out since yesterday?"
 | `reads` | The scopes whose facts it gets. All must be inside what the bundle's scope may read |
 | `first` | Tools of the same bundle that run before. Their answers are its inputs. At most 20, and no circle |
 | `env` | The names of settings it needs, such as a password. The values stay on the computer of the runner |
-| `time_limit` | Seconds for a script, up to 900. Without it, 60 |
+| `time_limit` | Seconds, up to 900. Without it, 60 for a script and 900 for an agent |
 
 Exactly one of `run` and `agent` is given.
 
@@ -121,7 +121,23 @@ If the runner dies, its claims end by themselves and another takes them. A quest
 - **A failure drops the task at once**, with the reason. Another runner does not try again, because the same script would fail again. A runner that dies is not a failure.
 - **A small guard stands between the runner and a script.** It holds a pipe from the runner. When that closes, it ends the script and all that it started: at the time limit, by Ctrl-C, and if the runner is killed. It is `factkeep` itself, so there is no new crate.
 - **A setting is found as it is, as JSON writes it, and by each longer line of it.** One that the script changed first, such as into base64, is not found.
-- **`agent`, `instructions`, `first` and `triggers` are refused by name** until their part is built. A circle in `first` is found before that.
+- **`triggers` are refused by name** until their part is built.
+
+### What part 2 made exact
+
+- **One version, one commit.** All tools before the one that was asked, also those before them, get their tasks at once, with the same version. A tool that two others need runs once.
+- **A failure ends all that comes after it,** in the same commit, and each task names the tool that failed first and its reason. The same holds if a person drops one. A tool beside it that needs nothing of it still runs, and its answer is kept.
+- **A script can come after others too.** It gets each earlier answer in `inputs`, with its report and its facts.
+- **The program of an agent stands only in `runner.toml`.** `start` is used word for word. A path that is not whole is refused, because the agent starts in a folder with files of others.
+- **An agent gets the same two locks as a script:** the approved version, looked at in the commit of the claim, and the exact files in `runner.toml`. The entry for its program is the third.
+- **It works with its own login on that computer,** from `factkeep login --as`. The login of the runner is never used for it, nor a key in the environment of the runner. With it, the agent reads the workspace, proposes and takes tasks. It approves nothing, and while it holds the question it writes only at the place of the answer.
+- **Its environment is that of the runner without `FACTKEEP_…`** and without the session of who started the runner. A clean one, as for a script, would take its own settings from it. It is no wall: an agent can read what its user can read.
+- **Its folder is that of `factkeep pull`.** `TASK.md` has only our words, `instructions.md` is from the bundle, `question.md` holds the question with each line quoted, and `inputs/` has the facts and the earlier answers. `claim` over MCP gives the same parts in fields of their own.
+- **No settings for an agent tool.** The agent hands in by itself, so nobody could take the values out. `env` with `agent` is refused.
+- **An answer has one place.** A question cannot be ended without a document in Markdown there.
+- **It ends, or it is ended.** If the program ends and still holds the task, the runner drops it with the reason. Its last words go only to the terminal of the runner, because they can hold what it read there. If it asked a person, the question waits, and the agent starts again after the answer.
+- **Giving a question back ends it,** also without `--drop`. Else the same agent would start again and again, and cost each time.
+- **The starts of a day are kept in the settings folder** and counted before the claim, so a new start of the runner forgets nothing.
 
 ## Triggers
 

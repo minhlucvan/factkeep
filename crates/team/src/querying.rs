@@ -3,17 +3,18 @@
 //! Nothing here runs a tool. A question is a task that only a runner takes, and a runner runs what a person approved
 //! on a computer that allows it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Artifact, At, Body, Bundle, Dependency, Expected, FileRef, Input, Key, Question, Record, Review, State,
-    Status, Store, StoreError, Task, Tool, Version,
+    Status, Store, StoreError, Task, Tool, Version, Write,
 };
 use factkeep_core::bundle_problem;
 use serde_json::Value;
 
 use crate::Error;
 use crate::asking::too_long;
+use crate::claiming::the_end;
 use crate::files::Hash;
 use crate::reviewing::{approved_version, is_approved};
 use crate::shapes::{Answered, AnsweredFact, NewTask, Queried, Query, Role, Stage, ToolLine, ToolList, Who};
@@ -28,6 +29,8 @@ const SHOWN: usize = 100;
 struct Approved {
     at: Dependency,
     bundle: Bundle,
+    /// What the agent of a tool does.
+    instructions: BTreeMap<String, String>,
     /// The decision must still be the newest when something is written.
     unmoved: Expected,
 }
@@ -49,6 +52,7 @@ impl Approved {
 /// What a claim of a question adds to it.
 pub(crate) struct Taking {
     pub inputs: Vec<Input>,
+    pub instructions: Option<String>,
     pub unmoved: Expected,
 }
 
@@ -62,20 +66,35 @@ pub fn folder_of(value: &Value) -> Option<BTreeMap<String, FileRef>> {
     }
 }
 
-/// Reads the bundle at this key and says what is wrong with it. `file` reads one of its files by the SHA-256.
+/// Reads the bundle at this key, with the instructions of each tool that an agent answers, and says what is wrong with
+/// it. `file` reads one of its files by the SHA-256.
 fn read_bundle(
     key: &Key,
     value: &Value,
     file: impl Fn(&str) -> Result<Vec<u8>, String>,
-) -> Result<Bundle, String> {
+) -> Result<(Bundle, BTreeMap<String, String>), String> {
     let files = folder_of(value).ok_or("it is no folder of files: hand in the folder of the bundle")?;
     let named = Bundle::FILE;
     let text = files.get(named).ok_or_else(|| {
         format!("a folder below `plugins/` is a bundle, and it has no `{named}`: add one, or use another key")
     })?;
-    let text = file(&text.sha256).map_err(|problem| format!("`{named}`: {problem}"))?;
-    let text = String::from_utf8(text).map_err(|_| format!("`{named}` is no text in UTF-8"))?;
-    bundle_from(key, &text)
+    let read = |name: &str, given: &FileRef| -> Result<String, String> {
+        let text = file(&given.sha256).map_err(|problem| format!("`{name}`: {problem}"))?;
+        String::from_utf8(text).map_err(|_| format!("`{name}` is no text in UTF-8"))
+    };
+    let bundle = bundle_from(key, &read(named, text)?)?;
+    let mut instructions = BTreeMap::new();
+    for (tool, name) in bundle.tools.iter().filter_map(|(tool, is)| Some((tool, is.instructions.as_ref()?))) {
+        let given = files.get(name).ok_or_else(|| {
+            format!("`{named}`: `tools.{tool}`: `instructions` names `{name}`, which is not in the folder")
+        })?;
+        let text = read(name, given)?;
+        if text.trim().is_empty() {
+            return Err(format!("`{name}` is empty: say what the agent does"));
+        }
+        instructions.insert(tool.clone(), text);
+    }
+    Ok((bundle, instructions))
 }
 
 /// Reads the text of a `plugin.toml`, and says what is wrong with it.
@@ -94,6 +113,24 @@ pub fn fingerprint(files: &BTreeMap<String, FileRef>) -> Hash {
     let files: BTreeMap<&str, (&str, u64)> =
         files.iter().map(|(path, file)| (path.as_str(), (file.sha256.as_str(), file.size))).collect();
     Hash::of(serde_json::json!(files).to_string().as_bytes())
+}
+
+/// This tool, and before it each one that must run first, also for those. One that several need is there once.
+fn with_first<'a>(bundle: &'a Bundle, name: &'a str, tool: &'a Tool) -> Vec<(&'a str, &'a Tool)> {
+    let mut found: Vec<(&str, &Tool)> = vec![(name, tool)];
+    let mut next = 0;
+    while let Some((_, tool)) = found.get(next) {
+        for first in &tool.first {
+            if let Some((name, tool)) = bundle.tools.get_key_value(first)
+                && found.iter().all(|(known, _)| known != name)
+            {
+                found.push((name, tool));
+            }
+        }
+        next += 1;
+    }
+    found.reverse();
+    found
 }
 
 impl<S: Store> Team<S> {
@@ -128,10 +165,11 @@ impl<S: Store> Team<S> {
             ))
         })?;
         let at = Dependency { key: key.clone(), version: record.version };
-        let bundle = read_bundle(key, &record.fact.value, |sha256| self.small_file(sha256))
-            .map_err(|problem| Error::Invalid(format!("`{key}` version {}: {problem}", at.version.0)))?;
+        let (bundle, instructions) =
+            read_bundle(key, &record.fact.value, |sha256| self.small_file(sha256))
+                .map_err(|problem| Error::Invalid(format!("`{key}` version {}: {problem}", at.version.0)))?;
         let unmoved = Expected { key: decision, version: decisions.last().map(|record| record.version) };
-        Ok(Approved { at, bundle, unmoved })
+        Ok(Approved { at, bundle, instructions, unmoved })
     }
 
     /// The tools that can be asked: those of every bundle with an approved version. Needs `read`.
@@ -180,19 +218,22 @@ impl<S: Store> Team<S> {
             let approved = self.approved(&bundle, None).await?;
             let tool = approved.tool(name)?;
             self.refresh().await?;
-            self.read_by(&bundle, tool)?;
+            let parts = with_first(&approved.bundle, name, tool);
+            for (_, tool) in &parts {
+                self.read_by(&bundle, tool)?;
+            }
             let held = self.index().held(&who.name, &who.instance, self.now()).next().cloned();
             let parent = match held {
                 Some(key) => Some((self.read_task(&key).await?.1, key)),
                 None => None,
             };
             let start: String = question.chars().filter(|c| !c.is_control()).take(SHOWN).collect();
-            let new = NewTask {
-                name: name.to_owned(),
+            let new = |(name, tool): &(&str, &Tool)| NewTask {
+                name: (*name).to_owned(),
                 title: format!("{name}: {start}"),
                 goal: question.to_owned(),
-                agent: None,
-                after: Vec::new(),
+                agent: tool.agent.clone(),
+                after: tool.first.iter().collect::<BTreeSet<_>>().into_iter().cloned().collect(),
                 inputs: Vec::new(),
                 scope: Some(Question::answers(&bundle)),
                 locks: Vec::new(),
@@ -200,16 +241,17 @@ impl<S: Store> Team<S> {
                 reason: None,
             };
             let parent = parent.as_ref().map(|(task, key)| (key, task));
-            let mut making = self.make(who, &[new], parent).await?;
-            let mut asked = None;
-            for write in &mut making.writes {
+            let new: Vec<NewTask> = parts.iter().map(new).collect();
+            let mut making = self.make(who, &new, parent).await?;
+            for (write, (name, _)) in making.writes.iter_mut().zip(&parts) {
                 let Some(mut task) = Task::read(&write.fact) else { continue };
-                let question = Question { bundle: approved.at.clone(), tool: name.to_owned() };
+                let question = Question { bundle: approved.at.clone(), tool: (*name).to_owned() };
                 task.scope = Some(question.answer(&write.key));
                 task.question = Some(question);
                 write.fact = task.fact();
-                asked = Some(write.key.clone());
             }
+            // The tool that was asked comes last.
+            let asked = making.keys.last().cloned();
             making.expected.push(approved.unmoved);
             if self.commit(who, making.writes, making.expected).await?.is_some()
                 && let Some(task) = asked
@@ -241,7 +283,45 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let given = self.read_by(key, approved.tool(&question.tool)?)?;
         let input = |key: Key| Input { key, version: None, newest: false };
-        Ok(Taking { inputs: given.into_iter().map(input).collect(), unmoved: approved.unmoved })
+        Ok(Taking {
+            inputs: given.into_iter().map(input).collect(),
+            instructions: approved.instructions.get(&question.tool).cloned(),
+            unmoved: approved.unmoved,
+        })
+    }
+
+    /// What the agent of this question does, for one who holds it already.
+    pub(crate) async fn instructions(&self, question: &Question) -> Result<Option<String>, Error> {
+        let Dependency { key, version } = &question.bundle;
+        let mut approved = self.approved(key, Some(*version)).await?;
+        Ok(approved.instructions.remove(&question.tool))
+    }
+
+    /// The end of every question that comes after this one, which was dropped: nobody will answer it, so they would wait
+    /// for ever. Other tasks that come after it wait for a person, as always.
+    pub(crate) async fn end_after(
+        &self,
+        key: &Key,
+        task: &Task,
+    ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let (Some(question), State::Dropped(why)) = (&task.question, &task.state) else {
+            return Ok(Default::default());
+        };
+        self.refresh().await?;
+        let after = self.index().questions_after(key);
+        let known = self.newest(after.into_iter().collect()).await?;
+        let why = the_end(format!("the tool `{}`, which runs before, gave no answer: {why}", question.tool));
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        for (key, record) in known {
+            let Some(mut task) = Task::read(&record.fact).filter(|task| task.state == State::Open) else {
+                continue;
+            };
+            task.state = State::Dropped(why.clone());
+            task.note.clone_from(&why);
+            expected.push(Expected { key: key.clone(), version: Some(record.version) });
+            writes.push(Write { key, fact: task.fact() });
+        }
+        Ok((writes, expected))
     }
 
     /// How far a question is, and its answer. Needs `read`.
@@ -263,7 +343,16 @@ impl<S: Store> Team<S> {
             None
         };
         let tool = question.key();
-        Ok(Queried { task: task.clone(), tool, bundle: question.bundle, stage: shown.stage, why, answer })
+        Ok(Queried {
+            task: task.clone(),
+            tool,
+            bundle: question.bundle,
+            stage: shown.stage,
+            why,
+            agent: asked.agent,
+            blocked_by: shown.line.blocked_by,
+            answer,
+        })
     }
 
     /// The answer, as it was given.

@@ -137,13 +137,18 @@ impl Office {
             number: 0,
             held_by: vec![],
         };
-        Claimed { held: self.set_task(&task), task, playbooks: vec![] }
+        Claimed { held: self.set_task(&task), task, playbooks: vec![], instructions: None }
     }
 
     /// The task as it is now, for the instance that still holds it.
     fn again(&self) -> Claimed {
         let claim = self.newest(TASK).unwrap().version;
-        Claimed { held: Held { task: key(TASK), claim }, task: self.task(), playbooks: vec![] }
+        Claimed {
+            held: Held { task: key(TASK), claim },
+            task: self.task(),
+            playbooks: vec![],
+            instructions: None,
+        }
     }
 }
 
@@ -819,7 +824,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         approved,
     };
     task.applies = pages.iter().map(page).collect();
-    Claimed { held: office.set_task(&task), task, playbooks: vec![] }
+    Claimed { held: office.set_task(&task), task, playbooks: vec![], instructions: None }
 }
 
 /// Scenario: agent-workspace: An agent reads its scope
@@ -942,7 +947,7 @@ fn with_playbooks(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed 
     let kept = |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
     task.playbooks.given = playbooks.iter().map(kept).collect();
     task.playbooks.more = 4;
-    Claimed { held: office.set_task(&task), task, playbooks }
+    Claimed { held: office.set_task(&task), task, playbooks, instructions: None }
 }
 
 const LEARNED: &str = r#"{"key": "prices/playbooks/ask-first", "title": "Ask first", "when": "Two bills differ",

@@ -42,13 +42,14 @@ pub struct Tool {
     /// How many seconds it may take.
     #[serde(default)]
     pub time_limit: Option<u32>,
-    /// An agent that answers instead of a script. No version starts one yet.
+    /// The agent that answers instead of a script, such as `agents/analyst`. How it is started is only on the computer
+    /// of the runner.
     #[serde(default)]
-    pub agent: Option<String>,
-    /// The file with what that agent does.
+    pub agent: Option<Key>,
+    /// The file of the bundle with what that agent does.
     #[serde(default)]
     pub instructions: Option<String>,
-    /// Tools of the same bundle that run before. No version does this yet.
+    /// Tools of the same bundle that run before, on the same question. This one gets their answers.
     #[serde(default)]
     pub first: Vec<String>,
 }
@@ -77,10 +78,13 @@ impl Bundle {
 impl Tool {
     /// How long a script may take if its bundle does not say, in seconds.
     pub const SECONDS: u32 = 60;
+    /// The same for an agent, which reads and writes.
+    pub const SECONDS_OF_AGENT: u32 = 900;
 
     /// How many seconds it may take.
     pub fn seconds(&self) -> u32 {
-        self.time_limit.unwrap_or(Self::SECONDS)
+        let without = if self.agent.is_some() { Self::SECONDS_OF_AGENT } else { Self::SECONDS };
+        self.time_limit.unwrap_or(without)
     }
 }
 
@@ -131,7 +135,22 @@ pub struct ToolRequest {
     /// The facts in the scopes that the tool reads.
     pub facts: Vec<GivenFact>,
     /// The answers of the tools that ran before.
-    pub inputs: Vec<Value>,
+    pub inputs: Vec<GivenAnswer>,
+}
+
+/// The answer of a tool that ran before. It is a proposal, and text to read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GivenAnswer {
+    /// The name of that tool.
+    pub tool: String,
+    /// Where its report is.
+    pub key: Key,
+    /// The version of the report.
+    pub version: Version,
+    /// The answer in Markdown.
+    pub report: String,
+    /// The facts that it found.
+    pub facts: Vec<GivenFact>,
 }
 
 /// One fact that a script gets.

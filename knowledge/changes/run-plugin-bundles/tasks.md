@@ -12,8 +12,8 @@ The owner accepted the plan and the change to the Vision on 26 December 2026. Ea
 
 ## 2. An agent gathers and reports
 
-- [ ] 2.1 Tools with `first`, and agent tools with their instructions. `cargo test -p factkeep-team`
-- [ ] 2.2 The runner starts an agent program for a waiting task, with its limits. A test uses a stand-in for the agent. `cargo test -p factkeep`
+- [x] 2.1 Tools with `first`, and agent tools with their instructions. `cargo test -p factkeep-team`
+- [x] 2.2 The runner starts an agent program for a waiting task, with its limits. A test uses a stand-in for the agent. `cargo test -p factkeep`
 - [ ] 2.3 One real run with a real agent on the example bundle, with its cost in `verification.md`
 
 ## 3. Events

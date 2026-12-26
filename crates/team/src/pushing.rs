@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Dependency, Evidence, Expected, Fact, Key, Kind, Playbook, Record, State, Status, Store,
+    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Playbook, Record, State, Status, Store,
     Version, Write, mark,
 };
 use serde_json::Value;
@@ -211,6 +211,21 @@ impl<S: Store> Team<S> {
                         .into(),
                 ));
             }
+            if let Some(question) = task.question.as_ref().filter(|_| push.done) {
+                let place = question.answer(&holding.key);
+                let is_text = push
+                    .artifacts
+                    .iter()
+                    .filter(|made| made.key == place)
+                    .all(|made| is_text(&made.artifact));
+                if !is_text || !task.outputs.iter().any(|output| output.key == place) {
+                    return Err(Error::Invalid(format!(
+                        "this task is a question, and its answer belongs at `{place}`, as a document in Markdown: write \
+                         it there, in a folder at `outputs/{}.md`, or give the task up and say why there is none",
+                        crate::names::path_of(&place)
+                    )));
+                }
+            }
             if push.done {
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
@@ -258,6 +273,11 @@ fn change(
         ..Fields::default()
     };
     Change { key: made.key.clone(), saw: made.saw, set }
+}
+
+fn is_text(value: &Value) -> bool {
+    let fact = Fact::new(value.clone(), Kind::Derived, Status::Proposed);
+    matches!(Artifact::read(&fact), Some(Ok(Artifact { body: Body::Markdown(_), .. })))
 }
 
 fn is_playbook(value: &Value) -> bool {

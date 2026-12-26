@@ -120,6 +120,12 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A setting is taken out of an answer only as it is,** as JSON writes it, or line by line. If a script changes it first, for example into base64, it is kept.
 - **A program that a script leaves behind** is ended if it stayed in the group of the script. One that made a group of its own is ended only at the time limit or when the runner stops, and not if the script had ended before. On Windows, nothing is found that was left by a script which had ended.
 - If a runner stops, its question waits until its time limit and 2 minutes have passed. Then another runner answers it. So a script can run twice.
+- **An agent that the runner starts has more than a script.** It gets the environment of the runner, without what begins with `FACTKEEP_`, because its program needs its own settings and login. So it can read what you can read, and also the logins in your settings folder.
+- **It works with the login of that agent.** With it, it can read the whole workspace, propose, and take other tasks. It cannot approve. While it holds the question, it writes only at the place of the answer. An agent that another person started under the same name has the same rights.
+- **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
+- **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.
+- **A question whose bundle was taken back waits.** Approve that version again, or drop the task.
+- **`per_day` counts on one computer,** and for one settings folder. Two computers start an agent twice as often.
 - `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`.
 
 ## Dates

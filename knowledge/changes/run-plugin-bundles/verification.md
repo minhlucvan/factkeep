@@ -55,3 +55,56 @@ On macOS, with an invented shop, a server of its own and a settings folder for e
 - **Windows and Linux.** The code that ends a script there has not run yet. CI has to show it.
 - A real agent that finds and uses `query` by itself. That is the trial of part 4.
 - A runner that works for days, and two runner programs at once. That one answer is kept from two runners is tested in `crates/team`, with two names and no programs.
+
+# Part 2: an agent gathers and reports
+
+## Red, part 2
+
+The tests were written before the code, on 26 December 2026.
+
+- `cargo test -p factkeep-team --test bundles`: `14 passed; 14 failed; 14 ignored`. The 14 are the 6 new tests and the changed `a_bundle_is_checked_when_it_comes`, each over two stores. Those that hand in a new bundle said "`tools.report.agent` cannot be used yet: leave it out", or the same of `first`.
+- `cargo test -p factkeep --test server bundles:: agent_tools::`: `14 passed; 13 failed`. All 13 are new, and no bundle with an agent or `first` was taken.
+
+Written after the code, so without a red run: `one_agent_works_on_one_question_at_a_time`. A break below turns it red.
+
+The tests then found two faults in the new code. A question whose approval was taken back stopped every plain `claim` of its agent. And the titles of earlier answers brought words of the question into `TASK.md`.
+
+## Broken on purpose, part 2
+
+Each change was made alone, the tests of `agent_tools::` ran, and the change was taken back.
+
+| Change | Noticed by |
+| --- | --- |
+| The approval is not looked at for an agent | `an_agent_starts_only_as_the_computer_says` and 8 others |
+| Any files of an allowed bundle count | `an_agent_starts_only_as_the_computer_says` |
+| The question is added to the command line | `an_agent_puts_the_answers_together` |
+| The agent keeps the `FACTKEEP_…` of the runner | `an_agent_puts_the_answers_together` |
+| Titles of earlier answers stand in `TASK.md` | `an_agent_puts_the_answers_together` |
+| The program may lie in the folder of the task | `the_program_never_comes_from_the_folder_of_a_task` |
+| The time limit is ten times as long | `an_agent_ends_at_its_time_limit` |
+| Only the program is ended, not what it started | `an_agent_ends_at_its_time_limit`, `an_agent_ends_with_its_runner` |
+| Questions after a failure wait on | `no_agent_starts_after_a_failure` |
+| An agent that hands nothing in is not told to the team | `an_agent_that_hands_nothing_in_fails`, `an_agent_ends_at_its_time_limit` |
+| Its last words go to the team | `an_agent_that_hands_nothing_in_fails` |
+| Starts in a day are not counted | `an_agent_starts_only_so_often_in_a_day` |
+| One agent works on many questions at once | `one_agent_works_on_one_question_at_a_time` |
+
+The break with the last words was not noticed at first: the test looked for a password with a `"` in it, which a store writes in another way. The test now looks for the part before it.
+
+## Green, part 2
+
+```text
+$ cargo xtask verify
+1259 passed, 0 failed, 157 ignored   (added up from its test results)
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+```
+
+Runs before it failed on a style rule in a new test, and twice on the settings in `docs/commands.md`, which stood in a block that the test of the guides does not know.
+
+## Not run, part 2
+
+- **A real agent** (2.3). The program in these tests is a stand-in that writes files and runs `factkeep push --done`. So it is not shown that `start = ["claude", "-p", "Follow TASK.md"]` has the permissions it needs, or that a real agent follows no orders in a question.
+- Windows and Linux.
+- An agent tool on a store without a server, started by the runner.
+- The tests of bundles over a vault, which run with `--ignored`.

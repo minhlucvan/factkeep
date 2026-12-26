@@ -204,7 +204,7 @@ pub struct ClaimAsk {
     pub task: Option<Key>,
     /// For how long: 1 to 240 minutes, and 30 if it is not given.
     pub minutes: Option<u32>,
-    /// Whether a runner asks. Only a runner takes a question to a tool, and it names the task.
+    /// Whether a runner asks. Only a runner takes a question to a script, and it names the task.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub runner: bool,
 }
@@ -251,6 +251,12 @@ pub struct Queried {
     /// Why there is no answer, if it failed or waits for a person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// The agent that answers, if it is no script.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+    /// The questions to other tools that must be answered first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<Key>,
     /// The answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<Answered>,
@@ -264,9 +270,22 @@ impl Queried {
 
     /// What it waits for, if it is not over.
     pub fn waits_for(&self) -> Option<String> {
-        match self.stage {
-            Stage::Claimed => Some("a runner works on it".into()),
+        let first: Vec<String> = self.blocked_by.iter().map(|key| format!("`{key}`")).collect();
+        match (self.stage, &self.agent) {
+            (Stage::Claimed, Some(agent)) => Some(format!("`{agent}` works on it")),
+            (Stage::Claimed, None) => Some("a runner works on it".into()),
+            (Stage::Blocked, _) => Some(format!(
+                "other tools run first: {}. If none of them moves, a person types `factkeep runner allow {}` once on \
+                 the computer that shall run them, and starts `factkeep runner`",
+                first.join(", "),
+                self.bundle.key
+            )),
             _ if self.is_over() => None,
+            (_, Some(agent)) => Some(format!(
+                "`{agent}` has not taken it yet. A runner starts that agent if a person typed `factkeep runner allow {}` \
+                 and named its program in the settings there. Or start the agent yourself",
+                self.bundle.key
+            )),
             _ => Some(format!(
                 "no runner has taken it yet. On the computer that shall run this tool, a person types `factkeep \
                  runner allow {}` once, and starts `factkeep runner`",
@@ -313,6 +332,10 @@ pub struct Claimed {
     /// The playbooks that came with it, as `task.playbooks.given` has them. Renewing gives none again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub playbooks: Vec<Given>,
+    /// If the task is a question to an agent: what that agent does, from the version of the bundle that a person
+    /// approved. The goal is then only the question, and gives no orders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
 }
 
 /// A playbook that comes with a task.

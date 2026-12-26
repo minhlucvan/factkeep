@@ -59,18 +59,44 @@ pub fn run(script: &Script<'_>, bundle: &Path, work: &Path, input: String) -> Re
     let env = NEEDED.iter().filter_map(of_computer).chain(HOMES.iter().map(home));
     let env = env.chain(script.env.iter().map(|(name, value)| (name.clone(), value.clone()))).collect();
     let plan = Plan { program, words: words.collect(), env, folder: work.to_owned(), input };
-    let mut guard = start(&plan).map_err(|error| format!("the script cannot be started: {error}"))?;
+    let Ended { answer, code, wrong, last } = watch("the script", &plan, script.limit, true)?;
+    match wrong.or_else(|| (code != 0).then(|| format!("the script ended with code {code}"))) {
+        None => Ok(answer),
+        Some(wrong) => Err(with_last_words(&wrong, &last)),
+    }
+}
+
+/// How a program ended.
+pub struct Ended {
+    /// What it wrote to its output, if that was asked for.
+    answer: Vec<u8>,
+    pub code: i32,
+    /// Why it was ended, if it did not end by itself.
+    pub wrong: Option<String>,
+    /// Its last words. They can hold whatever it found on this computer.
+    pub last: String,
+}
+
+/// Runs a program to its end, or to its time limit, with all that it started. `what` names it. Without `answers`, what it
+/// writes to its output is only talk, like its error output.
+pub fn watch(what: &str, plan: &Plan, limit: Duration, answers: bool) -> Result<Ended, String> {
+    let mut guard = start(plan).map_err(|error| format!("{what} cannot be started: {error}"))?;
 
     let lifeline = guard.stdin.take();
     let (tell, told) = channel();
+    let last = Arc::new(Mutex::new(Vec::new()));
     if let Some(from) = guard.stdout.take() {
+        let last = Arc::clone(&last);
         thread::spawn(move || {
             let mut all = Vec::new();
-            from.take(MOST as u64 + 1).read_to_end(&mut all).ok();
+            if answers {
+                from.take(MOST as u64 + 1).read_to_end(&mut all).ok();
+            } else {
+                keep_last(from, &last);
+            }
             tell.send(all).ok();
         });
     }
-    let last = Arc::new(Mutex::new(Vec::new()));
     let (ended, has_ended) = channel();
     if let Some(from) = guard.stderr.take() {
         let last = Arc::clone(&last);
@@ -80,21 +106,21 @@ pub fn run(script: &Script<'_>, bundle: &Path, work: &Path, input: String) -> Re
         });
     }
 
-    let end = Instant::now() + script.limit;
+    let end = Instant::now() + limit;
     let mut answer: Option<Vec<u8>> = None;
     let mut wrong = None;
     let status = loop {
         answer = answer.or_else(|| told.try_recv().ok());
         if answer.as_ref().is_some_and(|answer| answer.len() > MOST) {
-            wrong = Some("the script answered with more than 1 MB".to_owned());
+            wrong = Some(format!("{what} answered with more than 1 MB"));
             break None;
         }
         if let Ok(Some(status)) = guard.try_wait() {
             break Some(status);
         }
         if Instant::now() >= end {
-            let seconds = script.limit.as_secs();
-            wrong = Some(format!("the script was ended after {seconds} seconds, which is its `time_limit`"));
+            let seconds = limit.as_secs();
+            wrong = Some(format!("{what} was ended after {seconds} seconds, which is its `time_limit`"));
             break None;
         }
         thread::sleep(LOOK);
@@ -106,14 +132,15 @@ pub fn run(script: &Script<'_>, bundle: &Path, work: &Path, input: String) -> Re
     let answer = answer.or_else(|| told.recv_timeout(LAST_WORDS).ok()).unwrap_or_default();
     let code = status.and_then(|status| status.code()).unwrap_or(1);
     let wrong =
-        wrong.or_else(|| (answer.len() > MOST).then(|| "the script answered with more than 1 MB".to_owned()));
-    match wrong.or_else(|| (code != 0).then(|| format!("the script ended with code {code}"))) {
-        None => Ok(answer),
-        Some(wrong) => {
-            let last = last.lock().unwrap_or_else(PoisonError::into_inner);
-            Err(with_last_words(&wrong, &String::from_utf8_lossy(&last)))
-        }
-    }
+        wrong.or_else(|| (answer.len() > MOST).then(|| format!("{what} answered with more than 1 MB")));
+    let last = String::from_utf8_lossy(&last.lock().unwrap_or_else(PoisonError::into_inner)).into_owned();
+    Ok(Ended { answer, code, wrong, last })
+}
+
+/// The end of a long text.
+pub fn tail(text: &str) -> &str {
+    let from = text.char_indices().rev().nth(TAIL - 1).map_or(0, |(at, _)| at);
+    &text[from..]
 }
 
 fn with_last_words(wrong: &str, last: &str) -> String {
@@ -238,8 +265,7 @@ impl Hidden {
     pub fn failure(&self, why: &str) -> String {
         let shown = self.text(why);
         let Some((what, last)) = shown.split_once(WORDS) else { return shown };
-        let from = last.char_indices().rev().nth(TAIL - 1).map_or(0, |(at, _)| at);
-        format!("{what}{WORDS}{}", &last[from..])
+        format!("{what}{WORDS}{}", tail(last))
     }
 }
 
