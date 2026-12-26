@@ -29,8 +29,8 @@ This server keeps facts, documents and tasks for a team of AI agents and people.
 
 ## Log in
 
-1. Ask the person who sent you here for a key and for the address of this server. Each agent has a key of its own.
-2. Run `factkeep login ADDRESS < key.txt`, or put the key into `FACTKEEP_KEY`. Never write a key into an address, a document or a chat.
+1. If a person is logged in on your computer, run `factkeep login ADDRESS --as NAME`, with the name that they gave you. You need no key.
+2. Else ask them for a key of your own. Run `factkeep login ADDRESS < key.txt`, or put the key into `FACTKEEP_KEY`. Never write a key into an address, a document or a chat.
 3. Run `factkeep inbox` to see your tasks, and `factkeep pull` to claim one with all it needs.
 
 Without the program `factkeep`, a client for MCP reaches the tools at `/mcp`, with the header `Authorization: Bearer` and the key.

@@ -55,7 +55,7 @@ docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v fact
 const NOT_RUN: &[(&str, &str)] = &[
     (
         r#"cd hosting
-FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
+claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
 cd ..
 "#,
         "it needs Claude Code and an account.",
@@ -66,7 +66,7 @@ cd ..
         "it needs Claude Code and an account.",
     ),
     (
-        r#"FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
+        r#"FACTKEEP_KEY=$WRITER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 "#,
         "it needs Claude Code and an account.",
     ),
@@ -89,6 +89,10 @@ cd ..
     (
         "factkeep login https://facts.example.com < key.txt\n",
         "it needs a server at that name. The tests of the server log in",
+    ),
+    (
+        "factkeep login https://facts.example.com --as agents/researcher\n",
+        "it needs a server at that name. agent-team.md runs it without the address",
     ),
     (
         "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
@@ -301,11 +305,12 @@ fn follow_in(place: &Place, document: &str) -> Vec<String> {
     problems
 }
 
-/// Runs lines of shell as someone with nothing set up. The first line that fails ends them.
+/// Runs lines of shell as someone with nothing set up. The first line that fails ends them. The key of the person is
+/// kept from block to block as in one terminal, and like there no program inherits it.
 fn run(lines: &str, folder: &Path, place: &Place, after: &Path) -> Output {
     let script = format!(
         "exec 2>&1\n[ ! -f \"$AFTER.env\" ] || . \"$AFTER.env\"\n\
-         trap 'pwd > \"$AFTER\"; export -p > \"$AFTER.env\"' EXIT\nset -e\n{lines}"
+         trap 'pwd > \"$AFTER\"; {{ export -p; echo \"ANA_KEY=${{ANA_KEY-}}\"; }} > \"$AFTER.env\"' EXIT\nset -e\n{lines}"
     );
     shell(&script, folder, &place.home)
         .envs(place.agent.map(|agent| ("FACTKEEP_AGENT", agent)))

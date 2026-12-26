@@ -102,8 +102,45 @@ test logins::whoever_takes_a_name_hears_of_the_keys_that_go_on ... FAILED
 
 Of 10 changes, 8 were noticed at first. An agent made straight from the key of someone who may approve would have seen what waits for people, and someone who took a name back would have been told of their own keys. Both cases were added to the tests, and now all 10 are noticed.
 
+## The share of one person
+
+Two of the three new tests failed before the code. `a_person_has_at_most_1000_good_logins` got a login too many, and `more_logins_give_no_larger_share` did not compile then, so its breaks below stand for the red run. `an_ended_login_is_not_kept_by_the_others_of_its_name` would have passed before: it guards against a mistake that sharing the limits makes possible.
+
+200 agents of one person, with 4 programs each, asked for the board without a pause for 7 seconds, beside one program of a second person. Both programs were debug builds on one shared computer, in turns:
+
+| Program | Second person, median | Slowest hundredth | Answers to the 200 agents |
+| --- | --- | --- | --- |
+| Before | 115 and 101 ms | 253 and 457 ms | 44,548 and 46,623 |
+| After | 2.7 and 3.1 ms | 3.8 and 4.4 ms | 50,757 and 46,136 |
+| Alone, without the agents | 2.2 ms | 4.0 ms | |
+
+Nobody was refused in any run.
+
+Of 14 changes, 12 were noticed at first. The names of two people could be mixed up unnoticed, and one change made a test hang and not fail. Both tests were repaired, and now all 14 are noticed.
+
+## The command line: 1.3, 1.4 and 1.7
+
+Before the code, all 10 tests of `crates/cli/tests/server/computers.rs` failed:
+
+```text
+error: unexpected argument '--as' found
+test result: FAILED. 0 passed; 10 failed; 0 ignored; 0 measured; 155 filtered out; finished in 6.96s
+```
+
+Every command in the guides runs in a test, so the guides were changed to what works now. That showed one mistake in them: they exported the person's own key to every program started from that terminal, also to agents. It is now a variable of the terminal only.
+
+Of 16 changes, 15 were noticed at first: the own key kept, something of the machine sent, an agent that works as its owner, each step of the order in which a command finds its agent, a helper that takes over the session, no lock between two logins at once, a second key for the same agent, the agents of another person on the computer, and each missing or wrong address of a page. The agent of a task folder that also counted on another server was not noticed. The test has that case now, and it is.
+
+The walk in Chrome on macOS ran once more on this state, with a debug build: 11 passed, 0 failed.
+
+```text
+$ cargo xtask verify
+Totals: 29 passed, 0 failed (29 items)
+verify passed
+```
+
 ## Not run
 
-- Tasks 1.3, 1.4 and 1.7 are not built, so nothing here shows the command line or the guides.
+- A session of a real agent program with `factkeep login --as`. The tests set the name of the session themselves.
 - The page in Safari and Firefox, and on Linux and Windows.
 - The tests that are ignored by default, such as the ones for size.

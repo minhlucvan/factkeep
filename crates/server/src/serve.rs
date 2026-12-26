@@ -17,6 +17,7 @@ use tokio::sync::{Semaphore, watch};
 
 use crate::door::Door;
 use crate::line::Line;
+use crate::load::Loads;
 use crate::page::Sessions;
 use crate::{Folder, Server, routes};
 
@@ -67,7 +68,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
     let server = Arc::new(Server {
         folder,
         open: Mutex::default(),
-        loads: Mutex::default(),
+        loads: Loads::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,

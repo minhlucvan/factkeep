@@ -60,6 +60,22 @@ With the key or the login of a person who may work, the server SHALL make a key 
 - **WHEN** a person who owns 200 names asks for one more
 - **THEN** it is refused, and the message says so
 
+### Requirement: Logging in again gives no larger share
+All logins of one person under one name SHALL share the limits of one key, and all names and computers of one person SHALL have a limit together that leaves room for others. One person MUST NOT have more than 1,000 logins that are good.
+
+#### Scenario: Someone logs in again and again
+- **WHEN** a person uses many logins of one name, or many names, at the same time
+- **THEN** they get no more than one name, or one person, may have, and another person is answered meanwhile
+
+#### Scenario: One login of a busy name ends
+- **GIVEN** two logins of one name, of which one asks without a pause
+- **WHEN** the other one is ended
+- **THEN** it is refused within a few seconds, and the first goes on
+
+#### Scenario: Logins without end
+- **WHEN** a person who has 1,000 good logins asks for one more, for a computer or an agent
+- **THEN** it is refused, the message says how to make room, and after one is ended there is room again
+
 ### Requirement: What came from a key ends with it
 A key SHALL be good only as long as the key that it came from.
 

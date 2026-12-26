@@ -202,10 +202,10 @@ A key opens one workspace, under one name and with one role. No request can say 
 
 ### Hand one over
 
-Whoever has a key can use it. So:
+Whoever has a key can use it. Keep your own in a password manager and not in a file, because an agent that finds it can decide in your name. So:
 
 - **To a person:** share it through a password manager, not in a chat or an email.
-- **To an agent:** put it where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
+- **To an agent:** on a computer where a person is logged in it needs none, and types [`factkeep login --as`](commands.md#login). Elsewhere, put the key where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
 - **One for each place:** you can make several keys with the same name, and each stays good.
 - **With an end:** "Days until it ends" in the browser, or `--days 90`, ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
 

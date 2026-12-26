@@ -11,6 +11,7 @@ mod files;
 mod folder;
 mod keys;
 mod line;
+mod load;
 mod log;
 mod login;
 mod mcp;
@@ -31,7 +32,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use factkeep_contract::Clock;
 use tokio::sync::watch;
 
-use crate::caller::Load;
+use crate::load::Loads;
 use crate::page::Sessions;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
@@ -49,7 +50,7 @@ pub(crate) struct Server {
     folder: Folder,
     /// Opened when the first request for one comes, and kept.
     open: Mutex<HashMap<String, Arc<Place>>>,
-    loads: Mutex<HashMap<String, Arc<Load>>>,
+    loads: Loads,
     sessions: Sessions,
     /// A proxy in front does TLS.
     secure: bool,
@@ -77,11 +78,6 @@ impl Server {
 
     async fn still_good(self: &Arc<Self>, id: String) -> Result<Option<KeyLine>, Refused> {
         self.blocking(move |server| Ok(server.folder.keys().still_good(&id)?)).await
-    }
-
-    fn load_of(&self, key: &str) -> Arc<Load> {
-        let mut loads = self.loads.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(loads.entry(key.into()).or_default())
     }
 
     /// The workspace of a key. The name must come from the key, never from a request.
