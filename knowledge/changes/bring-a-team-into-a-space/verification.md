@@ -72,7 +72,19 @@ test result: FAILED. 4 passed; 20 failed; 12 ignored
 
 The four that passed expect nothing: a refused result, and an agent that only looked for work. A later test failed because a decision had the time of the page it was about, and not its own. The tests over the server were written after the routes, so nobody saw them fail.
 
+### What the lead found while reading, 2.1 and 2.2
+
+- **Which file a page is.** Anyone who may work could set `from_file`. `cargo test -p factkeep-contract`: `34 passed; 1 failed`, and `cargo test -p factkeep-team --test day`: `22 passed; 4 failed`. The two new tests of `spaces` failed too, but with "no expected version": the test called for a write that every store refuses. So they were not seen to fail for the claim itself. That mistake was in the first code as well, which gave such a write its version, and is gone.
+- **A part of a step that a person refused** came back without what was refused: `0 passed; 2 failed`.
+
 ## Broken on purpose
+
+### A task that needs a yes, 2.2
+
+| Broken | Noticed by |
+| --- | --- |
+| A no does not expect the version of the next task | `a_no_to_a_plain_task_never_crosses` and five others |
+| A no does not expect the version of the task it opens | The same one and many others |
 
 ### Today and the journal, 2.4
 
@@ -118,7 +130,7 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 
 `18 passed` and `4 passed`. There is one rule for a yes: `needs_a_yes` in `crates/core/src/runs.rs` says for a step and for any other task what waits, and the same code asks, opens again and refuses.
 
-- `a_no_to_a_plain_task_never_crosses` puts a no, a claim and an end between each call of the others. It was green at once, so it has not yet shown that it can fail.
+- `a_no_to_a_plain_task_never_crosses` puts a no, a claim and an end between each call of the others. It was green at once, and noticed both breaks above.
 - The tools passed 10,000 characters again. Six short descriptions lost words that said nothing new, and the check stayed as it is.
 - Every test of the workspace: 1557 passed, and 2 failed: that length, and a wrong field in a new test. Both are mended, and only the tests of the server were run again: `30 passed`.
 
