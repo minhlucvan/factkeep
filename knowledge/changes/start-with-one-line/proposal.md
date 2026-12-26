@@ -38,7 +38,7 @@ None. Each way that works today goes on as it is.
 
 - **Owner of the change:** `crates/server` and `crates/review` for the page and for joining, `crates/cli` for `login`, `start` and `runner`. No new import rule
 - **Needs first:** the runner of `run-plugin-bundles`, parts 1 and 2. Pasting does not need it
-- **The [Vision](../../Vision.md) changes once more, and only the owner can do that.** It says that a runner starts the tools of an approved bundle. After this it can also start the agents that its own settings name, for ordinary tasks. It stays something one turns on, and it is no manager of a company of agents
+- **The [Vision](../../Vision.md) changed once more, and the owner accepted that with this plan** on 26 December 2026: [[D-paste-first-manager-if-wanted]]. It said that a runner starts the tools of an approved bundle. After this it can also start the agents that its own settings name, for ordinary tasks. It stays something one turns on, and it is no manager of a company of agents
 - **Pasting is easy only after a release.** Until then someone must build the program from source
 
 ## Not in this change
