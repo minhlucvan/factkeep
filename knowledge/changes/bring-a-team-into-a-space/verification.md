@@ -203,6 +203,13 @@ Four tests of the server failed before the routes were there. The walk `pages` f
 
 The walk `spaces` failed before the pages were there. It failed again after a second space was made: the page that was open went on with addresses that name no space. A draft below `sys/` counted as a page until `a_draft_is_in_no_list`.
 
+### Pages of the handbook that have no words, 4.2
+
+Found by reading. `cargo test -p factkeep --test server starting`: `6 passed; 2 failed`.
+
+- One approved table or folder below `handbook/` stopped `factkeep start` for every agent of the space.
+- The order looked only at the first 50 pages, also those that nobody approved. So 50 proposals with early names pushed every approved rule out, without a word.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -409,6 +416,10 @@ The first, second and seventh survived at first. Their tests were written becaus
 | Only the whole name of a tool counts | the same |
 | The tools of a version without a yes count | the same |
 | Damaged settings are shown in every window | Nothing at first. `a_window_without_an_agent_notices_nothing` now tries that |
+
+### Pages of the handbook that have no words, 4.2
+
+Four breaks, all noticed: such a page stops the start, only the first 50 pages are looked at, what does not fit is not named, and the command in the order gets the newest version instead of the approved one.
 
 ## Green
 

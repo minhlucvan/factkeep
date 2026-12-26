@@ -29,7 +29,7 @@ use crate::problem::Problem;
 
 /// The longest that a server is asked to wait at once.
 const WAIT: u64 = 50;
-/// How many pages of a handbook are read at most.
+/// How many pages of a handbook stand in an order with their words. The others are named.
 const MOST_PAGES: usize = 50;
 /// So often is a store without a server looked at while something is awaited.
 const HERE: Duration = Duration::from_millis(500);
@@ -544,20 +544,41 @@ impl Office {
         }
     }
 
-    /// What a person approved below this scope, by key: the version and its words. Whatever nobody approved is left out.
-    pub fn approved_below(&self, scope: &Key) -> Result<Vec<(Record, String)>, Problem> {
-        let page = Page { after: None, limit: MOST_PAGES };
-        let keys = block_on(self.store.scan(Some(scope), page, At::Latest)).map_err(Error::from)?;
+    /// What a person approved below this scope, by key: the version, and its words if it has any and is among the first
+    /// [`MOST_PAGES`]. Whatever nobody approved is left out, and takes no room from the others.
+    pub fn approved_below(&self, scope: &Key) -> Result<Vec<(Record, Option<String>)>, Problem> {
         let mut found = Vec::new();
-        for key in keys {
-            let (versions, decisions) = self.history(&key)?;
-            let approved = approved_version(&versions, &decisions);
-            if let Some(record) = versions.into_iter().find(|record| Some(record.version) == approved) {
-                let words = self.words(&record)?;
+        let mut after = None;
+        loop {
+            let page = Page { after, limit: MOST_PAGES };
+            let keys = block_on(self.store.scan(Some(scope), page, At::Latest)).map_err(Error::from)?;
+            let decided = keys.iter().map(Review::decision_key);
+            let both: Vec<Key> = keys.iter().cloned().chain(decided).collect();
+            let mut versions = block_on(self.store.history(&both, At::Latest)).map_err(Error::from)?;
+            let decisions = versions.split_off(keys.len());
+            for (versions, decisions) in versions.into_iter().zip(decisions) {
+                let approved = approved_version(&versions, &decisions);
+                let Some(record) = versions.into_iter().find(|record| Some(record.version) == approved)
+                else {
+                    continue;
+                };
+                let words = if found.len() < MOST_PAGES { self.words_if_any(&record)? } else { None };
                 found.push((record, words));
             }
+            if keys.len() < MOST_PAGES {
+                return Ok(found);
+            }
+            after = keys.into_iter().next_back();
         }
-        Ok(found)
+    }
+
+    /// `None` if this version has no words, or its file is gone. A server that does not answer is still an error.
+    fn words_if_any(&self, record: &Record) -> Result<Option<String>, Problem> {
+        match self.words(record) {
+            Ok(words) => Ok(Some(words)),
+            Err(problem) if matches!(&*problem.code, "invalid" | "not_found") => Ok(None),
+            Err(problem) => Err(problem),
+        }
     }
 
     /// The words of a document, or of `AGENTS.md` if it is a folder.
