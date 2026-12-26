@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::Server;
 use crate::app;
 use crate::caller::Caller;
 use crate::refused::Refused;
@@ -77,9 +78,9 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
 }
 
 /// The text of a page. Its address is one that the app knows.
-pub(crate) fn text(caller: &Caller, path: &str, query: &str) -> Result<String, Refused> {
+pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) -> Result<String, Refused> {
     let desk = app::desk(caller);
-    let page = Page { caller, desk: &desk, query };
+    let page = Page { server, caller, desk: &desk, query };
     if let Some(task) = path.strip_prefix("/t/") {
         return page.task(task);
     }
@@ -98,6 +99,7 @@ pub(crate) fn text(caller: &Caller, path: &str, query: &str) -> Result<String, R
 }
 
 struct Page<'a> {
+    server: &'a Server,
     caller: &'a Caller,
     desk: &'a Desk<Guarded>,
     query: &'a str,
@@ -510,7 +512,7 @@ impl Page<'_> {
 
     fn agents(&self) -> Result<String, Refused> {
         let mut sheet = self.sheet("The agents", "/agents", &[])?;
-        let found = app::agents(self.caller, self.desk)?;
+        let found = app::agents(self.server, self.caller, self.desk)?;
         let mut agents: Vec<&Value> = list(&found["agents"]).iter().collect();
         agents.sort_by_key(|one| word(&one["key"]));
         let lines: Vec<Entry> = agents.iter().map(|agent| agent_line(agent)).collect();

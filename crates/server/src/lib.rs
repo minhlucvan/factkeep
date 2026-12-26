@@ -12,6 +12,7 @@ mod folder;
 mod keys;
 mod line;
 mod log;
+mod login;
 mod mcp;
 mod own;
 mod page;

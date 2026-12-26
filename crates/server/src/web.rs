@@ -20,9 +20,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::caller::{Caller, find};
-use crate::page::ask_for_key;
+use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
-use crate::{Server, app, body, texts};
+use crate::{Server, app, body, login, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
@@ -68,7 +68,7 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
             if reads && path == "/llms.txt" && no_key {
                 as_words(texts::START.into(), PLAIN)
             } else if person && path == "/" {
-                ask_for_key(false)
+                ask_for_key(Asking::First)
             } else if person {
                 (StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_static("/"))]).into_response()
             } else if no_key {
@@ -97,8 +97,9 @@ fn asks_for_html(headers: &HeaderMap) -> bool {
 }
 
 async fn text(server: &Arc<Server>, caller: &Caller, path: String, query: String) -> Result<String, Refused> {
+    let own = Arc::clone(server);
     let work = move |caller: &Caller| {
-        if path == "/llms.txt" { texts::map(caller) } else { texts::text(caller, &path, &query) }
+        if path == "/llms.txt" { texts::map(caller) } else { texts::text(&own, caller, &path, &query) }
     };
     caller.run(server, work).await
 }
@@ -177,9 +178,11 @@ fn data(
             return whole(answer);
         }
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
-        (false, "/api/agents") => app::agents(caller, &desk),
+        (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/made") => app::made(caller, query),
         (false, "/api/activity") => app::activity(caller, since(query)?),
+        (false, "/api/logins") => login::logins(server, caller),
+        (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
         (false, "/api/keys") => app::keys(server, caller),
         (true, "/api/keys/add") => app::add_key(server, caller, &read(sent)?),
         (true, "/api/keys/end") => app::end_key(server, caller, &read(sent)?),

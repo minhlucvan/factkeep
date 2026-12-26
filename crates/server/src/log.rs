@@ -43,7 +43,7 @@ pub(crate) async fn each(State(server): State<Arc<Server>>, request: Request, ne
     let method = known.into_iter().find(|name| *name == request.method().as_str()).unwrap_or("OTHER");
     let mut line = Line { clock: server.clock().clone(), started: Instant::now(), method, route, came: None };
     let mut response = next.run(request).await;
-    let who = response.extensions().get::<LogName>().map(|LogName(space, name)| format!("{space} {name}"));
+    let who = response.extensions().get::<LogName>().map(|LogName(name)| name.clone());
     line.came = Some((response.status().as_u16(), who.unwrap_or_else(|| "-".into())));
 
     let headers = response.headers_mut();

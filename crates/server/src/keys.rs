@@ -3,14 +3,15 @@
 //! The command that ends a key is another program than the server, so both read and write one SQLite file. A key
 //! itself is never in it, only its SHA-256.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use factkeep_app::Error;
-use factkeep_contract::{Clock, Key, Timestamp};
+use factkeep_contract::{Author, Clock, Key, Timestamp};
 use factkeep_team::shapes::Role;
-use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -18,15 +19,32 @@ use sha2::{Digest, Sha256};
 const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
-const FORMAT: i64 = 1;
-const SCHEMA: &str = "CREATE TABLE keys (
-    id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
-    role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
-) STRICT";
-const COLUMNS: &str = "id, workspace, name, role, made_at, ends_at, ended_at";
+/// What brings a file from one format to the next. A new file goes through all of them.
+const STEPS: [&str; 3] = [
+    "CREATE TABLE keys (
+        id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
+        role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
+    ) STRICT",
+    "ALTER TABLE keys ADD COLUMN parent TEXT; ALTER TABLE keys ADD COLUMN owner TEXT",
+    "ALTER TABLE keys ADD COLUMN computer TEXT",
+];
+const FORMAT: i64 = STEPS.len() as i64;
+/// A key ends with the key that it came from, and that one with its own. There are never more than two above.
+const LINES: &str = "SELECT k.id, k.workspace, k.name, k.role, k.made_at,
+        (SELECT min(a.ends_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
+        (SELECT min(a.ended_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
+        k.parent, k.owner, k.computer
+    FROM keys k LEFT JOIN keys p ON p.id = k.parent";
+/// Each name of an agent belongs to whoever logged in as it last.
+const OWNERS: &str = "SELECT name, owner, max(rowid) FROM keys
+    WHERE workspace = ?1 AND name GLOB 'agents/*' AND owner IS NOT NULL GROUP BY name";
 const DAY: i64 = 24 * 60 * 60 * 1000;
 /// The longest that a key with an end may last.
 const MOST_DAYS: u32 = 3650;
+/// How long the login of a computer lasts.
+const COMPUTER_DAYS: u32 = 90;
+/// How many names of agents one person may own in a workspace.
+pub(crate) const MOST_NAMES: i64 = 200;
 
 /// A key as it can be shown. It cannot be used to ask for anything.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -41,13 +59,48 @@ pub struct KeyLine {
     pub role: Role,
     /// When it was made.
     pub made_at: Timestamp,
-    /// When it ends by itself.
+    /// When it ends by itself, or a key that it came from does.
     pub ends_at: Option<Timestamp>,
-    /// When a person ended it.
+    /// When a person ended it, or a key that it came from.
     pub ended_at: Option<Timestamp>,
+    /// The key that it came from, if it was made by logging in.
+    pub parent: Option<String>,
+    /// The person who logged in. A key that was made by hand has none.
+    pub owner: Option<Key>,
+    /// What the computer calls itself, if this is the login of one and it said so.
+    pub computer: Option<String>,
+}
+
+/// What came of asking for the name of an agent.
+pub(crate) enum Naming {
+    Given(Box<KeyLine>, String),
+    /// It belongs to someone else, or to nobody who logged in.
+    Taken,
+    /// The person owns [`MOST_NAMES`] others.
+    TooMany,
+    /// The key that asked has ended meanwhile.
+    Ended,
 }
 
 impl KeyLine {
+    pub(crate) fn is_agent(&self) -> bool {
+        self.name.as_str().starts_with("agents/")
+    }
+
+    /// Whether this is the own key of a person, and not the login of a computer that has their name.
+    pub(crate) fn is_own(&self) -> bool {
+        !self.is_agent() && self.parent.is_none()
+    }
+
+    /// Whether it was made by hand, for a computer or for an agent.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self.parent {
+            None => "hand",
+            Some(_) if self.is_agent() => "agent",
+            Some(_) => "computer",
+        }
+    }
+
     fn is_good(&self, now: Timestamp) -> bool {
         self.ended_at.is_none() && self.ends_at.is_none_or(|end| now < end)
     }
@@ -62,29 +115,31 @@ pub struct Keys {
 impl Keys {
     /// Opens the file, and makes it if there is none.
     pub(crate) fn open(path: &Path, clock: Clock) -> Result<Self, Error> {
-        let connection = Connection::open(path).map_err(failed)?;
+        let mut connection = Connection::open(path).map_err(failed)?;
         connection.busy_timeout(Duration::from_secs(30)).map_err(failed)?;
         connection
             .execute_batch("PRAGMA synchronous = FULL; PRAGMA fullfsync = ON; PRAGMA journal_mode = WAL;")
             .map_err(failed)?;
-        let number = |name: &str| connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
-        if number("user_version").map_err(failed)? == 0 {
-            connection
-                .execute_batch(&format!(
-                    "BEGIN IMMEDIATE; {SCHEMA}; PRAGMA application_id = {APPLICATION}; \
-                     PRAGMA user_version = {FORMAT}; COMMIT;"
-                ))
-                .map_err(failed)?;
-        }
-        if number("application_id").map_err(failed)? != APPLICATION
-            || number("user_version").map_err(failed)? != FORMAT
-        {
+        // Two programs may open an old file at once, so the second looks again after the first is done.
+        let update = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        let number =
+            |name: &str| update.pragma_query_value(None, name, |row| row.get::<_, i64>(0)).map_err(failed);
+        let (application, format) = (number("application_id")?, number("user_version")?);
+        if format != 0 && application != APPLICATION || !(0..=FORMAT).contains(&format) {
             return Err(Error::Address(
                 "the file with the keys is from another program or a newer Factkeep: update Factkeep, or restore \
                  a backup"
                     .into(),
             ));
         }
+        for (step, next) in STEPS.iter().zip(1..).filter(|(_, next)| *next > format) {
+            update
+                .execute_batch(&format!(
+                    "{step}; PRAGMA application_id = {APPLICATION}; PRAGMA user_version = {next};"
+                ))
+                .map_err(failed)?;
+        }
+        update.commit().map_err(failed)?;
         Ok(Self { connection: Mutex::new(connection), clock })
     }
 
@@ -92,13 +147,106 @@ impl Keys {
         self.connection.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Makes a key and returns it. This is the only time that anyone sees it.
+    /// Makes a key by hand and returns it. This is the only time that anyone sees it.
     pub(crate) fn add(
         &self,
         workspace: &str,
         name: &Key,
         role: Role,
         days: Option<u32>,
+    ) -> Result<(KeyLine, String), Error> {
+        self.insert(&self.lock(), workspace, name, role, days, None)
+    }
+
+    /// Makes the login of a computer from the own key of a person, or nothing if that key has ended meanwhile.
+    pub(crate) fn add_computer(
+        &self,
+        from: &KeyLine,
+        computer: Option<&str>,
+    ) -> Result<Option<(KeyLine, String)>, Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        if !self.is_still_good(&change, from)? {
+            return Ok(None);
+        }
+        let role = from.role.min(Role::Work);
+        let mut made =
+            self.insert(&change, &from.workspace, &from.name, role, Some(COMPUTER_DAYS), Some(from))?;
+        if let Some(computer) = computer {
+            change
+                .execute("UPDATE keys SET computer = ?2 WHERE id = ?1", [&made.0.id, computer])
+                .map_err(failed)?;
+            made.0.computer = Some(computer.into());
+        }
+        change.commit().map_err(failed)?;
+        Ok(Some(made))
+    }
+
+    /// Makes the key of an agent from the key or the login of a person who may work. `others` says whether someone
+    /// else put up instructions under a name that never had a key.
+    pub(crate) fn add_agent(&self, from: &KeyLine, name: &Key, others: bool) -> Result<Naming, Error> {
+        let mut connection = self.lock();
+        // Whose name it is and the new key are one step, also for another program with this file.
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        if !self.is_still_good(&change, from)? {
+            return Ok(Naming::Ended);
+        }
+        let is_theirs = match owner(&change, &from.workspace, name)? {
+            None => !others,
+            Some(owner) => owner.as_ref() == Some(&from.name),
+        };
+        if !is_theirs && !(from.is_own() && from.role >= Role::Manage) {
+            return Ok(Naming::Taken);
+        }
+        let others_of_theirs: i64 = change
+            .query_row(
+                &format!("SELECT count(*) FROM ({OWNERS}) WHERE name <> ?2 AND owner = ?3"),
+                [&from.workspace, name.as_str(), from.name.as_str()],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if others_of_theirs >= MOST_NAMES {
+            return Ok(Naming::TooMany);
+        }
+        let (line, secret) =
+            self.insert(&change, &from.workspace, name, from.role.min(Role::Work), None, Some(from))?;
+        change.commit().map_err(failed)?;
+        Ok(Naming::Given(Box::new(line), secret))
+    }
+
+    /// The keys of a workspace that are good now.
+    pub(crate) fn good_ones(&self, workspace: &str) -> Result<Vec<KeyLine>, Error> {
+        let now = (self.clock)();
+        let mut lines = self.list()?;
+        lines.retain(|line| line.workspace == workspace && line.is_good(now));
+        Ok(lines)
+    }
+
+    /// The owner of each name of an agent that has one.
+    pub(crate) fn owners(&self, workspace: &str) -> Result<HashMap<String, String>, Error> {
+        let connection = self.lock();
+        let mut query = connection.prepare_cached(OWNERS).map_err(failed)?;
+        let pairs = query.query_map([workspace], |row| Ok((row.get(0)?, row.get(1)?))).map_err(failed)?;
+        pairs.collect::<Result<_, _>>().map_err(failed)
+    }
+
+    /// Whose name this is. `None` if it never had a key, and `Some(None)` if all of its keys were made by hand.
+    pub(crate) fn owner(&self, workspace: &str, name: &Key) -> Result<Option<Option<Key>>, Error> {
+        owner(&self.lock(), workspace, name)
+    }
+
+    fn is_still_good(&self, connection: &Connection, key: &KeyLine) -> Result<bool, Error> {
+        Ok(find(connection, "id", &key.id)?.is_some_and(|line| line.is_good((self.clock)())))
+    }
+
+    fn insert(
+        &self,
+        connection: &Connection,
+        workspace: &str,
+        name: &Key,
+        role: Role,
+        days: Option<u32>,
+        from: Option<&KeyLine>,
     ) -> Result<(KeyLine, String), Error> {
         let below = |place: &str| name.as_str().starts_with(place);
         if !below("agents/") && !below("people/") {
@@ -109,6 +257,12 @@ impl Keys {
         if below("agents/") && role > Role::Work {
             return Err(Error::Invalid(format!(
                 "`{name}` is an agent, and an agent never accepts its own work: its key can have the role `work` or `read`"
+            )));
+        }
+        if !Author::fits(name.as_str()) {
+            return Err(Error::Invalid(format!(
+                "a name has at most {} characters: choose a shorter one",
+                factkeep_contract::MAX_NAME
             )));
         }
         if days.is_some_and(|days| days == 0 || days > MOST_DAYS) {
@@ -122,9 +276,10 @@ impl Keys {
         let secret = format!("{PREFIX}{}", random()?);
         let hash = hash(secret.as_bytes());
         let id = hash[..8].to_owned();
-        self.lock()
+        connection
             .execute(
-                "INSERT INTO keys (id, hash, workspace, name, role, made_at, ends_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO keys (id, hash, workspace, name, role, made_at, ends_at, parent, owner)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     id,
                     hash,
@@ -132,19 +287,15 @@ impl Keys {
                     name.as_str(),
                     word(role),
                     now.as_millis(),
-                    ends_at.map(Timestamp::as_millis)
+                    ends_at.map(Timestamp::as_millis),
+                    from.map(|from| &from.id),
+                    from.map(|from| from.name.as_str()),
                 ],
             )
             .map_err(failed)?;
-        let line = KeyLine {
-            id,
-            workspace: workspace.into(),
-            name: name.clone(),
-            role,
-            made_at: now,
-            ends_at,
-            ended_at: None,
-        };
+        // Read back, because it may end earlier with the key that it came from.
+        let line = find(connection, "id", &id)?;
+        let line = line.ok_or_else(|| Error::Address("the new key is not in its file: try again".into()))?;
         Ok((line, secret))
     }
 
@@ -152,7 +303,7 @@ impl Keys {
     pub fn list(&self) -> Result<Vec<KeyLine>, Error> {
         let connection = self.lock();
         let mut query = connection
-            .prepare_cached(&format!("SELECT {COLUMNS} FROM keys ORDER BY workspace, name, made_at, id"))
+            .prepare_cached(&format!("{LINES} ORDER BY k.workspace, k.name, k.made_at, k.id"))
             .map_err(failed)?;
         let lines = query.query_map([], line).map_err(failed)?;
         lines.collect::<Result<_, _>>().map_err(failed)
@@ -196,11 +347,32 @@ impl Keys {
     }
 
     fn line(&self, column: &str, value: &str) -> Result<Option<KeyLine>, Error> {
-        self.lock()
-            .prepare_cached(&format!("SELECT {COLUMNS} FROM keys WHERE {column} = ?1"))
-            .and_then(|mut query| query.query_row([value], line).optional())
-            .map_err(failed)
+        find(&self.lock(), column, value)
     }
+}
+
+fn find(connection: &Connection, column: &str, value: &str) -> Result<Option<KeyLine>, Error> {
+    connection
+        .prepare_cached(&format!("{LINES} WHERE k.{column} = ?1"))
+        .and_then(|mut query| query.query_row([value], line).optional())
+        .map_err(failed)
+}
+
+fn owner(connection: &Connection, workspace: &str, name: &Key) -> Result<Option<Option<Key>>, Error> {
+    connection
+        .query_row(
+            "SELECT owner FROM keys WHERE workspace = ?1 AND name = ?2 ORDER BY owner IS NULL, rowid DESC LIMIT 1",
+            [workspace, name.as_str()],
+            |row| known_as(row, 0),
+        )
+        .optional()
+        .map_err(failed)
+}
+
+/// The name in a column that may be empty.
+fn known_as(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Key>> {
+    let wrong = |_| rusqlite::Error::InvalidColumnType(column, String::new(), rusqlite::types::Type::Text);
+    row.get::<_, Option<String>>(column)?.map(|name| Key::parse(&name).map_err(wrong)).transpose()
 }
 
 fn line(row: &Row<'_>) -> rusqlite::Result<KeyLine> {
@@ -212,16 +384,18 @@ fn line(row: &Row<'_>) -> rusqlite::Result<KeyLine> {
             .map(|millis| Timestamp::from_millis(millis).map_err(|_| wrong(column)))
             .transpose()
     };
-    let name: String = row.get(2)?;
     let role: String = row.get(3)?;
     Ok(KeyLine {
         id: row.get(0)?,
         workspace: row.get(1)?,
-        name: Key::parse(&name).map_err(|_| wrong(2))?,
+        name: known_as(row, 2)?.ok_or_else(|| wrong(2))?,
         role: serde_json::from_value(role.into()).map_err(|_| wrong(3))?,
         made_at: moment(4)?.ok_or_else(|| wrong(4))?,
         ends_at: moment(5)?,
         ended_at: moment(6)?,
+        parent: row.get(7)?,
+        owner: known_as(row, 8)?,
+        computer: row.get(9)?,
     })
 }
 
@@ -259,4 +433,130 @@ fn failed(error: rusqlite::Error) -> Error {
         _ => "check that you may read and write it and its folder",
     };
     Error::Address(format!("the file with the keys cannot be used: {error}: {advice}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    /// A folder that is gone after the test.
+    struct Place(std::path::PathBuf);
+
+    impl Place {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!("factkeep-keys-{}", random().unwrap()));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for Place {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// A file as the version before made it, with a key that is good, one that a person ended, and one that is over.
+    fn old_file(path: &Path) {
+        let connection = Connection::open(path).unwrap();
+        connection
+            .execute_batch(
+                "PRAGMA journal_mode = WAL;
+                CREATE TABLE keys (
+                    id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
+                    role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
+                ) STRICT;
+                PRAGMA application_id = 0x466b6579;
+                PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        let rows = [
+            ("fk_good", "people/ana", "manage", Some(9_000), None),
+            ("fk_agent", "agents/writer", "work", None, None),
+            ("fk_ended", "people/bo", "approve", None, Some(1_500)),
+            ("fk_over", "agents/reader", "read", Some(1_800), None),
+        ];
+        for (secret, name, role, ends_at, ended_at) in rows {
+            let hash = hash(secret.as_bytes());
+            connection
+                .execute(
+                    "INSERT INTO keys VALUES (?1, ?2, 'acme', ?3, ?4, 1000, ?5, ?6)",
+                    params![&hash[..8], hash, name, role, ends_at, ended_at],
+                )
+                .unwrap();
+        }
+    }
+
+    fn open(path: &Path) -> Result<Keys, Error> {
+        Keys::open(path, Arc::new(|| Timestamp::from_millis(2_000).unwrap()))
+    }
+
+    /// Scenario: server: A server is updated
+    #[test]
+    fn old_keys_keep_their_name_role_and_end() {
+        let folder = Place::new();
+        let path = folder.0.join("keys.db");
+        old_file(&path);
+        // The server and a command may both be the first.
+        std::thread::scope(|scope| {
+            let all: Vec<_> = (0..8).map(|_| scope.spawn(|| open(&path).map(drop))).collect();
+            all.into_iter().for_each(|one| one.join().unwrap().unwrap());
+        });
+        let keys = open(&path).unwrap();
+        let is_good = |secret: &str| keys.good(secret).unwrap().is_some();
+        assert!(is_good("fk_good") && is_good("fk_agent") && !is_good("fk_ended") && !is_good("fk_over"));
+        let shown: Vec<Value> = keys.list().unwrap().iter().map(|line| json!(line)).collect();
+        let at = |millis: i64| json!(Timestamp::from_millis(millis).unwrap());
+        let wanted = [
+            ("agents/reader", "read", at(1_800), Value::Null),
+            ("agents/writer", "work", Value::Null, Value::Null),
+            ("people/ana", "manage", at(9_000), Value::Null),
+            ("people/bo", "approve", Value::Null, at(1_500)),
+        ];
+        for (line, (name, role, ends_at, ended_at)) in shown.iter().zip(wanted) {
+            assert_eq!((&line["name"], &line["role"]), (&json!(name), &json!(role)));
+            assert_eq!(
+                (&line["ends_at"], &line["ended_at"], &line["made_at"]),
+                (&ends_at, &ended_at, &at(1_000))
+            );
+            assert_eq!((line.get("parent"), line.get("owner")), (Some(&Value::Null), Some(&Value::Null)));
+        }
+        assert_eq!(shown.len(), 4);
+    }
+
+    /// The server looks at a key a moment before this, and a person may end it in that moment.
+    #[test]
+    fn a_key_that_just_ended_makes_nothing() {
+        let folder = Place::new();
+        let keys = open(&folder.0.join("keys.db")).unwrap();
+        let person = Key::parse("people/ana").unwrap();
+        let (own, _) = keys.add("acme", &person, Role::Work, None).unwrap();
+        let (computer, _) = keys.add_computer(&own, None).unwrap().unwrap();
+        keys.end(&own.id).unwrap();
+        assert!(keys.add_computer(&own, None).unwrap().is_none());
+        let name = Key::parse("agents/late").unwrap();
+        for from in [&own, &computer] {
+            assert!(matches!(keys.add_agent(from, &name, false).unwrap(), Naming::Ended));
+        }
+        assert_eq!(keys.list().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_file_of_someone_else_is_left_alone() {
+        let folder = Place::new();
+        for (name, application, format) in [("other.db", 7, 1), ("newer.db", 0x466b_6579, 99)] {
+            let path = folder.0.join(name);
+            let connection = Connection::open(&path).unwrap();
+            let marks = format!("PRAGMA application_id = {application}; PRAGMA user_version = {format};");
+            connection.execute_batch(&format!("CREATE TABLE keys (id TEXT); {marks}")).unwrap();
+            assert!(open(&path).err().unwrap().to_string().contains("another program or a newer Factkeep"));
+            let columns =
+                connection.query_row("SELECT count(*) FROM pragma_table_info('keys')", [], |row| row.get(0));
+            assert_eq!(columns, Ok(1));
+        }
+    }
 }

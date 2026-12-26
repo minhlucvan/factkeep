@@ -9,7 +9,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use factkeep_contract::{Author, Key};
+use factkeep_contract::Author;
 use factkeep_team::shapes::Who;
 use pollster::block_on;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
@@ -56,7 +56,9 @@ pub struct Caller {
 
 impl Caller {
     pub(crate) fn log_name(&self) -> LogName {
-        LogName(self.key.workspace.clone(), self.key.name.clone())
+        let KeyLine { workspace, name, owner, .. } = &self.key;
+        let owner = owner.as_ref().filter(|_| self.key.is_agent()).map(|owner| format!(" of {owner}"));
+        LogName(format!("{workspace} {name}{}", owner.unwrap_or_default()))
     }
 
     /// The store, which checks what this caller may write and names them as the author.
@@ -209,7 +211,7 @@ pub(crate) async fn enter(State(server): State<Arc<Server>>, request: Request, n
 
 /// For the log, which is written after the caller is gone.
 #[derive(Clone)]
-pub(crate) struct LogName(pub String, pub Key);
+pub(crate) struct LogName(pub String);
 
 /// The key in the header, or else the one of the cookie.
 pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller, Refused> {

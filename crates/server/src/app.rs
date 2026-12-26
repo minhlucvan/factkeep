@@ -98,8 +98,8 @@ fn read_tasks<'a>(
     Ok(found.into_iter().flatten().filter_map(task).collect())
 }
 
-/// Every agent: its versions, and what its instances work on now.
-pub(crate) fn agents(caller: &Caller, desk: &Desk<Guarded>) -> Result<Value, Refused> {
+/// Every agent: whose it is, its versions, and what its instances work on now.
+pub(crate) fn agents(server: &Server, caller: &Caller, desk: &Desk<Guarded>) -> Result<Value, Refused> {
     let place = Key::parse("agents").map_err(|error| Refused::invalid(error.to_string()))?;
     let known = block_on(desk.standings(&place))
         .map_err(|answer| Refused::broken(&String::from_utf8_lossy(&answer.body)))?;
@@ -121,13 +121,25 @@ pub(crate) fn agents(caller: &Caller, desk: &Desk<Guarded>) -> Result<Value, Ref
             break;
         }
     }
+    let owners = server.folder.keys().owners(&caller.key.workspace)?;
+    let good = server.folder.keys().good_ones(&caller.key.workspace)?;
+    let with_a_key = |by_hand: bool| -> BTreeSet<&str> {
+        let some = good.iter().filter(|line| line.is_agent() && line.parent.is_none() == by_hand);
+        some.map(|line| line.name.as_str()).collect()
+    };
+    let (by_hand, logged_in) = (with_a_key(true), with_a_key(false));
     let mut agents = known;
     let named: BTreeSet<String> =
         agents.iter().filter_map(|agent| Some(agent["key"].as_str()?.to_owned())).collect();
-    // Whoever works without a description of itself, also a person.
-    agents.extend(works.keys().filter(|name| !named.contains(*name)).map(|name| json!({"key": name})));
+    // Whoever works or logged in without a description of itself. One who works may also be a person.
+    let others: BTreeSet<&str> = works.keys().map(String::as_str).chain(logged_in).collect();
+    agents.extend(others.into_iter().filter(|name| !named.contains(*name)).map(|name| json!({"key": name})));
     for agent in &mut agents {
-        let mut own = works.remove(agent["key"].as_str().unwrap_or_default()).unwrap_or_default();
+        let name = agent["key"].as_str().unwrap_or_default().to_owned();
+        let owner = owners.get(&name);
+        agent["owner"] = json!(owner);
+        agent["by_hand"] = json!(owner.is_none() && by_hand.contains(name.as_str()));
+        let mut own = works.remove(&name).unwrap_or_default();
         agent["works_total"] = json!(own.len());
         own.truncate(WORKS_SHOWN);
         agent["works"] = json!(own);
@@ -231,7 +243,13 @@ fn own_keys(server: &Server, caller: &Caller) -> Result<Vec<KeyLine>, Refused> {
 }
 
 pub(crate) fn keys(server: &Server, caller: &Caller) -> Result<Value, Refused> {
-    Ok(json!({"keys": own_keys(server, caller)?, "yours": caller.key.id}))
+    let shown = |key: KeyLine| {
+        let mut shown = json!(key);
+        shown["kind"] = key.kind().into();
+        shown
+    };
+    let keys: Vec<Value> = own_keys(server, caller)?.into_iter().map(shown).collect();
+    Ok(json!({"keys": keys, "yours": caller.key.id}))
 }
 
 #[derive(Deserialize)]
