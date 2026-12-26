@@ -179,7 +179,7 @@ fn connections() -> usize {
     CONNECTIONS
 }
 
-/// Ends when someone presses Ctrl-C or the system says stop.
+/// Ends when someone presses Ctrl-C or the system says stop. On Windows another program can only send Ctrl-Break.
 fn signal() -> Result<impl Future<Output = ()>, Error> {
     let failed = |error: std::io::Error| Error::Invalid(format!("the server cannot hear a stop: {error}"));
     #[cfg(unix)]
@@ -191,7 +191,16 @@ fn signal() -> Result<impl Future<Output = ()>, Error> {
             tokio::select! { _ = stop.recv() => {}, _ = key.recv() => {} }
         })
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_c};
+        let mut stop = ctrl_break().map_err(failed)?;
+        let mut key = ctrl_c().map_err(failed)?;
+        Ok(async move {
+            tokio::select! { _ = stop.recv() => {}, _ = key.recv() => {} }
+        })
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = failed;
         Ok(async { drop(tokio::signal::ctrl_c().await) })

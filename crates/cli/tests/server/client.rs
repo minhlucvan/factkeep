@@ -119,6 +119,9 @@ impl Server {
     }
 
     fn run(mut command: Command) -> Self {
+        // A group of its own, so that a stop reaches this server and not the tests.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x200);
         let mut child = command.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
         let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
         let first = lines.next().unwrap_or_else(|| panic!("the server ended at once")).unwrap();
@@ -197,8 +200,23 @@ impl Server {
 
     /// Asks the program to stop, as a system does.
     pub fn stop(&self) {
-        let id = self.child.id().to_string();
-        assert!(Command::new("kill").args(["-TERM", &id]).status().unwrap().success());
+        let id = self.child.id();
+        let mut command = if cfg!(windows) {
+            // Windows has no such signal, and only a call of the system sends Ctrl-Break, which is event 1.
+            let script = format!(
+                "$k = Add-Type -PassThru -Name Keys -MemberDefinition '[DllImport(\"kernel32.dll\")] public static \
+                 extern bool GenerateConsoleCtrlEvent(uint what, uint group);'; \
+                 if (-not $k::GenerateConsoleCtrlEvent(1, {id})) {{ exit 1 }}"
+            );
+            let mut command = Command::new("powershell");
+            command.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+            command
+        } else {
+            let mut command = Command::new("kill");
+            command.args(["-TERM", &id.to_string()]);
+            command
+        };
+        assert!(command.status().unwrap().success());
     }
 
     /// The code that the program ended with.
@@ -319,7 +337,15 @@ pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
         if entry.path().is_dir() {
             all.extend(everything(&entry.path()));
         } else {
-            all.push((entry.path(), fs::read(entry.path()).unwrap()));
+            let bytes = match fs::read(entry.path()) {
+                // Windows lets nobody read what a running server has locked. Its lock file must be empty.
+                Err(error) if cfg!(windows) && error.raw_os_error() == Some(33) => {
+                    assert_eq!(fs::metadata(entry.path()).unwrap().len(), 0, "{:?}", entry.path());
+                    Vec::new()
+                }
+                read => read.unwrap(),
+            };
+            all.push((entry.path(), bytes));
         }
     }
     all
