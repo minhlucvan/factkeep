@@ -38,6 +38,23 @@ fn project() -> TempDir {
     folder
 }
 
+/// A folder with a store in Git, and the lock that every commit waits for. As long as the test holds it, no write can
+/// end, so what is said about the order holds on a computer of any speed.
+fn held_up() -> (TempDir, fs::File) {
+    let folder = tempfile::tempdir().unwrap();
+    let settings = ["user.name=Test", "user.email=test@example.com", "commit.gpgsign=false"];
+    let settings = settings.map(|setting| setting.split_once('=').unwrap());
+    let settings = settings.iter().map(|(name, value)| vec!["config", name, value]);
+    for args in std::iter::once(vec!["init", "-q"]).chain(settings) {
+        assert!(Command::new("git").args(args).current_dir(folder.path()).status().unwrap().success());
+    }
+    let made = run(folder.path(), &["init", "--store", "vault://notes"]);
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let lock = fs::File::create(folder.path().join(".git/factkeep.lock")).unwrap();
+    lock.lock().unwrap();
+    (folder, lock)
+}
+
 struct Client {
     child: Child,
     input: Option<ChildStdin>,
@@ -719,22 +736,28 @@ fn a_broken_message_ends_nothing() {
 /// Scenario: mcp-server: A long call does not block the others
 #[test]
 fn a_long_write_lets_others_pass() {
-    let folder = project();
+    let (folder, lock) = held_up();
     let mut client = Client::open(folder.path(), &[]);
-    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(8_000)}}));
+    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(20)}}));
     let short = client.request("tools/list", &json!({}));
-    assert_eq!((client.hear()["id"].clone(), client.hear()["id"].clone()), (json!(short), json!(long)));
+    assert_eq!(client.hear()["id"], short);
+    drop(lock);
+    assert_eq!(client.hear()["id"], long);
 }
 
 /// Scenario: mcp-server: A call is cancelled
 #[test]
 fn a_cancelled_call_gets_no_answer() {
-    let folder = project();
+    let (folder, lock) = held_up();
     let mut client = Client::open(folder.path(), &[]);
-    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(8_000)}}));
+    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(20)}}));
     let cancel = json!({"requestId": long, "reason": "changed my mind"});
     client
         .send(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": cancel}).to_string());
+    // Once the list is here, the server has read the cancellation, and the write still waits for the lock.
+    let list = client.request("tools/list", &json!({}));
+    assert_eq!(client.hear()["id"], list);
+    drop(lock);
     let next = client.request("tools/call", &json!({"name": "find", "arguments": {}}));
     assert_eq!(client.hear()["id"], next);
     let (done, rest, _) = client.close();
@@ -742,21 +765,18 @@ fn a_cancelled_call_gets_no_answer() {
     assert_eq!(rest, [""; 0], "the cancelled call was answered");
     let now = run(folder.path(), &["find", "--json", "--limit", "1"]);
     let total = serde_json::from_slice::<Value>(&now.stdout).unwrap()["total"].clone();
-    assert!(total == 0 || total == 8_000, "{total} of 8000 were stored");
+    assert!(total == 0 || total == 20, "{total} of 20 were stored");
 }
 
 /// Scenario: mcp-server: A call is cancelled before its turn
 #[test]
 fn a_crowd_of_calls_leaves_room_to_cancel() {
-    let folder = project();
+    let (folder, lock) = held_up();
     let mut client = Client::open(folder.path(), &[]);
     let crowd: Vec<u64> = (0..12)
         .map(|n| {
-            let mut changes = many(1_500);
-            for change in changes.as_array_mut().unwrap() {
-                change["key"] = json!(format!("crowd{n}/{}", change["key"].as_str().unwrap()));
-            }
-            client.request("tools/call", &json!({"name": "write", "arguments": {"changes": changes}}))
+            let change = json!({"key": format!("crowd/n{n}"), "value": n, "kind": "observed"});
+            client.request("tools/call", &json!({"name": "write", "arguments": {"changes": [change]}}))
         })
         .collect();
     let late = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": [price(20)]}}));
@@ -764,10 +784,10 @@ fn a_crowd_of_calls_leaves_room_to_cancel() {
         json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": late}});
     client.send(&cancel.to_string());
     let list = client.request("tools/list", &json!({}));
-    let heard: Vec<u64> = (0..=crowd.len()).map(|_| client.hear()["id"].as_u64().unwrap()).collect();
-    let place = heard.iter().position(|id| *id == list).unwrap();
-    assert!(place < 2, "the list came after {place} long calls");
-    assert!(!heard.contains(&late));
+    assert_eq!(client.hear()["id"], list);
+    drop(lock);
+    let heard: BTreeSet<u64> = crowd.iter().map(|_| client.hear()["id"].as_u64().unwrap()).collect();
+    assert_eq!(heard, crowd.into_iter().collect());
     client.no("get", json!({"keys": ["team/price"]}));
 }
 
