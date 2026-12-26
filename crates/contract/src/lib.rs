@@ -28,5 +28,5 @@ pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, Page, Store, StoreError, Unreadable,
     Write,
 };
-pub use task::{Claim, Holder, Input, Lock, State, Task};
+pub use task::{Applied, Claim, Holder, Input, Lock, State, Task};
 pub use time::{Clock, InvalidTime, Timestamp};

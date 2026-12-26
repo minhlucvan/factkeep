@@ -7,6 +7,7 @@ use factkeep_contract::{
 
 use crate::load::Wanted;
 use crate::locks::unlocked;
+use crate::scopes::{held_here, in_scope};
 use crate::{AnyStore, Built, Change, Error, Facts, Fields, Moved, Source, View, Written, WrittenFact};
 
 /// How often a write is tried again because a lock changed at the same moment.
@@ -210,6 +211,10 @@ impl<S: Store> Facts<S> {
         let mut tries = 0;
         let done = loop {
             let mut all = expected.clone();
+            if let Some(instance) = &self.instance {
+                let held = held_here(&*self.store, &self.by, instance, (self.clock)()).await?;
+                all.extend(in_scope(&keys, &held)?);
+            }
             all.extend(unlocked(&*self.store, &keys, &BTreeSet::new(), (self.clock)()).await?);
             if dry_run {
                 return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });

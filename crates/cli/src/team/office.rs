@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use factkeep_app::{Address, AnyStore, Error};
+use factkeep_app::{Address, AnyStore, Error, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{At, Author, Clock, Dependency, Key, Record, Review, Store, Version};
 use factkeep_store_remote::{Client, RemoteStore};
@@ -63,9 +63,9 @@ pub fn files_of(address: &Address) -> Option<PathBuf> {
 
 /// Who works on a store without a server. It is what the caller says, as with the author of a fact.
 fn who(author: &Author, instance: &str) -> Result<Who, Problem> {
-    let (place, name, role) = match (&author.agent, &author.person) {
-        (Some(agent), _) => ("agents", agent, Role::Work),
-        (None, Some(person)) => ("people", person, Role::Approve),
+    let (name, role) = match (&author.agent, &author.person) {
+        (Some(agent), _) => (agent, Role::Work),
+        (None, Some(person)) => (person, Role::Approve),
         (None, None) => {
             return Err(Error::Invalid(
                 "a store without a server does not know who you are: set FACTKEEP_AGENT to the name of an agent, \
@@ -75,11 +75,7 @@ fn who(author: &Author, instance: &str) -> Result<Who, Problem> {
             .into());
         }
     };
-    let letters =
-        |c: char| if c.is_ascii_alphanumeric() || "._/".contains(c) { c.to_ascii_lowercase() } else { '-' };
-    let plain: String = name.chars().map(letters).collect();
-    let plain = plain.strip_prefix(&format!("{place}/")).unwrap_or(&plain).trim_matches('-').to_owned();
-    let name = Key::parse(&format!("{place}/{plain}")).map_err(|_| {
+    let name = worker(author).ok_or_else(|| {
         Error::Invalid(format!(
             "`{name}` cannot be the name of a worker: use letters from a to z, digits and `-`"
         ))

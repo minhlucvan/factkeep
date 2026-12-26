@@ -102,6 +102,7 @@ pub fn new(name: &str) -> NewTask {
         agent: None,
         after: Vec::new(),
         inputs: Vec::new(),
+        scope: None,
         locks: Vec::new(),
         reason: None,
     }

@@ -27,6 +27,7 @@ The first release, 0.1.0.
 - A second skill, `factkeep-team`, and a kit with a loop that starts one agent program for each task.
 - A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP. Each team has a workspace of its own. A key has a name and a role, and an agent can only propose.
 - Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
+- Scopes for tasks: a task can name the part of the workspace it belongs to. Its agent writes only there, and gets the rules that apply there with the task.
 - A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
 
 ### Known limits

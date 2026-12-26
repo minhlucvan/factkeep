@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, Store, Task, Timestamp, Write};
-use factkeep_core::{Brake, MOST_ASKED, MOST_DEPTH, brake, circle};
+use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
@@ -168,6 +168,8 @@ impl<S: Store> Team<S> {
                 }
             }
             let input = |input: &Input| Input { newest: false, ..input.clone() };
+            // Work that comes from a task belongs where that belongs, unless it says otherwise.
+            let scope = task.scope.as_ref().or_else(|| parent.and_then(|(_, parent)| parent.scope.as_ref()));
             let task = Task {
                 title: task.title.trim().to_owned(),
                 goal: task.goal.clone(),
@@ -179,6 +181,8 @@ impl<S: Store> Team<S> {
                 depth: origin.as_ref().map_or(0, |origin| origin.depth + 1),
                 after,
                 inputs: task.inputs.iter().map(input).collect(),
+                scope: scope.cloned(),
+                applies: Vec::new(),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,
@@ -365,6 +369,17 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
             if has > most {
                 return wrong(format!(
                     "has {has} {what}, and at most {most} are allowed: split it into several"
+                ));
+            }
+        }
+        if let Some(scope) = &task.scope {
+            if is_ours(scope) {
+                return wrong(format!("has the scope `{scope}`: what is below `sys/` belongs to Factkeep"));
+            }
+            if scope.as_str().len() + 1 + HOW_WE_WORK.len() > MAX_KEY {
+                return wrong(format!(
+                    "has the scope `{}…`, which is too long: name one above",
+                    short(scope.as_str())
                 ));
             }
         }

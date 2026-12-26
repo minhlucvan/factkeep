@@ -32,6 +32,14 @@ pub enum Error {
         /// When the lock ends.
         until: Timestamp,
     },
+    /// An agent holds tasks with a scope, and this lies in none of them. Nothing was written.
+    #[error("{}", outside(key, scopes))]
+    OutsideScope {
+        /// What lies outside.
+        key: Key,
+        /// The scopes of the tasks that the agent holds.
+        scopes: Vec<Key>,
+    },
     /// A change was asked of a past view.
     #[error("this is a view of the past, which is read-only: make the change without a past date")]
     PastView,
@@ -65,6 +73,22 @@ fn at(version: Option<Version>) -> String {
     version.map_or("missing".into(), |version| format!("at version {}", version.0))
 }
 
+fn outside(key: &Key, scopes: &[Key]) -> String {
+    let mut named: Vec<String> = Vec::new();
+    for scope in scopes.iter().map(|scope| format!("`{scope}`")) {
+        if !named.contains(&scope) {
+            named.push(scope);
+        }
+    }
+    let of = if named.len() == 1 { "the scope of the task" } else { "the scopes of the tasks" };
+    let place = key.as_str().rsplit_once('/').map_or(key.as_str(), |(place, _)| place);
+    format!(
+        "`{key}` is outside {}, {of} you hold: nothing was written. If it is needed, ask for a task with \
+         \"scope\": \"{place}\", and say in its goal what is needed there",
+        named.join(" and ")
+    )
+}
+
 /// An error as data. This is the JSON a caller gets.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Report {
@@ -94,6 +118,7 @@ impl Error {
             Self::Exists(_) => "exists",
             Self::Conflict { .. } | Self::Store(StoreError::Conflict { .. }) => "conflict",
             Self::Locked { .. } => "locked",
+            Self::OutsideScope { .. } => "outside_scope",
             Self::PastView => "past_view",
             Self::FixedView => "fixed_view",
             Self::Busy => "busy",

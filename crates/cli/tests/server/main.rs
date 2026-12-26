@@ -9,6 +9,7 @@ mod files;
 mod keys;
 mod people;
 mod running;
+mod scopes;
 mod team;
 mod tools;
 mod walk;

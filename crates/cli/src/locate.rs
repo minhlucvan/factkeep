@@ -69,6 +69,17 @@ pub fn instance(author: &Author) -> Result<String, Error> {
     Ok(given.unwrap_or_else(settings::instance))
 }
 
+/// The running copy that writes from this folder. In the folder of a task that is not finished, it is the one that
+/// claimed the task, as for a push: else a new session would leave the scope of the task it works on.
+pub fn instance_at(here: &Path, address: &Address, author: &Author) -> Result<String, Problem> {
+    if let Some((root, list)) = Workspace::around(here)?.filter(|(_, list)| !list.finished)
+        && Address::parse(&list.from.store, &root)? == *address
+    {
+        return Ok(list.from.instance);
+    }
+    Ok(instance(author)?)
+}
+
 /// The key for exactly this server.
 ///
 /// A project file or the folder of a task may come from someone else, and so may the address in it. So the key in the
@@ -97,16 +108,18 @@ pub fn client(
         .map_err(|problem| Error::Address(problem).into())
 }
 
-/// Opens the store at an address.
+/// Opens the store at an address, as this running copy.
 pub fn open(
     address: &Address,
     typed: Option<&str>,
     author: &Author,
+    instance: Option<&str>,
     clock: Clock,
 ) -> Result<AnyStore, Problem> {
     match address {
         Address::Remote(server) => {
-            Ok(AnyStore::Remote(RemoteStore::new(client(server, typed, author, &instance(author)?)?)))
+            let instance = instance.map_or_else(|| self::instance(author), |given| Ok(given.to_owned()))?;
+            Ok(AnyStore::Remote(RemoteStore::new(client(server, typed, author, &instance)?)))
         }
         _ => Ok(AnyStore::open(address, clock)?),
     }

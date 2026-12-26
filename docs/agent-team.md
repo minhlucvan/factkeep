@@ -188,6 +188,29 @@ factkeep outbox
 
 **Approve in any order.** An approval changes no version, so nothing that rests on the result becomes stale. If you correct a result instead, such as with `factkeep set price/power --saw 1 --value 90`, a report that was built on it is shown as stale.
 
+### Rules for one part of the work
+
+Name a `scope`, and what the agent makes for this task goes only there. The rules for that place stand in an ordinary document with the name `how-we-work` in it. The agent gets them with the task:
+
+```sh
+cat > rules.md <<'END'
+Prices are in EUR and without tax. Name the bill for each one.
+END
+factkeep artifact put price/how-we-work rules.md --approve
+cat > paper.json <<'END'
+[{"name": "paper", "title": "What paper costs", "for": "agents/buyer", "scope": "price", "reason": "paper 2027",
+  "goal": "Find what paper costs the office in a month. Give back the fact price/paper with its source."}]
+END
+factkeep assign paper.json
+```
+
+- **The rules come from above.** `how-we-work` alone holds for the whole workspace, `price/how-we-work` for all below `price`, and `price/energy/how-we-work` for less. An agent gets each one that applies to its scope. In the folder they are in the file `how-we-work.md`.
+- **Approve them.** An agent gets the newest version that a person approved. If there is none, it gets the newest one, and reads that it is not approved.
+- **A task keeps the versions it was given.** If you change the rules, no result becomes stale, and the next task gets the new ones.
+- **While an agent holds such a task,** a write outside its scope is refused, also without the claim. The refusal says how to ask for a task in the other place. Another copy of the same agent is free.
+- **Tasks that come from this one** stay in the scope, unless they name another.
+- **It keeps honest agents in order.** What it does not stop is in [Limits](limits.md#not-there-yet).
+
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
 
 ## 6. When an agent has a question

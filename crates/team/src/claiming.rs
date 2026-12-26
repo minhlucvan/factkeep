@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
-    Artifact, At, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State, Store,
-    StoreError, Task, Timestamp, Version, Write,
+    Applied, Artifact, At, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State,
+    Store, StoreError, Task, Timestamp, Version, Write,
 };
-use factkeep_core::{Approval, LONGEST_CLAIM, Turn, approval, inputs, turn};
+use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, inputs, pages, turn};
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
@@ -140,6 +140,11 @@ impl<S: Store> Team<S> {
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
+        let (applies, unmoved) = match &task.scope {
+            Some(scope) => self.applying(key, scope).await?,
+            None => Default::default(),
+        };
+        task.applies = applies;
         let given: Vec<Dependency> = task
             .after
             .iter()
@@ -165,8 +170,49 @@ impl<S: Store> Team<S> {
             writes.push(Write { key: lock, fact: Lock { task: Some(key.clone()), until }.fact() });
         }
         expected.extend(agent.expected.iter().cloned());
+        // The instructions of an agent may lie where a page does.
+        let unmoved =
+            unmoved.into_iter().filter(|page| !agent.expected.iter().any(|one| one.key == page.key));
+        expected.extend(unmoved);
         let done = self.commit(who, writes, expected).await?;
         Ok(done.map(|done| Claimed { held: Held { task: key.clone(), claim: done.versions[0] }, task }))
+    }
+
+    /// The pages that apply to a scope, and what must not have moved so that they still do. All are read at once.
+    async fn applying(&self, task: &Key, scope: &Key) -> Result<(Vec<Applied>, Vec<Expected>), Error> {
+        let not_ready = |key: &Key, problem: &str| Error::NotReady {
+            task: task.clone(),
+            why: format!(
+                "{}. It can hold a limit for this work, so a person must repair it, or drop the task",
+                cannot_be_read(key, problem)
+            ),
+        };
+        let keys: Vec<Key> =
+            pages(scope).into_iter().flat_map(|page| [Review::decision_key(&page), page]).collect();
+        let histories = match self.store().history(&keys, At::Latest).await {
+            Err(StoreError::Unreadable(bad)) => {
+                self.index().damaged(&bad);
+                let page = bad.iter().find(|one| keys.contains(&one.key));
+                return Err(match page {
+                    Some(page) => not_ready(&page.key, &page.problem),
+                    None => StoreError::Unreadable(bad).into(),
+                });
+            }
+            histories => histories?,
+        };
+        let mut found = Vec::new();
+        for both in histories.chunks(2) {
+            let [decisions, versions] = both else { continue };
+            let Some(page) = applied(versions, decisions, by_a_person) else { continue };
+            let record = versions.iter().find(|record| record.version == page.version);
+            if let Some(Err(problem)) = record.and_then(|record| Artifact::read(&record.fact)) {
+                return Err(not_ready(&page.key, &problem.to_string()));
+            }
+            found.push(page);
+        }
+        let newest = histories.iter().map(|versions| versions.last().map(|record| record.version));
+        let unmoved = keys.into_iter().zip(newest).map(|(key, version)| Expected { key, version }).collect();
+        Ok((found, unmoved))
     }
 
     /// Holds a task for longer, counted from now: 1 to 240 minutes, and 30 if none are given. Needs `work`.
@@ -228,7 +274,9 @@ impl<S: Store> Team<S> {
                 return Err(Error::Conflict(vec![moved]));
             }
             let wanted = task.after.iter().cloned().chain(task.locks.iter().map(Lock::key));
-            let inputs = task.inputs.iter().map(|input| input.key.clone());
+            let pages =
+                task.scope.iter().flat_map(pages).flat_map(|page| [Review::decision_key(&page), page]);
+            let inputs = task.inputs.iter().map(|input| input.key.clone()).chain(pages);
             let (known, unreadable) = self.readable(wanted.chain(inputs).collect()).await?;
             let before: BTreeMap<Key, State> = task
                 .after

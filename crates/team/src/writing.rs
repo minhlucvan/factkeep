@@ -1,11 +1,13 @@
 //! The rules for every write that is no push: who may write what, and what is locked.
 
+use factkeep_app::Grip;
 use factkeep_contract::{
-    Artifact, Committed, Expected, Key, Lock, Review, Status, Store, StoreError, Write, belongs_to_tasks,
-    mark,
+    Artifact, Author, Committed, Expected, Key, Lock, Review, Status, Store, StoreError, Write,
+    belongs_to_tasks, mark,
 };
 
 use crate::Error;
+use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::index::is_below;
 use crate::shapes::{Role, Who};
@@ -15,13 +17,26 @@ impl<S: Store> Team<S> {
     /// Commits facts that someone else has prepared, such as a server for a caller that is no team member of its own.
     ///
     /// Needs `work`. With less than `approve`, each fact must be proposed. Nobody can write a task or a lock, or what a
-    /// task locks. The author is who asks, whatever they say.
+    /// task locks. An agent that holds tasks with a scope writes only there. The author is who asks, whatever they say.
     pub async fn write(
         &self,
         who: &Who,
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Committed, Error> {
+        self.write_in(who, &who.instance, writes, expected).await
+    }
+
+    /// The same for a program that calls its session something else. That name goes on the commit, and changes nothing
+    /// about who asks: else a program could leave the scope of its task by giving itself another name.
+    pub async fn write_in(
+        &self,
+        who: &Who,
+        session: &str,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+    ) -> Result<Committed, Error> {
+        let by = Author { session: Some(session.to_owned()), ..author(who) };
         self.may_work(who, "writing a fact")?;
         for write in &writes {
             self.may_write(who, write)?;
@@ -35,10 +50,15 @@ impl<S: Store> Team<S> {
         let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
+            let grips = self.in_scope(who, &keys, None).await?;
+            // Whoever wrote this may expect another version of the task, and must hear if it moved.
+            let grips = grips.into_iter().filter(|grip| !expected.iter().any(|one| one.key == grip.key));
+            all.extend(grips);
             all.extend(self.unlocked(&keys, None).await?);
-            match self.store().commit(writes.clone(), all, author(who)).await {
-                // Someone locked or freed one of them at the same moment.
-                Err(StoreError::Conflict { key, .. }) if is_below(&key, Lock::SCOPE) => {}
+            match self.store().commit(writes.clone(), all, by.clone()).await {
+                // Someone locked or freed one of them at the same moment, or a claim changed.
+                Err(StoreError::Conflict { key, .. })
+                    if belongs_to_tasks(&key) && !expected.iter().any(|one| one.key == key) => {}
                 done => return Ok(done?),
             }
         }
@@ -70,6 +90,31 @@ impl<S: Store> Team<S> {
                 None => Ok(()),
             },
         }
+    }
+
+    /// Refuses if an agent holds tasks with a scope, and one of these keys is outside: outside the task that it names,
+    /// or else outside all that it holds. Else gives what the commit must expect, so that a claim cannot end in
+    /// between.
+    pub(crate) async fn in_scope(
+        &self,
+        who: &Who,
+        keys: &[Key],
+        named: Option<&Holding>,
+    ) -> Result<Vec<Expected>, Error> {
+        if !is_agent(who) || keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let grips = match named {
+            // Whoever names a claim is held to it, also if its time is over.
+            Some(Holding { key, version, task, .. }) => {
+                vec![Grip { task: key.clone(), version: *version, scope: task.scope.clone() }]
+            }
+            None => {
+                self.refresh().await?;
+                self.index().grips(who, self.now())
+            }
+        };
+        Ok(factkeep_app::in_scope(keys, &grips)?)
     }
 
     /// Refuses if another task holds a lock on one of these keys. Else gives what the commit must expect, so that no
