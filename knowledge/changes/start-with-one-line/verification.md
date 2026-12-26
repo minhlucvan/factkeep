@@ -113,3 +113,32 @@ What went wrong, and what changed:
 One round more was started and thrown away: the script that played the person did not notice the answer. Three projects a round are few, and one kind of project is less.
 
 `cargo xtask verify` after these changes: 1,198 tests passed, 0 failed, 144 ignored, and "verify passed". A run before it, started with `nohup`, failed four tests of `review`: `nohup` hides from every program below it that a terminal closed, and those tests need that signal.
+
+## One yes instead of many
+
+26 December 2026, asked for by the owner. The four scenarios came first, and their tests failed with `unexpected argument '--allow-commands' found`: 15 passed, 4 failed.
+
+Then three agents in Claude Code (model `sonnet`), each with a fresh project. Beforehand, Claude Code was allowed edits and only the commands that come before the question: `login ADDRESS`, `start`, and `init --skills` with and without `--allow-commands`. They stand for the clicks of a person.
+
+| Answer | Question after | First result after | Stopped by permissions after the answer | The person's own settings |
+| --- | --- | --- | --- | --- |
+| "Yes" | 9 seconds | 37 seconds | never | made, and Git ignores them |
+| "yes, go on" | 10 seconds | 33 seconds | never | made |
+| "No, please ask me" | 18 seconds | none: it asked for `login --as` | at the next command | not made |
+
+No agent allowed itself anything before the answer. So a person who allows edits in the folder clicks about three times and says yes once. That number is counted from the order, not watched with a person. How Claude Code behaves in its strictest mode, where it asks before each edit too, was not tried.
+
+| Break | Noticed by |
+| --- | --- |
+| Git may take the file | `one_yes_allows_the_work_and_nothing_that_decides` |
+| Any login is allowed, not only that of an agent | the same |
+| The command allows itself | the same |
+| What stood in the settings is lost | the same, `an_agent_asks_for_the_yes_once` |
+| A store of one's own is fine | `nothing_is_allowed_where_it_would_reach_too_far` |
+| Any folder counts as the top one | the same |
+| A dry run writes | `nothing_is_allowed_without_the_word` |
+| Setting up allows without the word | the same, and two more |
+| The question comes again after the yes | `an_agent_asks_for_the_yes_once` |
+| Other programs get the question | the same |
+
+`cargo xtask verify` after that: 1,202 tests passed, 0 failed, 144 ignored, and "verify passed".

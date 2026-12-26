@@ -25,7 +25,7 @@ The first release, 0.1.0.
 - Commands for a team of agents: log in with a key, look into the inbox, pull a task as a folder of plain files, push what changed, and give tasks to others. They work on a server and on a store of your own.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - Two kinds of login: a computer logs in with the key of a person, which is not kept and never decides there, and an agent logs in with `factkeep login --as agents/NAME` and needs no key.
-- A start with one pasted text: the page "Start" of a server, `factkeep start` with orders for an agent, `factkeep init --skills`, and `factkeep login` with a code instead of a key.
+- A start with one pasted text: the page "Start" of a server, `factkeep start` with orders for an agent, `factkeep init --skills`, and `factkeep login` with a code instead of a key. In Claude Code, one yes lets the agent work without asking before each command.
 - One share of a server for each person, however often they log in.
 - A second skill, `factkeep-team`, and a kit with a loop that starts one agent program for each task.
 - A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP. Each team has a workspace of its own. A key has a name and a role, and an agent can only propose.

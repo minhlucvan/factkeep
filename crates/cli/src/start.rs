@@ -7,9 +7,11 @@ use serde_json::json;
 use crate::Said;
 use crate::args::Order;
 use crate::problem::Problem;
+use crate::setup::steps;
 use crate::team::Desktop;
 
 const WORDS: &str = "{words}";
+const SETUP: &str = "{setup}";
 
 impl Order {
     fn name(&self) -> &'static str {
@@ -54,7 +56,10 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
             }
             order.text().to_owned()
         }
-        _ => order.text().to_owned(),
+        Order::Workflow => order.text().to_owned(),
+        Order::Begin | Order::NewProject | Order::ThisProject => {
+            order.text().replace(SETUP, steps(&desktop.here)?)
+        }
     };
     let json = json!({"order": name, "text": text});
     Ok(Said::new(text, json))

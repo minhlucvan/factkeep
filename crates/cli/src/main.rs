@@ -1,5 +1,6 @@
 //! The `factkeep` command.
 
+mod allow;
 mod args;
 mod locate;
 mod login;

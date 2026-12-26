@@ -13,6 +13,8 @@ If `factkeep` is not installed, show me https://facts.example.com/llms.txt.
 
 `factkeep start` without a name has the agent find out where the project stands. It sets up the folder, writes the goal, makes the first tasks and does the first one. The other ways to begin are folded away under "Something else". One step stays with the person: the code, once for each computer.
 
+**One yes instead of many.** The owner asked for this on 26 December 2026. Claude Code asks before each command that is not allowed. So in Claude Code, and only there, the order has the agent ask its person once. After a yes, `init --skills --allow-commands` adds the commands for the work to `.claude/settings.local.json`, the person's own file, and hides it from Git. It refuses with a store of one's own, because there no server stops an agent from accepting its own facts. An agent could run the command without having asked. Then Claude Code itself still asks in its usual mode, since the command never allows itself.
+
 An agent program may ask before it runs a command or uses the network. That is right, and the page says so. Codex, for example, has [no network in its usual sandbox](https://developers.openai.com/codex/config-advanced).
 
 **A link for Claude Code.** It has [links that open it with a text filled in](https://code.claude.com/docs/en/deep-links), up to 5,000 characters. It sends nothing before the person presses Enter. Such links work only after Claude Code was used once on that computer, so the text to copy is always there too.

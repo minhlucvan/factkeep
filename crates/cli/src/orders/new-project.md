@@ -6,8 +6,8 @@ Do all of it yourself. Never give the person a command to type. Ask only what yo
 
 Put every file that you need on the way into the new folder `factkeep-work` in this project, with your file tool and not with the shell. Run one command at a time, without `cd` where you can. Then your program asks the person less often. Its first file is `factkeep-work/.gitignore` with `*` in it. So Git leaves the folder alone, and you need not delete it.
 
-1. Choose a short name for yourself, such as `planner`, and run `factkeep login --as agents/planner`.
-2. Run `factkeep init --skills --dry-run`, tell the person in one sentence what will be written, and run `factkeep init --skills`. It replaces nothing. If a file is in the way, leave it.
+1. {setup}
+2. Choose a short name for yourself, such as `planner`, and run `factkeep login --as agents/planner`.
 3. Run `factkeep find goal`. If there is a `goal` already, this workspace has a project: say so, and stop.
 4. Ask the person: "What do you want to reach, and what must never happen without you?" Ask again only if you cannot begin with the answer.
 5. Write two short documents from it and send them. `goal.md` says what is to be reached, and how one sees that it is. `how-we-work.md` has the rules for every agent, and who decides. Make nothing up: what they did not say stands there as an open question.
