@@ -189,6 +189,8 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 
 ### The plugin for Claude Code, 4.2b
 
+`cargo xtask verify` with all of part 4, 26 December 2026: 1599 passed, 0 failed, 253 ignored.
+
 In a real window of Claude Code 2.1.318 with Haiku 5.5, loaded with `--plugin-dir`:
 
 - The agent did a task that came while it waited, and waited again.
