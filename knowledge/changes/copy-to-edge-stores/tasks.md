@@ -2,7 +2,7 @@
 
 The owner said go on 26 December 2026. Task 1.1 can run at once. The rest starts when `give-tasks-a-scope` and `give-agents-a-login` are merged.
 
-- [ ] 1.1 Try it first: ten thousand commits with their dates and versions into a vault and into SQLite, with the time each took. Stop and change the design if a vault cannot keep them. The numbers go into `verification.md`
+- [x] 1.1 Try it first: ten thousand commits with their dates and versions into a vault and into SQLite, with the time each took. Stop and change the design if a vault cannot keep them. The numbers go into `verification.md`
 - [ ] 1.2 Contract: the reserved key `sys/edge` and the value `_edge`. `cargo test -p factkeep-contract`
 - [ ] 1.3 A failing test for each scenario, with the red run in `verification.md`. `cargo test -p factkeep-app`
 - [ ] 1.4 App: the copy over the calls of a store, with its progress, for any two stores. `cargo test -p factkeep-app`
