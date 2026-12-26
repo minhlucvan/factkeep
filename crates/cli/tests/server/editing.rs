@@ -92,7 +92,8 @@ fn a_change_writes_only_its_part_and_keeps_the_rest_of_the_page() {
     let now = stored(&server, &key);
     assert_eq!(text(&now), PAGE.replace("End", "The end"));
     assert_eq!(now["fact"]["value"]["_artifact"]["title"], "Green tea");
-    assert_eq!(now["fact"]["value"]["_artifact"]["from_file"]["path"], "Teas/Green tea.md");
+    let from = json!({"folder": "shop", "path": "Teas/Green tea.md", "sha256": "a".repeat(64)});
+    assert_eq!(now["fact"]["value"]["_artifact"]["from_file"], from, "exactly as it was");
     assert!(
         now["author"].to_string().contains("people/ana") || now["by"].to_string().contains("people/ana"),
         "{now}"

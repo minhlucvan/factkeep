@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
+use crate::space::{Named, place, split};
 use crate::{Server, app, body, editor, join, listing, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
@@ -48,6 +49,7 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
     let (request, sent) = request.into_parts();
     let reads = matches!(request.method, Method::GET | Method::HEAD);
     let path = request.uri.path().to_owned();
+    let space = request.extensions.get::<Named>().map(|named| place(&named.0)).unwrap_or_default();
     // A script that asks for data must hear that the key has ended. Only a page can ask for a new one.
     let is_data = path.starts_with("/api/") || path.starts_with("/frame/");
     let html = asks_for_html(&request.headers);
@@ -68,15 +70,26 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
             response
         }
         Err(refused) => {
+            let (no_key, several) = (refused.is("no_key"), refused.is("which_space"));
             let refused = refused.into_response();
-            let no_key = refused.status() == StatusCode::UNAUTHORIZED;
             // Only a person can sign in on a page. Whoever sends a key in a header is a program, whatever it asks for.
             let person = reads && !is_data && html && !request.headers.contains_key(AUTHORIZATION);
-            if reads && path == "/llms.txt" && no_key {
+            // Someone who is signed in to several spaces needs to name one for all but these.
+            if let Some(part) = part(&path).filter(|_| reads && several) {
+                send(part)
+            } else if reads && path == "/llms.txt" && no_key {
                 as_words(texts::START.into(), PLAIN)
             } else if person && is_page(&path) {
                 let opened = request.uri.path_and_query().map_or(&*path, |opened| opened.as_str());
-                ask_for_key(Asking::First, wanted(opened))
+                let last = server.sessions.last(&request.headers, server.clock());
+                match last
+                    .filter(|_| several)
+                    .and_then(|last| (place(&last) + opened).parse::<HeaderValue>().ok())
+                {
+                    // It is signed in to several spaces. The address says which one it shows.
+                    Some(there) => (StatusCode::SEE_OTHER, [(LOCATION, there)]).into_response(),
+                    None => ask_for_key(Asking::First, wanted(&(space + opened))),
+                }
             } else if person {
                 (StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_static("/"))]).into_response()
             } else if no_key {
@@ -134,25 +147,29 @@ async fn answer(
         Method::POST => true,
         _ => return Err(Refused::not_found("there is no such page: go to /")),
     };
+    let own = Arc::clone(server);
     if !post {
         if is_page(&path) {
-            return Ok(send(Answer::page(page(&caller))));
+            return caller.run(server, move |caller| Ok(send(Answer::page(page(&own, caller)?)))).await;
         }
-        let part = match path.as_str() {
-            "/team.js" => Some(Answer::script(SCRIPT)),
-            "/start.js" => Some(Answer::script(START)),
-            "/team.css" => Some(Answer::style(STYLE)),
-            "/pages.js" => Some(Answer::script(PAGES)),
-            "/pages.css" => Some(Answer::style(PAGES_STYLE)),
-            _ => Answer::part(&path),
-        };
-        if let Some(part) = part {
+        if let Some(part) = part(&path) {
             return Ok(send(part));
         }
     }
     let sent = if post { body::whole(sent, body::MOST_JSON).await? } else { Vec::new() };
-    let own = Arc::clone(server);
     caller.run(server, move |caller| Ok(send(data(&own, caller, post, &path, &query, &sent)?))).await
+}
+
+/// What every page of the app loads. It is the same in each space.
+fn part(path: &str) -> Option<Answer> {
+    match path {
+        "/team.js" => Some(Answer::script(SCRIPT)),
+        "/start.js" => Some(Answer::script(START)),
+        "/team.css" => Some(Answer::style(STYLE)),
+        "/pages.js" => Some(Answer::script(PAGES)),
+        "/pages.css" => Some(Answer::style(PAGES_STYLE)),
+        _ => Answer::part(path),
+    }
 }
 
 /// The pages of the app. The script reads the address and draws what it names.
@@ -169,18 +186,21 @@ fn is_page(path: &str) -> bool {
 /// The page of the app that this address names, where signing in may lead. Anything else is none, so nobody can be sent
 /// to a foreign place.
 pub(crate) fn wanted(address: &str) -> Option<&str> {
-    let path = address.split_once('?').map_or(address, |(path, _)| path);
+    let whole = address.split_once('?').map_or(address, |(path, _)| path);
+    let (space, path) = split(whole);
+    let is_named = space.is_none_or(|space| space.len() <= 60 && Key::parse(space).is_ok());
     let is_plain = address.bytes().all(|byte| byte.is_ascii_graphic() && byte != b'\\');
-    let leads = if address.len() > MOST_WANTED { path } else { address };
-    (is_plain && is_page(path) && leads.len() <= MOST_WANTED).then_some(leads)
+    let leads = if address.len() > MOST_WANTED { whole } else { address };
+    (is_plain && is_named && is_page(path) && leads.len() <= MOST_WANTED).then_some(leads)
 }
 
 /// The page with who is signed in. It holds nothing that an agent wrote.
-fn page(caller: &Caller) -> String {
+fn page(server: &Server, caller: &Caller) -> Result<String, Refused> {
     let role = crate::keys::word(caller.who.role);
-    PAGE.replace("{workspace}", &escaped(&caller.key.workspace))
-        .replace("{name}", &escaped(caller.key.name.as_str()))
-        .replace("{role}", role)
+    let title = server.folder.keys().title(&caller.key.workspace)?;
+    let page = PAGE.replace("{name}", &escaped(caller.key.name.as_str())).replace("{role}", role);
+    // A person chose the title, so it comes last and nothing in it is taken for a place to fill.
+    Ok(page.replace("{workspace}", &escaped(&title)))
 }
 
 pub(crate) fn escaped(text: &str) -> String {
@@ -248,7 +268,7 @@ fn since(query: &str) -> Result<Option<CommitId>, Refused> {
     Ok(Some(CommitId(number)))
 }
 
-fn send(answer: Answer) -> Response {
+pub(crate) fn send(answer: Answer) -> Response {
     let headers = answer.headers();
     let mut response = Response::new(Body::from(answer.body));
     *response.status_mut() = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);

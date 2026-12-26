@@ -166,8 +166,8 @@ fn page(record: &Record) -> Result<(Artifact, String), Refused> {
                 Ok((artifact, text))
             }
             _ => Err(Refused::invalid(format!(
-                "`{}` is no page of text, so the editor cannot open it: look at it at `/w/{}`",
-                record.key, record.key
+                "`{}` is no page of text, so the editor cannot open it: look at it below “Artifacts”",
+                record.key
             ))),
         },
         Some(Err(problem)) => Err(Refused::invalid(format!("`{}` cannot be read: {problem}", record.key))),

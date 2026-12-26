@@ -5,12 +5,12 @@
 /** All scripts of the app share their names, so this one keeps its own to itself. */
 const spacePages = (() => {
 
-/** Where the addresses of the space begin. Every address in this file is built from it, and none by hand. */
-const START = "";
-const PAGES = `${START}/pages/`;
+/** Addresses are written here as if there were one space. `h` and `ask` put the space before them, and `inside` does it
+    for the address bar. */
+const PAGES = "/pages/";
 const pageAddress = (name, version) => name ? `${PAGES}${name}${version ? `?v=${version}` : ""}` : PAGES.slice(0, -1);
 const inPages = (path) => path === pageAddress() || path.startsWith(PAGES);
-const api = (path, query) => ask(`${START}/api/${path}${query ? `?${new URLSearchParams(query)}` : ""}`);
+const api = (path, query) => ask(`/api/${path}${query ? `?${new URLSearchParams(query)}` : ""}`);
 
 const lastPart = (name) => name.slice(name.lastIndexOf("/") + 1);
 const parents = (name) => name.split("/").slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join("/"));
@@ -86,7 +86,7 @@ function drawSide() {
 }
 
 function drawPlaces(place) {
-  const here = location.pathname.slice(PAGES.length);
+  const here = pathHere().slice(PAGES.length);
   return h("ul", {}, (tree.known.get(place) ?? []).map(({ key: name, page, below }) => {
     const title = page?.title ?? lastPart(name);
     const open = tree.open.has(name);
@@ -129,8 +129,8 @@ function soon(event) {
   typed = setTimeout(() => {
     const to = words.trim() ? `${pageAddress()}?${new URLSearchParams({ find: words })}` : pageAddress();
     // One search is one step back, however many letters it had.
-    const more = location.pathname === pageAddress() && new URLSearchParams(location.search).has("find");
-    history[more ? "replaceState" : "pushState"](null, "", to);
+    const more = pathHere() === pageAddress() && new URLSearchParams(location.search).has("find");
+    history[more ? "replaceState" : "pushState"](null, "", inside(to));
     open(false);
   }, 150);
 }
@@ -224,7 +224,7 @@ async function freshPage(name, found) {
   if (turn !== state.turn || newest === view.newest) return;
   view.newest = newest;
   news("There is a newer version of this page.", "Show it", () => {
-    window.history.pushState(null, "", pageAddress(name));
+    window.history.pushState(null, "", inside(pageAddress(name)));
     open(false, () => $("main"));
   });
 }

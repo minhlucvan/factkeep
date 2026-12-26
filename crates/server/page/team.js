@@ -50,7 +50,7 @@ Object.assign(host, {
 });
 
 function nav() {
-  const here = location.pathname;
+  const here = pathHere();
   spacePages.showSide(spacePages.inPages(here));
   const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
   return [
@@ -60,7 +60,7 @@ function nav() {
 }
 
 async function signOut() {
-  await fetch("/sign-out", { method: "POST" }).catch(() => null);
+  await fetch(inside("/sign-out"), { method: "POST" }).catch(() => null);
   location.assign("/");
 }
 
@@ -88,7 +88,7 @@ function place(path, query) {
 /** Draws the page again from new data. Drafts stay by themselves, and the keyboard goes back to where it was. */
 async function again() {
   const [turn, back, at] = [state.turn, whereAmI(), scrollY];
-  const place = host.place(location.pathname, new URLSearchParams(location.search));
+  const place = host.place(pathHere(), new URLSearchParams(location.search));
   const view = await place.ask();
   if (turn !== state.turn) return;
   state.view = view;
@@ -181,7 +181,7 @@ async function watch() {
 }
 
 async function changed(found) {
-  const place = host.place(location.pathname, new URLSearchParams(location.search));
+  const place = host.place(pathHere(), new URLSearchParams(location.search));
   if (!place) {
     // An artifact, or their list. The text never changes under the reader, so this only offers the new one.
     if (state.mark !== null && (!found.length || found.some(({ key: name }) => !isTask(name)))) await pulse();
@@ -759,7 +759,7 @@ function secretCard() {
   box.value = secret.secret;
   return h("section", { class: "card secret", tabindex: "-1", "aria-label": "The new key" }, h("h2", {}, "The key of ", h("bdi", {}, secret.key.name)),
     h("p", {}, "Copy it now. Nobody can see it again, also not here."), box,
-    h("p", { class: "small" }, "An agent uses it at ", h("code", {}, `${location.origin}/mcp`), ", a person at ", h("code", {}, location.origin), "."),
+    h("p", { class: "small" }, "An agent uses it at ", h("code", {}, `${location.origin}${SPACE}/mcp`), ", a person at ", h("code", {}, location.origin + SPACE), "."),
     h("p", { class: "row" }, button("Copy", async () => {
       try {
         await navigator.clipboard.writeText(secret.secret);
@@ -794,7 +794,7 @@ function drawTips(view) {
   if (chosen && !Object.hasOwn(view.scopes, chosen)) known.unshift([chosen, 0]);
   const choice = h("select", { "data-name": "scope", onchange: (event) => {
     const scope = event.target.value;
-    history.pushState(null, "", scope ? `/tips?${new URLSearchParams({ scope })}` : "/tips");
+    history.pushState(null, "", inside(scope ? `/tips?${new URLSearchParams({ scope })}` : "/tips"));
     open(false, () => document.querySelector("select[data-name='scope']"));
   } }, h("option", { value: "" }, "Anywhere"), known.map(([scope, count]) => h("option", { value: scope, selected: scope === chosen }, `${scope} (${count})`)));
   const cards = h("div", { class: "cards" });
@@ -833,7 +833,7 @@ const partsOf = (tip, older) => h("dl", { class: "facts-of" }, Object.entries(PA
 
 /** The decision about the version whose words stand above it. */
 function judgeRow(name, version, { approve, refuse, words = `Approve version ${version}` }) {
-  const redraw = () => host.place(location.pathname, new URLSearchParams(location.search)).draw(state.view);
+  const redraw = () => host.place(pathHere(), new URLSearchParams(location.search)).draw(state.view);
   const mark = `${name} ${version}`;
   const decide_ = (act_, text) => async (event) => {
     const words = text?.() ?? "";

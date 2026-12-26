@@ -18,6 +18,7 @@ use crate::door::Guest;
 use crate::keys::KeyLine;
 use crate::load::{Place, Turn};
 use crate::refused::Refused;
+use crate::space::Named;
 use crate::workspace::{Guarded, Workspace};
 
 /// How long a waiting request believes that a key is still good.
@@ -138,24 +139,40 @@ pub(crate) async fn enter(State(server): State<Arc<Server>>, request: Request, n
 #[derive(Clone)]
 pub(crate) struct LogName(pub String);
 
-/// The key in the header, or else the one of the cookie.
+/// The key in the header, if one was sent.
+async fn in_header(server: &Arc<Server>, headers: &HeaderMap) -> Result<Option<KeyLine>, Refused> {
+    let Some(given) = headers.get(AUTHORIZATION) else { return Ok(None) };
+    let secret = given.to_str().ok().and_then(|text| {
+        let (scheme, secret) = text.split_once(' ')?;
+        scheme.eq_ignore_ascii_case("bearer").then(|| secret.trim().to_owned())
+    });
+    let secret = secret.ok_or_else(Refused::no_key)?;
+    let line = server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await?;
+    line.map(Some).ok_or_else(Refused::no_key)
+}
+
+/// Every login that a request comes with, whichever space it names: that of its key, or all of its browser.
+pub(crate) async fn all(server: &Arc<Server>, request: &Parts) -> Result<Vec<KeyLine>, Refused> {
+    if let Some(line) = in_header(server, &request.headers).await? {
+        return Ok(vec![line]);
+    }
+    let mut lines = Vec::new();
+    for id in server.sessions.keys_of(&request.headers, server.clock()) {
+        lines.extend(server.still_good(id).await?);
+    }
+    if lines.is_empty() { Err(Refused::no_key()) } else { Ok(lines) }
+}
+
+/// The key in the header, or else the one of the cookie for the space that the request names.
 pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller, Refused> {
     let headers = &request.headers;
-    let (line, signed_in) = match headers.get(AUTHORIZATION) {
-        Some(given) => {
-            let secret = given.to_str().ok().and_then(|text| {
-                let (scheme, secret) = text.split_once(' ')?;
-                scheme.eq_ignore_ascii_case("bearer").then(|| secret.trim().to_owned())
-            });
-            let secret = secret.ok_or_else(Refused::no_key)?;
-            (server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await?, false)
-        }
-        None => {
-            // An agent never has a cookie, so its door has no need to look at one.
-            let id = server.sessions.key_of(headers, server.clock()).filter(|_| request.uri.path() != "/mcp");
-            let id = id.ok_or_else(Refused::no_key)?;
-            (server.still_good(id).await?, true)
-        }
+    let space = request.extensions.get::<Named>().map(|named| named.0.as_str());
+    let (line, signed_in) = match in_header(server, headers).await? {
+        Some(line) if space.is_some_and(|space| space != line.workspace) => return Err(Refused::no_space()),
+        Some(line) => (Some(line), false),
+        // An agent never has a cookie, so its door has no need to look at one.
+        None if request.uri.path() == "/mcp" => return Err(Refused::no_key()),
+        None => (server.still_good(server.sessions.key_of(headers, space, server.clock())?).await?, true),
     };
     let line = line.ok_or_else(Refused::no_key)?;
     if let Some(guest) = request.extensions.get::<Guest>() {

@@ -57,7 +57,7 @@ function h(tag, props, ...children) {
     if (value === undefined || value === null || value === false) continue;
     if (name === "class") element.className = value;
     else if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
-    else element.setAttribute(name, value === true ? "" : value);
+    else element.setAttribute(name, value === true ? "" : name === "href" ? inside(value) : value);
   }
   add(element, children);
   return element;
@@ -74,11 +74,18 @@ function svg(tag, props, ...children) {
   const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [name, value] of Object.entries(props)) {
     if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
-    else element.setAttribute(name, value);
+    else element.setAttribute(name, name === "href" ? inside(value) : value);
   }
   add(element, children);
   return element;
 }
+
+/** The space that this page is about, such as `/s/3fa9`. It is empty if the browser knows only one. */
+const SPACE = /^\/s\/[^/]+/.exec(location.pathname)?.[0] ?? "";
+/** The address of the page without its space. */
+const pathHere = () => location.pathname.slice(SPACE.length) || "/";
+/** The same address in the space of this page. One that names a space already stays as it is. */
+const inside = (path) => (path.startsWith("/") && !path.startsWith("/s/") ? SPACE + path : path);
 
 const button = (label, act, props) => h("button", { type: "button", class: "button", onclick: act, ...props }, label);
 const key = (name) => h("span", { class: "key" }, name);
@@ -111,7 +118,7 @@ async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "",
   if (body) headers["Content-Type"] = "application/json";
   let answer;
   try {
-    answer = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal });
+    answer = await fetch(inside(path), { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal });
   } catch {
     throw Object.assign(new Error(host.away), { away: true });
   }
@@ -177,9 +184,10 @@ function open(fresh, focus) {
 
 async function openNow(fresh, focus = () => fresh ? $("main") : null) {
   const turn = ++state.turn;
-  const name = location.pathname.startsWith("/w/") ? location.pathname.slice(3) : null;
+  const path = pathHere();
+  const name = path.startsWith("/w/") ? path.slice(3) : null;
   const asked = new URLSearchParams(location.search);
-  const place = host.place(location.pathname, asked);
+  const place = host.place(path, asked);
   if (fresh) Object.assign(state, { place: null, refusing: false, hideChanges: false });
   try {
     const query = new URLSearchParams({ key: name ?? "" });
@@ -229,7 +237,7 @@ async function pulse() {
     state.mark = mark;
     news(of ? "Something about this artifact changed." : "There is something new.", "Show it", () => {
       const older = new URLSearchParams(location.search).has("v");
-      if (older) history.pushState(null, "", address(of));
+      if (older) history.pushState(null, "", inside(address(of)));
       open(false, () => $("main"));
     });
   } catch (error) {
@@ -778,7 +786,7 @@ function drawFrame(sheet, view) {
     if (!ours) left.hidden = false;
     ours = false;
   });
-  const aim = (address) => { ours = true; frame.src = address; };
+  const aim = (address) => { ours = true; frame.src = inside(address); };
   const load = () => drawn.frame = ask("/api/frame", { key: view.key, version: view.version, path: view.path })
     .then((answer) => { aim(answer.frame); return { frame, address: answer.frame, aim, again, empty: () => !left.hidden }; })
     .catch((error) => { frame.replaceWith(h("p", { class: "alert bad" }, sentence(error.message))); return null; });

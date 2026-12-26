@@ -1350,6 +1350,24 @@ async function pages(step) {
     await until("the old one", () => page.location.pathname === "/w/garden" && one(".decide"));
     is("without the list", !one("#side") || one("#side").hidden);
   });
+  await step("all of it stays inside the space that the address names", async () => {
+    const { spaces } = await (await fetch("/v1/spaces")).json();
+    const space = `/s/${spaces[0].address}`;
+    await load(`${space}/pages/teas/green`);
+    await until("the page and the list", () => text("h1") === "Green tea" && one('#side [aria-current="page"]')?.textContent.trim() === "Green tea");
+    const strays = all("a").map((link) => link.getAttribute("href")).filter((to) => !to.startsWith("http") && !to.startsWith(`${space}/`) && to !== space);
+    is(`every address: ${strays.join(" ")}`, !strays.length);
+    await click("Our teas");
+    await until("a place", () => page.location.pathname === `${space}/pages/teas`);
+    type(field("find"), "mild");
+    await until("found", () => page.location.pathname === `${space}/pages` && text(".found").includes("Green tea"));
+    all(".found a")[0].click();
+    await until("the page found", () => page.location.pathname === `${space}/pages/teas/green` && text("h1") === "Green tea");
+    await push("people/cy", [document_("teas/green", 1, "Milder", "Green tea")]);
+    await until("the offer", () => news().includes("newer version"));
+    await click("Show it");
+    await until("the new one", () => text(".page").includes("Milder") && page.location.pathname === `${space}/pages/teas/green`);
+  });
   await step("a phone and the keyboard are enough", async () => {
     await load("/pages/teas/green", 375);
     is(`nothing is cut off: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);

@@ -39,6 +39,11 @@ impl Refused {
         Self::new(StatusCode::BAD_REQUEST, "invalid", message)
     }
 
+    /// The same with a word of its own.
+    pub(crate) fn invalid_as(code: &str, message: &str) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, code, message)
+    }
+
     /// The same words whatever is wrong with the key, so that nobody learns which keys there were.
     pub(crate) fn no_key() -> Self {
         Self::new(
@@ -47,6 +52,21 @@ impl Refused {
             "this needs a good key: send `Authorization: Bearer` and your key. If you did, it is wrong or has \
              ended: ask for a new one",
         )
+    }
+
+    /// The same words whether there is such a space or not.
+    pub(crate) fn no_space() -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "no_space",
+            "you have no login for a space at this address: look for a wrong letter, or ask a person who looks after \
+             it to let you in",
+        )
+    }
+
+    /// Whether it is the one with this word.
+    pub(crate) fn is(&self, code: &str) -> bool {
+        self.body["code"] == code
     }
 
     pub(crate) fn busy(message: &str) -> Self {

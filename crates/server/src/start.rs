@@ -66,6 +66,15 @@ const WAYS: [Way; 6] = [
     },
 ];
 
+/// The way of the first agent of a space. The page that makes a space shows it.
+const ADMIN: Way = Way {
+    name: "admin",
+    title: "admin",
+    about: "It brings a folder in, prepares other agents, and answers for those without a window.",
+    first: "Be admin of our space on Factkeep.",
+    run: "factkeep start admin",
+};
+
 impl Way {
     /// As short as it can be, because a person shall read it before they paste it.
     fn text(&self) -> String {
@@ -80,6 +89,11 @@ impl Way {
              If `factkeep` is not installed, show me {SERVER}/llms.txt."
         )
     }
+}
+
+/// What a person pastes to start the first agent of the space at this address.
+pub(crate) fn admin(address: &str) -> String {
+    ADMIN.text().replace(SERVER, address)
 }
 
 /// What the page asks for.

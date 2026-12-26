@@ -31,6 +31,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
+- [[D-names-in-every-alphabet-we-can]]: The server makes a plain name from a typed one with unicode-normalization (proposed)
 - [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
