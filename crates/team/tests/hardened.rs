@@ -32,6 +32,7 @@ over_both! {
     a_wrong_clock
     taken_back
     never_approved
+    only_a_person_decides
     who_decides
     a_known_reason
     finish_and_then_ask
@@ -321,6 +322,26 @@ fn never_approved<S: Store>(world: World<S>) {
     assert_eq!(agent_of(&world), None, "nothing was ever approved, so nothing was taken back");
     let shown = block_on(world.team.outbox(&agent("writer"))).unwrap().waits_for_approval;
     assert!(shown.is_empty(), "{shown:?}");
+}
+
+/// Whoever can write into the store can write something that looks like a decision.
+fn only_a_person_decides<S: Store>(world: World<S>) {
+    let decided = || {
+        let price = world.get("price").unwrap();
+        block_on(world.team.decisions(&agent("writer"), &[price])).unwrap().remove(0)
+    };
+    world.put("price", fact(json!(20), Status::Proposed));
+    assert_eq!(decided(), None);
+    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let mut forged = fact(review.to_value(), Status::Supported);
+    forged.rests_on = vec![at("price", 1)];
+    world.put_as(an_agent(), "sys/reviews/price/decision", forged);
+    assert_eq!(decided(), None, "no person wrote this approval");
+    // The same words again add no version, so they would stay the agent's.
+    world.judge("price", 1, Act::Refuse);
+    world.judge("price", 1, Act::Approve);
+    let decision = decided().unwrap();
+    assert_eq!((decision.act, decision.by.as_deref()), (Act::Approve, Some("people/ana")));
 }
 
 /// Scenario: agent-tasks: An agent drops its task and then asks

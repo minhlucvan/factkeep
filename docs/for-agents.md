@@ -343,6 +343,9 @@ Everything above holds here too. What is different:
 
 - A fact is flat. `write` takes the same names that `get` shows, such as `value`, `rests_on` and `evidence`, and `saw` for the version you read. A source is written `price/hosting@2`, or `price/hosting` for the version it has now.
 - The reasons are under `attention`. They leave out what the status already says.
+- An approval is under `decision`, with `by`, and in `get` and `explain` with the words that came with it, `why`. The status stays `proposed`, because that is what the author said. `"proved": true` means that a server knows who it was. Without a server it is `false`, and the name is only what someone wrote.
+- An approval does not say that the fact is still true. If there is also a reason under `attention`, look at that first.
+- No tool can approve or refuse. Ask a person.
 - Long texts and lists are cut. The answer then says how much there is and gives a `next`, `next_from` or `next_before` to go on with.
 - A fact with a broken note is under `unreadable`. No tool can repair it. Tell the person which file to correct.
 - Moving a fact and filling lists in notes are only on the command line.

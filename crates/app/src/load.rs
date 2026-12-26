@@ -36,7 +36,7 @@ type Versions = BTreeMap<Key, Vec<Record>>;
 struct Read {
     versions: Versions,
     unreadable: BTreeMap<Key, String>,
-    /// What people decided about them, and what they said with a refusal.
+    /// What people decided about them, and what they said with it.
     decisions: Versions,
 }
 
@@ -128,12 +128,21 @@ impl<S: Store> Facts<S> {
             let unseen = |key: &&Key| !versions.contains_key(*key) && !unreadable.contains_key(*key);
             next = sources.map(|source| &source.key).filter(unseen).cloned().collect();
         }
-        let decisions = self.decisions(&versions, at, history).await?;
+        let named = if let Wanted::Keys(keys) = wanted { keys } else { &[] };
+        let decisions = self.decisions(&versions, named, at, history).await?;
         Ok(Read { versions, unreadable, decisions })
     }
 
-    /// The decisions about these facts. One that cannot be read decides nothing.
-    async fn decisions(&self, about: &Versions, at: At, history: bool) -> Result<Versions, Error> {
+    /// The decisions about these facts. One that cannot be read decides nothing. The words of a refusal come with it.
+    /// Those of an approval come only for the facts that were `named`, because a list may hold thousands that are
+    /// approved, and each would be one more look into the store.
+    async fn decisions(
+        &self,
+        about: &Versions,
+        named: &[Key],
+        at: At,
+        history: bool,
+    ) -> Result<Versions, Error> {
         // Most stores have none, and then no fact needs a second look.
         let first = Page { after: None, limit: 1 };
         if self.store.scan(Some(&Review::place()), first, at).await?.is_empty() {
@@ -143,10 +152,15 @@ impl<S: Store> Facts<S> {
         let mut keys: Vec<Key> =
             theirs.map(Review::decision_key).filter(|key| !about.contains_key(key)).collect();
         let mut decisions = self.readable(std::mem::take(&mut keys), at, history).await?;
-        let refused = decisions.values().flatten().filter(|record| act(record) == Some(Act::Refuse));
-        let refused: BTreeSet<Key> =
-            refused.flat_map(|record| &record.fact.rests_on).map(|about| about.key.clone()).collect();
-        for key in refused {
+        let has_words = |record: &&Record| match act(record) {
+            Some(Act::Refuse) => true,
+            Some(Act::Approve) => record.fact.rests_on.iter().any(|about| named.contains(&about.key)),
+            _ => false,
+        };
+        let with_words = decisions.values().flatten().filter(has_words);
+        let with_words: BTreeSet<Key> =
+            with_words.flat_map(|record| &record.fact.rests_on).map(|about| about.key.clone()).collect();
+        for key in with_words {
             keys.extend(self.scan(Some(&Review::scope(&key)), at).await?);
         }
         keys.retain(|key| !decisions.contains_key(key));

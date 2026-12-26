@@ -11,6 +11,10 @@
 - **THEN** each answer has the status `proposed`, and beside it the approval with the name of the person, as proved
 - **AND** `check` does not list the price
 
+#### Scenario: An agent hears what an approval changes
+- **WHEN** a client connects, also to a past view
+- **THEN** the instructions say that a person's approval stands under `decision`, and that the status then stays `proposed`
+
 #### Scenario: The price moves after the approval
 - **GIVEN** a price whose version 1 a person approved
 - **WHEN** an agent writes version 2 and reads it

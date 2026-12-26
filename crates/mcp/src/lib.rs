@@ -13,22 +13,24 @@ use factkeep_contract::{Author, Store};
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool};
 
-pub use calls::{Writes, nested};
+pub use calls::{Writes, nested, only_a_person};
 pub use tools::instructions;
 
 /// Serves the facts over standard input and output until the client closes the connection.
 ///
 /// The view is fixed here, once. In a past view no tool writes, and nothing can reach a later fact. Days in a
 /// call are `utc_offset` minutes ahead of UTC. If the author has no agent, each write takes the name
-/// that its client gives itself.
-pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author) -> Result<(), Error> {
+/// that its client gives itself. `proved` says that the store lets nobody decide under a name that is not theirs, as a
+/// server does.
+pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author, proved: bool) -> Result<(), Error> {
     let (seen, notes) = (facts.at(view)?, facts.at(view)?);
     let problems =
         Box::new(move || Ok([notes.problems()?.unwrap_or_default(), block_on(notes.behind())?].concat()));
-    server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, problems))
+    server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, proved, problems))
 }
 
-/// The tools for the latest facts, for a server that carries the messages itself. Days are in UTC.
+/// The tools for the latest facts, for a server that carries the messages itself. It must prove who decides. Days are
+/// in UTC.
 pub struct Tools<S>(calls::Calls<S>);
 
 impl<S: Store> Tools<S> {
@@ -36,7 +38,7 @@ impl<S: Store> Tools<S> {
     pub fn new(facts: Facts<S>, writes: Writes, author: Author) -> Self {
         // Only a vault has notes, and no server has a vault.
         let problems = Box::new(|| Ok(Vec::new()));
-        Self(calls::Calls::new(facts, View::Latest, writes, 0, author, problems))
+        Self(calls::Calls::new(facts, View::Latest, writes, 0, author, true, problems))
     }
 
     /// What this caller may use.
