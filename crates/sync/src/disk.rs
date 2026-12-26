@@ -13,8 +13,9 @@ use crate::Error;
 use crate::error::failed;
 use crate::ignored::Ignored;
 
-/// Where a new text waits until it is whole, beside its file. Only the program that holds the lock writes it.
-const COMING: &str = ".factkeep-coming.tmp";
+/// How the file begins in which a new text waits until it is whole, beside its own. The mark of our record comes after
+/// it. Only the program that holds the lock writes that one, and another computer with the same folder has its own.
+const COMING: &str = ".factkeep-";
 /// The largest file that is read. A larger one can be no page.
 const MOST: u64 = 20 * 1024 * 1024;
 
@@ -22,6 +23,7 @@ pub(crate) struct Disk {
     root: PathBuf,
     /// Where files go that are taken out of the folder. It is outside of it, and nothing there is ever deleted.
     trash: PathBuf,
+    coming: String,
 }
 
 /// What stands in the parts of a rule.
@@ -85,7 +87,12 @@ impl Disk {
         if !root.is_dir() {
             return Err(Error::Wrong(format!("`{shown}` is no folder: name the folder")));
         }
-        Ok(Self { root, trash })
+        Ok(Self { root, trash, coming: String::new() })
+    }
+
+    /// Takes the mark of our record. Nothing can be written before.
+    pub fn marked(self, mark: &str) -> Self {
+        Self { coming: format!("{COMING}{mark}.tmp"), ..self }
     }
 
     pub fn root(&self) -> &Path {
@@ -203,7 +210,12 @@ impl Disk {
         for entry in entries {
             let above = if folder.is_empty() { String::new() } else { format!("{folder}/") };
             match entry.file_name().into_string() {
-                Ok(name) if name == COMING => walk.left.push(above + &name),
+                Ok(name) if name == self.coming => walk.left.push(above + &name),
+                Ok(name) if name.starts_with(COMING) => {
+                    let why = "another computer writes here now, or was stopped while it did. If it stays, a text \
+                               that someone typed can be in it";
+                    walk.hold(&(above + &name), &why);
+                }
                 Ok(name) => {
                     let path = above + &name;
                     if part_of(rule, &path).is_some() {
@@ -256,7 +268,7 @@ impl Disk {
             }
             None => self.root.clone(),
         };
-        let (place, coming) = (self.root.join(path), folder.join(COMING));
+        let (place, coming) = (self.root.join(path), folder.join(&self.coming));
         match self.at(path)? {
             At::Behind(why) => return Ok(Wrote::Refused(why)),
             At::Something(is) if !is.is_file() => return Ok(Wrote::Refused("it is no file".into())),
@@ -298,7 +310,7 @@ impl Disk {
             return Ok(Wrote::Moved);
         }
         let place = self.root.join(path);
-        let coming = place.with_file_name(COMING);
+        let coming = place.with_file_name(&self.coming);
         self.rescue(&coming, path)?;
         match fs::rename(&place, &coming) {
             Err(error) if missing(&error) => return Ok(Wrote::Moved),

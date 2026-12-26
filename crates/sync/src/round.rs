@@ -3,17 +3,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use factkeep_contract::{Artifact, At, Author, CommitId, Folder, Key, Record, Store, Timestamp, Version};
+use factkeep_contract::{
+    Artifact, At, Author, CommitId, Folder, Key, Part, Record, Store, Timestamp, Version,
+};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
+    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
+    twins,
 };
 
 use crate::Error;
 use crate::disk::{Disk, Walk, Wrote, hash};
 use crate::error::failed;
 use crate::ignored::Ignored;
-use crate::index::{Kept, Known, Seen};
+use crate::index::{Kept, Known, Recent, Seen, What};
 use crate::page::{Content, Files, is_a_text, is_gone, path_of};
 use crate::rule::{Approved, approved, rule_key};
 use crate::send::{Coming, Goes, PAGES};
@@ -21,6 +24,8 @@ use crate::send::{Coming, Goes, PAGES};
 const MOST: u64 = 20 * 1024 * 1024;
 /// How many files with orders take in one another, one after the other.
 const HOPS: usize = 5;
+/// How long something counts as one with what comes after it, in milliseconds.
+const DAY: i64 = 24 * 3_600_000;
 
 /// Which folder is kept in step with which space.
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +49,8 @@ pub struct How {
     pub dry: bool,
     /// So many files or pages are gone at once, and a person said that this is right.
     pub gone: Option<usize>,
+    /// So many files get another text from the space, and a person said that this is right.
+    pub changed: Option<usize>,
 }
 
 /// What a round did, or would do, and what it left alone. Every path is that of a file in the folder.
@@ -74,6 +81,8 @@ pub struct Round {
     pub waits: Vec<Waits>,
     /// How many files or pages are gone at once, if a person must say whether that is right.
     pub many_gone: Option<usize>,
+    /// How many files would get another text from the space, if a person must say whether that is right.
+    pub many_changed: Option<usize>,
     /// Files that moved while the round ran. The next one looks again.
     pub again: Vec<String>,
     /// How many files are the same as their page.
@@ -148,6 +157,7 @@ pub async fn round<S: Store, F: Files>(
     let round = Round { rule: Some(version), rule_waiting: waiting, ..Round::default() };
     let rule_key = rule_key(place.name)?;
     let ignored = Ignored::new(disk.root(), &state);
+    let disk = disk.marked(&kept.index.mark);
     let mut side = Side { store, files, rule, rule_key, by, how, disk, kept, round };
     side.go(&ignored).await?;
     Ok(side.round)
@@ -188,6 +198,48 @@ pub(crate) fn held_twins<'a>(
 const BOTH: &str =
     "the file and its page both changed in the same place. Neither was touched: make them the same";
 const NEITHER: &str = "the file and a page with its name differ, and neither was touched: make them the same";
+
+/// What is about to happen to the files or pages of one part.
+struct Many {
+    what: What,
+    part: Part,
+    now: BTreeSet<String>,
+    /// How many others had the same within a day.
+    before: usize,
+    all: usize,
+}
+
+impl Many {
+    fn is_over(&self) -> bool {
+        let count = self.now.len() + self.before;
+        !self.now.is_empty()
+            && match self.what {
+                What::Text => too_many(self.all, count),
+                What::PageAway | What::FileAway => too_many_gone(self.all, count),
+            }
+    }
+
+    fn why(&self, option: &str, many: usize) -> String {
+        let Self { now, before, all, .. } = self;
+        let now = now.len();
+        let more = if *before == 0 { String::new() } else { format!(", after {before} more within a day") };
+        let what = match self.what {
+            What::PageAway => format!(
+                "{now} of {all} files are gone here{more}, and nothing moved to the trash. If a disk is missing, bring \
+                 it back"
+            ),
+            What::FileAway => format!(
+                "{now} of {all} pages are gone in the space{more}, and nothing moved to the trash. If someone did harm \
+                 there, bring the pages back"
+            ),
+            What::Text => format!(
+                "the pages of {now} of {all} files changed in the space{more}, and nothing was written. If someone did \
+                 harm there, bring back the older versions"
+            ),
+        };
+        format!("{what}. If a person says that it is right: `factkeep folder sync NAME {option} {many}`")
+    }
+}
 
 impl<S: Store, F: Files> Side<'_, S, F> {
     async fn go(&mut self, ignored: &Ignored) -> Result<(), Error> {
@@ -240,8 +292,14 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 ),
             }
         }
-        self.stop_if_many(&mut pages_away, &mut files_away);
         let orders = orders(&self.disk, &self.rule, &walk);
+        let lists = [
+            (What::PageAway, &mut pages_away),
+            (What::FileAway, &mut files_away),
+            (What::Text, &mut write),
+            (What::Text, &mut join),
+        ];
+        self.stop_if_many(lists, &orders)?;
         if self.how.dry {
             let (back, not) = write.into_iter().partition(|path| may_write(path, &orders));
             self.round.written = back;
@@ -426,39 +484,84 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         self.round.waits.push(Waits { path: path.to_owned(), key, why: why.to_owned() });
     }
 
-    /// If much of a part is gone at once, a disk may be missing. Then nothing moves before a person says so.
-    fn stop_if_many(&mut self, pages: &mut Vec<String>, files: &mut Vec<String>) {
-        let mut stopped = Vec::new();
+    /// If much of a part would go or change, a disk may be missing, or someone does harm in the space. Then none of it
+    /// happens before a person says so. What happened within a day counts too, else small steps would never be asked.
+    fn stop_if_many(
+        &mut self,
+        lists: [(What, &mut Vec<String>); 4],
+        orders: &BTreeSet<String>,
+    ) -> Result<(), Error> {
+        let since = self.how.now.as_millis().saturating_sub(DAY);
+        self.kept.index.recent.retain(|recent| recent.at > since);
+        let mut over = Vec::new();
         for part in &self.rule.parts {
-            let is_in = |path: &str| part_of(&self.rule, path) == Some(part);
-            let had =
-                self.kept.index.files.iter().filter(|(path, known)| known.both.is_some() && is_in(path));
-            let all = had.count();
-            for (gone, what) in [(&mut *pages, "files"), (&mut *files, "pages")] {
-                let count = gone.iter().filter(|path| is_in(path)).count();
-                if too_many_gone(all, count) {
-                    stopped.push((part.path.clone(), part.to.clone(), count, all, what));
+            for what in [What::PageAway, What::FileAway, What::Text] {
+                let coming =
+                    lists.iter().filter(|(kind, _)| *kind == what).flat_map(|(_, paths)| paths.iter());
+                let one = self.many(what, part, coming, orders);
+                if one.is_over() {
+                    over.push(one);
+                } else if !self.how.dry {
+                    // It is written down before it happens, so a round that stops in the middle forgets nothing.
+                    let at = self.how.now.as_millis();
+                    let recent = one.now.into_iter().map(|path| Recent { what, path, at });
+                    self.kept.index.recent.extend(recent);
                 }
             }
         }
-        let many: usize = stopped.iter().map(|(_, _, count, ..)| count).sum();
-        if many == 0 || self.how.gone == Some(many) {
-            return;
+        for is_text in [false, true] {
+            let of_kind: Vec<&Many> = over.iter().filter(|one| (one.what == What::Text) == is_text).collect();
+            let many: usize = of_kind.iter().map(|one| one.now.len()).sum();
+            if many == 0 {
+                continue;
+            }
+            let (option, said) =
+                if is_text { ("--changed", self.how.changed) } else { ("--gone", self.how.gone) };
+            if said == Some(many) {
+                // The count begins again.
+                let rule = &self.rule;
+                self.kept.index.recent.retain(|recent| {
+                    let is_in = |one: &&Many| part_of(rule, &recent.path) == Some(&one.part);
+                    !of_kind.iter().any(|one| one.what == recent.what && is_in(one))
+                });
+                continue;
+            }
+            *(if is_text { &mut self.round.many_changed } else { &mut self.round.many_gone }) = Some(many);
+            for one in of_kind {
+                self.wait_for(&one.part.path, Some(one.part.to.clone()), &one.why(option, many));
+            }
         }
-        self.round.many_gone = Some(many);
-        for (path, to, count, all, what) in stopped {
-            let gone = if what == "files" { &mut *pages } else { &mut *files };
-            gone.retain(|gone| part_of(&self.rule, gone).is_none_or(|part| part.path != path));
-            let place = if what == "files" { "here" } else { "in the space" };
-            self.wait_for(
-                &path,
-                Some(to),
-                &format!(
-                    "{count} of {all} {what} are gone {place} at once, and nothing moved to the trash. If a disk is \
-                     missing, bring it back. If a person says that it is right: `factkeep folder sync NAME --gone {many}`"
-                ),
-            );
+        let is_out = |what: What, path: &str| {
+            let is_asked = if what == What::Text { self.round.many_changed } else { self.round.many_gone };
+            is_asked.is_some() && over.iter().any(|one| one.what == what && one.now.contains(path))
+        };
+        for (what, paths) in lists {
+            paths.retain(|path| !is_out(what, path));
         }
+        if self.how.dry { Ok(()) } else { self.kept.save() }
+    }
+
+    /// Counts what is about to happen in one part, and what happened there not long ago.
+    fn many<'a>(
+        &self,
+        what: What,
+        part: &Part,
+        coming: impl Iterator<Item = &'a String>,
+        orders: &BTreeSet<String>,
+    ) -> Many {
+        let files = &self.kept.index.files;
+        let had = |path: &str| files.get(path).is_some_and(|known| known.both.is_some());
+        let is_in = |path: &str| part_of(&self.rule, path) == Some(part);
+        // A new file takes nothing away, and a file that is never written stays as it is.
+        let counts =
+            |path: &str| is_in(path) && had(path) && (what == What::PageAway || may_write(path, orders));
+        let now: BTreeSet<String> = coming.filter(|path| counts(path)).cloned().collect();
+        let recent = self.kept.index.recent.iter().filter(|recent| recent.what == what);
+        let recent = recent.map(|recent| &*recent.path).filter(|path| is_in(path) && !now.contains(*path));
+        let before: BTreeSet<&str> = recent.collect();
+        let all = files.keys().filter(|path| is_in(path) && had(path)).count();
+        let all = all + before.iter().filter(|path| !had(path)).count();
+        Many { what, part: part.clone(), now, before: before.len(), all }
     }
 
     /// Joins the changes of both sides, first in the page. Gives the files that must get the result.

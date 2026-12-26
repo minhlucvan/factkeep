@@ -28,3 +28,6 @@ pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+
+[dev-dependencies]
+factkeep-example.workspace = true

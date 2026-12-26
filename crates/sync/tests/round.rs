@@ -127,7 +127,7 @@ fn part(path: &str, to: &str) -> Part {
 }
 
 fn how() -> How {
-    How { now: now(), dry: false, gone: None }
+    How { now: now(), dry: false, gone: None, changed: None }
 }
 
 fn key(text: &str) -> Key {
@@ -1254,6 +1254,150 @@ fn many_are_gone_at_once() {
     }
 }
 
+fn later(hours: i64) -> Timestamp {
+    Timestamp::from_millis(now().as_millis() + hours * 3_600_000).unwrap()
+}
+
+/// Someone takes a few away each time, so that no round is over the limit.
+#[test]
+fn many_are_gone_in_small_steps() {
+    for from_the_space in [false, true] {
+        let world = World::new(&[]);
+        (0..200).for_each(|number| world.save(&format!("notes/{number}.md"), format!("{number}")));
+        world.round();
+        let take = |numbers: std::ops::Range<usize>| {
+            for number in numbers {
+                if from_the_space {
+                    world.trash_page(&format!("wiki/notes/{number}"));
+                } else {
+                    fs::remove_file(world.root().join(format!("notes/{number}.md"))).unwrap();
+                }
+            }
+        };
+        let away = |round: &Round| round.pages_away.len() + round.files_away.len();
+        take(0..15);
+        assert_eq!(away(&world.try_with(How { now: later(0), ..how() }).unwrap()), 15);
+        take(15..25);
+        let before = (world.commits(), everything(&world.root()));
+        for now in [later(1), later(23)] {
+            let round = world.try_with(How { now, ..how() }).unwrap();
+            assert_eq!((round.many_gone, away(&round)), (Some(10), 0), "{round:?}");
+            assert!(why(&round, "notes").contains("15 more"), "{round:?}");
+            assert_eq!((world.commits(), everything(&world.root())), before);
+        }
+        // A person says yes, and the count begins again.
+        let yes = world.try_with(How { now: later(2), gone: Some(10), ..how() }).unwrap();
+        assert_eq!(away(&yes), 10, "{yes:?}");
+        take(25..40);
+        assert_eq!(away(&world.try_with(How { now: later(3), ..how() }).unwrap()), 15);
+        // A day later these are no news any more.
+        take(40..55);
+        let round = world.try_with(How { now: later(28), ..how() }).unwrap();
+        assert_eq!((round.many_gone, away(&round)), (None, 15), "{round:?}");
+    }
+}
+
+/// Someone changes very many pages, all at once or in small steps.
+#[test]
+fn many_texts_change_in_the_space() {
+    let world = World::new(&[]);
+    (0..100).for_each(|number| world.save(&format!("notes/{number}.md"), "mine"));
+    world.round();
+    let change = |numbers: std::ops::Range<usize>, text: &str| {
+        numbers.for_each(|number| world.edit(&format!("wiki/notes/{number}"), text));
+    };
+    let mine = || everything(&world.root()).values().filter(|text| *text == b"mine").count();
+    // One page that changes often is one file, and new ones take nothing away.
+    for hour in 0..30 {
+        world.edit("wiki/notes/0", &format!("at {hour}"));
+        world.edit(&format!("wiki/notes/new-{hour}"), "new");
+        let round = world.try_with(How { now: later(0), ..how() }).unwrap();
+        assert_eq!((round.written.len(), round.many_changed), (2, None), "{round:?}");
+    }
+    change(1..12, "attack");
+    assert_eq!(world.round().written.len(), 11);
+    change(12..23, "attack");
+    let round = world.try_with(How { now: later(20), ..how() }).unwrap();
+    assert_eq!((round.written.len(), round.many_changed, mine()), (0, Some(11), 88), "{round:?}");
+    assert!(why(&round, "notes").contains("--changed 11"), "{round:?}");
+    // What changes in the folder still goes the other way.
+    world.save("notes/50.md", "typed");
+    assert_eq!(world.round().sent, ["notes/50.md"]);
+    // A wrong number is no yes.
+    assert_eq!(world.try_with(How { changed: Some(12), ..how() }).unwrap().written, [""; 0]);
+    let yes = world.try_with(How { changed: Some(11), ..how() }).unwrap();
+    assert_eq!((yes.written.len(), mine()), (11, 76), "{yes:?}");
+    change(1..23, "all at once");
+    assert_eq!(world.round().many_changed, Some(22));
+}
+
+/// Our record goes to another computer, and the folder there is an older copy. Its old texts are no changes of a person.
+#[cfg(unix)]
+#[test]
+fn a_copied_record_is_not_believed() {
+    let world = World::new(&[("notes/a.md", b"old"), ("notes/b.md", b"same")]);
+    world.round();
+    world.save("notes/a.md", "new");
+    world.round();
+    let (state, copy) = (world.home.path().join("state"), world.home.path().join("copy"));
+    fs::create_dir(&copy).unwrap();
+    fs::copy(state.join("index.json"), copy.join("index.json")).unwrap();
+    fs::remove_dir_all(&state).unwrap();
+    fs::rename(&copy, &state).unwrap();
+    world.save("notes/a.md", "old");
+    let round = world.assert_quiet();
+    assert_eq!((round.waits.len(), round.in_step), (1, 1), "{round:?}");
+    assert_eq!(world.page("wiki/notes/a").as_deref(), Some("new"));
+}
+
+/// One folder that two computers share, as on a drive in a network, and each has a record of its own.
+#[test]
+fn two_computers_share_one_folder() {
+    let world = World::new(&[]);
+    (0..15).for_each(|number| world.save(&format!("notes/{number}.md"), LINES));
+    let (root, homes) = (world.root(), ["state", "other"].map(|name| world.home.path().join(name)));
+    let run = |state: &Path| {
+        let place = Place { name: "shop", root: &root, state, space: "test" };
+        block_on(round(&world.space, &world.kept, &place, &agent(), how()))
+    };
+    homes.iter().for_each(|state| drop(run(state).unwrap()));
+    for turn in 0..6 {
+        for number in 0..15 {
+            let (path, page) = (format!("notes/{number}.md"), format!("wiki/notes/{number}"));
+            match (number + turn) % 3 {
+                0 => world.save(&path, world.file(&path).replace("one", &format!("one {turn}"))),
+                1 => {
+                    let text = world.page(&page).unwrap();
+                    world.edit(&page, &text.replace("four", &format!("four {turn}")));
+                }
+                _ => {}
+            }
+        }
+        std::thread::scope(|scope| {
+            for state in &homes {
+                // One can take the file away that the other just made. Then it stops, and the next one goes on.
+                scope.spawn(|| drop(run(state)));
+            }
+        });
+        for state in homes.iter().chain(&homes) {
+            let round = run(state).unwrap();
+            assert_eq!(round.waits, [], "{round:?}");
+        }
+        for number in 0..15 {
+            let (path, page) = (format!("notes/{number}.md"), format!("wiki/notes/{number}"));
+            let text = world.file(&path);
+            assert_eq!(Some(&text), world.page(&page).as_ref(), "{path} in turn {turn}");
+            let has = |word: &str| text.contains(&format!("{word} {turn}"));
+            assert_eq!(
+                (has("one"), has("four")),
+                ((number + turn) % 3 == 0, (number + turn) % 3 == 1),
+                "{text}"
+            );
+        }
+        assert_eq!(everything(&root).keys().filter(|path| path.is_file()).count(), 15);
+    }
+}
+
 /// Every kind of change on both sides at once.
 fn busy() -> World {
     let world = World::new(&[
@@ -1323,10 +1467,17 @@ fn a_round_is_killed_at_every_call() {
 fn a_text_that_a_round_left_is_not_lost() {
     let world = World::new(&[("notes/a.md", b"one")]);
     world.round();
-    world.save("notes/.factkeep-coming.tmp", "typed at that moment");
-    world.round();
+    let index = fs::read_to_string(world.home.path().join("state/index.json")).unwrap();
+    let mark = index.split_once(r#""mark":""#).unwrap().1.split_once('"').unwrap().0;
+    let ours = format!("notes/.factkeep-{mark}.tmp");
+    world.save(&ours, "typed at that moment");
+    // Another computer with the same folder may write this one at the moment.
+    world.save("notes/.factkeep-other.tmp", "of another computer");
+    let round = world.round();
+    assert!(round.held["notes/.factkeep-other.tmp"].contains("another computer"), "{round:?}");
+    assert_eq!(world.file("notes/.factkeep-other.tmp"), "of another computer");
     assert_eq!(world.trash().into_values().collect::<Vec<_>>(), ["typed at that moment"]);
-    assert!(!world.root().join("notes/.factkeep-coming.tmp").exists());
+    assert!(!world.root().join(ours).exists());
     assert!(!world.all_facts().contains("typed at that moment"));
 }
 
