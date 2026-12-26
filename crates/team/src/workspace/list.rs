@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Cite, Key, Version};
+use factkeep_contract::{Cite, Drafted, Key, Version};
 use serde::{Deserialize, Serialize};
 
 use super::Aside;
@@ -54,6 +54,10 @@ pub struct List {
     /// The newest version of others that was looked at.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub looked_at: BTreeMap<Key, Version>,
+    /// The drafts of the task that no person has put anywhere, each by the place where it should stand. The files here
+    /// have the name of the place, and the store knows the draft.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub drafts: BTreeMap<Key, Key>,
     /// The changes to facts and the new tasks that were sent, each by the hash of its JSON.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub told: BTreeSet<Hash>,
@@ -63,6 +67,17 @@ pub struct List {
 }
 
 impl List {
+    /// Notes the drafts of a task or of a push.
+    pub(super) fn know(&mut self, drafts: &[Drafted]) {
+        let open = drafts.iter().filter(|draft| draft.stands.is_none());
+        self.drafts.extend(open.map(|draft| (draft.place.clone(), draft.key.clone())));
+    }
+
+    /// The key under which the store knows what has this name here.
+    pub(super) fn known_as(&self, key: Key) -> Key {
+        self.drafts.get(&key).cloned().unwrap_or(key)
+    }
+
     /// The files that lie beside the task, for the agent to read.
     pub(super) fn beside(&self) -> impl Iterator<Item = &OnDisk> {
         [&self.pages, &self.tips, &self.instructions, &self.question, &self.from_outside]

@@ -1,11 +1,11 @@
 use super::*;
 
-fn one(words: &str) -> Held {
-    Held::One(words.into())
+fn one(words: &str) -> FieldValue {
+    FieldValue::One(words.into())
 }
 
-fn many(words: &[&str]) -> Held {
-    Held::Many(words.iter().map(|word| (*word).to_owned()).collect())
+fn many(words: &[&str]) -> FieldValue {
+    FieldValue::Many(words.iter().map(|word| (*word).to_owned()).collect())
 }
 
 const PAGE: &str = "---\nname: Autumn King   # our own\nstock_g:  810\n\n# how it sprouts\ntested: 2026-02-06\nsupplier: \"[[suppliers/Salt\\\"water]]\"\nnote: 'it''s good'\ntags: [balcony, \"easy, small\"]\nalso:\n  - one\n  - 'two: 2'\nempty:\nlong: |\n  many\n\n  lines\ndeep:\n  a: 1\nsays: more\n  words\nlink: https://example.com/#a\n---\n\n# Autumn King\n\nstock_g: 1\n";
@@ -21,9 +21,9 @@ fn each_field_is_read() {
     assert_eq!(held("note"), one("it's good"));
     assert_eq!(held("tags"), many(&["balcony", "easy, small"]));
     assert_eq!(held("also"), many(&["one", "two: 2"]));
-    assert_eq!(held("empty"), Held::Nothing);
-    assert_eq!(held("long"), Held::AsIs("|\n  many\n\n  lines".into()));
-    assert!(matches!(held("deep"), Held::AsIs(_)) && matches!(held("says"), Held::AsIs(_)));
+    assert_eq!(held("empty"), FieldValue::Nothing);
+    assert_eq!(held("long"), FieldValue::AsIs("|\n  many\n\n  lines".into()));
+    assert!(matches!(held("deep"), FieldValue::AsIs(_)) && matches!(held("says"), FieldValue::AsIs(_)));
     assert_eq!(held("link"), one("https://example.com/#a"));
     assert_eq!(fields("# No fields\n\na: 1\n"), []);
 }
@@ -31,7 +31,7 @@ fn each_field_is_read() {
 /// Scenario: page-editing: A property is changed
 #[test]
 fn only_the_value_changes() {
-    let change = |name: &str, held: &Held| with_field(PAGE, name, held).unwrap();
+    let change = |name: &str, held: &FieldValue| with_field(PAGE, name, held).unwrap();
     let swap = |old: &str, new: &str| {
         assert_eq!(PAGE.matches(old).count(), 1, "{old}");
         PAGE.replace(old, new)
@@ -42,8 +42,8 @@ fn only_the_value_changes() {
     assert_eq!(change("note", &one("so")), swap("'it''s good'", "'so'"), "with the signs that stood there");
     assert_eq!(change("tags", &many(&["a", "b, c"])), swap("[balcony, \"easy, small\"]", "[a, \"b, c\"]"));
     assert_eq!(change("also", &many(&["x", "y"])), swap("  - one\n  - 'two: 2'\n", "  - x\n  - y\n"));
-    assert_eq!(change("also", &Held::Nothing), swap("also:\n  - one\n  - 'two: 2'\n", "also:\n"));
-    assert_eq!(change("stock_g", &Held::Nothing), swap("stock_g:  810", "stock_g:"));
+    assert_eq!(change("also", &FieldValue::Nothing), swap("also:\n  - one\n  - 'two: 2'\n", "also:\n"));
+    assert_eq!(change("stock_g", &FieldValue::Nothing), swap("stock_g:  810", "stock_g:"));
     assert_eq!(change("new one", &one("5")), swap("/#a\n---", "/#a\nnew one: 5\n---"));
     assert_eq!(change("tested", &one("2026-02-06")), PAGE, "the same again writes nothing");
 }
@@ -56,7 +56,7 @@ fn a_page_without_fields_gets_some() {
         "---\r\nkind: green\r\n---\r\n\r\n# Tea\r\n"
     );
     assert_eq!(with_field("---\r\na: 1\r\n---\r\n", "a", &one("2")).unwrap(), "---\r\na: 2\r\n---\r\n");
-    assert_eq!(with_field("", "a", &Held::Nothing).unwrap(), "", "nothing is no new field");
+    assert_eq!(with_field("", "a", &FieldValue::Nothing).unwrap(), "", "nothing is no new field");
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn what_cannot_be_written_is_refused() {
         assert!(matches!(with_field(PAGE, name, &one("x")), Err(Unwritten::Unsayable(_))), "{name:?}");
     }
     assert!(matches!(with_field(PAGE, "a", &one("one\ntwo")), Err(Unwritten::Unsayable(_))));
-    assert!(matches!(with_field(PAGE, "a", &Held::AsIs("x".into())), Err(Unwritten::Unsayable(_))));
+    assert!(matches!(with_field(PAGE, "a", &FieldValue::AsIs("x".into())), Err(Unwritten::Unsayable(_))));
 }
 
 /// Whatever a person types comes back as they typed it, and the other fields and the text stay.

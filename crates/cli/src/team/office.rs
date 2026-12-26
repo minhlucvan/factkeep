@@ -5,7 +5,9 @@ use std::time::{Duration, Instant};
 
 use factkeep_app::{Address, AnyStore, Error, worker};
 use factkeep_contract::wire::Refusal;
-use factkeep_contract::{At, Author, Clock, CommitId, Key, Question, Record, Review, Store, Version};
+use factkeep_contract::{
+    At, Author, Clock, CommitId, Drafted, Key, Question, Record, Review, Store, Version,
+};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
@@ -92,9 +94,11 @@ pub fn page(app: &str, key: &Key) -> String {
     }
 }
 
-/// The page of any key. Of what the program keeps for itself, only tasks have one.
+/// The page of any key. Of what the program keeps for itself, only tasks and their drafts have one.
 pub fn page_of(app: &str, key: &Key) -> Option<String> {
-    let has_page = !key.as_str().starts_with("sys/") || key.as_str().starts_with("sys/tasks/");
+    let has_page = !key.as_str().starts_with("sys/")
+        || key.as_str().starts_with("sys/tasks/")
+        || Drafted::task(key).is_some();
     has_page.then(|| page(app, key))
 }
 

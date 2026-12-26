@@ -9,7 +9,7 @@ use crate::{Finding, notes};
 /// Which crates each crate may use. This is the one home of the import rules.
 const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep-contract", &["jiff", "serde", "serde_json", "thiserror"]),
-    ("factkeep-core", &["factkeep-contract", "pulldown-cmark"]),
+    ("factkeep-core", &["factkeep-contract", "pulldown-cmark", "similar"]),
     ("factkeep-store-memory", &["factkeep-contract"]),
     ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
     ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),
@@ -44,6 +44,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-review",
             "factkeep-server",
             "factkeep-store-remote",
+            "factkeep-sync",
             "factkeep-team",
             "pollster",
             "serde",
@@ -95,6 +96,21 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "tokio",
         ],
     ),
+    // It touches files of a person. `rustix` swaps two files in one step, so that no edit is lost.
+    (
+        "factkeep-sync",
+        &[
+            "base64",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "rustix",
+            "serde",
+            "serde_json",
+            "sha2",
+            "thiserror",
+        ],
+    ),
     (
         "factkeep-review",
         &[
@@ -131,6 +147,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ("factkeep-app", &["pollster", "tempfile"]),
     ("factkeep-example", &["tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
+    ("factkeep-sync", &["factkeep-example", "factkeep-store-memory", "pollster", "tempfile"]),
     (
         "factkeep-team",
         &[

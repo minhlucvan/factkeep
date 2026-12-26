@@ -5,6 +5,8 @@ use crate::artifact::{InvalidShape, unwrap, wrap};
 use crate::reserved::FOLDER;
 use crate::{Fact, Key, path};
 
+const KEEPER: &str = "say which login keeps the folder in step, such as `agents/admin`";
+
 /// The rule of a folder outside that stays in step with this workspace. It is the value of a fact at
 /// `sys/folders/NAME`, under the name `_folder`.
 ///
@@ -14,9 +16,11 @@ use crate::{Fact, Key, path};
 pub struct Folder {
     /// The parts that come in. Whatever is in none of them stays out.
     pub parts: Vec<Part>,
-    /// What stays out, for the person who reads the rule. It changes nothing, because only the parts come in.
+    /// What stays out, and why, for the person who reads the rule. It holds inside a part too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out: Vec<LeftOut>,
+    /// The login that keeps the folder in step, such as `agents/admin`. Nobody else can say which file a page is.
+    pub kept_by: Key,
 }
 
 /// A part of the folder that comes in.
@@ -54,6 +58,19 @@ pub struct FromFile {
     pub sha256: String,
 }
 
+impl FromFile {
+    pub(crate) fn problem(&self) -> Option<String> {
+        if !Folder::is_place(&self.folder) {
+            return Some(format!(
+                "`{}` is no place for the rule of a folder: use one such as `{}/shop`",
+                self.folder,
+                Folder::SCOPE
+            ));
+        }
+        path::problem([self.path.as_str()])
+    }
+}
+
 impl Folder {
     /// Every rule is directly below this key.
     pub const SCOPE: &str = "sys/folders";
@@ -71,8 +88,12 @@ impl Folder {
     }
 
     pub(crate) fn read_value(value: &Value) -> Option<Result<Self, InvalidShape>> {
+        let wrong = |problem| InvalidShape { mark: FOLDER, problem };
+        if value.get(FOLDER).is_some_and(|rule| rule.is_object() && rule.get("kept_by").is_none()) {
+            return Some(Err(wrong(format!("it has no `kept_by`: {KEEPER}"))));
+        }
         Some(unwrap::<Self>(value, FOLDER)?.and_then(|folder| match folder.problem() {
-            Some(problem) => Err(InvalidShape { mark: FOLDER, problem }),
+            Some(problem) => Err(wrong(problem)),
             None => Ok(folder),
         }))
     }
@@ -85,6 +106,10 @@ impl Folder {
     fn problem(&self) -> Option<String> {
         if self.parts.is_empty() {
             return Some("it names no part of the folder: say what comes in, and where it goes".into());
+        }
+        let has_a_name = ["agents/", "people/"].iter().any(|place| self.kept_by.as_str().starts_with(place));
+        if !has_a_name {
+            return Some(format!("`{}` in `kept_by` is no whole name: {KEEPER}", self.kept_by));
         }
         let paths = self.parts.iter().map(|part| &part.path).chain(self.out.iter().map(|out| &out.path));
         let wrong = paths.filter(|path| *path != Self::WHOLE).find_map(|path| path::problem([path.as_str()]));
@@ -111,7 +136,11 @@ mod tests {
 
     fn rule(path: &str, to: &str) -> Folder {
         let out = LeftOut { path: "raw".into(), why: "raw data".into() };
-        Folder { parts: vec![Part { path: path.into(), to: key(to), files: 41 }], out: vec![out] }
+        Folder {
+            parts: vec![Part { path: path.into(), to: key(to), files: 41 }],
+            out: vec![out],
+            kept_by: key("agents/admin"),
+        }
     }
 
     fn fact(value: Value) -> Fact {
@@ -129,16 +158,25 @@ mod tests {
 
     #[test]
     fn a_rule_that_leads_astray_is_refused() {
-        let none = Folder { parts: Vec::new(), out: Vec::new() };
+        let none = Folder { parts: Vec::new(), out: Vec::new(), kept_by: key("agents/admin") };
         for (wrong, says) in [
             (rule("../other", "notes"), "`..`"),
             (rule("/etc", "notes"), "empty name"),
             (rule("notes", "sys/tasks"), "belongs to Factkeep"),
             (none, "names no part"),
+            (Folder { kept_by: key("admin"), ..rule(".", "notes") }, "`agents/admin`"),
         ] {
             let refused = Folder::read(&fact(wrong.to_value())).unwrap().unwrap_err().to_string();
             assert!(refused.contains(says), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_rule_says_who_keeps_the_folder() {
+        let mut value = rule(".", "notes").to_value();
+        value["_folder"].as_object_mut().unwrap().remove("kept_by");
+        let refused = Folder::read(&fact(value)).unwrap().unwrap_err().to_string();
+        assert!(refused.contains("kept_by") && refused.contains("agents/admin"), "{refused}");
     }
 
     #[test]

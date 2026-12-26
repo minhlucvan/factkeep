@@ -60,6 +60,9 @@ pub struct Task {
     /// What it ended with before a no opened it again, if it is no step.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Dependency>,
+    /// The pages that it made and that a person puts at their place with a yes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<Drafted>,
     /// Why it is needed, if whoever asked said so. One reason makes one task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -128,6 +131,36 @@ pub struct Closed {
     pub by: String,
     /// When.
     pub at: Timestamp,
+}
+
+/// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drafted {
+    /// Where the draft is. Each time it is handed in, it gets one more version.
+    pub key: Key,
+    /// Where the agent wants it to stand.
+    pub place: Key,
+    /// Where a yes put it, and as which version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands: Option<Dependency>,
+}
+
+impl Drafted {
+    /// Every draft is below this key, and then below the name of its task.
+    pub const SCOPE: &str = "sys/drafts";
+
+    /// The place of a draft of this task. The first one has the number 1.
+    pub fn key(task: &Key, number: usize) -> Key {
+        let task = task.as_str().strip_prefix(Task::SCOPE).unwrap_or(task.as_str());
+        Key::known(format!("{}/{}/{number}", Self::SCOPE, task.trim_start_matches('/')))
+    }
+
+    /// The task that a draft belongs to. `None` means that this is no place for one.
+    pub fn task(key: &Key) -> Option<Key> {
+        let (task, _) = key.as_str().strip_prefix(Self::SCOPE)?.strip_prefix('/')?.rsplit_once('/')?;
+        Some(Key::known(format!("{}/{task}", Task::SCOPE)))
+    }
 }
 
 /// Someone who held a task.

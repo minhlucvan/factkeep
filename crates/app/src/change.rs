@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    At, Dependency, Expected, Fact, Key, Period, Record, Status, Store, StoreError, Version, Write,
+    At, Dependency, Drafted, Expected, Fact, Key, Period, Record, Status, Store, StoreError, Version, Write,
     belongs_to_tasks, check_move,
 };
 
@@ -53,10 +53,12 @@ impl<S: Store> Facts<S> {
 
     /// Plans a batch without writing it, for a commit that holds more than facts. With `as_proposals`, every fact
     /// that would change is proposed, whatever the batch says.
+    ///
+    /// Only here may a batch hold a draft of a task. Whoever writes the commit must see that it is its own task's.
     pub async fn prepare(&self, changes: &[Change], as_proposals: bool) -> Result<Prepared, Error> {
         self.writable()?;
         let Plan { writes, expected, facts } = self.plan(changes, as_proposals).await?;
-        allowed(&writes)?;
+        allowed(&writes, |key| belongs_to_tasks(key) && Drafted::task(key).is_none())?;
         Ok(Prepared { writes, expected, facts })
     }
 
@@ -205,7 +207,7 @@ impl<S: Store> Facts<S> {
     async fn finish(&self, plan: Plan, dry_run: bool) -> Result<Written, Error> {
         let Plan { writes, expected, mut facts } = plan;
         // The store checks this too, but a dry run never reaches the store.
-        allowed(&writes)?;
+        allowed(&writes, belongs_to_tasks)?;
         self.by.check()?;
         let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
         let mut tries = 0;
@@ -243,8 +245,8 @@ impl<S: Store> Facts<S> {
 }
 
 /// Refuses what a store would refuse, and what only a team may change.
-fn allowed(writes: &[Write]) -> Result<(), Error> {
-    if let Some(Write { key, .. }) = writes.iter().find(|write| belongs_to_tasks(&write.key)) {
+fn allowed(writes: &[Write], of_a_team: impl Fn(&Key) -> bool) -> Result<(), Error> {
+    if let Some(Write { key, .. }) = writes.iter().find(|write| of_a_team(&write.key)) {
         return Err(Error::Invalid(format!(
             "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
         )));

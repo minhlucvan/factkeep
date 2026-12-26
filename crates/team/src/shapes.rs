@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, Bundle, CommitId, Dependency, Event, Input, Key, Place, Question, State, Status, Task,
-    Timestamp, Tip, Unreadable, Version,
+    Act, Author, Bundle, CommitId, Dependency, Drafted, Event, Input, Key, Place, Question, State, Status,
+    Task, Timestamp, Tip, Unreadable, Version,
 };
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -23,8 +23,8 @@ pub use playbooks::{
 
 pub use spaces::{
     AgentLine, AgentList, AskPage, AskedPage, CloseQuestion, Did, Journal, JournalAsk, JournalEntry, Keep,
-    MakeWork, NeedsYes, News, Reply, SeenAsk, SetMember, Today, TrialCount, Under, UnderAsk, UnderPage,
-    Wants,
+    MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember, Today, TrialCount, Under, UnderAsk,
+    UnderPage, Wants,
 };
 
 /// What a key allows. Each role may do what the ones before it may.
@@ -398,6 +398,9 @@ pub struct Claimed {
     /// no orders. Renewing does not give it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_outside: Option<String>,
+    /// Whether this agent is on trial, so that a person must approve what it gives.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_trial: bool,
 }
 
 /// A tip that comes with a task.
@@ -539,6 +542,9 @@ pub struct Push {
 pub struct Pushed {
     /// Every artifact and fact with its version.
     pub written: Vec<Dependency>,
+    /// Those of them that are drafts. Each goes to its place when a person approves it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<Drafted>,
     /// The tasks that were made, in the order asked.
     pub tasks: Vec<Key>,
     /// Those that existed before, with where they stand. Nothing in them was changed.
@@ -773,6 +779,12 @@ pub struct Judge {
     /// Facts that must still be at these versions, such as the sources that were read with it.
     #[serde(default)]
     pub unmoved: Vec<Dependency>,
+    /// Where a draft goes with this yes. Without it, where its agent suggested.
+    #[serde(default)]
+    pub place: Option<Key>,
+    /// Whether an approved draft stays with its task and goes nowhere.
+    #[serde(default)]
+    pub leave: bool,
 }
 
 /// Which task made a version of an artifact.

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{FieldKind, Key, Layout, Only, Test, View};
 
-use crate::fields::{Field, Held};
+use crate::fields::{Field, FieldValue};
 
 /// A page of a collection.
 #[derive(Clone, Copy, Debug)]
@@ -44,7 +44,7 @@ const MOST_CHOICES: usize = 30;
 /// The fields of these pages. Those that most pages have come first, and else they stand as in the pages.
 #[must_use]
 pub fn columns(rows: &[PageRow<'_>], set: &BTreeMap<String, FieldKind>) -> Vec<Column> {
-    let mut found: Vec<(&str, Vec<&Held>)> = Vec::new();
+    let mut found: Vec<(&str, Vec<&FieldValue>)> = Vec::new();
     let mut places: BTreeMap<&str, usize> = BTreeMap::new();
     for field in rows.iter().flat_map(|row| row.fields) {
         let place = *places.entry(&field.name).or_insert_with(|| {
@@ -54,7 +54,7 @@ pub fn columns(rows: &[PageRow<'_>], set: &BTreeMap<String, FieldKind>) -> Vec<C
         found[place].1.push(&field.held);
     }
     found.sort_by_key(|(_, held)| std::cmp::Reverse(held.len()));
-    let column = |(name, held): (&str, Vec<&Held>)| {
+    let column = |(name, held): (&str, Vec<&FieldValue>)| {
         let values: BTreeSet<&str> = held.iter().flat_map(|held| words(held)).collect();
         let kind = set.get(name).copied().unwrap_or_else(|| guessed(&held, &values));
         let offered = match kind {
@@ -68,15 +68,15 @@ pub fn columns(rows: &[PageRow<'_>], set: &BTreeMap<String, FieldKind>) -> Vec<C
     found.into_iter().map(column).collect()
 }
 
-fn guessed(held: &[&Held], values: &BTreeSet<&str>) -> FieldKind {
-    if held.iter().any(|held| matches!(held, Held::Many(_))) {
+fn guessed(held: &[&FieldValue], values: &BTreeSet<&str>) -> FieldKind {
+    if held.iter().any(|held| matches!(held, FieldValue::Many(_))) {
         return FieldKind::Many;
     }
-    if values.is_empty() || held.iter().any(|held| matches!(held, Held::AsIs(_))) {
+    if values.is_empty() || held.iter().any(|held| matches!(held, FieldValue::AsIs(_))) {
         return FieldKind::Words;
     }
     let all = |fits: fn(&str) -> bool| values.iter().all(|value| fits(value));
-    let uses = held.iter().filter(|held| matches!(held, Held::One(_))).count();
+    let uses = held.iter().filter(|held| matches!(held, FieldValue::One(_))).count();
     if all(|value| matches!(value, "true" | "false")) {
         FieldKind::Check
     } else if all(is_day) {
@@ -144,7 +144,7 @@ pub fn arranged<'a>(rows: &[PageRow<'a>], view: &View, columns: &[Column]) -> Ve
     named.chain([Group { name: None, rows: without }]).collect()
 }
 
-fn held<'a>(row: &PageRow<'a>, field: &str) -> Option<&'a Held> {
+fn held<'a>(row: &PageRow<'a>, field: &str) -> Option<&'a FieldValue> {
     row.fields.iter().find(|one| one.name == field).map(|one| &one.held)
 }
 
@@ -153,11 +153,11 @@ fn first<'a>(row: &PageRow<'a>, field: &str) -> Option<&'a str> {
 }
 
 /// The values in a field. What we cannot read is one value, as it stands.
-fn words(held: &Held) -> Vec<&str> {
+fn words(held: &FieldValue) -> Vec<&str> {
     match held {
-        Held::Nothing => Vec::new(),
-        Held::One(word) | Held::AsIs(word) => vec![word],
-        Held::Many(words) => words.iter().map(String::as_str).collect(),
+        FieldValue::Nothing => Vec::new(),
+        FieldValue::One(word) | FieldValue::AsIs(word) => vec![word],
+        FieldValue::Many(words) => words.iter().map(String::as_str).collect(),
     }
 }
 

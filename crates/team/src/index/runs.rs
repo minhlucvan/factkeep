@@ -8,7 +8,7 @@ use factkeep_core::{
 };
 
 use super::{Entry, Index};
-use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine};
+use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine, TrialCount};
 use crate::steps::way_out;
 
 impl Index {
@@ -108,6 +108,27 @@ impl Index {
             .collect()
     }
 
+    /// How the results of an agent did that it gave since its trial began. A result is all that one task gave.
+    pub fn trial(&self, agent: &Key, since: Timestamp, results: u32) -> TrialCount {
+        let mut count = TrialCount { results, ..TrialCount::default() };
+        let worked = self.worked.get(agent.as_str()).into_iter().flatten();
+        let tasks: BTreeSet<&Key> = worked.map(|(_, task, _)| task).collect();
+        for entry in tasks.into_iter().filter_map(|key| self.tasks.get(key)) {
+            let is_theirs = entry.held_by.last().is_some_and(|last| last.by == agent.as_str());
+            if !is_theirs || entry.changed_at < since {
+                continue;
+            }
+            let is_read = entry.state == State::Done && !entry.needs_a_yes().is_empty();
+            if is_read && self.waits_for_yes(entry).is_empty() {
+                count.good += 1;
+            } else if entry.noes > 0 {
+                count.sent_back += 1;
+            }
+        }
+        count.decide = count.good >= results;
+        count
+    }
+
     /// The tasks that come right after this one.
     pub fn next_of(&self, key: &Key) -> Vec<Key> {
         let below = self.below.get(key).into_iter().flatten().map(|(.., next)| next);
@@ -120,11 +141,10 @@ impl Index {
     pub fn concerned(&self, about: &Dependency) -> Vec<Key> {
         let concerned = |key: &&Key| {
             let Some(entry) = self.tasks.get(*key) else { return false };
-            let gave = match &entry.step {
-                Some(step) => stands_by(step, &entry.outputs),
-                None => entry.needs_a_yes(),
-            };
-            matches!(entry.state, State::Claimed(_)) || gave.contains(about)
+            let stands = |step| stands_by(step, &entry.outputs).contains(about);
+            matches!(entry.state, State::Claimed(_))
+                || entry.needs_a_yes().contains(about)
+                || entry.step.as_ref().is_some_and(stands)
         };
         self.promised.get(&about.key).into_iter().flatten().filter(concerned).cloned().collect()
     }

@@ -197,8 +197,10 @@ fn an_answer_becomes_work<S: Store>(world: World<S>) {
     let inputs = claimed.task.inputs.iter().map(|one| (one.key.clone(), one.version.unwrap()));
     assert_eq!(inputs.collect::<Vec<_>>(), [(key(PAGE), Version(1)), (question.clone(), saw)]);
     let push = Push { artifacts: vec![made("notes/why", None, "Closed.")], ..done(&claimed.held) };
-    world.push(&writer, &push).unwrap();
+    let draft = world.push(&writer, &push).unwrap().written.remove(0);
     // Else the page would look out of date as soon as someone closes the question.
+    assert_eq!(world.get(draft.key.as_str()).unwrap().fact.rests_on, [at(PAGE, 1)]);
+    world.judge(draft.key.as_str(), 1, factkeep_contract::Act::Approve);
     assert_eq!(world.get("notes/why").unwrap().fact.rests_on, [at(PAGE, 1)]);
 }
 

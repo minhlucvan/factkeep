@@ -1,0 +1,129 @@
+//! What a person looks at first, what they have seen, and the journal.
+//!
+//! What someone has seen is kept beside the keys, for them alone. It is no fact, so no version and no backup of the facts
+//! tells about it.
+
+use std::sync::Arc;
+
+use axum::extract::{Request, State};
+use axum::routing::post;
+use axum::{Extension, Router};
+use factkeep_app::Error;
+use factkeep_contract::{CommitId, Key};
+use factkeep_team::shapes::{Journal, JournalAsk, SeenAsk, SeenBy, Today};
+use pollster::block_on;
+use rusqlite::params;
+use serde_json::{Value, json};
+
+use crate::caller::Caller;
+use crate::keys::{Keys, failed};
+use crate::refused::Refused;
+use crate::routes::{Answered, Json, Nothing, is_here};
+use crate::{Server, body};
+
+/// Stands for all pages in the table. No page has this key.
+const ALL: &str = "";
+
+pub(crate) fn router() -> Router<Arc<Server>> {
+    Router::new()
+        .route("/v1/team/today", post(today))
+        .route("/v1/team/seen", post(seen))
+        .route("/v1/team/journal", post(journal))
+}
+
+impl Keys {
+    fn seen_by(&self, workspace: &str, name: &Key) -> Result<SeenBy, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached("SELECT page, upto FROM seen WHERE workspace = ?1 AND name = ?2")
+            .map_err(failed)?;
+        let rows = query.query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?)));
+        let rows = rows.map_err(failed)?.collect::<Result<Vec<(String, i64)>, _>>().map_err(failed)?;
+        let mut seen = SeenBy::default();
+        for (page, upto) in rows {
+            let upto = CommitId(upto.unsigned_abs());
+            match Key::parse(&page) {
+                Ok(page) => _ = seen.pages.insert(page, upto),
+                Err(_) => seen.upto = upto,
+            }
+        }
+        Ok(seen)
+    }
+
+    /// Remembers what someone has seen. Whoever has seen everything up to a commit needs no single pages before it.
+    fn see(&self, workspace: &str, name: &Key, ask: &SeenAsk) -> Result<(), Error> {
+        let upto = i64::try_from(ask.upto.0).unwrap_or(i64::MAX);
+        let mut connection = self.lock();
+        let change = connection.transaction().map_err(failed)?;
+        change
+            .execute(
+                "INSERT INTO seen (workspace, name, page, upto) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (workspace, name, page) DO UPDATE SET upto = excluded.upto",
+                params![workspace, name.as_str(), ask.page.as_ref().map_or(ALL, Key::as_str), upto],
+            )
+            .map_err(failed)?;
+        if ask.page.is_none() {
+            change
+                .execute(
+                    "DELETE FROM seen WHERE workspace = ?1 AND name = ?2 AND page <> ?3 AND upto <= ?4",
+                    params![workspace, name.as_str(), ALL, upto],
+                )
+                .map_err(failed)?;
+        }
+        change.commit().map_err(failed)
+    }
+}
+
+async fn today(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Today> {
+    let Nothing {} = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    let work = move |caller: &Caller| {
+        let seen = own.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?;
+        Ok(block_on(caller.workspace.team.today(&caller.who, &seen))?)
+    };
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+async fn seen(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Value> {
+    let ask: SeenAsk = body::json(request.into_body()).await?;
+    if caller.key.is_agent() {
+        return Err(Refused::invalid(
+            "only for a person is it kept what they have seen: an agent looks at its inbox",
+        ));
+    }
+    let own = Arc::clone(&server);
+    let work = move |caller: &Caller| {
+        is_here(caller, ask.upto)?;
+        own.folder.keys().see(&caller.key.workspace, &caller.key.name, &ask)?;
+        Ok(json!({}))
+    };
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+async fn journal(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Journal> {
+    let ask: JournalAsk = body::json(request.into_body()).await?;
+    let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.journal(&caller.who, &ask))?);
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_page_can_stand_for_all() {
+        assert!(Key::parse(ALL).is_err());
+    }
+}

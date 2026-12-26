@@ -22,6 +22,10 @@ pub struct Artifact {
     /// The file of a folder outside that it is, if it came from one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_file: Option<FromFile>,
+    /// Whether it is in the trash. A version with this mark still holds what was there, so a new version without it
+    /// brings all back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
 }
 
 /// What an artifact holds.
@@ -193,7 +197,9 @@ impl Artifact {
     }
 
     fn problem(&self) -> Option<String> {
-        if let Some(problem) = self.from_file.as_ref().and_then(|file| bad_hash(&file.sha256)) {
+        if let Some(problem) =
+            self.from_file.as_ref().and_then(|file| file.problem().or_else(|| bad_hash(&file.sha256)))
+        {
             return Some(format!("`from_file`: {problem}"));
         }
         match &self.body {
@@ -332,11 +338,37 @@ mod tests {
             )])),
             Body::Folder(BTreeMap::new()),
         ] {
-            let artifact =
-                Artifact { title: "Chi tiêu".into(), body, cites: cites.clone(), from_file: from.clone() };
+            let artifact = Artifact {
+                title: "Chi tiêu".into(),
+                body,
+                cites: cites.clone(),
+                from_file: from.clone(),
+                trashed: from.is_some(),
+            };
             let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();
             assert_eq!(Artifact::read(&stored).unwrap().unwrap(), artifact);
+        }
+    }
+
+    #[test]
+    fn a_file_outside_that_leads_astray_is_refused() {
+        let file = |folder: &str, path: &str| {
+            let from = json!({"folder": folder, "path": path, "sha256": "0f".repeat(32)});
+            Artifact::read(&fact(
+                json!({"_artifact": {"title": "A", "body": {"markdown": "x"}, "from_file": from}}),
+            ))
+        };
+        file("sys/folders/shop", "Notes/Weekly plan.md").unwrap().unwrap();
+        for (folder, path, says) in [
+            ("sys/folders/shop", "../x", "`..`"),
+            ("sys/folders/shop", "/etc/x", "empty name"),
+            ("sys/folders/shop", "", "empty name"),
+            ("notes/shop", "x", "no place for the rule"),
+            ("sys/folders/shop/more", "x", "no place for the rule"),
+        ] {
+            let refused = file(folder, path).unwrap().unwrap_err().to_string();
+            assert!(refused.contains(says) && refused.contains("from_file"), "{refused}");
         }
     }
 

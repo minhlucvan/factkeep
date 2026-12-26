@@ -8,19 +8,19 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 
 ## 1. The folder
 
-- [ ] 1.1 The rule, what never leaves, what never comes back, as pure rules. `cargo test -p factkeep-core`
-- [ ] 1.2 `crates/sync`: one round in both directions, over an invented folder. `cargo test -p factkeep-sync`
-- [ ] 1.3 Both changed, gone, many gone, killed at every call, two programs at once. `cargo test -p factkeep-sync`
-- [ ] 1.4 Commands, `--watch`, and a round of 5,000 files with its time. `cargo test -p factkeep`
+- [x] 1.1 The rule, what never leaves, what never comes back, as pure rules. `cargo test -p factkeep-core`
+- [x] 1.2 `crates/sync`: one round in both directions, over an invented folder. `cargo test -p factkeep-sync`
+- [x] 1.3 Both changed, gone, many gone, killed at every call, two programs at once. `cargo test -p factkeep-sync`
+- [x] 1.4 Commands, `--watch`, and a round of 5,000 files with its time. `cargo test -p factkeep`
 - [ ] 1.5 Attacks: names, links, orders for agents, keys in text. The runs go into `verification.md`
 
 ## 2. Questions, the yes, places and the day
 
 - [x] 2.1 A question under a page and its answer. `cargo test -p factkeep-team -p factkeep-server`
 - [x] 2.2 A task that needs a yes, by the rule that steps have. `cargo test -p factkeep-team`
-- [ ] 2.3 The place of an agent, held over every way in, and the trial. `cargo test -p factkeep-team -p factkeep --test server`
-- [ ] 2.4 Last heard from, Today, what was seen, the journal, with 10,000 tasks and 5,000 pages. `cargo test -p factkeep-team -p factkeep-server`
-- [ ] 2.5 A result finds its place in the space with the yes. It comes last in this part, because the video does not need it. `cargo test -p factkeep-team -p factkeep-server`
+- [x] 2.3 The place of an agent, held over every way in, and the trial. `cargo test -p factkeep-team -p factkeep --test server`
+- [x] 2.4 Last heard from, Today, what was seen, the journal, with 10,000 tasks and 5,000 pages. `cargo test -p factkeep-team -p factkeep-server`
+- [x] 2.5 A result finds its place in the space with the yes. It comes last in this part, because the video does not need it. `cargo test -p factkeep-team -p factkeep-server`
 
 ## 3. The app
 

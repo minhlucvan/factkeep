@@ -31,7 +31,7 @@ use desk::Refusal;
 pub use desk::{Desk, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
-    Clash, Column, Field, Group, Held, PageRow, arranged, columns, fields, joined, with_field,
+    Clash, Column, Field, FieldValue, Group, PageRow, arranged, columns, fields, joined, with_field,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;

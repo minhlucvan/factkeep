@@ -14,7 +14,7 @@ use factkeep_contract::{Act, Author, Expected, Kind, State, Store, Task, Tips, W
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
 use factkeep_team::files::Files;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, Made, NewTask, Push, Role, Start};
+use factkeep_team::shapes::{BoardAsk, ClaimAsk, JournalAsk, Made, NewTask, Push, Role, SeenBy, Start};
 use serde_json::json;
 
 const FINISHED: usize = 100_000;
@@ -65,6 +65,7 @@ fn speed() {
                 under: None,
                 needs_yes: false,
                 earlier: Vec::new(),
+                drafts: Vec::new(),
                 reason: None,
                 locks: Vec::new(),
                 tries: 1,
@@ -252,6 +253,51 @@ fn others(name: &str, world: &common::World<SqliteStore>) {
     measure(&format!("{name}: inbox of an agent"), RUNS, || drop(block_on(world.team.inbox(&me)).unwrap()));
     measure(&format!("{name}: inbox of a person"), RUNS, || {
         drop(block_on(world.team.inbox(&ana())).unwrap());
+    });
+}
+
+/// What a person looks at first, in a workspace with 10,000 tasks and 5,000 pages.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn day() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = in_a_file(&folder);
+    let me = agent("writer");
+    let start = Instant::now();
+    for part in 0..50 {
+        let task = |n: usize| NewTask { needs_yes: n < 2, ..new(&format!("d{part}-{n}")) };
+        world.assign((0..200).map(task).collect());
+        world.later(1);
+    }
+    for part in 0..5 {
+        let pages = (0..1_000).map(|n| made(&format!("notes/{part}-{n}"), None, "A short text")).collect();
+        world.push(&me, &Push { artifacts: pages, ..nothing(None) }).unwrap();
+    }
+    for n in 0..1_000 {
+        let held = world.claim(&me).unwrap().held;
+        let artifacts = vec![made(&format!("results/{n}"), None, "A short text")];
+        world.push(&me, &Push { artifacts, ..done(&held) }).unwrap();
+    }
+    println!("load 10,000 tasks, 5,000 pages and 1,000 results: {:?}", start.elapsed());
+    let seen = SeenBy::default();
+    let team = &world.team;
+    measure("today", RUNS, || drop(block_on(team.today(&ana(), &seen)).unwrap()));
+    measure("journal, the first time", 1, || {
+        drop(block_on(team.journal(&ana(), &JournalAsk::default())).unwrap());
+    });
+    measure("journal, the newest", RUNS, || {
+        drop(block_on(team.journal(&ana(), &JournalAsk::default())).unwrap());
+    });
+    let mut number = 0;
+    measure("journal, after someone wrote", RUNS, || {
+        number += 1;
+        let artifacts = vec![made(&format!("more/{number}"), None, "A short text")];
+        world.push(&me, &Push { artifacts, ..nothing(None) }).unwrap();
+        drop(block_on(team.journal(&ana(), &JournalAsk::default())).unwrap());
+    });
+    let nobody = JournalAsk { by: Some("agents/nobody".into()), ..JournalAsk::default() };
+    measure("journal of someone who did nothing", RUNS, || {
+        assert!(block_on(team.journal(&ana(), &nobody)).unwrap().entries.is_empty());
     });
 }
 

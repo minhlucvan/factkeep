@@ -8,17 +8,23 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
-    Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, Holder, Key, Lock, Marks, Member,
+    Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable,
+    Version,
 };
+pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
     Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, needs_a_yes, outcome, pages, turn, verdicts,
 };
 
 use crate::asking::is_agent;
+use crate::day::came_from;
+use crate::members::{Handbook, agents_in};
+use crate::placing::is_draft;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
+mod day;
 mod runs;
 
 /// How many tasks a chain shows in each direction.
@@ -69,6 +75,22 @@ pub(crate) struct Entry {
     needs_yes: bool,
     /// How often a person refused what it gave.
     noes: usize,
+    /// If it is a question under a page that was answered and stands there: the page, who answered, when, and in which
+    /// commit.
+    answered: Option<(Dependency, String, Timestamp, CommitId)>,
+    /// The drafts that no person has put anywhere.
+    drafts: Vec<Drafted>,
+}
+
+/// An artifact without what it holds. Tips are none.
+struct Page {
+    version: Version,
+    commit: CommitId,
+    at: Timestamp,
+    by: Option<String>,
+    title: String,
+    /// The folder outside whose file this version holds.
+    folder: Option<Key>,
 }
 
 impl Entry {
@@ -89,12 +111,15 @@ struct Decision {
     commit: CommitId,
     /// The version it is about, if a person made it.
     about: Option<Version>,
+    /// Whether that person approved it.
+    approves: bool,
 }
 
 /// The newest version of a fact or an artifact that a person has yet to accept.
 struct Draft {
     version: Version,
     commit: CommitId,
+    at: Timestamp,
     by: Option<String>,
     artifact: bool,
 }
@@ -119,13 +144,15 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     /// The task that gave the newest version of a fact, for those that a task gave.
     made: HashMap<Key, (Version, Key)>,
+    pages: HashMap<Key, Page>,
+    pages_by_age: BTreeSet<(CommitId, Key)>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
     /// The newest decision about each fact. An older one can be about another version.
     decided: HashMap<Key, Decision>,
     /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
     looked_up: HashMap<Key, (Version, Version, bool)>,
-    /// The newest version of each fact, without those below `sys`.
+    /// The newest version of each fact, and below `sys` only of the rules of folders and of drafts.
     versions: HashMap<Key, Version>,
     /// What lies where tips are, whatever it holds.
     books: BTreeSet<Key>,
@@ -147,6 +174,12 @@ pub(crate) struct Index {
     promised: HashMap<Key, BTreeSet<Key>>,
     /// What lies where playbooks are, whatever it holds.
     playbooks: BTreeSet<Key>,
+    /// What a person decided about each agent.
+    members: HashMap<Key, (Version, Member)>,
+    /// What the folder of an agent says, when it and its newest decision had these versions.
+    handbooks: HashMap<Key, (Seen, Handbook)>,
+    /// Who keeps a folder outside in step, or did, when its rule and its newest decision had these versions.
+    keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -214,7 +247,12 @@ impl Index {
             if let Some(run) = Run::read(&record.fact) {
                 self.runs.insert(record.key, run);
             }
-        } else if !is_below(&record.key, Marks::SCOPE) && !is_below(&record.key, Member::SCOPE) {
+        } else if is_below(&record.key, Member::SCOPE) {
+            let agent = record.key.as_str().strip_prefix("sys/").and_then(|name| Key::parse(name).ok());
+            if let (Some(agent), Some(member)) = (agent, Member::read(&record.fact)) {
+                self.members.insert(agent, (record.version, member));
+            }
+        } else if !is_below(&record.key, Marks::SCOPE) {
             self.take_fact(record);
         }
     }
@@ -224,6 +262,9 @@ impl Index {
         self.unreadable.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
+        if let Some(page) = self.pages.remove(key) {
+            self.pages_by_age.remove(&(page.commit, key.clone()));
+        }
         if let Some(draft) = self.drafts.remove(key) {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
@@ -269,7 +310,7 @@ impl Index {
     }
 
     fn take_task(&mut self, record: Record, task: Task) {
-        let Record { key, version, recorded_at, .. } = record;
+        let Record { key, version, recorded_at, commit, .. } = record;
         let age = (task.asked_at, task.number, key.clone());
         let newest = (Reverse(task.asked_at), task.number, key.clone());
         let over = matches!(task.state, State::Done | State::Dropped(_));
@@ -284,7 +325,12 @@ impl Index {
         }
         self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
         let (is_under, noes) = (task.under.is_some(), noes(&task));
-        let under = task.under.filter(|under| under.closed.is_none()).map(|under| under.page.key);
+        let under = task.under.filter(|under| under.closed.is_none());
+        let answered = under.as_ref().and_then(|under| {
+            let answer = under.answer.as_ref()?;
+            Some((under.page.clone(), answer.by.clone(), answer.at, commit))
+        });
+        let under = under.map(|under| under.page.key);
         if let Some(page) = &under {
             self.under.entry(page.clone()).or_default().insert(newest.clone());
         }
@@ -308,6 +354,8 @@ impl Index {
         let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
         let entry = Entry {
             noes,
+            answered,
+            drafts: task.drafts.into_iter().filter(|draft| draft.stands.is_none()).collect(),
             needs_yes: task.needs_yes,
             outputs: if is_asked_for { task.outputs } else { Vec::new() },
             used: task.tips.used,
@@ -344,11 +392,13 @@ impl Index {
         let Some(of) = of.and_then(|of| Key::parse(of).ok()) else { return };
         let counts = by_a_person(record) && decides(record);
         let about = Review::version_of(record, &of).filter(|_| counts);
-        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about });
+        let said = Review::read(&record.fact).and_then(Result::ok);
+        let approves = counts && said.is_some_and(|said| said.act == Act::Approve);
+        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about, approves });
     }
 
     fn take_fact(&mut self, record: Record) {
-        let Record { key, version, commit, fact, by, .. } = record;
+        let Record { key, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
         if Tip::is_place(&key) {
             self.books.insert(key.clone());
@@ -359,11 +409,22 @@ impl Index {
         if Playbook::is_place(&key) {
             self.playbooks.insert(key.clone());
         }
-        let artifact = Artifact::read(&fact).is_some();
+        let read = Artifact::read(&fact);
+        let artifact = read.is_some();
+        let by = name(by);
+        if let Some(Ok(read)) = read {
+            let folder = came_from(&read);
+            let page = Page { version, commit, at, by: by.clone(), title: read.title, folder };
+            // A draft stands only with its task, so it is no news.
+            if !is_draft(&key) {
+                self.pages_by_age.insert((commit, key.clone()));
+            }
+            self.pages.insert(key.clone(), page);
+        }
         // The status `supported` is no approval of an artifact, but it is all that a fact needs.
         if fact.status == Status::Proposed || (artifact && fact.status == Status::Supported) {
             self.drafts_by_age.insert((commit, key.clone()));
-            self.drafts.insert(key, Draft { version, commit, by: name(by), artifact });
+            self.drafts.insert(key, Draft { version, commit, at, by, artifact });
         }
     }
 
@@ -432,12 +493,13 @@ impl Index {
         self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
 
-    /// The tasks that this caller can claim now, the oldest first.
-    pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+    /// The tasks that this caller can claim now, the oldest first. One that only sees gets no more than questions.
+    pub fn ready<'a>(&'a self, who: &'a Who, place: Sees, now: Timestamp) -> impl Iterator<Item = &'a Key> {
         let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
             // Only a runner takes a question to a script, and it names the task.
             (entry.question.is_none() || entry.agent.is_some())
+                && (place == Sees::Writes || entry.is_under)
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && !self.barred(entry).contains_key(who.name.as_str())
@@ -644,6 +706,50 @@ impl Index {
             let at = Dependency { key: key.clone(), version: draft.version };
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
+    }
+
+    /// The agents that have a folder, a task or a decision about them.
+    pub fn agents(&self) -> BTreeSet<Key> {
+        let for_them = self.tasks.values().filter_map(|entry| entry.agent.as_ref());
+        let mut all = agents_in(self.versions.keys().chain(self.members.keys()).chain(for_them));
+        all.extend(agents_in(
+            self.worked.keys().filter_map(|name| Key::parse(name).ok()).collect::<Vec<_>>().iter(),
+        ));
+        all
+    }
+
+    /// What a person decided about an agent, and in which version.
+    pub fn member(&self, agent: &Key) -> Option<(Version, &Member)> {
+        self.members.get(agent).map(|(version, member)| (*version, member))
+    }
+
+    /// The newest versions of the folder of an agent and of the decision about it, and what is known about them.
+    pub fn handbook(&self, agent: &Key) -> (Seen, Option<Handbook>) {
+        let seen = self.seen(agent);
+        let known = self.handbooks.get(agent).filter(|(then, _)| *then == seen);
+        (seen, known.map(|(_, book)| book.clone()))
+    }
+
+    pub fn learn_handbook(&mut self, agent: Key, seen: Seen, book: Handbook) {
+        self.handbooks.insert(agent, (seen, book));
+    }
+
+    /// The folders of which pages hold a file, and about which something changed since they were read.
+    pub fn folders_to_read(&self) -> Vec<(Key, Seen)> {
+        let folders: BTreeSet<&Key> = self.pages.values().filter_map(|page| page.folder.as_ref()).collect();
+        let all = folders.into_iter().map(|folder| (folder.clone(), self.seen(folder)));
+        all.filter(|(folder, seen)| self.keepers.get(folder).is_none_or(|(then, _)| then != seen)).collect()
+    }
+
+    pub fn learn_folder(&mut self, folder: Key, seen: Seen, keepers: BTreeSet<String>) {
+        self.keepers.insert(folder, (seen, keepers));
+    }
+
+    /// The folder outside that this version came from.
+    fn came_from<'a>(&self, page: &'a Page) -> Option<&'a Key> {
+        let folder = page.folder.as_ref()?;
+        let (_, keepers) = self.keepers.get(folder)?;
+        page.by.as_ref().is_some_and(|by| keepers.contains(by)).then_some(folder)
     }
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.
@@ -858,11 +964,6 @@ fn name(by: Author) -> Option<String> {
 /// Whether a review approves or refuses.
 fn decides(record: &Record) -> bool {
     Review::read(&record.fact).and_then(Result::ok).is_some_and(|review| review.act != Act::Comment)
-}
-
-/// Whether a person made a decision. On a server the key proves the name, and the role lets nobody else decide.
-pub(crate) fn by_a_person(record: &Record) -> bool {
-    record.by.person.is_some() && record.by.agent.is_none()
 }
 
 pub(crate) fn cannot_be_read(key: &Key, problem: &str) -> String {

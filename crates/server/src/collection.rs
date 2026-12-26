@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{Artifact, At, Body, FieldKind, Key, Layout, Record, Version, View, Views, views_of};
-use factkeep_review::{Column, Field, Group, Held, PageRow, arranged, columns, fields, with_field};
+use factkeep_review::{Column, Field, FieldValue, Group, PageRow, arranged, columns, fields, with_field};
 use factkeep_team::shapes::Role;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -130,12 +130,12 @@ fn values<'a>(fields: impl Iterator<Item = &'a Field>) -> Value {
     fields.map(|field| (field.name.clone(), told(&field.held))).collect::<Map<_, _>>().into()
 }
 
-fn told(held: &Held) -> Value {
+fn told(held: &FieldValue) -> Value {
     match held {
-        Held::Nothing => Value::Null,
-        Held::One(word) => json!(word),
-        Held::Many(words) => json!(words),
-        Held::AsIs(text) => json!({"as_is": text}),
+        FieldValue::Nothing => Value::Null,
+        FieldValue::One(word) => json!(word),
+        FieldValue::Many(words) => json!(words),
+        FieldValue::AsIs(text) => json!({"as_is": text}),
     }
 }
 
@@ -208,7 +208,7 @@ pub(crate) fn save(caller: &Caller, Save { place, saw, views }: &Save) -> Result
     }
     let title = format!("The views of {}", place.as_ref().map_or("the space", Key::as_str));
     let body = Body::Json(json!(views));
-    let artifact = Artifact { title, body, cites: Vec::new(), from_file: None };
+    let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
     let written = write(caller, &key, now, &artifact)?.ok_or_else(faster)?;
     Ok(json!({"saw": written}))
 }
@@ -233,11 +233,11 @@ pub(crate) fn set_field(
     may_write(&caller.who)?;
     is_page(key)?;
     let wanted = match now {
-        Value::Null => Held::Nothing,
-        Value::String(word) => Held::One(word.clone()),
+        Value::Null => FieldValue::Nothing,
+        Value::String(word) => FieldValue::One(word.clone()),
         Value::Array(words) => {
             let words = words.iter().map(|word| word.as_str().map(str::to_owned));
-            Held::Many(
+            FieldValue::Many(
                 words.collect::<Option<_>>().ok_or_else(|| Refused::invalid("a list holds only words"))?,
             )
         }
@@ -247,7 +247,7 @@ pub(crate) fn set_field(
         let record = newest(caller, key)?.ok_or_else(|| gone(key))?;
         let (mut artifact, text) = page(&record)?;
         let held = fields(&text).into_iter().find(|field| field.name == *name);
-        let held = held.map_or(Held::Nothing, |field| field.held);
+        let held = held.map_or(FieldValue::Nothing, |field| field.held);
         let new =
             with_field(&text, name, &wanted).map_err(|problem| Refused::invalid(problem.to_string()))?;
         let mut version = Some(record.version);

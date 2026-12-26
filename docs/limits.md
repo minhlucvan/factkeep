@@ -23,7 +23,7 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_folder`, `_member`, `sys/reviews/`, `sys/tasks/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/folders/`, `sys/agents/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_folder`, `_member`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/folders/`, `sys/agents/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
@@ -66,6 +66,19 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
 - A newer version of Factkeep can upgrade the file. An older one then refuses it.
+
+## A folder in step
+
+What [`factkeep folder`](folder.md) cannot do, or was not tested for:
+
+- **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, or in a picture, leaves the folder if the rule names that file.
+- **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
+- **No link comes in,** also not one that stays inside the folder.
+- **A renamed file is a new page.** The old page goes to the trash with its history.
+- An editor that writes into an open file at the moment in which a file is replaced can lose that one save. Editors that write a new file and rename it do not.
+- A stopped program can leave a file that begins with `.factkeep-`. The next round moves its text to the trash of the computer.
+- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs about a minute, and nothing is shown until then.
+- Tried on macOS only, not on Linux or Windows, and only with invented folders.
 
 ## The review app
 

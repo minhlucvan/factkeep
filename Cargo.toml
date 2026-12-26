@@ -26,6 +26,7 @@ factkeep-store-memory = { path = "crates/store-memory" }
 factkeep-store-remote = { path = "crates/store-remote" }
 factkeep-store-sqlite = { path = "crates/store-sqlite" }
 factkeep-store-vault = { path = "crates/store-vault" }
+factkeep-sync = { path = "crates/sync" }
 factkeep-team = { path = "crates/team" }
 # Keys come from the random source of the system.
 getrandom = "0.4"

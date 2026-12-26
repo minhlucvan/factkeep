@@ -12,6 +12,7 @@ use factkeep_contract::{Author, Evidence, InvalidKey, Key, Kind, Period, Status,
 use factkeep_server::Role;
 use serde_json::Value;
 
+use crate::folder::FolderCommand;
 use crate::team::TeamCommand;
 
 /// Facts with evidence, history and freshness, for people and agents.
@@ -353,6 +354,14 @@ that decides nothing. An agent needs neither, because the person who is logged i
 Example: factkeep edge --from https://facts.example.com --scope shop --to vault://shop-facts --push
 Only this command writes there, and a folder in Git has a branch of its own. The guide is docs/edges.md.")]
     Edge(EdgeAsk),
+    /// Keep a folder of a person and the pages of a space in step, in both directions
+    #[command(after_help = "\
+Example: factkeep folder look ~/company
+First look, then suggest what may come in. A person approves that, and then sync keeps both sides in step.")]
+    Folder {
+        #[command(subcommand)]
+        command: FolderCommand,
+    },
     #[command(flatten)]
     Team(TeamCommand),
     /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault

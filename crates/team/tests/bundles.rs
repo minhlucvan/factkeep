@@ -7,11 +7,11 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
-use factkeep_contract::{Act, Fact, Key, Kind, State, Status, Store, Version};
+use factkeep_contract::{Act, Fact, Key, Kind, Stands, State, Status, Store, Version};
 use factkeep_team::files::Files;
 use factkeep_team::shapes::{
-    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, NewTask, PluginLine, Push, Queried, Query, Role, Stage,
-    StoppedBy, TriggerAsk, TriggerLine, Triggered, Who,
+    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, NewTask, PluginLine, Push, Queried, Query, Role, SetMember,
+    Stage, StoppedBy, TriggerAsk, TriggerLine, Triggered, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -26,6 +26,7 @@ over_both! {
     questions_that_ask_each_other_end
     a_reader_asks_nothing
     an_agent_comes_after_its_scripts
+    a_runner_on_trial_answers_at_its_place
     one_failure_ends_the_question
     a_person_who_drops_a_part_ends_the_question
     the_agent_that_is_named_takes_its_question
@@ -414,6 +415,19 @@ fn one_failure_ends_the_question<S: Store>(world: World<S>) {
     block_on(shop.world.team.give_up(&agent("analyst"), &give_up)).unwrap();
     let over = shop.look(&asked.task);
     assert_eq!((over.stage, over.why.as_deref()), (Stage::Dropped, Some("No month is named")));
+}
+
+/// The question says where its answer belongs, and whoever asked looks there. So it is no draft, and waits for a yes.
+fn a_runner_on_trial_answers_at_its_place<S: Store>(world: World<S>) {
+    let shop = shop(world).approved();
+    let trial = SetMember { agent: agent("runner").name, stands: Stands::Trial { results: 5 } };
+    block_on(shop.world.team.set_member(&ana(), &trial)).unwrap();
+    let task = shop.ask(&agent("writer")).unwrap().task;
+    let claimed = shop.take(&agent("runner"), &task).unwrap();
+    let pushed = shop.world.push(&agent("runner"), &answer(&claimed, "Tea")).unwrap();
+    assert_eq!(pushed.drafts, []);
+    let place = claimed.task.question.as_ref().unwrap().answer(&task);
+    assert!(shop.world.get(place.as_str()).is_some() && shop.world.task(&task).needs_yes);
 }
 
 fn a_person_who_drops_a_part_ends_the_question<S: Store>(world: World<S>) {

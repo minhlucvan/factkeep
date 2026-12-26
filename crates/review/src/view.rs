@@ -585,6 +585,7 @@ pub fn read(fact: &Fact) -> Result<Artifact, String> {
             body: Body::Markdown(fact.text.clone()),
             cites: Vec::new(),
             from_file: None,
+            trashed: false,
         }),
     }
 }

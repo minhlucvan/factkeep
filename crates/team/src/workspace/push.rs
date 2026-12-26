@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, Body, Bytes, Dependency, Fact, File, FileRef, Key, Kind, Record, State, Status, Task, Version,
-    Write, path_problem,
+    Artifact, Body, Bytes, Dependency, Drafted, Fact, File, FileRef, Key, Kind, Record, State, Status, Task,
+    Version, Write, path_problem,
 };
 use serde_json::{Map, Value, json};
 
@@ -56,6 +56,9 @@ pub struct Sent {
     /// Every artifact and fact that was written, with its version. It has those of an earlier push whose answer
     /// never came.
     pub written: Vec<Dependency>,
+    /// Those of them that are drafts, with the place that a yes gives them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<Drafted>,
     /// The tasks that were made.
     pub tasks: Vec<Key>,
     /// Whether the task is finished.
@@ -155,6 +158,7 @@ impl Workspace {
         refuse_strays(&look.not_sent)?;
         let mut sent = Sent {
             written: before.clone().unwrap_or_default(),
+            drafts: Vec::new(),
             tasks: Vec::new(),
             finished: self.list.finished,
         };
@@ -199,7 +203,9 @@ impl Workspace {
             // The answer may be lost and the work written. The next push finds out.
             Err(refusal) => return Err(refusal.into()),
         };
+        self.list.know(&pushed.drafts);
         self.settle(sending, &pushed.written, pushed.held)?;
+        sent.drafts = pushed.drafts;
         sent.written.extend(pushed.written);
         sent.tasks = pushed.tasks;
         sent.finished = done;
@@ -248,6 +254,7 @@ impl Workspace {
             self.disk.save(&self.list)?;
             return Ok(None);
         };
+        self.list.know(&new.drafts);
         let all = new.outputs.into_iter().chain(new.tips.learned);
         let known = |one: &Dependency| old.outputs.contains(one) || old.tips.learned.contains(one);
         let written: Vec<_> = all.filter(|one| !known(one)).collect();
@@ -264,6 +271,7 @@ impl Workspace {
         held: Option<Held>,
     ) -> Result<(), Stopped> {
         for mut entry in sending.entries {
+            entry.key = self.list.known_as(entry.key);
             if let Some(got) = written.iter().find(|got| got.key == entry.key) {
                 entry.version = got.version;
             }
@@ -439,6 +447,7 @@ impl Workspace {
             let key = names::key_of(&key).map_err(|problem| {
                 Stopped::Folder(format!("`{path}` cannot be sent under its name: {problem}. Rename the file"))
             })?;
+            let key = self.list.known_as(key);
             // An empty folder holds no work.
             let Some(files) = now(&self.disk, &path, kind)? else { continue };
             if let Some(other) = found.iter().find(|other| other.key == key) {
@@ -546,7 +555,13 @@ impl Workspace {
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
             let title = named.or_else(|| heading(&body)).unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
-            let artifact = Artifact { title: title.clone(), body, cites: cites.clone(), from_file: None };
+            let artifact = Artifact {
+                title: title.clone(),
+                body,
+                cites: cites.clone(),
+                from_file: None,
+                trashed: false,
+            };
             send(desk, &self.disk, found, &artifact)?;
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });
             let version = Version(saw.map_or(1, |saw| saw.0 + 1));

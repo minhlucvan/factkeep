@@ -86,7 +86,7 @@ pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Re
             (None, None) => {
                 let title = key.to_string();
                 let body = Body::Markdown(String::new());
-                (Artifact { title, body, cites: Vec::new(), from_file: None }, String::new())
+                (Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false }, String::new())
             }
         };
         let mine = from_editor(&base, left).map_err(Refused::invalid)?;

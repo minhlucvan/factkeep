@@ -75,6 +75,12 @@ pub struct UnderPage {
     /// The agent that answers.
     #[serde(rename = "for")]
     pub agent: Key,
+    /// When that agent last asked the server for anything. Only a server knows this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard_at: Option<Timestamp>,
+    /// Whether that is more than 26 hours ago, so that the question may wait for long.
+    #[serde(default)]
+    pub quiet: bool,
     /// How far it is.
     pub stage: Stage,
     /// The answer.
@@ -188,7 +194,7 @@ pub struct TrialCount {
 }
 
 /// What a person has to look at. All of it is worked out, and nothing here is a message that is stored.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Today {
     /// What needs the yes of this person, the oldest first, at most 50. Empty for someone who may not say yes.
     pub yes: Vec<NeedsYes>,
@@ -224,6 +230,9 @@ pub struct NeedsYes {
     /// The task that waits for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<Key>,
+    /// Where a yes puts it, if it is a draft and the person chooses no other place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
 }
 
 /// Why something needs a yes.
@@ -277,6 +286,15 @@ pub enum News {
         /// When.
         at: Timestamp,
     },
+}
+
+/// What a person has seen. A server keeps it for each person, and it is no fact.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeenBy {
+    /// Everything up to here.
+    pub upto: factkeep_contract::CommitId,
+    /// Single pages, up to a later commit.
+    pub pages: std::collections::BTreeMap<Key, factkeep_contract::CommitId>,
 }
 
 /// Says that a person has looked. It is kept for this person alone, and is no fact.

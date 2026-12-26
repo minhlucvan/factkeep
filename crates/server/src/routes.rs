@@ -20,7 +20,7 @@ use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, Claimed, CloseQuestion, ForPerson, GiveUp,
     Held, Inbox, Judge, Keep, MakeWork, PlaybooksAsk, Push, Queried, Query, Reply, Role, RunsAsk, Skip,
-    Start, Stop, TipsAsk, TriggerAsk, UnderAsk, Who,
+    Start, Stop, TipsAsk, TriggerAsk, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -35,7 +35,7 @@ use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, app, body, join, log, login, mcp, page, space, web};
+use crate::{Server, app, body, day, join, log, login, mcp, members, page, space, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -44,7 +44,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(15);
 /// While waiting, see this often whether the key is still good.
 const KEY_AGAIN: Duration = Duration::from_secs(1);
 
-type Answered<T> = Result<Json<T>, Refused>;
+pub(crate) type Answered<T> = Result<Json<T>, Refused>;
 
 pub(crate) struct Json<T>(pub T);
 
@@ -81,7 +81,6 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/give_up", post(give_up))
         .route("/v1/team/ask_page", post(ask_page))
         .route("/v1/team/reply", post(reply))
-        .route("/v1/team/under", post(under))
         .route("/v1/team/keep", post(keep))
         .route("/v1/team/make_work", post(make_work))
         .route("/v1/team/close", post(close))
@@ -102,6 +101,8 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/task", post(task))
         .route("/v1/team/board", post(board))
         .route("/v1/team/changed", post(changed))
+        .merge(members::router())
+        .merge(day::router())
         .route("/v1/members", post(members))
         .route("/v1/members/role", post(set_role))
         .merge(login::router())
@@ -199,7 +200,7 @@ async fn store_scan(
 }
 
 /// Refuses a commit that is newer than all of ours. After a restore, whoever follows would wait for it in silence.
-fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
+pub(crate) fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
     if commit.0 > 0 {
         block_on(caller.store().scan(None, Page { after: None, limit: 1 }, At::Commit(commit)))?;
     }
@@ -283,6 +284,7 @@ async fn file_put(
     request: Request,
 ) -> Result<Response, Refused> {
     may_write(&caller.who)?;
+    caller.run(&server, |caller| Ok(block_on(caller.workspace.team.may_send(&caller.who))?)).await?;
     let sha = address(&sha)?;
     let files = Arc::clone(&caller.workspace.files);
     let most = server.most_file;
@@ -584,14 +586,6 @@ async fn reply(
     team(server, caller, request, |space, who, ask: Reply| block_on(space.team.reply(who, &ask))).await
 }
 
-async fn under(
-    State(server): State<Arc<Server>>,
-    Extension(caller): Extension<Caller>,
-    request: Request,
-) -> impl IntoResponse {
-    team(server, caller, request, |space, who, ask: UnderAsk| block_on(space.team.under(who, &ask))).await
-}
-
 async fn keep(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
@@ -619,7 +613,7 @@ async fn close(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Nothing {}
+pub(crate) struct Nothing {}
 
 async fn review(
     State(server): State<Arc<Server>>,

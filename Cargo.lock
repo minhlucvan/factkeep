@@ -378,6 +378,7 @@ dependencies = [
  "factkeep-review",
  "factkeep-server",
  "factkeep-store-remote",
+ "factkeep-sync",
  "factkeep-team",
  "pollster",
  "serde",
@@ -430,6 +431,7 @@ dependencies = [
  "factkeep-contract",
  "pulldown-cmark",
  "serde_json",
+ "similar",
 ]
 
 [[package]]
@@ -542,6 +544,25 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "factkeep-sync"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "factkeep-app",
+ "factkeep-contract",
+ "factkeep-core",
+ "factkeep-example",
+ "factkeep-store-memory",
+ "pollster",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

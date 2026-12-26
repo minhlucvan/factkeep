@@ -7,7 +7,7 @@ use crate::editing::{Kind, parts};
 
 /// What a field holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Held {
+pub enum FieldValue {
     /// Nothing stands there.
     Nothing,
     /// One line of words, also a number or a date.
@@ -24,7 +24,7 @@ pub struct Field {
     /// The name.
     pub name: String,
     /// What it holds.
-    pub held: Held,
+    pub held: FieldValue,
 }
 
 /// Why a field was not changed.
@@ -65,14 +65,14 @@ pub fn fields(text: &str) -> Vec<Field> {
 /// # Errors
 ///
 /// If the field cannot be written without guessing.
-pub fn with_field(text: &str, name: &str, held: &Held) -> Result<String, Unwritten> {
+pub fn with_field(text: &str, name: &str, held: &FieldValue) -> Result<String, Unwritten> {
     let words = match held {
-        Held::AsIs(_) => {
+        FieldValue::AsIs(_) => {
             return Err(Unwritten::Unsayable("only the text of the page can say this: change it there"));
         }
-        Held::Nothing => &[][..],
-        Held::One(word) => std::slice::from_ref(word),
-        Held::Many(words) => words,
+        FieldValue::Nothing => &[][..],
+        FieldValue::One(word) => std::slice::from_ref(word),
+        FieldValue::Many(words) => words,
     };
     if words.iter().flat_map(|word| word.chars()).any(breaks) {
         return Err(Unwritten::Unsayable("a field has one line: leave out the new lines"));
@@ -82,12 +82,12 @@ pub fn with_field(text: &str, name: &str, held: &Held) -> Result<String, Unwritt
         front.iter().flat_map(|front| &front.found).filter(|found| found.field.name == name).collect();
     let new = match (known[..].split_first(), &front) {
         (Some((found, [])), _) if found.field.held == *held => return Ok(text.to_owned()),
-        (Some((found, [])), _) if !matches!(found.field.held, Held::AsIs(_)) => {
+        (Some((found, [])), _) if !matches!(found.field.held, FieldValue::AsIs(_)) => {
             let (from, to) = (&text[..found.colon], &text[found.value.end..]);
             let gap = &text[found.colon..found.value.start];
             match held {
-                Held::Nothing => format!("{from}{to}"),
-                Held::Many(words) if !words.is_empty() && matches!(found.style, Style::Block(_)) => {
+                FieldValue::Nothing => format!("{from}{to}"),
+                FieldValue::Many(words) if !words.is_empty() && matches!(found.style, Style::Block(_)) => {
                     let Style::Block(before) = &found.style else { return Err(Unwritten::AsIs(name.into())) };
                     let line =
                         |word: &String| format!("{}{before}{}", eol(text), said(word, &Style::Plain, false));
@@ -100,7 +100,7 @@ pub fn with_field(text: &str, name: &str, held: &Held) -> Result<String, Unwritt
             }
         }
         (Some(_), _) => return Err(Unwritten::AsIs(name.into())),
-        (None, _) if *held == Held::Nothing => return Ok(text.to_owned()),
+        (None, _) if *held == FieldValue::Nothing => return Ok(text.to_owned()),
         (None, _) if !is_plain(name) => {
             return Err(Unwritten::Unsayable(
                 "this cannot be the name of a field: use letters, digits and spaces",
@@ -209,20 +209,20 @@ fn read(text: &str) -> Option<Front> {
 }
 
 /// What stands behind a colon, and in the lines below that belong to it.
-fn held(text: &str, line: Range<usize>, below: &[Range<usize>]) -> (Range<usize>, Held, Style) {
+fn held(text: &str, line: Range<usize>, below: &[Range<usize>]) -> (Range<usize>, FieldValue, Style) {
     let words = &text[line.clone()];
     let start = line.start + words.len() - words.trim_start().len();
-    let as_is = |end: usize| (start..end, Held::AsIs(text[start..end].trim().to_owned()), Style::Plain);
+    let as_is = |end: usize| (start..end, FieldValue::AsIs(text[start..end].trim().to_owned()), Style::Plain);
     if let Some(last) = below.last() {
         if words.trim().is_empty()
             && let Some((before, words)) = block(text, below)
         {
-            return (line.start..last.end, Held::Many(words), Style::Block(before));
+            return (line.start..last.end, FieldValue::Many(words), Style::Block(before));
         }
         return as_is(last.end);
     }
     let Some((held, length, style)) = scalar(&text[start..line.end]) else { return as_is(line.end) };
-    if held == Held::Nothing {
+    if held == FieldValue::Nothing {
         (line.start..line.start, held, style)
     } else {
         (start..start + length, held, style)
@@ -240,7 +240,7 @@ fn block(text: &str, lines: &[Range<usize>]) -> Option<(String, Vec<String>)> {
     let one = |line: &Range<usize>| {
         let words = text[line.clone()].strip_prefix(before)?;
         match scalar(words)? {
-            (Held::One(word), length, _) if words[length..].trim().is_empty() => Some(word),
+            (FieldValue::One(word), length, _) if words[length..].trim().is_empty() => Some(word),
             _ => None,
         }
     };
@@ -248,21 +248,25 @@ fn block(text: &str, lines: &[Range<usize>]) -> Option<(String, Vec<String>)> {
 }
 
 /// A value on one line, how long it is there, and how it is written. A note may stand behind it.
-fn scalar(words: &str) -> Option<(Held, usize, Style)> {
+fn scalar(words: &str) -> Option<(FieldValue, usize, Style)> {
     let (held, length, style) = match words.chars().next() {
-        None | Some('#') => (Held::Nothing, 0, Style::Plain),
+        None | Some('#') => (FieldValue::Nothing, 0, Style::Plain),
         Some('"' | '\'') => {
             let (word, length) = quoted(words)?;
-            (Held::One(word), length, if words.starts_with('"') { Style::Double } else { Style::Single })
+            (
+                FieldValue::One(word),
+                length,
+                if words.starts_with('"') { Style::Double } else { Style::Single },
+            )
         }
         Some('[') => {
             let (found, length) = flow(words)?;
-            (Held::Many(found), length, Style::Plain)
+            (FieldValue::Many(found), length, Style::Plain)
         }
         Some(_) => {
             let note = words.match_indices('#').find(|(at, _)| words[..*at].ends_with([' ', '\t']));
             let word = words[..note.map_or(words.len(), |(at, _)| at)].trim_end();
-            (is_plain(word).then(|| Held::One(word.to_owned()))?, word.len(), Style::Plain)
+            (is_plain(word).then(|| FieldValue::One(word.to_owned()))?, word.len(), Style::Plain)
         }
     };
     let rest = &words[length..];
@@ -339,11 +343,11 @@ fn is_plain(words: &str) -> bool {
     begins && inside && words.trim() == words && !words.contains('\t') && !words.chars().any(breaks)
 }
 
-fn value(held: &Held, style: &Style) -> String {
+fn value(held: &FieldValue, style: &Style) -> String {
     match held {
-        Held::Nothing => String::new(),
-        Held::One(word) | Held::AsIs(word) => said(word, style, false),
-        Held::Many(words) => {
+        FieldValue::Nothing => String::new(),
+        FieldValue::One(word) | FieldValue::AsIs(word) => said(word, style, false),
+        FieldValue::Many(words) => {
             let words: Vec<String> = words.iter().map(|word| said(word, &Style::Plain, true)).collect();
             format!("[{}]", words.join(", "))
         }

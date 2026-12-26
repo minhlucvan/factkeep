@@ -65,6 +65,28 @@ pub enum Error {
         "a person took back every approved version of `{0}`, so it gets no task: ask for an approval of a better one"
     )]
     Withdrawn(Key),
+    /// An agent asks for more than its place allows.
+    #[error(
+        "`{agent}` only sees: it may read and answer questions under a page, and not {what}. Nothing was written. A \
+         person can give it another place in its `agent.toml` and approve that"
+    )]
+    OnlySees {
+        /// The agent.
+        agent: Key,
+        /// What it asked for.
+        what: &'static str,
+    },
+    /// A person took this agent out of the team.
+    #[error(
+        "a person took `{0}` out of the team, so it gets no work and writes nothing: ask them to take it in again"
+    )]
+    Out(Key),
+    /// A yes would put a draft where something stands. Nothing was written.
+    #[error(
+        "something stands at `{0}` already, and a yes replaces nothing: nothing was written. Read what is there, then \
+         choose another place, or leave the draft with its task"
+    )]
+    PlaceTaken(Key),
     /// Something moved since it was read. Nothing was written.
     #[error("{}: nothing was written. Read the newest versions, put your changes on them, and push again", moved(.0))]
     Conflict(Vec<Moved>),
@@ -127,6 +149,9 @@ impl Error {
             Self::Lost { .. } => "lost",
             Self::Locked { .. } => "locked",
             Self::Withdrawn(_) => "withdrawn",
+            Self::OnlySees { .. } => "only_sees",
+            Self::Out(_) => "out",
+            Self::PlaceTaken(_) => "place_taken",
             Self::Conflict(_) => "conflict",
             Self::Invalid(_) => "invalid",
             Self::Busy => "busy",
