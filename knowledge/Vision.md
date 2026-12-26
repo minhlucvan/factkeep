@@ -35,4 +35,4 @@ The shared mind is a plan: goals, roles and ways of working together are not bui
 
 ## What it is not
 
-A program that starts or runs agents: people do that with their own tools, or with an agent manager that connects to it. Also not a hosted service, a chat app, a notes editor, a scheduler, a vector database, a replacement for Git, or a tool that calls a model by itself.
+An agent manager: people start their agents with their own tools, or with a manager that connects to it. One thing is different since 26 December 2026. A runner that someone turned on may start the scripts and agents of an approved plugin bundle, when it is asked, at an event or at a time of day ([[D-a-runner-does-the-work]]). The server itself runs no such code. Also not a hosted service, a chat app, a notes editor, a general scheduler, a vector database, a replacement for Git, or a tool that calls a model by itself.
