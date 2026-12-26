@@ -35,7 +35,7 @@ use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, body, join, log, login, mcp, page, web};
+use crate::{Server, app, body, join, log, login, mcp, page, space, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -102,6 +102,8 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/task", post(task))
         .route("/v1/team/board", post(board))
         .route("/v1/team/changed", post(changed))
+        .route("/v1/members", post(members))
+        .route("/v1/members/role", post(set_role))
         .merge(login::router())
         .route("/v1/{*rest}", any(nothing))
         .route("/mcp", any(mcp::handle))
@@ -112,7 +114,10 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/healthz", get(|| async { Json(json!({"ok": true})) }))
         .route("/v1/join", post(join::ask))
         .route("/v1/join/wait", post(join::wait))
-        .route("/sign-in", post(page::sign_in))
+        .route("/v1/spaces", get(space::list).post(space::add))
+        .route("/begin.js", get(space::script))
+        .route("/begin", get(space::open).post(space::make))
+        .route("/sign-in", get(page::asked).post(page::sign_in))
         .route("/sign-out", post(page::sign_out))
         .fallback(web::handle)
         .layer(from_fn_with_state(Arc::clone(server), log::each))
@@ -123,13 +128,30 @@ async fn nothing() -> Refused {
     Refused::not_found("there is no such route: see docs/server.md")
 }
 
-async fn me(Extension(caller): Extension<Caller>) -> Json<serde_json::Value> {
+async fn me(State(server): State<Arc<Server>>, Extension(caller): Extension<Caller>) -> Answered<Value> {
     let key = &caller.key;
-    Json(json!({
-        "workspace": key.workspace, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
+    let space = key.workspace.clone();
+    let title = server.blocking(move |server| Ok(server.folder.keys().title(&space)?)).await?;
+    Ok(Json(json!({
+        "workspace": key.workspace, "title": title, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
         "parent": key.parent, "owner": key.owner,
         "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
-    }))
+    })))
+}
+
+async fn members(State(server): State<Arc<Server>>, Extension(caller): Extension<Caller>) -> Answered<Value> {
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| app::members(&own, caller)).await?))
+}
+
+async fn set_role(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Value> {
+    let new = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| app::set_role(&own, caller, &new)).await?))
 }
 
 pub(crate) fn few(keys: usize) -> Result<(), Refused> {

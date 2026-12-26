@@ -13,6 +13,7 @@ use factkeep_contract::{Author, Clock, Key, Timestamp};
 use factkeep_team::shapes::Role;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior, params};
 use serde::Serialize;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 /// Starts every key, so that a tool that looks for secrets can find a lost one.
@@ -20,20 +21,24 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 3] = [
+const STEPS: [&str; 4] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
     ) STRICT",
     "ALTER TABLE keys ADD COLUMN parent TEXT; ALTER TABLE keys ADD COLUMN owner TEXT",
     "ALTER TABLE keys ADD COLUMN computer TEXT",
+    // `root` is the first space of the row that this one was made from. A workspace that was made by hand has no line.
+    "CREATE TABLE spaces (
+        address TEXT PRIMARY KEY, title TEXT NOT NULL, made_at INTEGER NOT NULL, root TEXT NOT NULL
+    ) STRICT",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
-/// A key ends with the key that it came from, and that one with its own. There are never more than two above.
+/// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
 const LINES: &str = "SELECT k.id, k.workspace, k.name, k.role, k.made_at,
         (SELECT min(a.ends_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
         (SELECT min(a.ended_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
-        k.parent, k.owner, k.computer
+        k.parent, k.owner, k.computer, p.role, (SELECT g.role FROM keys g WHERE g.id = p.parent)
     FROM keys k LEFT JOIN keys p ON p.id = k.parent";
 /// Each name of an agent belongs to whoever logged in as it last.
 const OWNERS: &str = "SELECT name, owner, max(rowid) FROM keys
@@ -45,6 +50,8 @@ const MOST_DAYS: u32 = 3650;
 const COMPUTER_DAYS: u32 = 90;
 /// How many good logins one person may have in a workspace, of computers and agents together.
 const MOST_LOGINS: usize = 1_000;
+/// How many spaces can come from one, and from those that were made in them.
+const MOST_SPACES: i64 = 100;
 /// How many names of agents one person may own in a workspace.
 pub(crate) const MOST_NAMES: i64 = 200;
 
@@ -87,6 +94,17 @@ pub(crate) enum Naming {
     TooMany,
     /// The key that asked has ended meanwhile.
     Ended,
+}
+
+/// What came of a change to who may do what in a workspace.
+pub(crate) enum Change {
+    Done,
+    /// Nobody would look after the workspace any more. Someone else in it, if there is one.
+    LastOne(Option<Key>),
+    /// There is no such person or key in this workspace.
+    Unknown,
+    /// Whoever asked has lost the right meanwhile.
+    Lost,
 }
 
 impl KeyLine {
@@ -231,6 +249,63 @@ impl Keys {
         Ok(Naming::Given { line: Box::new(line), secret, earlier })
     }
 
+    /// Gives an empty workspace its name for people and the key of the one who looks after it. `from` is the key with
+    /// which they asked for one more. Nothing is made if that one has ended meanwhile.
+    pub(crate) fn add_space(
+        &self,
+        address: &str,
+        title: &str,
+        person: &Key,
+        from: Option<&KeyLine>,
+    ) -> Result<Option<(KeyLine, String)>, Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        let mut root = address.to_owned();
+        if let Some(from) = from {
+            if !self.is_still_good(&change, from)? {
+                return Ok(None);
+            }
+            let known =
+                change.query_row("SELECT root FROM spaces WHERE address = ?1", [&from.workspace], |row| {
+                    row.get(0)
+                });
+            root = known.optional().map_err(failed)?.unwrap_or_else(|| from.workspace.clone());
+            let many: i64 = change
+                .query_row("SELECT count(*) FROM spaces WHERE root = ?1", [&root], |row| row.get(0))
+                .map_err(failed)?;
+            if many >= MOST_SPACES {
+                return Err(Error::Invalid(format!(
+                    "{MOST_SPACES} spaces were made from your first one, and that is the most: use one of them"
+                )));
+            }
+        }
+        change
+            .execute(
+                "INSERT INTO spaces (address, title, made_at, root) VALUES (?1, ?2, ?3, ?4)",
+                params![address, title, (self.clock)().as_millis(), root],
+            )
+            .map_err(failed)?;
+        let made = self.insert(&change, address, person, Role::Manage, None, None)?;
+        change.commit().map_err(failed)?;
+        Ok(Some(made))
+    }
+
+    /// A new login as whoever asked for it gets it, with what people call its workspace.
+    pub(crate) fn shown(&self, line: &KeyLine) -> Result<Value, Error> {
+        let mut shown = json!(line);
+        shown["title"] = self.title(&line.workspace)?.into();
+        Ok(shown)
+    }
+
+    /// What people call a workspace. One that was made by hand has only the name that its folder has.
+    pub fn title(&self, workspace: &str) -> Result<String, Error> {
+        let connection = self.lock();
+        let mut query =
+            connection.prepare_cached("SELECT title FROM spaces WHERE address = ?1").map_err(failed)?;
+        let title = query.query_row([workspace], |row| row.get(0)).optional().map_err(failed)?;
+        Ok(title.unwrap_or_else(|| workspace.to_owned()))
+    }
+
     /// The keys of a workspace that are good now.
     pub(crate) fn good_ones(&self, workspace: &str) -> Result<Vec<KeyLine>, Error> {
         self.good_in(&self.lock(), workspace)
@@ -254,6 +329,56 @@ impl Keys {
     /// Whose name this is. `None` if it never had a key, and `Some(None)` if all of its keys were made by hand.
     pub(crate) fn owner(&self, workspace: &str, name: &Key) -> Result<Option<Option<Key>>, Error> {
         owner(&self.lock(), workspace, name)
+    }
+
+    /// Says what a person may do from now on, with every key that they have here. What came from those keys follows.
+    pub(crate) fn set_role(&self, from: &KeyLine, name: &Key, role: Role) -> Result<Change, Error> {
+        self.change(from, |change, own| {
+            let (theirs, others): (Vec<_>, Vec<_>) = own.into_iter().partition(|line| line.name == *name);
+            if theirs.is_empty() {
+                return Ok(Change::Unknown);
+            }
+            if role < Role::Manage && !others.iter().any(|line| line.role == Role::Manage) {
+                return Ok(Change::LastOne(others.into_iter().next().map(|line| line.name)));
+            }
+            for line in theirs {
+                change
+                    .execute("UPDATE keys SET role = ?2 WHERE id = ?1", params![line.id, word(role)])
+                    .map_err(failed)?;
+            }
+            Ok(Change::Done)
+        })
+    }
+
+    /// Ends a key of the workspace of `from`, which stays good. So someone still looks after it.
+    pub(crate) fn end_other(&self, from: &KeyLine, id: &str) -> Result<Change, Error> {
+        self.change(from, |change, _| {
+            let now = (self.clock)().as_millis();
+            let ended = change.execute(
+                "UPDATE keys SET ended_at = coalesce(ended_at, ?3) WHERE id = ?1 AND workspace = ?2",
+                params![id, from.workspace, now],
+            );
+            Ok(if ended.map_err(failed)? == 0 { Change::Unknown } else { Change::Done })
+        })
+    }
+
+    /// Does something for a key that may manage, if it still may, and with nobody else in between. It gets the good own
+    /// keys of the people in that workspace.
+    fn change(
+        &self,
+        from: &KeyLine,
+        then: impl FnOnce(&Connection, Vec<KeyLine>) -> Result<Change, Error>,
+    ) -> Result<Change, Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        let mut own = self.good_in(&change, &from.workspace)?;
+        own.retain(KeyLine::is_own);
+        if !own.iter().any(|line| line.id == from.id && line.role == Role::Manage) {
+            return Ok(Change::Lost);
+        }
+        let done = then(&change, own)?;
+        change.commit().map_err(failed)?;
+        Ok(done)
     }
 
     /// Refuses one more login if this person has as many good ones as one may have.
@@ -420,12 +545,17 @@ fn line(row: &Row<'_>) -> rusqlite::Result<KeyLine> {
             .map(|millis| Timestamp::from_millis(millis).map_err(|_| wrong(column)))
             .transpose()
     };
-    let role: String = row.get(3)?;
+    let role = |column: usize| {
+        let role = row.get::<_, Option<String>>(column)?;
+        role.map(|role| serde_json::from_value::<Role>(role.into()).map_err(|_| wrong(column))).transpose()
+    };
+    let above = [role(10)?, role(11)?];
+    let own = role(3)?.ok_or_else(|| wrong(3))?;
     Ok(KeyLine {
         id: row.get(0)?,
         workspace: row.get(1)?,
         name: known_as(row, 2)?.ok_or_else(|| wrong(2))?,
-        role: serde_json::from_value(role.into()).map_err(|_| wrong(3))?,
+        role: above.into_iter().flatten().fold(own, Role::min),
         made_at: moment(4)?.ok_or_else(|| wrong(4))?,
         ends_at: moment(5)?,
         ended_at: moment(6)?,
@@ -474,8 +604,6 @@ fn failed(error: rusqlite::Error) -> Error {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-
-    use serde_json::{Value, json};
 
     use super::*;
 

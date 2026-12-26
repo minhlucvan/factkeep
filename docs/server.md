@@ -10,6 +10,19 @@ This page first starts a server on your own computer, in about five minutes. The
 
 You need the program `factkeep`. [Start](start.md#install) says how to install it.
 
+### The short way: in the browser
+
+<!-- keeps running -->
+```sh
+factkeep server new begin
+```
+
+It makes the folder `begin`, runs the server and prints a link. The link works once and for 10 minutes. Open it, and give your name and the name of your team. The page then shows your key once, and the text that starts your first agent. Next time, start the same server with `factkeep server run begin`.
+
+What the page makes is a **space**: a workspace with a name for people, at an address that nobody can guess. More of them, and signing in to several, is under [Several spaces](#several-spaces).
+
+The steps below do the same by commands. They suit a server that you set up without a browser.
+
 ### 1. Make the server and your key
 
 A server is a folder. In it, each team has a **workspace** of its own.
@@ -187,7 +200,7 @@ Give `--behind-tls-proxy` only if there is such a proxy. It tells the server tha
 
 ## Keys
 
-A key opens one workspace, under one name and with one role. No request can say something else. Give each agent and each person a key of their own.
+A key opens one workspace, under one name and with one role. A request that names another workspace is refused. Give each agent and each person a key of their own.
 
 | Role | What it may do |
 | --- | --- |
@@ -206,6 +219,7 @@ Whoever has a key can use it. Keep your own in a password manager and not in a f
 
 - **To a person:** share it through a password manager, not in a chat or an email.
 - **To an agent:** on a computer where a person is logged in it needs none, and types [`factkeep login --as`](commands.md#login). Elsewhere, put the key where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
+- **The login of a computer or an agent never does more than the key it came from.** If a person may only read from now on, so may all of theirs, at once.
 - **One for each place:** you can make several keys with the same name, and each stays good.
 - **With an end:** "Days until it ends" in the browser, or `--days 90`, ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
 
@@ -251,6 +265,17 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 - **An address leads to its page,** also if you are not signed in yet: you sign in, and then stand on the page that you opened.
 - **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
+
+## Several spaces
+
+A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
+
+- **One browser can be signed in to several.** Open `/sign-in` and give the key of the next one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
+- **Make one more** with `POST /v1/spaces`, if you look after a space. The answer has its key, once. From your first space, 100 can be made.
+- **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
+- **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.
+
+A workspace that was made with `factkeep server workspace add` is a space too. Its address is its name, so others may guess that. They still get the same answer as for one that does not exist.
 
 ## Back it up
 
@@ -306,6 +331,8 @@ The server writes one line for each request to standard error: the time, the rou
 
 ## The routes
 
+Every path can begin with a space, as in `/s/3fa9c1d27b604e15/v1/me`. With a key this must be the space of the key, else the answer is `no_space`. A browser that is signed in to several spaces must name one, else a route refuses with `which_space`, and a page leads to the space that it signed in to last.
+
 Everything below `/v1` takes and gives JSON, with the header `Authorization: Bearer` and your key:
 
 ```sh
@@ -324,7 +351,13 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
-| `GET /v1/me` | Your workspace, name and role, and when your key ends |
+| `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
+| `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
+| `POST /v1/members` | Everyone with a good key here: `name`, `role`, and for an agent how it `stands` |
+| `POST /v1/members/role` | Says what a person may do from now on: `name` and `role`. It needs `manage` and your own key. All their computers and agents follow at once. The place of an agent stands in its handbook instead |
+| `POST /v1/spaces` | Makes a space from `{"name": "..."}`, for a person with `manage` and their own key. It answers `address`, `name`, `you` and, once, your key as `secret`. A browser is then signed in to it |
+| `GET /begin`, `POST /begin` | The page of the link, and its form with `code`, `name` and `space`. The code stands behind `#` in the link, so it is in no log. Once it is used or older than 10 minutes, both answer 410 |
+| `GET /sign-in`, `POST /sign-in`, `POST /sign-out` | The page for a key, the form of it with `key` and `to`, and the way out |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
 | `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `tips`, `playbooks`, `playbook`, `runs`, `run`, `start`, `skip`, `stop`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
@@ -336,6 +369,8 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | Status | Code | What to do |
 | --- | --- | --- |
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
+| 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/v1/spaces` lists yours |
+| 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
 | 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
 | 403 | `outside_scope` | You hold a task with a `scope`, and what you push is outside. Leave it out, or ask for a task there, as the message shows. A plain fact gets `forbidden` with the same message |
@@ -343,6 +378,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |
 | 409 | `locked` | Another task holds what you push to. Wait until it is done, and push again |
+| 409 | `last_one` | Nobody else looks after this space. Give someone else the role `manage` first. The message names one, if there is one |
 | 409 | `taken`, `not_ready` | Claim another task |
 | 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
@@ -380,14 +416,9 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 | `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |
 | `/v1/team/seen` | `read`, a person | `upto`, and `page` for only one | Nothing |
 | `/v1/team/journal` | `read` | `by`, `before`, `limit` | Who did what, the newest first, and `next` |
-| `/v1/begin` | No key | `code` from the link, `person`, `space` | The key, once, and the space. It also signs the browser in. The code stands behind `#` in the link, so it is in no log |
-| `GET /v1/spaces` | A browser that is signed in | Nothing | Each space that this browser has a login for: `address`, `name`, `you`, `role` |
-| `/v1/spaces` | `manage` | `name` | The new space, and your key for it, once |
-| `/v1/members` | `read` | Nothing | People and agents in one list: `name`, `role`, `heard_at`, `quiet`, and for an agent `stands` |
-| `/v1/members/role` | `manage` | `name`, `role` | The member. The last person who may `manage` keeps that role: 409 `last_one` |
+| `/v1/members` | `read` | It answers already. Later it also says when an agent was last heard from, as `heard_at` and `quiet` | |
 | `/v1/start` | `read` | `agent` | The text to paste, without a key |
 
-- **Several spaces in one browser:** a page of a space is at `/s/ADDRESS/…`, and its scripts name the space in the header `X-Factkeep-Space`. A space without a login and one that does not exist both get 404 `not_found`, with the same words.
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
 - **An agent whose place is `sees`** gets 403 `only_sees` for whatever it writes, except `claim`, `renew`, `reply` and `give_up` of a question under a page.
 - The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else.

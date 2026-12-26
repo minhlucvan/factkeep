@@ -5,7 +5,10 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Act, Artifact, At, CommitId, Key, Record, Review, State, Store, Task, Tip};
+use factkeep_contract::wire::MOST_KEYS;
+use factkeep_contract::{
+    Act, Artifact, At, CommitId, Key, Member, Record, Review, Stands, State, Store, Task, Tip,
+};
 use factkeep_review::{Answer, Asked, Checked, Desk, field};
 use factkeep_team::shapes::{
     BoardAsk, ChangedFact, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story, TipLine,
@@ -17,7 +20,7 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::keys::KeyLine;
+use crate::keys::{Change, KeyLine};
 use crate::refused::Refused;
 use crate::workspace::Guarded;
 
@@ -351,7 +354,76 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
             "this is the key you are signed in with: sign in with another one that may manage, then end this one",
         ));
     }
-    Ok(json!({"key": server.folder.keys().end(id)?}))
+    let keys = server.folder.keys();
+    done(keys.end_other(&caller.key, id)?)?;
+    Ok(json!({"key": keys.end(id)?}))
+}
+
+/// Everyone in the workspace who has a good key, and what each may do.
+pub(crate) fn members(server: &Server, caller: &Caller) -> Result<Value, Refused> {
+    let mut members: BTreeMap<Key, Role> = BTreeMap::new();
+    for line in server.folder.keys().good_ones(&caller.key.workspace)? {
+        members.entry(line.name).and_modify(|role| *role = line.role.max(*role)).or_insert(line.role);
+    }
+    let agents: Vec<(Key, Key)> =
+        members.keys().filter_map(|name| Some((name.clone(), Member::key(name)?))).collect();
+    let decided: Vec<Key> = agents.iter().map(|(_, at)| at.clone()).collect();
+    let mut stands = BTreeMap::new();
+    for (names, keys) in agents.chunks(MOST_KEYS).zip(decided.chunks(MOST_KEYS)) {
+        for ((name, _), record) in names.iter().zip(caller.store().read(keys, At::Latest)?) {
+            let member = record.and_then(|record| Member::read(&record.fact));
+            stands.insert(name.clone(), member.map_or(Stands::Team, |member| member.stands));
+        }
+    }
+    let members = members.iter().map(|(name, role)| {
+        let mut line = json!({"name": name, "role": role});
+        if let Some(stands) = stands.get(name) {
+            line["stands"] = json!(stands);
+        }
+        line
+    });
+    Ok(json!({"members": members.collect::<Vec<_>>()}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NewRole {
+    name: Key,
+    role: Role,
+}
+
+/// Says what a person may do here from now on.
+pub(crate) fn set_role(server: &Server, caller: &Caller, new: &NewRole) -> Result<Value, Refused> {
+    may_manage(caller)?;
+    let NewRole { name, role } = new;
+    if !name.as_str().starts_with("people/") {
+        return Err(Refused::invalid(format!(
+            "`{name}` is no person: what an agent may do stands in its handbook, which a person approves"
+        )));
+    }
+    done(server.folder.keys().set_role(&caller.key, name, *role)?)?;
+    Ok(json!({"name": name, "role": role}))
+}
+
+fn done(change: Change) -> Result<(), Refused> {
+    match change {
+        Change::Done => Ok(()),
+        Change::Unknown => {
+            Err(Refused::not_found("nobody in this space has this name or key: look at the list again"))
+        }
+        Change::Lost => Err(Refused::new(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "you do not look after this space any more: ask a person who does",
+        )),
+        Change::LastOne(other) => {
+            let first = other.map_or("let someone else in and give them".into(), |name| {
+                format!("give someone else, such as `{name}`,")
+            });
+            let help = format!("nobody else looks after this space: first {first} the role `manage`");
+            Err(Refused::new(StatusCode::CONFLICT, "last_one", help))
+        }
+    }
 }
 
 /// A decision or a comment of a person. The page's own checks come first, and then the team writes it, but only if
