@@ -100,7 +100,7 @@ async function together(step) {
   await step("the header says who and where", async () => {
     await load("/");
     is("name", text("#top").includes("people/ana in acme"));
-    is("pages", ["Board", "Artifacts", "Agents", "Playbooks", "Activity"].every(named));
+    is("pages", ["Board", "Artifacts", "Agents", "Playbooks", "Plugins", "Activity"].every(named));
     is("this page", named("Board").getAttribute("aria-current") === "page");
   });
 
@@ -528,6 +528,91 @@ async function texts(step) {
     const rows = all("#changes li");
     is("as many", rows.length === lines.length && rows.length > 10);
     rows.forEach((row, at) => is(row.textContent, lines[at].includes(bare(row.querySelector(".top a")).split("?")[0]) && lines[at].includes(part(row, "strong"))));
+  });
+}
+
+/** A bundle with one script, and a file sent for each of its two files. */
+const toml = (more = "") => `name = "sales"\nversion = "0.1.0"\nprotocol = 1\n\n[tools.lines]\nabout = "Best month ${EVIL.replaceAll('"', '\\"')}"\nrun = ["python3", "lines.py"]\nreads = ["shop/orders"]\n${more}`;
+const sales = "shop/plugins/sales";
+const hashOf = async (bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((one) => one.toString(16).padStart(2, "0")).join("");
+const file = async (text) => {
+  const bytes = new TextEncoder().encode(text);
+  const sha256 = await hashOf(bytes);
+  const sent = await fetch(`/walk/as/agents/writer/v1/files/${sha256}`, { method: "PUT", body: bytes });
+  if (!sent.ok) throw new Error(await sent.text());
+  return { sha256, size: bytes.length };
+};
+const hand = async (saw, script, more) => push("agents/writer", [{ key: sales, saw, artifact: { _artifact: { title: "Sales", body: { folder: { "plugin.toml": await file(toml(more)), "lines.py": await file(script) } } } } }]);
+
+async function plugins(step) {
+  const trigger = '\n[triggers.moved]\non = "changed"\nscope = "shop/orders"\nask = "lines"\nquestion = "What changed?"\n';
+  const card = () => one(`article[aria-label="${sales}"]`);
+  const says = (...words) => words.every((word) => card()?.textContent.includes(word));
+  const press_ = async (name) => (await until(name, () => one(`[data-name="${name}"]`))).click();
+  const opens = async (version, since, path) => {
+    const at = `[data-name="file ${sales} ${version} ${since} ${path}"]`;
+    (await until(path, () => one(at))).click();
+    return until(`${path} is open`, () => one(at).parentElement.querySelector(".file"));
+  };
+
+  await step("a new bundle waits, with its tools and files", async () => {
+    await hand(null, "print('old')\nprint('same')\n", trigger);
+    await load(`/w/${sales}`);
+    is("the way to the page", named("See what its tools did").getAttribute("href") === "/plugins");
+    await load("/");
+    await click("Plugins");
+    await until("the bundle", card);
+    is("nothing answers", says("Waits for a person", "nothing answers", "python3 lines.py", "shop/orders", "When a fact changes", "agents/writer"));
+    is("what it says is text", says("onerror") && !ran);
+    is("the script", (await opens(1, null, "lines.py")).textContent.includes("print('old')"));
+  });
+  await step("a person approves it there", async () => {
+    await press_(`approve ${sales} 1`);
+    await until("approved", () => says("Approved by people/ana", `factkeep runner allow ${sales}`));
+    is("the trigger", says("Asks by itself", "0 of 100 times today"));
+  });
+  await step("a question shows how it ended", async () => {
+    const { task } = await as("agents/writer", "/v1/team/query", { tool: `${sales}/lines`, question: "What sold best?" });
+    await until("open", () => says("What sold best?", "1 open"));
+    const { line } = await as("people/cy", "/v1/team/task", { task });
+    await as("people/cy", "/v1/team/answer", { task, saw: line.version, text: "Not needed", drop: true });
+    await until("ended", () => says("Failed", "Not needed", "1 failed"));
+  });
+  await step("a newer version shows what changed, and stays open when news comes", async () => {
+    await hand(1, "print('new')\nprint('same')\n", trigger);
+    await until("both", () => says("Version 1", "Version 2", "1 file differs from version 1, and 1 is the same"));
+    is("only that file", !card().querySelector(`[data-name="file ${sales} 2 1 plugin.toml"]`));
+    const file_ = await opens(2, 1, "lines.py");
+    is("marked", file_.querySelector(".is-new")?.textContent === "print('new')" && file_.querySelector(".is-gone")?.textContent === "print('old')");
+    await push("agents/writer", [document_("reports/other", null, "x", "Other")]);
+    await store("shop/orders/may", { value: 1, kind: "observed", status: "supported" });
+    await new Promise((done) => setTimeout(done, 800));
+    is("still open", one(".opened .file")?.textContent.includes("same"));
+  });
+  await step("a person refuses it with words, and the approved one stays", async () => {
+    await click(`Refuse version 2 of ${sales}`);
+    type(await until("the box", () => field(`why ${sales} 2`)), "Say which month");
+    await press_(`refuse ${sales} 2`);
+    await until("refused", () => says("Refused by people/ana") && !field(`why ${sales} 2`));
+    is("the first stays", says("Approved by people/ana"));
+    is("nothing ran", !ran);
+  });
+  await step("a trigger that failed five times says why, and a person starts it again", async () => {
+    // The files of version 1, as a runner names them.
+    const files = Object.fromEntries(await Promise.all([["lines.py", "print('old')\nprint('same')\n"], ["plugin.toml", toml(trigger)]].map(async ([name, text]) => { const { sha256, size } = await file(text); return [name, [sha256, size]]; })));
+    const bundles = { [sales]: await hashOf(new TextEncoder().encode(JSON.stringify(files))) };
+    const fire = () => as("agents/writer", "/v1/team/trigger", { bundles });
+    // The one that changed before counts too.
+    for (let month = 1; month <= 4; month++) await store(`shop/orders/2026-0${month}`, { value: month, kind: "observed", status: "supported" });
+    for (const task of (await fire()).asked) {
+      const { line } = await as("people/cy", "/v1/team/task", { task });
+      await as("people/cy", "/v1/team/answer", { task, saw: line.version, text: "No table came", drop: true });
+    }
+    await store("shop/orders/2026-06", { value: 6, kind: "observed", status: "supported" });
+    is("it asks no more", (await fire()).asked.length === 0);
+    await until("why", () => says("Stopped", "5 questions failed", "No table came", "5 of 100 times today"));
+    await click("Approve version 1 again");
+    await until("it goes on", () => says("Asks by itself") && !says("Stopped"));
   });
 }
 
@@ -1049,8 +1134,13 @@ async function narrow(step) {
   const [placed] = await assign([{ ...work("Placed"), for: "agents/checker", scope: long }]);
   await push("people/cy", [document_("how-we-work", null, "Name the source"), document_(`${long}/how-we-work`, null, "Be brief")]);
   await as("agents/checker", "/v1/team/claim", { task: placed });
+  const asks = `\n[triggers.moved]\non = "changed"\nscope = "shop/orders"\nask = "lines"\nquestion = "${long}"\n`;
+  await hand(null, `print('${long}')`, asks);
+  await as("people/cy", "/v1/team/review", { key: sales, saw: 1, act: "approve", text: "So" });
+  await as("agents/writer", "/v1/team/query", { tool: `${sales}/lines`, question: long });
+  await hand(1, `print('${long}!')`, asks);
 
-  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/playbooks", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
+  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/playbooks", "/plugins", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -1176,7 +1266,7 @@ async function beginning(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, playbooks, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, playbooks, plugins, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

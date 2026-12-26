@@ -53,7 +53,7 @@ function nav() {
   const here = location.pathname;
   const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
   return [
-    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/playbooks", "Playbooks"), to("/activity", "Activity")),
+    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/playbooks", "Playbooks"), to("/plugins", "Plugins"), to("/activity", "Activity")),
     h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
@@ -78,6 +78,7 @@ function place(path, query) {
   if (path === "/new") return { ask: () => askNew(query), draw: drawNew };
   if (path === "/agents") return { ask: askAgents, draw: drawAgents, fresh: () => again() };
   if (path === "/playbooks") return { ask: () => ask(`/api/playbooks?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawPlaybooks, fresh: () => again() };
+  if (path === "/plugins") return { ask: () => ask("/api/plugins"), draw: drawPlugins, fresh: () => again() };
   if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
   return null;
 }
@@ -829,7 +830,8 @@ const partsOf = (playbook, older) => h("dl", { class: "facts-of" }, Object.entri
   h("div", {}, h("dt", {}, name), h("dd", { class: older && older[part] === playbook[part] ? "words soft" : "words" }, playbook[part] ?? "(taken out)", older && older[part] !== playbook[part] && h("span", { class: "changed" }, "changed")))));
 
 /** The decision about the version whose words stand above it. */
-function judgeRow(name, version, { approve, refuse }) {
+function judgeRow(name, version, { approve, refuse, words = `Approve version ${version}` }) {
+  const redraw = () => host.place(location.pathname, new URLSearchParams(location.search)).draw(state.view);
   const mark = `${name} ${version}`;
   const decide_ = (act_, text) => async (event) => {
     const words = text?.() ?? "";
@@ -847,12 +849,112 @@ function judgeRow(name, version, { approve, refuse }) {
     const box = draft(`why ${mark}`, { "aria-label": "What is wrong?", placeholder: "What is wrong?", maxlength: 10000 });
     return h("div", { class: "refusal" }, box, h("div", { class: "row" },
       button(`Refuse version ${version}`, decide_("refuse", () => box.value), { class: "button main", "data-name": `refuse ${mark}` }),
-      button("Keep it", () => { refusing = null; drawPlaybooks(state.view); document.querySelector(`article[aria-label="${name}"]`)?.focus(); })));
+      button("Keep it", () => { refusing = null; redraw(); document.querySelector(`article[aria-label="${name}"]`)?.focus(); })));
   }
-  const open_ = () => { refusing = mark; drawPlaybooks(state.view); document.querySelector(`[data-name="why ${mark}"]`)?.focus(); };
+  const open_ = () => { refusing = mark; redraw(); document.querySelector(`[data-name="why ${mark}"]`)?.focus(); };
   return h("div", { class: "row" },
-    approve && button(`Approve version ${version}`, decide_("approve"), { class: "button main", "data-name": `approve ${mark}` }),
+    approve && button(words, decide_("approve"), { class: "button main", "data-name": `approve ${mark}` }),
     refuse && button(`Refuse version ${version}`, open_, { "aria-label": `Refuse version ${version} of ${name}` }));
+}
+
+// ---- What tools the team added ----
+
+/** The files that are open, and what was read of them. A version never changes, so nothing is read twice. */
+const files = { open: new Set(), read: new Map() };
+
+function drawPlugins(view) {
+  header();
+  state.view = view;
+  const cards = h("div", { class: "cards" });
+  grow(cards, view.plugins, pluginCard, 40);
+  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Plugins"),
+    h("p", { class: "soft" }, "Tools that the team added. Only the version that a person approved answers, and only on a computer where a person allowed it."),
+    view.plugins.length ? cards : h("p", { class: "empty" }, "Nobody has added a tool yet.")));
+}
+
+const JUDGED = { approved: ["approved", "Approved"], waiting: ["waiting", "Waits for a person"], refused: ["refused", "Refused"] };
+
+function pluginCard(line) {
+  const { key: name, versions, problem, answered, failed, open: open_, last, triggers, seen } = line;
+  const approved = versions.find((one) => one.state === "approved");
+  const part = (one) => versionPart(name, one, one === approved ? null : approved?.version ?? null);
+  return h("article", { class: "card playbook", "aria-label": name, tabindex: "-1" },
+    h("h2", {}, h("bdi", {}, name)),
+    problem && h("p", { class: "alert bad" }, sentence(problem)),
+    h("p", {}, `${many(answered, "question")} answered, ${failed} failed, ${open_} open.`),
+    approved ? h("p", {}, seen ? ["The runner ", h("bdi", {}, seen.by), " was there last, ", when(seen.at), "."]
+      : ["No runner took a question of this version yet. A person runs ", h("code", {}, `factkeep runner allow ${name}`), " on the computer of a runner."])
+      : versions.length > 0 && h("p", { class: "alert" }, "No version is approved, so nothing answers."),
+    // What waits for a decision stands before what was decided.
+    versions.filter((one) => one.state === "waiting").map(part),
+    Object.entries(triggers).map(([trigger, one]) => triggerPart(line, approved, trigger, one)),
+    last.length > 0 && [h("h3", {}, "Asked last by agents and people"), askedList(last)],
+    versions.filter((one) => one.state !== "waiting").map(part));
+}
+
+function triggerPart(line, approved, name, one) {
+  const { by, why } = one.stopped ?? {};
+  return h("section", { "aria-label": `The trigger ${name}` }, h("h3", {}, "Trigger ", h("bdi", {}, name)),
+    h("p", {}, one.stopped ? stage("dropped", "Stopped") : stage("claimed", "Asks by itself"), ` It asked ${one.asked} of ${one.most} times today.`),
+    why && h("p", { class: "alert" }, h("bdi", {}, sentence(why))),
+    by === "failures" && (decides ? judgeRow(line.key, approved.version, { approve: true, words: `Approve version ${approved.version} again` })
+      : h("p", { class: "soft small" }, "It starts again when a person approves the bundle again.")),
+    askedList(one.last));
+}
+
+const askedList = (all) => h("ul", { class: "plain-list small" }, all.map((one) => h("li", {}, taskLink(one.task, one.title), " ",
+  one.refused ? stage("dropped", "Answer refused") : one.stage === "dropped" ? stage("dropped", "Failed") : one.stage === "done" ? stage("done", "Answered") : stage(one.stage),
+  " ", h("bdi", { class: "soft" }, `by ${one.asked_by} `), when(one.asked_at),
+  one.why && h("div", { class: "words" }, one.why))));
+
+function versionPart(name, one, before) {
+  const [look, words] = JUDGED[one.state];
+  const { tools = {}, triggers = {} } = one.bundle ?? {};
+  const on = (it) => (it.on === "time" ? `Every day at ${it.at} UTC` : it.on === "changed" ? `When a fact changes in ${it.scope}` : `When a person approves something in ${it.scope}`);
+  const runs = (it) => (it.agent ? ["Answered by the agent ", h("bdi", {}, it.agent)] : ["Runs ", h("code", {}, it.run.join(" "))]);
+  const more = (it) => [it.reads?.length > 0 && `, reads ${it.reads.join(", ")}`, it.env?.length > 0 && `, needs the settings ${it.env.join(", ")}`, it.first?.length > 0 && `, after ${it.first.join(", ")}`];
+  const changed = one.files.filter((file) => file.change !== "same");
+  const same = one.files.length - changed.length;
+  return h("section", { class: "newer", "aria-label": `Version ${one.version}` },
+    h("h3", {}, link(address(name, one.version), `Version ${one.version}`), " ", h("span", { class: `state ${look}` }, words)),
+    h("p", { class: "soft small" }, "Written by ", h("bdi", {}, one.by ?? "someone"), " ", when(one.at), one.decided_by && [`. ${words} by `, h("bdi", {}, one.decided_by), " ", when(one.decided_at)]),
+    one.problem && h("p", { class: "alert bad" }, sentence(one.problem)),
+    h("dl", { class: "facts-of" },
+      Object.entries(tools).map(([tool, it]) => h("div", {}, h("dt", {}, h("bdi", {}, tool)), h("dd", { class: "words" }, it.about, h("div", { class: "soft small" }, runs(it), more(it))))),
+      Object.entries(triggers).map(([trigger, it]) => h("div", {}, h("dt", {}, h("bdi", {}, trigger)), h("dd", { class: "words" }, `${on(it)}, it asks ${it.ask}: ${it.question}`)))),
+    before !== null && h("p", {}, `${many(changed.length, "file")} ${changed.length === 1 ? "differs" : "differ"} from version ${before}${same ? `, and ${same} ${same === 1 ? "is" : "are"} the same` : ""}.`),
+    changed.map((file) => filePart(name, one.version, before, file)),
+    decides && judgeRow(name, one.version, { approve: one.state !== "approved" && !one.problem, refuse: one.state !== "refused" }));
+}
+
+/** One file, read when someone opens it. What changed since the approved version is marked. */
+function filePart(name, version, since, { path, change }) {
+  const words = { new: " (new)", changed: " (changed)", gone: " (gone)" }[change];
+  if (change === "gone") return h("p", {}, h("bdi", {}, path), words);
+  const mark = `${name} ${version} ${since} ${path}`;
+  const place = h("div", { class: "opened" });
+  const show = async () => {
+    const query = new URLSearchParams({ key: name, version, path, ...(since === null ? {} : { since }) });
+    if (!files.read.has(mark)) {
+      place.replaceChildren(h("p", { class: "soft" }, "Opening…"));
+      try {
+        files.read.set(mark, await ask(`/api/file?${query}`));
+      } catch (error) {
+        return place.replaceChildren(h("p", { class: "alert bad" }, sentence(error.message)));
+      }
+    }
+    const found = files.read.get(mark);
+    place.replaceChildren();
+    drawOpened(place, { key: name, version, since, path, source: found.source, title: path }, found);
+  };
+  const box = h("details", { open: files.open.has(mark) ? true : null, ontoggle: () => {
+    if (!box.open) return files.open.delete(mark);
+    files.open.add(mark);
+    if (!place.hasChildNodes()) show();
+  } }, h("summary", { "data-name": `file ${mark}` }, h("bdi", {}, path), words), place);
+  // Drawn at once, so that the page keeps its height when it is drawn again.
+  if (box.open && files.read.has(mark)) show();
+  return box;
 }
 
 // ---- Activity ----
@@ -906,6 +1008,7 @@ function fromTask(view) {
   const [found, doubt] = [maker(view), inDoubt(view)];
   return h("div", {}, found && h("p", { class: "origin" }, "Made in the task ", taskLink(found.task, found.title)),
     isPlaybook(view.value) && h("p", { class: "origin" }, link(amongPlaybooks(view.key), "Read it as a playbook")),
+    /^(.+\/)?plugins\/[^/]+$/.test(view.key) && h("p", { class: "origin" }, link("/plugins", "See what its tools did")),
     doubt && h("p", { class: "alert" }, "This version is in doubt: a person refused a playbook that was used for it."));
 }
 

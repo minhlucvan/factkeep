@@ -185,6 +185,11 @@ version here. The settings of the scripts, such as a password, are in the file t
         #[command(subcommand)]
         command: Option<RunnerCommand>,
     },
+    /// Try a bundle of tools before you hand it in
+    Plugin {
+        #[command(subcommand)]
+        command: PluginCommand,
+    },
     /// Bring an agent, which is a folder of files
     Agent {
         #[command(subcommand)]
@@ -222,6 +227,20 @@ Examples:
     /// Stands between the runner and a script
     #[command(hide = true)]
     Guard,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PluginCommand {
+    /// Run each script of a folder with invented requests, and say what a runner would refuse
+    #[command(after_help = "\
+Example: factkeep plugin test sales
+The code of the folder runs at once, on this computer and with your rights, and nobody has to approve it. Read a folder
+that is not yours first. No store is opened, and no script gets a key. For a request of your own, write what the tool
+would get into requests/TOOL.json in the folder. A setting that a tool names comes from your environment.")]
+    Test {
+        /// The folder with the plugin.toml
+        folder: PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]

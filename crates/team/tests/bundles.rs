@@ -10,8 +10,8 @@ use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
 use factkeep_contract::{Act, Fact, Key, Kind, State, Status, Store, Version};
 use factkeep_team::files::Files;
 use factkeep_team::shapes::{
-    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, NewTask, Push, Queried, Query, Role, Stage, TriggerAsk,
-    Triggered, Who,
+    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, NewTask, PluginLine, Push, Queried, Query, Role, Stage,
+    StoppedBy, TriggerAsk, TriggerLine, Triggered, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -45,6 +45,8 @@ over_both! {
     nobody_takes_the_place_of_an_event
     what_lies_below_plugins_is_no_event
     a_new_approval_gives_no_second_day
+    a_tool_gets_only_so_many_facts
+    the_page_names_the_runner_and_what_was_refused
 }
 
 const SALES: &str = r#"
@@ -152,6 +154,12 @@ impl<S: Store> Shop<S> {
         let held = self.take(&agent("runner"), task).unwrap().held;
         let give_up = GiveUp { held, note: why.into(), drop: true };
         block_on(self.world.team.give_up(&agent("runner"), &give_up)).unwrap();
+    }
+
+    /// The trigger of the only bundle, as people see it.
+    fn trigger(&self) -> TriggerLine {
+        let mut page = block_on(self.world.team.plugins(&ana())).unwrap().plugins.remove(0);
+        page.triggers.remove("price-moved").unwrap()
     }
 
     fn take(&self, who: &Who, task: &Key) -> Result<Claimed, Error> {
@@ -657,6 +665,13 @@ fn bundles_that_start_each_other_end<S: Store>(world: World<S>) {
         task = shop.world.push(&agent("runner"), &push).unwrap().tasks.remove(0);
     }
     assert_eq!(asked, 5, "the tenth task below another is the last");
+    let page = block_on(shop.world.team.plugins(&ana())).unwrap().plugins;
+    let deep = |line: &PluginLine| line.triggers["price-moved"].stopped.as_ref().map(|stopped| stopped.by);
+    assert_eq!(
+        page.iter().filter_map(deep).collect::<Vec<_>>(),
+        [StoppedBy::Depth],
+        "one of them went too deep"
+    );
     let told = shop.told();
     assert!(told.len() == 1 && told[0].contains("10") && told[0].contains("price-moved"), "{told:?}");
 }
@@ -667,12 +682,17 @@ fn too_many_changes_ask_only_so_often<S: Store>(world: World<S>) {
     (0..50).for_each(|number| shop.price(&format!("tea-{number}"), number));
     let fired = shop.fire();
     assert_eq!((fired.asked.len(), fired.stopped.len()), (3, 1));
+    let page = shop.trigger();
+    assert_eq!((page.asked, page.most, page.last.len()), (3, 3, 3));
+    let stopped = page.stopped.unwrap();
+    assert!(stopped.by == StoppedBy::Day && stopped.why.contains("tomorrow"), "{stopped:?}");
     shop.price("milk", 1);
     assert_eq!(shop.fire(), Triggered::default(), "one note is enough");
     let told = shop.told();
     assert!(told.len() == 1 && told[0].contains("per_day") && told[0].contains('3'), "{told:?}");
     // The next day it asks for what happens then, and not for the rest of yesterday.
     shop.world.later(24 * 60);
+    assert_eq!((shop.trigger().asked, shop.trigger().stopped), (0, None));
     assert_eq!(shop.fire(), Triggered::default());
     shop.price("milk", 2);
     assert_eq!(shop.fire().asked.len(), 1);
@@ -843,4 +863,40 @@ fn what_lies_below_plugins_is_no_event<S: Store>(world: World<S>) {
     assert_eq!(shop.fire(), Triggered::default());
     shop.price("tea", 1);
     assert_eq!(shop.fire().asked.len(), 1);
+}
+
+/// An answer rests on each fact that its tool got, so their number has an end.
+fn a_tool_gets_only_so_many_facts<S: Store>(world: World<S>) {
+    let shop = shop(world).approved();
+    let fill = |numbers: std::ops::Range<u32>| {
+        let fact = |number| json!({"key": format!("shop/orders/more-{number}"), "set": {"value": number, "kind": "observed"}});
+        shop.world.push(&ana(), &Push { facts: numbers.map(fact).collect(), ..nothing(None) }).unwrap();
+    };
+    // Two are there already.
+    fill(0..500);
+    fill(500..998);
+    let asked = shop.ask(&ana()).unwrap();
+    assert!(shop.take(&agent("runner"), &asked.task).is_ok());
+    fill(998..999);
+    let refused = shop.ask(&agent("planner")).unwrap_err().to_string();
+    assert!(refused.contains("1001 facts") && refused.contains("smaller scopes"), "{refused}");
+}
+
+fn the_page_names_the_runner_and_what_was_refused<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let page = || block_on(shop.world.team.plugins(&ana())).unwrap().plugins.remove(0);
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    assert_eq!(page().seen, None, "a question is no runner");
+    asked.blocked_by.iter().for_each(|part| shop.answers(part, "A table"));
+    let seen = page().seen.unwrap();
+    assert_eq!(seen.by, "agents/runner");
+    // An agent that works on its part is not the runner.
+    shop.world.later(5);
+    let claimed = shop.take(&agent("analyst"), &asked.task).unwrap();
+    assert_eq!(page().seen, Some(seen));
+    shop.world.push(&agent("analyst"), &answer(&claimed, "Order tea")).unwrap();
+    let last = page().last.remove(0);
+    assert_eq!((page().answered, last.stage, last.refused), (1, Stage::Done, false));
+    shop.world.judge(shop.look(&asked.task).answer.unwrap().key.as_str(), 1, Act::Refuse);
+    assert!(page().last[0].refused);
 }

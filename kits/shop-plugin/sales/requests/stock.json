@@ -1,0 +1,12 @@
+{
+  "protocol": 1,
+  "tool": "stock",
+  "question": "What must be ordered now?",
+  "event": null,
+  "facts": [
+    { "key": "shop/orders/2026-05", "version": 1, "value": { "milk": 140, "tea": 95 }, "status": "supported" },
+    { "key": "shop/stock/milk", "version": 1, "value": 20, "status": "supported" },
+    { "key": "shop/stock/tea", "version": 1, "value": 400, "status": "supported" }
+  ],
+  "inputs": []
+}

@@ -167,6 +167,7 @@ What next:
 | Use a folder of Markdown notes that you already have | [Existing notes](docs/existing-notes.md) |
 | Start a wiki for a team from a folder that works | [Team wiki](kits/team-wiki/README.md) |
 | Start one agent for each task, again and again | [Agent team](kits/agent-team/README.md) |
+| Give your agents a tool of your own, or let one run when a fact changes | [Shop plugin](kits/shop-plugin/README.md) |
 | Keep a copy of a server's facts in Git or SQLite | [Copies of a server](docs/edges.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
 | Read what agents made in a browser, and approve or refuse it | [Review](docs/review.md) |

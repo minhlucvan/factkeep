@@ -118,6 +118,32 @@ A trigger MUST NOT be started by the work of its own bundle, go deeper than the 
 - **WHEN** another event comes
 - **THEN** nothing is asked, and after a person approves the bundle again the next event is
 
+### Requirement: People see what a bundle does
+The page "Plugins" SHALL show each bundle with its tools and triggers, its last questions and how they ended, what waits for a decision with every file that differs from the approved version, and which runner answered last. A person who may approve SHALL decide there. An agent SHALL read the same at the same address.
+
+#### Scenario: A person looks at the plugins
+- **GIVEN** an approved bundle whose trigger stopped after five failures, and a newer version that waits
+- **WHEN** a person opens the page, and an agent reads the same address
+- **THEN** both see which version answers, which files the newer one changes, why the trigger stopped, and which runner was there last
+
+#### Scenario: A person approves a newer version
+- **GIVEN** a newer version of a bundle on the page
+- **WHEN** a person opens a changed file there and approves the version
+- **THEN** the changed lines were marked, and that version answers from then on
+
+### Requirement: A bundle can be tried before it is handed in
+`factkeep plugin test` SHALL run each script of a folder with invented requests, and say of each tool what a runner would refuse. It MUST say before it starts that the code runs on this computer without an approval. It MUST NOT open a store or use a login, and the script gets no key.
+
+#### Scenario: Someone tries a folder
+- **GIVEN** a folder with a good tool, and one whose answer rests on a fact that it was not given
+- **WHEN** someone tries it, in a project with a store and with a key in the environment
+- **THEN** they are told first that code runs here, the good tool passes, the other is named with the reason, and the store did not change
+
+#### Scenario: A script obeys a question
+- **GIVEN** a script that does what the text of a question orders, and one that answers a request it cannot know
+- **WHEN** someone tries them
+- **THEN** both fail, and each time the reason says what to change
+
 ### Requirement: Accounts stay separate
 A bundle, its questions, its answers and its triggers SHALL stay in one workspace. A runner MUST do only the work of the workspace that its login belongs to.
 

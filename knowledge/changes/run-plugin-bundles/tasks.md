@@ -23,8 +23,8 @@ The owner accepted the plan and the change to the Vision on 26 December 2026. Ea
 
 ## 4. People
 
-- [ ] 4.1 The page "Plugins". `cargo test -p factkeep-review`
-- [ ] 4.2 `factkeep plugin test FOLDER`, which tries a tool with invented requests, as the plugin standard says. `cargo test -p factkeep`
-- [ ] 4.3 A kit with the example bundle, guides, the glossary, the rest of `docs/limits.md`, the change in `D-plugin-standard`. `cargo xtask verify`
-- [ ] 4.4 Breaks on purpose: take out each limit and see a test fail. The runs go into `verification.md`
-- [ ] 4.5 The trial: agents with a bundle against agents that write their own script, on the same questions and money. Its rules are written first, and the owner sees them before a paid run
+- [x] 4.1 The page "Plugins". `cargo test -p factkeep --test server`
+- [x] 4.2 `factkeep plugin test FOLDER`, which tries a tool with invented requests, as the plugin standard says. `cargo test -p factkeep`
+- [x] 4.3 A kit with the example bundle, guides, the glossary, the rest of `docs/limits.md`, the change in `D-plugin-standard`. `cargo xtask verify`
+- [x] 4.4 Breaks on purpose: take out each limit and see a test fail. The runs go into `verification.md`
+- [ ] 4.5 The trial: agents with a bundle against agents that write their own script, on the same questions and money. Its rules are written first, and the owner sees them before a paid run. The rules are in [evals/plugins](../../../evals/plugins/RULES.md), and nothing has run

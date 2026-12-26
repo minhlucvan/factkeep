@@ -100,6 +100,13 @@ fn a_task_shows_where_it_belongs() {
     walk("scopes");
 }
 
+/// Scenario: plugin-bundles: A person approves a newer version
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_looks_at_the_plugins() {
+    walk("plugins");
+}
+
 /// Scenario: team-app: A person looks at the playbooks of one scope
 /// Scenario: team-app: A person sees who used a playbook
 /// Scenario: team-app: A better playbook waits

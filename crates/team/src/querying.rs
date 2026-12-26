@@ -83,7 +83,7 @@ pub fn folder_of(value: &Value) -> Option<BTreeMap<String, FileRef>> {
 
 /// Reads the bundle at this key, with the instructions of each tool that an agent answers, and says what is wrong with
 /// it. `file` reads one of its files by the SHA-256.
-fn read_bundle(
+pub fn read_bundle(
     key: &Key,
     value: &Value,
     file: impl Fn(&str) -> Result<Vec<u8>, String>,
@@ -120,6 +120,13 @@ pub fn bundle_from(key: &Key, text: &str) -> Result<Bundle, String> {
         Some(problem) => Err(format!("`{named}`: {problem}")),
         None => Ok(bundle),
     }
+}
+
+/// The name in the text of a `plugin.toml`, which is the last part of the key where it belongs.
+pub fn bundle_name(text: &str) -> Result<String, String> {
+    let bundle: Bundle =
+        factkeep_app::from_toml(text).map_err(|error| format!("`{}`: {error}", Bundle::FILE))?;
+    Ok(bundle.name)
 }
 
 /// The SHA-256 of a whole folder: of the paths, sizes and hashes of its files. A runner allows a version by it, so a

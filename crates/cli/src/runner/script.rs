@@ -149,6 +149,11 @@ fn with_last_words(wrong: &str, last: &str) -> String {
 
 const WORDS: &str = ". The last words of its error output:\n";
 
+/// Whether a script that failed said something about it.
+pub fn has_words(why: &str) -> bool {
+    why.contains(WORDS)
+}
+
 /// Starts the guard with the plan, and keeps its input open.
 fn start(plan: &Plan) -> std::io::Result<Child> {
     // Two that start at once could hold the input of each other open, and then none would hear that it is over.

@@ -8,7 +8,8 @@ use axum::http::StatusCode;
 use factkeep_contract::{Act, Artifact, At, CommitId, Key, Playbook, Record, Review, State, Store, Task};
 use factkeep_review::{Answer, Asked, Checked, Desk, field};
 use factkeep_team::shapes::{
-    BoardAsk, ChangedFact, Judge, Line, Origin, PlaybookLine, PlaybooksAsk, Reach, Role, Stage, Story,
+    BoardAsk, ChangedFact, Judge, Judged, Line, Origin, PlaybookLine, PlaybooksAsk, PluginLine, Reach, Role,
+    Stage, Story,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -195,6 +196,15 @@ pub(crate) fn playbooks(server: &Server, caller: &Caller, query: &str) -> Result
 fn scope_of(book: &Key) -> Option<&str> {
     let (folder, _) = book.as_str().rsplit_once('/')?;
     folder.strip_suffix(Playbook::FOLDER)?.strip_suffix('/')
+}
+
+/// The bundles of tools, with what waits for a decision first.
+pub(crate) fn plugins(caller: &Caller) -> Result<Value, Refused> {
+    let mut all = block_on(caller.workspace.team.plugins(&caller.who))?;
+    let waits =
+        |line: &PluginLine| line.versions.last().is_some_and(|version| version.state == Judged::Waiting);
+    all.plugins.sort_by_key(|line| !waits(line));
+    Ok(json!(all))
 }
 
 /// Every result that a person should look at again, with the playbook that a person refused.

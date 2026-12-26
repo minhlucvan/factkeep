@@ -37,8 +37,12 @@ impl Someone {
     }
 
     pub fn logged_in(server: &Server, key: &str) -> Self {
+        Self::logged_in_at(&server.address, key)
+    }
+
+    pub fn logged_in_at(address: &str, key: &str) -> Self {
         let someone = Self::new();
-        let output = someone.type_in(&["login", &format!("http://{}", server.address)], key);
+        let output = someone.type_in(&["login", &format!("http://{address}")], key);
         assert!(output.status.success(), "{}", err(&output));
         someone
     }

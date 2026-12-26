@@ -35,22 +35,22 @@ type Newest = (Reverse<Timestamp>, u32, Key);
 /// A task without its words, which can be long.
 pub(crate) struct Entry {
     version: Version,
-    title: String,
+    pub title: String,
     pub agent: Option<Key>,
     pub scope: Option<Key>,
     pub question: Option<Question>,
     pub asked_by: String,
-    asked_at: Timestamp,
+    pub asked_at: Timestamp,
     number: u32,
     parent: Option<Key>,
     depth: u32,
-    after: Vec<Key>,
+    pub after: Vec<Key>,
     inputs: Vec<Key>,
     locks: Vec<Key>,
     tries: u32,
     state: State,
     changed_at: Timestamp,
-    held_by: Vec<Holder>,
+    pub held_by: Vec<Holder>,
     /// The playbooks that its work used, and what it gave. Both are empty if it used none.
     used: Vec<Dependency>,
     outputs: Vec<Dependency>,
@@ -574,6 +574,12 @@ impl Index {
     /// What lies where bundles are.
     pub fn bundles(&self) -> Vec<Key> {
         self.bundles.iter().cloned().collect()
+    }
+
+    /// Every question to a tool, the newest first.
+    pub fn questions_asked(&self) -> impl Iterator<Item = (&Key, &Entry)> {
+        let all = self.all.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)));
+        all.filter(|(_, entry)| entry.question.is_some())
     }
 
     /// The questions that come after this one, and those after them.

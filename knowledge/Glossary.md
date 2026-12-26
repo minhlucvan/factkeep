@@ -30,7 +30,11 @@ One word for each thing, in code, specs and talk.
 | Lost | A place that is not in this version, or could be more than one | orphaned |
 | Decision | An approval or a refusal of one version | sign-off |
 | Seal | The mark on a decision that only the holder of the key can make | signature |
-| Plugin | A separate program that gives files, proposals or scores: a connector, renderer, processor, resolver or selector | extension, add-on |
+| Plugin | A separate program that gives files, proposals, scores or reports: a connector, renderer, processor, resolver, selector or tool | extension, add-on |
+| Tool | A plugin that answers a question with a report and facts. A script or an agent does it | function, action |
+| Bundle | A folder with a `plugin.toml` and its tools and triggers. It is an artifact, so a person approves each version | package |
+| Trigger | What makes a tool of its bundle answer by itself: a change, an approval or a time of day | hook, automation |
+| Runner | The program that answers questions to tools on the computer of a person who allows it | worker, executor |
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
 | Connector | A plugin that fills a folder from a source | sync, importer |

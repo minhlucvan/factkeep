@@ -14,9 +14,10 @@ use factkeep_team::shapes::{
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
 
+use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
-pub use office::{Me, Office, Waits, files_of};
+pub use office::{Me, Office, Waits, files_of, refusal};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -337,6 +338,12 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             desktop.query(tool, question, no_wait, wait, event)?
         }
         TeamCommand::Runner { once, settings, command } => runner::run(command, once, settings, desktop)?,
+        TeamCommand::Plugin { command: PluginCommand::Test { folder } } => {
+            if desktop.typed.is_some() {
+                return Err(Error::Invalid("a test opens no store: leave --store out".into()).into());
+            }
+            runner::trial::run(&folder, (desktop.clock)())?
+        }
         TeamCommand::Playbooks { scope } => {
             let ask = PlaybooksAsk { scope: scope.map(Place::into_key) };
             let all = desktop.office()?.0.playbooks(&ask)?;

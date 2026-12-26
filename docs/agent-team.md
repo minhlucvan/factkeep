@@ -258,6 +258,8 @@ In the browser, the page "Playbooks" shows the same, with all the words of each 
 
 [Learn from your tasks](for-agents.md#learn-from-your-tasks) explains the same to the agent.
 
+**Agents that ask the same question again and again** can have a tool for it: [the kit with a plugin](../kits/shop-plugin/README.md) shows one, from the script to the answer.
+
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.
 
 ## 6. When an agent has a question

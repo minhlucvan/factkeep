@@ -2,8 +2,8 @@ Facts with evidence, history and freshness
 
 Usage: factkeep [OPTIONS] <COMMAND>
 
-Commands. A key is like team/spend, and team/ is all below it:
-  get      Show facts by key, or all, or the page of a link
+Commands. A key is like team/spend. team/ is all below:
+  get      Show facts by key, or all, or a linked page
     factkeep get team/spend
   find     Find facts by words. Also --scope team/ --status stale --kind derived
     factkeep find spend
@@ -18,7 +18,7 @@ Commands. A key is like team/spend, and team/ is all below it:
     factkeep set team/spend --saw 1 --value 1240 --source june.md
   apply    Write many changes, all or none, from a file or -
     factkeep apply batch.json
-  history  KEY: show every version
+  history  KEY: every version
   link     KEY SOURCE: rest a fact on one more
   mv       FROM TO: move a fact, with every link
   due      Facts to look at again
@@ -40,12 +40,13 @@ For a team. Each --help has an example:
   approve  KEY --saw N: accept it
   refuse   KEY WHY --saw N
   give-up  Give it back
-  assign   Give tasks to others
+  assign   Give out tasks
   outbox   What you asked for
   claim    Claim without a folder
   playbooks  What was learned
   query    TOOL 'QUESTION': ask a tool
   runner   Answer for tools
+  plugin   test FOLDER: try tools
   agent    pull NAME: get an agent
   artifact get KEY, or put KEY PATH
 
@@ -54,7 +55,7 @@ Fields for add and set. In a batch, write _ for -:
   --status  proposed (default), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
   --public, --valid-from, --valid-until, --due  Days: public, true from, true until, look again
-A batch adds a fact, or with `saw` changes one. batch.json:
+With `saw`, a batch changes a fact. batch.json:
   [{"key": "team/spend", "saw": 2, "set": {"value": 1260, "source": "july.md"}},
    {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]
 

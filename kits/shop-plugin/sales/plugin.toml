@@ -1,0 +1,29 @@
+name = "sales"
+version = "0.1.0"
+protocol = 1
+
+[tools.months]
+about = "What each month sold, and which one was best"
+run = ["python3", "months.py"]
+reads = ["shop/orders"]
+time_limit = 20
+
+[tools.stock]
+about = "What runs out within two weeks"
+run = ["python3", "stock.py"]
+reads = ["shop/orders", "shop/stock"]
+time_limit = 20
+
+[tools.report]
+about = "One page for the owner: what sold, and what to order"
+agent = "agents/analyst"
+instructions = "report.md"
+first = ["months", "stock"]
+time_limit = 600
+
+[triggers.stock-moved]
+on = "changed"
+scope = "shop/stock"
+ask = "stock"
+question = "What must be ordered now?"
+per_day = 20

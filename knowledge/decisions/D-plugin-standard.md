@@ -3,16 +3,18 @@ id: D-plugin-standard
 type: decision
 date: 2026-12-25
 status: active
-title: One plugin standard, with three shapes of answer
+title: One plugin standard, with four shapes of answer
 ---
 
-# One plugin standard, with three shapes of answer
+# One plugin standard, with four shapes of answer
 
 ## Decision
 
 The owner accepted this on 25 December 2026.
 
-This adds the details to [[D-plugins-are-programs]] and keeps all its limits. The five kinds give back only three shapes, so there are three things to learn and test, not five.
+This adds the details to [[D-plugins-are-programs]] and keeps all its limits. The six kinds give back only four shapes, so there are four things to learn and test, not six.
+
+The fourth shape came on 26 December 2026 with the change `run-plugin-bundles`. It is the only one that is built.
 
 | Kind | Gets | Gives back | Shape |
 | --- | --- | --- | --- |
@@ -21,12 +23,15 @@ This adds the details to [[D-plugins-are-programs]] and keeps all its limits. Th
 | Processor | one document | facts with quotes | proposals |
 | Resolver | a fact, with what it rests on | a new value | proposals |
 | Selector | a question, with the facts found | a score for each, and which to leave out | scores |
+| Tool | a question, with the facts that it may read | a page in Markdown, with facts that name what they rest on | report |
 
 **A store is not a plugin.** It is a Rust crate that implements the store contract, and `crates/conformance` proves it. A store decides what is kept, so it may not be a program that advises.
 
 **A connector only fills a folder.** From there it is a tracked folder like any other, with the same rules. Large files then never pass through JSON. For many sources a known tool already fills the folder: see [[Q-connectors-are-folders]].
 
 ## What describes a plugin
+
+This is for the first five kinds, and not built. **A tool is in a bundle:** a `plugin.toml` with `[tools.NAME]` for each, which lies in the store as an artifact, so that a person approves each version. Its form is in the design of `run-plugin-bundles`, and [the kit](../../kits/shop-plugin/README.md) has one that works.
 
 A folder with one file, `plugin.toml`:
 
@@ -61,6 +66,8 @@ sends_to = []
 - only facts from the request are scored
 - text that gives orders is not obeyed
 - a wrong request ends in a clear error, not in silence
+
+For tools it is built, as `factkeep plugin test FOLDER`. A tool may read a database, so another answer the second time is told and is no failure. There is no quote to check, and nothing is scored: each fact must rest on facts from the request. The test also says before it starts that it runs code that nobody approved.
 
 The same checks run on every real answer, because a test proves only what it tried. The idea is from [Airbyte](https://docs.airbyte.com/platform/connector-development/testing-connectors/connector-acceptance-tests-reference.md), where one suite tests every connector.
 
@@ -101,4 +108,4 @@ One kind, one plugin by us, and one by a person who has never seen the code, in 
 
 ## What would reverse it
 
-The three shapes do not fit the second real plugin, or one program for each request is too slow in measured use.
+The four shapes do not fit the next real plugin, or one program for each request is too slow in measured use.
