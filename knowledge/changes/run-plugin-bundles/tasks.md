@@ -1,0 +1,30 @@
+# Tasks
+
+Not before the owner accepts the plan and the change to the Vision. Each step ends with something that works.
+
+## 1. Ask a script
+
+- [ ] 1.1 Contract: `plugin.toml`, the request, the answer, and what a task keeps of a question. `cargo test -p factkeep-contract`
+- [ ] 1.2 A failing test for each scenario of this part, with the red run in `verification.md`. `cargo test -p factkeep-team -p factkeep`
+- [ ] 1.3 Core and team: a whole bundle, its approved version, a question as tasks. `cargo test -p factkeep-core -p factkeep-team`
+- [ ] 1.4 The runner: allow, claim, start, limits, the clean environment, the answer. `cargo test -p factkeep`
+- [ ] 1.5 `query` on the command line, over HTTP and over MCP, inside the limit of 10,000 characters. `cargo test -p factkeep -p factkeep-server -p factkeep-mcp`
+
+## 2. An agent gathers and reports
+
+- [ ] 2.1 Tools with `first`, and agent tools with their instructions. `cargo test -p factkeep-team`
+- [ ] 2.2 The runner starts an agent program for a waiting task, with its limits. A test uses a stand-in for the agent. `cargo test -p factkeep`
+- [ ] 2.3 One real run with a real agent on the example bundle, with its cost in `verification.md`
+
+## 3. Events
+
+- [ ] 3.1 The rules for when a trigger asks and when it stops, as pure rules. `cargo test -p factkeep-core`
+- [ ] 3.2 The three triggers, `--event`, and going on after a stop. `cargo test -p factkeep-team -p factkeep`
+
+## 4. People
+
+- [ ] 4.1 The page "Plugins". `cargo test -p factkeep-review`
+- [ ] 4.2 `factkeep plugin test FOLDER`, which tries a tool with invented requests, as the plugin standard says. `cargo test -p factkeep`
+- [ ] 4.3 A kit with the example bundle, guides, the glossary, `docs/limits.md`, the change in `D-plugin-standard`. `cargo xtask verify`
+- [ ] 4.4 Breaks on purpose: take out each limit and see a test fail. The runs go into `verification.md`
+- [ ] 4.5 The trial: agents with a bundle against agents that write their own script, on the same questions and money. Its rules are written first, and the owner sees them before a paid run
