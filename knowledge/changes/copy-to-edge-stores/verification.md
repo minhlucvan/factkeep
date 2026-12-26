@@ -47,7 +47,7 @@ So 10,000 commits would take from about half an hour, by the second table, to ab
 
 ### After the vault reads only new commits
 
-With [the change](../read-only-new-commits/verification.md), the vault took all 10,000 commits in 27 minutes, and no commit got slower. All 15,747 versions and 123 past views agree. The first two points below are built, in that change and in [the one for keys](../refuse-long-key-parts/verification.md).
+With the change (`read-only-new-commits`), the vault took all 10,000 commits in 27 minutes, and no commit got slower. All 15,747 versions and 123 past views agree. The first two points below are built, in that change and in the one for keys (`refuse-long-key-parts`).
 
 ### What this asks of the design
 
