@@ -81,7 +81,7 @@ function svg(tag, props, ...children) {
 }
 
 /** The space that this page is about, such as `/s/3fa9`. It is empty if the browser knows only one. */
-const SPACE = /^\/s\/[^/]+/.exec(location.pathname)?.[0] ?? "";
+let SPACE = /^\/s\/[^/]+/.exec(location.pathname)?.[0] ?? "";
 /** The address of the page without its space. */
 const pathHere = () => location.pathname.slice(SPACE.length) || "/";
 /** The same address in the space of this page. One that names a space already stays as it is. */

@@ -1,0 +1,280 @@
+// The pages of a space: the list at the side, search, reading and history. It uses the functions of `app.js` and
+// `team.js`, and keeps their rule: whatever anyone wrote only ever becomes text.
+"use strict";
+
+/** All scripts of the app share their names, so this one keeps its own to itself. */
+const spacePages = (() => {
+
+/** Addresses are written here as if there were one space. `h` and `ask` put the space before them, and `inside` does it
+    for the address bar. */
+const PAGES = "/pages/";
+const pageAddress = (name, version) => name ? `${PAGES}${name}${version ? `?v=${version}` : ""}` : PAGES.slice(0, -1);
+const inPages = (path) => path === pageAddress() || path.startsWith(PAGES);
+const api = (path, query) => ask(`/api/${path}${query ? `?${new URLSearchParams(query)}` : ""}`);
+
+const lastPart = (name) => name.slice(name.lastIndexOf("/") + 1);
+const parents = (name) => name.split("/").slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join("/"));
+const byWhom = (by) => host.who(by?.person ?? by?.agent);
+
+/** The places that are open in the list, and what stands in each. The first place of all has no name. */
+const tree = { open: new Set([""]), known: new Map(), turn: 0 };
+
+function pagesPlace(path, query) {
+  const name = path.slice(PAGES.length);
+  const withTree = async (asked) => (await Promise.all([asked, loadTree()]))[0];
+  if (!name && query.has("find")) return { ask: () => withTree(askFound(query.get("find"))), draw: drawFound, fresh: freshList };
+  if (!name) return { ask: () => withTree(askBelow("")), draw: drawPlace, fresh: async (found) => { if (arePages(found)) await again(); } };
+  return { ask: () => askPage(name, query), draw: (view) => view.doc ? drawPage(view) : drawPlace(view), fresh: (found) => freshPage(name, found) };
+}
+
+// ---- The list at the side ----
+
+/** Everything in one place, also if it comes in several parts. */
+async function placesIn(name) {
+  const places = [];
+  for (;;) {
+    const { places: part, total } = await api("pages", { in: name, after: places.at(-1)?.key ?? "" });
+    places.push(...part);
+    if (!part.length || places.length >= total) return places;
+  }
+}
+
+async function loadTree() {
+  const turn = ++tree.turn;
+  const names = [...tree.open];
+  const found = await Promise.all(names.map(placesIn));
+  if (turn !== tree.turn) return;
+  names.forEach((name, at) => tree.known.set(name, found[at]));
+  drawSide();
+}
+
+function showSide(is) {
+  document.body.classList.toggle("paged", is);
+  if (!is) {
+    if ($("side")) $("side").hidden = true;
+    return;
+  }
+  if (!$("side")) {
+    const find = h("input", { type: "search", "data-name": "find", placeholder: "Find a page", "aria-label": "Find a page", oninput: soon });
+    const list = h("div", { id: "tree" });
+    const side = h("nav", { id: "side", "aria-label": "All pages", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(), find, list);
+    $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "All pages"), side);
+  }
+  $("side").hidden = false;
+  const box = field_("find");
+  // What a person types is never taken away under them.
+  if (document.activeElement !== box) box.value = new URLSearchParams(location.search).get("find") ?? "";
+  drawSide();
+}
+
+const field_ = (name) => document.querySelector(`[data-name="${name}"]`);
+
+/** On a narrow screen the list stands above the page, and only when someone wants it. */
+function toggleSide(open = !document.body.classList.contains("side-open")) {
+  document.body.classList.toggle("side-open", open);
+  $("all-pages").setAttribute("aria-expanded", String(open));
+  if (!open) $("all-pages").focus();
+}
+
+function drawSide() {
+  const list = $("tree");
+  if (!list || !tree.known.has("")) return;
+  const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.name : null;
+  list.replaceChildren(drawPlaces(""));
+  if (!tree.known.get("").length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
+  if (pressed) [...list.querySelectorAll("[data-name]")].find((it) => it.dataset.name === pressed)?.focus({ preventScroll: true });
+}
+
+function drawPlaces(place) {
+  const here = pathHere().slice(PAGES.length);
+  return h("ul", {}, (tree.known.get(place) ?? []).map(({ key: name, page, below }) => {
+    const title = page?.title ?? lastPart(name);
+    const open = tree.open.has(name);
+    const turn = () => {
+      if (open) tree.open.delete(name);
+      else tree.open.add(name);
+      drawSide();
+      if (!open) loadTree().catch((error) => news(sentence(error.message)));
+    };
+    return h("li", {},
+      h("div", { class: "place-row" },
+        below ? h("button", { type: "button", class: "turn", "data-name": `turn ${name}`, "aria-expanded": String(open), "aria-label": `Pages below ${plain(title)}`, onclick: turn }) : h("span", { class: "turn" }),
+        h("a", { href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, "aria-current": name === here ? "page" : null }, h("bdi", {}, title))),
+      open && below ? drawPlaces(name) : null);
+  }));
+}
+
+/** What the editor cannot open, such as a table or an image, is still shown by the page that knows it. */
+const placeAddress = (name, page) => page && !page.opens ? address(name) : pageAddress(name);
+
+function goTo(event) {
+  document.body.classList.remove("side-open");
+  $("all-pages")?.setAttribute("aria-expanded", "false");
+  follow(event);
+}
+
+/** Tasks and decisions are written all the time, and none of them is a page. */
+const arePages = (found) => !found.length || found.some(({ key: name }) => !name.startsWith("sys/"));
+
+async function freshList(found) {
+  if (arePages(found)) await loadTree();
+}
+
+// ---- Search ----
+
+let typed = null;
+function soon(event) {
+  const words = event.currentTarget.value;
+  clearTimeout(typed);
+  typed = setTimeout(() => {
+    const to = words.trim() ? `${pageAddress()}?${new URLSearchParams({ find: words })}` : pageAddress();
+    // One search is one step back, however many letters it had.
+    const more = pathHere() === pageAddress() && new URLSearchParams(location.search).has("find");
+    history[more ? "replaceState" : "pushState"](null, "", inside(to));
+    open(false);
+  }, 150);
+}
+
+const askFound = async (words) => ({ words, ...await api("pages/find", { words }) });
+
+function drawFound({ words, found, total }) {
+  header();
+  document.title = `${plain(words)} · Factkeep`;
+  const rows = found.map(({ key: name, title, line, opens }) => h("li", {},
+    h("a", { href: placeAddress(name, { opens }), onclick: goTo }, h("bdi", {}, title)),
+    h("p", { class: "soft small" }, key(name)),
+    line && h("p", { class: "line" }, line)));
+  $("main").replaceChildren(h("article", { class: "page" }, h("h1", {}, "Found"),
+    h("p", { class: "soft", role: "status" }, total ? (total > found.length ? `The best ${found.length} of ${total} pages` : many(total, "page")) : words.trim() ? "No page has these words. Try fewer, or another one." : "Type a word."),
+    h("ul", { class: "found" }, rows)));
+}
+
+// ---- One place ----
+
+const askBelow = async (name) => ({ key: name, places: await placesIn(name) });
+
+function belowList(places) {
+  return h("ul", { class: "below" }, places.map(({ key: name, page, below }) => h("li", {},
+    h("a", { href: placeAddress(name, page), onclick: goTo }, h("bdi", {}, page?.title ?? lastPart(name))),
+    h("span", { class: "soft small" }, below ? many(below, "page") + " below" : ""))));
+}
+
+function drawPlace({ key: name, places }) {
+  header();
+  const title = name ? lastPart(name) : "Pages";
+  document.title = `${plain(title)} · Factkeep`;
+  const none = name ? "There is no page here. Look for it in the list." : "There are no pages yet.";
+  $("main").replaceChildren(crumbs(name), h("article", { class: "page" }, h("h1", {}, h("bdi", {}, title)),
+    places.length ? belowList(places) : h("p", { class: "soft" }, none)));
+}
+
+/** The way down to a page. A place that has a page is called as that page. */
+function crumbs(name) {
+  const called = (place) => {
+    const row = tree.known.get(place.includes("/") ? place.slice(0, place.lastIndexOf("/")) : "")?.find((one) => one.key === place);
+    return row?.page?.title ?? lastPart(place);
+  };
+  return h("nav", { class: "crumbs", "aria-label": "Where this page lies" }, parents(name).map((place) => h("a", { href: pageAddress(place), onclick: goTo }, h("bdi", {}, called(place)))));
+}
+
+// ---- One page ----
+
+async function askPage(name, query) {
+  [...parents(name), name].forEach((place) => tree.open.add(place));
+  const version = query.get("v");
+  const [view, below] = await Promise.all([
+    api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => { if (error.status !== 404) throw error; }),
+    askBelow(name),
+    loadTree(),
+  ]);
+  return view ? { ...view, places: below.places } : below;
+}
+
+function drawPage(view) {
+  header();
+  document.title = `${plain(view.title)} · Factkeep`;
+  const older = view.version !== view.newest;
+  const history = h("section", { class: "history", hidden: true, "aria-label": "History" }, h("h2", {}, "History"),
+    h("ol", {}, view.history.map(({ version, from, by, at }) => h("li", {},
+      h("a", { href: pageAddress(view.key, version === view.newest ? null : version), onclick: goTo, "aria-current": version === view.version ? "true" : null }, from === version ? `Version ${version}` : `Versions ${from} to ${version}`),
+      h("span", { class: "soft small" }, h("bdi", {}, byWhom(by)), ", ", when(at))))));
+  const turn = (event) => {
+    history.hidden = !history.hidden;
+    event.currentTarget.setAttribute("aria-expanded", String(!history.hidden));
+  };
+  // `add` leaves out what is not there, and `replaceChildren` would write “false”.
+  $("main").replaceChildren();
+  add($("main"), [
+    h("div", { class: "page-bar" }, crumbs(view.key),
+      h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
+      h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment")),
+    history,
+    older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
+    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc),
+      view.places.length > 0 && h("section", { "aria-label": "Pages below" }, h("h2", {}, "Pages below"), belowList(view.places)))]);
+}
+
+/** The text never changes under the reader. The list may. */
+async function freshPage(name, found) {
+  await freshList(found);
+  const [view, turn] = [state.view, state.turn];
+  if (!view.doc) return arePages(found) ? again() : undefined;
+  if (found.length && !found.some((one) => one.key === name)) return;
+  const { newest } = await api("page", { key: name });
+  if (turn !== state.turn || newest === view.newest) return;
+  view.newest = newest;
+  news("There is a newer version of this page.", "Show it", () => {
+    window.history.pushState(null, "", inside(pageAddress(name)));
+    open(false, () => $("main"));
+  });
+}
+
+// ---- The parts of a page ----
+
+const partsOf = (node) => (node.content ?? []).map(part);
+/** Only these lead anywhere. The browser asks no other address for anything until a person presses one. */
+const OUTSIDE = /^(https?:\/\/|mailto:)/i;
+const SIDES = new Set(["left", "center", "right"]);
+
+function part(node) {
+  switch (node.type) {
+    case "front": return h("details", { class: "front" }, h("summary", {}, "Properties"), h("pre", {}, node.attrs.text));
+    case "paragraph": return h("p", {}, line(node));
+    case "heading": return h(`h${Math.min(node.attrs.level + 1, 6)}`, {}, line(node));
+    case "blockquote": return h("blockquote", {}, partsOf(node));
+    case "horizontalRule": return h("hr");
+    case "codeBlock": return h("pre", {}, h("code", {}, (node.content ?? []).map(({ text }) => text)));
+    case "bulletList": return h("ul", {}, node.content.map(item));
+    case "orderedList": return h("ol", { start: node.attrs.start }, node.content.map(item));
+    case "table": return h("div", { class: "wide", tabindex: "0", role: "region", "aria-label": "Table" }, h("table", {}, node.content.map((row) => h("tr", {}, row.content.map(cell)))));
+    default: return h("pre", { class: "as-is" }, node.attrs?.text ?? "");
+  }
+}
+
+function item(node) {
+  const { done } = node.attrs;
+  if (done === null) return h("li", {}, partsOf(node));
+  return h("li", { class: "to-do" }, h("input", { type: "checkbox", checked: done, disabled: true, "aria-label": done ? "Done" : "Not done" }), h("div", {}, partsOf(node)));
+}
+
+const cell = (node) => h(node.type === "tableHeader" ? "th" : "td", { class: SIDES.has(node.attrs.side) ? `to-${node.attrs.side}` : null }, node.content.map(line));
+
+function line(node) {
+  return (node.content ?? []).map((word) => {
+    if (word.type === "wrap") return " ";
+    if (word.type === "hardBreak") return h("br");
+    let shown = word.type === "asIsWords" ? h("span", { class: "as-is" }, word.attrs.text) : document.createTextNode(plain(word.text));
+    for (const { type, attrs } of word.marks ?? []) {
+      if (type === "bold") shown = h("strong", {}, shown);
+      else if (type === "italic") shown = h("em", {}, shown);
+      else if (type === "strike") shown = h("s", {}, shown);
+      else if (type === "code") shown = h("code", {}, shown);
+      else if (type === "link" && OUTSIDE.test(attrs.href)) shown = h("a", { href: attrs.href, target: "_blank", rel: "noopener noreferrer", title: plain(attrs.href) }, shown);
+      else if (type === "link") shown = h("span", { class: "elsewhere", title: plain(attrs.href) }, shown);
+    }
+    return shown;
+  });
+}
+
+return { inPages, pagesPlace, showSide, pageAddress, PAGES };
+})();

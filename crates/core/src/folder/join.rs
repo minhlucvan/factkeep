@@ -13,7 +13,7 @@ struct Change<'a> {
 
 /// Joins two texts that both began as `base`. `None` if they changed the same place or lines beside each other in two
 /// ways, or if they are too long to compare.
-pub fn joined(base: &str, one: &str, other: &str) -> Option<String> {
+pub fn joined_lines(base: &str, one: &str, other: &str) -> Option<String> {
     if one == other || other == base {
         return Some(one.into());
     }

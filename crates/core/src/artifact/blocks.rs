@@ -138,7 +138,7 @@ fn leaves(path: String, value: &Value, rows: &mut Vec<Vec<String>>) {
 }
 
 /// The parser of every document, so that all who read one read the same.
-pub(super) fn parser(markdown: &str) -> Parser<'_> {
+pub(crate) fn parser(markdown: &str) -> Parser<'_> {
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     Parser::new_ext(markdown, options)
 }

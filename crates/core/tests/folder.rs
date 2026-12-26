@@ -3,7 +3,7 @@
 use factkeep_contract::{Folder, Key, LeftOut, Part};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
+    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
 };
 
 fn key(text: &str) -> Key {
@@ -475,11 +475,11 @@ fn changes_that_do_not_touch_are_joined() {
         ("one\r\ntwo\nA\nthree\nfour\nfive", "one\r\ntwo\nB\nthree\nfour\nfive", None),
         ("", "one\r\ntwo\nthree\nfour\nfive\nsix", None),
     ] {
-        assert_eq!(joined(base, one, other).as_deref(), both, "{one:?} {other:?}");
-        assert_eq!(joined(base, other, one).as_deref(), both, "{other:?} {one:?}");
+        assert_eq!(joined_lines(base, one, other).as_deref(), both, "{one:?} {other:?}");
+        assert_eq!(joined_lines(base, other, one).as_deref(), both, "{other:?} {one:?}");
     }
-    assert_eq!(joined("", "a", "b"), None);
-    assert_eq!(joined("a\n", "", ""), Some(String::new()));
+    assert_eq!(joined_lines("", "a", "b"), None);
+    assert_eq!(joined_lines("a\n", "", ""), Some(String::new()));
 }
 
 /// It ends in any case, also with two large texts that have nothing in common.
@@ -487,8 +487,8 @@ fn changes_that_do_not_touch_are_joined() {
 fn a_long_text_is_joined_quickly() {
     let text = |word: &str| (0..150_000).map(|number| format!("{word}{number}\n")).collect::<String>();
     let begun = std::time::Instant::now();
-    assert_eq!(joined(&text("a"), &text("b"), &text("c")), None);
+    assert_eq!(joined_lines(&text("a"), &text("b"), &text("c")), None);
     let (one, other) = (format!("first\n{}", text("a")), format!("{}last\n", text("a")));
-    assert_eq!(joined(&text("a"), &one, &other), Some(format!("first\n{}last\n", text("a"))));
+    assert_eq!(joined_lines(&text("a"), &one, &other), Some(format!("first\n{}last\n", text("a"))));
     assert!(begun.elapsed().as_secs() < 20, "{:?}", begun.elapsed());
 }

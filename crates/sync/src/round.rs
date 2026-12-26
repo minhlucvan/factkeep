@@ -6,7 +6,7 @@ use std::path::Path;
 use factkeep_contract::{Artifact, At, Author, CommitId, Folder, Key, Record, Store, Timestamp, Version};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
+    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
 };
 
 use crate::Error;
@@ -489,7 +489,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             let texts = known.both.as_ref().zip(known.page.as_ref());
             let texts = texts.and_then(|(both, page)| Some((with(&both.sha256)?, with(&page.sha256)?)));
             let result = texts.zip(std::str::from_utf8(&bytes).ok());
-            let result = result.and_then(|((both, page), file)| Some((joined(&both, file, &page)?, page)));
+            let result =
+                result.and_then(|((both, page), file)| Some((joined_lines(&both, file, &page)?, page)));
             let Some((text, page)) =
                 result.filter(|(text, _)| held_content(&path, text.as_bytes()).is_none())
             else {

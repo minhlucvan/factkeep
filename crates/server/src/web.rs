@@ -23,12 +23,15 @@ use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
-use crate::{Server, app, body, join, login, start, texts};
+use crate::{Server, app, body, editor, join, listing, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
 const START: &str = include_str!("../page/start.js");
 const STYLE: &str = include_str!("../page/team.css");
+const PEOPLE: &str = include_str!("../page/people.js");
+const PAGES: &str = include_str!("../page/pages.js");
+const PAGES_STYLE: &str = include_str!("../page/pages.css");
 
 const MARKDOWN: &str = "text/markdown; charset=utf-8";
 /// A browser shows this. Markdown it would save.
@@ -164,6 +167,9 @@ fn part(path: &str) -> Option<Answer> {
         "/team.js" => Some(Answer::script(SCRIPT)),
         "/start.js" => Some(Answer::script(START)),
         "/team.css" => Some(Answer::style(STYLE)),
+        "/people.js" => Some(Answer::script(PEOPLE)),
+        "/pages.js" => Some(Answer::script(PAGES)),
+        "/pages.css" => Some(Answer::style(PAGES_STYLE)),
         _ => Answer::part(path),
     }
 }
@@ -171,9 +177,20 @@ fn part(path: &str) -> Option<Answer> {
 /// The pages of the app. The script reads the address and draws what it names.
 fn is_page(path: &str) -> bool {
     let named = |place: &str| path.strip_prefix(place).is_some_and(|key| Key::parse(key).is_ok());
-    matches!(path, "/" | "/artifacts" | "/agents" | "/tips" | "/plugins" | "/activity" | "/new" | "/start")
-        || named("/t/")
+    matches!(
+        path,
+        "/" | "/pages"
+            | "/people"
+            | "/artifacts"
+            | "/agents"
+            | "/tips"
+            | "/plugins"
+            | "/activity"
+            | "/new"
+            | "/start"
+    ) || named("/t/")
         || named("/w/")
+        || named("/pages/")
 }
 
 /// The page of the app that this address names, where signing in may lead. Anything else is none, so nobody can be sent
@@ -215,6 +232,10 @@ fn data(
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
             return whole(answer);
         }
+        (false, "/api/pages") => listing::places(caller, query),
+        (false, "/api/pages/find") => listing::find(caller, query),
+        (false, "/api/page") => editor::open(caller, query),
+        (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/tips") => app::tips(server, caller, query),

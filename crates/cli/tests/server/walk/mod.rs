@@ -126,6 +126,20 @@ fn a_drawn_page_and_its_text_say_the_same() {
     walk("texts");
 }
 
+/// The list of pages, search, reading and history. The editor comes later.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_finds_and_reads_pages() {
+    walk("pages");
+}
+
+/// The choice of a space, one more space, and what each person may do.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_looks_after_spaces() {
+    walk("spaces");
+}
+
 /// Scenario: team-app: Many facts wait
 #[test]
 #[ignore = "it needs a browser"]

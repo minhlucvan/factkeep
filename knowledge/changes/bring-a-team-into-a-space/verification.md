@@ -173,6 +173,28 @@ A new page of an agent on trial stood at its place from the first push: `--test 
 
 `a_trial_and_a_first_page_never_cross` found a fault that was there since 2.3. When the trial of an agent began while it pushed, each new try used the old answer, and the push ended with "too many others wrote". Now each try asks again how the agent stands, and an agent that is taken out in between writes nothing.
 
+### The text of a page stays the same, 3.2 without the editor
+
+26 December 2026, with the reader written and the writer not:
+
+```text
+test editing::tests::one_change_leaves_every_other_part_as_it_was ... FAILED
+test editing::tests::a_page_that_nobody_changed_is_the_same_byte_for_byte ... FAILED
+test editing::tests::parts_leave_out_nothing_but_empty_lines ... ok
+```
+
+### Opening and saving a page, for 3.3
+
+Before the routes were there, all six tests of `cargo test -p factkeep --test server editing` failed. So did three for joining the changes of two people, and all three for the shape that the editor takes.
+
+### The list of pages, search, reading and history, 3.3 without the editor
+
+Four tests of the server failed before the routes were there. The walk `pages` failed before the page was. Later it failed once more, for a word “false” above each title that only a picture had shown.
+
+### The choice of a space, and who is in it, for 3.3 and 3.6
+
+The walk `spaces` failed before the pages were there. It failed again after a second space was made: the page that was open went on with addresses that name no space. A draft below `sys/` counted as a page until `a_draft_is_in_no_list`.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -299,6 +321,59 @@ The 21 breaks above were made again in the new code, with 25 more. 45 of the 46 
 | Whoever lost the right a moment ago still uses it | `two_who_take_it_from_each_other_leave_one` |
 | The login of a computer counts as someone who looks after the space | `a_login_may_never_do_more_than_the_person` |
 | The file of the keys ends a key of another space | Nobody. The route looks at the space before that, so this is a second lock |
+
+### The text of a page stays the same, 3.2 without the editor
+
+| Break | Noticed by |
+| --- | --- |
+| Nothing reads the result again | `what_markdown_cannot_say_is_refused` |
+| What a list hides is not noticed | `a_list_that_hides_something_is_shown_as_it_is_written` |
+| An address goes missing | `parts_leave_out_nothing_but_empty_lines` and four others |
+| Signs that were typed are not marked as words | `typed_signs_stay_what_was_typed` and two others |
+| The backslash before a line is forgotten | `one_change_leaves_every_other_part_as_it_was` |
+| Two lists next to each other become one | `parts_can_be_moved_taken_away_and_added` |
+| Line ends of Windows are lost | `line_ends_stay_those_of_the_page` |
+| No limit to how deep a page goes | the test program runs out of stack |
+| A list is always written anew | `a_person_finds_their_own_way_of_writing_again` |
+| A nested list is unknown | `only_html_and_addresses_are_unknown` |
+
+The first, second and seventh survived at first. Their tests were written because of that.
+
+### Opening and saving a page, for 3.3
+
+| Broken | Noticed by |
+| --- | --- |
+| The version that was opened is not looked at | `two_people_who_opened_the_same_version_lose_nothing` and one other |
+| A page that nobody changed is written | `a_page_that_nobody_changed_is_not_written` |
+| Only one try when many save at once | `many_who_save_at_once_all_get_in` |
+| Both changed the same part, and mine wins | `changes_to_the_same_part_are_shown_beside_each_other` and one other |
+| One side of a clash lacks the part that was left alone | the same, after a second example was added |
+| Both added something, and only one stays | `changes_to_different_parts_are_joined` and one other |
+| The side of a column is lost | `each_part_has_the_shape_that_the_editor_knows` |
+| A new line in a heading stops the saving | `a_line_that_cannot_be_broken_keeps_its_words` |
+
+### The list of pages, search, reading and history, 3.3 without the editor
+
+| Broken | Noticed by |
+| --- | --- |
+| Any address in a text is a link | the walk: a page shows all its parts |
+| Signs that turn the reading direction are not marked | the walk: a page shows all its parts |
+| The text moves under the reader | the walk: a change by someone else is offered |
+| The list does not follow what others write | the walk: a change by someone else is offered |
+| The list stays when an old page opens | the walk: the old page is still there |
+| `teas-old` counts as below `teas` | `pages_are_listed_place_by_place`, after a second name was added |
+| What is set aside stays in the list | `pages_are_listed_place_by_place` |
+| The next part of a long list begins anew | `a_long_place_comes_in_parts` |
+| One of the words is enough | `a_page_is_found_by_its_title_its_name_and_its_words` |
+
+### The choice of a space, and who is in it, for 3.3 and 3.6
+
+| Broken | Noticed by |
+| --- | --- |
+| The new key stays on the page | the walk: another space is made |
+| The reason for a refusal is not said | the walk: the last one who looks after the space stays |
+| Everyone sees the choice of a right | the walk: who may not change it only reads it |
+| A right changes when it is chosen, without a second press | the walk: a person gets more rights, after a check was added |
 
 ## Green
 
@@ -440,6 +515,47 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 
 `cargo test -p factkeep-team --test placing`: `38 passed` over memory and SQLite, and over a vault, which is ignored by default, `19 passed`. In `between`, a page, another place, a no, a trial or the end of a membership comes before each call to the store: `24 passed`. Over the server, a folder, the terminal and the browser: `5 passed`.
 
+### The text of a page stays the same, 3.2 without the editor
+
+**How it works.** The server reads a page into parts, with the place of each in the text. An editor sends back, for each part, "the same" or what stands there now. What is the same is copied from the stored text and never goes through the editor. Before a text is stored it is read again, and if it does not say what the person left, nothing is stored.
+
+`cargo test -p factkeep-core editing`: 15 passed. `cargo test -p factkeep-review --test pages_stay`: 2 passed. Each number below is the same on every run.
+
+| What | How many |
+| --- | --- |
+| Made pages in the habits of many hands, opened and saved | 5,000, not one byte different |
+| Every page in `knowledge` and `docs`, opened and saved | more than 200, not one byte different |
+| Pieces of junk, opened and saved | 60,000, not one byte different |
+| One change of any kind in such a page: words, boxes, items, rows | more than 15,000. Every other part is the same, none was refused |
+| A part moved, taken away or added | more than 16,000, none was refused |
+
+Three faults that the first tests could not see:
+
+- An item four spaces in made its whole list unknown, so a person would have seen its source. An unknown part always comes back as it was, so no test failed. Now a test counts what is unknown: in this repository only comments.
+- A text such as `7. seven` right below the address of a link is a line of words, and in another place it is a list. It is now written so that it goes on to say the same.
+- Code without an end lost a line that held only a tab when it got its end. Other dice in the same test found it.
+
+The limits:
+
+- Within the paragraph, item or cell that a person changes, `_so_` can become `*so*`, and a line end of two spaces can become a backslash.
+- A new column writes the whole table anew, and a new item in a numbered list writes that list anew, because its numbers move.
+- Lists and quotations more than 12 deep are shown as they are written.
+- Some looks cannot be said in Markdown, such as bold that ends in the middle of a word after a bracket. Then nothing is stored, and the message says what to do.
+
+### Opening and saving a page, for 3.3
+
+Six tests against a real server, three for the shape, and three for joining. Every page in `knowledge` and `docs` comes back byte for byte also through the shape that the editor takes. So did every page of the invented company, in one run by hand on 26 December 2026: no crate may use `factkeep-example` in its tests yet, so this is no standing test.
+
+### The list of pages, search, reading and history, 3.3 without the editor
+
+Four tests of the server, and the walk `pages` in a real browser with 12 steps, also at 375 pixels and below `/s/ADDRESS`. That last step failed while the page wrote its addresses without the space.
+
+With the invented company and 5,000 more pages, on a build for tests: the first list took 191 ms, when the server had read nothing yet. After that a list took at most 43 ms, and a search with 5,001 hits 102 ms. That is one run of each on one computer, and no test holds it yet: 3.4 brings one.
+
+### The choice of a space, and who is in it, for 3.3 and 3.6
+
+The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_draft_is_in_no_list`. The test for saving also tries a draft. The server refused that before too, with words that did not fit.
+
 ## Not run
 
 - **The shapes of the requests, 0.1,** are only written down for `/v1/start` and `/v1/login/agent`. Nothing answers those yet.
@@ -453,3 +569,7 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 - A real agent that does all of this by itself
 - Linux and Windows. Only macOS was tried
 - A real folder of a person. It was never read
+
+- **Tiptap, 3.1 and the rest of 3.2.** It is not on this computer yet. So nobody has shown that it takes the parts of a page and gives them back as they were.
+- **Changing a page in a browser,** and what happens there when someone was faster or the connection is lost. That waits for the editor.
+- **A page with keys only.** The walk `pages` opens the list on a narrow screen, and presses no key.

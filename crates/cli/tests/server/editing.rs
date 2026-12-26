@@ -1,0 +1,322 @@
+//! Opening and saving a page in the editor of the web app.
+
+use serde_json::{Value, json};
+
+use crate::client::{Answer, Folder, Server};
+use crate::keys::origin;
+use crate::people::sign_in;
+
+struct Person<'a>(&'a Server, String);
+
+impl<'a> Person<'a> {
+    fn new(server: &'a Server, key: &str) -> Self {
+        Self(server, sign_in(server, key))
+    }
+
+    fn open(&self, query: &str) -> Answer {
+        self.0.ask("GET", &format!("/api/page?{query}"), &[("Cookie", &self.1)], b"")
+    }
+
+    fn save(&self, saw: Option<u64>, left: &Value) -> Answer {
+        let origin = origin(&self.0.address);
+        let headers = [("Cookie", self.1.as_str()), origin[0], ("Content-Type", "application/json")];
+        let body = json!({"key": "teas/green", "saw": saw, "left": left});
+        self.0.ask("POST", "/api/page/save", &headers, body.to_string().as_bytes())
+    }
+}
+
+const PAGE: &str = "---\nprice:  3.20 # euros\n---\n# Green\n\n* _mild_\n* light\n\n<!-- mine -->\n\nEnd\n";
+
+fn paragraph(words: &str) -> Value {
+    json!({"type": "paragraph", "content": [{"type": "text", "text": words}]})
+}
+
+/// A page from a file outside, with its fields and a source.
+fn made(server: &Server, key: &str) {
+    let hash = "a".repeat(64);
+    let artifact = json!({"title": "Green tea", "body": {"markdown": PAGE},
+        "from_file": {"folder": "shop", "path": "Teas/Green tea.md", "sha256": hash}});
+    let push = json!({"artifacts": [{"key": "teas/green", "artifact": {"_artifact": artifact}}]});
+    server.post(key, "/v1/team/push", &push).is(200);
+}
+
+fn stored(server: &Server, key: &str) -> Value {
+    let found =
+        server.post(key, "/v1/store/get", &json!({"keys": ["teas/green"], "at": "latest"})).is(200).json();
+    found["records"][0].clone()
+}
+
+fn text(record: &Value) -> &str {
+    record["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap()
+}
+
+/// Scenario: page-editing: A page is opened and saved
+#[test]
+fn a_page_that_nobody_changed_is_not_written() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    made(&server, &key);
+    let ana = Person::new(&server, &key);
+    let page = ana.open("key=teas/green").is(200).json();
+    assert_eq!(
+        (&page["title"], &page["version"], &page["newest"]),
+        (&json!("Green tea"), &json!(1), &json!(1))
+    );
+    let parts = page["doc"]["content"].as_array().unwrap();
+    assert_eq!(parts.len(), 5);
+    let same: Vec<Value> = (0..5).map(|number| json!({"same": number})).collect();
+    let anew: Vec<Value> =
+        parts.iter().enumerate().map(|(was, node)| json!({"was": was, "node": node})).collect();
+    for left in [same, anew] {
+        let saved = ana.save(Some(1), &json!(left)).is(200).json();
+        assert_eq!((&saved["version"], &saved["written"]), (&json!(1), &json!(false)));
+    }
+    assert_eq!(stored(&server, &key)["version"], 1);
+}
+
+#[test]
+fn a_change_writes_only_its_part_and_keeps_the_rest_of_the_page() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    made(&server, &key);
+    let ana = Person::new(&server, &key);
+    let left =
+        json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph("The end")}]);
+    let saved = ana.save(Some(1), &left).is(200).json();
+    assert_eq!(
+        (&saved["version"], &saved["written"], &saved["joined"]),
+        (&json!(2), &json!(true), &json!(false))
+    );
+    let now = stored(&server, &key);
+    assert_eq!(text(&now), PAGE.replace("End", "The end"));
+    assert_eq!(now["fact"]["value"]["_artifact"]["title"], "Green tea");
+    let from = json!({"folder": "shop", "path": "Teas/Green tea.md", "sha256": "a".repeat(64)});
+    assert_eq!(now["fact"]["value"]["_artifact"]["from_file"], from, "exactly as it was");
+    assert!(
+        now["author"].to_string().contains("people/ana") || now["by"].to_string().contains("people/ana"),
+        "{now}"
+    );
+    // The first version is still there to read.
+    let old = ana.open("key=teas/green&version=1").is(200).json();
+    assert_eq!((&old["version"], &old["newest"]), (&json!(1), &json!(2)));
+    assert_eq!(old["doc"]["content"][4], paragraph("End"));
+}
+
+/// Scenario: page-editing: Someone was faster
+#[test]
+fn two_people_who_opened_the_same_version_lose_nothing() {
+    let folder = Folder::new();
+    let one = folder.key("acme", "people/ana", "work").1;
+    let two = folder.key("acme", "people/bo", "work").1;
+    let server = folder.serve();
+    made(&server, &one);
+    let (ana, bo) = (Person::new(&server, &one), Person::new(&server, &two));
+    let end = |words: &str| json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph(words)}]);
+    ana.save(Some(1), &end("Ana was here")).is(200);
+    // Another part: both changes are in the page.
+    let more = json!([{"same": 0}, {"same": 1}, {"node": paragraph("From Bo")}, {"same": 2}, {"same": 3}, {"same": 4}]);
+    let saved = bo.save(Some(1), &more).is(200).json();
+    assert_eq!((&saved["version"], &saved["joined"]), (&json!(3), &json!(true)));
+    let both = PAGE.replace("* _mild_", "From Bo\n\n* _mild_").replace("End", "Ana was here");
+    assert_eq!(text(&stored(&server, &one)), both);
+    assert_eq!(saved["doc"]["content"][2], paragraph("From Bo"), "the page as it is now comes back");
+    // The same part: nothing is written, and Bo sees both.
+    let refused = bo.save(Some(1), &end("Bo was here"));
+    assert_eq!(refused.status, 409);
+    let refused = refused.json();
+    assert_eq!((&refused["code"], &refused["newest"]), (&json!("both"), &json!(3)));
+    assert_eq!(
+        refused["clashes"],
+        json!([{"before": "End", "mine": "Bo was here", "theirs": "Ana was here"}])
+    );
+    assert_eq!(stored(&server, &one)["version"], 3);
+}
+
+#[test]
+fn many_who_save_at_once_all_get_in() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    made(&server, &key);
+    let ana = Person::new(&server, &key);
+    std::thread::scope(|scope| {
+        for number in 0..8 {
+            let ana = &ana;
+            scope.spawn(move || {
+                let mut left: Vec<Value> = (0..5).map(|number| json!({"same": number})).collect();
+                left.insert(2, json!({"node": paragraph(&format!("Line {number}"))}));
+                ana.save(Some(1), &json!(left)).is(200);
+            });
+        }
+    });
+    let now = stored(&server, &key);
+    (0..8).for_each(|number| assert!(text(&now).contains(&format!("Line {number}\n")), "{now}"));
+}
+
+#[test]
+fn a_new_page_begins_empty() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Person::new(&server, &key);
+    ana.open("key=teas/green").refused(404, "not_found");
+    let saved = ana.save(None, &json!([{"node": paragraph("Mild")}])).is(200).json();
+    assert_eq!((&saved["version"], &saved["title"]), (&json!(1), &json!("teas/green")));
+    assert_eq!(text(&stored(&server, &key)), "Mild\n");
+    // Someone else made it first. Then it is no new page any more.
+    ana.save(None, &json!([{"node": paragraph("Strong")}])).refused(409, "exists");
+}
+
+#[test]
+fn only_who_may_write_writes_and_only_here() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let reader = folder.key("acme", "people/cy", "read").1;
+    let stranger = folder.key("beta", "people/bo", "manage").1;
+    let server = folder.serve();
+    made(&server, &key);
+    let end = json!([{"same": 0}]);
+    let cy = Person::new(&server, &reader);
+    assert_eq!(cy.open("key=teas/green").is(200).json()["writes"], false);
+    cy.save(Some(1), &end).refused(403, "forbidden");
+    let bo = Person::new(&server, &stranger);
+    bo.open("key=teas/green").refused(404, "not_found");
+    bo.save(Some(1), &end).refused(404, "not_found");
+    server.ask("GET", "/api/page?key=teas/green", &[], b"").refused(401, "no_key");
+    // A page elsewhere cannot make the browser of Ana save something.
+    let ana = Person::new(&server, &key);
+    let body = json!({"key": "teas/green", "saw": 1, "left": end}).to_string();
+    let elsewhere = [("Cookie", ana.1.as_str()), ("Origin", "https://evil.example")];
+    assert_eq!(server.ask("POST", "/api/page/save", &elsewhere, body.as_bytes()).status, 403);
+    let refused = ana.save(Some(1), &json!([{"node": {"type": "script"}}]));
+    assert!(refused.text().contains("`script`"), "{}", refused.text());
+    refused.refused(400, "invalid");
+    ana.save(Some(7), &end).refused(400, "invalid");
+    // A draft waits for a yes, and nobody changes it on the way.
+    let draft = json!({"key": "sys/drafts/may/1", "left": [{"node": paragraph("Mine")}]}).to_string();
+    let headers = [("Cookie", ana.1.as_str()), origin(&server.address)[0]];
+    let refused = server.ask("POST", "/api/page/save", &headers, draft.as_bytes());
+    assert!(refused.text().contains("no page"), "{}", refused.text());
+    refused.refused(400, "invalid");
+    assert_eq!(stored(&server, &key)["version"], 1);
+}
+
+fn page(server: &Server, key: &str, name: &str, title: &str, words: &str) {
+    let artifact = json!({"_artifact": {"title": title, "body": {"markdown": words}}});
+    let push = json!({"artifacts": [{"key": name, "artifact": artifact}]});
+    server.post(key, "/v1/team/push", &push).is(200);
+}
+
+impl Person<'_> {
+    fn get(&self, path: &str) -> Value {
+        self.0.ask("GET", path, &[("Cookie", &self.1)], b"").is(200).json()
+    }
+}
+
+/// The names in one place, with how many pages are below each and what it is called.
+fn listed(found: &Value) -> Vec<(String, String, u64)> {
+    let text = |value: &Value| value.as_str().unwrap_or("-").to_owned();
+    let all = found["places"].as_array().unwrap().iter();
+    all.map(|one| (text(&one["key"]), text(&one["page"]["title"]), one["below"].as_u64().unwrap())).collect()
+}
+
+#[test]
+fn pages_are_listed_place_by_place() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let lead = folder.key("acme", "people/cy", "manage").1;
+    let stranger = folder.key("beta", "people/bo", "manage").1;
+    let server = folder.serve();
+    let ana = Person::new(&server, &key);
+    assert_eq!(listed(&ana.get("/api/pages")), []);
+    page(&server, &key, "teas/green", "Green tea", "Mild");
+    page(&server, &key, "teas/black/assam", "Assam", "Strong");
+    page(&server, &key, "teas", "Our teas", "All of them");
+    page(&server, &key, "teapots", "Teapots", "Round");
+    page(&server, &key, "teas-old", "Old teas", "Gone");
+    server.write(&key, "teas/count", &json!(3), "proposed").is(200);
+    let row = |key: &str, title: &str, below| (key.to_owned(), title.to_owned(), below);
+    let first = [row("teapots", "Teapots", 0), row("teas", "Our teas", 2), row("teas-old", "Old teas", 0)];
+    assert_eq!(listed(&ana.get("/api/pages")), first);
+    let below = ana.get("/api/pages?in=teas");
+    assert_eq!(
+        listed(&below),
+        [row("teas/black", "-", 1), row("teas/green", "Green tea", 0)],
+        "a fact is no page"
+    );
+    assert_eq!(below["places"][1]["page"]["opens"], true);
+    // A new title is there at once, and what is set aside is gone.
+    let left = json!({"key": "teas/green", "saw": 1, "title": "Sencha", "left": [{"same": 0}]});
+    let headers = [("Cookie", ana.1.as_str()), origin(&server.address)[0]];
+    server.ask("POST", "/api/page/save", &headers, left.to_string().as_bytes()).is(200);
+    assert_eq!(listed(&ana.get("/api/pages?in=teas"))[1], row("teas/green", "Sencha", 0));
+    let aside = json!({"writes": [{"key": "teas/green", "fact": {"value": stored(&server, &key)["fact"]["value"], "kind": "observed",
+        "status": "superseded"}}], "expected": [{"key": "teas/green", "version": 2}]});
+    server.post(&lead, "/v1/store/commit", &aside).is(200);
+    assert_eq!(listed(&ana.get("/api/pages?in=teas")), [row("teas/black", "-", 1)]);
+    // Another workspace is another wall.
+    let bo = Person::new(&server, &stranger);
+    assert_eq!(listed(&bo.get("/api/pages")), []);
+    assert_eq!(bo.get("/api/pages/find?words=tea")["total"], 0);
+}
+
+#[test]
+fn a_long_place_comes_in_parts() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let all: Vec<Value> = (0..230)
+        .map(|at| json!({"key": format!("notes/n{at:03}"), "artifact": {"_artifact": {"title": "N", "body": {"markdown": "x"}}}}))
+        .collect();
+    for part in all.chunks(50) {
+        server.post(&key, "/v1/team/push", &json!({"artifacts": part})).is(200);
+    }
+    let ana = Person::new(&server, &key);
+    let first = ana.get("/api/pages?in=notes");
+    assert_eq!((listed(&first).len(), &first["total"]), (200, &json!(230)));
+    let last = &listed(&first)[199].0;
+    let rest = ana.get(&format!("/api/pages?in=notes&after={last}"));
+    assert_eq!(listed(&rest).len(), 30);
+    assert_eq!(listed(&rest)[0].0, "notes/n200");
+}
+
+#[test]
+fn a_page_is_found_by_its_title_its_name_and_its_words() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    page(&server, &key, "teas/green", "Green tea", "# Taste\n\n- Mild, with *a hint* of GRASS.\n");
+    page(&server, &key, "notes/grass", "Lawn", "Cut it");
+    page(&server, &key, "garden", "Grass and trees", "Tall");
+    let ana = Person::new(&server, &key);
+    let names = |words: &str| {
+        let found = ana.get(&format!("/api/pages/find?words={words}"));
+        let all =
+            found["found"].as_array().unwrap().iter().map(|one| one["key"].as_str().unwrap().to_owned());
+        (all.collect::<Vec<_>>(), found["found"][0]["line"].clone())
+    };
+    assert_eq!(names("grass").0, ["garden", "notes/grass", "teas/green"], "title, then name, then words");
+    assert_eq!(names("hint+MILD"), (vec!["teas/green".into()], json!("Mild, with *a hint* of GRASS.")));
+    assert_eq!(names("hint+lawn").0, Vec::<String>::new(), "all words are in one page");
+    assert_eq!(names("+").0, Vec::<String>::new());
+}
+
+#[test]
+fn the_history_shows_what_one_person_did_at_once_as_one() {
+    let folder = Folder::new();
+    let one = folder.key("acme", "people/ana", "work").1;
+    let two = folder.key("acme", "people/bo", "work").1;
+    let server = folder.serve();
+    made(&server, &one);
+    let (ana, bo) = (Person::new(&server, &one), Person::new(&server, &two));
+    let end = |words: &str| json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph(words)}]);
+    ana.save(Some(1), &end("One")).is(200);
+    bo.save(Some(2), &end("Two")).is(200);
+    let history = ana.open("key=teas/green").is(200).json()["history"].clone();
+    let short: Vec<_> =
+        history.as_array().unwrap().iter().map(|one| (one["version"].clone(), one["from"].clone())).collect();
+    assert_eq!(short, [(json!(3), json!(3)), (json!(2), json!(1))]);
+    assert!(history[0]["by"].to_string().contains("people/bo"), "{history}");
+}
