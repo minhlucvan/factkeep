@@ -10,7 +10,7 @@ use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, inputs, pa
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
-use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Held, Line, Role, Who};
+use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
@@ -71,7 +71,7 @@ impl<S: Store> Team<S> {
             let now = self.now();
             let oldest: Vec<Key> = {
                 let index = self.index();
-                let ready = index.ready(&who.name, now).filter(|key| !refused.contains(*key));
+                let ready = index.ready(who, now).filter(|key| !refused.contains(*key));
                 ready.take(CHOICES).cloned().collect()
             };
             if oldest.is_empty() {
@@ -127,7 +127,12 @@ impl<S: Store> Team<S> {
         {
             (Turn::Ready, _) => {}
             (Turn::Held, State::Claimed(claim)) if is_mine(claim, who) => {
-                return Ok(Some(Claimed { held: Held { task: key.clone(), claim: version }, task }));
+                let playbooks = self.given(&task.playbooks).await?;
+                return Ok(Some(Claimed {
+                    held: Held { task: key.clone(), claim: version },
+                    task,
+                    playbooks,
+                }));
             }
             (Turn::Held, State::Claimed(claim)) => {
                 return Err(Error::Taken { task: key.clone(), by: holder(claim), until: claim.until });
@@ -140,11 +145,22 @@ impl<S: Store> Team<S> {
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
+        if let Some(first) = self.index().kept_by(who, key, now) {
+            return Err(not_ready(format!(
+                "you asked for it from `{first}`, which you still hold, and it is outside the scope of that task. \
+                 Finish that one first, or leave this one to others"
+            )));
+        }
         let (applies, unmoved) = match &task.scope {
             Some(scope) => self.applying(key, scope).await?,
             None => Default::default(),
         };
         task.applies = applies;
+        let (playbooks, more, same) = self.fitting(who, &task).await?;
+        let applied =
+            |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
+        task.playbooks.given = playbooks.iter().map(applied).collect();
+        task.playbooks.more = more;
         let given: Vec<Dependency> = task
             .after
             .iter()
@@ -171,11 +187,17 @@ impl<S: Store> Team<S> {
         }
         expected.extend(agent.expected.iter().cloned());
         // The instructions of an agent may lie where a page does.
-        let unmoved =
-            unmoved.into_iter().filter(|page| !agent.expected.iter().any(|one| one.key == page.key));
+        let unmoved = unmoved
+            .into_iter()
+            .chain(same)
+            .filter(|page| !agent.expected.iter().any(|one| one.key == page.key));
         expected.extend(unmoved);
         let done = self.commit(who, writes, expected).await?;
-        Ok(done.map(|done| Claimed { held: Held { task: key.clone(), claim: done.versions[0] }, task }))
+        Ok(done.map(|done| Claimed {
+            held: Held { task: key.clone(), claim: done.versions[0] },
+            task,
+            playbooks,
+        }))
     }
 
     /// The pages that apply to a scope, and what must not have moved so that they still do. All are read at once.
@@ -228,7 +250,7 @@ impl<S: Store> Team<S> {
             remember(&mut holding.task, self.now());
             if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
                 let held = Held { task: holding.key, claim: version };
-                return Ok(Claimed { held, task: holding.task });
+                return Ok(Claimed { held, task: holding.task, playbooks: Vec::new() });
             }
         }
         Err(Error::Busy)

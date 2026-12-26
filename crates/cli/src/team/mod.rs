@@ -6,9 +6,11 @@ mod show;
 
 use std::path::{Path, PathBuf};
 
-use factkeep_app::{Address, Error, Source, visible};
+use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
-use factkeep_team::shapes::{Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push};
+use factkeep_team::shapes::{
+    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, PlaybooksAsk, Push,
+};
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
 
@@ -258,6 +260,11 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
         TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
         TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
+        TeamCommand::Playbooks { scope } => {
+            let ask = PlaybooksAsk { scope: scope.map(Place::into_key) };
+            let all = desktop.office()?.0.playbooks(&ask)?;
+            Said::new(show::playbooks(&all.playbooks), json!(all))
+        }
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
@@ -307,6 +314,7 @@ fn decided(
 fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
     let push = Push {
         held: None,
+        used: vec![],
         artifacts: vec![made],
         facts: vec![],
         done: false,

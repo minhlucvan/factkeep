@@ -4,14 +4,16 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Changed, CommitId, Dependency, Holder, Key, Lock, Record, Review, State, Status,
-    Task, Timestamp, Unreadable, Version,
+    Act, Artifact, Author, Changed, CommitId, Dependency, Holder, Key, Lock, Playbook, Record, Review, State,
+    Status, Task, Timestamp, Unreadable, Version,
 };
-use factkeep_core::{Approval, Turn, holds, pages, turn};
+use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
 
+use crate::asking::is_agent;
 use crate::shapes::{BoardLine, Line, Stage, Who};
 
 /// How many tasks a chain shows in each direction.
@@ -48,6 +50,9 @@ pub(crate) struct Entry {
     state: State,
     changed_at: Timestamp,
     held_by: Vec<Holder>,
+    /// The playbooks that its work used, and what it gave. Both are empty if it used none.
+    used: Vec<Dependency>,
+    outputs: Vec<Dependency>,
 }
 
 /// The newest decision about a fact.
@@ -88,15 +93,41 @@ pub(crate) struct Index {
     decided: HashMap<Key, Decision>,
     /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
     looked_up: HashMap<Key, (Version, Version, bool)>,
-    /// The newest version of each agent.
-    agents: HashMap<Key, Version>,
+    /// The newest version of each fact, without those below `sys`.
+    versions: HashMap<Key, Version>,
+    /// What lies where playbooks are, whatever it holds.
+    books: BTreeSet<Key>,
+    /// The tasks that used a playbook, in any version.
+    uses: HashMap<Key, BTreeSet<Key>>,
+    /// What was read about a playbook, or about a result of a task that used one, when it and its newest decision had
+    /// these versions.
+    read: HashMap<Key, (Seen, Known)>,
     /// What was found out about an agent when it and its newest decision had these versions.
     approved: HashMap<Key, (Seen, Approval)>,
     unreadable: HashMap<Key, String>,
 }
 
-/// The newest version of an agent, and of the decision about it.
+/// The newest version of a fact, and of the decision about it.
 pub(crate) type Seen = (Option<Version>, Option<Version>);
+
+/// What a person said about each version of a fact, and which of its versions are playbooks, the oldest first, with who
+/// wrote each.
+#[derive(Clone, Default)]
+pub(crate) struct Known {
+    pub said: Verdicts,
+    pub books: Arc<Vec<(Version, Option<String>, Playbook)>>,
+}
+
+impl Known {
+    pub fn new(versions: &[Record], decisions: &[Record]) -> Self {
+        let book = |record: &Record| {
+            let playbook = Playbook::read(&record.fact)?.ok()?;
+            Some((record.version, name(record.by.clone()), playbook))
+        };
+        let books = Arc::new(versions.iter().filter_map(book).collect());
+        Self { said: verdicts(versions, decisions, by_a_person), books }
+    }
+}
 
 impl Index {
     /// Takes in what changed after `from`. News for another moment than this one are left alone.
@@ -157,6 +188,11 @@ impl Index {
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
             asked.remove(&newest);
         }
+        for used in &entry.used {
+            if let Some(tasks) = self.uses.get_mut(&used.key) {
+                tasks.remove(key);
+            }
+        }
         for Holder { by, instance, at } in entry.held_by {
             if let Some(worked) = self.worked.get_mut(&by) {
                 worked.remove(&(at, key.clone(), instance));
@@ -184,7 +220,12 @@ impl Index {
             let worked = self.worked.entry(by.clone()).or_default();
             worked.insert((*at, key.clone(), instance.clone()));
         }
+        for used in &task.playbooks.used {
+            self.uses.entry(used.key.clone()).or_default().insert(key.clone());
+        }
         let entry = Entry {
+            outputs: if task.playbooks.used.is_empty() { Vec::new() } else { task.outputs },
+            used: task.playbooks.used,
             version,
             title: task.title,
             agent: task.agent,
@@ -217,8 +258,9 @@ impl Index {
 
     fn take_fact(&mut self, record: Record) {
         let Record { key, version, commit, fact, by, .. } = record;
-        if is_below(&key, "agents") {
-            self.agents.insert(key.clone(), version);
+        self.versions.insert(key.clone(), version);
+        if Playbook::is_place(&key) {
+            self.books.insert(key.clone());
         }
         let artifact = Artifact::read(&fact).is_some();
         // The status `supported` is no approval of an artifact, but it is all that a fact needs.
@@ -287,11 +329,13 @@ impl Index {
         self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
 
-    /// The tasks that this name can claim now, the oldest first.
-    pub fn ready<'a>(&'a self, name: &'a Key, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+    /// The tasks that this caller can claim now, the oldest first.
+    pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+        let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
-            entry.agent.as_ref().is_none_or(|agent| agent == name)
+            entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
+                && self.way_out(who, &grips, entry).is_none()
         };
         self.live().filter(fits).map(|(key, _)| key)
     }
@@ -332,6 +376,28 @@ impl Index {
             scope: entry.scope.clone(),
         })
         .collect()
+    }
+
+    /// The task that keeps this caller from claiming another one: it is held, it has a scope, and the caller asked from
+    /// it for the other one, outside that scope. So nobody leaves a scope by a task of their own.
+    pub fn kept_by(&self, who: &Who, task: &Key, now: Timestamp) -> Option<Key> {
+        self.way_out(who, &self.grips(who, now), self.tasks.get(task)?).cloned()
+    }
+
+    fn way_out<'a>(&'a self, who: &Who, grips: &[Grip], entry: &'a Entry) -> Option<&'a Key> {
+        if entry.asked_by != who.name.as_str()
+            || !is_agent(who)
+            || grips.iter().any(|grip| grip.scope.is_none())
+        {
+            return None;
+        }
+        let holds = |scope: &Key| entry.scope.as_ref().is_some_and(|own| own.is_within(scope));
+        if grips.iter().filter_map(|grip| grip.scope.as_ref()).any(holds) {
+            return None;
+        }
+        let above = std::iter::successors(entry.parent.as_ref(), |key| self.tasks.get(key)?.parent.as_ref());
+        // Each parent is older than its child, but a store can be changed by hand.
+        above.take(MOST_DEPTH as usize + 1).find(|key| grips.iter().any(|grip| grip.task == **key))
     }
 
     /// The tasks that this name asked for, the newest first.
@@ -408,7 +474,7 @@ impl Index {
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.
     pub fn agent(&self, name: &Key) -> (Seen, Option<Approval>) {
-        let seen = (self.agents.get(name).copied(), self.decided.get(name).map(|decision| decision.version));
+        let seen = self.seen(name);
         let known = match seen.0 {
             None => Some(Approval::Never),
             Some(_) => {
@@ -416,6 +482,90 @@ impl Index {
             }
         };
         (seen, known)
+    }
+
+    fn seen(&self, key: &Key) -> Seen {
+        (self.versions.get(key).copied(), self.decided.get(key).map(|decision| decision.version))
+    }
+
+    /// What lies in these places for playbooks.
+    pub fn books_in(&self, places: &[Key]) -> Vec<Key> {
+        let place = |place: &Key| {
+            let first = below(place.as_str(), "0");
+            let all = self.books.range(first..).take_while(|key| is_below(key, place.as_str()));
+            all.filter(|key| !key.as_str()[place.as_str().len() + 1..].contains('/'))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        places.iter().flat_map(place).collect()
+    }
+
+    /// Everything that lies where playbooks are, in this scope or anywhere.
+    pub fn all_books(&self, scope: Option<&Key>) -> Vec<Key> {
+        self.books.iter().filter(|key| scope.is_none_or(|scope| key.is_within(scope))).cloned().collect()
+    }
+
+    /// The playbooks that some task used and that a person decided about.
+    pub fn judged_books(&self) -> Vec<Key> {
+        self.uses.keys().filter(|key| self.decided.contains_key(*key)).cloned().collect()
+    }
+
+    /// Those of these facts about which something changed since they were read.
+    pub fn unread(&self, keys: Vec<Key>) -> Vec<Key> {
+        let is_known = |key: &Key| self.read.get(key).is_some_and(|(then, _)| *then == self.seen(key));
+        keys.into_iter().filter(|key| !is_known(key)).collect()
+    }
+
+    pub fn remember(&mut self, key: Key, seen: Seen, known: Known) {
+        self.read.insert(key, (seen, known));
+    }
+
+    pub fn forget_read(&mut self, keys: &BTreeSet<Key>) {
+        keys.iter().for_each(|key| drop(self.read.remove(key)));
+    }
+
+    /// What was read about a fact, and at which versions.
+    pub fn known(&self, key: &Key) -> Option<&(Seen, Known)> {
+        self.read.get(key)
+    }
+
+    fn tasks_with(&self, book: &Key) -> impl Iterator<Item = &Entry> {
+        self.uses.get(book).into_iter().flatten().filter_map(|task| self.tasks.get(task))
+    }
+
+    /// The results that a person may have decided about, of all tasks that used one of these playbooks.
+    pub fn judged_results(&self, books: &[Key]) -> Vec<Key> {
+        let results = books.iter().flat_map(|book| self.tasks_with(book)).flat_map(|entry| &entry.outputs);
+        let results: BTreeSet<_> = results.map(|one| &one.key).collect();
+        results.into_iter().filter(|key| self.decided.contains_key(*key)).cloned().collect()
+    }
+
+    fn said_of(&self, result: &Dependency) -> Option<(Act, CommitId)> {
+        self.read.get(&result.key)?.1.said.get(&result.version).copied()
+    }
+
+    /// How each task that used a playbook ended, as far as a person decided.
+    pub fn outcomes(&self, book: &Key) -> Vec<Outcome> {
+        let ended = |entry: &Entry| outcome(entry.outputs.iter().filter_map(|result| self.said_of(result)));
+        self.tasks_with(book).filter_map(ended).collect()
+    }
+
+    /// The results of tasks that used a version of a playbook that a person refused, if no person has decided about the
+    /// result since. Each is there once.
+    pub fn doubts(&self, books: &[Key]) -> BTreeMap<Dependency, Dependency> {
+        let mut doubts = BTreeMap::new();
+        for book in books {
+            let Some((_, known)) = self.read.get(book) else { continue };
+            for entry in self.tasks_with(book) {
+                for used in entry.used.iter().filter(|used| used.key == *book) {
+                    let Some((Act::Refuse, since)) = known.said.get(&used.version).copied() else { continue };
+                    let open = entry.outputs.iter();
+                    let open = open.filter(|one| self.said_of(one).is_none_or(|(_, at)| at < since));
+                    doubts.extend(open.map(|one| (one.clone(), used.clone())));
+                }
+            }
+        }
+        doubts
     }
 
     pub fn learn(&mut self, name: Key, seen: Seen, approval: Approval) {

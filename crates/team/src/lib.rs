@@ -10,6 +10,7 @@ mod error;
 pub mod files;
 mod index;
 mod names;
+mod playbooks;
 mod pushing;
 mod reviewing;
 pub mod shapes;

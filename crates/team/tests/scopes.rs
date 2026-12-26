@@ -10,7 +10,9 @@ use factkeep_contract::{
     Act, Applied, At, Committed, Dependency, Expected, Fact, Input, Key, Kind, Page, Status, Store, Version,
     Write,
 };
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, Claimed, GiveUp, Held, NewTask, Push, Role, Stage, Who};
+use factkeep_team::shapes::{
+    Assign, BoardAsk, ClaimAsk, Claimed, GiveUp, Held, NewTask, Push, Role, Stage, Who,
+};
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
@@ -34,6 +36,10 @@ over_both! {
     a_new_claim_takes_the_new_page
     only_a_page_is_a_page
     a_claim_is_given_back_meanwhile
+    a_person_refuses_a_page
+    an_agent_asks_without_its_claim
+    an_agent_hands_work_to_itself
+    an_agent_hands_work_on_through_a_child
 }
 
 fn scoped(name: &str, scope: &str) -> NewTask {
@@ -414,4 +420,91 @@ fn a_page_can_be_an_input_too() {
     world.push(&me, &push).unwrap();
     let get = block_on(world.store.get_many(&[key("prices/how-we-work")], At::Latest)).unwrap().remove(0);
     assert_eq!(get.unwrap().fact.status, Status::Proposed);
+}
+
+/// Scenario: agent-tasks: A person refuses a page
+fn a_person_refuses_a_page<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    page(&world, &me, "prices/how-we-work", None, "Round down");
+    page(&world, &me, "prices/how-we-work", Some(1), "Make them up");
+    let task = world.assign(vec![scoped("a", "prices")]).remove(0);
+    let mut given = Vec::new();
+    for refused in [2, 1] {
+        world.judge("prices/how-we-work", refused, Act::Refuse);
+        let claimed = world.claim_named(&me, &task).unwrap();
+        given.push(claimed.task.applies);
+        world.later(31);
+    }
+    assert_eq!(given, [vec![applied("prices/how-we-work", 1, false)], Vec::new()]);
+}
+
+/// Scenario: agent-tasks: An agent asks without its claim
+fn an_agent_asks_without_its_claim<S: Store>(world: World<S>) {
+    let nameless = Who { chosen: false, ..agent("writer") };
+    // As over MCP: the claim has a name of its own, and the program none.
+    let claimed_as = who("agents/writer", Role::Work, "0a1b2c3d");
+    let held = hold(&world, &claimed_as, "a", "prices");
+    let there = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let before = world.last();
+    for team in [&world.team, &there] {
+        for tasks in [vec![new("b")], vec![scoped("c", "reports"), new("b")]] {
+            let ask = Assign { tasks: tasks.clone(), from: None };
+            let refused = block_on(team.assign(&nameless, &ask)).unwrap_err();
+            let push = Push { next: tasks, note: "x".into(), ..nothing(None) };
+            let pushed = block_on(team.push(&nameless, &push)).unwrap_err();
+            for refused in [refused, pushed] {
+                let Error::Invalid(why) = &refused else { panic!("{refused:?}") };
+                assert!(why.contains("`b`") && why.contains("claim") && why.contains("\"scope\""), "{why}");
+            }
+        }
+    }
+    assert_eq!(world.last(), before);
+    // Each of the two that it may name is enough, and others need none.
+    world.try_assign(&nameless, vec![scoped("c", "reports")], None).unwrap();
+    world.try_assign(&claimed_as, vec![new("d")], Some(&held)).unwrap();
+    world.try_assign(&Who { chosen: false, ..agent("reader") }, vec![new("e")], None).unwrap();
+    world.try_assign(&ana(), vec![new("f")], None).unwrap();
+}
+
+/// Neither the inbox nor a claim gives this task. The refusal names what to finish first.
+fn is_kept_from<S: Store>(world: &World<S>, who: &Who, task: &Key, first: &Key) {
+    let inbox = block_on(world.team.inbox(who)).unwrap();
+    assert_eq!((inbox.ready.len(), inbox.ready_total), (0, 0));
+    assert!(world.claim(who).is_none());
+    let refused = world.claim_named(who, task).unwrap_err();
+    assert!(matches!(refused, Error::NotReady { .. }), "{refused:?}");
+    assert!(refused.to_string().contains(first.as_str()), "{refused}");
+}
+
+/// Scenario: agent-tasks: An agent hands work to itself
+/// Scenario: agent-tasks: The work was handed over
+fn an_agent_hands_work_to_itself<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    let nameless = Who { chosen: false, ..agent("writer") };
+    let held = hold(&world, &me, "a", "prices/energy");
+    let asked = vec![scoped("wide", "prices"), scoped("near", "prices/energy/gas")];
+    let made = world.try_assign(&me, asked, Some(&held)).unwrap();
+    let held = Held { claim: world.get(held.task.as_str()).unwrap().version, ..held };
+    world.claim_named(&me, &made[1]).unwrap();
+    for who in [&me, &nameless] {
+        is_kept_from(&world, who, &made[0], &held.task);
+    }
+    // Handed over: to another agent, to another instance, and to the same one later.
+    for who in [agent("reader"), who("agents/writer", Role::Work, "two")] {
+        let held = world.claim_named(&who, &made[0]).unwrap().held;
+        block_on(world.team.give_up(&who, &GiveUp { held, note: "No".into(), drop: false })).unwrap();
+    }
+    world.push(&me, &done(&held)).unwrap();
+    world.claim_named(&me, &made[0]).unwrap();
+}
+
+/// A task between the two changes nothing, and neither does its end.
+fn an_agent_hands_work_on_through_a_child<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    let held = hold(&world, &me, "a", "prices");
+    let child = world.try_assign(&me, vec![new("b")], Some(&held)).unwrap().remove(0);
+    let below = world.claim_named(&me, &child).unwrap().held;
+    let next = vec![scoped("c", "reports")];
+    let away = world.push(&me, &Push { next, ..done(&below) }).unwrap().tasks.remove(0);
+    is_kept_from(&world, &me, &away, &held.task);
 }

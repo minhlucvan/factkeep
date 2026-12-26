@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::Decision;
 use factkeep_contract::{
-    Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Record, Review, State, Status, Store,
-    Task, Version, Write, is_kept,
+    Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Playbook, Record, Review, State, Status,
+    Store, Task, Version, Write, is_kept,
 };
 use factkeep_core::{Approval, Standing, approval, blocks, find, standing};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
-use crate::shapes::{Judge, Origin, Role, Who};
+use crate::shapes::{Doubt, Judge, Origin, Role, Who};
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
@@ -78,9 +78,14 @@ impl<S: Store> Team<S> {
                     ),
                     _ => (Status::Supported, String::new()),
                 };
+                let mut fact = about(*act, None, status, &words);
+                // A store keeps no second version of the same words. Here it matters that a person looked again.
+                if self.looks_again(key, *saw, decisions.last(), *act).await? {
+                    fact.text = format!("{words} Decided again at {}.", self.now()).trim_start().to_owned();
+                }
                 let last = decisions.last().map(|record| record.version);
                 expected.push(Expected { key: decision.clone(), version: last });
-                writes.push(Write { key: decision, fact: about(*act, None, status, &words) });
+                writes.push(Write { key: decision, fact });
             }
             if !text.is_empty() {
                 if let Some(at) = at {
@@ -97,6 +102,27 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Whether a person says the same again about something for which that counts: a playbook, which can have faded
+    /// since, or a result that a playbook put in doubt.
+    async fn looks_again(
+        &self,
+        key: &Key,
+        saw: Version,
+        last: Option<&Record>,
+        act: Act,
+    ) -> Result<bool, Error> {
+        let said = last.and_then(|last| {
+            let said = Review::read(&last.fact)?.ok()?;
+            Some((said.act, Review::version_of(last, key)?))
+        });
+        if said != Some((act, saw)) {
+            return Ok(false);
+        }
+        self.refresh().await?;
+        let is_result = |doubt: &Doubt| doubt.result.key == *key && doubt.result.version == saw;
+        Ok(Playbook::is_place(key) || self.doubts().await?.iter().any(is_result))
     }
 
     /// What a person decided about exactly these versions, in the same order. Other versions of the same facts do not

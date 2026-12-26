@@ -158,12 +158,12 @@ pub enum Act {
     Refuse,
 }
 
-/// Why a value marked as an artifact or a review is not one.
+/// Why a value marked as an artifact, a review or a playbook is not one.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("this value has the mark `{mark}` but cannot be read: {problem}")]
 pub struct InvalidShape {
-    mark: &'static str,
-    problem: String,
+    pub(crate) mark: &'static str,
+    pub(crate) problem: String,
 }
 
 impl Artifact {
@@ -270,13 +270,16 @@ fn below(of: &Key, name: Option<&str>) -> Key {
     Key::known(format!("{REVIEWS}/{of}{name}"))
 }
 
-fn unwrap<T: DeserializeOwned>(value: &Value, mark: &'static str) -> Option<Result<T, InvalidShape>> {
+pub(crate) fn unwrap<T: DeserializeOwned>(
+    value: &Value,
+    mark: &'static str,
+) -> Option<Result<T, InvalidShape>> {
     let object = value.as_object().filter(|object| object.len() == 1)?;
     let inner = object.get(mark)?;
     Some(serde_json::from_value(inner.clone()).map_err(|e| InvalidShape { mark, problem: e.to_string() }))
 }
 
-fn wrap(shape: &impl Serialize, mark: &str) -> Value {
+pub(crate) fn wrap(shape: &impl Serialize, mark: &str) -> Value {
     // These shapes hold only strings, numbers and JSON, so this cannot fail.
     serde_json::json!({ mark: shape })
 }

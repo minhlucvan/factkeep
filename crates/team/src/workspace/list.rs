@@ -25,6 +25,9 @@ pub struct List {
     /// The pages that apply to its scope, in one file, if there are any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pages: Option<OnDisk>,
+    /// The playbooks that came with it, in one file, if there are any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playbooks: Option<OnDisk>,
     /// What came with the task.
     pub inputs: Vec<Entry>,
     /// The agent that works, if it is one.

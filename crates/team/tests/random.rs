@@ -258,16 +258,19 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, usize, bool) {
                         "{seed}: {}",
                         record.key
                     );
+                    // The newest that nobody refused.
+                    let open = |name: &str| {
+                        let mut all = (1..=newest.get(&key(name))?.0).rev().map(Version);
+                        all.find(|one| verdicts.get(&(key(name), *one)) != Some(&Act::Refuse))
+                    };
                     let scope = task.scope.as_ref().map(Key::as_str);
                     let pages = JUDGED[1..].iter().filter(|page| match **page {
                         "how-we-work" => scope.is_some(),
                         _ => scope == Some("out"),
                     });
                     let applies: Vec<_> = pages
-                        .filter_map(|page| Some((*page, approved(page), *newest.get(&key(page))?)))
-                        .map(|(page, approved, newest)| {
-                            (page, approved.unwrap_or(newest), approved.is_some())
-                        })
+                        .filter_map(|page| Some((*page, approved(page), open(page)?)))
+                        .map(|(page, approved, open)| (page, approved.unwrap_or(open), approved.is_some()))
                         .collect();
                     let given =
                         task.applies.iter().map(|page| (page.key.as_str(), page.version, page.approved));

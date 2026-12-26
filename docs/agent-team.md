@@ -205,10 +205,10 @@ factkeep assign paper.json
 ```
 
 - **The rules come from above.** `how-we-work` alone holds for the whole workspace, `price/how-we-work` for all below `price`, and `price/energy/how-we-work` for less. An agent gets each one that applies to its scope. In the folder they are in the file `how-we-work.md`.
-- **Approve them.** An agent gets the newest version that a person approved. If there is none, it gets the newest one, and reads that it is not approved.
+- **Approve them.** An agent gets the newest version that a person approved. If there is none, it gets the newest one that nobody refused, and reads that it is not approved.
 - **A task keeps the versions it was given.** If you change the rules, no result becomes stale, and the next task gets the new ones.
 - **While an agent holds such a task,** a write outside its scope is refused, also without the claim. The refusal says how to ask for a task in the other place. Another copy of the same agent is free.
-- **Tasks that come from this one** stay in the scope, unless they name another.
+- **Tasks that come from this one** stay in the scope, unless they name another. An agent cannot take such a task for another place itself before it has finished the first one. Others can.
 - **It keeps honest agents in order.** What it does not stop is in [Limits](limits.md#not-there-yet).
 
 To do task after task without a person, start the loop from [the kit for a team of agents](../kits/agent-team/README.md). It waits for tasks and starts one agent for each. Start it as often as you want tasks done at once, on as many computers as you like.

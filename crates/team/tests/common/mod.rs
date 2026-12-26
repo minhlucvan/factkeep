@@ -104,6 +104,7 @@ pub fn new(name: &str) -> NewTask {
         inputs: Vec::new(),
         scope: None,
         locks: Vec::new(),
+        needs_playbook: false,
         reason: None,
     }
 }
@@ -120,6 +121,7 @@ pub fn made(name: &str, saw: Option<u64>, text: &str) -> Made {
 pub fn nothing(held: Option<&Held>) -> Push {
     Push {
         held: held.cloned(),
+        used: Vec::new(),
         artifacts: Vec::new(),
         facts: Vec::new(),
         done: false,

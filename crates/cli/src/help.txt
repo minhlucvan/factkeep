@@ -24,7 +24,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   due      List facts to look at again
   init     --store vault://./knowledge: start a project here
   build    Bring files made from facts up to date
-  serve    Offer the facts as MCP tools
+  serve    Offer facts as MCP tools
   review   --by NAME: approve in a browser
   server   Run a server for teams
    For a team. Each --help has an example:
@@ -41,6 +41,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   assign   Give tasks to others
   outbox   Show what you asked for
   claim    Claim without a folder
+  playbooks  What was learned
   agent    pull NAME: get an agent
   artifact get KEY, or put KEY PATH
 

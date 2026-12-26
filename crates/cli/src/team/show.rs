@@ -2,7 +2,9 @@ use std::path::Path;
 
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, State};
-use factkeep_team::shapes::{Assigned, Claimed, ForPerson, Inbox, Line, Outbox};
+use factkeep_team::shapes::{
+    Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, PlaybookLine, Reach,
+};
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
 pub fn nothing_ready() -> String {
@@ -67,7 +69,16 @@ pub fn inbox(inbox: &Inbox) -> String {
 
 /// What only a person can settle, each with the command that does it.
 fn waiting(person: &ForPerson) -> String {
-    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total } = person;
+    let ForPerson {
+        questions,
+        questions_total,
+        artifacts,
+        artifacts_total,
+        facts,
+        facts_total,
+        doubted,
+        doubted_total,
+    } = person;
     let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
         0 => String::new(),
         more => format!("  and {more} more\n"),
@@ -96,6 +107,17 @@ fn waiting(person: &ForPerson) -> String {
             text += &format!("{key}  version {}\n  factkeep approve {key} --saw {}\n", version.0, version.0);
         }
         text += &more(*total, all.len());
+    }
+    if !doubted.is_empty() {
+        text += "\nLook at these again, because you or someone else refused a playbook that they used:\n";
+        for Doubt { result: Dependency { key, version }, because } in doubted {
+            text += &format!("{key}  version {}\n  used {}@{}\n", version.0, because.key, because.version.0);
+            text += &format!(
+                "  factkeep approve {key} --saw {0}, or factkeep refuse {key} WHY --saw {0}\n",
+                version.0
+            );
+        }
+        text += &more(*doubted_total, doubted.len());
     }
     text
 }
@@ -134,7 +156,52 @@ pub fn claimed(claimed: &Claimed) -> String {
         let approved = if *approved { "" } else { ", not approved" };
         text += &format!("  factkeep artifact get {key}@{}{approved}\n", version.0);
     }
+    if !claimed.playbooks.is_empty() {
+        text += "What was learned before:\n";
+    }
+    for Given { key, version, approved, count, playbook } in &claimed.playbooks {
+        let approved = if *approved { "" } else { ", not approved" };
+        let title = visible(&playbook.title);
+        text += &format!("  {key}@{}  {title}, {}{approved}\n", version.0, helped(*count));
+    }
+    if task.playbooks.needed {
+        text += "It must not end without a playbook that you used or wrote.\n";
+    }
     text + &format!("To work on it in a folder: factkeep pull {}\n", held.task)
+}
+
+fn helped(count: Count) -> String {
+    format!("helped {} of {}", count.helped, count.judged)
+}
+
+pub fn playbooks(all: &[PlaybookLine]) -> String {
+    if all.is_empty() {
+        return "There are no playbooks here.\n".into();
+    }
+    let one = |line: &PlaybookLine| {
+        let reach = match line.reach {
+            Reach::Proven => "approved, so every agent gets it".into(),
+            Reach::Shadow => {
+                format!(
+                    "not approved, so only {} gets it",
+                    visible(line.by.as_deref().unwrap_or("its writer"))
+                )
+            }
+            Reach::Retired => format!("nobody gets it: {}", visible(line.why.as_deref().unwrap_or_default())),
+        };
+        let mut text = format!(
+            "{}  version {}, {}\n  {}\n  {reach}\n",
+            line.key,
+            line.version.0,
+            helped(line.count),
+            visible(&line.playbook.title)
+        );
+        if let Some(waits) = line.waits {
+            text += &format!("  version {} waits for approval\n", waits.0);
+        }
+        text
+    };
+    all.iter().map(one).collect::<String>() + "\nRead one with `factkeep get KEY`.\n"
 }
 
 pub fn pulled(root: &Path, claimed: &Claimed, pulled: &Pulled) -> String {
@@ -160,7 +227,7 @@ fn paths(all: &[String]) -> String {
 }
 
 pub fn changes(changes: &Changes) -> String {
-    let Changes { new, changed, facts, next, not_sent, asides } = changes;
+    let Changes { new, changed, facts, next, playbooks, not_sent, asides } = changes;
     let mut text = String::new();
     if !not_sent.is_empty() {
         text += "A push is refused until you move these, or put them into scratch/:\n";
@@ -177,6 +244,9 @@ pub fn changes(changes: &Changes) -> String {
     }
     if *next > 0 {
         text += &format!("next.json: {next} not sent yet\n");
+    }
+    if *playbooks > 0 {
+        text += &format!("playbooks.json: {playbooks} not sent yet\n");
     }
     for aside in asides {
         text += &format!("Look at {} first: it is the version of someone else\n", visible(&aside.path));

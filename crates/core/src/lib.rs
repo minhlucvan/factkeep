@@ -3,6 +3,7 @@
 mod artifact;
 mod past;
 mod plain;
+mod playbooks;
 mod review;
 mod scopes;
 mod spread;
@@ -14,10 +15,14 @@ mod testing;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
-    blocks, find, left_out, number, problems, standing, weight,
+    blocks, find, left_out, number, problems, standing, verdicts, weight,
 };
 pub use past::public_by;
 pub use plain::{cell, markdown, visible, visible_json};
+pub use playbooks::{
+    FADES_AFTER, Fitting, MOST_PLAYBOOKS, Outcome, Verdicts, fades, outcome, playbook_places, version_for,
+    words,
+};
 pub use review::{Finding, Reason, review};
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use staleness::stale;

@@ -89,7 +89,7 @@ impl<S: Store> Team<S> {
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
         let (mut ready, mut ready_total) = (Vec::new(), 0);
         if role(who) >= Role::Work {
-            for key in index.ready(&who.name, now) {
+            for key in index.ready(who, now) {
                 ready_total += 1;
                 if ready.len() < SHOWN {
                     ready.extend(line(key));
@@ -103,8 +103,11 @@ impl<S: Store> Team<S> {
     pub async fn waits_for_people(&self) -> Result<ForPerson, Error> {
         self.refresh().await?;
         self.look_up_decisions().await?;
+        let mut doubted = self.doubts().await?;
         let (now, index) = (self.now(), self.index());
-        let mut person = ForPerson::default();
+        let mut person = ForPerson { doubted_total: doubted.len(), ..ForPerson::default() };
+        doubted.truncate(SHOWN);
+        person.doubted = doubted;
         for key in index.questions(now) {
             person.questions_total += 1;
             if person.questions.len() < SHOWN {

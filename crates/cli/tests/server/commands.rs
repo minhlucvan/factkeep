@@ -974,3 +974,55 @@ fn an_agent_stays_in_the_scope_of_its_task() {
         works.json(&add);
     }
 }
+
+const LEARNED: &str = r#"[{"key": "prices/playbooks/ask-first", "title": "Ask first", "when": "Two bills differ",
+    "do": "Ask which one counts", "why": "The older one was wrong", "ends_if": "There is one bill"}]"#;
+
+/// Scenario: playbooks: A task demands a playbook
+/// Scenario: playbooks: An agent comes back
+/// Scenario: playbooks: A playbook was wrong
+#[test]
+fn an_agent_learns_for_the_next_task() {
+    for team in both() {
+        let ask = |name: &str| {
+            let task = json!([{"name": name, "title": "Bill", "goal": "Pay", "scope": "prices", "needs_playbook": true}]);
+            team.asks.write("tasks.json", &task.to_string());
+            team.asks.json(&["assign", "tasks.json"]);
+            team.works.json(&["pull", "--into", name]);
+            team.works.work.join(name)
+        };
+        let folder = ask("may");
+        fs::create_dir_all(folder.join("outputs/prices")).unwrap();
+        fs::write(folder.join("outputs/prices/may.md"), "# May\n").unwrap();
+        let error = team.works.refused_in(&folder, &["push", "--done"]);
+        assert!(error["message"].as_str().unwrap().contains("needs a playbook"), "{error}");
+        fs::write(folder.join("playbooks.json"), LEARNED).unwrap();
+        assert!(text(&team.works.run_in(&folder, &["push", "--dry-run"])).contains("playbooks.json: 1"));
+        team.works.json_in(&folder, &["push", "--done"]);
+
+        let folder = ask("june");
+        let file = fs::read_to_string(folder.join("playbooks.md")).unwrap();
+        assert!(file.contains("prices/playbooks/ask-first@1") && file.contains("Two bills differ"), "{file}");
+        fs::write(folder.join("playbooks.json"), r#"[{"used": "prices/playbooks/ask-first@1"}]"#).unwrap();
+        fs::create_dir_all(folder.join("outputs/prices")).unwrap();
+        fs::write(folder.join("outputs/prices/june.md"), "# June\n").unwrap();
+        team.works.json_in(&folder, &["push", "--done"]);
+
+        let listed = |more: &[&str]| team.person.json(&[&["playbooks"], more].concat())["playbooks"].clone();
+        assert_eq!(listed(&["prices"])[0]["reach"], "shadow");
+        assert_eq!(listed(&["reports"]), json!([]));
+        team.person.json(&["approve", "prices/june", "--saw", "1"]);
+        team.person.json(&["refuse", "prices/playbooks/ask-first", "Nobody knows.", "--saw", "1"]);
+        let line = listed(&[])[0].clone();
+        assert_eq!(
+            (&line["reach"], &line["helped"], &line["judged"]),
+            (&json!("retired"), &json!(1), &json!(1))
+        );
+        let words = text(&team.person.run(&["playbooks"]));
+        for part in ["prices/playbooks/ask-first  version 1", "refused version 1", "helped 1 of 1"] {
+            assert!(words.contains(part), "{part} is not in {words}");
+        }
+        let words = text(&team.person.run(&["inbox"]));
+        assert!(words.contains("prices/june  version 1") && words.contains("ask-first@1"), "{words}");
+    }
+}

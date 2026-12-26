@@ -1,0 +1,89 @@
+# Verification of tasks 1.1 to 1.5
+
+Tasks 1.6 to 1.8 are not built.
+
+## Red
+
+Before the engine knew playbooks, 34 of the 36 tests over memory and SQLite failed:
+
+```text
+$ cargo test -p factkeep-team --test playbooks --no-fail-fast
+called `Result::unwrap()` on an `Err` value: Invalid("`prices/playbooks/a` is not an artifact: its value must be {\"_artifact\": {…}}")
+```
+
+`one_that_cannot_help_stops_nobody` passed, since it only checks that nothing goes wrong.
+
+Then the folder, before it had such files:
+
+```text
+$ cargo test -p factkeep-team --test workspace --no-fail-fast
+test a_playbook_that_cannot_be_read_stops_the_push ... FAILED
+test an_agent_reads_what_was_learned ... FAILED
+playbooks.md: No such file or directory (os error 2)
+test an_agent_writes_a_playbook_in_its_folder ... FAILED
+test result: FAILED. 24 passed; 3 failed
+```
+
+And the command line and the tools:
+
+```text
+$ cargo test -p factkeep --test server learn
+test playbooks::an_agent_with_only_tools_learns ... FAILED
+test commands::an_agent_learns_for_the_next_task ... FAILED
+```
+
+The rules in `crates/core/src/playbooks.rs` and the refusal in the contract were written together with their own tests, so those tests had no red run. The breaks below stand in for it.
+
+## Green
+
+`cargo xtask verify` passed. The tests of playbooks also passed over a vault: `cargo test -p factkeep-team --test playbooks -- --ignored vault`, 18 passed.
+
+## Broken on purpose
+
+| Change | Noticed by |
+| --- | --- |
+| A playbook may lie anywhere | `a_playbook_is_in_a_folder_of_its_own`, `a_part_has_no_words` |
+| Others get what nobody approved | `a_better_version_waits` |
+| The writer gets its older proposal after a refusal | `a_refused_version_does_not_end_an_approved_one` |
+| One refused result does not count | `one_refused_result_counts_more_than_the_others` |
+| Five failures do not end it | `five_in_a_row` |
+| An approval does not bring it back | the same |
+| An open result counts as failed | `a_result_is_approved` |
+| Decisions of agents count | `nobody_decided_yet` |
+| A playbook may move during the claim | `a_person_refuses_a_playbook_while_the_agent_claims` |
+| More than five are given | `many_playbooks_fit` |
+| Playbooks of other places come too | `a_playbook_belongs_elsewhere` |
+| A version that does not exist can be used | `an_agent_names_what_it_never_had` |
+| `used` without a claim is dropped | the same |
+| The demand is not checked | `a_task_demands_a_playbook` |
+| What was learned is a result | `a_result_is_approved` |
+| Results of a refused playbook are not listed | `a_playbook_was_wrong` |
+| They stay listed after a new decision | the same |
+| The same decision again counts for nothing | the same, `five_in_a_row` |
+| One that nobody can read stops the claim | `a_damaged_playbook_stops_nobody` |
+| The words of a playbook are not quoted | `an_agent_reads_what_was_learned` |
+| An old `playbooks.md` stays in the folder | the same |
+| A push whose answer was lost is sent twice | `an_agent_writes_a_playbook_in_its_folder` |
+| The tool does not say that a playbook is needed | `an_agent_with_only_tools_learns` |
+| The tool drops what was used | the same |
+| The inbox hides the results in doubt | `an_agent_learns_for_the_next_task` |
+
+Two of them, the moving playbook and the damaged one, were missed at first. Their tests were written then.
+
+## Speed
+
+One run in a release build over SQLite, on a shared Mac, with 100,000 finished tasks. Each of them used one of 20 playbooks:
+
+| What | Median |
+| --- | --- |
+| A claim where no playbook fits | 5.9 ms |
+| A claim where these 20 fit, each used by 5,000 tasks and judged 100 times | 46 ms |
+| The first such claim after a start | 73 ms, one measurement |
+| The inbox of a person | 33 ms |
+
+The time grows with the number of tasks that used the playbooks that fit, because each one is counted again.
+
+## Not run
+
+- Linux and Windows.
+- Real agents. Whether playbooks help at all is not known: that is task 1.8.

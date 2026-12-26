@@ -128,6 +128,7 @@ impl Error {
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
                 | StoreError::ReservedValue { .. }
+                | StoreError::WrongPlaybook { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongName(_)

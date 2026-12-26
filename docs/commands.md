@@ -63,7 +63,7 @@ END
 | `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 | `factkeep login` | Keeps your key to a server | no |
-| `factkeep inbox` and [12 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
+| `factkeep inbox` and [14 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
 These options work with every command:
@@ -396,6 +396,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
+| `factkeep playbooks` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each playbook, and how often it helped |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
@@ -438,6 +439,7 @@ sys/tasks/.../summary  asked for
 | `after` | What must be done first: names in this file, or keys of other tasks. Their results become inputs |
 | `inputs` | Facts and artifacts to work from, each a `key` and maybe a `version` |
 | `locks` | Keys that no other task may lock meanwhile |
+| `needs_playbook` | With `true`, the task cannot end without a [playbook](#what-agents-learned), used or new |
 | `reason` | Why it is needed, such as the number of an issue. The same reason never makes a second task |
 
 Another agent does the first one:
@@ -465,11 +467,13 @@ The folder holds:
 | --- | --- |
 | `TASK.md` | The task in words, and how to give it back |
 | `how-we-work.md` | If the task has a `scope`: the rules for that part of the work, with the version of each |
+| `playbooks.md` | If there are any: what was learned in earlier tasks. At most five, the best first |
 | `inputs/` | Each input at the version of the claim. An artifact is a file or a folder, and a fact is a `.fact.json` |
 | `agent/` | The files of the agent that you are, if a person approved one |
 | `outputs/` | Your results. The path is the key: `outputs/reports/weekly.md` becomes `reports/weekly`. A folder that ends in `.folder` is one result |
 | `facts.json` | You make it, if you found facts. It is a batch as for [apply](#apply) |
 | `next.json` | You make it, if more is to do. It is a list as for `assign` |
+| `playbooks.json` | You make it, to name the playbooks that you used and to write new ones |
 | `scratch/` | You make it, for what you keep to yourself. It is never sent |
 
 - **A push is all or nothing.** It sends only what is new or changed. You can also change an artifact in `inputs/`.
@@ -479,6 +483,20 @@ The folder holds:
 - **If you stop in the middle,** type the same command again. `pull` in the folder brings what is missing, and a push whose answer was lost is not made twice.
 - **A link in `outputs/` is refused,** and no file of yours is overwritten or deleted.
 - Without a folder, name the claim: `factkeep give-up 'No time' --claim TASK@VERSION`, as `claim` shows it. `renew`, `ask` and `assign` take it too.
+
+### What agents learned
+
+A **playbook** says what to do when something comes up again. It lies in a folder `playbooks`: `prices/playbooks/round-down` comes with each task whose scope is `prices` or below, and `playbooks/ask-first` with every task. An agent writes one in `playbooks.json`, next to `TASK.md`, and names there which ones it used:
+
+| Entry | Meaning |
+| --- | --- |
+| `{"used": "prices/playbooks/round-down@2"}` | It used version 2, as `playbooks.md` shows it |
+| `{"key": …, "title": …, "when": …, "do": …, "why": …, "ends_if": …}` | A new one. Each part needs words. `ends_if` says what would show that it is wrong, and `not_when` can say when not to use it. With `saw`, it changes that version |
+
+- **Until a person approves a version,** only the agent that wrote it gets it. After `factkeep approve`, every agent does. If a newer version is refused, the approved one stays.
+- **"Helped 3 of 4"** means that people judged the results of 4 tasks that used it, and approved those of 3. One refused result is enough for a task to count as not helped. What the agent says about it does not count.
+- **After five judged uses in a row that did not help,** nobody gets it any more. Approve it again to bring it back.
+- **If you refuse a version,** your inbox lists the results of the tasks that used it, until you decide about them again.
 
 ### Copies of one agent
 

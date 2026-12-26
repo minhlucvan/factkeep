@@ -6,7 +6,7 @@ use factkeep_contract::{Artifact, Dependency, Record, State};
 
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
-use super::words::{PAGES, all_pages, in_words, page_in_words};
+use super::words::{GIVEN, PAGES, all_pages, all_playbooks, in_words, page_in_words};
 use super::{Desk, From, LARGEST, List, Stopped, Workspace};
 use crate::artifact::{Laid, Source, lay};
 use crate::files::Hash;
@@ -117,6 +117,9 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let pages = pages.into_iter().zip(&task.applies).map(|(record, page)| page_in_words(record, page));
     let pages = pages.collect::<Result<Vec<_>, _>>()?;
     let pages = (!pages.is_empty()).then(|| file(PAGES, all_pages(&pages)));
+    let more = task.playbooks.more;
+    let playbooks =
+        (!claimed.playbooks.is_empty()).then(|| file(GIVEN, all_playbooks(&claimed.playbooks, more)));
     let file = file("TASK.md", text);
     let list = List {
         held: claimed.held.clone(),
@@ -125,6 +128,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
         finished: false,
         task: file,
         pages,
+        playbooks,
         inputs,
         agent,
         outputs: Vec::new(),
@@ -261,10 +265,12 @@ fn join(disk: &Disk, before: List, mut now: List, left: &mut BTreeSet<String>) -
         Ok(there.filter(|there| *there == old.sha256 || Some(*there) == old.was))
     };
     now.task.was = kept(&before.task)?;
-    match (before.pages, &mut now.pages) {
-        (Some(old), Some(new)) => new.was = kept(&old)?,
-        (Some(old), None) => going.push(old),
-        (None, _) => {}
+    for both in [(before.pages, &mut now.pages), (before.playbooks, &mut now.playbooks)] {
+        match both {
+            (Some(old), Some(new)) => new.was = kept(&old)?,
+            (Some(old), None) => going.push(old),
+            (None, _) => {}
+        }
     }
     let needed: BTreeSet<_> = files(&now).map(|file| file.path.clone()).collect();
     going.retain(|file| !needed.contains(&file.path));
@@ -313,7 +319,10 @@ fn replace(
 
 fn files(list: &List) -> impl Iterator<Item = &OnDisk> {
     let entries = list.inputs.iter().chain(&list.agent);
-    std::iter::once(&list.task).chain(&list.pages).chain(entries.flat_map(|entry| &entry.files))
+    std::iter::once(&list.task)
+        .chain(&list.pages)
+        .chain(&list.playbooks)
+        .chain(entries.flat_map(|entry| &entry.files))
 }
 
 fn bring(
@@ -364,7 +373,7 @@ fn bring(
     disk.folder("outputs")?;
     list.going.clear();
     list.task.was = None;
-    list.pages.iter_mut().for_each(|file| file.was = None);
+    list.pages.iter_mut().chain(&mut list.playbooks).for_each(|file| file.was = None);
     for entry in list.inputs.iter_mut().chain(&mut list.agent) {
         entry.files.iter_mut().for_each(|file| file.was = None);
     }

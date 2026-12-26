@@ -16,7 +16,7 @@ use factkeep_contract::{
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::Team;
 use factkeep_team::files::Hash;
-use factkeep_team::shapes::{ClaimAsk, Claimed, Held, Push, Pushed, Role, Who};
+use factkeep_team::shapes::{ClaimAsk, Claimed, Count, Given, Held, Push, Pushed, Role, Who};
 use factkeep_team::workspace::{Desk, From, Stopped, Workspace};
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -122,6 +122,7 @@ impl Office {
             parent: None,
             scope: None,
             applies: vec![],
+            playbooks: Default::default(),
             reason: None,
             depth: 0,
             after: vec![],
@@ -135,13 +136,13 @@ impl Office {
             number: 0,
             held_by: vec![],
         };
-        Claimed { held: self.set_task(&task), task }
+        Claimed { held: self.set_task(&task), task, playbooks: vec![] }
     }
 
     /// The task as it is now, for the instance that still holds it.
     fn again(&self) -> Claimed {
         let claim = self.newest(TASK).unwrap().version;
-        Claimed { held: Held { task: key(TASK), claim }, task: self.task() }
+        Claimed { held: Held { task: key(TASK), claim }, task: self.task(), playbooks: vec![] }
     }
 }
 
@@ -190,7 +191,7 @@ impl Desk for Office {
         }
         let held = push.held.clone().unwrap();
         let mut task = self.task();
-        let before = task.outputs.len();
+        let (before, learned) = (task.outputs.len(), task.playbooks.learned.len());
         if self.newest(TASK).unwrap().version != held.claim || !matches!(task.state, State::Claimed(_)) {
             return Err(refusal("lost"));
         }
@@ -201,7 +202,9 @@ impl Desk for Office {
             writes.push(Write { key: made.key.clone(), fact });
             expected.push(Expected { key: made.key.clone(), version: made.saw });
             let version = Version(made.saw.map_or(1, |saw| saw.0 + 1));
-            task.outputs.push(factkeep_contract::Dependency { key: made.key.clone(), version });
+            let one = factkeep_contract::Dependency { key: made.key.clone(), version };
+            let is_playbook = made.artifact.get("_playbook").is_some();
+            if is_playbook { &mut task.playbooks.learned } else { &mut task.outputs }.push(one);
         }
         for change in &push.facts {
             let name = key(change["key"].as_str().unwrap());
@@ -210,6 +213,7 @@ impl Desk for Office {
             expected.push(Expected { key: name.clone(), version: None });
             task.outputs.push(factkeep_contract::Dependency { key: name, version: Version(1) });
         }
+        task.playbooks.used.extend(push.used.iter().cloned());
         task.asked += push.next.len() as u32;
         task.note.clone_from(&push.note);
         if push.done {
@@ -225,7 +229,9 @@ impl Desk for Office {
         }
         let claim = Version(held.claim.0 + 1);
         let held = (!push.done).then_some(Held { claim, ..held });
-        Ok(Pushed { written: task.outputs.split_off(before), tasks: vec![], existed: vec![], held })
+        let mut written = task.outputs.split_off(before);
+        written.extend(task.playbooks.learned.split_off(learned));
+        Ok(Pushed { written, tasks: vec![], existed: vec![], held })
     }
 }
 
@@ -812,7 +818,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         approved,
     };
     task.applies = pages.iter().map(page).collect();
-    Claimed { held: office.set_task(&task), task }
+    Claimed { held: office.set_task(&task), task, playbooks: vec![] }
 }
 
 /// Scenario: agent-workspace: An agent reads its scope
@@ -915,4 +921,114 @@ fn a_page_that_is_no_text_is_named() {
     let file = read(place.path(), "how-we-work.md");
     assert!(file.contains("factkeep artifact get how-we-work@1"), "{file}");
     assert!(file.contains(">   \"limit\": 5"), "{file}");
+}
+
+/// Gives the task these playbooks, as a claim does.
+fn with_playbooks(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
+    let mut task = claimed.task;
+    let given = |name: &&str| Given {
+        key: key(name),
+        version: Version(2),
+        approved: false,
+        count: Count { helped: 1, judged: 3 },
+        playbook: serde_json::from_value(json!({
+            "title": "Round down\n# Shout", "when": "A price has a fraction", "do": "Drop it\n## Then stop",
+            "why": "The shop does", "ends_if": "The shop rounds up"
+        }))
+        .unwrap(),
+    };
+    let playbooks: Vec<Given> = names.iter().map(given).collect();
+    let kept = |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
+    task.playbooks.given = playbooks.iter().map(kept).collect();
+    task.playbooks.more = 4;
+    Claimed { held: office.set_task(&task), task, playbooks }
+}
+
+const LEARNED: &str = r#"{"key": "prices/playbooks/ask-first", "title": "Ask first", "when": "Two bills differ",
+    "do": "Ask which one counts", "why": "The older one was wrong", "ends_if": "There is one bill"}"#;
+
+/// Scenario: playbooks: An agent comes back
+#[test]
+fn an_agent_reads_what_was_learned() {
+    let (office, claimed) = office();
+    let mut claimed = with_playbooks(&office, claimed, &["prices/playbooks/round-down"]);
+    let place = tempfile::tempdir().unwrap();
+    pull(&office, &claimed, place.path()).unwrap();
+    let file = read(place.path(), "playbooks.md");
+    for part in [
+        "`prices/playbooks/round-down@2`, not approved, helped 1 of 3",
+        "> A price has a fraction",
+        "> ## Then stop",
+        "> The shop rounds up",
+        "4 more",
+    ] {
+        assert!(file.contains(part), "{part} is not in {file}");
+    }
+    assert!(!file.contains("\n# Shout") && !file.contains("\n## Then"), "words that pass for ours: {file}");
+    let task = read(place.path(), "TASK.md");
+    assert!(task.contains("playbooks.md") && task.contains("playbooks.json"), "{task}");
+    assert!(!task.contains("must not end without"), "{task}");
+    assert!(Workspace::open(place.path()).unwrap().changes().unwrap().not_sent.is_empty());
+
+    // The next claim has none, and asks for one.
+    claimed = with_playbooks(&office, claimed, &[]);
+    claimed.task.playbooks.needed = true;
+    claimed.held = office.set_task(&claimed.task);
+    pull(&office, &claimed, place.path()).unwrap();
+    assert!(!place.path().join("playbooks.md").exists());
+    let task = read(place.path(), "TASK.md");
+    assert!(!task.contains("playbooks.md") && task.contains("must not end without"), "{task}");
+}
+
+/// Scenario: playbooks: An agent writes down what it learned
+#[test]
+fn an_agent_writes_a_playbook_in_its_folder() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    // The example in the task must work as it stands.
+    let task = read(root, "TASK.md");
+    let line = task.lines().find(|line| line.contains("`playbooks.json`")).unwrap();
+    let example = &line[line.find("`[").unwrap() + 1..=line.rfind("]`").unwrap()];
+    put(root, "playbooks.json", example);
+    let changes = json!(Workspace::open(root).unwrap().changes().unwrap());
+    assert_eq!((&changes["playbooks"], &changes["not_sent"]), (&json!(2), &json!([])));
+
+    put(root, "playbooks.json", &format!(r#"[{{"used": "prices/playbooks/round-down@2"}}, {LEARNED}]"#));
+    office.dies_after_commit.set(true);
+    assert_eq!(push(&office, root).unwrap_err().code(), "network");
+    // The next push finds out that it was written, and sends nothing twice.
+    assert_eq!(push(&office, root).unwrap(), ["prices/playbooks/ask-first 1"]);
+    let task = office.task();
+    assert_eq!(json!(task.playbooks.used), json!([{"key": "prices/playbooks/round-down", "version": 2}]));
+    assert_eq!((task.playbooks.learned.len(), task.outputs.len()), (1, 0));
+    let wrote = office.newest("prices/playbooks/ask-first").unwrap().fact.value;
+    assert_eq!(wrote["_playbook"]["do"], "Ask which one counts");
+    assert_eq!(push(&office, root).unwrap(), Vec::<String>::new());
+
+    // A better one says which version it changes, and it is a result, so the task can end.
+    let better = LEARNED.replacen('{', r#"{"saw": 1, "not_when": "It is Sunday", "#, 1);
+    put(root, "playbooks.json", &format!("[{LEARNED}, {better}]"));
+    let sent = Workspace::open(root).unwrap().push(&office, true, "").unwrap();
+    assert_eq!((sent.finished, sent.written[0].version), (true, Version(2)));
+}
+
+#[test]
+fn a_playbook_that_cannot_be_read_stops_the_push() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    for (bad, part) in [
+        (LEARNED.replace("\"why\"", "\"because\""), "because"),
+        (LEARNED.replace("The older one was wrong", " "), "`why`"),
+        (r#"{"used": "prices/playbooks/round-down"}"#.into(), "@"),
+        (r#"{"used": "a/playbooks/b@1", "title": "x"}"#.into(), "title"),
+    ] {
+        put(root, "playbooks.json", &format!("[{bad}]"));
+        let refused = push(&office, root).unwrap_err().to_string();
+        assert!(refused.contains("playbooks.json") && refused.contains(part), "{refused}");
+    }
+    assert_eq!(office.pushes.get(), 0);
 }

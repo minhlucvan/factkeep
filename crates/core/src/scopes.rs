@@ -2,7 +2,7 @@
 
 use factkeep_contract::{Applied, Artifact, Key, Record};
 
-use crate::{Approval, approval};
+use crate::{Approval, Standing, approval, standing};
 
 /// The last part of the key of a page that says how work is done in a scope. Alone, it is the page of the workspace.
 pub const HOW_WE_WORK: &str = "how-we-work";
@@ -17,16 +17,18 @@ pub fn pages(scope: &Key) -> Vec<Key> {
 }
 
 /// Which version of a page applies, given every version and every decision, oldest first: the newest that is approved,
-/// or else the newest. What is no artifact is no page. `trusted` is that of [`approval`].
+/// or else the newest. What is no artifact is no page, and neither is what a person refused. `trusted` is that of [`approval`].
 pub fn applied(
     versions: &[Record],
     decisions: &[Record],
     trusted: impl Fn(&Record) -> bool,
 ) -> Option<Applied> {
-    let is_page = |record: &&Record| Artifact::read(&record.fact).is_some();
+    let refused =
+        |record: &Record| standing(record, versions, decisions, &trusted).standing == Standing::Refused;
+    let is_page = |record: &&Record| Artifact::read(&record.fact).is_some() && !refused(record);
     let versions: Vec<Record> = versions.iter().filter(is_page).cloned().collect();
     let newest = versions.last()?;
-    let (version, approved) = match approval(&versions, decisions, trusted) {
+    let (version, approved) = match approval(&versions, decisions, &trusted) {
         Approval::Version(version) => (version, true),
         Approval::Never | Approval::TakenBack => (newest.version, false),
     };
@@ -82,6 +84,13 @@ mod tests {
         assert_eq!(which(&all, &[approve(2, 1), approve(1, 2)]), Some((2, true)));
         assert_eq!(which(&all, &[approve(2, 1), approve(1, 2), refuse(2, 3)]), Some((1, true)));
         assert_eq!(applied(&all, &[approve(1, 1)], |_| false).map(|page| page.approved), Some(false));
+        // What a person refused is never given, and what stands beside it is.
+        assert_eq!(which(&all, &[refuse(3, 1)]), Some((2, false)));
+        assert_eq!(which(&all, &[refuse(3, 1), refuse(2, 2)]), Some((1, false)));
+        assert_eq!(which(&all[..1], &[refuse(1, 1)]), None);
+        assert_eq!(which(&all[..1], &[approve(1, 1), refuse(1, 2)]), None);
+        assert_eq!(which(&all[..1], &[refuse(1, 1), approve(1, 2)]), Some((1, true)));
+        assert_eq!(applied(&all[..1], &[refuse(1, 1)], |_| false).map(|page| page.approved), Some(false));
         // A plain fact in the same place is no page.
         let plain = record("how-we-work", 4, &[]);
         assert_eq!(which(std::slice::from_ref(&plain), &[]), None);
