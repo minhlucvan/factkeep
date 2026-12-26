@@ -65,6 +65,7 @@ over_both! {
     the_details_of_a_step_say_something
     a_next_step_that_was_given_back_has_not_begun
     a_claim_that_ran_out_has_not_begun
+    a_step_that_split_off_work_has_begun
     nobody_is_stuck_without_a_word
     a_no_looks_through_skipped_steps
     the_reason_says_how_many_tries_were_noes
@@ -1137,6 +1138,18 @@ fn a_next_step_that_was_given_back_has_not_begun<S: Store>(world: World<S>) {
     assert_eq!((decided.opened, decided.begun), (vec![at_step(&run, "offer")], Vec::new()));
     is_not_ready(office.claim(&helper(), &run, "send"), run.tasks["offer"].as_str());
     assert!(office.claim(&writer(), &run, "offer").unwrap().task.note.contains("I was wrong"));
+}
+
+/// What it asked others for goes on without it, so a no comes too late.
+fn a_step_that_split_off_work_has_begun<S: Store>(world: World<S>) {
+    let office = selling(world);
+    let run = office.offered();
+    office.judge(OFFER, 1, Act::Approve, "");
+    let held = office.claim(&helper(), &run, "send").unwrap();
+    office.world.try_assign(&helper(), vec![new("print")], Some(&held.held)).unwrap();
+    office.world.later(31);
+    let decided = office.judge(OFFER, 1, Act::Refuse, "I was wrong");
+    assert_eq!((decided.opened, decided.begun), (Vec::new(), vec![at_step(&run, "send")]));
 }
 
 /// Scenario: runs: The next step was given back

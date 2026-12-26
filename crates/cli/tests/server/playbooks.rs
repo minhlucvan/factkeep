@@ -176,6 +176,21 @@ fn a_late_no_says_that_the_work_has_begun() {
     assert!(no.contains("has begun") && no.contains(&format!("factkeep playbook stop {run}")), "{no}");
 }
 
+/// Nobody needs to read in every session of what they may never do.
+#[test]
+fn only_a_person_is_shown_how_to_skip_and_stop() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let all = json!(["list", "show", "start", "skip", "stop"]);
+    for (key, wanted) in [(&agent, json!(["list", "show", "start"])), (&ana, all)] {
+        let tools = server.rpc(key, "tools/list", &json!({})).json()["result"]["tools"].clone();
+        let tool = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "playbook").unwrap();
+        assert_eq!(tool["inputSchema"]["properties"]["do"]["enum"], wanted);
+    }
+}
+
 /// Scenario: runs: A letter pretends to be the task
 /// Scenario: runs: Nothing had to change
 /// Scenario: runs: An agent wants to skip

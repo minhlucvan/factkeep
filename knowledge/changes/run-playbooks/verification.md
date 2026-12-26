@@ -1,6 +1,6 @@
 # Verification
 
-Parts 1 and 2 of the plan are built by different hands. This file is about part 2, tasks 2.1 to 2.4 so far.
+Parts 1 and 2 of the plan are built by different hands. This file is about part 2, tasks 2.1 to 2.8.
 
 ## Red
 
@@ -46,16 +46,39 @@ server: FAILED. 17 passed; 4 failed
 
 There was no command, no tool and no route. A no in the app would have been written past the step.
 
+The tests of many agents (2.7) passed at once in the code, and were wrong themselves four times. One waited for ever: a step had its third no by chance, waited for a person as it should, and nobody answered. Now the person answers, and the test ends with a failure after four minutes. The others counted wrong: a no that comes too late opens no step, a person can take a no back, and two runs can ask about one version.
+
 ## Green
 
-`cargo test -p factkeep-team` passes: 42 tests of playbooks in memory and in SQLite, and 6 tests where someone else acts before each call to the store. The 42 pass over a vault too.
+`cargo test -p factkeep-team --test playbooks` passes: 50 tests in memory and in SQLite. The 50 pass over a vault too. The seven tests over the server and at the terminal pass, and 25 repetitions of the ones with a kill.
 
-56 rules were taken out, one after the other. At first nothing noticed 16 of them. 13 got a test, and one was code that did nothing, because the rule about three tries covers it already. Two change no answer:
+## Breaks on purpose
+
+For 2.1 to 2.4, 56 rules were taken out, one after the other. At first nothing noticed 16 of them. 13 got a test, and one was code that did nothing, because the rule about three tries covers it already. Two change no answer:
 
 - The board leaves out a step that the agent must not do. Without that, the claim refuses it.
 - What waits for a yes is not given to the next step. Without that, the next step does not start anyway.
 
+After 2.7, 82 breaks ran over the finished code: most of those again, and new ones for the late no, the folder of a task, the interfaces and the kill. A test failed for 79 of them, among them every rule of the yes, of `not_by` and of stopping. Nothing noticed three:
+
+- Work that a step split off counts as begun. It got the test `a_step_that_split_off_work_has_begun`.
+- Only a person is shown `skip` and `stop` over MCP. The server refuses an agent all the same. It got the test `only_a_person_is_shown_how_to_skip_and_stop`.
+- The test with fifty agents does not see a claim that forgets `not_by`. The board does not offer such a step, so no agent asks for it. Five other tests see this break.
+
+## Speed
+
+`cargo test --release -p factkeep-team --test speed runs -- --ignored`, in milliseconds, the median. "Before" is `add-past-views` with as many plain chains of tasks.
+
+| | Before, 100 | Runs, 100 | Before, 1,000 | Runs, 1,000 |
+| --- | --- | --- | --- | --- |
+| Claim the oldest | 4.04 | 4.96 | 5.12 | 5.99 |
+| Claim after another task was made | 8.0 | 9.0 | 10.1 | 10.9 |
+| The inbox of an agent | 0.24 | 0.31 | 0.41 | 1.08 |
+| The inbox of a person | 0.10 | 0.20 | 0.62 | 1.94 |
+
+A claim takes about 0.9 ms more, at 100 and at 1,000 runs. Plain chains cost the same as before. A yes takes 4.0 ms at both sizes.
+
 ## Not run
 
-- Tasks 2.5 to 2.8.
+- The two tests that came last were not tried against their breaks again. They pass, but nobody has seen them fail.
 - An agent with a model.
