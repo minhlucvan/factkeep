@@ -72,6 +72,22 @@ test logins::whoever_takes_a_name_hears_of_the_keys_that_go_on ... FAILED
 
 Of 10 changes, 8 were noticed at first. An agent made straight from the key of someone who may approve would have seen what waits for people, and someone who took a name back would have been told of their own keys. Both cases were added to the tests, and now all 10 are noticed.
 
+## The share of one person
+
+Two of the three new tests failed before the code. `a_person_has_at_most_1000_good_logins` got a login too many, and `more_logins_give_no_larger_share` did not compile then, so its breaks below stand for the red run. `an_ended_login_is_not_kept_by_the_others_of_its_name` would have passed before: it guards against a mistake that sharing the limits makes possible.
+
+200 agents of one person, with 4 programs each, asked for the board without a pause for 7 seconds, beside one program of a second person. Both programs were debug builds on one shared computer, in turns:
+
+| Program | Second person, median | Slowest hundredth | Answers to the 200 agents |
+| --- | --- | --- | --- |
+| Before | 115 and 101 ms | 253 and 457 ms | 44,548 and 46,623 |
+| After | 2.7 and 3.1 ms | 3.8 and 4.4 ms | 50,757 and 46,136 |
+| Alone, without the agents | 2.2 ms | 4.0 ms | |
+
+Nobody was refused in any run.
+
+Of 14 changes, 12 were noticed at first. The names of two people could be mixed up unnoticed, and one change made a test hang and not fail. Both tests were repaired, and now all 14 are noticed.
+
 ## Not run
 
 - Tasks 1.3, 1.4 and 1.7 and the page of 1.5 are not built, so nothing here shows the command line, the page of the agents or the guides.

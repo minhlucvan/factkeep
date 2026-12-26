@@ -12,24 +12,13 @@ use axum::response::{IntoResponse, Response};
 use factkeep_contract::Author;
 use factkeep_team::shapes::Who;
 use pollster::block_on;
-use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::Server;
 use crate::door::Guest;
 use crate::keys::KeyLine;
+use crate::load::{Place, Turn};
 use crate::refused::Refused;
 use crate::workspace::{Guarded, Workspace};
-
-/// How many requests of one key are inside at once, also those that are still coming. More wait for a moment.
-const AT_ONCE: usize = 64;
-/// How many of them work at once. A slow line takes none of these places.
-const WORKING: usize = 16;
-/// How many files one key may read at once.
-const DOWNLOADS: usize = 64;
-/// How many requests of one key may wait for news.
-const WAITING: usize = 2_000;
-/// How long a request waits for its turn. Standing in line costs little, and a refusal makes the client come again.
-const PATIENCE: Duration = Duration::from_secs(30);
 
 /// How long a waiting request believes that a key is still good.
 const FRESH: Duration = Duration::from_millis(900);
@@ -76,7 +65,7 @@ impl Caller {
         work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
     ) -> Result<T, Refused> {
         self.check_key(server).await?;
-        let own = Arc::clone(&self.turn.load.work).acquire_owned().await;
+        let own = self.turn.load.work().await;
         let place = Arc::clone(&self.workspace.turns).acquire_owned().await;
         let caller = self.clone();
         server
@@ -115,9 +104,8 @@ impl Caller {
     }
 
     /// A place to read a file, to keep until its last byte is sent.
-    pub(crate) fn download(&self) -> Result<OwnedSemaphorePermit, Refused> {
-        let place = Arc::clone(&self.turn.load.downloads).try_acquire_owned();
-        place.map_err(|_| Refused::busy("your key reads too many files at once: finish some first"))
+    pub(crate) fn download(&self) -> Result<Place, Refused> {
+        self.turn.load.download()
     }
 
     /// Refuses if the key has ended. Many may wait with one key, so one look counts for all of them for a moment.
@@ -128,69 +116,6 @@ impl Caller {
             *looked = Some(Instant::now());
         }
         Ok(())
-    }
-}
-
-/// Bounds what one key can take of the server.
-pub(crate) struct Load {
-    turns: Arc<Semaphore>,
-    work: Arc<Semaphore>,
-    waits: Arc<Semaphore>,
-    downloads: Arc<Semaphore>,
-    looked: Mutex<Option<Instant>>,
-    offers: Mutex<Offers>,
-}
-
-/// Which ready tasks were offered to waiting programs of this key. One task wakes one of them, not a thousand.
-#[derive(Default)]
-struct Offers {
-    /// The commit and the moment of the last look.
-    looked: Option<(u64, Instant)>,
-    ready: usize,
-    /// When each offer was made that nobody has taken yet.
-    open: Vec<Instant>,
-}
-
-impl Default for Load {
-    fn default() -> Self {
-        Self {
-            turns: Arc::new(Semaphore::new(AT_ONCE)),
-            work: Arc::new(Semaphore::new(WORKING)),
-            waits: Arc::new(Semaphore::new(WAITING)),
-            downloads: Arc::new(Semaphore::new(DOWNLOADS)),
-            looked: Mutex::default(),
-            offers: Mutex::default(),
-        }
-    }
-}
-
-/// The right to run now. A request gives it back while it waits for news.
-pub(crate) struct Turn {
-    load: Arc<Load>,
-    running: Mutex<Option<OwnedSemaphorePermit>>,
-}
-
-impl Turn {
-    async fn take(load: Arc<Load>) -> Result<Self, Refused> {
-        let turn = tokio::time::timeout(PATIENCE, Arc::clone(&load.turns).acquire_owned()).await;
-        match turn {
-            Ok(Ok(turn)) => Ok(Self { load, running: Mutex::new(Some(turn)) }),
-            _ => Err(Refused::busy("your key has too many requests at once: wait, then send fewer")),
-        }
-    }
-
-    /// Lets others run while this one waits, as long as the result lives.
-    pub(crate) async fn wait(&self) -> Result<OwnedSemaphorePermit, Refused> {
-        let place = Arc::clone(&self.load.waits).try_acquire_owned();
-        let place =
-            place.map_err(|_| Refused::busy("your key waits too often at once: wait in one place"))?;
-        self.running.lock().await.take();
-        Ok(place)
-    }
-
-    /// Takes a turn again after waiting.
-    pub(crate) async fn go_on(&self) {
-        *self.running.lock().await = Arc::clone(&self.load.turns).acquire_owned().await.ok();
     }
 }
 
@@ -259,7 +184,7 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         instance: instance.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
         model: said(MODEL)?,
     };
-    let turn = Arc::new(Turn::take(server.load_of(&line.id)).await?);
+    let turn = Arc::new(Turn::take(server.loads.of(&line)).await?);
     let name = line.workspace.clone();
     let workspace = server.blocking(move |server| server.workspace(&name)).await?;
     Ok(Caller { key: line, who, named, workspace, turn })

@@ -25,11 +25,12 @@ use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, ReadBuf};
-use tokio::sync::{OwnedSemaphorePermit, watch};
+use tokio::sync::watch;
 use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
 use crate::caller::{Caller, enter};
+use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
@@ -195,7 +196,7 @@ fn address(sha: &str) -> Result<Hash, Refused> {
 /// A file on its way out. It keeps its place among the downloads of the key until the end.
 struct Download {
     file: tokio::fs::File,
-    _place: OwnedSemaphorePermit,
+    _place: Place,
 }
 
 impl AsyncRead for Download {

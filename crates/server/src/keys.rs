@@ -43,6 +43,8 @@ const DAY: i64 = 24 * 60 * 60 * 1000;
 const MOST_DAYS: u32 = 3650;
 /// How long the login of a computer lasts.
 const COMPUTER_DAYS: u32 = 90;
+/// How many good logins one person may have in a workspace, of computers and agents together.
+const MOST_LOGINS: usize = 1_000;
 /// How many names of agents one person may own in a workspace.
 pub(crate) const MOST_NAMES: i64 = 200;
 
@@ -95,6 +97,11 @@ impl KeyLine {
     /// Whether this is the own key of a person, and not the login of a computer that has their name.
     pub(crate) fn is_own(&self) -> bool {
         !self.is_agent() && self.parent.is_none()
+    }
+
+    /// The person whom all of this counts for. The key of an agent that was made by hand has none.
+    pub(crate) fn person(&self) -> Option<&Key> {
+        if self.is_agent() { self.owner.as_ref() } else { Some(&self.name) }
     }
 
     /// Whether it was made by hand, for a computer or for an agent.
@@ -174,6 +181,7 @@ impl Keys {
         if !self.is_still_good(&change, from)? {
             return Ok(None);
         }
+        self.has_room(&change, from)?;
         let role = from.role.min(Role::Work);
         let mut made =
             self.insert(&change, &from.workspace, &from.name, role, Some(COMPUTER_DAYS), Some(from))?;
@@ -203,6 +211,7 @@ impl Keys {
         if !is_theirs && !(from.is_own() && from.role >= Role::Manage) {
             return Ok(Naming::Taken);
         }
+        self.has_room(&change, from)?;
         let earlier = if is_theirs { Vec::new() } else { self.good_in(&change, &from.workspace)? };
         let is_earlier = |line: &KeyLine| line.name == *name && line.owner.as_ref() != Some(&from.name);
         let earlier = earlier.into_iter().filter(is_earlier).collect();
@@ -245,6 +254,18 @@ impl Keys {
     /// Whose name this is. `None` if it never had a key, and `Some(None)` if all of its keys were made by hand.
     pub(crate) fn owner(&self, workspace: &str, name: &Key) -> Result<Option<Option<Key>>, Error> {
         owner(&self.lock(), workspace, name)
+    }
+
+    /// Refuses one more login if this person has as many good ones as one may have.
+    fn has_room(&self, connection: &Connection, from: &KeyLine) -> Result<(), Error> {
+        let good = self.good_in(connection, &from.workspace)?;
+        if good.iter().filter(|line| line.owner.as_ref() == Some(&from.name)).count() < MOST_LOGINS {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!(
+            "you have {MOST_LOGINS} logins that still work, and that is the most: end those that nobody uses on the \
+             page /agents of this server"
+        )))
     }
 
     fn is_still_good(&self, connection: &Connection, key: &KeyLine) -> Result<bool, Error> {
@@ -558,6 +579,40 @@ mod tests {
             assert!(matches!(keys.add_agent(from, &name, false).unwrap(), Naming::Ended));
         }
         assert_eq!(keys.list().unwrap().len(), 2);
+    }
+
+    /// Scenario: server: Logins without end
+    #[test]
+    fn a_person_has_at_most_1000_good_logins() {
+        let folder = Place::new();
+        let keys = open(&folder.0.join("keys.db")).unwrap();
+        let (ana, bo) = (Key::parse("people/ana").unwrap(), Key::parse("people/bo").unwrap());
+        let own = |workspace: &str, name: &Key| keys.add(workspace, name, Role::Work, None).unwrap().0;
+        let (first, second) = (own("acme", &ana), own("acme", &ana));
+        let others = [own("acme", &bo), own("beta", &ana)];
+        // One by one would take long, because each waits for the disk.
+        keys.lock()
+            .execute(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 999)
+                INSERT INTO keys (id, hash, workspace, name, role, made_at, parent, owner)
+                SELECT 'k' || i, 'h' || i, 'acme', 'agents/a', 'work', 1000, ?1, 'people/ana' FROM n",
+                [&first.id],
+            )
+            .unwrap();
+        let name = Key::parse("agents/a").unwrap();
+        // A second key of the same person gives no second share.
+        let last = keys.add_computer(&second, None).unwrap().unwrap().0;
+        for from in [&first, &second, &last] {
+            let refused = keys.add_agent(from, &name, false).err().unwrap().to_string();
+            assert!(refused.contains("1000") && refused.contains("/agents"), "{refused}");
+        }
+        assert!(keys.add_computer(&first, None).is_err());
+        for from in &others {
+            assert!(keys.add_computer(from, None).unwrap().is_some());
+        }
+        keys.end("k7").unwrap();
+        assert!(matches!(keys.add_agent(&last, &name, false).unwrap(), Naming::Given { .. }));
+        assert!(keys.add_agent(&last, &name, false).is_err());
     }
 
     #[test]

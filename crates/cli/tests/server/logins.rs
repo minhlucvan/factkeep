@@ -869,3 +869,83 @@ fn a_computer_shows_what_waits_for_its_person() {
     end(&folder, &ana_id);
     server.post(&laptop.secret, "/v1/team/inbox", &json!({})).refused(401, "no_key");
 }
+
+/// Begins to read a file and stops, so that it stays on its way.
+fn begin_to_read(server: &Server, key: &str, path: &str) -> std::net::TcpStream {
+    let mut stream = server.connect();
+    let head = format!("GET {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {key}\r\n\r\n");
+    std::io::Write::write_all(&mut stream, head.as_bytes()).unwrap();
+    let mut start = [0; 12];
+    std::io::Read::read_exact(&mut stream, &mut start).unwrap();
+    assert_eq!(&start, b"HTTP/1.1 200");
+    stream
+}
+
+/// Scenario: server: Someone logs in again and again
+#[test]
+fn more_logins_give_no_larger_share() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "work").1;
+    let bo = folder.key("acme", "people/bo", "work").1;
+    let elsewhere = folder.key("beta", "people/ana", "work").1;
+    let hand = folder.key("acme", "agents/by-hand", "work").1;
+    let server = folder.serve();
+    // Larger than what the system takes from the server before anyone reads it.
+    let bytes = vec![7_u8; 20 * 1024 * 1024];
+    let path = "/v1/files/92bfec7ec8cf2f28a714e46dcce73e643a632e5613aea37245cf56c9689f9ff9";
+    for key in [&ana, &elsewhere] {
+        server.with(key, "PUT", path, &bytes).is(201);
+    }
+    let read = |key: &str| begin_to_read(&server, key, path);
+    let busy = |key: &str| server.with(key, "GET", path, b"").refused(429, "busy");
+
+    let laptops = [computer(&server, &ana), computer(&server, &ana)];
+    let same = [0, 1].map(|at| agent(&server, &laptops[at].secret, "agents/same").secret);
+    let mut open: Vec<_> = (0..64).map(|number| read(&same[number % 2])).collect();
+    same.iter().for_each(|key| busy(key));
+    busy(&agent(&server, &laptops[1].secret, "agents/same").secret);
+    // Another name has a share of its own, until the person has all that one may have.
+    let other = agent(&server, &laptops[0].secret, "agents/other").secret;
+    open.extend((0..64).map(|_| read(&other)));
+    let third = agent(&server, &laptops[0].secret, "agents/third").secret;
+    [&third, &laptops[0].secret, &ana].into_iter().for_each(|key| busy(key));
+    for key in [&bo, &hand, &elsewhere] {
+        open.push(read(key));
+    }
+    open.truncate(64);
+    let start = Instant::now();
+    while server.with(&third, "HEAD", path, b"").status != 200 {
+        assert!(start.elapsed() < Duration::from_secs(20), "the places do not come back");
+        thread::sleep(Duration::from_millis(50));
+    }
+    busy(&same[0]);
+}
+
+/// Scenario: server: One login of a busy name ends
+#[test]
+fn an_ended_login_is_not_kept_by_the_others_of_its_name() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let name = "agents/researcher";
+    let (busy, gone) = (agent(&server, &ana, name), agent(&server, &ana, name));
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    thread::scope(|scope| {
+        let wait = scope.spawn(|| server.post(&gone.secret, "/v1/team/inbox", &json!({"wait": 15})));
+        let asks = scope.spawn(|| {
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                server.post(&busy.secret, "/v1/team/board", &json!({})).is(200);
+            }
+        });
+        thread::sleep(Duration::from_millis(500));
+        let start = Instant::now();
+        end(&folder, &gone.id);
+        let said = wait.join();
+        let took = start.elapsed();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        asks.join().unwrap();
+        let said = said.unwrap().text();
+        assert!(said.contains("no_key"), "{said}");
+        assert!(took < Duration::from_secs(6), "{took:?}");
+    });
+}

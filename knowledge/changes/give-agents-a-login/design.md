@@ -23,6 +23,20 @@ An agent's key makes no other key. So a chain of agents cannot make identities o
 
 An ended key keeps its name taken. Otherwise someone else could come back under the name of an agent whose work was approved.
 
+## How much one person may take
+
+Until now every limit counted for one key, so logging in again gave a larger share.
+
+| At once | One name | One person, all names and computers | A workspace |
+| --- | --- | --- | --- |
+| Requests inside | 64 | 256 | |
+| Requests that work | 16 | 16 | 32 |
+| Downloads | 64 | 128 | |
+| Requests that wait for news | 2,000 | 2,000 | |
+| Good logins | | 1,000 | |
+
+Whoever finds the working places full waits in line and is not refused. The key of an agent that was made by hand counts alone, because only someone who may manage can make one. Whether a key is still good is looked up for each key, so an ended login does not live on beside a good one of the same name. The owner accepted this on 26 December 2026.
+
 ## Which agent a command is
 
 One computer has many agents at once, so the last login cannot decide. In this order:
