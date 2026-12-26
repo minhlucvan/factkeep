@@ -1,6 +1,6 @@
-# Verification of tasks 1.1 to 1.5
+# Verification of tasks 1.1 to 1.5, and 1.7
 
-Tasks 1.6 to 1.8 are not built.
+Task 1.6 is built elsewhere. For 1.8 there is only a draft of the rules, in `evals/playbooks/RULES.md`.
 
 ## Red
 
@@ -69,6 +69,15 @@ The rules in `crates/core/src/playbooks.rs` and the refusal in the contract were
 | The inbox hides the results in doubt | `an_agent_learns_for_the_next_task` |
 
 Two of them, the moving playbook and the damaged one, were missed at first. Their tests were written then.
+
+## The guides
+
+`crates/cli/tests/documents.rs` runs every command of the guides, so a playbook really comes back in `docs/for-agents.md` and really is approved in `docs/agent-team.md`. The guides were written after the program, so they had no red run. Broken on purpose:
+
+| Change | Noticed by |
+| --- | --- |
+| The guide names version 2 of a playbook that has one | `every_document_works_as_written` |
+| Its second task lies in another scope, so nothing comes back | the same |
 
 ## Speed
 
