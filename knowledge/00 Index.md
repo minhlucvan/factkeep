@@ -71,8 +71,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
-- [[specs/mcp-over-http/spec|mcp-over-http]]: 11 scenarios
-- [[specs/mcp-server/spec|mcp-server]]: 40 scenarios
+- [[specs/mcp-over-http/spec|mcp-over-http]]: 14 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 51 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/remote-store/spec|remote-store]]: 7 scenarios
 - [[specs/review/spec|review]]: 12 scenarios
@@ -94,6 +94,5 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
-- [[changes/show-approvals-to-agents/proposal|show-approvals-to-agents]]
 
 <!-- auto:end -->
