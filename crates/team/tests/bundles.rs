@@ -10,7 +10,8 @@ use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
 use factkeep_contract::{Act, Fact, Key, Kind, State, Status, Store, Version};
 use factkeep_team::files::Files;
 use factkeep_team::shapes::{
-    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, Push, Queried, Query, Role, Stage, Who,
+    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, NewTask, Push, Queried, Query, Role, Stage, TriggerAsk,
+    Triggered, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -30,6 +31,20 @@ over_both! {
     the_agent_that_is_named_takes_its_question
     an_answer_has_its_place
     a_tool_that_two_need_runs_once
+    a_change_asks_once
+    what_happened_meanwhile_asks_for_the_newest
+    an_approval_asks
+    a_trigger_is_not_started_by_its_own_work
+    bundles_that_start_each_other_end
+    too_many_changes_ask_only_so_often
+    a_trigger_that_fails_stops_until_it_is_approved_again
+    only_an_approved_and_allowed_version_has_triggers
+    an_event_from_outside_asks_once
+    nobody_else_writes_how_far_a_trigger_is
+    a_write_without_a_claim_follows_from_the_last_work
+    nobody_takes_the_place_of_an_event
+    what_lies_below_plugins_is_no_event
+    a_new_approval_gives_no_second_day
 }
 
 const SALES: &str = r#"
@@ -119,8 +134,11 @@ impl<S: Store> Shop<S> {
     }
 
     fn ask_for(&self, who: &Who, tool: &str) -> Result<Queried, Error> {
-        let ask =
-            Query { tool: key(&format!("shop/plugins/sales/{tool}")), question: "What sold best?".into() };
+        let ask = Query {
+            tool: key(&format!("shop/plugins/sales/{tool}")),
+            question: "What sold best?".into(),
+            event: None,
+        };
         block_on(self.world.team.query(who, &ask))
     }
 
@@ -177,7 +195,11 @@ fn a_bundle_is_checked_when_it_comes<S: Store>(world: World<S>) {
             tools("", "[tools.report]\nabout = \"c\"\nagent = \"agents/a\"\ninstructions = \"gone.md\""),
             vec!["`tools.report", "`gone.md`"],
         ),
-        (tools("", "[triggers.a]\non = \"time\""), vec!["`triggers.a`", "yet"]),
+        (tools("", "[triggers.a]\non = \"rain\""), vec!["rain", "changed"]),
+        (
+            tools("", "[triggers.a]\non = \"time\"\nask = \"lines\"\nquestion = \"?\""),
+            vec!["`triggers.a`", "`at`"],
+        ),
         (tools("shell = true", ""), vec!["plugin.toml", "`shell`"]),
         (tools("reads = [\"office\"]", ""), vec!["`office`", "`shop`"]),
         ("name = ".into(), vec!["plugin.toml"]),
@@ -227,7 +249,7 @@ fn only_an_approved_version_answers<S: Store>(world: World<S>) {
     assert_eq!(shop.look(&asked.task).bundle, at("shop/plugins/sales", 1));
     assert_eq!(shop.ask(&agent("planner")).unwrap().bundle, at("shop/plugins/sales", 2));
 
-    let ask = Query { tool: key("shop/plugins/sales/stock"), question: "What is left?".into() };
+    let ask = Query { tool: key("shop/plugins/sales/stock"), question: "What is left?".into(), event: None };
     let refused = block_on(shop.world.team.query(&agent("planner"), &ask)).unwrap_err().to_string();
     assert!(refused.contains("`stock`") && refused.contains("lines"), "{refused}");
 }
@@ -317,7 +339,7 @@ fn a_reader_asks_nothing<S: Store>(world: World<S>) {
     let reader = who("people/guest", Role::Read, "one");
     assert_eq!(block_on(shop.world.team.tools(&reader)).unwrap().tools.len(), 1);
     assert!(matches!(shop.ask(&reader), Err(Error::Forbidden { .. })));
-    let empty = Query { tool: key("shop/plugins/sales/lines"), question: " ".into() };
+    let empty = Query { tool: key("shop/plugins/sales/lines"), question: " ".into(), event: None };
     assert!(block_on(shop.world.team.query(&agent("planner"), &empty)).is_err());
 }
 
@@ -454,4 +476,371 @@ fn a_tool_that_two_need_runs_once<S: Store>(world: World<S>) {
     assert!(board.lines.iter().all(|one| one.stage == Stage::Dropped), "{:?}", board.lines);
     let why = shop.look(&top.task).why.unwrap();
     assert!(why.contains("`base`") && why.contains("no table"), "{why}");
+}
+
+const PRICE_MOVED: &str = r#"
+[triggers.price-moved]
+on = "changed"
+scope = "shop/prices"
+ask = "lines"
+question = "What does the new price mean?"
+"#;
+const SALES_AT: &str = "shop/plugins/sales";
+
+impl<S: Store> Shop<S> {
+    /// The bundle with these triggers, approved.
+    fn with(self, triggers: &str) -> Self {
+        self.hand_in(None, &format!("{SALES}{triggers}")).unwrap();
+        self.world.judge(SALES_AT, 1, Act::Approve);
+        self
+    }
+
+    /// What a runner asks that may run the newest version of these bundles.
+    fn allowed(&self, bundles: &[&str]) -> TriggerAsk {
+        let one = |at: &&str| {
+            let files = factkeep_team::folder_of(&self.world.get(at).unwrap().fact.value).unwrap();
+            (key(at), factkeep_team::fingerprint(&files))
+        };
+        TriggerAsk { bundles: bundles.iter().map(one).collect() }
+    }
+
+    fn fire_as(&self, who: &Who, bundles: &[&str]) -> Triggered {
+        block_on(self.world.team.trigger(who, &self.allowed(bundles))).unwrap()
+    }
+
+    fn fire(&self) -> Triggered {
+        self.fire_as(&agent("runner"), &[SALES_AT])
+    }
+
+    fn price(&self, name: &str, value: u64) {
+        let fact = Fact::new(value, Kind::Observed, Status::Supported);
+        self.world.put(&format!("shop/prices/{name}"), fact);
+    }
+
+    fn event(&self, task: &Key) -> serde_json::Value {
+        json!(self.world.task(task).question.unwrap().event)
+    }
+
+    fn told(&self) -> Vec<String> {
+        let waits = block_on(self.world.team.inbox(&ana())).unwrap().person.unwrap().questions;
+        waits.iter().map(|line| format!("{}: {:?}", line.title, line.state)).collect()
+    }
+}
+
+/// Scenario: plugin-bundles: A price changes
+fn a_change_asks_once<S: Store>(world: World<S>) {
+    let shop = shop(world);
+    shop.price("tea", 4);
+    let shop = shop.with(PRICE_MOVED);
+    assert_eq!(shop.fire(), Triggered::default(), "what was there before is no news");
+    shop.price("tea", 5);
+    let other = who("agents/other", Role::Work, "two");
+    let (one, two) = (shop.fire(), shop.fire_as(&other, &[SALES_AT]));
+    let [task] = <[Key; 1]>::try_from([one.asked, two.asked].concat()).unwrap();
+    let event = json!({"on": "changed", "trigger": "price-moved", "key": "shop/prices/tea", "version": 2});
+    assert_eq!(shop.event(&task), event);
+    let asked = shop.world.task(&task);
+    assert_eq!(
+        (asked.goal.as_str(), asked.asked_by.as_str()),
+        ("What does the new price mean?", "agents/runner")
+    );
+    // Another program over the same store knows it too, and a change elsewhere is no event.
+    let files = shop.files.clone();
+    let again = Team::new(Arc::clone(&shop.world.store), Arc::clone(&shop.world.clock))
+        .with_reader(move |sha256| files.small(sha256));
+    shop.world.put("shop/orders/july", Fact::new(1, Kind::Observed, Status::Supported));
+    let ask = shop.allowed(&[SALES_AT]);
+    assert_eq!(block_on(again.trigger(&agent("runner"), &ask)).unwrap(), Triggered::default());
+    // It reads what any question reads, and its answer has a place like any other.
+    shop.answers(&task, "Less will be sold");
+    assert_eq!(shop.look(&task).answer.unwrap().report, "Less will be sold");
+    let reader = who("agents/reader", Role::Read, "one");
+    assert!(matches!(block_on(shop.world.team.trigger(&reader, &ask)), Err(Error::Forbidden { .. })));
+}
+
+/// Scenario: plugin-bundles: The runner was off
+fn what_happened_meanwhile_asks_for_the_newest<S: Store>(world: World<S>) {
+    let morning = "[triggers.each-morning]\non = \"time\"\nat = \"07:00\"\nask = \"lines\"\nquestion = \"What stands out?\"";
+    // It is 09:00 on 1 March.
+    let shop = shop(world).with(&format!("{PRICE_MOVED}{morning}"));
+    assert_eq!(shop.fire(), Triggered::default(), "this morning was before the approval");
+    for price in [5, 6, 7] {
+        shop.price("tea", price);
+        shop.world.later(16 * 60);
+    }
+    let asked = shop.fire().asked;
+    let events: Vec<_> = asked.iter().map(|task| shop.event(task)).collect();
+    let time = json!({"on": "time", "trigger": "each-morning", "day": "2026-03-03"});
+    let price = json!({"on": "changed", "trigger": "price-moved", "key": "shop/prices/tea", "version": 3});
+    assert!(events.len() == 2 && events.contains(&time) && events.contains(&price), "{events:?}");
+    assert!(shop.fire().asked.is_empty());
+    shop.world.later(24 * 60);
+    assert_eq!(shop.fire().asked.len(), 1);
+}
+
+fn an_approval_asks<S: Store>(world: World<S>) {
+    let shop = shop(world).with(&PRICE_MOVED.replace("changed", "approved"));
+    shop.price("tea", 5);
+    assert!(shop.fire().asked.is_empty(), "a change is no approval");
+    shop.world.judge("shop/prices/tea", 1, Act::Refuse);
+    assert!(shop.fire().asked.is_empty(), "a refusal is no approval");
+    shop.world.judge("shop/prices/tea", 1, Act::Approve);
+    let [task] = <[Key; 1]>::try_from(shop.fire().asked).unwrap();
+    let event = json!({"on": "approved", "trigger": "price-moved", "key": "shop/prices/tea", "version": 1});
+    assert_eq!(shop.event(&task), event);
+    // Approving the bundle or an answer of a tool asks nothing, wherever the trigger looks.
+    let own = PRICE_MOVED.replace("changed", "approved").replace("shop/prices", "shop");
+    shop.hand_in(Some(1), &format!("{SALES}{own}")).unwrap();
+    shop.world.judge(SALES_AT, 2, Act::Approve);
+    shop.answers(&task, "A table");
+    let answer = shop.look(&task).answer.unwrap();
+    shop.world.judge(answer.key.as_str(), 1, Act::Approve);
+    assert!(shop.fire().asked.is_empty());
+}
+
+/// Scenario: plugin-bundles: A tool changes what it watches
+fn a_trigger_is_not_started_by_its_own_work<S: Store>(world: World<S>) {
+    let all = PRICE_MOVED.replace("shop/prices", "shop");
+    let shop = shop(world).with(&all);
+    shop.price("tea", 5);
+    let [task] = <[Key; 1]>::try_from(shop.fire().asked).unwrap();
+    let claimed = shop.take(&agent("runner"), &task).unwrap();
+    // The work of the tool asks for more work, which writes where the trigger looks.
+    let next = NewTask { scope: Some(key("shop/stock")), ..new("count") };
+    let pushed =
+        shop.world.push(&agent("runner"), &Push { next: vec![next], ..answer(&claimed, "A table") }).unwrap();
+    assert!(shop.fire().asked.is_empty(), "its answer started it");
+    let writer = agent("writer");
+    let held = shop.world.claim_named(&writer, &pushed.tasks[0]).unwrap().held;
+    let count =
+        |name: &str| json!({"key": format!("shop/stock/{name}"), "set": {"value": 3, "kind": "observed"}});
+    shop.world.push(&writer, &Push { facts: vec![count("tea")], ..common::done(&held) }).unwrap();
+    assert!(shop.fire().asked.is_empty(), "what it asked for started it");
+    // The same agent in other work does start it.
+    let [other] = <[Key; 1]>::try_from(shop.world.assign(vec![new("other")])).unwrap();
+    let held = shop.world.claim_named(&writer, &other).unwrap().held;
+    shop.world.push(&writer, &Push { facts: vec![count("milk")], ..common::done(&held) }).unwrap();
+    assert_eq!(shop.fire().asked.len(), 1);
+}
+
+/// Scenario: plugin-bundles: Two bundles start each other
+fn bundles_that_start_each_other_end<S: Store>(world: World<S>) {
+    let shop = shop(world);
+    let both = ["shop/plugins/left", "shop/plugins/right"];
+    for (at, name, scope) in [(both[0], "left", "shop/a"), (both[1], "right", "shop/b")] {
+        let toml = format!("{SALES}{PRICE_MOVED}").replace("\"sales\"", &format!("\"{name}\""));
+        let made = shop.bundle(at, None, &[("plugin.toml", &toml.replace("shop/prices", scope))]);
+        shop.world.push(&agent("maker"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+        shop.world.judge(at, 1, Act::Approve);
+    }
+    // Each answer asks for work that writes where the other bundle looks.
+    let mut task = shop.world.assign(vec![new("start")]).remove(0);
+    let mut asked = 0;
+    for round in 0..20 {
+        let here = if round % 2 == 0 { "a" } else { "b" };
+        let there = if round % 2 == 0 { "shop/b" } else { "shop/a" };
+        let writer = who("agents/writer", Role::Work, &format!("run-{round}"));
+        let held = shop.world.claim_named(&writer, &task).unwrap().held;
+        let fact =
+            json!({"key": format!("shop/{here}/{round}"), "set": {"value": round, "kind": "observed"}});
+        shop.world.push(&writer, &Push { facts: vec![fact], ..common::done(&held) }).unwrap();
+        let fired = shop.fire_as(&agent("runner"), &both);
+        let Some(question) = fired.asked.first() else {
+            assert_eq!(fired.stopped.len(), 1);
+            break;
+        };
+        asked += 1;
+        assert_eq!(shop.world.task(question).depth, 2 * round + 1);
+        let claimed = shop.take(&agent("runner"), question).unwrap();
+        let next = NewTask { scope: Some(key(there)), ..new("next") };
+        let push = Push { next: vec![next], ..answer(&claimed, "Go on") };
+        task = shop.world.push(&agent("runner"), &push).unwrap().tasks.remove(0);
+    }
+    assert_eq!(asked, 5, "the tenth task below another is the last");
+    let told = shop.told();
+    assert!(told.len() == 1 && told[0].contains("10") && told[0].contains("price-moved"), "{told:?}");
+}
+
+/// Scenario: plugin-bundles: Too many events
+fn too_many_changes_ask_only_so_often<S: Store>(world: World<S>) {
+    let shop = shop(world).with(&format!("{PRICE_MOVED}per_day = 3"));
+    (0..50).for_each(|number| shop.price(&format!("tea-{number}"), number));
+    let fired = shop.fire();
+    assert_eq!((fired.asked.len(), fired.stopped.len()), (3, 1));
+    shop.price("milk", 1);
+    assert_eq!(shop.fire(), Triggered::default(), "one note is enough");
+    let told = shop.told();
+    assert!(told.len() == 1 && told[0].contains("per_day") && told[0].contains('3'), "{told:?}");
+    // The next day it asks for what happens then, and not for the rest of yesterday.
+    shop.world.later(24 * 60);
+    assert_eq!(shop.fire(), Triggered::default());
+    shop.price("milk", 2);
+    assert_eq!(shop.fire().asked.len(), 1);
+    // A person who read the note ends it, and no agent gets it as work.
+    assert!(shop.world.claim(&agent("writer")).is_none());
+}
+
+/// Scenario: plugin-bundles: It keeps failing
+fn a_trigger_that_fails_stops_until_it_is_approved_again<S: Store>(world: World<S>) {
+    let shop = shop(world).with(PRICE_MOVED);
+    let one = |price: u64| {
+        shop.price("tea", price);
+        shop.fire()
+    };
+    for price in 1..=5 {
+        let task = one(price).asked.remove(0);
+        if price == 3 {
+            // An answer that a person refuses counts like a failure.
+            shop.answers(&task, "Nonsense");
+            shop.world.judge(shop.look(&task).answer.unwrap().key.as_str(), 1, Act::Refuse);
+        } else {
+            shop.fails(&task, "the script ended with code 3");
+        }
+    }
+    let stopped = one(6);
+    assert_eq!((stopped.asked.len(), stopped.stopped.len()), (0, 1));
+    assert_eq!(one(7), Triggered::default());
+    let told = shop.told();
+    assert!(
+        told.len() == 1 && told[0].contains("code 3") && told[0].contains("factkeep approve"),
+        "{told:?}"
+    );
+    // The same version again: that a person looked is what counts.
+    shop.world.judge(SALES_AT, 1, Act::Approve);
+    assert_eq!(shop.fire(), Triggered::default(), "what came while it had stopped is over");
+    let task = one(8).asked.remove(0);
+    shop.answers(&task, "A table");
+    (9..=12).for_each(|price| shop.fails(&one(price).asked[0], "no table"));
+    assert_eq!(one(13).asked.len(), 1, "four in a row are not five");
+}
+
+fn only_an_approved_and_allowed_version_has_triggers<S: Store>(world: World<S>) {
+    let shop = shop(world);
+    shop.hand_in(None, &format!("{SALES}{PRICE_MOVED}")).unwrap();
+    let quiet = |word: &str| {
+        shop.price("tea", shop.world.last().0);
+        let fired = shop.fire();
+        assert!(fired.asked.is_empty() && fired.quiet[&key(SALES_AT)].contains(word), "{fired:?}");
+    };
+    quiet("approved");
+    shop.world.judge(SALES_AT, 1, Act::Approve);
+    let first = shop.allowed(&[SALES_AT]);
+    shop.price("tea", 1);
+    assert_eq!(shop.fire().asked.len(), 1);
+    // Taken back, and approved again: what came meanwhile is over.
+    shop.world.judge(SALES_AT, 1, Act::Refuse);
+    quiet("approved");
+    shop.world.judge(SALES_AT, 1, Act::Approve);
+    assert_eq!(shop.fire(), Triggered::default());
+    // A newer version that is only proposed changes nothing.
+    shop.hand_in(Some(1), &format!("{SALES}{}", PRICE_MOVED.replace("price-moved", "other"))).unwrap();
+    shop.price("tea", 2);
+    let fire = || block_on(shop.world.team.trigger(&agent("runner"), &first)).unwrap();
+    let [task] = <[Key; 1]>::try_from(fire().asked).unwrap();
+    assert_eq!(shop.event(&task)["trigger"], "price-moved");
+    // Once it is approved, a computer that allows only the old files asks nothing.
+    shop.world.judge(SALES_AT, 2, Act::Approve);
+    shop.price("tea", 3);
+    let fired = fire();
+    assert!(fired.asked.is_empty() && fired.quiet[&key(SALES_AT)].contains("allow"), "{fired:?}");
+    // Nothing is lost by that: the change came after the approval.
+    let [task] = <[Key; 1]>::try_from(shop.fire().asked).unwrap();
+    assert_eq!(shop.event(&task)["trigger"], "other");
+}
+
+/// Scenario: plugin-bundles: An event from outside
+fn an_event_from_outside_asks_once<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let ask = |who: &Who, tool: &str, event: &str| {
+        let tool = key(&format!("{SALES_AT}/{tool}"));
+        let ask = Query { tool, question: "What changed?".into(), event: Some(event.into()) };
+        block_on(shop.world.team.query(who, &ask))
+    };
+    let first = ask(&ana(), "report", "change-41").unwrap();
+    assert_eq!(shop.event(&first.task), json!({"on": "query", "name": "change-41"}));
+    first.blocked_by.iter().for_each(|part| assert_eq!(shop.event(part), shop.event(&first.task)));
+    assert_eq!(ask(&agent("planner"), "report", "change-41").unwrap().task, first.task);
+    shop.answers(&first.blocked_by[0], "A table");
+    assert_eq!(ask(&agent("planner"), "report", "change-41").unwrap().task, first.task);
+    assert_ne!(ask(&ana(), "report", "change-42").unwrap().task, first.task);
+    assert_ne!(ask(&ana(), "lines", "change-41").unwrap().task, first.task);
+    for bad in ["", " ", "a\nb", &"x".repeat(201)] {
+        assert!(ask(&ana(), "lines", bad).unwrap_err().to_string().contains("event"), "{bad:?}");
+    }
+}
+
+fn nobody_else_writes_how_far_a_trigger_is<S: Store>(world: World<S>) {
+    let shop = shop(world).with(PRICE_MOVED);
+    shop.price("tea", 1);
+    shop.fire();
+    let at = format!("sys/triggers/{SALES_AT}");
+    assert!(shop.world.get(&at).is_some());
+    let fact = json!({"key": at, "set": {"value": 1, "kind": "asserted"}});
+    let push = Push { facts: vec![fact], ..nothing(None) };
+    assert!(shop.world.push(&agent("writer"), &push).is_err());
+}
+
+/// An agent could leave out its claim, and so hide that its write follows from a question.
+fn a_write_without_a_claim_follows_from_the_last_work<S: Store>(world: World<S>) {
+    let shop = shop(world).with(PRICE_MOVED);
+    shop.price("tea", 5);
+    let [task] = <[Key; 1]>::try_from(shop.fire().asked).unwrap();
+    let claimed = shop.take(&agent("runner"), &task).unwrap();
+    let push = Push { next: vec![new("count")], ..answer(&claimed, "A table") };
+    let next = shop.world.push(&agent("runner"), &push).unwrap().tasks.remove(0);
+    let writer = agent("writer");
+    let held = shop.world.claim_named(&writer, &next).unwrap().held;
+    shop.world.push(&writer, &common::done(&held)).unwrap();
+    let write = |who: &Who, name: &str| {
+        let fact = json!({"key": format!("shop/prices/{name}"), "set": {"value": 3, "kind": "observed"}});
+        shop.world.push(who, &Push { facts: vec![fact], ..nothing(None) }).unwrap();
+    };
+    write(&writer, "milk");
+    assert!(shop.fire().asked.is_empty(), "it hid where its work comes from");
+    // Another one of that name is not lately at work, but its session is only what it says.
+    write(&who("agents/writer", Role::Work, "two"), "oil");
+    assert!(shop.fire().asked.is_empty(), "another name of the session hid it");
+    write(&agent("other"), "salt");
+    assert_eq!(shop.fire().asked.len(), 1);
+    shop.world.later(25 * 60);
+    write(&writer, "rice");
+    assert_eq!(shop.fire().asked.len(), 1, "after a day it is other work");
+}
+
+fn nobody_takes_the_place_of_an_event<S: Store>(world: World<S>) {
+    let shop = shop(world).with(PRICE_MOVED);
+    shop.price("tea", 1);
+    let task = shop.world.task(&shop.fire().asked[0]);
+    let reason = task.reason.unwrap().replace("\"version\":1", "\"version\":2");
+    let squat = NewTask { reason: Some(reason.clone()), ..new("squat") };
+    let refused = shop.world.try_assign(&agent("writer"), vec![squat], None).unwrap_err();
+    assert!(refused.to_string().contains("events"), "{refused}");
+    shop.price("tea", 2);
+    assert_eq!(shop.world.task(&shop.fire().asked[0]).reason, Some(reason));
+}
+
+/// The limit of a day is there for the cost, so an approval does not begin it again.
+fn a_new_approval_gives_no_second_day<S: Store>(world: World<S>) {
+    let shop = shop(world).with(&format!("{PRICE_MOVED}per_day = 2"));
+    (0..5).for_each(|number| shop.price(&format!("tea-{number}"), number));
+    assert_eq!(shop.fire().asked.len(), 2);
+    shop.world.judge(SALES_AT, 1, Act::Approve);
+    shop.price("milk", 1);
+    assert_eq!(shop.fire(), Triggered::default());
+}
+
+fn what_lies_below_plugins_is_no_event<S: Store>(world: World<S>) {
+    let shop = shop(world).with(&PRICE_MOVED.replace("shop/prices", "shop"));
+    // The files of another bundle, its approval, and an answer of its tool.
+    let toml = SALES.replace("\"sales\"", "\"other\"");
+    let made = shop.bundle("shop/plugins/other", None, &[("plugin.toml", &toml)]);
+    shop.world.push(&agent("maker"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+    shop.world.judge("shop/plugins/other", 1, Act::Approve);
+    let ask =
+        Query { tool: key("shop/plugins/other/lines"), question: "What sold best?".into(), event: None };
+    let asked = block_on(shop.world.team.query(&ana(), &ask)).unwrap();
+    shop.answers(&asked.task, "A table");
+    assert_eq!(shop.fire(), Triggered::default());
+    shop.price("tea", 1);
+    assert_eq!(shop.fire().asked.len(), 1);
 }

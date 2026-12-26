@@ -160,6 +160,9 @@ A runner answers: see `factkeep runner --help`. The answer is a proposal until a
         /// How long to wait for the answer. Without it, 100 seconds for a new question
         #[arg(long, value_name = "SECONDS")]
         wait: Option<u64>,
+        /// What happened, such as `change-41`. The same event asks a tool only once
+        #[arg(long, value_name = "NAME")]
+        event: Option<String>,
     },
     /// Answer the questions to the tools of the team, with their scripts, until Ctrl-C
     #[command(

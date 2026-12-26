@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Expected, Input, Key, MAX_KEY, Playbooks, State, Store, Task, Timestamp, Write};
 use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::Error;
@@ -32,12 +33,21 @@ pub(crate) struct Making {
 }
 
 /// The task that new ones follow from.
-struct Origin {
+pub(crate) struct Origin {
     /// Not known if the agent does not say it. A guess would look like the truth.
-    key: Option<Key>,
-    depth: u32,
+    pub key: Option<Key>,
+    pub depth: u32,
     /// How many it asked for before.
-    asked: u32,
+    pub asked: u32,
+}
+
+/// How the reason begins of a task that an event makes. Nobody can give such a reason, or they could take the place of
+/// a question before its event comes.
+const EVENT: &str = "event: [";
+
+/// The reason of a task that an event makes. The parts of it can never run into each other.
+pub(crate) fn event_reason(parts: &Value) -> String {
+    format!("event: {parts}")
 }
 
 impl<S: Store> Team<S> {
@@ -81,6 +91,22 @@ impl<S: Store> Team<S> {
         new: &[NewTask],
         parent: Option<(&Key, &Task)>,
     ) -> Result<Making, Error> {
+        if let Some(task) = new.iter().find(|task| task.reason.as_ref().is_some_and(|why| is_of_event(why))) {
+            return Err(Error::Invalid(format!(
+                "the reason of `{}` begins with `{EVENT}`, as only those of events do: use other words",
+                short(&task.name)
+            )));
+        }
+        self.make_as(who, new, parent).await
+    }
+
+    /// The same for our own code, which can give the reason of an event.
+    pub(crate) async fn make_as(
+        &self,
+        who: &Who,
+        new: &[NewTask],
+        parent: Option<(&Key, &Task)>,
+    ) -> Result<Making, Error> {
         if new.is_empty() {
             return Ok(Making::default());
         }
@@ -97,6 +123,18 @@ impl<S: Store> Team<S> {
             Some((key, task)) => Some(Origin { key: Some(key.clone()), depth: task.depth, asked }),
             None => self.origin(who).await?,
         };
+        let scope = parent.and_then(|(_, parent)| parent.scope.as_ref());
+        self.make_from(who, new, origin, scope).await
+    }
+
+    /// The same for whoever knows what the tasks follow from, such as an event.
+    pub(crate) async fn make_from(
+        &self,
+        who: &Who,
+        new: &[NewTask],
+        origin: Option<Origin>,
+        belongs: Option<&Key>,
+    ) -> Result<Making, Error> {
         let now = self.now();
         let keys =
             keys(who, new, origin.as_ref().and_then(|origin| origin.key.as_ref()), now, self.next_request())?;
@@ -172,7 +210,7 @@ impl<S: Store> Team<S> {
             }
             let input = |input: &Input| Input { newest: false, ..input.clone() };
             // Work that comes from a task belongs where that belongs, unless it says otherwise.
-            let scope = task.scope.as_ref().or_else(|| parent.and_then(|(_, parent)| parent.scope.as_ref()));
+            let scope = task.scope.as_ref().or(belongs);
             let task = Task {
                 title: task.title.trim().to_owned(),
                 goal: task.goal.clone(),
@@ -307,6 +345,10 @@ pub(crate) fn count(number: usize) -> u32 {
 /// Whether the name on the key is that of an agent.
 pub(crate) fn is_agent(who: &Who) -> bool {
     is_below(&who.name, "agents")
+}
+
+fn is_of_event(reason: &str) -> bool {
+    reason.trim_start().starts_with(EVENT)
 }
 
 /// Gives each task its key: from its reason, or else from the day, the request and its name.

@@ -19,7 +19,7 @@ use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, ForPerson, GiveUp, Held, Inbox, Judge,
-    PlaybooksAsk, Push, Queried, Query, Role, Who,
+    PlaybooksAsk, Push, Queried, Query, Role, TriggerAsk, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -84,6 +84,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/tools", post(tools))
         .route("/v1/team/query", post(query))
         .route("/v1/team/queried", post(queried))
+        .route("/v1/team/trigger", post(trigger))
         .route("/v1/team/task", post(task))
         .route("/v1/team/board", post(board))
         .route("/v1/team/changed", post(changed))
@@ -582,6 +583,16 @@ struct QueriedAsk {
     task: Key,
     #[serde(default)]
     wait: u64,
+}
+
+/// Asks what the triggers of some bundles ask, as the one who calls. The server never does so by itself, because only a
+/// runner knows what may run on its computer.
+async fn trigger(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: TriggerAsk| block_on(space.team.trigger(who, &ask))).await
 }
 
 async fn queried(

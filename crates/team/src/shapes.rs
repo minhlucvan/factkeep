@@ -11,6 +11,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use crate::files::Hash;
+
 /// What a key allows. Each role may do what the ones before it may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -217,6 +219,30 @@ pub struct Query {
     pub tool: Key,
     /// The question.
     pub question: String,
+    /// What happened, in any words, such as `change-41`. One event asks a tool once: who names it again gets the same
+    /// question.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<String>,
+}
+
+/// Looks whether something happened that the triggers of these bundles wait for.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TriggerAsk {
+    /// The bundles that may run where this is asked from, each with the hash of its files, as [`crate::fingerprint`]
+    /// gives it.
+    pub bundles: BTreeMap<Key, Hash>,
+}
+
+/// What the triggers did.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Triggered {
+    /// The questions that were made.
+    pub asked: Vec<Key>,
+    /// The tasks that tell people why a trigger stopped.
+    pub stopped: Vec<Key>,
+    /// The bundles whose triggers ask nothing now, and why.
+    pub quiet: BTreeMap<Key, String>,
 }
 
 /// The tools that can be asked, by key.

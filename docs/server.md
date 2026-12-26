@@ -325,7 +325,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `GET /v1/me` | Your workspace, name and role, and when your key ends |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
-| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `playbooks`, `task`, `board`, `changed`, `tools`, `query`, `queried` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
+| `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `playbooks`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:

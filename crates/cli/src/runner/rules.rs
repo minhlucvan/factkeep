@@ -6,10 +6,10 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use factkeep_app::{Error, from_toml, visible};
-use factkeep_contract::{Author, Bundle, FileRef, Key, Record, Tool, Version};
+use factkeep_contract::{Author, Bundle, FileRef, Key, On, Record, Tool, Trigger, Version};
 use factkeep_team::files::Hash;
 use factkeep_team::workspace::Desk;
-use factkeep_team::{approved_version, bundle_from, fingerprint, folder_of, is_approved};
+use factkeep_team::{MOST_PER_DAY, approved_version, bundle_from, fingerprint, folder_of, is_approved};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -106,6 +106,11 @@ impl Rules {
             .into());
         }
         Ok(Some(rules))
+    }
+
+    /// The bundles that may run here, each with the hash of its files.
+    pub fn allowed(&self) -> BTreeMap<Key, Hash> {
+        self.bundles.iter().map(|(key, allowed)| (key.clone(), allowed.sha256)).collect()
     }
 
     /// The bundle, if exactly these files may run here.
@@ -234,6 +239,7 @@ pub fn allow(
             None => text += "No version of it may run here yet. This is all of it:\n",
         }
         tools(&mut text, &bundle.tools);
+        triggers(&mut text, &bundle.triggers);
         text += &programs(&bundle, rules.as_ref(), file);
         let before = old.and_then(|old| folder_of(&old.fact.value)).unwrap_or_default();
         changes(&mut text, office, &before, &files)?;
@@ -345,6 +351,24 @@ fn tools(text: &mut String, tools: &BTreeMap<String, Tool>) {
             }
         }
         _ = writeln!(text, "  for at most {} seconds", tool.seconds());
+    }
+}
+
+/// What asks these tools without a person.
+fn triggers(text: &mut String, triggers: &BTreeMap<String, Trigger>) {
+    for (name, trigger) in triggers {
+        let when = match (trigger.on, &trigger.scope, &trigger.at) {
+            (On::Changed, Some(scope), _) => format!("a fact in {scope} changes"),
+            (On::Approved, Some(scope), _) => format!("a person approves something in {scope}"),
+            (_, _, at) => format!("it is {} UTC", visible(at.as_deref().unwrap_or_default())),
+        };
+        _ = writeln!(
+            text,
+            "\ntrigger {name}: when {when}\n  asks {}: {}\n  at most {} times a day, in the name of this runner",
+            trigger.ask,
+            visible(trigger.question.trim()),
+            trigger.per_day.unwrap_or(MOST_PER_DAY)
+        );
     }
 }
 

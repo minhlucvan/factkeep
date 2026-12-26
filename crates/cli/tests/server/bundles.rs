@@ -516,3 +516,102 @@ fn a_store_in_a_file_has_tools_too() {
     let asked = asks.json(&["query", task.as_str().unwrap()]);
     assert_eq!(asked["answer"]["facts"][0]["value"], 410);
 }
+
+/// Asks when a price changes. The tool says what it was told.
+const PRICE_MOVED: &str = "\n[triggers.price-moved]\non = \"changed\"\nscope = \"shop/prices\"\nask = \"lines\"\n\
+                           question = \"What does it mean?\"\n";
+const TELLS: &str = r#"
+import json, sys
+request = json.load(sys.stdin)
+report = json.dumps({name: request[name] for name in ["question", "event"]}, sort_keys=True)
+print(json.dumps({"protocol": 1, "report": report}))
+"#;
+
+impl Shop {
+    fn price(&self, name: &str, value: u64) {
+        let key = format!("shop/prices/{name}");
+        let known = self.server.post(&self.planner, "/v1/store/get", &json!({"keys": [key]}));
+        let saw = &known.json()["records"][0]["version"];
+        let fact = json!({"key": key, "set": {"value": value, "kind": "observed", "status": "supported"}, "saw": saw});
+        self.server.post(&self.ana, "/v1/team/push", &json!({"facts": [fact]})).is(200);
+    }
+
+    /// The questions of the team, with how far each is.
+    fn questions(&self) -> Vec<(String, String)> {
+        let ask = json!({"questions": true, "limit": 200});
+        let board = self.server.post(&self.planner, "/v1/team/board", &ask).json();
+        let word = |value: &Value| value.as_str().unwrap().to_owned();
+        let lines = board["lines"].as_array().unwrap();
+        lines.iter().map(|one| (word(&one["key"]), word(&one["stage"]))).collect()
+    }
+}
+
+/// Scenario: plugin-bundles: A price changes
+#[test]
+fn a_change_asks_once_with_two_runners() {
+    let shop = Shop::new();
+    shop.hand_in(None, PRICE_MOVED, TELLS);
+    shop.judge(1, "approve");
+    let shown = text(&shop.computer.run(&["runner", "allow", BUNDLE]));
+    for part in ["price-moved", "shop/prices", "asks lines", "100 times a day"] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    // Until this computer allows the files, nothing is asked for them.
+    shop.price("milk", 1);
+    shop.run();
+    assert_eq!(shop.questions(), []);
+    shop.allow(1);
+    let _both = [shop.start(), shop.start()];
+    until("nothing was asked", || shop.questions().iter().any(|(_, stage)| stage == "done"));
+    shop.price("tea", 4);
+    until("the change asked nothing", || {
+        shop.questions().iter().filter(|(_, stage)| stage == "done").count() == 2
+    });
+    thread::sleep(Duration::from_millis(500));
+    let questions = shop.questions();
+    assert_eq!(questions.len(), 2, "{questions:?}");
+    let report = shop.answer(&questions[0].0)["answer"]["report"].as_str().unwrap().to_owned();
+    let told: Value = serde_json::from_str(&report).unwrap();
+    let event = json!({"on": "changed", "trigger": "price-moved", "key": "shop/prices/tea", "version": 1});
+    assert_eq!(told, json!({"question": "What does it mean?", "event": event}));
+    // Who asks is the runner, and nothing more is allowed to it than to work.
+    let task = shop.asks.json(&["get", &questions[0].0]);
+    assert_eq!(task["facts"][0]["fact"]["value"]["_task"]["asked_by"], "agents/runner");
+}
+
+/// Scenario: plugin-bundles: The runner was off
+#[test]
+fn a_runner_that_was_off_asks_for_the_newest() {
+    let shop = Shop::ready(PRICE_MOVED, TELLS);
+    assert_eq!(shop.run()["answered"], 0);
+    (1..=3).for_each(|value| shop.price("tea", value));
+    assert_eq!(shop.run()["answered"], 1);
+    let asked = shop.answer(&shop.questions()[0].0);
+    assert!(asked["answer"]["report"].as_str().unwrap().contains("\"version\": 3"), "{asked}");
+    // Each run is a new program.
+    assert_eq!(shop.run()["answered"], 0);
+    shop.judge(1, "refuse");
+    shop.price("tea", 4);
+    shop.run();
+    assert_eq!(shop.questions().len(), 1, "a bundle that was taken back asked");
+}
+
+/// Scenario: plugin-bundles: An event from outside
+#[test]
+fn an_event_from_outside_asks_once() {
+    let shop = Shop::ready("", TELLS);
+    let ask = |event: &str| {
+        let asked = shop.asks.json(&["query", TOOL, "What changed?", "--event", event, "--no-wait"]);
+        asked["task"].as_str().unwrap().to_owned()
+    };
+    let words = "change-41 --drop; $(id)";
+    let task = ask(words);
+    assert_eq!(ask(words), task);
+    assert_eq!(shop.run()["answered"], 1);
+    assert_eq!(ask(words), task);
+    let told = shop.answer(&task)["answer"]["report"].as_str().unwrap().to_owned();
+    let told: Value = serde_json::from_str(&told).unwrap();
+    assert_eq!(told["event"], json!({"on": "query", "name": words}));
+    let refused = shop.asks.refused_in(&shop.asks.work, &["query", &task, "--event", "change-41"]);
+    assert_eq!(refused["code"], "invalid", "{refused}");
+}

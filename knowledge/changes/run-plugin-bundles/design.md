@@ -121,7 +121,6 @@ If the runner dies, its claims end by themselves and another takes them. A quest
 - **A failure drops the task at once**, with the reason. Another runner does not try again, because the same script would fail again. A runner that dies is not a failure.
 - **A small guard stands between the runner and a script.** It holds a pipe from the runner. When that closes, it ends the script and all that it started: at the time limit, by Ctrl-C, and if the runner is killed. It is `factkeep` itself, so there is no new crate.
 - **A setting is found as it is, as JSON writes it, and by each longer line of it.** One that the script changed first, such as into base64, is not found.
-- **`triggers` are refused by name** until their part is built.
 
 ### What part 2 made exact
 
@@ -160,6 +159,22 @@ An event from outside is one command: `factkeep query TOOL "…" --event change-
 | A big import | At most 100 questions a day for each trigger, or `per_day`. Then one note in the inbox of people, and no more that day |
 | It keeps failing | After five failures or refusals in a row it stops, until a person approves the bundle again |
 | The runner was off | Of a `time`, only the newest missed one is asked. Of changes, only the newest version of each fact |
+
+### What part 3 made exact
+
+- **The runner asks, under its own name and with its own rights.** `asked_by` of the question is the login of the runner, which is `work` at most: it proposes, and it approves nothing. Nobody else's rights are used, also not those of who approved the bundle. The server starts nothing by itself. With no runner, no trigger asks.
+- **A trigger needs the same two locks as a script:** the newest approved version, looked at in the commit of the question, and exactly these files in `runner.toml`. `runner allow` shows each trigger with its question, its scope and its limit before a person allows it.
+- **How far a trigger is stands in one fact for each bundle,** below `sys/triggers/`. It is written in the same commit as the questions and expects the version that was read. The key of a question also follows from the bundle, the tool, the trigger and the event. So each of the two alone keeps an event from asking twice.
+- **A reason that begins like that of an event is refused** when anyone else asks for a task. Else an agent could take the place of a question before its event comes.
+- **It counts from the approval.** What happened before the bundle was approved, or while it was stopped or taken back, asks nothing. This also holds for a new version: changes that no runner saw before that approval ask nothing.
+- **To approve the same version again starts a stopped trigger,** so for a bundle that is written as a new decision. The count of the day goes on, because it is there for the cost.
+- **Where a change comes from** is known if a task gave it. The nearest question above that task decides: if it is of the same bundle, the change starts nothing. An agent that writes without naming its claim is taken to do so for what it worked on in the last day. So neither its own work nor the depth can be hidden by leaving the claim out.
+- **An approval is an act of a person,** so the depth begins again there. An approval of what a tool of the bundle made still starts nothing.
+- **A failure** is a question that was dropped or whose answer a person refused. Those still open do not count. If many events come at once, their questions are all asked before the first can fail.
+- **A person hears of each stop once,** as a task in the inbox that waits and is for the person who approved the bundle: once for each day with too many, once for each day with a chain that is too deep, and once for each approval with too many failures. No agent gets it as work. A person drops it when it is read.
+- **The rest of a day with too many events is not asked later.** The first ones are asked, in the order in which they came.
+- **The event is data.** A script gets it in `event`, beside `question`. An agent gets it in `question.md`, with each line quoted, and never in `TASK.md`. The name of an event from outside is one line of at most 200 characters. It goes into no key and no command line.
+- **An event from outside belongs to one tool.** The same name for another tool is another question. The same name again gives the first question, also if the words differ, if a newer version was approved, or if it failed.
 
 ## Text that gives orders
 

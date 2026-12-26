@@ -108,3 +108,67 @@ Runs before it failed on a style rule in a new test, and twice on the settings i
 - Windows and Linux.
 - An agent tool on a store without a server, started by the runner.
 - The tests of bundles over a vault, which run with `--ignored`.
+
+# Part 3: events ask
+
+## Red, part 3
+
+The tests were written before the code, on 26 December 2026.
+
+- `cargo test -p factkeep-team --test bundles`: `26 passed; 22 failed; 24 ignored`. The 22 are the 10 new tests and the changed `a_bundle_is_checked_when_it_comes`, each over two stores. Most said "`triggers.price-moved` cannot be used yet: leave it out".
+- `cargo test -p factkeep --test server -- bundles:: agent_tools::`: `28 passed; 4 failed`. All 4 are new.
+
+The rules in core were written together with their tests, so those have no red run. Written after the code, so also without one: `a_write_without_a_claim_follows_from_the_last_work`, `nobody_takes_the_place_of_an_event`, `a_new_approval_gives_no_second_day` and `what_lies_below_plugins_is_no_event`. The breaks below turn each of them red.
+
+Two tests of the command line were corrected after the code: one read a field of the board under a wrong name, and one wrote a new version without saying which it had read. What they check stayed the same.
+
+## Broken on purpose, part 3
+
+Each change was made alone, the tests ran, and the change was taken back.
+
+| Change | Noticed by |
+| --- | --- |
+| How far a trigger is, is never kept | `too_many_changes_ask_only_so_often` and 2 others |
+| The key of a question does not follow from the event | `an_event_from_outside_asks_once`, `nobody_takes_the_place_of_an_event` |
+| The work of its own tool starts it | `a_trigger_is_not_started_by_its_own_work`, `a_write_without_a_claim_follows_from_the_last_work` |
+| Changes below `plugins/` start it | `what_lies_below_plugins_is_no_event` |
+| The depth starts again with each event | `bundles_that_start_each_other_end` |
+| A write without a claim comes from nowhere | `a_write_without_a_claim_follows_from_the_last_work` |
+| Another name of the session hides where a write comes from | `a_write_without_a_claim_follows_from_the_last_work` |
+| No limit for a day | `too_many_changes_ask_only_so_often` and 2 others |
+| It goes on after five failures | `a_trigger_that_fails_stops_until_it_is_approved_again`, `it_stops_at_each_limit` |
+| A refused answer is no failure | `a_trigger_that_fails_stops_until_it_is_approved_again` |
+| A new approval starts nothing again | `a_trigger_that_fails_stops_until_it_is_approved_again`, `only_an_approved_and_allowed_version_has_triggers` |
+| The same approval a second time is not written | `a_trigger_that_fails_stops_until_it_is_approved_again` |
+| Files that the computer does not allow | `only_an_approved_and_allowed_version_has_triggers` |
+| An approval begins the count of the day again | `a_new_approval_gives_no_second_day` |
+| Nobody is told that it stopped | `too_many_changes_ask_only_so_often` and 2 others |
+| Anyone can give the reason of an event | `nobody_takes_the_place_of_an_event` |
+| Every missed morning counts | `a_time_of_day_comes_once_a_day`, `what_happened_meanwhile_asks_for_the_newest` |
+| The question forgets its event | `a_change_asks_once` and 4 others |
+| The script does not hear of the event | `an_event_from_outside_asks_once` and 2 others |
+| The agent reads the event as our words | `an_agent_reads_what_happened` |
+| `runner allow` does not show the triggers | `a_change_asks_once_with_two_runners` |
+| `runner --once` asks nothing for the triggers | `a_runner_that_was_off_asks_for_the_newest` |
+
+The break with changes below `plugins/` was not noticed at first, because the rule about its own work also held them back. `what_lies_below_plugins_is_no_event` was written for it.
+
+## Green, part 3
+
+```text
+$ cargo xtask verify
+1340 passed, 0 failed, 176 ignored   (added up from its test results)
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+```
+
+The tests of bundles over a vault ran too, with `--ignored vault`: `28 passed; 0 failed`.
+
+## Not run, part 3
+
+- **A real agent** (2.3), so also none that an event started.
+- A runner that goes on over a day: the clock is moved in the tests of the team, and no test waits for a real time of day.
+- Events of a store without a server, with the runner.
+- Many events at once: how long a commit with 100 questions takes was not measured.
+- Windows and Linux.
+- The browser walks. No page changed, and the page of the bundles is part 4.

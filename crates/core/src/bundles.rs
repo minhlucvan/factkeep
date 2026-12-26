@@ -2,9 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Bundle, Key, Tool, ToolAnswer};
+use factkeep_contract::{Bundle, Key, Tool, ToolAnswer, Trigger};
 
 use crate::circle;
+use crate::triggers::trigger_problem;
 
 /// So many seconds may a script take at most.
 pub const LONGEST_RUN: u32 = 900;
@@ -47,13 +48,23 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
     let wrong = |(name, tool): (&String, &Tool)| {
         tool_problem(name, tool, scope.as_ref()).map(|problem| format!("`tools.{name}`: {problem}"))
     };
-    let not_yet = |what: String| Some(format!("{what} cannot be used yet: leave it out"));
+    let wrong_trigger = |(name, trigger): (&String, &Trigger)| {
+        let problem = if is_name(name, LONGEST_NAME) {
+            trigger_problem(trigger, &bundle.tools, scope.as_ref())
+        } else {
+            Some(format!("a name has 1 to {LONGEST_NAME} of a-z, 0-9 and `-`"))
+        };
+        problem.map(|problem| format!("`triggers.{name}`: {problem}"))
+    };
+    if bundle.triggers.len() > MOST_TOOLS {
+        return Some(format!("it has more than {MOST_TOOLS} triggers: make two bundles"));
+    }
     bundle
         .tools
         .iter()
         .find_map(wrong)
         .or_else(|| order_problem(&bundle.tools))
-        .or_else(|| bundle.triggers.keys().next().and_then(|name| not_yet(format!("`triggers.{name}`"))))
+        .or_else(|| bundle.triggers.iter().find_map(wrong_trigger))
 }
 
 fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> {
@@ -263,9 +274,9 @@ mod tests {
         let found = bundle(|bundle| bundle["tools"]["lines"]["instructions"] = json!("a.md")).unwrap();
         assert!(found.contains("`instructions`"), "{found}");
         let trigger =
-            json!({"morning": {"on": "time", "at": "07:00", "ask": "lines", "question": "What is new?"}});
+            json!({"morning": {"on": "time", "at": "7", "ask": "lines", "question": "What is new?"}});
         let found = bundle(|bundle| bundle["triggers"] = trigger.clone()).unwrap();
-        assert!(found.contains("`triggers.morning`") && found.contains("yet"), "{found}");
+        assert!(found.contains("`triggers.morning`") && found.contains("`at`"), "{found}");
         let found = bundle(|bundle| bundle["tools"]["lines"]["first"] = json!(["gone"])).unwrap();
         assert!(found.contains("`gone`"), "{found}");
     }

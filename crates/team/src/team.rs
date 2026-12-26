@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Record, Review, Store, StoreError, Task,
-    Timestamp, Unreadable, Version, Write,
+    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Marks, Record, Review, Store, StoreError,
+    Task, Timestamp, Unreadable, Version, Write,
 };
 use factkeep_core::{Standing, standing};
 use serde_json::Value;
@@ -235,13 +235,16 @@ impl<S: Store> Team<S> {
 
     /// What changed after a commit, oldest change first, about `limit` at once and at most 1,000. Needs `read`.
     ///
-    /// Locks are left out: they come and go with the claims, which are there.
+    /// Locks are left out: they come and go with the claims, which are there. So is how far each trigger is.
     pub async fn changed(&self, who: &Who, since: CommitId, limit: usize) -> Result<Changes, Error> {
         self.may(who, Role::Read, "watching")?;
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
         let more = news.records.len() + news.unreadable.len() >= limit;
-        let shown = news.records.into_iter().filter(|record| !is_below(&record.key, Lock::SCOPE));
+        let shown = news
+            .records
+            .into_iter()
+            .filter(|record| ![Lock::SCOPE, Marks::SCOPE].iter().any(|place| is_below(&record.key, place)));
         let changed = shown.map(|record| ChangedFact {
             key: record.key,
             version: record.version,
@@ -337,6 +340,33 @@ impl<S: Store> Team<S> {
         }
         *answered = all;
         Ok(())
+    }
+
+    /// The newest version of each fact that changed after a commit, in the order of the commits, and up to which commit
+    /// that is. Only those that `is_wanted` are kept.
+    pub(crate) async fn news(
+        &self,
+        since: CommitId,
+        is_wanted: impl Fn(&Record) -> bool + Send,
+    ) -> Result<(Vec<Record>, CommitId), Error> {
+        let (mut from, mut goal, mut found) = (since, None, BTreeMap::new());
+        loop {
+            let news = self.store.changed(from, PART).await?;
+            for record in news.records {
+                // A fact can come again if it changed during the reading.
+                found.remove(&record.key);
+                if is_wanted(&record) {
+                    found.insert(record.key.clone(), record);
+                }
+            }
+            let goal = *goal.get_or_insert(news.last);
+            if news.upto >= goal || news.upto == from {
+                let mut found: Vec<Record> = found.into_values().collect();
+                found.sort_by_key(|record| record.commit);
+                return Ok((found, news.upto));
+            }
+            from = news.upto;
+        }
     }
 
     /// Finds out about the drafts whose newest decision is about another version. That is rare, and each is looked up

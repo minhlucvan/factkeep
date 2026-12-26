@@ -13,7 +13,7 @@ use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, GiveUp, Held,
     Inbox, Judge, Line, Outbox, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Role, Stage,
-    ToolList, Who,
+    ToolList, TriggerAsk, Triggered, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version};
@@ -247,6 +247,14 @@ impl Office {
         match &self.side {
             Side::Here { team, who, .. } => block_on(team.query(who, ask)).map_err(|error| refused(&error)),
             Side::There(client) => Self::ask_there(client, "query", ask),
+        }
+    }
+
+    /// Asks what the triggers of these bundles ask.
+    pub fn trigger(&self, ask: &TriggerAsk) -> Answered<Triggered> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.trigger(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "trigger", ask),
         }
     }
 

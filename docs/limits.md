@@ -23,7 +23,7 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_playbook`, `_review`, `_task`, `_lock`, `_edge`, `sys/reviews/`, `sys/tasks/`, `sys/locks/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks and locks change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_playbook`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `sys/reviews/`, `sys/tasks/`, `sys/locks/`, `sys/triggers/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
@@ -126,9 +126,14 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **It works with the login of that agent.** With it, it can read the whole workspace, propose, and take other tasks. It cannot approve. While it holds the question, it writes only at the place of the answer. An agent that another person started under the same name has the same rights.
 - **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
 - **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.
+- **A trigger asks in the name of the runner, with its rights.** What it asks looks in the history as if the runner had asked by itself. The event of the question says which trigger it was.
+- **Without a runner nothing is asked.** When one starts again, it asks for the newest version of each fact that changed, and for the newest time of day that it missed. What happened before the bundle was last approved is not asked.
+- **Events that come together are all asked, up to 100 a day or `per_day`, before a trigger can stop because they fail.** Set `per_day` low for a tool that costs money. The program of an agent has a limit of its own in `runner.toml`.
+- **A trigger does not know everything that its tool changes.** It knows the work of tasks, and what an agent wrote within a day after such work. A script that changes facts with a key of its own, or work that a person copies by hand, looks like any other change. Then only the limits end the circle.
+- **An event of the same name is never asked again,** also if it failed. Give the next try another name.
 - **A question whose bundle was taken back waits.** Approve that version again, or drop the task.
 - **`per_day` counts on one computer,** and for one settings folder. Two computers start an agent twice as often.
-- `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`.
+- `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`. The name of an event can be given only on the command line.
 
 ## Dates
 

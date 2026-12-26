@@ -6,16 +6,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Body, Bundle, Dependency, Expected, FileRef, Input, Key, Question, Record, Review, State,
-    Status, Store, StoreError, Task, Tool, Version, Write,
+    Act, Artifact, At, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Record,
+    Review, State, Status, Store, StoreError, Task, Tool, Version, Write,
 };
 use factkeep_core::bundle_problem;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::Error;
-use crate::asking::too_long;
+use crate::asking::{Making, Origin, event_reason, too_long};
 use crate::claiming::the_end;
 use crate::files::Hash;
+use crate::index::by_a_person;
 use crate::reviewing::{approved_version, is_approved};
 use crate::shapes::{Answered, AnsweredFact, NewTask, Queried, Query, Role, Stage, ToolLine, ToolList, Who};
 use crate::team::{ROUNDS, Team};
@@ -25,18 +26,32 @@ const MOST_GIVEN: usize = 1_000;
 /// So many characters of a question are in the title of its task.
 const SHOWN: usize = 100;
 
+/// The longest name of an event, in characters.
+const LONGEST_EVENT: usize = 200;
+
 /// A version of a bundle that a person approved.
-struct Approved {
-    at: Dependency,
-    bundle: Bundle,
+pub(crate) struct Approved {
+    pub at: Dependency,
+    pub bundle: Bundle,
+    pub files: BTreeMap<String, FileRef>,
+    /// The newest decision that approves this version.
+    pub approval: Option<Record>,
     /// What the agent of a tool does.
     instructions: BTreeMap<String, String>,
     /// The decision must still be the newest when something is written.
-    unmoved: Expected,
+    pub unmoved: Expected,
+}
+
+/// What a question follows from.
+pub(crate) enum From<'a> {
+    /// The work of whoever asks: this task, or what they worked on lately.
+    Caller(Option<(&'a Key, &'a Task)>),
+    /// An event, and the task whose work it was if there is one.
+    Event(Option<Origin>),
 }
 
 impl Approved {
-    fn tool(&self, name: &str) -> Result<&Tool, Error> {
+    pub fn tool(&self, name: &str) -> Result<&Tool, Error> {
         let Dependency { key, version } = &self.at;
         self.bundle.tools.get(name).ok_or_else(|| {
             let has: Vec<&str> = self.bundle.tools.keys().map(String::as_str).collect();
@@ -112,7 +127,7 @@ pub fn bundle_from(key: &Key, text: &str) -> Result<Bundle, String> {
 pub fn fingerprint(files: &BTreeMap<String, FileRef>) -> Hash {
     let files: BTreeMap<&str, (&str, u64)> =
         files.iter().map(|(path, file)| (path.as_str(), (file.sha256.as_str(), file.size))).collect();
-    Hash::of(serde_json::json!(files).to_string().as_bytes())
+    Hash::of(json!(files).to_string().as_bytes())
 }
 
 /// This tool, and before it each one that must run first, also for those. One that several need is there once.
@@ -144,7 +159,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The version of a bundle that answers: this one, or the newest that a person approved.
-    async fn approved(&self, key: &Key, version: Option<Version>) -> Result<Approved, Error> {
+    pub(crate) async fn approved(&self, key: &Key, version: Option<Version>) -> Result<Approved, Error> {
         let decision = Review::decision_key(key);
         let both = [key.clone(), decision.clone()];
         let mut histories = self.store().history(&both, At::Latest).await?;
@@ -169,7 +184,15 @@ impl<S: Store> Team<S> {
             read_bundle(key, &record.fact.value, |sha256| self.small_file(sha256))
                 .map_err(|problem| Error::Invalid(format!("`{key}` version {}: {problem}", at.version.0)))?;
         let unmoved = Expected { key: decision, version: decisions.last().map(|record| record.version) };
-        Ok(Approved { at, bundle, instructions, unmoved })
+        let files = folder_of(&record.fact.value).unwrap_or_default();
+        let approves = |said: &&Record| {
+            let review = Review::read(&said.fact).and_then(Result::ok);
+            review.is_some_and(|review| review.act == Act::Approve)
+                && by_a_person(said)
+                && Review::version_of(said, key) == Some(at.version)
+        };
+        let approval = decisions.iter().rev().find(approves).cloned();
+        Ok(Approved { at, bundle, files, approval, instructions, unmoved })
     }
 
     /// The tools that can be asked: those of every bundle with an approved version. Needs `read`.
@@ -189,7 +212,7 @@ impl<S: Store> Team<S> {
             };
             for (name, tool) in &approved.bundle.tools {
                 let bundle = approved.at.clone();
-                let key = Question { bundle: bundle.clone(), tool: name.clone() }.key();
+                let key = Question { bundle: bundle.clone(), tool: name.clone(), event: None }.key();
                 tools.push(ToolLine { tool: key, about: tool.about.trim().to_owned(), bundle });
             }
         }
@@ -206,6 +229,16 @@ impl<S: Store> Team<S> {
             return Err(Error::Invalid("the question is empty: say what you want to know".into()));
         }
         too_long(question, "the question")?;
+        let event = ask.event.as_ref().map(|name| Event::Query { name: name.clone() });
+        if ask.event.as_ref().is_some_and(|name| {
+            name.trim().is_empty()
+                || name.chars().count() > LONGEST_EVENT
+                || name.chars().any(char::is_control)
+        }) {
+            return Err(Error::Invalid(format!(
+                "the event needs a name: one line of 1 to {LONGEST_EVENT} characters, such as `change-41`"
+            )));
+        }
         let parts = ask.tool.as_str().rsplit_once('/');
         let parts = parts.and_then(|(bundle, name)| Some((Key::parse(bundle).ok()?, name)));
         let Some((bundle, name)) = parts.filter(|(bundle, _)| Bundle::is_place(bundle)) else {
@@ -216,50 +249,76 @@ impl<S: Store> Team<S> {
         };
         for _ in 0..ROUNDS {
             let approved = self.approved(&bundle, None).await?;
-            let tool = approved.tool(name)?;
             self.refresh().await?;
-            let parts = with_first(&approved.bundle, name, tool);
-            for (_, tool) in &parts {
-                self.read_by(&bundle, tool)?;
-            }
             let held = self.index().held(&who.name, &who.instance, self.now()).next().cloned();
-            let parent = match held {
-                Some(key) => Some((self.read_task(&key).await?.1, key)),
+            let from = match held {
+                Some(key) => Some((key.clone(), self.read_task(&key).await?.1)),
                 None => None,
             };
-            let start: String = question.chars().filter(|c| !c.is_control()).take(SHOWN).collect();
-            let new = |(name, tool): &(&str, &Tool)| NewTask {
-                name: (*name).to_owned(),
-                title: format!("{name}: {start}"),
-                goal: question.to_owned(),
-                agent: tool.agent.clone(),
-                after: tool.first.iter().collect::<BTreeSet<_>>().into_iter().cloned().collect(),
-                inputs: Vec::new(),
-                scope: Some(Question::answers(&bundle)),
-                locks: Vec::new(),
-                needs_playbook: false,
-                reason: None,
-            };
-            let parent = parent.as_ref().map(|(task, key)| (key, task));
-            let new: Vec<NewTask> = parts.iter().map(new).collect();
-            let mut making = self.make(who, &new, parent).await?;
-            for (write, (name, _)) in making.writes.iter_mut().zip(&parts) {
-                let Some(mut task) = Task::read(&write.fact) else { continue };
-                let question = Question { bundle: approved.at.clone(), tool: (*name).to_owned() };
-                task.scope = Some(question.answer(&write.key));
-                task.question = Some(question);
-                write.fact = task.fact();
-            }
+            let from = From::Caller(from.as_ref().map(|(key, task)| (key, task)));
+            let mut making = self.question(who, &approved, name, question, event.as_ref(), from).await?;
             // The tool that was asked comes last.
-            let asked = making.keys.last().cloned();
+            let Some(asked) = making.keys.pop() else { continue };
+            if making.known.contains(&asked) {
+                return self.queried(who, &asked).await;
+            }
             making.expected.push(approved.unmoved);
-            if self.commit(who, making.writes, making.expected).await?.is_some()
-                && let Some(task) = asked
-            {
-                return self.queried(who, &task).await;
+            if self.commit(who, making.writes, making.expected).await?.is_some() {
+                return self.queried(who, &asked).await;
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Plans the tasks of one question: one for each tool that must run first, and that of the tool itself, the last.
+    /// The same event always leads to the same tasks, also with a newer version of the bundle.
+    pub(crate) async fn question(
+        &self,
+        who: &Who,
+        approved: &Approved,
+        name: &str,
+        question: &str,
+        event: Option<&Event>,
+        from: From<'_>,
+    ) -> Result<Making, Error> {
+        let bundle = &approved.at.key;
+        let parts = with_first(&approved.bundle, name, approved.tool(name)?);
+        for (_, tool) in &parts {
+            self.read_by(bundle, tool)?;
+        }
+        let start: String = question.chars().filter(|c| !c.is_control()).take(SHOWN).collect();
+        let new = |(part, tool): &(&str, &Tool)| NewTask {
+            name: (*part).to_owned(),
+            title: format!("{part}: {start}"),
+            goal: question.to_owned(),
+            agent: tool.agent.clone(),
+            after: tool.first.iter().collect::<BTreeSet<_>>().into_iter().cloned().collect(),
+            inputs: Vec::new(),
+            scope: Some(Question::answers(bundle)),
+            locks: Vec::new(),
+            needs_playbook: false,
+            reason: None,
+        };
+        let mut new: Vec<NewTask> = parts.iter().map(new).collect();
+        if let Some(event) = event {
+            for task in &mut new {
+                task.reason = Some(event_reason(&json!([bundle, name, task.name, event])));
+            }
+        }
+        let mut making = match from {
+            From::Event(origin) => self.make_from(who, &new, origin, None).await?,
+            From::Caller(parent) => self.make_as(who, &new, parent).await?,
+        };
+        for write in &mut making.writes {
+            let part = making.keys.iter().zip(&parts).find(|(key, _)| **key == write.key);
+            let (Some((_, (part, _))), Some(mut task)) = (part, Task::read(&write.fact)) else { continue };
+            let question =
+                Question { bundle: approved.at.clone(), tool: (*part).to_owned(), event: event.cloned() };
+            task.scope = Some(question.answer(&write.key));
+            task.question = Some(question);
+            write.fact = task.fact();
+        }
+        Ok(making)
     }
 
     /// The facts that a tool gets, by key: all in the scopes that it reads, but nothing of its own bundle.

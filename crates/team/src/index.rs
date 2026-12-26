@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Playbook, Question,
-    Record, Review, State, Status, Task, Timestamp, Unreadable, Version,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Playbook,
+    Question, Record, Review, State, Status, Task, Timestamp, Unreadable, Version,
 };
 use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
 
@@ -88,6 +88,8 @@ pub(crate) struct Index {
     /// What each name worked on, when, and in which instance.
     worked: HashMap<String, BTreeSet<(Timestamp, Key, String)>>,
     locks: HashMap<Key, Lock>,
+    /// The task that gave the newest version of a fact, for those that a task gave.
+    made: HashMap<Key, (Version, Key)>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
     /// The newest decision about each fact. An older one can be about another version.
@@ -161,7 +163,7 @@ impl Index {
             }
         } else if Review::is_review_key(&record.key) {
             self.take_decision(&record);
-        } else {
+        } else if !is_below(&record.key, Marks::SCOPE) {
             self.take_fact(record);
         }
     }
@@ -225,6 +227,12 @@ impl Index {
         }
         for used in &task.playbooks.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
+        }
+        for output in task.outputs.iter().chain(&task.playbooks.learned) {
+            let made = self.made.entry(output.key.clone()).or_insert((output.version, key.clone()));
+            if made.0 < output.version {
+                *made = (output.version, key.clone());
+            }
         }
         let entry = Entry {
             outputs: if task.playbooks.used.is_empty() { Vec::new() } else { task.outputs },
@@ -453,6 +461,44 @@ impl Index {
         let lately = lately.take_while(|(at, ..)| is_lately(*at, now));
         let own = lately.filter(|(.., instance)| !who.chosen || *instance == who.instance);
         own.filter_map(|(_, key, _)| self.tasks.get(key)).map(|entry| entry.depth).max()
+    }
+
+    /// The task whose work this version is, if it says so.
+    pub fn maker(&self, key: &Key, version: Version) -> Option<&Key> {
+        self.made.get(key).filter(|(made, _)| *made == version).map(|(_, task)| task)
+    }
+
+    /// The tasks that a version can come from. An agent that names no claim can have written it for any that it worked
+    /// on in the day before: in that instance, or else in any, because a program can call its session as it likes.
+    pub fn makers(&self, record: &Record) -> Vec<&Key> {
+        if let Some(task) = self.maker(&record.key, record.version) {
+            return vec![task];
+        }
+        let worked = record.by.agent.as_ref().and_then(|agent| self.worked.get(agent));
+        let lately = |(at, ..): &&(Timestamp, Key, String)| {
+            *at <= record.recorded_at && is_lately(*at, record.recorded_at)
+        };
+        let all: Vec<_> = worked.into_iter().flatten().filter(lately).collect();
+        let is_own = |held: &str| record.by.session.as_deref() == Some(held);
+        let has_own = all.iter().any(|(.., held)| is_own(held));
+        all.into_iter().filter(|(.., held)| !has_own || is_own(held)).map(|(_, task, _)| task).collect()
+    }
+
+    pub fn depth(&self, task: &Key) -> Option<u32> {
+        self.tasks.get(task).map(|entry| entry.depth)
+    }
+
+    /// The bundle whose question led to this task: its own, or that of the nearest task above it that is one.
+    pub fn bundle_of(&self, task: &Key) -> Option<&Key> {
+        let above =
+            std::iter::successors(self.tasks.get(task), |entry| self.tasks.get(entry.parent.as_ref()?));
+        // Each parent is older than its child, but a store can be changed by hand.
+        above.take(MOST_DEPTH as usize + 2).find_map(|entry| Some(&entry.question.as_ref()?.bundle.key))
+    }
+
+    /// The newest version of a fact, as far as this was read.
+    pub fn newest(&self, key: &Key) -> Option<Version> {
+        self.versions.get(key).copied()
     }
 
     /// `None` if the newest decision does not tell, because an older one can be about this draft.

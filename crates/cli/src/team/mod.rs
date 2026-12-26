@@ -93,6 +93,7 @@ impl Desktop {
         question: Option<String>,
         no_wait: bool,
         wait: Option<u64>,
+        event: Option<String>,
     ) -> Result<Said, Problem> {
         let office = self.office_to_write()?;
         let Some(tool) = tool else {
@@ -104,12 +105,16 @@ impl Desktop {
                 let problem = "a task has its question already: name the tool to ask another one";
                 return Err(Error::Invalid(problem.into()).into());
             }
+            if event.is_some() {
+                let problem = "an event belongs to a new question: name the tool to ask";
+                return Err(Error::Invalid(problem.into()).into());
+            }
             (office.queried(&tool, 0)?, wait.unwrap_or(0))
         } else {
             let question = question.ok_or_else(|| {
                 Error::Invalid(format!("say what you want to know: factkeep query {tool} 'YOUR QUESTION'"))
             })?;
-            (office.query(&Query { tool, question })?, wait.unwrap_or(ANSWER))
+            (office.query(&Query { tool, question, event })?, wait.unwrap_or(ANSWER))
         };
         let asked = if no_wait || asked.is_over() { asked } else { office.queried(&asked.task, wait)? };
         if let Some(why) = asked.why.as_ref().filter(|_| asked.stage != Stage::Done) {
@@ -328,8 +333,8 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
         TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
         TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
-        TeamCommand::Query { tool, question, no_wait, wait } => {
-            desktop.query(tool, question, no_wait, wait)?
+        TeamCommand::Query { tool, question, no_wait, wait, event } => {
+            desktop.query(tool, question, no_wait, wait, event)?
         }
         TeamCommand::Runner { once, settings, command } => runner::run(command, once, settings, desktop)?,
         TeamCommand::Playbooks { scope } => {
