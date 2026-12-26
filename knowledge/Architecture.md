@@ -22,6 +22,7 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Contract | `crates/contract` | built |
 | Core | `crates/core` | staleness, past views, review, files and artifacts built |
 | Conformance | `crates/conformance` | built |
+| Example company | `crates/example`, an invented folder of about 300 files for tests: `cargo run -p factkeep-example -- FOLDER` | built |
 | Memory store | `crates/store-memory` | built |
 | Repository checks | `xtask` | built |
 | Vault and SQLite stores | `crates/store-vault`, `crates/store-sqlite` | built |

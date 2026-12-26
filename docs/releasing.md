@@ -17,8 +17,8 @@ The product will be called Knowstrata: [the decision](../knowledge/decisions/D-t
 
 `Cargo.toml` is not ready to publish yet:
 
-1. Under `workspace.package`, take out `publish = false` and add `repository`. Put `publish = false` into `crates/conformance/Cargo.toml` and `xtask/Cargo.toml`, which stay here.
-2. Under `workspace.dependencies`, give each Factkeep crate a `version` beside its `path`, but not `factkeep-conformance`. With a version, Cargo would look for it on crates.io.
+1. Under `workspace.package`, take out `publish = false` and add `repository`. Put `publish = false` into `crates/conformance/Cargo.toml`, `crates/example/Cargo.toml` and `xtask/Cargo.toml`, which stay here.
+2. Under `workspace.dependencies`, give each Factkeep crate a `version` beside its `path`, but not `factkeep-conformance` and `factkeep-example`. With a version, Cargo would look for it on crates.io.
 3. In `crates/store-remote/Cargo.toml`, change the dependency for tests to `factkeep-server = { path = "../server" }`. The server needs `store-remote`, and the tests of `store-remote` need the server. With a version, neither can be published first.
 4. Give each published crate `repository`, `readme`, at most five `keywords`, `categories` and the two licence files.
 
@@ -101,7 +101,7 @@ cargo logout
 
 Then delete the token on crates.io, and check the result with `cargo install factkeep --locked --version 0.1.0`.
 
-`factkeep-conformance` and `xtask` are not published. A crate added later goes in before the first crate that uses it.
+`factkeep-conformance`, `factkeep-example` and `xtask` are not published. A crate added later goes in before the first crate that uses it.
 
 **If it stops halfway**, run the command again with only the crates that are not on crates.io yet. A [published version is permanent](https://doc.rust-lang.org/cargo/reference/publishing.html). `cargo yank` only stops new projects from choosing it.
 

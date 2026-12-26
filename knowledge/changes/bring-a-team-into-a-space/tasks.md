@@ -39,7 +39,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [ ] 4.2a A trial in real Claude Code windows, with a settings folder of its own: does a waiting hook wake an idle window, for how long can it wait, can the person type meanwhile, and does a refusal hold in every mode. The answers go into `verification.md`, also if they are bad
 - [ ] 4.2b The plugin with its hooks, laid out by our program, silent in every window without an agent. `cargo test -p factkeep`
 - [ ] 4.3 No login before a yes, and an agent beside admin. `cargo test -p factkeep --test server`
-- [ ] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
+- [x] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
 
 ## 5. The whole journey
 
