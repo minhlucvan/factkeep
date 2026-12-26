@@ -11,8 +11,9 @@ use factkeep_contract::{
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, Board, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge,
-    Line, Outbox, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Role, Stage, ToolList, Who,
+    Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, GiveUp, Held,
+    Inbox, Judge, Line, Outbox, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Role, Stage,
+    ToolList, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version};
@@ -36,6 +37,14 @@ pub struct Me {
     pub store: String,
     /// The workspace on that server.
     pub workspace: Option<String>,
+}
+
+/// A question that can be taken now.
+pub struct Waits {
+    pub task: Key,
+    pub question: Question,
+    /// The agent that it is for, if no script answers it.
+    pub agent: Option<Key>,
 }
 
 /// Where the tasks are. Here and on a server the same is asked and answered.
@@ -115,6 +124,28 @@ fn who(author: &Author, instance: &str) -> Result<Who, Problem> {
 }
 
 impl Office {
+    fn there(client: Client, agent: Option<Key>) -> Self {
+        let store = Arc::new(AnyStore::Remote(RemoteStore::new(client.clone())));
+        Self { store, side: Side::There(client), agent }
+    }
+
+    /// Opens the place for an agent that logged in on this computer, or gives `None` if it did not. A store without a
+    /// server knows no logins.
+    pub fn open_as(
+        agent: &Key,
+        address: &Address,
+        here: &Path,
+        instance: &str,
+        clock: Clock,
+    ) -> Result<Option<Self>, Problem> {
+        if let Address::Remote(server) = address {
+            let client = locate::client_of(agent, server, instance)?;
+            return Ok(client.map(|client| Self::there(client, Some(agent.clone()))));
+        }
+        let author = Author { agent: Some(agent.to_string()), ..Author::default() };
+        Self::open(address, None, here, &author, instance, clock).map(Some)
+    }
+
     /// Opens the place at an address, as this running copy.
     pub fn open(
         address: &Address,
@@ -126,8 +157,7 @@ impl Office {
     ) -> Result<Self, Problem> {
         if let Address::Remote(server) = address {
             let (client, agent) = locate::client(server, typed, here, author, instance)?;
-            let store = Arc::new(AnyStore::Remote(RemoteStore::new(client.clone())));
-            return Ok(Self { store, side: Side::There(client), agent });
+            return Ok(Self::there(client, agent));
         }
         let Some(files) = files_of(address) else {
             let problem = "`memory://` forgets every task when the command ends: use a server, `vault://` or `sqlite://`";
@@ -243,7 +273,7 @@ impl Office {
     }
 
     /// The questions that a runner can take, the oldest first, and up to which commit that is known.
-    pub fn waiting(&self) -> Answered<(Vec<(Key, Question)>, CommitId)> {
+    pub fn waiting(&self) -> Answered<(Vec<Waits>, CommitId)> {
         let mut ask =
             BoardAsk { questions: true, stage: Some(Stage::Ready), limit: Some(200), ..BoardAsk::default() };
         let (mut found, mut upto) = (Vec::new(), None);
@@ -256,7 +286,9 @@ impl Office {
             };
             // What comes while the pages are read is then seen as new.
             let upto = *upto.get_or_insert(board.upto);
-            let one = |shown: factkeep_team::shapes::BoardLine| Some((shown.line.key, shown.line.question?));
+            let one = |BoardLine { line, .. }: BoardLine| {
+                Some(Waits { task: line.key, question: line.question?, agent: line.agent })
+            };
             found.extend(board.lines.into_iter().filter_map(one));
             ask.after = board.next;
             if ask.after.is_none() {

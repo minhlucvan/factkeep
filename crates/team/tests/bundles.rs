@@ -9,7 +9,9 @@ use std::sync::Arc;
 use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
 use factkeep_contract::{Act, Fact, Key, Kind, State, Status, Store, Version};
 use factkeep_team::files::Files;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, Claimed, Made, Push, Queried, Query, Role, Stage, Who};
+use factkeep_team::shapes::{
+    BoardAsk, ClaimAsk, Claimed, GiveUp, Made, Push, Queried, Query, Role, Stage, Who,
+};
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
@@ -22,6 +24,12 @@ over_both! {
     a_bundle_that_was_refused_answers_no_more
     questions_that_ask_each_other_end
     a_reader_asks_nothing
+    an_agent_comes_after_its_scripts
+    one_failure_ends_the_question
+    a_person_who_drops_a_part_ends_the_question
+    the_agent_that_is_named_takes_its_question
+    an_answer_has_its_place
+    a_tool_that_two_need_runs_once
 }
 
 const SALES: &str = r#"
@@ -34,6 +42,21 @@ about = "The sales of a month"
 run = ["python3", "lines.py"]
 reads = ["shop/orders"]
 "#;
+
+/// An agent that puts the answers of two scripts together.
+const REPORT: &str = r#"
+[tools.stock]
+about = "What is left"
+run = ["python3", "lines.py"]
+
+[tools.report]
+about = "What sold best, and what to order"
+agent = "agents/analyst"
+instructions = "report.md"
+reads = ["shop/orders"]
+first = ["lines", "stock"]
+"#;
+const ORDERS: &str = "Write one page. Name each number with its month.";
 
 /// A world whose team has files.
 struct Shop<S> {
@@ -81,9 +104,36 @@ impl<S: Store> Shop<S> {
         self
     }
 
+    /// The same with an agent that comes after two scripts.
+    fn with_an_agent(self) -> Self {
+        let toml = format!("{SALES}{REPORT}");
+        let files = [("plugin.toml", &*toml), ("lines.py", "print()"), ("report.md", ORDERS)];
+        let made = self.bundle("shop/plugins/sales", None, &files);
+        self.world.push(&agent("writer"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+        self.world.judge("shop/plugins/sales", 1, Act::Approve);
+        self
+    }
+
     fn ask(&self, who: &Who) -> Result<Queried, Error> {
-        let ask = Query { tool: key("shop/plugins/sales/lines"), question: "What sold best?".into() };
+        self.ask_for(who, "lines")
+    }
+
+    fn ask_for(&self, who: &Who, tool: &str) -> Result<Queried, Error> {
+        let ask =
+            Query { tool: key(&format!("shop/plugins/sales/{tool}")), question: "What sold best?".into() };
         block_on(self.world.team.query(who, &ask))
+    }
+
+    /// Answers one part as a runner does.
+    fn answers(&self, task: &Key, text: &str) {
+        let claimed = self.take(&agent("runner"), task).unwrap();
+        self.world.push(&agent("runner"), &answer(&claimed, text)).unwrap();
+    }
+
+    fn fails(&self, task: &Key, why: &str) {
+        let held = self.take(&agent("runner"), task).unwrap().held;
+        let give_up = GiveUp { held, note: why.into(), drop: true };
+        block_on(self.world.team.give_up(&agent("runner"), &give_up)).unwrap();
     }
 
     fn take(&self, who: &Who, task: &Key) -> Result<Claimed, Error> {
@@ -122,8 +172,12 @@ fn a_bundle_is_checked_when_it_comes<S: Store>(world: World<S>) {
     let last = shop.world.last();
     for (toml, named) in [
         (tools("first = [\"stock\"]", "first = [\"lines\"]"), vec!["`lines`", "`stock`", "circle"]),
-        (tools("", "first = [\"lines\"]"), vec!["`tools.stock.first`", "yet"]),
         (tools("", "agent = \"agents/a\""), vec!["`tools.stock`", "`agent`"]),
+        (
+            tools("", "[tools.report]\nabout = \"c\"\nagent = \"agents/a\"\ninstructions = \"gone.md\""),
+            vec!["`tools.report", "`gone.md`"],
+        ),
+        (tools("", "[triggers.a]\non = \"time\""), vec!["`triggers.a`", "yet"]),
         (tools("shell = true", ""), vec!["plugin.toml", "`shell`"]),
         (tools("reads = [\"office\"]", ""), vec!["`office`", "`shop`"]),
         ("name = ".into(), vec!["plugin.toml"]),
@@ -265,4 +319,139 @@ fn a_reader_asks_nothing<S: Store>(world: World<S>) {
     assert!(matches!(shop.ask(&reader), Err(Error::Forbidden { .. })));
     let empty = Query { tool: key("shop/plugins/sales/lines"), question: " ".into() };
     assert!(block_on(shop.world.team.query(&agent("planner"), &empty)).is_err());
+}
+
+/// Scenario: plugin-bundles: An agent puts it together
+fn an_agent_comes_after_its_scripts<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    assert_eq!(
+        (asked.stage, asked.agent, asked.blocked_by.len()),
+        (Stage::Blocked, Some(key("agents/analyst")), 2)
+    );
+    let analyst = agent("analyst");
+    assert!(shop.world.claim(&analyst).is_none(), "nothing starts it before");
+    let waits = shop.take(&analyst, &asked.task).unwrap_err().to_string();
+    assert!(waits.contains("lines"), "{waits}");
+    for part in &asked.blocked_by {
+        let task = shop.world.task(part);
+        // The whole question has one version, also if a newer one is approved meanwhile.
+        assert_eq!(
+            (task.goal.as_str(), task.question.unwrap().bundle),
+            ("What sold best?", at("shop/plugins/sales", 1))
+        );
+        shop.answers(part, "A table");
+    }
+    let claimed = shop.world.claim(&analyst).unwrap();
+    assert_eq!((&claimed.held.task, claimed.instructions.as_deref()), (&asked.task, Some(ORDERS)));
+    let given: Vec<_> = claimed.task.inputs.iter().map(|input| input.key.to_string()).collect();
+    for part in ["-lines", "-lines/best", "-stock", "-stock/best", "shop/orders/may"] {
+        assert!(given.iter().any(|key| key.ends_with(part)), "{part}: {given:?}");
+    }
+    // Asking for the same claim again brings the instructions again.
+    assert_eq!(shop.world.claim_named(&analyst, &asked.task).unwrap().instructions.as_deref(), Some(ORDERS));
+    shop.world.push(&analyst, &answer(&claimed, "One page")).unwrap();
+    let answered = shop.look(&asked.task).answer.unwrap();
+    assert_eq!(answered.report, "One page");
+    let on: Vec<_> = answered.rests_on.iter().map(|one| one.key.to_string()).collect();
+    assert!(
+        on.iter().any(|key| key.ends_with("-lines")) && on.iter().any(|key| key.ends_with("-stock")),
+        "{on:?}"
+    );
+}
+
+/// Scenario: plugin-bundles: A first tool fails
+fn one_failure_ends_the_question<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    let [lines, stock] = <[Key; 2]>::try_from(asked.blocked_by).unwrap();
+    shop.answers(&lines, "A table");
+    shop.fails(&stock, "the script ended with code 3");
+    let over = shop.look(&asked.task);
+    let why = over.why.unwrap();
+    assert_eq!(over.stage, Stage::Dropped);
+    assert!(why.contains("`stock`") && why.contains("code 3"), "{why}");
+    assert!(shop.world.claim(&agent("analyst")).is_none());
+    assert!(matches!(shop.take(&agent("analyst"), &asked.task), Err(Error::NotReady { .. })));
+    // Nobody has to clean up.
+    assert!(block_on(shop.world.team.inbox(&ana())).unwrap().person.unwrap().questions.is_empty());
+    // An agent that gives a question back ends it too. It would be started again and again.
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    asked.blocked_by.iter().for_each(|part| shop.answers(part, "A table"));
+    let held = shop.world.claim(&agent("analyst")).unwrap().held;
+    let give_up = GiveUp { held, note: "No month is named".into(), drop: false };
+    block_on(shop.world.team.give_up(&agent("analyst"), &give_up)).unwrap();
+    let over = shop.look(&asked.task);
+    assert_eq!((over.stage, over.why.as_deref()), (Stage::Dropped, Some("No month is named")));
+}
+
+fn a_person_who_drops_a_part_ends_the_question<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    let part = asked.blocked_by[0].clone();
+    let saw = shop.world.get(part.as_str()).unwrap().version;
+    let answer = factkeep_team::shapes::Answer { task: part, saw, text: "Not needed".into(), drop: true };
+    block_on(shop.world.team.answer(&ana(), &answer)).unwrap();
+    let over = shop.look(&asked.task);
+    assert!(over.stage == Stage::Dropped && over.why.as_ref().unwrap().contains("Not needed"), "{over:?}");
+}
+
+fn the_agent_that_is_named_takes_its_question<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    asked.blocked_by.iter().for_each(|part| shop.answers(part, "A table"));
+    for other in [agent("writer"), agent("runner")] {
+        assert!(shop.world.claim(&other).is_none());
+        assert!(shop.take(&other, &asked.task).is_err());
+    }
+    assert_eq!(block_on(shop.world.team.inbox(&agent("analyst"))).unwrap().ready_total, 1);
+    // What a person takes back is given to nobody, also if it was asked before.
+    shop.world.judge("shop/plugins/sales", 1, Act::Refuse);
+    let refused = shop.take(&agent("analyst"), &asked.task).unwrap_err().to_string();
+    assert!(refused.contains("approved"), "{refused}");
+    assert!(shop.world.claim(&agent("analyst")).is_none());
+}
+
+fn an_answer_has_its_place<S: Store>(world: World<S>) {
+    let shop = shop(world).with_an_agent();
+    let asked = shop.ask_for(&ana(), "report").unwrap();
+    asked.blocked_by.iter().for_each(|part| shop.answers(part, "A table"));
+    let analyst = agent("analyst");
+    let claimed = shop.world.claim(&analyst).unwrap();
+    let place = claimed.task.question.as_ref().unwrap().answer(&claimed.held.task);
+    let done = common::done(&claimed.held);
+    let below = made(&format!("{place}/page"), None, "One page");
+    for push in [Push { note: "Done".into(), ..done.clone() }, Push { artifacts: vec![below], ..done }] {
+        let refused = shop.world.push(&analyst, &push).unwrap_err().to_string();
+        assert!(refused.contains(place.as_str()), "{refused}");
+    }
+    assert_eq!(shop.look(&asked.task).stage, Stage::Claimed);
+}
+
+fn a_tool_that_two_need_runs_once<S: Store>(world: World<S>) {
+    let shop = shop(world);
+    let tool = |name: &str, first: &str| {
+        format!("[tools.{name}]\nabout = \"a\"\nrun = [\"a\"]\nfirst = [{first}]\n")
+    };
+    let toml = format!(
+        "name = \"sales\"\nversion = \"1\"\nprotocol = 1\n{}{}{}{}{}",
+        tool("base", ""),
+        tool("left", "\"base\""),
+        tool("right", "\"base\""),
+        tool("top", "\"left\", \"right\""),
+        tool("alone", "")
+    );
+    shop.hand_in(None, &toml).unwrap();
+    shop.world.judge("shop/plugins/sales", 1, Act::Approve);
+    let top = shop.ask_for(&ana(), "top").unwrap();
+    let ask = BoardAsk { questions: true, ..BoardAsk::default() };
+    let board = block_on(shop.world.team.board(&ana(), &ask)).unwrap();
+    assert_eq!(board.total, 4);
+    // A failure at the bottom ends all that comes after it.
+    let base = board.lines.iter().find(|one| one.stage == Stage::Ready).unwrap().line.key.clone();
+    shop.fails(&base, "no table");
+    let board = block_on(shop.world.team.board(&ana(), &ask)).unwrap();
+    assert!(board.lines.iter().all(|one| one.stage == Stage::Dropped), "{:?}", board.lines);
+    let why = shop.look(&top.task).why.unwrap();
+    assert!(why.contains("`base`") && why.contains("no table"), "{why}");
 }

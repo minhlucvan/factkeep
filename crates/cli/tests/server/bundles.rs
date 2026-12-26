@@ -11,13 +11,13 @@ use serde_json::{Value, json};
 use super::client::{Folder, Server, contains, everything};
 use super::commands::{Someone, err, text};
 
-const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
-const BUNDLE: &str = "shop/plugins/sales";
+pub const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+pub const BUNDLE: &str = "shop/plugins/sales";
 const TOOL: &str = "shop/plugins/sales/lines";
-const PASSWORD: &str = "invented-Pass%2Fword\"42";
+pub const PASSWORD: &str = "invented-Pass%2Fword\"42";
 
 /// Says which month sold best.
-const BEST: &str = r##"
+pub const BEST: &str = r##"
 import json, sys
 request = json.load(sys.stdin)
 best = max(request["facts"], key=lambda fact: fact["value"])
@@ -33,19 +33,19 @@ fn toml(more: &str) -> String {
 }
 
 /// A team with a server, and a computer with a runner.
-struct Shop {
-    server: Server,
-    folder: Folder,
+pub struct Shop {
+    pub server: Server,
+    pub folder: Folder,
     /// The key of a person who may approve.
-    ana: String,
+    pub ana: String,
     /// The key of an agent that asks.
-    planner: String,
-    asks: Someone,
-    computer: Someone,
+    pub planner: String,
+    pub asks: Someone,
+    pub computer: Someone,
 }
 
 impl Shop {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let folder = Folder::new();
         let key = |name: &str, role: &str| folder.key("acme", name, role).1;
         let (ana, planner, runner) =
@@ -60,7 +60,7 @@ impl Shop {
     }
 
     /// Hands in a version of the bundle.
-    fn hand_in(&self, saw: Option<u64>, more: &str, script: &str) {
+    pub fn hand_in(&self, saw: Option<u64>, more: &str, script: &str) {
         let place = self.asks.work.join("sales");
         fs::create_dir_all(&place).unwrap();
         fs::write(place.join("plugin.toml"), toml(more)).unwrap();
@@ -70,12 +70,12 @@ impl Shop {
         self.asks.json(&args.collect::<Vec<_>>());
     }
 
-    fn judge(&self, version: u64, act: &str) {
+    pub fn judge(&self, version: u64, act: &str) {
         let ask = json!({"key": BUNDLE, "saw": version, "act": act, "text": "Read"});
         self.server.post(&self.ana, "/v1/team/review", &ask).is(200);
     }
 
-    fn allow(&self, version: u64) -> Value {
+    pub fn allow(&self, version: u64) -> Value {
         self.computer.json(&["runner", "allow", BUNDLE, "--saw", &version.to_string()])
     }
 
@@ -88,7 +88,7 @@ impl Shop {
         shop
     }
 
-    fn settings(&self) -> PathBuf {
+    pub fn settings(&self) -> PathBuf {
         let own = if cfg!(windows) { "factkeep" } else { ".config/factkeep" };
         self.computer.home.join(own).join("runner.toml")
     }
@@ -105,16 +105,16 @@ impl Shop {
     }
 
     /// Answers what waits, and says what it did.
-    fn run(&self) -> Value {
+    pub fn run(&self) -> Value {
         self.computer.json(&["runner", "--once"])
     }
 
-    fn answer(&self, task: &str) -> Value {
+    pub fn answer(&self, task: &str) -> Value {
         self.asks.json(&["query", task])
     }
 
     /// Why a question failed.
-    fn failed(&self, task: &str) -> String {
+    pub fn failed(&self, task: &str) -> String {
         let refused = self.asks.refused_in(&self.asks.work, &["query", task]);
         assert_eq!(refused["code"], "failed", "{refused}");
         refused["message"].as_str().unwrap().into()
@@ -151,7 +151,7 @@ fn code(output: &Output) -> Option<i32> {
 }
 
 /// Waits until this is so.
-fn until(what: &str, is_so: impl Fn() -> bool) {
+pub fn until(what: &str, is_so: impl Fn() -> bool) {
     let start = Instant::now();
     while !is_so() {
         assert!(start.elapsed() < Duration::from_secs(30), "{what}");
@@ -160,7 +160,7 @@ fn until(what: &str, is_so: impl Fn() -> bool) {
 }
 
 /// Whether a file stops growing.
-fn is_still(file: &Path) -> bool {
+pub fn is_still(file: &Path) -> bool {
     let size = || fs::metadata(file).map_or(0, |file| file.len());
     let before = size();
     thread::sleep(Duration::from_millis(700));
@@ -321,7 +321,7 @@ fn a_wrong_answer_is_refused_whole() {
 }
 
 /// A script that starts a child, which writes to a file for as long as it lives: at most a minute, if nobody ends it.
-fn with_a_child(beat: &Path, more: &str) -> String {
+pub fn with_a_child(beat: &Path, more: &str) -> String {
     format!(
         "import subprocess, sys, time\nbeat = {beat:?}\n\
          child = 'import sys, time\\nfor _ in range(1200):\\n    open(sys.argv[1], \"a\").write(\"x\")\\n    time.sleep(0.05)'\n\

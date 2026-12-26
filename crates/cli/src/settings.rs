@@ -17,6 +17,7 @@ const LOGINS: &str = "logins.json";
 const AGENTS: &str = "agents.json";
 const LOCK: &str = "logins.lock";
 const INSTANCE: &str = "instance";
+const STARTS: &str = "starts.json";
 /// How many sessions of agents are remembered for one server.
 const MOST_SESSIONS: usize = 1_000;
 
@@ -95,12 +96,8 @@ impl Agents {
         address: &str,
         change: impl FnOnce(&mut Place) -> Result<T, Problem>,
     ) -> Result<T, Problem> {
-        let folder = folder()?;
-        let lock = std::fs::create_dir_all(&folder)
-            .and_then(|()| File::options().create(true).append(true).open(folder.join(LOCK)))
-            .and_then(|file| file.lock().map(|()| file));
-        let lock = lock.map_err(|error| {
-            Problem::new("storage", format!("no login can be kept in {}: {error}", folder.display()))
+        let lock = lock().map_err(|(folder, error)| {
+            Problem::new("storage", format!("no login can be kept in {folder}: {error}"))
         })?;
         let mut agents: Self = read(AGENTS)?;
         let done = change(agents.0.entry(address.to_owned()).or_default())?;
@@ -108,6 +105,37 @@ impl Agents {
         drop(lock);
         Ok(done)
     }
+}
+
+/// Counts one more start of an agent on this day, or one less if it did not start after all. It gives `false`, and
+/// counts nothing, if there were that many already. It is kept, so that a new start of the runner forgets nothing.
+pub fn count(who: &str, day: &str, most: u32, up: bool) -> Result<bool, Error> {
+    let kept = |(folder, error)| {
+        Error::Invalid(format!(
+            "nobody can count in {folder} how often an agent starts, so none starts: {error}"
+        ))
+    };
+    let lock = lock().map_err(kept)?;
+    let mut starts: BTreeMap<String, (String, u32)> = read(STARTS)?;
+    // Only this day counts.
+    starts.retain(|_, (known, _)| known == day);
+    let (_, count) = starts.entry(who.to_owned()).or_insert_with(|| (day.to_owned(), 0));
+    if up && *count >= most {
+        return Ok(false);
+    }
+    *count = if up { *count + 1 } else { count.saturating_sub(1) };
+    save(STARTS, &starts)?;
+    drop(lock);
+    Ok(true)
+}
+
+/// Keeps every other program out as long as the file that it gives is open.
+fn lock() -> Result<File, (String, String)> {
+    let folder = folder().map_err(|error| ("your settings".to_owned(), error.to_string()))?;
+    std::fs::create_dir_all(&folder)
+        .and_then(|()| File::options().create(true).append(true).open(folder.join(LOCK)))
+        .and_then(|file| file.lock().map(|()| file))
+        .map_err(|error| (folder.display().to_string(), error.to_string()))
 }
 
 fn read<T: Default + DeserializeOwned>(name: &str) -> Result<T, Error> {
@@ -128,9 +156,8 @@ fn read<T: Default + DeserializeOwned>(name: &str) -> Result<T, Error> {
 fn save(name: &str, what: &impl Serialize) -> Result<PathBuf, Error> {
     let folder = folder()?;
     let text = serde_json::to_vec_pretty(what).map_err(|error| Error::Invalid(error.to_string()))?;
-    write(&folder, name, &text, true).map_err(|error| {
-        Error::Invalid(format!("your key cannot be kept in {}: {error}", folder.display()))
-    })?;
+    write(&folder, name, &text, true)
+        .map_err(|error| Error::Invalid(format!("{name} cannot be kept in {}: {error}", folder.display())))?;
     Ok(folder.join(name))
 }
 

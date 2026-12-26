@@ -21,7 +21,7 @@ pub mod wire;
 
 pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
 pub use author::{Author, MAX_NAME};
-pub use bundle::{AnswerFact, Bundle, GivenFact, Question, Tool, ToolAnswer, ToolRequest};
+pub use bundle::{AnswerFact, Bundle, GivenAnswer, GivenFact, Question, Tool, ToolAnswer, ToolRequest};
 pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};

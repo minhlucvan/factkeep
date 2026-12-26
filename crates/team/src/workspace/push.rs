@@ -369,8 +369,7 @@ impl Workspace {
             "agent",
             SCRATCH,
         ];
-        let came: Vec<&str> =
-            self.list.pages.iter().chain(&self.list.playbooks).map(|file| &*file.path).collect();
+        let came: Vec<&str> = self.list.beside().map(|file| &*file.path).collect();
         for name in self.disk.names("")? {
             if name.starts_with('.') || litter(&name) || came.contains(&&*name) || ours.contains(&&*name) {
                 continue;

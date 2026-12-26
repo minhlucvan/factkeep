@@ -430,10 +430,29 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep playbooks` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each playbook, and how often it helped |
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them |
-| `factkeep runner` | Runs the scripts that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
+| `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
+
+### runner
+
+A script runs, and an agent starts, only if a person approved the version of its bundle and `factkeep runner allow` wrote exactly these files into `runner.toml`. For an agent, a person also writes there how it starts:
+
+```sh
+cat >> runner.toml <<'END'
+[agents."agents/analyst"]
+start = ["claude", "-p", "Follow TASK.md"]
+at_once = 1
+per_day = 50
+END
+```
+
+- **`start` is used word for word.** The program is one from `PATH` or a whole path from the top. Nothing from a bundle, a question or a fact is ever added. If the program needs a permission to write files or to run `factkeep`, give it here.
+- **The agent works with its own login:** run `factkeep login --as agents/analyst` once on this computer. Without one, the question is left, and the runner says so.
+- **It starts in a new folder with the task,** as `factkeep pull` makes it. `instructions.md` is from the bundle. The question is in `question.md`, and the facts and earlier answers are in `inputs/`.
+- **It hands in by itself** with `factkeep push --done`. If it ends without that, or runs longer than its `time_limit` of 900 seconds or less, the question is over and says why. It can also ask a person. It then starts again after the answer.
+- **`per_day` counts the starts in one day in UTC,** 50 if you write nothing. `at_once` is how many may run at the same time, 1 if you write nothing.
 
 ### login
 

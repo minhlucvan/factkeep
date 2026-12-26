@@ -1,7 +1,7 @@
 //! What may run on this computer. It stands in a file that only a person of this computer changes, and that no bundle
 //! and no server can write.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -39,6 +39,31 @@ pub struct Rules {
     pub at_once: usize,
     #[serde(default)]
     pub bundles: BTreeMap<Key, Allowed>,
+    /// How each agent is started here, if a tool of an allowed bundle asks for it.
+    #[serde(default)]
+    pub agents: BTreeMap<Key, Start>,
+}
+
+/// How an agent is started.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Start {
+    /// The program and its words, exactly as they are used. Nothing is ever added.
+    pub start: Vec<String>,
+    /// So many of it may run at the same time.
+    #[serde(default = "one")]
+    pub at_once: usize,
+    /// So often it is started in one day at the most, counted in UTC. Each start can cost money.
+    #[serde(default = "per_day")]
+    pub per_day: u32,
+}
+
+fn one() -> usize {
+    1
+}
+
+fn per_day() -> u32 {
+    50
 }
 
 /// One bundle that may run here.
@@ -102,6 +127,23 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
     let rules: Rules = from_toml(text).map_err(wrong)?;
     if !(1..=MOST_AT_ONCE).contains(&rules.at_once) {
         return Err(wrong(format!("`at_once` must be 1 to {MOST_AT_ONCE}")));
+    }
+    for (name, agent) in &rules.agents {
+        let wrong = |problem: String| wrong(format!("`[agents.\"{name}\"]`: {problem}"));
+        if !name.as_str().starts_with("agents/") {
+            return Err(wrong("write the name of an agent, such as `agents/analyst`".into()));
+        }
+        let program = agent.start.first().map(String::as_str).unwrap_or_default();
+        // It works in the folder of a task, and what lies there comes from others.
+        if program.trim().is_empty() || !Path::new(program).is_absolute() && program.contains(['/', '\\']) {
+            return Err(wrong(
+                "`start` begins with a program: name one that is in `PATH`, or its whole path from the top"
+                    .into(),
+            ));
+        }
+        if !(1..=MOST_AT_ONCE).contains(&agent.at_once) {
+            return Err(wrong(format!("`at_once` must be 1 to {MOST_AT_ONCE}")));
+        }
     }
     Ok(rules)
 }
@@ -192,6 +234,7 @@ pub fn allow(
             None => text += "No version of it may run here yet. This is all of it:\n",
         }
         tools(&mut text, &bundle.tools);
+        text += &programs(&bundle, rules.as_ref(), file);
         let before = old.and_then(|old| folder_of(&old.fact.value)).unwrap_or_default();
         changes(&mut text, office, &before, &files)?;
         _ = writeln!(
@@ -237,6 +280,7 @@ pub fn allow(
             file.display()
         );
     }
+    text += &programs(&bundle, Some(&written), file);
     if !is_approved {
         _ = writeln!(text, "It is {state}: a person runs `factkeep approve {key} --saw {}`.", saw.0);
     }
@@ -269,16 +313,33 @@ fn text_in(office: &Office, file: &FileRef) -> Result<Option<String>, Problem> {
     Ok(String::from_utf8(bytes).ok())
 }
 
+/// What a person still has to write so that the agents of this bundle are started here.
+fn programs(bundle: &Bundle, rules: Option<&Rules>, file: &Path) -> String {
+    let named = |agent: &&Key| rules.is_some_and(|rules| rules.agents.contains_key(*agent));
+    let agents: BTreeSet<&Key> = bundle.tools.values().filter_map(|tool| tool.agent.as_ref()).collect();
+    agents.into_iter().filter(|agent| !named(agent)).map(|agent| how_to_start(agent, file)).collect()
+}
+
+/// How a person names the program of an agent.
+pub fn how_to_start(agent: &Key, file: &Path) -> String {
+    format!(
+        "Nothing says how `{agent}` is started on this computer. Log it in with `factkeep login --as {agent}`, and write \
+         its program into {}, such as:\n  [agents.\"{agent}\"]\n  start = [\"claude\", \"-p\", \"Follow TASK.md\"]\n",
+        file.display()
+    )
+}
+
 fn tools(text: &mut String, tools: &BTreeMap<String, Tool>) {
     for (name, tool) in tools {
-        _ = writeln!(
-            text,
-            "\ntool {name}: {}\n  runs  {}",
-            visible(&tool.about),
-            visible(&tool.run.join(" "))
-        );
+        let runs = match (&tool.agent, &tool.instructions) {
+            (Some(agent), Some(file)) => format!("asks  {agent}, who does what {} says", visible(file)),
+            _ => format!("runs  {}", visible(&tool.run.join(" "))),
+        };
+        _ = writeln!(text, "\ntool {name}: {}\n  {runs}", visible(&tool.about));
         let reads: Vec<&str> = tool.reads.iter().map(Key::as_str).collect();
-        for (word, all) in [("reads", reads.join(", ")), ("needs", tool.env.join(", "))] {
+        for (word, all) in
+            [("after", tool.first.join(", ")), ("reads", reads.join(", ")), ("needs", tool.env.join(", "))]
+        {
             if !all.is_empty() {
                 _ = writeln!(text, "  {word} {all}");
             }
@@ -388,8 +449,12 @@ mod tests {
         assert_eq!(rules.bundles[&key("plugins/a")].sha256, one);
         let b = &rules.bundles[&key("plugins/b")];
         assert_eq!((b.sha256, b.env["A"].as_str()), (two, "1"));
-        // What this version does not know yet is refused by name.
-        let agents = parse(Path::new("runner.toml"), &format!("{changed}\n[agents.\"agents/a\"]\n"));
-        assert!(agents.unwrap_err().to_string().contains("`agents`"));
+        // An agent that is named beside it stays too. What nobody knows is refused by name.
+        let agent = format!("{changed}\n[agents.\"agents/a\"]\nstart = [\"claude\"]\n");
+        let more = parse(Path::new("runner.toml"), &with(Some(&agent), &me, &key("plugins/b"), one)).unwrap();
+        let start = &more.agents[&key("agents/a")];
+        assert_eq!((start.start.len(), start.at_once, start.per_day), (1, 1, 50));
+        let triggers = parse(Path::new("runner.toml"), &format!("{changed}\n[triggers.a]\n"));
+        assert!(triggers.unwrap_err().to_string().contains("`triggers`"));
     }
 }

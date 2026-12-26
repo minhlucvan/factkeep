@@ -114,9 +114,9 @@ impl<S: Store> Team<S> {
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));
         }
-        let mut standing = None;
+        let (mut standing, mut instructions) = (None, None);
         match &task.question {
-            Some(question) if !runner => {
+            Some(question) if !runner && task.agent.is_none() => {
                 return Err(not_ready(format!(
                     "it asks the tool `{}`, and only `factkeep runner` takes that: claim another one",
                     question.key()
@@ -127,8 +127,13 @@ impl<S: Store> Team<S> {
             }
             // One that is held or over is refused below, or given again as it is.
             Some(question) if self.is_free(&task) => {
-                let taking = self.taking(question).await?;
+                let taking = self.taking(question).await.map_err(|error| match error {
+                    // An agent that claims whatever is ready passes over it.
+                    Error::Invalid(why) if !runner => not_ready(why),
+                    error => error,
+                })?;
                 task.inputs = taking.inputs;
+                instructions = taking.instructions;
                 standing = Some(taking.unmoved);
             }
             _ => {}
@@ -151,10 +156,15 @@ impl<S: Store> Team<S> {
             (Turn::Ready, _) => {}
             (Turn::Held, State::Claimed(claim)) if is_mine(claim, who) => {
                 let playbooks = self.given(&task.playbooks).await?;
+                let instructions = match task.question.as_ref().filter(|_| task.agent.is_some()) {
+                    Some(question) => self.instructions(question).await?,
+                    None => None,
+                };
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
                     task,
                     playbooks,
+                    instructions,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -182,14 +192,15 @@ impl<S: Store> Team<S> {
                  Finish that one first, or leave this one to others"
             )));
         }
-        // A script reads neither pages nor playbooks.
+        // A script reads neither pages nor playbooks. An agent does.
+        let is_read = task.question.is_none() || task.agent.is_some();
         let (applies, unmoved) = match &task.scope {
-            Some(scope) if task.question.is_none() => self.applying(key, scope).await?,
+            Some(scope) if is_read => self.applying(key, scope).await?,
             _ => Default::default(),
         };
         task.applies = applies;
         let (playbooks, more, same) =
-            if task.question.is_none() { self.fitting(who, &task).await? } else { Default::default() };
+            if is_read { self.fitting(who, &task).await? } else { Default::default() };
         let applied =
             |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
         task.playbooks.given = playbooks.iter().map(applied).collect();
@@ -230,6 +241,7 @@ impl<S: Store> Team<S> {
             held: Held { task: key.clone(), claim: done.versions[0] },
             task,
             playbooks,
+            instructions,
         }))
     }
 
@@ -291,7 +303,7 @@ impl<S: Store> Team<S> {
             remember(&mut holding.task, self.now());
             if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
                 let held = Held { task: holding.key, claim: version };
-                return Ok(Claimed { held, task: holding.task, playbooks: Vec::new() });
+                return Ok(Claimed { held, task: holding.task, playbooks: Vec::new(), instructions: None });
             }
         }
         Err(Error::Busy)
@@ -304,12 +316,14 @@ impl<S: Store> Team<S> {
         self.end(who, &ask.held, |task| task.state = State::Waiting(question.clone())).await
     }
 
-    /// Ends a claim without a result. Needs `work`.
+    /// Ends a claim without a result. A question to a tool is then over. Needs `work`.
     pub async fn give_up(&self, who: &Who, give_up: &GiveUp) -> Result<Line, Error> {
         self.may_work(who, "giving a task back")?;
         let note = needed(&give_up.note, "the note")?;
         let change = |task: &mut Task| {
-            task.state = if give_up.drop { State::Dropped(note.clone()) } else { State::Open };
+            // A tool that cannot answer would be asked again at once, and could cost money each time.
+            let is_over = give_up.drop || task.question.is_some();
+            task.state = if is_over { State::Dropped(note.clone()) } else { State::Open };
             task.note.clone_from(&note);
         };
         self.end(who, &give_up.held, change).await
@@ -447,7 +461,11 @@ impl<S: Store> Team<S> {
         writes.extend(
             holding.locks(until.is_some().then_some(&holding.key), until.unwrap_or_else(|| self.now())),
         );
-        let done = self.commit(who, writes, holding.expected()).await?;
+        let mut expected = holding.expected();
+        let (after, unmoved) = self.end_after(&holding.key, &holding.task).await?;
+        writes.extend(after);
+        expected.extend(unmoved);
+        let done = self.commit(who, writes, expected).await?;
         Ok(done.map(|done| done.versions[0]))
     }
 
@@ -522,7 +540,7 @@ fn needed(text: &str, what: &str) -> Result<String, Error> {
 }
 
 /// Each answer adds to the note. The versions hold all of it, so the task keeps only the end.
-fn the_end(note: String) -> String {
+pub(crate) fn the_end(note: String) -> String {
     let most = 2 * LONGEST_TEXT;
     let all = note.chars().count();
     if all <= most { note } else { format!("…{}", note.chars().skip(all - most).collect::<String>()) }

@@ -341,8 +341,8 @@ impl Index {
     pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
         let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
-            // Only a runner takes a question to a tool, and it names the task.
-            entry.question.is_none()
+            // Only a runner takes a question to a script, and it names the task.
+            (entry.question.is_none() || entry.agent.is_some())
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && self.way_out(who, &grips, entry).is_none()
@@ -528,6 +528,23 @@ impl Index {
     /// What lies where bundles are.
     pub fn bundles(&self) -> Vec<Key> {
         self.bundles.iter().cloned().collect()
+    }
+
+    /// The questions that come after this one, and those after them.
+    pub fn questions_after(&self, key: &Key) -> BTreeSet<Key> {
+        let mut found = BTreeSet::from([key.clone()]);
+        loop {
+            let known = found.len();
+            let after = self.live().filter(|(_, entry)| {
+                entry.question.is_some() && entry.after.iter().any(|first| found.contains(first))
+            });
+            let after: Vec<Key> = after.map(|(key, _)| key.clone()).collect();
+            found.extend(after);
+            if found.len() == known {
+                found.remove(key);
+                return found;
+            }
+        }
     }
 
     /// Every fact in these scopes that is not within `without`, by key.

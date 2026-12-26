@@ -1,8 +1,10 @@
 //! Answers the questions to the tools of a team, on the computer of a person who allows it.
 //!
 //! A script runs only if a person approved its version, which the team checks when the question is taken, and if the
-//! settings of this computer name exactly its files.
+//! settings of this computer name exactly its files. An agent starts under the same two conditions, and only with the
+//! program that those settings name for it.
 
+mod agent;
 pub mod guard;
 mod rules;
 mod script;
@@ -16,18 +18,20 @@ use std::time::Duration;
 use factkeep_app::visible;
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Bundle, Dependency, GivenFact, Key, Question, Record, Tool, ToolAnswer, ToolRequest,
+    Artifact, Body, Bundle, Dependency, GivenAnswer, GivenFact, Key, Question, Record, Task, Tool,
+    ToolAnswer, ToolRequest,
 };
 use factkeep_team::shapes::{ClaimAsk, Claimed, GiveUp, Made, Push};
 use factkeep_team::workspace::{self, Desk};
 use factkeep_team::{answer_problem, folder_of};
 use serde_json::{Value, json};
 
+use self::agent::{Agent, End};
 use self::rules::Rules;
 use self::script::{Hidden, Script};
 use crate::Said;
 use crate::problem::Problem;
-use crate::team::{Desktop, Office, RunnerCommand};
+use crate::team::{Desktop, Office, RunnerCommand, Waits};
 
 /// How many minutes a question is held beyond the time of its script. If the runner dies, another one waits so long.
 const MORE: u32 = 2;
@@ -49,13 +53,14 @@ pub fn run(
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
         }
         Some(RunnerCommand::Guard) => Err(Problem::new("usage", "only `factkeep runner` starts this")),
-        None => Runner { office: &desktop.office_of_runner()?, file: &file }.go_on(once),
+        None => Runner { office: &desktop.office_of_runner()?, file: &file, desktop }.go_on(once),
     }
 }
 
 struct Runner<'a> {
     office: &'a Office,
     file: &'a Path,
+    desktop: &'a Desktop,
 }
 
 /// A tool that may run here, with all that is known before its question is taken.
@@ -64,6 +69,8 @@ struct Ready {
     files: BTreeSet<String>,
     tool: Tool,
     env: BTreeMap<String, String>,
+    /// The agent that answers, if it is no script.
+    agent: Option<Agent>,
 }
 
 /// Why a question stays for others, or for later.
@@ -92,14 +99,18 @@ impl Runner<'_> {
                 "Nothing may run here yet: `factkeep runner allow BUNDLE` shows a bundle and allows it."
             );
         }
-        let (mut answered, mut failed) = (0, 0);
+        let (mut answered, mut failed, mut asked) = (0, 0, 0);
         let mut left: BTreeMap<Key, Left> = BTreeMap::new();
         let (tell, told) = channel();
         thread::scope(|scope| -> Result<(), Problem> {
-            let mut busy = BTreeSet::new();
-            let mut end = |busy: &mut BTreeSet<Key>, (task, done): (Key, bool)| {
+            let mut busy = Busy::new();
+            let mut end = |busy: &mut Busy, (task, end): (Key, End)| {
                 busy.remove(&task);
-                *(if done { &mut answered } else { &mut failed }) += 1;
+                *match end {
+                    End::Answered => &mut answered,
+                    End::Failed => &mut failed,
+                    End::Asked => &mut asked,
+                } += 1;
             };
             loop {
                 while let Ok(ended) = told.try_recv() {
@@ -108,8 +119,11 @@ impl Runner<'_> {
                 let looked = self.look(&me, &mut busy, &mut left, !once, |ready, claimed| {
                     let (tell, task) = (tell.clone(), claimed.held.task.clone());
                     scope.spawn(move || {
-                        let done = self.answer(&ready, &claimed, !once);
-                        tell.send((task, done)).ok();
+                        let end = match &ready.agent {
+                            Some(agent) => agent.answer(&ready.tool, &claimed, !once),
+                            None => self.answer(&ready, &claimed, !once),
+                        };
+                        tell.send((task, end)).ok();
                     });
                 });
                 let look = match looked {
@@ -121,7 +135,12 @@ impl Runner<'_> {
                         continue;
                     }
                 };
-                if !busy.is_empty() && (once || look.is_full) {
+                if !busy.is_empty() && look.holds_back && !once {
+                    // Others may come meanwhile that can run at once.
+                    if let Ok(ended) = told.recv_timeout(AGAIN) {
+                        end(&mut busy, ended);
+                    }
+                } else if !busy.is_empty() && (once || look.is_full) {
                     // Those that run hold a copy of `tell`, so this cannot fail.
                     if let Ok(ended) = told.recv() {
                         end(&mut busy, ended);
@@ -135,6 +154,9 @@ impl Runner<'_> {
             }
         })?;
         let mut text = format!("{answered} answered, {failed} failed, {} left\n", left.len());
+        if asked > 0 {
+            text += &format!("{asked} waiting for a person: factkeep inbox\n");
+        }
         for (task, Left { tool, why }) in &left {
             text += &format!("{task}  {tool}\n  {}\n", visible(why));
         }
@@ -142,14 +164,18 @@ impl Runner<'_> {
             .into_iter()
             .map(|(task, left)| json!({"task": task, "tool": left.tool, "why": left.why}))
             .collect();
-        Ok(Said::new(text, json!({"answered": answered, "failed": failed, "left": left})))
+        let mut json = json!({"answered": answered, "failed": failed, "left": left});
+        if asked > 0 {
+            json["asked"] = json!(asked);
+        }
+        Ok(Said::new(text, json))
     }
 
     /// Takes each waiting question that may run here, the oldest first, until enough run at once.
     fn look(
         &self,
         me: &crate::team::Me,
-        busy: &mut BTreeSet<Key>,
+        busy: &mut Busy,
         left: &mut BTreeMap<Key, Left>,
         loud: bool,
         start: impl Fn(Ready, Claimed),
@@ -158,13 +184,21 @@ impl Runner<'_> {
         let rules = Rules::read(self.file, me)?;
         let at_once = rules.as_ref().map_or(1, |rules| rules.at_once);
         let (waiting, upto) = self.office.waiting()?;
-        left.retain(|task, _| waiting.iter().any(|(waits, _)| waits == task));
-        for (task, question) in waiting {
-            if busy.contains(&task) {
+        left.retain(|task, _| waiting.iter().any(|waits| waits.task == *task));
+        let mut holds_back = false;
+        for Waits { task, question, agent } in waiting {
+            if busy.contains_key(&task) {
                 continue;
             }
             if busy.len() >= at_once {
-                return Ok(Look { upto, is_full: true });
+                return Ok(Look { upto, is_full: true, holds_back: false });
+            }
+            if let Some(agent) = &agent
+                && let Some(start) = rules.as_ref().and_then(|rules| rules.agents.get(agent))
+                && busy.values().flatten().filter(|works| *works == agent).count() >= start.at_once
+            {
+                holds_back = true;
+                continue;
             }
             let mut leave = |why: String| {
                 let is_new = left.get(&task).is_none_or(|old| old.why != why);
@@ -173,7 +207,7 @@ impl Runner<'_> {
                 }
                 left.insert(task.clone(), Left { tool: question.key(), why });
             };
-            let ready = match self.ready(rules.as_ref(), &question)? {
+            let ready = match self.ready(rules.as_ref(), me, &question)? {
                 Ok(ready) => ready,
                 Err(why) => {
                     leave(why);
@@ -181,10 +215,20 @@ impl Runner<'_> {
                 }
             };
             let minutes = Some(ready.tool.seconds().div_ceil(60) + MORE);
-            match self.office.claim(&ClaimAsk { task: Some(task.clone()), minutes, runner: true }) {
+            // It is counted before, so that nothing starts uncounted.
+            if let Some(why) = ready.agent.as_ref().map(Agent::count).transpose()?.flatten() {
+                leave(why);
+                continue;
+            }
+            let office = ready.agent.as_ref().map_or(self.office, |agent| &agent.office);
+            let taken = office.claim(&ClaimAsk { task: Some(task.clone()), minutes, runner: true });
+            if let (Some(agent), Ok(None) | Err(_)) = (&ready.agent, &taken) {
+                agent.uncount()?;
+            }
+            match taken {
                 Ok(Some(claimed)) => {
                     left.remove(&task);
-                    busy.insert(task);
+                    busy.insert(task, ready.agent.as_ref().map(|agent| agent.name.clone()));
                     start(ready, claimed);
                 }
                 Ok(None) => {}
@@ -196,12 +240,17 @@ impl Runner<'_> {
                 },
             }
         }
-        Ok(Look { upto, is_full: false })
+        Ok(Look { upto, is_full: false, holds_back })
     }
 
     /// Whether the settings of this computer let this version run, and give it all it needs. The inner error says why
     /// not.
-    fn ready(&self, rules: Option<&Rules>, question: &Question) -> Result<Result<Ready, String>, Problem> {
+    fn ready(
+        &self,
+        rules: Option<&Rules>,
+        me: &crate::team::Me,
+        question: &Question,
+    ) -> Result<Result<Ready, String>, Problem> {
         let Dependency { key, version } = &question.bundle;
         let record = self.office.record(key, Some(*version))?;
         let files = folder_of(&record.fact.value).unwrap_or_default();
@@ -220,6 +269,13 @@ impl Runner<'_> {
         let Some(tool) = bundle.tools.get(&question.tool).cloned() else {
             return Ok(Err(format!("version {} has no tool `{}`", version.0, question.tool)));
         };
+        let agent = match &tool.agent {
+            None => None,
+            Some(name) => match Agent::find(self.desktop, rules, me, name, self.file)? {
+                Ok(agent) => Some(agent),
+                Err(why) => return Ok(Err(why)),
+            },
+        };
         let mut env = BTreeMap::new();
         for name in &tool.env {
             let Some(value) = allowed.env.get(name) else {
@@ -230,11 +286,11 @@ impl Runner<'_> {
             };
             env.insert(name.clone(), value.clone());
         }
-        Ok(Ok(Ready { record, files: files.into_keys().collect(), tool, env }))
+        Ok(Ok(Ready { record, files: files.into_keys().collect(), tool, env, agent }))
     }
 
-    /// Runs the script and hands in what it answered, or why it did not. Says whether there is an answer.
-    fn answer(&self, ready: &Ready, claimed: &Claimed, loud: bool) -> bool {
+    /// Runs the script and hands in what it answered, or why it did not.
+    fn answer(&self, ready: &Ready, claimed: &Claimed, loud: bool) -> End {
         let hidden = Hidden::new(&ready.env);
         let task = &claimed.held.task;
         let done = self.try_answer(ready, claimed, &hidden).map_err(|why| {
@@ -251,7 +307,37 @@ impl Runner<'_> {
                 Err(why) => eprintln!("failed    {task}\n  {}", visible(why)),
             }
         }
-        done.is_ok()
+        if done.is_ok() { End::Answered } else { End::Failed }
+    }
+
+    /// The answers of the tools that ran before, each with its facts, and the facts that the tool reads.
+    fn before(
+        &self,
+        claimed: &Claimed,
+        given: Vec<Record>,
+    ) -> Result<(Vec<GivenAnswer>, Vec<GivenFact>), String> {
+        let after: Vec<_> = claimed.task.after.iter().map(|key| (key.clone(), None)).collect();
+        let after = self.office.records(&after).map_err(|problem| problem.message)?;
+        let (mut answers, mut others) = (Vec::new(), given);
+        for record in after.into_iter().flatten() {
+            let Some(question) = Task::read(&record.fact).and_then(|task| task.question) else { continue };
+            let place = question.answer(&record.key);
+            let (own, rest): (Vec<_>, Vec<_>) = others.into_iter().partition(|one| one.key.is_within(&place));
+            others = rest;
+            let (report, facts): (Vec<_>, Vec<_>) = own.into_iter().partition(|one| one.key == place);
+            let report = report.into_iter().next().and_then(|record| {
+                let Some(Ok(Artifact { body: Body::Markdown(report), .. })) = Artifact::read(&record.fact)
+                else {
+                    return None;
+                };
+                Some((record.version, report))
+            });
+            let (version, report) =
+                report.ok_or_else(|| format!("the answer of `{}` did not come", question.tool))?;
+            let facts = facts.into_iter().map(given_fact).collect();
+            answers.push(GivenAnswer { tool: question.tool, key: place, version, report, facts });
+        }
+        Ok((answers, others.into_iter().map(given_fact).collect()))
     }
 
     fn try_answer(&self, ready: &Ready, claimed: &Claimed, hidden: &Hidden) -> Result<(), String> {
@@ -268,20 +354,14 @@ impl Runner<'_> {
         }
         let versions: BTreeMap<Key, u64> =
             given.iter().map(|record| (record.key.clone(), record.version.0)).collect();
-        let fact = |Record { key, version, fact, .. }: Record| GivenFact {
-            key,
-            version,
-            value: fact.value,
-            text: Some(fact.text).filter(|text| !text.is_empty()),
-            status: fact.status,
-        };
+        let (inputs, facts) = self.before(claimed, given)?;
         let request = ToolRequest {
             protocol: Bundle::PROTOCOL,
             tool: question.tool.clone(),
             question: claimed.task.goal.clone(),
             event: None,
-            facts: given.into_iter().map(fact).collect(),
-            inputs: Vec::new(),
+            facts,
+            inputs,
         };
 
         // Each run has new folders, which are gone with it.
@@ -311,8 +391,18 @@ impl Runner<'_> {
     }
 }
 
+fn given_fact(Record { key, version, fact, .. }: Record) -> GivenFact {
+    let text = Some(fact.text).filter(|text| !text.is_empty());
+    GivenFact { key, version, value: fact.value, text, status: fact.status }
+}
+
+/// The questions that are worked on, each with its agent if it has one.
+type Busy = BTreeMap<Key, Option<Key>>;
+
 struct Look {
     upto: factkeep_contract::CommitId,
+    /// One waits only because its agent has enough to do.
+    holds_back: bool,
     /// More wait than may run at once.
     is_full: bool,
 }
