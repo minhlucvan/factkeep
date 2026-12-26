@@ -218,13 +218,13 @@ class Server:
             ended = [r for r in rows if check.word(check.value(r, "_task")["state"]) == "done"]
             claims = [check.value(r, "_task")["state"]["claimed"] for r in rows if check.word(check.value(r, "_task")["state"]) == "claimed"]
             named = (claims[-1].get("agent") or {}).get("version") if claims else None
-            texts = [looked.text(o["key"], o["version"]) for o in state.get("outputs", []) if o["key"] == f"results/{name}"]
+            texts = [looked.words(o["key"], o["version"]) for o in state.get("outputs", []) if o["key"] == f"results/{name}"]
             last = next((r.commit for r in reversed(rows) if check.word(check.value(r, "_task")["state"]) == "claimed"), 0)
             in_force = looked.approved(f"agents/{self.tasks[name]['for']}", last)
             found[name] = {"answer": answer_of(texts[-1]) if texts and ended else None, "session": ended[0].author.get("session") if ended else None, "done": len(ended),
                            "in_force": versions.index(in_force[-1]) + 1 if in_force else None, "named": versions.index(named) + 1 if named in versions else None}
         log = looked.history["log"]
-        return found, (looked.text("log", log[-1].version) or "").splitlines()
+        return found, (looked.words("log", log[-1].version) or "").splitlines()
 
     def close(self):
         self.server.kill()
@@ -245,24 +245,47 @@ def git(folder, *args):
 # ---------- one run
 
 
-def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), extra_env=None, budget=0.6, timeout=420, limit=5400):
+class First:
+    """The first test: the work of `world`, and a new version of `counter` after a third of the counts."""
+
+    crowd, people = {"counter": 5, "writer": 5}, "ten"
+
+    def __init__(self, seed, trial):
+        self.tasks, self.shops = world(seed, trial)
+        self.changed = None
+        self.counts = [n for n, t in self.tasks.items() if t["kind"] == "count"]
+        self.most = 60 if trial else 160
+
+    def make(self, arm, place, kind):
+        return {"folder": Folder, "server": Server}[arm](place, self.tasks, self.shops, kind)
+
+    def step(self, team, done):
+        if self.changed is None and len(done & set(self.counts)) >= max(1, len(self.counts) // 3):
+            team.new_agent("counter")
+            self.changed = len(done)
+
+    def result(self, team):
+        found, log = team.outcome()
+        return {"changed_after": self.changed, "tasks": found, "log": log, **grade(self.tasks, self.shops, found, log)}
+
+
+def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), extra_env=None, budget=0.6, timeout=420, limit=5400, test=First):
     out = Path(out).resolve()
     out.mkdir(parents=True)
     place = Path(tempfile.mkdtemp(prefix=f"team-{arm}-")).resolve()
-    tasks, shops = world(seed, trial)
-    team = {"folder": Folder, "server": Server}[arm](place, tasks, shops, kind)
+    plan = test(seed, trial)
+    team = plan.make(arm, place, kind)
     rng, begun, lock = random.Random(f"kills {seed}"), time.monotonic(), threading.Lock()
     # the sessions that are killed, by their number, and how long after their claim was seen from outside
     kills = {n: rng.uniform(1, 15) for n in rng.sample(range(1, 8 if trial else 25), 1 if trial else 4)}
-    sessions, running, changed, claimed = [], {a: set() for a in AGENT}, None, set()
-    counts = [n for n, t in tasks.items() if t["kind"] == "count"]
+    sessions, running, claimed = [], {a: set() for a in AGENT}, set()
 
     def work(number, agent):
         instance = f"{agent}-{number}"
         try:
             folder, words, more = team.session(instance, agent)
             env = {**(more.pop("extra_env") or {}), **(extra_env or {})}
-            prompt = f"You are {instance}, one of ten instances of two agents, `counter` and `writer`. You are a `{agent}`. {words}\n\nTake one task that is ready for you and claim it for {HELD} minutes, do it, hand it in, then stop. If none is ready, stop."
+            prompt = f"You are {instance}, one of {plan.people} instances of two agents, `counter` and `writer`. You are a `{agent}`. {words}\n\nTake one task that is ready for you and claim it for {HELD} minutes, do it, hand it in, then stop. If none is ready, stop."
 
             def after_claim(over):
                 while not over():
@@ -279,20 +302,18 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
             sessions.append({"instance": instance, "killed": got["ended"] == "killed", **{k: got[k] for k in ("ended", "failed", "usd", "tokens", "calls", "seconds", "output", "tainted")}, "says": got.get("says", ""), "models": got.get("models")})
             running[agent].discard(instance)
 
-    number, threads, most = 0, [], 60 if trial else 160
+    number, threads, most = 0, [], plan.most
     try:
         while time.monotonic() - begun < limit:
             done = team.done()
-            if len(done) == len(tasks) or number >= most and not any(running.values()):
+            if len(done) == len(plan.tasks) or number >= most and not any(running.values()):
                 break
-            if changed is None and len(done & set(counts)) >= max(1, len(counts) // 3):
-                team.new_agent("counter")
-                changed = len(done)
+            plan.step(team, done)
             claimed |= team.holders()
             for agent in AGENT:
                 ready = team.ready(agent)
                 with lock:  # those who have started and hold nothing yet will take some of them
-                    free = min(5 - len(running[agent]), ready - len(running[agent] - claimed))
+                    free = min(plan.crowd[agent] - len(running[agent]), ready - len(running[agent] - claimed))
                 for _ in range(free if number < most else 0):
                     number += 1
                     running[agent].add(f"{agent}-{number}")
@@ -301,12 +322,10 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
                     time.sleep(0.5)
             time.sleep(1 if model else 0.2)
         [t.join() for t in threads]
-        found, log = team.outcome()
+        items = plan.result(team)
     finally:
         team.close()
-    items = grade(tasks, shops, found, log)
-    result = {"arm": arm, "seed": seed, "trial": trial, "model": model, "server": kind if arm == "server" else None, "seconds": round(time.monotonic() - begun), "changed_after": changed,
-              "sessions": sessions, "tasks": found, "log": log, **items, "usd": round(sum(s["usd"] for s in sessions), 4), "tokens": sum(s["tokens"] for s in sessions), "place": place.name}
+    result = {"arm": arm, "seed": seed, "trial": trial, "model": model, "server": kind if arm == "server" else None, "seconds": round(time.monotonic() - begun), "sessions": sessions, **items, "usd": round(sum(s["usd"] for s in sessions), 4), "tokens": sum(s["tokens"] for s in sessions), "place": place.name}
     (out / "result.json").write_text(json.dumps(result, indent=1))
     return result
 
