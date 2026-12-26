@@ -124,3 +124,53 @@ fn the_example_of_a_fact_works() {
         .tool(&agent, "push", &json!({"held": held, "facts": [example], "note": "x", "done": true}))
         .unwrap();
 }
+
+/// An agent did this in a trial, and the agents after it went on without the document.
+#[test]
+fn a_write_never_turns_a_document_into_a_plain_fact() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let log = |text: &str| json!({"_artifact": {"title": "Log", "body": {"markdown": text}}});
+    server.write(&agent, "log", &log("one"), "proposed").is(200);
+    let newest = || {
+        let found = server.post(&agent, "/v1/store/get", &json!({"keys": ["log", "price"]})).is(200).json();
+        found["records"].clone()
+    };
+    let before = newest();
+    for key in [&agent, &person] {
+        for value in [
+            json!({"markdown": "one, two"}),
+            json!("one, two"),
+            json!(null),
+            json!({"_artifact": {}, "a": 1}),
+        ] {
+            for dry_run in [false, true] {
+                let change = json!({"key": "log", "saw": 1, "value": value, "kind": "derived"});
+                let other = json!({"key": "price", "value": 1, "kind": "observed"});
+                let given = json!({"changes": [other, change], "dry_run": dry_run});
+                let refused = server.tool(key, "write", &given).unwrap_err();
+                let said = refused["message"].as_str().unwrap();
+                assert_eq!(refused["code"], "invalid", "{refused}");
+                assert!(said.contains("`log` is a document") && said.contains("_artifact"), "{said}");
+            }
+        }
+    }
+    assert_eq!(newest(), before);
+
+    // The refusal says that `get` shows the form to send.
+    let shown = server.tool(&agent, "get", &json!({"keys": ["log"]})).unwrap();
+    assert_eq!(shown["facts"][0]["value"], log("one"));
+
+    // A document may still get a new text, or only another field.
+    let next = json!({"changes": [{"key": "log", "saw": 1, "value": log("one, two"), "kind": "derived"}]});
+    server.tool(&agent, "write", &next).unwrap();
+    server
+        .tool(&agent, "write", &json!({"changes": [{"key": "log", "saw": 2, "text": "What we did"}]}))
+        .unwrap();
+    let old = json!({"changes": [{"key": "log", "saw": 1, "value": log("three")}]});
+    assert_eq!(server.tool(&agent, "write", &old).unwrap_err()["code"], "conflict");
+    assert_eq!(newest()[0]["version"], 3);
+    assert_eq!(newest()[0]["fact"]["value"], log("one, two"));
+}

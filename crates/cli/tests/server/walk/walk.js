@@ -450,6 +450,78 @@ async function facts(step) {
   });
 }
 
+async function texts(step) {
+  // The words that a program reads at the address that is open.
+  const read = async () => {
+    const { pathname, search } = page.location;
+    const answer = await fetch(`${pathname}${search}${search ? "&" : "?"}as=text`);
+    is(`the text of ${pathname}`, answer.ok && answer.headers.get("content-type").startsWith("text/plain"));
+    return answer.text();
+  };
+  const line = (text, ...words) => text.split("\n").some((one) => words.every((word) => one.includes(word)));
+  const bare = (link) => decodeURIComponent(link.getAttribute("href"));
+  const part = (row, name) => row.querySelector(name).textContent;
+  const report = "reports/north";
+  await step("every task on the board has the same state in the text", async () => {
+    const tasks = await assign([work("North"), work("South"), work("Join", ["north", "south"]), work("Asks"), work("Done"), work("Gone"), work("Held")]);
+    await as("agents/writer", "/v1/team/ask", { held: await claim(tasks[3]), question: "Which year?" });
+    await push("agents/writer", [document_(report, null, "One", "The report")], { held: await claim(tasks[4]), done: true });
+    await as("people/cy", "/v1/team/answer", { task: tasks[5], saw: 1, text: "No need", drop: true });
+    await claim(tasks[6]);
+    await load("/");
+    const words = await read();
+    const rows = all(".tasks li");
+    is("all are there", rows.length === 7);
+    is("six states", new Set(rows.map((row) => part(row, ".state"))).size === 6);
+    for (const row of rows) is(row.textContent, line(words, bare(one(`.tasks a[href="${row.querySelector("a").getAttribute("href")}"]`)), `| ${part(row, ".state")} |`, `"${part(row, ".name")}"`));
+    for (const row of all('[aria-label="Waits for a person"] li')) is(row.textContent, line(words, bare(row.querySelector("a")), part(row, ".name")));
+  });
+  await step("a task has the same state, people and links", async () => {
+    all(".tasks li a").find((row) => row.textContent.startsWith("Done")).click();
+    await until("the task", () => text("h1") === "Done" && page.location.pathname.startsWith("/t/"));
+    const words = await read();
+    is("the state", line(words, "state:", text(".about .state")));
+    is("who and what", ["agents/writer", "people/cy", report].every((name) => words.includes(name) && text().includes(name)));
+    const steps = all(".steps strong");
+    is("three steps", steps.length === 3);
+    for (const did of steps) is(did.textContent, line(words, `| ${did.textContent} |`));
+  });
+  await step("an artifact has the same state in the list and on its page", async () => {
+    await push("agents/writer", [document_("reports/good", null, "Good", "A good one"), document_("reports/bad", null, "Bad", "A bad one"), document_("reports/again", null, "First", "One more")]);
+    for (const [key, act] of [["reports/good", "approve"], ["reports/bad", "refuse"], ["reports/again", "approve"]]) await as("people/cy", "/v1/team/review", { key, saw: 1, act, text: "So" });
+    await push("agents/writer", [document_("reports/again", 1, "Second", "One more")]);
+    await load("/artifacts");
+    const words = await read();
+    const rows = all(".rows li").filter((row) => row.querySelector(".state"));
+    is("four states", new Set(rows.map((row) => part(row, ".state"))).size === 4);
+    for (const row of rows) is(row.textContent, line(words, bare(row.querySelector("a")), `| ${part(row, ".state")} |`, `"${part(row, ".name")}"`));
+    for (const [key, body] of [["good", "Good"], ["bad", "Bad"], ["again", "Second"]]) {
+      await load(`/w/reports/${key}`);
+      const state = text(".decide .state");
+      const words = await read();
+      is(`${key}: ${state}`, state && line(words, "state:", state.replace("your", "a person's")));
+      is("what it holds", text().includes(body) && line(words, body));
+    }
+  });
+  await step("the agents and what they work on are the same", async () => {
+    await push("agents/writer", [document_("agents/writer", null, "I write", "The writer")]);
+    await as("people/cy", "/v1/team/review", { key: "agents/writer", saw: 1, act: "approve", text: "" });
+    await push("agents/writer", [document_("agents/writer", 1, "I write well", "The writer")]);
+    await load("/agents");
+    const words = await read();
+    const card = text('[aria-label="agents/writer"]');
+    for (const state of ["Version 1 is approved", "Version 2 waits for a person"]) is(state, card.includes(state) && line(words, "/w/agents/writer ", state.replace("V", "v")));
+    is("its work", card.includes("Works on 1 task") && card.includes("Held") && line(words, "/w/agents/writer ", "works on 1 task") && line(words, "/t/", '"Held"', "agents/writer"));
+  });
+  await step("the activity names the same things in the same order", async () => {
+    await load("/activity");
+    const lines = (await read()).split("\n").filter((one) => one.startsWith("20"));
+    const rows = all("#changes li");
+    is("as many", rows.length === lines.length && rows.length > 10);
+    rows.forEach((row, at) => is(row.textContent, lines[at].includes(bare(row.querySelector(".top a")).split("?")[0]) && lines[at].includes(part(row, "strong"))));
+  });
+}
+
 async function away(step) {
   const [, south, join] = await assign([work("North"), work("South"), work("Join", ["north", "south"])]);
   await step("the server is away, and the page says so", async () => {
@@ -624,7 +696,7 @@ async function narrow(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

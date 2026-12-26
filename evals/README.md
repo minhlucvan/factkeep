@@ -41,6 +41,8 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `baselines/` | Ten runs of each baseline without Factkeep, and what they mean |
 | `counted/` | The first evaluation with Factkeep, and what it means |
 | `REPEAT.md` | The plan for three tasks again, after known faults are removed. Not run yet |
+| `KIT.md` | The plan for testing the skill, the package and the wiki kit. Not run yet |
+| `standin/` | A small package that is not Factkeep. `evals.py loads` uses it to prove that a skill counts as read |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
 | `DESIGN-2.md` | The second evaluation: harder cases, rules first, on hold until the next build |
 

@@ -64,7 +64,10 @@ fn finds_the_project_file_above() {
     fs::create_dir_all(&below).unwrap();
     fs::write(folder.path().join(".factkeep.toml"), "store = \"sqlite://./missing.db\"\n").unwrap();
     let message = err(&run(&below, &["find"]));
-    let expected = fs::canonicalize(folder.path()).unwrap().join("missing.db");
+    // Windows writes a resolved path in another way than the one that the command began in.
+    let root =
+        if cfg!(windows) { folder.path().to_owned() } else { fs::canonicalize(folder.path()).unwrap() };
+    let expected = root.join("missing.db");
     assert!(message.contains(&expected.display().to_string()), "{message}");
 
     fs::write(folder.path().join(".factkeep.toml"), "store = \"memory://\"\n").unwrap();
@@ -234,8 +237,16 @@ fn one_past_view_at_most() {
     }
 }
 
+/// Runs Git. A new vault gets a name of its own, because a build machine has none.
 fn git(folder: &Path, args: &[&str]) {
-    assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
+    let run = |args: &[&str]| {
+        assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
+    };
+    run(args);
+    if args[0] == "init" {
+        run(&["config", "user.name", "Ana"]);
+        run(&["config", "user.email", "ana@example.com"]);
+    }
 }
 
 /// A vault with one good fact and two notes that cannot be read.

@@ -32,7 +32,7 @@ use crate::caller::{Caller, enter};
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, body, log, mcp, page, web};
+use crate::{Server, body, log, login, mcp, page, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -81,6 +81,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/task", post(task))
         .route("/v1/team/board", post(board))
         .route("/v1/team/changed", post(changed))
+        .merge(login::router())
         .route("/v1/{*rest}", any(nothing))
         .route("/mcp", any(mcp::handle))
         .layer(from_fn_with_state(Arc::clone(server), enter));
@@ -103,6 +104,7 @@ async fn me(Extension(caller): Extension<Caller>) -> Json<serde_json::Value> {
     let key = &caller.key;
     Json(json!({
         "workspace": key.workspace, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
+        "parent": key.parent, "owner": key.owner,
         "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
     }))
 }

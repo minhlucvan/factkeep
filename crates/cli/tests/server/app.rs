@@ -6,25 +6,30 @@ use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server, commit};
 use crate::keys::origin;
-use crate::people::{get, sign_in};
+use crate::people::{HTML, sign_in};
 
-/// A browser that signed in with a key.
+/// A browser that signed in with a key, or a program that sends its key to the same addresses.
 struct Browser<'a> {
     server: &'a Server,
-    cookie: String,
+    sends: (&'static str, String),
 }
 
 impl<'a> Browser<'a> {
     fn new(server: &'a Server, key: &str) -> Self {
-        Self { server, cookie: sign_in(server, key) }
+        Self { server, sends: ("Cookie", sign_in(server, key)) }
+    }
+
+    /// What an agent can do here, since the page for signing in takes only the own key of a person.
+    fn without_a_cookie(server: &'a Server, key: &str) -> Self {
+        Self { server, sends: ("Authorization", format!("Bearer {key}")) }
     }
 
     fn get(&self, path: &str) -> Answer {
-        get(self.server, &self.cookie, path)
+        self.server.ask("GET", path, &[(self.sends.0, &self.sends.1), HTML], b"")
     }
 
     fn post(&self, path: &str, body: &Value) -> Answer {
-        let headers = [("Cookie", self.cookie.as_str()), origin(&self.server.address)[0]];
+        let headers = [(self.sends.0, self.sends.1.as_str()), origin(&self.server.address)[0]];
         let headers = [&headers[..], &[("Content-Type", "application/json")]].concat();
         self.server.ask("POST", path, &headers, body.to_string().as_bytes())
     }
@@ -77,7 +82,7 @@ fn a_stranger_sees_nothing() {
         let policy = page.header("content-security-policy").unwrap();
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
-        let stranger = server.ask("GET", path, &[], b"");
+        let stranger = server.ask("GET", path, &[HTML], b"");
         assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
     }
     for path in
@@ -295,8 +300,9 @@ fn only_who_may_approve_can() {
     let worker = folder.key("acme", "people/cy", "work").1;
     let server = folder.serve();
     push(&server, &agent, &[document("reports/a", None, "One")]);
-    for key in [&agent, &reader, &worker] {
-        let someone = Browser::new(&server, key);
+    let program = Browser::without_a_cookie(&server, &agent);
+    let people = [&reader, &worker].map(|key| (key, Browser::new(&server, key)));
+    for (key, someone) in [(&agent, program)].into_iter().chain(people) {
         let view = someone.artifact("reports/a");
         assert_eq!(someone.decide(&view, "approve", "").status, 403);
         assert_eq!(someone.decide(&view, "refuse", "No").status, 403);

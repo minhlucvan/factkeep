@@ -151,6 +151,12 @@ def read(options):
     print(json.dumps({"facts": [shape(options.key, records[options.key], found)]}))
 
 
+def find(_options):
+    records = load()
+    old = stale(records)
+    print(json.dumps({"facts": [{**shape(k, h, h[-1]), "reasons": [{"reason": "stale"}] if k in old else []} for k, h in sorted(records.items())]}))
+
+
 def check(_options):
     out = [{"key": k, "reasons": [{"reason": "stale"}]} for k in sorted(stale(load()))]
     problems = []
@@ -182,6 +188,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init").add_argument("--store")
     commands.add_parser("apply").add_argument("file")
+    listing = commands.add_parser("find")
+    listing.add_argument("--json", action="store_true"), listing.add_argument("--limit")
     for word in ("add", "set", "get", "history", "check"):
         sub = commands.add_parser(word)
         sub.add_argument("--json", action="store_true")
@@ -203,6 +211,8 @@ def main():
         write(options)
     elif options.command == "check":
         check(options)
+    elif options.command == "find":
+        find(options)
     else:
         read(options)
 

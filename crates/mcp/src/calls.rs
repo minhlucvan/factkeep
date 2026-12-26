@@ -1,7 +1,7 @@
 //! Does what a tool was called for. Everything here may block.
 
 use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View};
-use factkeep_contract::{Author, Key, Store, StoreError, Version};
+use factkeep_contract::{Artifact, Author, Fact, Key, Kind, Status, Store, StoreError, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
 use serde::de::{DeserializeOwned, Error as _};
@@ -294,6 +294,7 @@ impl<S: Store> Calls<S> {
             .map(|change| nested(change, self.writes))
             .collect::<Result<Vec<Value>, Error>>()?;
         let changes = Change::batch(&json!(changes).to_string(), self.utc_offset)?;
+        self.keep_documents(&changes)?;
         let mut author = self.author.clone();
         author.agent = author.agent.or_else(|| client.filter(|name| Author::fits(name)));
         let written = block_on(self.facts.at(View::Latest)?.by(author).apply(&changes, dry_run))?;
@@ -323,6 +324,27 @@ impl<S: Store> Calls<S> {
         let facts = fit(facts);
         let commit = written.commit.map(|commit| commit.0);
         Ok(json(&Wrote { commit, dry_run, more: total - facts.len(), facts, warnings: written.warnings }))
+    }
+
+    /// Refuses a plain value for a key that holds a document. Whoever reads it next would find no document there.
+    fn keep_documents(&self, changes: &[Change]) -> Result<(), Error> {
+        let is_plain = |value: &Value| {
+            Artifact::read(&Fact::new(value.clone(), Kind::Derived, Status::Proposed)).is_none()
+        };
+        let plain: Vec<Key> = changes
+            .iter()
+            .filter(|change| change.set.value.as_ref().is_some_and(is_plain))
+            .map(|change| change.key.clone())
+            .collect();
+        let now = block_on(self.facts.at(View::Latest)?.get(&plain))?;
+        let document = now.into_iter().flatten().find(|seen| Artifact::read(&seen.record.fact).is_some());
+        let Some(document) = document else { return Ok(()) };
+        Err(Error::Invalid(format!(
+            "`{}` is a document, and this value would make it a plain fact, so nothing was written: send the whole \
+             document as {{\"_artifact\": {{\"title\": …, \"body\": …}}}}, as `get` shows it, or use another key for a \
+             plain fact",
+            document.record.key
+        )))
     }
 }
 

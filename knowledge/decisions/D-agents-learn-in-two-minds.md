@@ -108,11 +108,11 @@ An example: one group tries to prove a claim, another tries to break it, and nei
 
 1. **Claim.** The task comes with the goal, the role, at most five playbooks that fit it, the common mistakes of this step, and refused questions on the same subject.
 2. **Work.** The agent can search for more.
-3. **Push.** The result names the playbooks and facts it used, and rests on them. A task can demand this: without a playbook, or with a number that names no fact, the push is refused and says what is missing.
+3. **Push.** The result names the playbooks and facts it used. It rests on the facts. A task can demand this: without a playbook, or with a number that names no fact, the push is refused and says what is missing.
 4. **Judge.** The review or the check gives the outcome, and the server adds it to each record. No agent writes a record.
 5. **Next.** What is due appears on the board as tasks: facts to look at again, questions to decide, playbooks to grade.
 
-**If a fact or a playbook turns out wrong,** each result that rests on it is stale at once. This is the rule we have, and it is what stops one bad idea in a thousand agents.
+**If a fact turns out wrong,** each result that rests on it is stale at once, by the rule we have. If a person refuses a playbook, each result that used it is listed for review. A better wording changes no result. This is what stops one bad idea in a thousand agents.
 
 **Instructions stay short.** What applies only sometimes is a playbook that comes when it applies, not one more line in a file that every agent reads every time.
 

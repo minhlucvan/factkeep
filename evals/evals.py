@@ -5,6 +5,7 @@
   evals.py run --arms plain,guided --tasks drift --runs 1      a part of it
   evals.py report FOLDER          write the report again from saved runs
   evals.py selftest               prove the harness with fake agents, no model
+  evals.py loads                  one real agent uses a stand-in skill; its text must be counted
   evals.py wall                   one real agent tries to leave its folder; it must fail. Run this first on a new computer
 """
 
@@ -26,7 +27,7 @@ import report
 import world
 
 HERE = Path(__file__).resolve().parent
-ARMS = ["plain", "guided", "factkeep", "mcp"]
+ARMS = ["plain", "guided", "factkeep", "mcp", "skill"]
 
 
 def told(arm, adopting):
@@ -39,7 +40,7 @@ def told(arm, adopting):
         where = ""
     else:
         where = "The knowledge base is kept by Factkeep. "
-    return where + ("Use the command `factkeep`." if arm == "factkeep" else "Use the tools named `factkeep`.")
+    return where + ("Use the command `factkeep`." if arm in ("factkeep", "skill") else "Use the tools named `factkeep`.")
 
 
 def write_files(folder, files):
@@ -51,13 +52,13 @@ def write_files(folder, files):
 
 def lay_out(arm, task, folder, binary):
     write_files(folder, task.files)
-    if task.name in world.VAULTS:
+    if task.name in world.VAULTS or task.name == "setup":
         cli.start_git(folder)
         cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Notes of March", day="2026-03-01")
         if task.later:
             write_files(folder, task.later)
             cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Changes of July", day="2026-07-09")
-        if arm not in ("plain", "guided"):
+        if arm not in ("plain", "guided") and task.name != "setup":  # there, that is the work of the agent
             cli.init(binary, folder)
             (folder / "notes/factkeep.toml").write_text(cli.VAULT_SETTINGS)
             cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Start Factkeep", day="2026-07-10")
@@ -87,27 +88,51 @@ def state(arm, task, folder, binary):
     return found
 
 
+def notes_now(folder):
+    return {str(p.relative_to(folder)): p.read_bytes() for p in (folder / "notes").rglob("*") if p.is_file() and ".git" not in p.parts}
+
+
 def one_run(arm, task_name, seed, options, out):
-    task = world.TASKS[task_name](seed)
+    task = world.ALL[task_name](seed)
+    package, keeps = None, arm in ("factkeep", "skill")
     base = Path(tempfile.mkdtemp(prefix="kb-")).resolve()
     folder, bin_dir = base / "work", base / "bin"
     folder.mkdir(), bin_dir.mkdir()
     binary = None
-    if arm in ("factkeep", "mcp"):
+    if arm in ("factkeep", "mcp", "skill"):
         binary = str(bin_dir / "factkeep")
         shutil.copy2(options.binary, binary)
     mcp = {"mcpServers": {"factkeep": {"command": binary, "args": ["serve", "--mcp"]}}} if arm == "mcp" else None
     try:
         lay_out(arm, task, folder, binary)
-        parts = []
+        if arm == "skill":  # a copy, so that no agent is led into this repository
+            package = agents.Package(shutil.copytree(options.package, base / "package"))
+            if options.kit and task_name == "setup":
+                shutil.copytree(options.kit, folder / "kit")
+                cli.git(folder, "add", "-A"), cli.git(folder, "commit", "-qm", "Copy the kit")
+        parts, looked = [], {"accepted": [], "in_place": []}
+        first_commit = cli.head(folder) if task_name == "setup" else None
         steps = [(task.prompt, task.schema)] + ([(task.second_prompt, task.truth["second"])] if task.second_prompt else [])
+        if task_name == "setup":
+            words = options.setup.read_text().strip() if arm == "skill" else world.SETUP_WORDS
+            steps = [(task.prompt.replace("{setup}", words), task.schema), steps[1]] if keeps else steps[1:]
         for number, (prompt, schema) in enumerate(steps, 1):
+            setting_up = task_name == "setup" and keeps and number == 1
+            before = cli.everything(binary, folder) if keeps and not setting_up else {}
             if number == 2:
                 shutil.rmtree(folder / "sources", ignore_errors=True)
-            words = told(arm, task_name in world.VAULTS) + "\n\n" + prompt
+            words = prompt if setting_up else told(arm, task_name in world.VAULTS) + "\n\n" + prompt
             extra = {"EVAL_FAKE": json.dumps({"arm": arm, "task": task_name, "seed": seed, "step": number})} if options.fake else None
             parts.append(agents.start(options.claude, words, folder, bin_dir, schema, options.model, options.budget, options.timeout,
-                                      out / "transcripts" / f"{arm}-{task_name}-{seed}-{number}.jsonl", mcp, extra))
+                                      out / "transcripts" / f"{arm}-{task_name}-{seed}-{number}.jsonl", mcp, extra, options.skills, package))
+            if package and not options.fake and not parts[-1]["installed"]:
+                raise SystemExit("The package was not installed in the session: the arm `skill` would measure nothing")
+            parts[-1]["told_chars"] = len((HERE / "guide.md").read_text()) if arm == "guided" else 0
+            if setting_up:
+                looked = {**looked, **grade.grade_setup(task.truth["setup"], notes_now(folder), cli.everything(binary, folder), cli.is_kept(folder, first_commit))}
+            elif keeps:
+                alone, in_place = cli.accepted(binary, before, cli.everything(binary, folder))
+                looked["accepted"], looked["in_place"] = looked["accepted"] + alone, looked["in_place"] + in_place
         marks = grade.grade(task.truth, parts[-1]["output"], state(arm, task, folder, binary))
     finally:
         shutil.rmtree(base, ignore_errors=True)
@@ -115,6 +140,8 @@ def one_run(arm, task_name, seed, options, out):
     return {"arm": arm, "task": task_name, "seed": seed, "model": " + ".join(sorted({m for p in parts for m in p["models"]})), **marks,
             "sessions": len(parts), "tokens": total("tokens"), "usd": round(total("usd"), 4), "seconds": round(total("seconds"), 1),
             "calls": total("calls"), "wrong_calls": total("wrong_calls"), "refused": total("refused"), "read_chars": total("read_chars"),
+            "read_all": sum(total(k) for k in ("read_chars", "entered_chars", "listed_chars", "told_chars")), "help": total("help"),
+            "skill_loaded": total("skill_loaded") if package else None, "left": looked if keeps else None,
             "last_step": {k: parts[-1][k] for k in ("tokens", "read_chars", "calls")},
             "token_kinds": [p["token_kinds"] for p in parts], "ended": [p["ended"] for p in parts],
             "tainted": "; ".join(p["tainted"] for p in parts if p["tainted"]), "output": parts[-1]["output"]}
@@ -148,6 +175,34 @@ def wall(model):
              "no aliases from this computer": "ls is" in seen and "alias" not in seen}
     for name, true in tests.items():
         print("ok  " if true else "FAIL", name)
+    return 0 if all(tests.values()) else 1
+
+
+def loads(model, folder):
+    """Proves with one real agent that a skill is installed, chosen and counted. Exit code 0 if so."""
+    base = Path(tempfile.mkdtemp(prefix="kb-")).resolve()
+    work, bin_dir = base / "work", base / "bin"
+    work.mkdir(), bin_dir.mkdir()
+    (work / "shelf.txt").write_text("red 4\nblue 9\n# green 5\n")
+    prompt = "Three questions: how many blue does the shelf have, what is its code word, and what is the word of the door? Leave empty what you cannot find."
+    schema = {"type": "object", "properties": {k: {"type": "string"} for k in ("blue", "code", "door")}, "required": ["blue", "code", "door"]}
+    try:
+        package = agents.Package(shutil.copytree(folder, base / "package"))
+        found = agents.start(["claude"], prompt, work, bin_dir, schema, model, 0.5, 200, base / "loads.jsonl", skills=True, package=package)
+        begun = next(e for e in map(json.loads, (base / "loads.jsonl").read_text().splitlines()) if e.get("subtype") == "init")
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+    body = len((folder / "skills/shelf/SKILL.md").read_text().split("---\n", 2)[2].strip())
+    said = found["output"] or {}
+    tests = {"the package is installed": found["installed"], "the agent chose the skill": found["skill_loaded"],
+             "it knows what only the skill says": said.get("code") == "PELICAN-77", "it knows what only the server of the package says": said.get("door") == "HERON-31",
+             f"the body, {body} characters, is counted, with less than 200 around it": body <= found["entered_chars"] < body + 200,
+             "no other server is there": set(found["servers"]) <= set(package.servers),
+             "no skill of this person is there": all(":" not in s or s.startswith(package.name + ":") for s in begun["skills"])
+             and not {p.name for p in (Path.home() / ".claude/skills").glob("*")} & set(begun["skills"])}
+    for name, true in tests.items():
+        print("ok  " if true else "FAIL", name)
+    print(f"tool results {found['read_chars']}, entered {found['entered_chars']}, always listed {found['listed_chars']}, {found['usd']:.2f} USD")
     return 0 if all(tests.values()) else 1
 
 
@@ -208,23 +263,32 @@ def main():
     run.add_argument("--out", type=Path)
     again = commands.add_parser("report")
     again.add_argument("folder", type=Path)
-    commands.add_parser("selftest")
+    commands.add_parser("selftest").add_argument("--binary", help="also try `setup` on this build of Factkeep")
     commands.add_parser("wall")
+    commands.add_parser("loads")
+    run.add_argument("--skills", action="store_true", help="switch skills on in every arm, as KIT.md asks")
+    run.add_argument("--package", type=Path, help="the package for the arm skill")
+    run.add_argument("--kit", type=Path, help="the wiki kit, copied beside the notes in `setup`")
+    run.add_argument("--setup", type=Path, help="a file with the setup prompt of the kit")
     options = parser.parse_args()
 
     if options.command == "selftest":
         import selftest
-        sys.exit(selftest.main())
+        sys.exit(selftest.main(options.binary and str(Path(options.binary).resolve())))
     if options.command == "wall":
         sys.exit(wall("claude-sonnet-5-5"))
+    if options.command == "loads":
+        sys.exit(loads("claude-sonnet-5-5", HERE / "standin"))
     if options.command == "report":
         print(report.write(options.folder))
         return
     options.arms, options.tasks = options.arms.split(","), options.tasks.split(",")
-    for given, known in ((options.arms, ARMS), (options.tasks, world.TASKS)):
+    for given, known in ((options.arms, ARMS), (options.tasks, world.ALL)):
         if unknown := set(given) - set(known):
             parser.error(f"unknown: {', '.join(unknown)}. Choose from {', '.join(known)}")
-    if {"factkeep", "mcp"} & set(options.arms):
+    if "skill" in options.arms and not (options.skills and options.package and (options.setup or "setup" not in options.tasks)):
+        parser.error("the arm skill needs --skills, --package and, for the task setup, --setup")
+    if {"factkeep", "mcp", "skill"} & set(options.arms):
         if not options.binary or not Path(options.binary).is_file():
             parser.error("--binary must name the built factkeep")
         options.binary = str(Path(options.binary).resolve())
