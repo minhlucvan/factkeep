@@ -269,7 +269,7 @@ fn a_killed_copy_goes_on() {
         copy.wait().unwrap();
         kills += 1;
         // Git may not be there yet, or have been stopped in the middle.
-        let made = world.place.join(".git").exists().then(&commits).unwrap_or_default();
+        let made = world.place.join(".git").exists().then(commits).unwrap_or_default();
         more += if made > had { 0 } else { 50 };
         had = made;
         assert!(turn < 300, "it does not go on: {} commits", commits());

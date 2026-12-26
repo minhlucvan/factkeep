@@ -20,9 +20,6 @@ fn command(folder: &Path, args: &[&str]) -> Command {
         command.env_remove(format!("FACTKEEP_{name}"));
     }
     command.env_remove("AI_AGENT").env_remove("CLAUDE_CODE_SESSION_ID");
-    // Whoever runs the tests may be logged in to a server, and no test may ask there.
-    let nobody = Path::new(env!("CARGO_TARGET_TMPDIR")).join("nobody");
-    command.env("XDG_CONFIG_HOME", &nobody).env("APPDATA", &nobody);
     for (name, value) in [("AUTHOR", "Test"), ("COMMITTER", "Test")] {
         command.env(format!("GIT_{name}_NAME"), value).env(format!("GIT_{name}_EMAIL"), "test@example.com");
     }

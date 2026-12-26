@@ -183,4 +183,21 @@ The stand-in ignores the options of `claude`, so the sandbox, the limits and the
 
 **One order changed, and no rule.** The last thing that orders the tips of a claim is their key. `playbooks/g` came before `prices/...`, and `tips/g` comes after it. So where all else is equal, a tip for the whole workspace now comes after one of the area `prices`. The test `many_tips_fit` expects that now. The trial has all its tips in one scope, so it is not touched.
 
+The session that leads this work agreed with both: the changed order, and the old word in that text.
+
+**The full check,** after the merge of 433ea7e:
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+```
+
+1,370 tests passed, 0 failed, 180 were ignored. The 15 walks in a browser are among the ignored ones. They were run by themselves, and all 15 passed.
+
 **Not run:** the trial, and any agent with a model.
