@@ -1,6 +1,6 @@
 # Tasks
 
-Starts after `give-tasks-a-scope`. The two logins of `give-agents-a-login` come first if the owner accepts both.
+The texts of the server, 1.1 to 1.4, start at once. The command line and the fresh agents, 1.5 and 1.7, start after `give-agents-a-login` is merged.
 
 - [ ] 1.1 Failing tests for every scenario, with the red run in `verification.md`
 - [ ] 1.2 Server: `/llms.txt` without and with a key

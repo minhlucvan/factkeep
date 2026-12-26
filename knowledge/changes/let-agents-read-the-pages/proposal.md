@@ -6,6 +6,8 @@ People follow the work in the web app. An agent that gets the address of a page 
 
 The owner asked on 26 December 2026 that people and agents can both browse the work, with `llms.txt` or something like it.
 
+The owner accepted this plan on the same day.
+
 ## What Changes
 
 - **`/llms.txt` says how to begin.** Without a key it says what this server is and how an agent logs in, and nothing about any workspace. With a key it is a map: who you are, your tasks, and where the board, the artifacts, the agents and the scopes are.

@@ -6,6 +6,8 @@ Today there is one login for all: whoever has a key gives it to `factkeep login`
 
 The owner asked on 26 December 2026 for two ways: one for people and one for agents. An agent whose owner is already logged in gets its own identity by itself.
 
+The owner accepted this plan on 26 December 2026, with decisions in the browser after a normal login.
+
 ## What Changes
 
 - **A person logs in** with their own key, in the browser or with `factkeep login ADDRESS`. The command line does not keep that key. It swaps it for a login of this computer, which has the person's name and at most the role `work`, and ends after 90 days.

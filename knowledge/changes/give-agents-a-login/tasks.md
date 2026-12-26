@@ -1,6 +1,6 @@
 # Tasks
 
-Starts after `give-tasks-a-scope` is merged, because both change the command line and the server.
+The server parts, 1.1 and 1.2, start at once. The command line starts after `give-tasks-a-scope` is merged, because both change it.
 
 - [ ] 1.1 Keys: `parent` and `owner`, the new format with an update of old files, and a key that ends with its parent. Failing tests for every scenario, with the red run in `verification.md`
 - [ ] 1.2 Server: the login of a computer, the login of an agent, and whose name it is
