@@ -20,6 +20,7 @@ use crate::caller::Caller;
 use crate::keys::{KeyLine, hash, random};
 use crate::refused::Refused;
 use crate::routes::Json;
+use crate::space::Named;
 use crate::{Server, body};
 
 /// How long a code can be typed.
@@ -51,6 +52,8 @@ struct Waiting {
 }
 
 struct Computer {
+    /// The space that it named, if it did. Only a person there may let it in.
+    space: Option<String>,
     /// The hash of the code.
     code: String,
     /// What it calls itself. These are the words of a stranger.
@@ -93,7 +96,12 @@ impl Joins {
     }
 
     /// Lets one more computer wait. Gives its code, its secret and the end.
-    fn start(&self, name: Option<String>, clock: &Clock) -> Result<(String, String, Timestamp), Refused> {
+    fn start(
+        &self,
+        space: Option<String>,
+        name: Option<String>,
+        clock: &Clock,
+    ) -> Result<(String, String, Timestamp), Refused> {
         let now = clock();
         let mut waiting = self.at(now);
         let count = waiting.computers.values().filter(|one| matches!(one.answer, Answer::None)).count();
@@ -109,7 +117,7 @@ impl Joins {
                 break code;
             }
         };
-        let computer = Computer { code: hash(code.as_bytes()), name, ends, answer: Answer::None };
+        let computer = Computer { space, code: hash(code.as_bytes()), name, ends, answer: Answer::None };
         waiting.computers.insert(hash(secret.as_bytes()), computer);
         Ok((format!("{}-{}", &code[..LONG / 2], &code[LONG / 2..]), secret, ends))
     }
@@ -151,7 +159,9 @@ impl Joins {
         }
         let typed: String = typed.chars().filter(|one| !one.is_whitespace() && *one != '-').collect();
         let typed = hash(typed.to_uppercase().as_bytes());
-        let open = |one: &&mut Computer| matches!(one.answer, Answer::None) && one.code == typed;
+        // A code of another space sounds like no code, so nobody learns what waits there.
+        let ours = |one: &Computer| one.space.as_ref().is_none_or(|space| *space == person.workspace);
+        let open = |one: &&mut Computer| matches!(one.answer, Answer::None) && one.code == typed && ours(one);
         if let Some(computer) = waiting.computers.values_mut().find(open) {
             return Ok(then(computer));
         }
@@ -160,8 +170,8 @@ impl Joins {
         wrong.times += 1;
         wrong.until = until;
         Err(Refused::not_found(
-            "no computer waits with this code: look for a wrong letter. A code works once and for 10 minutes. After \
-             that, start again on the other computer",
+            "no computer waits with this code for this space: look for a wrong letter. A code works once and for 10 \
+             minutes. After that, start again on the other computer",
         ))
     }
 
@@ -237,8 +247,9 @@ struct JoinAsk {
 
 /// Gives a computer without a key a code to show, and a secret to wait with.
 pub(crate) async fn ask(State(server): State<Arc<Server>>, request: Request) -> Result<Json<Value>, Refused> {
+    let space = request.extensions().get::<Named>().map(|named| named.0.clone());
     let JoinAsk { computer } = little(&server, request.into_body()).await?;
-    let (code, secret, ends_at) = server.joins.start(one_line(computer)?, server.clock())?;
+    let (code, secret, ends_at) = server.joins.start(space, one_line(computer)?, server.clock())?;
     Ok(Json(json!({"code": code, "secret": secret, "ends_at": ends_at, "page": "/start"})))
 }
 
@@ -259,9 +270,12 @@ pub(crate) async fn wait(
         Heard::Refused => return Ok(Json(json!({"state": "refused"}))),
         Heard::Allowed(person, computer) => (person, computer),
     };
-    let make = move |server: &Server| Ok(server.folder.keys().add_computer(&person, computer.as_deref())?);
-    let (line, secret) = server.blocking(make).await?.ok_or_else(gone)?;
-    Ok(Json(json!({"state": "allowed", "key": line, "secret": secret})))
+    let make = move |server: &Server| {
+        let keys = server.folder.keys();
+        let (line, secret) = keys.add_computer(&person, computer.as_deref())?.ok_or_else(gone)?;
+        Ok(json!({"state": "allowed", "key": keys.shown(&line)?, "secret": secret}))
+    };
+    Ok(Json(server.blocking(make).await?))
 }
 
 #[derive(Deserialize)]
@@ -341,7 +355,7 @@ mod tests {
     fn a_code_works_for_ten_minutes() {
         let (now, clock) = time();
         let (joins, ana) = (Joins::new(), ana(&clock));
-        let (code, secret, _) = joins.start(None, &clock).unwrap();
+        let (code, secret, _) = joins.start(None, None, &clock).unwrap();
         now.fetch_add(10 * MINUTE - 1, Ordering::Relaxed);
         assert!(matches!(joins.hear(&secret, &clock), Ok(Heard::Wait)));
         joins.find(&ana, &code, &clock, |_| ()).unwrap();
@@ -350,7 +364,7 @@ mod tests {
         assert!(joins.allow(&ana, &code, None, &clock).is_err());
 
         // A yes that nobody fetches ends as well.
-        let (code, secret, _) = joins.start(None, &clock).unwrap();
+        let (code, secret, _) = joins.start(None, None, &clock).unwrap();
         joins.allow(&ana, &code, None, &clock).unwrap();
         now.fetch_add(10 * MINUTE, Ordering::Relaxed);
         assert!(joins.hear(&secret, &clock).is_err());
@@ -363,7 +377,7 @@ mod tests {
         let (now, clock) = time();
         let (joins, ana) = (Joins::new(), ana(&clock));
         let wrong = || joins.find(&ana, "BBBB-BBBB", &clock, |_| ()).unwrap_err().json();
-        let start = || joins.start(None, &clock).unwrap().0;
+        let start = || joins.start(None, None, &clock).unwrap().0;
         (0..4).for_each(|_| assert!(wrong().contains("not_found")));
         // A code that was used begins the row anew.
         joins.allow(&ana, &start(), None, &clock).unwrap();
@@ -380,10 +394,10 @@ mod tests {
     fn those_who_gave_up_make_room() {
         let (now, clock) = time();
         let joins = Joins::new();
-        (0..MOST_WAITING).for_each(|_| drop(joins.start(None, &clock).unwrap()));
-        assert!(joins.start(None, &clock).is_err());
+        (0..MOST_WAITING).for_each(|_| drop(joins.start(None, None, &clock).unwrap()));
+        assert!(joins.start(None, None, &clock).is_err());
         now.fetch_add(10 * MINUTE, Ordering::Relaxed);
-        joins.start(None, &clock).unwrap();
+        joins.start(None, None, &clock).unwrap();
         assert_eq!(joins.at(clock()).computers.len(), 1);
     }
 

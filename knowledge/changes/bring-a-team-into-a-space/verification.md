@@ -1,7 +1,6 @@
 # Verification
 
 Each part adds its own `###` below these four headings.
-
 ## Red
 
 ### Shared shapes, 0.1
@@ -87,6 +86,24 @@ test result: FAILED. 2 passed; 7 failed; 1 ignored
 ```
 
 The second name was a surprise: a page with a path such as `../x` is no longer read as a page, so `status` did not list it any more. Looking at that showed one more fault, with a red run of its own: a page that gets no file was named only once, and never again.
+
+`a_folder_stays_with_its_space` has the same folder name in two spaces of one server. Nothing crossed, also before any change. Red was only its last part: the address without the space in it did not find the folder again.
+
+### How a space begins, 4.1
+
+`cargo test -p factkeep --test server spaces`, before any code:
+
+```text
+test result: FAILED. 0 passed; 7 failed; 0 ignored
+```
+
+Four did not know `server new`, one asked `/s/ADDRESS/v1/join` and got 401, and two were not led to a space.
+
+A walk by hand in a browser then found what these tests had missed: in a browser with two spaces, the page got neither its script nor its style, because their addresses name no space. The test that now looks for this failed first.
+
+### The members of a space, 4.1b
+
+`cargo test -p factkeep --test server members`: `0 passed; 4 failed`. The routes were not there.
 
 ### A question under a page, 2.1
 
@@ -188,7 +205,7 @@ The table joins two of them in one line. The other three: a person is named as t
 
 ### The folder, 1.3 and 1.4
 
-The 21 breaks above were made again in the new code, with 24 more. 44 of the 45 were noticed at once.
+The 21 breaks above were made again in the new code, with 25 more. 45 of the 46 were noticed at once.
 
 | What must never happen | Break | Noticed by |
 | --- | --- | --- |
@@ -210,6 +227,33 @@ The 21 breaks above were made again in the new code, with 24 more. 44 of the 45 
 | A missing disk empties the space | Many gone are not noticed, or any number is a yes | `many_are_gone_at_once` |
 | | A page that is no page takes its file away | `a_page_that_is_no_page_any_more` |
 | `status` changes something | It saves our own record | Nobody. `a_look_changes_nothing` read the record too late. It is stricter now and notices it |
+| Something crosses into another space | The record of a folder does not say which space it is for | `a_folder_stays_with_its_space` |
+
+### How a space begins, 4.1
+
+| Broken | Noticed by |
+| --- | --- |
+| The link stays after its use | `the_link_works_once`, `the_link_ends_after_ten_minutes` |
+| The link never ends | `the_link_ends_after_ten_minutes`, after it also looked at a later moment |
+| A key opens a path that names another space | `a_refusal_does_not_say_whether_there_is_a_space` |
+| A browser uses the login of one space for another | `a_browser_has_the_right_of_each_space`, and three more |
+| With several spaces, the last one is taken without asking | `a_browser_has_the_right_of_each_space` |
+| The cookie from before a second sign-in stays good | `too_many_browsers_or_spaces_end_the_oldest_alone` |
+| Two spaces cannot have the same name | `a_second_space_says_nothing_about_others` |
+| A person lets a computer into a space that it did not name | `a_computer_joins_the_space_that_it_names` |
+| Someone who may only approve makes a space | `a_second_space_says_nothing_about_others` |
+| Another website sends the form of the link | `the_link_works_once` |
+
+### The members of a space, 4.1b
+
+| Broken | Noticed by |
+| --- | --- |
+| The last person who looks after a space may leave | `someone_always_looks_after_a_space` |
+| The login of a computer keeps a right that the person lost | `a_login_may_never_do_more_than_the_person` |
+| Whoever lost the right a moment ago still uses it | `two_who_take_it_from_each_other_leave_one` |
+| The login of a computer counts as someone who looks after the space | `a_login_may_never_do_more_than_the_person` |
+| The file of the keys ends a key of another space | Nobody. The route looks at the space before that, so this is a second lock |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -253,7 +297,7 @@ verify passed
 
 ### The folder, 1.3 and 1.4
 
-17 tests of the rules, 44 of the round and 9 with the real program and a real server pass.
+17 tests of the rules, 44 of the round and 10 with the real program and a real server pass.
 
 - **Killed at any moment.** In `round.rs` a round stops at each call to the store and to the files, one after the other. In `it_is_killed_at_any_moment` the system kills the real program 12 times at different moments, with changes on both sides of 30 files. After two more rounds both sides are the same, with every change once
 - **5,000 files** of 2 KB, a build without optimisation, a server on the same computer: `cargo test -p factkeep --test server -- --ignored folders::`
@@ -269,6 +313,27 @@ verify passed
 At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
 
 VERIFY
+
+### How a space begins, 4.1
+
+`cargo xtask verify`, 26 December 2026: 1538 passed, 0 failed, 234 ignored. The 15 walks in a browser passed before the last change to the link, which I then went through by hand.
+
+### The members of a space, 4.1b
+
+`cargo xtask verify`, 26 December 2026: 1542 passed, 0 failed, 234 ignored.
+
+### Hooks in real windows, 4.2a
+
+Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plugin-dir` for one window at a time, and nothing was installed.
+
+| Question | Answer |
+| --- | --- |
+| Does a hook with `asyncRewake` wake a window that is idle? | **Yes.** After 60 seconds without a word it went on by itself. A `Stop` hook of this kind did so three times in a row |
+| Can the person type meanwhile? | **Yes.** They are answered at once, and the hook goes on waiting |
+| Does a refusal hold? | **Yes** in the modes `dontAsk`, `acceptEdits` and `auto`, also for a tool that was allowed by name. The mode that asks nothing at all, `bypassPermissions`, was not tried |
+| What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on beside the new one.** So we must allow only one for each window |
+| What happens when the window closes? | The waiting program gets a signal and ends |
+| What does a wake look like? | It also runs the `UserPromptSubmit` hooks. The person sees "Stop hook feedback" and the text |
 
 ### A question under a page, 2.1
 
@@ -307,7 +372,9 @@ VERIFY
 
 ## Not run
 
-- **The shapes of the requests, 0.1,** are only written down. Nothing answers those of 4 yet.
+- **The shapes of the requests, 0.1,** for `/v1/start` are only written down. Nothing answers it yet.
+- **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
+- **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
 
 ### The folder, 1.1 to 1.4

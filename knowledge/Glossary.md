@@ -64,6 +64,7 @@ One word for each thing, in code, specs and talk.
 | Rule of a folder | Which parts of a folder on a computer come into a space, and what stays out. It counts after a person approved it | mapping, config |
 | Round | One look at a folder and its pages, that puts both in step | pass, cycle |
 | Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
+| Space | What people call a workspace on a server. It has a name for them, and an address that says nothing about it | room, organisation |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_artifact` | tag |
 | Kit | A folder that works as it is and that a team copies and changes | template, starter |
 | Package | The skill and the MCP server together, for one agent program | plugin |

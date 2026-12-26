@@ -46,21 +46,12 @@ pub enum ServerCommand {
         /// A new folder
         folder: PathBuf,
     },
+    /// Make a server and run it. It prints a link with which you make your first space in a browser
+    #[command(after_help = "Example: factkeep server new ./team")]
+    New(Serve),
     /// Run the server until Ctrl-C or a signal to stop. It logs to standard error
     #[command(after_help = "Example: factkeep server run ./team")]
-    Run {
-        /// The folder of the server
-        folder: PathBuf,
-        /// The address and port to listen on
-        #[arg(long, default_value = "127.0.0.1:4600", value_name = "ADDRESS")]
-        listen: SocketAddr,
-        /// A proxy with TLS is in front, so listen also for other computers and mark the cookie as secure
-        #[arg(long)]
-        behind_tls_proxy: bool,
-        /// The largest file to take, in MB
-        #[arg(long, default_value_t = 100, value_name = "MB", value_parser = clap::value_parser!(u64).range(1..=10_000))]
-        max_file: u64,
-    },
+    Run(Serve),
     /// Copy everything to a new folder that a server can run on, also while the server runs
     #[command(after_help = "Example: factkeep server backup ./team ./team-2026-12-26")]
     Backup {
@@ -79,6 +70,22 @@ pub enum ServerCommand {
         #[command(subcommand)]
         command: KeyCommand,
     },
+}
+
+/// Which server to run, and how.
+#[derive(Debug, clap::Args)]
+pub struct Serve {
+    /// The folder of the server
+    pub folder: PathBuf,
+    /// The address and port to listen on
+    #[arg(long, default_value = "127.0.0.1:4600", value_name = "ADDRESS")]
+    pub listen: SocketAddr,
+    /// A proxy with TLS is in front, so listen also for other computers and mark the cookie as secure
+    #[arg(long)]
+    pub behind_tls_proxy: bool,
+    /// The largest file to take, in MB
+    #[arg(long, default_value_t = 100, value_name = "MB", value_parser = clap::value_parser!(u64).range(1..=10_000))]
+    pub max_file: u64,
 }
 
 /// What can be done with workspaces.

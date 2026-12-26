@@ -51,11 +51,13 @@ async fn computer(
         return Err(Refused::invalid(help));
     }
     let keys = Arc::clone(&server);
-    let make =
-        move |caller: &Caller| Ok(keys.folder.keys().add_computer(&caller.key, computer.as_deref())?);
-    let made = caller.run(&server, make).await?;
-    let (line, secret) = made.ok_or_else(Refused::no_key)?;
-    Ok(Json(json!({"key": line, "secret": secret})))
+    let make = move |caller: &Caller| {
+        let keys = keys.folder.keys();
+        let (line, secret) =
+            keys.add_computer(&caller.key, computer.as_deref())?.ok_or_else(Refused::no_key)?;
+        Ok(json!({"key": keys.shown(&line)?, "secret": secret}))
+    };
+    Ok(Json(caller.run(&server, make).await?))
 }
 
 #[derive(Deserialize)]
@@ -93,7 +95,7 @@ fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> 
     let others = keys.owner(workspace, name)?.is_none() && is_instructed_by_others(server, caller, name)?;
     match keys.add_agent(&caller.key, name, others)? {
         Naming::Given { line, secret, earlier } => {
-            let mut made = json!({"key": line, "secret": secret});
+            let mut made = json!({"key": keys.shown(&line)?, "secret": secret});
             if !earlier.is_empty() {
                 made["earlier"] = still_working(&earlier);
             }

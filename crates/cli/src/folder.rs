@@ -213,10 +213,13 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
             ),
         ));
     }
+    // The same space also answers without its name in the address, if the key opens it.
+    let workspace = word("workspace");
+    let at = server.strip_suffix(&format!("/s/{workspace}")).unwrap_or(server);
     Ok(Space {
         store: AnyStore::Remote(RemoteStore::new(client)),
         shelf: Shelf::There(shelf),
-        space: format!("{server} {}", word("workspace")),
+        space: format!("{at} {workspace}"),
         by: Author { agent: Some(login), person: None, ..author.clone() },
     })
 }

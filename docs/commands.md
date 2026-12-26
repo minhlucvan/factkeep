@@ -703,7 +703,8 @@ An artifact in Markdown, HTML, CSV or JSON up to 256 KB is kept in the store. Al
 
 | Command | What it does |
 | --- | --- |
-| `factkeep server init` | Makes the folder of a new server |
+| `factkeep server new` | Makes a server, runs it, and prints a link with which you make your first space in the browser. It takes the options of `factkeep server run` |
+| `factkeep server init` | Makes the folder of a new server, for a server that you set up by commands alone |
 | `factkeep server run` | Runs until you stop it. `--listen` names the address and port, `127.0.0.1:4600` if you give none. `--max-file` is the largest file to take, in MB. `--behind-tls-proxy` lets other computers in through a proxy |
 | `factkeep server backup` | Copies everything to a new folder, also while the server runs |
 | `factkeep server workspace` | Has one command, `factkeep server workspace add`, which makes a workspace |

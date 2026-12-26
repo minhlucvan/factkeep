@@ -1,165 +1,111 @@
-//! What an agent may do is held over every way in, and its first results wait for a person.
+//! Who is in a space, what each may do, and that someone always looks after it.
+
+use std::thread;
 
 use serde_json::{Value, json};
 
-use crate::client::{Folder, HELLO, Server, commit};
-use crate::commands::{Someone, err};
+use crate::client::{Answer, Folder, Server, commit};
 
-/// Hands in the folder of an agent and approves it.
-fn seat(server: &Server, person: &str, agent: &str, seat: &str) {
-    let someone = Someone::logged_in(server, person);
-    let folder = someone.work.join("handbook");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("AGENTS.md"), "You read.\n").unwrap();
-    std::fs::write(folder.join("agent.toml"), seat).unwrap();
-    let done = someone.run(&["artifact", "put", agent, "handbook"]);
-    assert!(done.status.success(), "{}", err(&done));
-    server
-        .post(person, "/v1/team/review", &json!({"key": agent, "saw": 1, "act": "approve", "text": ""}))
-        .is(200);
+fn set(server: &Server, key: &str, name: &str, role: &str) -> Answer {
+    server.post(key, "/v1/members/role", &json!({"name": name, "role": role}))
 }
 
-/// Scenario: agent-onboarding: One that only sees writes
-#[test]
-fn an_agent_that_only_sees_writes_nowhere() {
-    let folder = Folder::new();
-    let ana = folder.key("acme", "people/ana", "approve").1;
-    let reader = folder.key("acme", "agents/reader", "work").1;
-    let server = folder.serve();
-    let page = json!({"_artifact": {"title": "Weekly", "body": {"markdown": "Sales fell."}}});
-    server.write(&ana, "notes/weekly", &page, "supported").is(200);
-    let task = json!({"tasks": [{"name": "write", "title": "Write", "goal": "Write it"}, {"name": "sort", "title": "Sort", "goal": "Sort it"}]});
-    let task = server.post(&ana, "/v1/team/assign", &task).is(200).json()["tasks"][0].clone();
-    // It took a task before a person gave it its place.
-    let held = server.post(&reader, "/v1/team/claim", &json!({"task": task})).is(200).json()["held"].clone();
-    let in_tools = server.tool(&reader, "claim", &json!({})).unwrap()["held"].clone();
-    seat(&server, &ana, "agents/reader", "place = \"sees\"\n");
-    let ask =
-        json!({"page": {"key": "notes/weekly", "version": 1}, "for": "agents/reader", "question": "Why?"});
-    server.post(&ana, "/v1/team/ask_page", &ask).is(200);
-    let all = |server: &Server| {
-        server.post(&ana, "/v1/store/changed", &json!({"after": 0, "limit": 1000})).is(200).json()["records"]
-            .clone()
-    };
-    let before = all(&server);
-
-    let new = json!({"tasks": [{"name": "more", "title": "x", "goal": "x"}]});
-    let artifact = json!([{"key": "notes/mine", "saw": null, "artifact": page}]);
-    for (path, ask) in [
-        ("push", json!({"artifacts": artifact})),
-        ("push", json!({"held": held, "artifacts": artifact, "done": true, "note": "x"})),
-        ("assign", new.clone()),
-        ("claim", json!({"task": task})),
-        ("renew", json!({"held": held})),
-        ("ask", json!({"held": held, "question": "x"})),
-        ("give_up", json!({"held": held, "note": "x"})),
-        ("review", json!({"key": "notes/weekly", "saw": 1, "act": "comment", "text": "Hm"})),
-        ("start", json!({"playbook": "none", "scope": "notes"})),
-        ("query", json!({"tool": "plugins/none/lines", "question": "x"})),
-        ("trigger", json!({"bundles": {}})),
-    ] {
-        server.post(&reader, &format!("/v1/team/{path}"), &ask).refused(403, "only_sees");
-    }
-    let refused = server.post(&reader, "/v1/store/commit", &commit("notes/number", &json!(1), "proposed"));
-    refused.refused(403, "forbidden");
-    assert!(refused.text().contains("only sees"), "{}", refused.text());
-    server.with(&reader, "PUT", &format!("/v1/files/{}", HELLO.1), HELLO.0).refused(403, "only_sees");
-
-    let document = json!([{"key": "notes/mine", "title": "Mine", "markdown": "x"}]);
-    for (tool, given) in [
-        ("push", json!({"held": in_tools, "documents": document, "note": "x"})),
-        ("assign", new),
-        ("claim", json!({"task": task})),
-        ("write", json!({"changes": [{"key": "notes/number", "value": 1, "kind": "asserted"}]})),
-        ("hold", json!({"held": in_tools, "do": "renew"})),
-        ("hold", json!({"held": in_tools, "do": "ask", "text": "x"})),
-    ] {
-        let refused = server.tool(&reader, tool, &given).unwrap_err().to_string();
-        assert!(refused.contains("only sees"), "{tool}: {refused}");
-    }
-
-    let someone = Someone::logged_in(&server, &reader);
-    someone.write("mine.md", "# Mine\n");
-    someone.write("more.json", r#"[{"name": "more", "title": "x", "goal": "x"}]"#);
-    for args in [
-        vec!["artifact", "put", "notes/mine", "mine.md"],
-        vec!["add", "notes/number", "--value", "1", "--kind", "asserted"],
-        vec!["assign", "more.json"],
-    ] {
-        let done = someone.run(&args);
-        assert!(!done.status.success() && err(&done).contains("only sees"), "{args:?}: {}", err(&done));
-    }
-    assert_eq!(all(&server), before, "something was stored");
-
-    // It reads, and the question is for it.
-    server.post(&reader, "/v1/store/get", &json!({"keys": ["notes/weekly"]})).is(200);
-    let claimed = server.tool(&reader, "claim", &json!({})).unwrap();
-    assert_eq!(claimed["goal"], "Why?", "{claimed}");
-    let reply =
-        json!({"held": claimed["held"], "do": "reply", "text": "Rain.", "rests_on": ["notes/weekly@1"]});
-    server.tool(&reader, "hold", &reply).unwrap();
+fn role(server: &Server, key: &str) -> Value {
+    server.with(key, "GET", "/v1/me", b"").is(200).json()["role"].clone()
 }
 
-/// Scenario: agent-onboarding: Five results
 #[test]
-fn a_person_reads_the_first_results() {
+fn people_and_agents_are_in_one_list() {
     let folder = Folder::new();
-    let ana = folder.key("acme", "people/ana", "approve").1;
-    let writer = folder.key("acme", "agents/writer", "work").1;
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let bo = folder.key("acme", "people/bo", "read").1;
+    let (gone, _) = folder.key("acme", "people/gone", "work");
+    crate::client::said(&["server", "key", "end", &gone, "--dir", folder.text()]);
+    folder.key("beta", "people/eve", "manage");
     let server = folder.serve();
-    let line = || -> Value {
-        let all = server.post(&ana, "/v1/team/agents", &json!({})).is(200).json();
-        all["agents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|line| line["agent"] == "agents/writer")
-            .unwrap()
-            .clone()
-    };
-    let first = line();
-    assert_eq!((&first["stands"], &first["quiet"]), (&json!("team"), &json!(true)), "{first}");
-    let trial = json!({"agent": "agents/writer", "stands": {"trial": {"results": 1}}});
-    server.post(&writer, "/v1/team/member", &trial).refused(403, "forbidden");
-    let heard = line();
-    assert!(heard["heard_at"].is_string() && heard["quiet"] == false, "{heard}");
-    let set = server.post(&ana, "/v1/team/member", &trial).is(200).json();
-    assert_eq!(set["trial"]["decide"], false, "{set}");
-
-    let task = json!({"tasks": [{"name": "write", "title": "Write", "goal": "Write it"}]});
-    server.post(&ana, "/v1/team/assign", &task).is(200);
-    let claimed = server.tool(&writer, "claim", &json!({})).unwrap();
-    assert!(claimed["hand_in"].as_str().unwrap().contains("A person must approve"), "{claimed}");
-    let document = json!([{"key": "notes/plan", "title": "Plan", "markdown": "Short"}]);
-    let push = json!({"held": claimed["held"], "documents": document, "note": "x", "done": true});
-    server.tool(&writer, "push", &push).unwrap();
-    assert_eq!(line()["trial"]["good"], 0);
-    server
-        .post(&ana, "/v1/team/review", &json!({"key": "notes/plan", "saw": 1, "act": "approve", "text": ""}))
-        .is(200);
-    assert_eq!(line()["trial"], json!({"results": 1, "good": 1, "sent_back": 0, "decide": true}));
+    // Two keys with one name are one member, with the most that one of them may do.
+    folder.key("acme", "people/bo", "approve");
+    let computer = server.post(&ana, "/v1/login/computer", &json!({})).is(200).json();
+    let computer = computer["secret"].as_str().unwrap();
+    server.post(computer, "/v1/login/agent", &json!({"as": "agents/writer"})).is(200);
+    let line = |name: &str, role: &str| json!({"name": name, "role": role});
+    let mut agent = line("agents/writer", "work");
+    agent["stands"] = json!("team");
+    let all = json!({"members": [agent, line("people/ana", "manage"), line("people/bo", "approve")]});
+    assert_eq!(server.post(&bo, "/v1/members", &json!({})).is(200).json(), all);
 }
 
-/// Scenario: page-questions: Nobody is there
+/// Scenario: spaces: The last one leaves
 #[test]
-fn a_question_says_that_its_agent_is_not_there() {
+fn someone_always_looks_after_a_space() {
     let folder = Folder::new();
-    let ana = folder.key("acme", "people/ana", "approve").1;
-    let reader = folder.key("acme", "agents/reader", "work").1;
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let bo = folder.key("acme", "people/bo", "work").1;
+    // Someone with this right in another space does not count here.
+    folder.key("beta", "people/eve", "manage");
     let server = folder.serve();
-    server.write(&ana, "notes/weekly", &json!("Sales fell."), "supported").is(200);
-    let ask =
-        json!({"page": {"key": "notes/weekly", "version": 1}, "for": "agents/reader", "question": "Why?"});
-    server.post(&ana, "/v1/team/ask_page", &ask).is(200);
-    let shown = || {
-        server.post(&ana, "/v1/team/under", &json!({"page": "notes/weekly"})).is(200).json()["questions"][0]
-            .clone()
+    let refused = set(&server, &ana, "people/ana", "work");
+    refused.refused(409, "last_one");
+    assert!(refused.text().contains("people/bo"), "it says whom to name first: {}", refused.text());
+    assert_eq!(role(&server, &ana), "manage");
+    set(&server, &ana, "people/bo", "manage").is(200);
+    assert_eq!(role(&server, &bo), "manage");
+    set(&server, &ana, "people/ana", "work").is(200);
+    assert_eq!(role(&server, &ana), "work");
+    set(&server, &ana, "people/ana", "manage").refused(403, "forbidden");
+    set(&server, &bo, "people/bo", "read").refused(409, "last_one");
+    set(&server, &bo, "people/eve", "read").refused(404, "not_found");
+    set(&server, &bo, "agents/writer", "read").refused(400, "invalid");
+    set(&server, &bo, "people/bo", "owner").refused(400, "invalid");
+}
+
+/// Scenario: spaces: The last one leaves
+#[test]
+fn two_who_take_it_from_each_other_leave_one() {
+    for round in 0..10 {
+        let folder = Folder::new();
+        let ana = folder.key("acme", "people/ana", "manage");
+        let bo = folder.key("acme", "people/bo", "manage");
+        let server = folder.serve();
+        let end = |key: &str, id: &str| server.post(key, "/api/keys/end", &json!({"id": id})).status;
+        let done = thread::scope(|scope| {
+            let first = scope.spawn(|| match round % 2 {
+                0 => set(&server, &ana.1, "people/bo", "read").status,
+                _ => end(&ana.1, &bo.0),
+            });
+            let second = scope.spawn(|| match round % 2 {
+                0 => set(&server, &bo.1, "people/ana", "read").status,
+                _ => end(&bo.1, &ana.0),
+            });
+            [first.join().unwrap(), second.join().unwrap()]
+        });
+        assert_eq!(done.iter().filter(|status| **status == 200).count(), 1, "{done:?}");
+    }
+}
+
+/// A right that is taken away is gone on every computer of that person, and for their agents.
+#[test]
+fn a_login_may_never_do_more_than_the_person() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let bo = folder.key("acme", "people/bo", "approve").1;
+    let server = folder.serve();
+    let secret = |made: Answer| made.is(200).json()["secret"].as_str().unwrap().to_owned();
+    let computer = secret(server.post(&bo, "/v1/login/computer", &json!({})));
+    let agent = secret(server.post(&computer, "/v1/login/agent", &json!({"as": "agents/writer"})));
+    let write = |key: &str| {
+        let fact = commit("a/b", &json!(1), "proposed");
+        server.post(key, "/v1/store/commit", &fact)
     };
-    let before = shown();
-    assert_eq!(
-        (&before["quiet"], &before["stage"], &before["heard_at"]),
-        (&json!(true), &json!("ready"), &Value::Null)
-    );
-    server.post(&reader, "/v1/team/inbox", &json!({})).is(200);
-    assert_eq!(shown()["quiet"], false);
+    set(&server, &ana, "people/bo", "read").is(200);
+    for key in [&bo, &computer, &agent] {
+        assert_eq!(role(&server, key), "read");
+        write(key).refused(403, "forbidden");
+    }
+    server.post(&computer, "/v1/login/agent", &json!({"as": "agents/other"})).refused(403, "forbidden");
+    set(&server, &ana, "people/bo", "manage").is(200);
+    for (key, may) in [(&bo, "manage"), (&computer, "work"), (&agent, "work")] {
+        assert_eq!(role(&server, key), may);
+    }
+    write(&agent).is(200);
 }

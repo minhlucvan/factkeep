@@ -200,6 +200,70 @@ fn another_agent_keeps_nothing() {
     assert_eq!(world.sync()["sent"], json!(["notes/a.md"]));
 }
 
+/// One computer has a login for two spaces of one server, and each has a folder with the same name.
+#[test]
+fn a_folder_stays_with_its_space() {
+    let folder = Folder::new();
+    let server = folder.serve();
+    let keeper = Someone::new();
+    let spaces = ["acme", "beta"].map(|space| {
+        let address = format!("http://{}/s/{space}", server.address);
+        let admin = folder.key(space, "agents/admin", "work").1;
+        let done = keeper.type_in(&["login", &address], &admin);
+        assert!(done.status.success(), "{}", err(&done));
+        fs::create_dir_all(keeper.work.join(space).join("notes")).unwrap();
+        keeper.write(&format!("{space}/notes/a.md"), &format!("MARK of {space}"));
+        (space, address, admin, folder.key(space, "people/ana", "approve").1)
+    });
+    let [(_, acme, ..), (_, beta, ..)] = &spaces;
+    let on = |address: &str, args: &[&str]| {
+        keeper.json_or_found(&[&["--store", address, "folder"], args].concat())
+    };
+    let approve = |address: &str, ana: &str| {
+        let place = address.strip_prefix(&format!("http://{}", server.address)).unwrap();
+        let said = json!({"key": RULE, "saw": 1, "act": "approve", "text": "yes"});
+        server.post(ana, &format!("{place}/v1/team/review"), &said).is(200);
+    };
+    let page = |admin: &str| {
+        let answer = server.post(admin, "/v1/store/get", &json!({"keys": ["notes/a"]})).is(200).json();
+        answer["records"][0].clone()
+    };
+    let text = |space: &str| fs::read_to_string(keeper.work.join(space).join("notes/a.md")).unwrap();
+
+    on(acme, &["suggest", "shop", "acme", "--part", "notes=notes"]);
+    approve(acme, &spaces[0].3);
+    // The yes of one space says nothing about the other, also for the same folder.
+    for args in [&["sync", "shop", "acme"][..], &["sync", "shop"]] {
+        keeper.refused_in(&keeper.work, &[&["--store", beta, "folder"], args].concat());
+    }
+    on(beta, &["suggest", "shop", "beta", "--part", "notes=notes"]);
+    let refused = keeper.refused_in(&keeper.work, &["--store", beta, "folder", "sync", "shop"]);
+    assert_eq!(refused["code"], "not_approved", "{refused}");
+    approve(beta, &spaces[1].3);
+
+    for (space, address, admin, _) in &spaces {
+        assert_eq!(on(address, &["sync", "shop"])["sent"], json!(["notes/a.md"]));
+        let sent = page(admin);
+        assert_eq!(sent["fact"]["value"]["_artifact"]["body"]["markdown"], format!("MARK of {space}"));
+    }
+    // A change in one space reaches its own folder alone.
+    let mut ask = commit("notes/a", &page(&spaces[1].2)["fact"]["value"], "proposed");
+    ask["writes"][0]["fact"]["value"]["_artifact"]["body"]["markdown"] = json!("changed in beta");
+    ask["expected"][0]["version"] = json!(1);
+    server.post(&spaces[1].3, "/v1/store/commit", &ask).is(200);
+    assert_eq!(on(acme, &["sync", "shop"])["written"], json!([]));
+    assert_eq!((text("acme"), text("beta")), ("MARK of acme".into(), "MARK of beta".into()));
+    assert_eq!(on(beta, &["sync", "shop"])["written"], json!(["notes/a.md"]));
+    assert_eq!((text("acme"), text("beta")), ("MARK of acme".into(), "changed in beta".into()));
+    assert_eq!(page(&spaces[0].2)["version"], 1);
+
+    // The address without a space in it is the same space for this key, so its folder is known there too.
+    let plain = format!("http://{}", server.address);
+    assert!(keeper.type_in(&["login", &plain], &spaces[0].2).status.success());
+    let round = on(&plain, &["status", "shop"]);
+    assert_eq!((&round["in_step"], &round["sent"]), (&json!(1), &json!([])), "{round}");
+}
+
 /// A version from the folder never names a person, because nobody knows who typed there.
 #[test]
 fn the_login_of_a_person_keeps_no_folder() {
