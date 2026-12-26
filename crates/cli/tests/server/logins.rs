@@ -166,6 +166,10 @@ impl World<'_> {
             ("POST", "/v1/team/task", json!({"task": task}), 200),
             ("POST", "/v1/team/board", json!({}), 200),
             ("POST", "/v1/team/changed", json!({"since": 0}), 200),
+            ("POST", "/v1/team/tools", json!({}), 200),
+            // It may ask, but here is no approved tool, and a plain task is no question.
+            ("POST", "/v1/team/query", json!({"tool": "plugins/none/lines", "question": "x"}), 404),
+            ("POST", "/v1/team/queried", json!({"task": task}), 400),
             ("POST", "/api/chain", json!({"task": task}), 200),
             ("POST", "/api/decide", decide("approve"), 403),
             ("POST", "/api/decide", decide("refuse"), 403),

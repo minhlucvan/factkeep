@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, CommitId, Dependency, Input, Key, Place, Playbook, State, Status, Task, Timestamp,
+    Act, Author, CommitId, Dependency, Input, Key, Place, Playbook, Question, State, Status, Task, Timestamp,
     Unreadable, Version,
 };
 use serde::de::Error as _;
@@ -131,6 +131,9 @@ pub struct Line {
     /// Where its work belongs, if it has a scope.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<Key>,
+    /// The tool that it asks, if it is a question to one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<Question>,
     /// Who asked for it.
     pub asked_by: String,
     /// Where it stands now. A claim whose time is over is shown as open, and a task that the brakes stopped, or
@@ -201,6 +204,103 @@ pub struct ClaimAsk {
     pub task: Option<Key>,
     /// For how long: 1 to 240 minutes, and 30 if it is not given.
     pub minutes: Option<u32>,
+    /// Whether a runner asks. Only a runner takes a question to a tool, and it names the task.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub runner: bool,
+}
+
+/// Asks a tool of a bundle.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Query {
+    /// Its key, such as `shop/plugins/sales/lines`.
+    pub tool: Key,
+    /// The question.
+    pub question: String,
+}
+
+/// The tools that can be asked, by key.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolList {
+    /// Those of every bundle that a person approved.
+    pub tools: Vec<ToolLine>,
+}
+
+/// One tool in the list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolLine {
+    /// Its key.
+    pub tool: Key,
+    /// What it answers.
+    pub about: String,
+    /// The version of the bundle that answers now.
+    pub bundle: Dependency,
+}
+
+/// How far a question to a tool is, and its answer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Queried {
+    /// The task. Name it to look again.
+    pub task: Key,
+    /// The tool that was asked.
+    pub tool: Key,
+    /// The version of the bundle that answers.
+    pub bundle: Dependency,
+    /// How far it is.
+    pub stage: Stage,
+    /// Why there is no answer, if it failed or waits for a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// The answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<Answered>,
+}
+
+impl Queried {
+    /// Whether waiting longer brings nothing: it is answered, it failed, or a person must act.
+    pub fn is_over(&self) -> bool {
+        matches!(self.stage, Stage::Done | Stage::Dropped | Stage::Waiting)
+    }
+
+    /// What it waits for, if it is not over.
+    pub fn waits_for(&self) -> Option<String> {
+        match self.stage {
+            Stage::Claimed => Some("a runner works on it".into()),
+            _ if self.is_over() => None,
+            _ => Some(format!(
+                "no runner has taken it yet. On the computer that shall run this tool, a person types `factkeep \
+                 runner allow {}` once, and starts `factkeep runner`",
+                self.bundle.key
+            )),
+        }
+    }
+}
+
+/// What a tool answered. It is a proposal until a person approves it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Answered {
+    /// The document with the answer.
+    pub key: Key,
+    /// Its version.
+    pub version: Version,
+    /// The answer in Markdown.
+    pub report: String,
+    /// Every fact that the tool was given, at its version.
+    pub rests_on: Vec<Dependency>,
+    /// The facts that it found.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<AnsweredFact>,
+}
+
+/// A fact that a tool found.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AnsweredFact {
+    /// Where it is.
+    pub key: Key,
+    /// Its version.
+    pub version: Version,
+    /// What it holds.
+    pub value: Value,
 }
 
 /// A task that is now yours.
@@ -441,6 +541,8 @@ pub struct BoardAsk {
     pub scope: Option<Key>,
     /// Only tasks that this name asked for.
     pub asked_by: Option<String>,
+    /// Only questions to tools.
+    pub questions: bool,
     /// Whether to give the names for both of these too.
     pub names: bool,
     /// Only what comes after this task, which was the last of the page before.

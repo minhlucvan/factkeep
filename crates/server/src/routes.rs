@@ -19,7 +19,7 @@ use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, ForPerson, GiveUp, Held, Inbox, Judge,
-    PlaybooksAsk, Push, Role, Who,
+    PlaybooksAsk, Push, Queried, Query, Role, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -81,6 +81,9 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/review", post(review))
         .route("/v1/team/outbox", post(outbox))
         .route("/v1/team/playbooks", post(playbooks))
+        .route("/v1/team/tools", post(tools))
+        .route("/v1/team/query", post(query))
+        .route("/v1/team/queried", post(queried))
         .route("/v1/team/task", post(task))
         .route("/v1/team/board", post(board))
         .route("/v1/team/changed", post(changed))
@@ -553,6 +556,50 @@ async fn playbooks(
 ) -> impl IntoResponse {
     team(server, caller, request, |space, who, ask: PlaybooksAsk| block_on(space.team.playbooks(who, &ask)))
         .await
+}
+
+async fn tools(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, Nothing {}| block_on(space.team.tools(who))).await
+}
+
+async fn query(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Query| block_on(space.team.query(who, &ask))).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QueriedAsk {
+    task: Key,
+    #[serde(default)]
+    wait: u64,
+}
+
+async fn queried(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Queried> {
+    let QueriedAsk { task, wait } = body::json(request.into_body()).await?;
+    Ok(Json(queried_after(&server, &caller, task, wait).await?))
+}
+
+/// A question to a tool, as soon as it has an answer or failed, or the time is over.
+pub(crate) async fn queried_after(
+    server: &Arc<Server>,
+    caller: &Caller,
+    task: Key,
+    wait: u64,
+) -> Result<Queried, Refused> {
+    let look = move |space: &Workspace, who: &Who| block_on(space.team.queried(who, &task));
+    news(server, caller, wait, Queried::is_over, look).await
 }
 
 #[derive(Deserialize)]

@@ -41,7 +41,7 @@ impl Name {
     fn description(self) -> &'static str {
         match self {
             Self::Find => {
-                "Search the facts. Start here. Gives one short row for each fact: key, version, status and value. \
+                "Search the facts. Start here. Gives a row for each: key, version, status and value. \
                  Without words it lists them all."
             }
             Self::Get => {
@@ -49,27 +49,24 @@ impl Name {
                  needs attention."
             }
             Self::Explain => {
-                "Show where a fact comes from: every source below it, with the version it used, the version there \
-                 is now, and the evidence. Also shows which facts rest on it."
+                "Show where a fact comes from: every source below it with its evidence, the version it used and the one there is now. Also which facts rest on it."
             }
             Self::History => {
                 "Show how a fact changed: its versions, newest first, each with only what it changed."
             }
             Self::Check => {
                 "List the facts that need attention and why: stale because a source moved, due, disputed, or \
-                 without support. Those under `proposed` wait for a person to accept them: leave them as they are."
+                 without support. Those under `proposed` wait for a person: leave them as they are."
             }
             Self::Write => {
-                "Add or change facts, all together or not at all. To change a fact, give the version you `saw` and \
-                 only the fields that change. Then use `check` to see what the change made stale, and repair that."
+                "Add or change facts, all or nothing. To change one, give the version you `saw` and only the fields that change. Then `check` what the change made stale, and repair that."
             }
         }
     }
 
     fn input(self) -> Value {
-        let key = json!({"type": "string", "description": "The name of the fact, such as team/price"});
-        let scope =
-            json!({"type": "string", "description": "Only this key and everything below it, such as team"});
+        let key = json!({"type": "string", "description": "Such as team/price"});
+        let scope = json!({"type": "string", "description": "Only this key and all below it, such as team"});
         let after = json!({"type": "string", "description": "The `next` of the answer before"});
         match self {
             Self::Find => object(
@@ -78,9 +75,8 @@ impl Name {
                         "A fact must hold every word, so give one or two. Case and accents do not matter"},
                     "scope": scope,
                     "by": {"type": "string", "description":
-                        "Only facts last written by an agent, model, session or person with this in its name, as \
-                         the writer said: not proof"},
-                    "limit": {"type": "integer", "description": "20 if left out"},
+                        "Only facts last written by an agent, model, session or person with this in its name, as the writer said: not proof"},
+                    "limit": {"type": "integer", "description": "Else 20"},
                     "after": after,
                 }),
                 &[],
@@ -89,7 +85,7 @@ impl Name {
                 json!({
                     "keys": {"type": "array", "items": {"type": "string"}},
                     "from": {"type": "integer", "description":
-                        "To go on in a long text: the `next_from` of the answer before"},
+                        "For a long text: the `next_from` of the answer before"},
                 }),
                 &["keys"],
             ),
@@ -105,7 +101,7 @@ impl Name {
             Self::Write => object(
                 json!({
                     "changes": {"type": "array", "items": change()},
-                    "dry_run": {"type": "boolean", "description": "Only check, and write nothing"},
+                    "dry_run": {"type": "boolean", "description": "Only check, write nothing"},
                 }),
                 &["changes"],
             ),
@@ -116,8 +112,7 @@ impl Name {
         let input = match self.input() {
             Value::Object(input) => input,
             _ => JsonObject::new(),
-        };
-        // A write never destroys anything: it adds a version.
+        }; // A write never destroys anything: it adds a version.
         let hints = ToolAnnotations::new().read_only(self != Self::Write).open_world(false);
         let hints = if self == Self::Write { hints.destructive(false) } else { hints };
         Tool::new(self.as_str(), self.description(), Arc::new(input)).with_annotations(hints)
@@ -158,8 +153,7 @@ fn change() -> Value {
                 "Your own claim, not a person's approval. A new fact is `proposed` until a person accepts it, so leave \
                  this out unless you were told to set it or the fact is wrong"},
             "rests_on": {"type": "array", "items": {"type": "string"}, "description":
-                "The keys it was worked out from, at their version now, or key@3 for version 3. Give it again \
-                 whenever you work the value out again"},
+                "The keys it was worked out from, at their version now, or key@3 for version 3. Give it again when you work the value out again"},
             "evidence": {"type": "array", "items": evidence, "description":
                 "Where it was read, with the exact words. Give it again when the value changes"},
             "valid": valid,

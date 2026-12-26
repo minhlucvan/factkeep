@@ -7,6 +7,7 @@ mod page;
 mod problem;
 mod review;
 mod run;
+mod runner;
 mod server;
 mod settings;
 mod show;

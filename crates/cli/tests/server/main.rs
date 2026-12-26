@@ -3,6 +3,7 @@
 
 mod app;
 mod attacks;
+mod bundles;
 mod client;
 mod commands;
 mod computers;

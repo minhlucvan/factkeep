@@ -110,6 +110,19 @@ per_day = 50
 
 If the runner dies, its claims end by themselves and another takes them. A question therefore can run twice, and only one answer is kept.
 
+### What part 1 made exact
+
+- **A word in `run` that is the path of a file in the bundle** becomes its full path, because the script starts in another folder. If the program itself is such a file, it may run.
+- **`reads` lies inside the scope of the bundle.** `shop/plugins/sales` can read `shop` and below. A bundle for the whole workspace can read all but `sys/`. A tool never gets facts of its own bundle, or facts that are `wrong` or `superseded`. At most 1,000 facts are given.
+- **Each question has its own place** below `answers/`, so two questions never write over each other. An answer names the version of the bundle in its task and does not rest on it. Else each proposal of a new version would make all old answers stale.
+- **A fact without a source in the request**, such as one that the script read from its database, is `observed`. One that rests on given facts is `derived`.
+- **The settings also name the store and the workspace** that they are for. A runner with a login for another one refuses them, because the same name is another bundle there. `runner allow` writes both lines.
+- **Only the runner's own call takes a question.** `inbox` and `claim` do not offer it to agents.
+- **A failure drops the task at once**, with the reason. Another runner does not try again, because the same script would fail again. A runner that dies is not a failure.
+- **A small guard stands between the runner and a script.** It holds a pipe from the runner. When that closes, it ends the script and all that it started: at the time limit, by Ctrl-C, and if the runner is killed. It is `factkeep` itself, so there is no new crate.
+- **A setting is found as it is, as JSON writes it, and by each longer line of it.** One that the script changed first, such as into base64, is not found.
+- **`agent`, `instructions`, `first` and `triggers` are refused by name** until their part is built. A circle in `first` is found before that.
+
 ## Triggers
 
 | `on` | Happens when | The event |

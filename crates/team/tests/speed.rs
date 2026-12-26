@@ -59,6 +59,7 @@ fn speed() {
                     used: vec![common::at(&format!("books/playbooks/p{}", n % 20), 1)],
                     ..Playbooks::default()
                 },
+                question: None,
                 reason: None,
                 locks: Vec::new(),
                 tries: 1,

@@ -141,6 +141,47 @@ A person approves one with `approve`, and then every agent gets it. Until then o
         /// Only those of this scope, and of all below it
         scope: Option<Place>,
     },
+    /// Ask a tool that the team added, and wait for its answer. Without one, list them
+    #[command(after_help = "\
+Examples:
+  factkeep query
+  factkeep query shop/plugins/sales/lines 'Which line sold best in May?'
+  factkeep query sys/tasks/2026-12-26-1f0c/lines
+A runner answers: see `factkeep runner --help`. The answer is a proposal until a person approves it.")]
+    Query {
+        /// The key of the tool, or the task of an earlier question to look at it again
+        #[arg(value_parser = Key::parse)]
+        tool: Option<Key>,
+        /// The question
+        question: Option<String>,
+        /// Only ask, and give the task to look at later
+        #[arg(long, conflicts_with = "wait")]
+        no_wait: bool,
+        /// How long to wait for the answer. Without it, 100 seconds for a new question
+        #[arg(long, value_name = "SECONDS")]
+        wait: Option<u64>,
+    },
+    /// Answer the questions to the tools of the team, with their scripts, until Ctrl-C
+    #[command(
+        args_conflicts_with_subcommands = true,
+        after_help = "\
+Examples:
+  factkeep login --as agents/runner
+  factkeep runner allow shop/plugins/sales
+  FACTKEEP_AGENT=agents/runner factkeep runner
+A script runs with your rights on this computer. It runs only if a person approved its version and you allowed that
+version here. The settings of the scripts, such as a password, are in the file that `runner allow` names."
+    )]
+    Runner {
+        /// Answer what waits now, and end
+        #[arg(long)]
+        once: bool,
+        /// Another file with what may run here
+        #[arg(long, value_name = "FILE", global = true)]
+        settings: Option<PathBuf>,
+        #[command(subcommand)]
+        command: Option<RunnerCommand>,
+    },
     /// Bring an agent, which is a folder of files
     Agent {
         #[command(subcommand)]
@@ -159,6 +200,25 @@ pub struct ClaimArg {
     /// The claim, if you are not in the folder of the task: its key and version, as `claim` shows them
     #[arg(long, value_name = "TASK@VERSION")]
     pub claim: Option<Source>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum RunnerCommand {
+    /// Show what is in a bundle of tools, and let one version of it run on this computer. Only for a person
+    #[command(after_help = "\
+Examples:
+  factkeep runner allow shop/plugins/sales
+  factkeep runner allow shop/plugins/sales --saw 2")]
+    Allow {
+        #[arg(value_parser = Key::parse)]
+        bundle: Key,
+        /// The version that you read. Without it, nothing is allowed and what changed is shown
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+    },
+    /// Stands between the runner and a script
+    #[command(hide = true)]
+    Guard,
 }
 
 #[derive(Debug, Subcommand)]

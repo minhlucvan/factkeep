@@ -22,16 +22,16 @@ Commands. A key is like team/spend, and team/ is all below it:
   link     KEY SOURCE: rest a fact on one more
   mv       FROM TO: move a fact, with every link
   due      List facts to look at again
-  init     --store vault://./knowledge: start a project here
-  build    Bring files made from facts up to date
+  init     --store vault://./knowledge: start a project
+  build    Update files made from facts
   serve    Offer facts as MCP tools
   review   --by NAME: approve in a browser
-  server   Run a server for teams
-   For a team. Each --help has an example:
-  login    https://SERVER: keep the key from standard input
+  server   Run a team server
+For a team. Each --help has an example:
+  login    https://SERVER: keep the key from stdin
   inbox    Show your tasks. --wait for one
   pull     Claim a task as a folder with TASK.md
-  push     Send your changes. --done ends the task
+  push     Send changes. --done ends the task
   renew    Hold it longer
   ask      Ask a person
   answer   Answer, as a person
@@ -39,18 +39,20 @@ Commands. A key is like team/spend, and team/ is all below it:
   refuse   KEY WHY --saw N
   give-up  Give it back
   assign   Give tasks to others
-  outbox   Show what you asked for
+  outbox   What you asked for
   claim    Claim without a folder
   playbooks  What was learned
+  query    TOOL 'QUESTION': ask a tool
+  runner   Answer for tools
   agent    pull NAME: get an agent
   artifact get KEY, or put KEY PATH
 
 Fields for add and set. In a batch, write _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
-  --status  proposed (if you give none), supported, stale, disputed, superseded, wrong
+  --status  proposed (default), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
   --public, --valid-from, --valid-until, --due  Days: public, true from, true until, look again
-A batch adds a fact, or with `saw` changes one. This is batch.json:
+A batch adds a fact, or with `saw` changes one. batch.json:
   [{"key": "team/spend", "saw": 2, "set": {"value": 1260, "source": "july.md"}},
    {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]
 

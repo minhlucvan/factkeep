@@ -1,6 +1,7 @@
 //! Pure rules over facts. Callers read and write; this crate only decides.
 
 mod artifact;
+mod bundles;
 mod past;
 mod plain;
 mod playbooks;
@@ -17,6 +18,7 @@ pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
     blocks, find, left_out, number, problems, standing, verdicts, weight,
 };
+pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::{

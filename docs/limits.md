@@ -113,6 +113,15 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A claim gets slower with each use of the playbooks that fit it,** because the uses are counted again each time. With 20 playbooks, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no playbook fits took 6 ms.
 - A program keeps a list of all tasks in memory, and reads all of them when it starts.
 
+## Scripts of a team
+
+- **A script has your rights on the computer of the runner.** It starts with a clean environment and an empty folder, but it can read your files, use the network, and also find your key in the settings folder. Read a version before you allow it. For more than that, run the runner in a container or as a user of its own.
+- **What stands in `runner.toml` is no wall against an agent that has a shell as you.** It can change the file. Let no such agent work under the user of the runner.
+- **A setting is taken out of an answer only as it is,** as JSON writes it, or line by line. If a script changes it first, for example into base64, it is kept.
+- **A program that a script leaves behind** is ended if it stayed in the group of the script. One that made a group of its own is ended only at the time limit or when the runner stops, and not if the script had ended before. On Windows, nothing is found that was left by a script which had ended.
+- If a runner stops, its question waits until its time limit and 2 minutes have passed. Then another runner answers it. So a script can run twice.
+- `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`.
+
 ## Dates
 
 - `utc_offset` is a fixed number. It does not follow summer time.

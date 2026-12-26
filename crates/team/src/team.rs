@@ -29,6 +29,8 @@ const MOST_LINES: usize = 200;
 
 /// Says whether the files that an artifact names are there, and if not, what is wrong.
 type Files = Arc<dyn Fn(&Key, &Value) -> Result<(), String> + Send + Sync>;
+/// Reads a small file that an artifact names, or says why that failed.
+type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
 
 /// The tasks and artifacts of one workspace.
 ///
@@ -38,6 +40,7 @@ pub struct Team<S> {
     store: Arc<S>,
     clock: Clock,
     files: Files,
+    reader: Reader,
     index: Mutex<Index>,
     /// How many asked for the news, and up to which of them were answered. Whoever reads holds the lock.
     wanted: AtomicU64,
@@ -53,6 +56,7 @@ impl<S: Store> Team<S> {
             store,
             clock,
             files: Arc::new(|_, _| Ok(())),
+            reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             index: Mutex::default(),
             wanted: AtomicU64::new(0),
             reading: tokio::sync::Mutex::new(0),
@@ -66,6 +70,15 @@ impl<S: Store> Team<S> {
         files: impl Fn(&Key, &Value) -> Result<(), String> + Send + Sync + 'static,
     ) -> Self {
         Self { files: Arc::new(files), ..self }
+    }
+
+    /// The same team, which reads small files with this function, by their SHA-256. Without it there are no bundles.
+    pub fn with_reader(self, read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
+        Self { reader: Arc::new(read), ..self }
+    }
+
+    pub(crate) fn small_file(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        (self.reader)(sha256)
     }
 
     /// Reads everything there is, so that the first question does not have to wait for it. Call it when a workspace
@@ -189,6 +202,7 @@ impl<S: Store> Team<S> {
         for (key, entry, stage) in index.stages(now) {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
+                || (ask.questions && entry.question.is_none())
                 || ask
                     .scope
                     .as_ref()

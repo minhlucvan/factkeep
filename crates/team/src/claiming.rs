@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
     Applied, Artifact, At, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State,
-    Store, StoreError, Task, Timestamp, Version, Write,
+    Status, Store, StoreError, Task, Timestamp, Version, Write,
 };
-use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, inputs, pages, turn};
+use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, holds, inputs, pages, turn};
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
@@ -58,12 +58,15 @@ impl<S: Store> Team<S> {
     pub async fn claim(&self, who: &Who, ask: &ClaimAsk) -> Result<Option<Claimed>, Error> {
         self.may_work(who, "claiming a task")?;
         let minutes = minutes(ask.minutes)?;
+        if ask.runner && ask.task.is_none() {
+            return Err(Error::Invalid("a runner names the question that it takes: give its task".into()));
+        }
         // What the index says is ready, and the store does not: without this, one bad task could use up all rounds.
         let mut refused = HashSet::new();
         for _ in 0..ROUNDS {
             let agent = self.working_as(who).await?;
             if let Some(task) = &ask.task {
-                match self.claim_one(who, task, minutes, &agent).await? {
+                match self.claim_one(who, task, minutes, &agent, ask.runner).await? {
                     Some(claimed) => return Ok(Some(claimed)),
                     None => continue,
                 }
@@ -78,7 +81,7 @@ impl<S: Store> Team<S> {
                 return Ok(None);
             }
             for task in oldest {
-                match self.claim_one(who, &task, minutes, &agent).await {
+                match self.claim_one(who, &task, minutes, &agent, false).await {
                     Ok(Some(claimed)) => return Ok(Some(claimed)),
                     // Someone was faster. The next one may still be free.
                     Ok(None) => {}
@@ -104,11 +107,31 @@ impl<S: Store> Team<S> {
         key: &Key,
         minutes: u32,
         agent: &WorkingAs,
+        runner: bool,
     ) -> Result<Option<Claimed>, Error> {
         let (version, mut task) = self.read_task(key).await?;
         let not_ready = |why: String| Error::NotReady { task: key.clone(), why };
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));
+        }
+        let mut standing = None;
+        match &task.question {
+            Some(question) if !runner => {
+                return Err(not_ready(format!(
+                    "it asks the tool `{}`, and only `factkeep runner` takes that: claim another one",
+                    question.key()
+                )));
+            }
+            None if runner => {
+                return Err(not_ready("it asks no tool, and a runner takes nothing else".into()));
+            }
+            // One that is held or over is refused below, or given again as it is.
+            Some(question) if self.is_free(&task) => {
+                let taking = self.taking(question).await?;
+                task.inputs = taking.inputs;
+                standing = Some(taking.unmoved);
+            }
+            _ => {}
         }
         let lock_keys: Vec<Key> = task.locks.iter().map(Lock::key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
@@ -145,18 +168,28 @@ impl<S: Store> Team<S> {
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
+        // The tool sees the status of a fact, but nothing may rest on one that is known to be false.
+        let is_false = |key: &Key| {
+            let status = known.get(key).map(|record| record.fact.status);
+            matches!(status, Some(Status::Wrong | Status::Superseded))
+        };
+        if task.question.is_some() {
+            task.inputs.retain(|input| !is_false(&input.key));
+        }
         if let Some(first) = self.index().kept_by(who, key, now) {
             return Err(not_ready(format!(
                 "you asked for it from `{first}`, which you still hold, and it is outside the scope of that task. \
                  Finish that one first, or leave this one to others"
             )));
         }
+        // A script reads neither pages nor playbooks.
         let (applies, unmoved) = match &task.scope {
-            Some(scope) => self.applying(key, scope).await?,
-            None => Default::default(),
+            Some(scope) if task.question.is_none() => self.applying(key, scope).await?,
+            _ => Default::default(),
         };
         task.applies = applies;
-        let (playbooks, more, same) = self.fitting(who, &task).await?;
+        let (playbooks, more, same) =
+            if task.question.is_none() { self.fitting(who, &task).await? } else { Default::default() };
         let applied =
             |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
         task.playbooks.given = playbooks.iter().map(applied).collect();
@@ -185,7 +218,7 @@ impl<S: Store> Team<S> {
                 .push(Expected { version: known.get(&lock).map(|record| record.version), key: lock.clone() });
             writes.push(Write { key: lock, fact: Lock { task: Some(key.clone()), until }.fact() });
         }
-        expected.extend(agent.expected.iter().cloned());
+        expected.extend(agent.expected.iter().cloned().chain(standing));
         // The instructions of an agent may lie where a page does.
         let unmoved = unmoved
             .into_iter()
@@ -198,6 +231,14 @@ impl<S: Store> Team<S> {
             task,
             playbooks,
         }))
+    }
+
+    fn is_free(&self, task: &Task) -> bool {
+        match &task.state {
+            State::Open => true,
+            State::Claimed(claim) => !holds(claim.until, self.now()),
+            State::Waiting(_) | State::Done | State::Dropped(_) => false,
+        }
     }
 
     /// The pages that apply to a scope, and what must not have moved so that they still do. All are read at once.
