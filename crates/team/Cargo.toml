@@ -1,0 +1,31 @@
+[package]
+name = "factkeep-team"
+description = "Tasks, artifacts, pull and push for teams of agents, over any store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+factkeep-app.workspace = true
+factkeep-contract.workspace = true
+factkeep-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+factkeep-conformance.workspace = true
+factkeep-store-memory.workspace = true
+factkeep-store-sqlite.workspace = true
+factkeep-store-vault.workspace = true
+pollster.workspace = true
+rusqlite.workspace = true

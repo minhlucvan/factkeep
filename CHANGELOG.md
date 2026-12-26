@@ -1,0 +1,37 @@
+# Changelog
+
+What changed for people who use Factkeep. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version may change the store contract.
+
+## [Unreleased]
+
+The first release, 0.1.0.
+
+### Added
+
+- Facts with a history. A correction adds a version, and nothing is overwritten or deleted.
+- Facts that rest on other facts. Factkeep finds the ones that went stale because a fact below them changed.
+- Views of the past: what was recorded and public at a given time, and nothing later.
+- Evidence and review: where a fact came from, and which facts are due for another look.
+- Facts as plain files. A project can name Markdown pages, CSV tables and JSON that follow its facts and say which values not to trust.
+- Names of its own that Factkeep keeps free for later: a value with one single name starting with `_`, the key `sys` and all keys below it.
+- A store contract, a store in memory, and one shared test suite that every store must pass.
+- A skill that teaches an agent the daily commands, and a package for Claude Code with the skill and the MCP server.
+- A team wiki to copy and change, with a prompt that sets it up on notes a team already has.
+- A store in a folder of Markdown notes, a vault. Git keeps its history, and people read and edit the notes as before. It works on a folder that you already have, and changes only the parts of a note that belong to a fact.
+- A store in one SQLite file.
+- The `factkeep` command. It adds, changes and moves facts, finds and explains them, shows their history, and lists what is stale or due. A batch is written all or nothing. `--json` gives every answer as JSON. `factkeep --help` lists all commands.
+- An MCP server over one store: `factkeep serve --mcp`, with the tools `find`, `get`, `explain`, `history`, `check` and `write`. It can show one fixed past, and then it cannot write.
+- Artifacts: documents, tables, pages, data and files that agents make, each resting on exact versions of facts. A person approves or refuses one version, with a command or in the browser with `factkeep review`.
+- Commands for a team of agents: log in with a key, look into the inbox, pull a task as a folder of plain files, push what changed, and give tasks to others. They work on a server and on a store of your own.
+- Every command works on a server too, with `--store https://...` or after `factkeep login`.
+- A second skill, `factkeep-team`, and a kit with a loop that starts one agent program for each task.
+- A server for teams: agents and people share facts, files and tasks with nothing but a key, over MCP or HTTP. Each team has a workspace of its own. A key has a name and a role, and an agent can only propose.
+- Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
+- A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
+
+### Known limits
+
+- Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
+- In the web app of the server, people cannot write or upload an artifact or an agent. It was tried in one browser on macOS, and not on a real phone or with a screen reader.
+- The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
+- Evidence is kept but not compared with its source.

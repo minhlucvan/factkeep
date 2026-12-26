@@ -1,0 +1,210 @@
+#![allow(dead_code, reason = "each test file uses a part of this")]
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
+
+pub use factkeep_conformance::block_on;
+use factkeep_contract::{
+    Act, At, Clock, CommitId, Dependency, Fact, Key, Record, State, Store, Task, Timestamp, Version,
+};
+use factkeep_store_memory::MemoryStore;
+use factkeep_store_sqlite::SqliteStore;
+use factkeep_team::shapes::{Assign, ClaimAsk, Claimed, Held, Judge, Made, NewTask, Push, Pushed, Role, Who};
+use factkeep_team::{Error, Team};
+use serde_json::json;
+
+/// A team over one store, with a clock that the test moves.
+pub struct World<S> {
+    pub team: Team<S>,
+    pub store: Arc<S>,
+    pub clock: Clock,
+    time: Arc<AtomicI64>,
+}
+
+pub fn over<S: Store>(open: impl FnOnce(Clock) -> S) -> World<S> {
+    let time = Arc::new(AtomicI64::new("2026-03-01T09:00:00Z".parse::<Timestamp>().unwrap().as_millis()));
+    let read = Arc::clone(&time);
+    let clock: Clock = Arc::new(move || Timestamp::from_millis(read.load(Ordering::SeqCst)).unwrap());
+    let store = Arc::new(open(Arc::clone(&clock)));
+    World { team: Team::new(Arc::clone(&store), Arc::clone(&clock)), store, clock, time }
+}
+
+pub fn in_memory() -> World<MemoryStore> {
+    over(MemoryStore::new)
+}
+
+pub fn in_a_file(folder: &tempfile::TempDir) -> World<SqliteStore> {
+    over(|clock| SqliteStore::open(&folder.path().join("facts.db"), clock).unwrap())
+}
+
+pub fn in_a_vault(folder: &tempfile::TempDir) -> World<factkeep_store_vault::VaultStore> {
+    let git = |args: &[&str]| {
+        let done =
+            std::process::Command::new("git").arg("-C").arg(folder.path()).args(args).output().unwrap();
+        assert!(done.status.success(), "{done:?}");
+    };
+    git(&["init", "--quiet"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@example.com"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    git(&["config", "core.hooksPath", ".git/hooks"]);
+    over(|clock| factkeep_store_vault::VaultStore::open(folder.path(), clock).unwrap())
+}
+
+/// Runs each test over a store in memory and over a file. `cargo test -p factkeep-team -- --ignored vault` runs them
+/// over a vault.
+#[macro_export]
+macro_rules! over_both {
+    ($($test:ident)*) => { $(
+        mod $test {
+            #[test]
+            fn memory() {
+                super::$test($crate::common::in_memory());
+            }
+            #[test]
+            fn sqlite() {
+                let folder = tempfile::tempdir().unwrap();
+                super::$test($crate::common::in_a_file(&folder));
+            }
+            #[test]
+            #[ignore = "a vault makes a Git commit each time, so all of them take two minutes"]
+            fn vault() {
+                let folder = tempfile::tempdir().unwrap();
+                super::$test($crate::common::in_a_vault(&folder));
+            }
+        }
+    )* };
+}
+
+pub fn key(text: &str) -> Key {
+    Key::parse(text).unwrap()
+}
+
+pub fn who(name: &str, role: Role, instance: &str) -> Who {
+    Who { name: key(name), role, instance: instance.into(), chosen: true, model: None }
+}
+
+/// An agent such as `agents/writer`, in the instance `one`.
+pub fn agent(name: &str) -> Who {
+    who(&format!("agents/{name}"), Role::Work, "one")
+}
+
+pub fn ana() -> Who {
+    who("people/ana", Role::Approve, "page")
+}
+
+pub fn new(name: &str) -> NewTask {
+    NewTask {
+        name: name.into(),
+        title: format!("Do {name}"),
+        goal: "Write it down".into(),
+        agent: None,
+        after: Vec::new(),
+        inputs: Vec::new(),
+        locks: Vec::new(),
+        reason: None,
+    }
+}
+
+pub fn after(name: &str, before: &[&str]) -> NewTask {
+    NewTask { after: before.iter().map(|&name| name.into()).collect(), ..new(name) }
+}
+
+pub fn made(name: &str, saw: Option<u64>, text: &str) -> Made {
+    let artifact = json!({"_artifact": {"title": name, "body": {"markdown": text}}});
+    Made { key: key(name), saw: saw.map(Version), artifact }
+}
+
+pub fn nothing(held: Option<&Held>) -> Push {
+    Push {
+        held: held.cloned(),
+        artifacts: Vec::new(),
+        facts: Vec::new(),
+        done: false,
+        note: String::new(),
+        next: Vec::new(),
+    }
+}
+
+pub fn done(held: &Held) -> Push {
+    Push { done: true, note: "Finished".into(), ..nothing(Some(held)) }
+}
+
+pub fn at(name: &str, version: u64) -> Dependency {
+    Dependency { key: key(name), version: Version(version) }
+}
+
+impl<S: Store> World<S> {
+    pub fn later(&self, minutes: i64) {
+        self.time.fetch_add(minutes * 60_000, Ordering::SeqCst);
+    }
+
+    /// Asks for tasks as a person, and gives their keys.
+    pub fn assign(&self, tasks: Vec<NewTask>) -> Vec<Key> {
+        block_on(self.team.assign(&ana(), &Assign { tasks, from: None })).unwrap().tasks
+    }
+
+    pub fn try_assign(&self, who: &Who, tasks: Vec<NewTask>, from: Option<&Held>) -> Result<Vec<Key>, Error> {
+        block_on(self.team.assign(who, &Assign { tasks, from: from.cloned() })).map(|made| made.tasks)
+    }
+
+    /// Claims the oldest task.
+    pub fn claim(&self, who: &Who) -> Option<Claimed> {
+        block_on(self.team.claim(who, &ClaimAsk::default())).unwrap()
+    }
+
+    pub fn claim_named(&self, who: &Who, task: &Key) -> Result<Claimed, Error> {
+        let ask = ClaimAsk { task: Some(task.clone()), minutes: None };
+        block_on(self.team.claim(who, &ask)).map(|claimed| claimed.expect("a named claim gives a task"))
+    }
+
+    pub fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
+        block_on(self.team.push(who, push))
+    }
+
+    /// Says something about one version, as a person who may approve.
+    pub fn judge(&self, name: &str, saw: u64, act: Act) {
+        let text = if act == Act::Approve { String::new() } else { "Not yet".into() };
+        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None, unmoved: Vec::new() };
+        block_on(self.team.review(&ana(), &judge)).unwrap();
+    }
+
+    /// Claims a task and finishes it with nothing to show.
+    pub fn finish(&self, who: &Who, task: &Key) {
+        let claimed = self.claim_named(who, task).unwrap();
+        self.push(who, &done(&claimed.held)).unwrap();
+    }
+
+    pub fn get(&self, name: &str) -> Option<Record> {
+        block_on(self.store.get_many(&[key(name)], At::Latest)).unwrap().remove(0)
+    }
+
+    /// Writes a fact past the team, as another program would.
+    pub fn put(&self, name: &str, fact: Fact) -> Version {
+        self.put_as(factkeep_contract::Author::default(), name, fact)
+    }
+
+    pub fn put_as(&self, by: factkeep_contract::Author, name: &str, fact: Fact) -> Version {
+        let saw = self.get(name).map(|record| record.version);
+        let write = factkeep_contract::Write { key: key(name), fact };
+        let expected = factkeep_contract::Expected { key: key(name), version: saw };
+        block_on(self.store.commit(vec![write], vec![expected], by)).unwrap().versions[0]
+    }
+
+    pub fn task(&self, task: &Key) -> Task {
+        let record = self.get(task.as_str()).unwrap();
+        serde_json::from_value(record.fact.value["_task"].clone()).unwrap()
+    }
+
+    pub fn state(&self, task: &Key) -> State {
+        self.task(task).state
+    }
+
+    /// The number of the last commit, to see whether anything was written.
+    pub fn last(&self) -> CommitId {
+        block_on(self.store.commit(Vec::new(), Vec::new(), factkeep_contract::Author::default()))
+            .unwrap()
+            .commit
+    }
+}

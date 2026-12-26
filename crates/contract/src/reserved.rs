@@ -1,0 +1,65 @@
+//! The names that belong to Factkeep, so that a later version can use one without taking it from anybody.
+//!
+//! A value that is an object with one single name starting with `_` is ours, and so are the key `sys` and every key below it.
+//! A store refuses to write one that this version does not know. Reading never looks at this.
+
+use serde_json::Value;
+
+use crate::{Key, Lock, StoreError, Task};
+
+pub(crate) const ARTIFACT: &str = "_artifact";
+pub(crate) const REVIEW: &str = "_review";
+pub(crate) const TASK: &str = "_task";
+pub(crate) const LOCK: &str = "_lock";
+/// The place of every review.
+pub(crate) const REVIEWS: &str = "sys/reviews";
+
+/// The names a value may have. A new one is one more line here.
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK];
+/// The places below `sys/` that a fact may be in. A new one is one more line here.
+const PLACES: &[&str] = &[REVIEWS, Task::SCOPE, Lock::SCOPE];
+
+/// Refuses a name of ours that this version does not know.
+pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
+    if is_ours(key) && !is_kept(key) {
+        return Err(StoreError::ReservedKey(key.clone()));
+    }
+    let fields = value.as_object().filter(|fields| fields.len() == 1);
+    match fields.and_then(|fields| fields.keys().next()) {
+        Some(name) if name.starts_with('_') && !VALUES.contains(&name.as_str()) => {
+            Err(StoreError::ReservedValue { key: key.clone(), name: name.clone() })
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether a key is in a place where Factkeep keeps something, such as a review or a task. Other facts below `sys`
+/// can only be those that someone had before.
+pub fn is_kept(key: &Key) -> bool {
+    PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
+}
+
+/// Whether a key belongs to a task or a lock. Only a team changes those, because each change has rules of its own.
+pub fn belongs_to_tasks(key: &Key) -> bool {
+    [Task::SCOPE, Lock::SCOPE].iter().any(|place| key.is_within(&Key::known((*place).into())))
+}
+
+/// The name of ours that an object holds, also beside other names. A store takes such an object as plain data, but
+/// it looks like an artifact and is none.
+pub fn mark(value: &Value) -> Option<&'static str> {
+    let fields = value.as_object()?;
+    VALUES.iter().copied().find(|name| fields.contains_key(*name))
+}
+
+pub(crate) fn is_ours(key: &Key) -> bool {
+    key.is_within(&Key::known("sys".into()))
+}
+
+/// Refuses to move a fact into or out of `sys`. A store sees only the writes of a move, so whoever moves a fact
+/// asks this first.
+pub fn check_move(from: &Key, to: &Key) -> Result<(), StoreError> {
+    if is_ours(from) == is_ours(to) {
+        return Ok(());
+    }
+    Err(StoreError::ReservedMove { from: from.clone(), to: to.clone() })
+}

@@ -1,0 +1,361 @@
+//! A server in a folder of its own, and a small client for HTTP.
+
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+pub const WAIT: Duration = Duration::from_secs(60);
+
+pub fn factkeep(args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
+    command.args(args).stdin(Stdio::null());
+    for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
+        command.env_remove(format!("FACTKEEP_{name}"));
+    }
+    command
+}
+
+/// Runs a command that must end by itself. One that goes on is a failure and not a wait without end.
+pub fn run(args: &[&str]) -> Output {
+    let mut child = factkeep(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let end = Instant::now() + Duration::from_secs(60);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > end {
+            child.kill().unwrap();
+            let output = child.wait_with_output().unwrap();
+            panic!("{args:?} did not end: {}", String::from_utf8_lossy(&output.stderr));
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    child.wait_with_output().unwrap()
+}
+
+/// What a command printed. It must have worked.
+pub fn said(args: &[&str]) -> String {
+    let output = run(args);
+    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// The folder of a server with the workspaces `acme` and `beta`.
+pub struct Folder {
+    _temp: TempDir,
+    pub path: PathBuf,
+}
+
+impl Folder {
+    pub fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = Self { path: temp.path().join("team"), _temp: temp };
+        said(&["server", "init", folder.text()]);
+        for name in ["acme", "beta"] {
+            said(&["server", "workspace", "add", name, "--dir", folder.text()]);
+        }
+        folder
+    }
+
+    pub fn text(&self) -> &str {
+        self.path.to_str().unwrap()
+    }
+
+    /// Makes a key and gives its id and itself.
+    pub fn key(&self, workspace: &str, name: &str, role: &str) -> (String, String) {
+        let args = ["--workspace", workspace, "--name", name, "--role", role, "--dir", self.text(), "--json"];
+        let made: Value =
+            serde_json::from_str(&said(&[&["server", "key", "add"], &args[..]].concat())).unwrap();
+        let text = |field: &str| made[field].as_str().unwrap().to_owned();
+        (text("id"), text("secret"))
+    }
+
+    pub fn serve(&self) -> Server {
+        Server::start(&self.path, &[])
+    }
+}
+
+/// A server that runs. It is killed at the end of the test.
+pub struct Server {
+    pub child: Child,
+    pub address: String,
+    pub log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Server {
+    pub fn start(folder: &Path, more: &[&str]) -> Self {
+        let args = [&["server", "run", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"], more].concat();
+        Self::run(factkeep(&args))
+    }
+
+    /// The same on a computer that allows few open files, so that the server takes only 16 clients.
+    #[cfg(unix)]
+    pub fn small(folder: &Path) -> Self {
+        let whole = factkeep(&["server", "run", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"]);
+        let mut small = Command::new("sh");
+        small
+            .args(["-c", r#"ulimit -n 288 && exec "$0" "$@""#])
+            .arg(whole.get_program())
+            .args(whole.get_args());
+        for (name, value) in whole.get_envs() {
+            match value {
+                Some(value) => small.env(name, value),
+                None => small.env_remove(name),
+            };
+        }
+        Self::run(small)
+    }
+
+    fn run(mut command: Command) -> Self {
+        // A group of its own, so that a stop reaches this server and not the tests.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x200);
+        let mut child = command.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
+        let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
+        let first = lines.next().unwrap_or_else(|| panic!("the server ended at once")).unwrap();
+        let address =
+            first.strip_prefix("factkeep: listening on http://").unwrap_or_else(|| panic!("{first}"));
+        let address = address.to_owned();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&log);
+        thread::spawn(move || {
+            for line in lines.map_while(Result::ok) {
+                kept.lock().unwrap().push(line);
+            }
+        });
+        Self { child, address, log }
+    }
+
+    pub fn connect(&self) -> TcpStream {
+        let stream = TcpStream::connect(&self.address).unwrap();
+        stream.set_read_timeout(Some(WAIT)).unwrap();
+        stream
+    }
+
+    /// Sends one request over a connection of its own.
+    pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
+        let mut stream = self.connect();
+        let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n", self.address);
+        for (name, value) in headers {
+            head += &format!("{name}: {value}\r\n");
+        }
+        head += &format!("Content-Length: {}\r\n\r\n", body.len());
+        stream.write_all(head.as_bytes()).unwrap();
+        // A server that refuses early may close before it has read everything.
+        let _ = stream.write_all(body);
+        Answer::read(stream, method == "HEAD").unwrap_or_else(|| panic!("no answer to {method} {path}"))
+    }
+
+    pub fn with(&self, key: &str, method: &str, path: &str, body: &[u8]) -> Answer {
+        self.ask(method, path, &[("Authorization", &format!("Bearer {key}"))], body)
+    }
+
+    /// Speaks as a program that has a name.
+    pub fn post(&self, key: &str, path: &str, body: &Value) -> Answer {
+        let key = format!("Bearer {key}");
+        let headers = [("Authorization", &*key), ("X-Factkeep-Instance", "run-1")];
+        self.ask("POST", path, &headers, body.to_string().as_bytes())
+    }
+
+    /// Writes one new fact and gives the answer.
+    pub fn write(&self, key: &str, fact: &str, value: &Value, status: &str) -> Answer {
+        self.post(key, "/v1/store/commit", &commit(fact, value, status))
+    }
+
+    /// Speaks to `/mcp` as today's clients do.
+    pub fn rpc(&self, key: &str, method: &str, params: &Value) -> Answer {
+        let call = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        self.ask("POST", "/mcp", &mcp_headers(&format!("Bearer {key}")), call.to_string().as_bytes())
+    }
+
+    /// Calls a tool. `Err` holds what it said when it refused.
+    pub fn tool(&self, key: &str, name: &str, given: &Value) -> Result<Value, Value> {
+        self.tool_as(key, None, name, given)
+    }
+
+    /// The same for a program that may send a name of its own.
+    pub fn tool_as(&self, key: &str, run: Option<&str>, name: &str, given: &Value) -> Result<Value, Value> {
+        let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": name, "arguments": given}});
+        let key = format!("Bearer {key}");
+        let mut headers = mcp_headers(&key).to_vec();
+        headers.extend(run.map(|run| ("X-Factkeep-Instance", run)));
+        let answer = self.ask("POST", "/mcp", &headers, call.to_string().as_bytes()).json();
+        let Some(text) = answer["result"]["content"][0]["text"].as_str() else { return Err(answer) };
+        let said = serde_json::from_str(text).unwrap();
+        if answer["result"]["isError"] == true { Err(said) } else { Ok(said) }
+    }
+
+    /// Asks the program to stop, as a system does.
+    pub fn stop(&self) {
+        let id = self.child.id();
+        let mut command = if cfg!(windows) {
+            // Windows has no such signal, and only a call of the system sends Ctrl-Break, which is event 1.
+            let script = format!(
+                "$k = Add-Type -PassThru -Name Keys -MemberDefinition '[DllImport(\"kernel32.dll\")] public static \
+                 extern bool GenerateConsoleCtrlEvent(uint what, uint group);'; \
+                 if (-not $k::GenerateConsoleCtrlEvent(1, {id})) {{ exit 1 }}"
+            );
+            let mut command = Command::new("powershell");
+            command.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+            command
+        } else {
+            let mut command = Command::new("kill");
+            command.args(["-TERM", &id.to_string()]);
+            command
+        };
+        assert!(command.status().unwrap().success());
+    }
+
+    /// The code that the program ended with.
+    pub fn ended(&mut self) -> Option<i32> {
+        let start = Instant::now();
+        while start.elapsed() < WAIT {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status.code();
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        panic!("the server did not end");
+    }
+}
+
+pub fn mcp_headers(key: &str) -> [(&str, &str); 4] {
+    [
+        ("Authorization", key),
+        ("Content-Type", "application/json"),
+        ("Accept", "application/json, text/event-stream"),
+        ("MCP-Protocol-Version", "2025-06-18"),
+    ]
+}
+
+pub fn commit(fact: &str, value: &Value, status: &str) -> Value {
+    json!({
+        "writes": [{"key": fact, "fact": {"value": value, "kind": "observed", "status": status}}],
+        "expected": [{"key": fact, "version": null}],
+    })
+}
+
+#[derive(Debug)]
+pub struct Answer {
+    pub status: u16,
+    pub head: String,
+    pub body: Vec<u8>,
+}
+
+impl Answer {
+    /// Reads one answer. `None` means that the connection ended without one.
+    pub fn read(stream: TcpStream, only_head: bool) -> Option<Self> {
+        let mut stream = BufReader::new(stream);
+        let mut head = String::new();
+        loop {
+            let mut line = String::new();
+            if stream.read_line(&mut line).ok()? == 0 {
+                return None;
+            }
+            if line == "\r\n" {
+                break;
+            }
+            head += &line;
+        }
+        let status = head.split(' ').nth(1)?.parse().ok()?;
+        let mut answer = Self { status, head, body: Vec::new() };
+        let length = answer.header("content-length").map_or(0, |length| length.parse().unwrap());
+        if !only_head {
+            answer.body = vec![0; length];
+            stream.read_exact(&mut answer.body).ok()?;
+        }
+        Some(answer)
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.head.lines().skip(1).find_map(|line| {
+            let (found, value) = line.split_once(':')?;
+            found.eq_ignore_ascii_case(name).then(|| value.trim())
+        })
+    }
+
+    pub fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap_or_else(|_| panic!("{}{}", self.head, self.text()))
+    }
+
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
+
+    /// The answer, if it has this status.
+    #[track_caller]
+    pub fn is(self, status: u16) -> Self {
+        assert_eq!(self.status, status, "{}{}", self.head, self.text());
+        self
+    }
+
+    #[track_caller]
+    pub fn refused(&self, status: u16, code: &str) {
+        assert_eq!((self.status, self.json()["code"].as_str().unwrap()), (status, code), "{}", self.text());
+    }
+}
+
+/// Counts answers, so that a test can end a server in the middle of the work however fast the computer is.
+#[derive(Clone, Default)]
+pub struct Counter(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Counter {
+    pub fn add(&self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn now(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn reach(&self, many: usize) {
+        let start = Instant::now();
+        while self.now() < many {
+            assert!(start.elapsed() < WAIT, "the work does not go on");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+/// Every file below a folder, with its bytes.
+pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut all = Vec::new();
+    for entry in fs::read_dir(folder).unwrap().flatten() {
+        if entry.path().is_dir() {
+            all.extend(everything(&entry.path()));
+        } else {
+            let bytes = match fs::read(entry.path()) {
+                // Windows lets nobody read what a running server has locked. Its lock file must be empty.
+                Err(error) if cfg!(windows) && error.raw_os_error() == Some(33) => {
+                    assert_eq!(fs::metadata(entry.path()).unwrap().len(), 0, "{:?}", entry.path());
+                    Vec::new()
+                }
+                read => read.unwrap(),
+            };
+            all.push((entry.path(), bytes));
+        }
+    }
+    all
+}
+
+pub fn contains(bytes: &[u8], word: &str) -> bool {
+    bytes.windows(word.len()).any(|part| part == word.as_bytes())
+}
+
+/// The SHA-256 of some words that the tests send. The program says what it is when it takes a file, so a wrong one
+/// here would fail at once.
+pub const HELLO: (&[u8], &str) =
+    (b"hello file", "f3877e8a3d98f809d9f844060fbea2864a4b66980a22ff22297014d0c168db2e");

@@ -1,0 +1,126 @@
+# Limits
+
+What does not work in Factkeep 0.1, what can surprise you, and what nobody has tested yet.
+
+## Not there yet
+
+- **No release.** There is no download and no package. You build it from this repository.
+- **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
+- **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
+- **No encryption.** The rights on your files are the only protection.
+- **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
+- **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
+- **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
+- **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
+- **No command to copy a store** from a vault to SQLite or back.
+- **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
+
+## Names that belong to Factkeep
+
+Some names are kept for Factkeep, so that a later version can use them without changing your facts:
+
+- **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
+- **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
+
+This version knows `_artifact`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks and locks change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+
+`find`, `check`, `due` and `get` without a key leave out what is in those three places. Name one to see it: `factkeep find --scope sys/reviews`.
+
+Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
+
+- Factkeep cannot write a note in that folder, or a note `sys.md`. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename it yourself and commit. The keys of the notes change with it.
+- The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
+- Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
+
+## Reserved for later
+
+Version 0.1 stores this like any other data, but a later version will give it a meaning of its own. Do not use it for something else:
+
+- a source of evidence that starts with `=`
+
+The names of fields and settings can still change before 1.0. The [changelog](../CHANGELOG.md) will say so.
+
+## Vaults
+
+- The folder must be inside a Git repository with its full history. A shallow clone and a bare repository are refused.
+- Git needs `user.name` and `user.email`. On some computers Git guesses them from your computer's name, and then the commits have a strange author.
+- `--dry-run` does not look at the state of the notes in Git. It can say that a change would be written when the real one is refused.
+- Factkeep writes one Git commit for each change. Your Git hooks run each time and can refuse it.
+- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists. The next write by Factkeep removes that lock. The note can stay staged, and then you commit it or throw it away.
+- A note with changes that are not committed cannot be written, and no new fact can rest on it.
+- Nothing can be written during a merge or a rebase, or when no branch is checked out. Reading still works.
+- **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.
+- **Dates come from Git.** The recorded date is the date of the commit, and a person can set that to anything. If one commit has a date in the future, all commits after it get at least that date. Do not use `--as-of` on a vault as proof against someone who can change the repository.
+- **A public date stays when you change a value by hand.** The commands clear it. In your editor, correct the date in the note as well, or `--public-by` shows the new value too early.
+- **A new value clears the warning of a note with links.** If a note names its sources as links, such as `[[hosting]]`, Factkeep takes a new value as worked out from the newest versions. It cannot know whether you really looked at them. Other edits keep the warning.
+- If the program is killed in the middle of a write, the changed note can stay without a commit, and a file such as `.factkeep-123-0.tmp` can stay beside it. No recorded fact is lost. Look at `git status`: commit or undo the note, and delete the file.
+- `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
+- If you rename a file, its key changes and its history starts again, unless the note has a `key` field.
+- Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.
+- An unknown word in `status` is reported only if the note also has a field that belongs to Factkeep. Else the note is taken for a page.
+
+## SQLite
+
+- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you.
+- The program must be able to write in the folder, also when you only read.
+- Keep the file on a disk of the computer itself. A network drive was not tested.
+- A newer version of Factkeep can upgrade the file. An older one then refuses it.
+
+## The review app
+
+- It has been used only in Chromium, on macOS. Safari, Firefox, a real phone and a screen reader were not tested.
+- An agent that runs as you, without a sandbox, can read your seal key and forge an approval.
+- A page in HTML can hide words with its own styles. The app does not notice.
+- **Decisions and comments do not move with an artifact.** After `factkeep mv` the artifact waits for you under its new key, with no sign that you refused or approved it before. The page of the old key, listed as superseded, still shows what you decided and wrote. An agent that runs `factkeep check` still finds an open comment and a refusal.
+- In a folder of files, a comment is about a whole file, not about a place in it. A page in a folder is shown without the styles and pictures beside it.
+- If the store moves to another folder or another computer, its approvals no longer count.
+- A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
+
+## Tasks and their folders
+
+- **The computer must trust the certificate of the server.** Factkeep uses the certificates of the system. A small container often has none: install the package `ca-certificates` in it.
+- **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
+- `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
+- **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
+- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
+- On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
+- On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
+- A file can have at most 100 MB. A server can allow less.
+- **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
+- `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
+- On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
+- `factkeep review` works on a store on your computer. A server has its own [web app](server.md#the-web-app). What was approved there does not count in `factkeep review` on a copy, because it has no seal of yours.
+- The web app draws a chain of up to 60 tasks as a picture and shows a longer one as a list. The list has about 500 tasks before a task and 500 after it, and 200 others that those after it also wait for.
+- **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
+- `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
+- Without a server, `approved by` is only what the writer said, as with every name. Over MCP, an agent reads who refused a version and why, but not who approved it.
+
+## Teams of agents
+
+- **An agent can write without a task.** It needs a place for its own notes. All it writes is a proposal. Use a lock to keep others away from a key while a task works on it.
+- **A lock is for one exact key,** not for the keys below it. The team, the command line and the MCP server respect it. A program that uses a store directly, or a person who edits a note by hand, does not.
+- **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions. In a vault, a commit that names no agent belongs to the Git user, so a decision written that way counts as a person's. Let only the server commit there.
+- A claim lasts at most 240 minutes. The clocks of two computers may differ by up to 5 minutes. If they differ more, a claim can end too early.
+- A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for. A push has at most 1,000 facts and artifacts. A key has at most 500 characters.
+- **An agent may choose the name of its instance.** An agent that asks for a task without naming its claim is counted by that name. If it invents a new one each time, the limit of 10 tasks that ask for each other does not stop it. Then only the limit of 1,000 unfinished tasks does. The same happens on the command line without a server if your own settings folder cannot be written.
+- **Without a chosen name, all instances of an agent count as one.** So one of them can reach the limit of 10 because of what another one did in the last 24 hours. Give each run a name of its own to avoid that.
+- A program keeps a list of all tasks in memory, and reads all of them when it starts.
+
+## Dates
+
+- `utc_offset` is a fixed number. It does not follow summer time.
+- A fact without a public date counts as public from the day it was recorded. So `--public-by` can show less than was really public, but it should not show more.
+- That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
+
+## Not tested
+
+- **Linux and Windows.** We have used Factkeep only on macOS.
+- **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
+- Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
+- Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.
+- Notes that people have kept for years. Our tests use invented notes, up to 3,300 of them.
+- A real power cut, a full disk, a read-only file and a damaged SQLite file. For a power cut we killed the program and cut the file short instead.
+- Facts of many kilobytes, and SQLite files that are larger than the memory.
+
+If something here stops you, or something else does, please open an issue. For a security problem, follow [SECURITY.md](../SECURITY.md).

@@ -8,16 +8,137 @@ use crate::{Finding, notes};
 
 /// Which crates each crate may use. This is the one home of the import rules.
 const MAY_USE: &[(&str, &[&str])] = &[
-    ("factkeep-contract", &["serde", "serde_json", "thiserror"]),
-    ("factkeep-core", &["factkeep-contract"]),
+    ("factkeep-contract", &["jiff", "serde", "serde_json", "thiserror"]),
+    ("factkeep-core", &["factkeep-contract", "pulldown-cmark"]),
     ("factkeep-store-memory", &["factkeep-contract"]),
+    ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
+    ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),
+    ("factkeep-store-remote", &["factkeep-contract", "rustls", "serde", "serde_json", "ureq"]),
+    (
+        "factkeep-app",
+        &[
+            "factkeep-contract",
+            "factkeep-core",
+            "factkeep-store-memory",
+            "factkeep-store-remote",
+            "factkeep-store-sqlite",
+            "factkeep-store-vault",
+            "serde",
+            "serde_json",
+            "sha2",
+            "thiserror",
+            "toml",
+        ],
+    ),
+    (
+        "factkeep-mcp",
+        &["factkeep-app", "factkeep-contract", "pollster", "rmcp", "serde", "serde_json", "tokio"],
+    ),
+    (
+        "factkeep",
+        &[
+            "clap",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-mcp",
+            "factkeep-review",
+            "factkeep-server",
+            "factkeep-store-remote",
+            "factkeep-team",
+            "pollster",
+            "serde",
+            "serde_json",
+            "tempfile",
+        ],
+    ),
+    // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
+    // `tokio-util` sends files without reading them whole. `sha2` and `getrandom` are for keys and files, and
+    // `rusqlite` keeps the keys, which are no facts. `rustix` asks the system for enough open files.
+    (
+        "factkeep-server",
+        &[
+            "axum",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-mcp",
+            "factkeep-review",
+            "factkeep-store-sqlite",
+            "factkeep-team",
+            "getrandom",
+            "hyper",
+            "hyper-util",
+            "pollster",
+            "rmcp",
+            "rusqlite",
+            "rustix",
+            "serde",
+            "serde_json",
+            "sha2",
+            "tokio",
+            "tokio-util",
+        ],
+    ),
+    (
+        "factkeep-team",
+        &[
+            "base64",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "serde",
+            "serde_json",
+            "sha2",
+            "tempfile",
+            "thiserror",
+            "tokio",
+        ],
+    ),
+    (
+        "factkeep-review",
+        &[
+            "base64",
+            "factkeep-contract",
+            "factkeep-core",
+            "getrandom",
+            "hmac",
+            "pollster",
+            "rustix",
+            "serde",
+            "serde_json",
+            "sha2",
+            "similar",
+            "thiserror",
+        ],
+    ),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
     ("xtask", &["serde_json"]),
 ];
 
 /// Extra crates allowed in tests only.
-const MAY_USE_IN_TESTS: &[(&str, &[&str])] =
-    &[("factkeep-core", &["serde_json"]), ("factkeep-store-memory", &["factkeep-conformance"])];
+const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
+    ("factkeep-core", &["serde_json"]),
+    ("factkeep-store-memory", &["factkeep-conformance"]),
+    ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),
+    ("factkeep-store-vault", &["factkeep-conformance", "tempfile"]),
+    (
+        "factkeep-store-remote",
+        &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
+    ),
+    ("factkeep-app", &["pollster", "tempfile"]),
+    ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
+    (
+        "factkeep-team",
+        &[
+            "factkeep-conformance",
+            "factkeep-store-memory",
+            "factkeep-store-sqlite",
+            "factkeep-store-vault",
+            "pollster",
+            "rusqlite",
+            "tempfile",
+        ],
+    ),
+];
 
 const PURE: &[&str] = &["crates/contract/src", "crates/core/src"];
 const IMPURE: &[&str] =

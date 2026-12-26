@@ -1,0 +1,215 @@
+//! What stands between the browser and the server in a walk. It signs in, passes everything on, can cut the line, can
+//! start the server again, and lets the walk speak as an agent or press a key.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::browser::Browser;
+use crate::client::{Answer, Folder, Server, WAIT};
+use crate::people::sign_in;
+
+const SCRIPT: &str = include_str!("walk.js");
+/// What a person does with an artifact. The answer comes late here, as over a slow line, so that the news of the act
+/// is always there first.
+const ACTS: [&str; 3] = ["/api/decide", "/api/comment", "/api/settle"];
+const SLOW: Duration = Duration::from_millis(400);
+const KEYS: [(&str, &str); 5] = [
+    ("agents/writer", "work"),
+    ("agents/checker", "work"),
+    ("people/ana", "manage"),
+    ("people/bo", "read"),
+    ("people/cy", "approve"),
+];
+
+/// It is closed at the end of the test, with the server and the browser.
+pub struct Door {
+    pub address: String,
+    room: Arc<Room>,
+}
+
+struct Room {
+    folder: Folder,
+    keys: BTreeMap<String, String>,
+    server: Mutex<Option<Server>>,
+    /// Where the server listens. A request waits up to a minute, so it must not hold the server itself.
+    upstream: Mutex<String>,
+    cookie: Mutex<String>,
+    away: Mutex<bool>,
+    browser: Mutex<Option<Browser>>,
+    say: Mutex<Sender<Value>>,
+}
+
+impl Drop for Door {
+    fn drop(&mut self) {
+        self.room.browser.lock().unwrap().take();
+        self.room.server.lock().unwrap().take();
+    }
+}
+
+impl Door {
+    pub fn open(say: Sender<Value>) -> Self {
+        let folder = Folder::new();
+        let keys = KEYS.map(|(name, role)| (name.to_owned(), folder.key("acme", name, role).1)).into();
+        let server = folder.serve();
+        let room = Arc::new(Room {
+            folder,
+            keys,
+            upstream: Mutex::new(server.address.clone()),
+            server: Mutex::new(Some(server)),
+            cookie: Mutex::default(),
+            away: Mutex::default(),
+            browser: Mutex::default(),
+            say: Mutex::new(say),
+        });
+        room.sign_in("people/ana");
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let own = Arc::clone(&room);
+        thread::spawn(move || {
+            for stream in listener.incoming().map_while(Result::ok) {
+                let room = Arc::clone(&own);
+                thread::spawn(move || room.serve(stream));
+            }
+        });
+        Self { address, room }
+    }
+
+    pub fn give(&self, browser: Browser) {
+        *self.room.browser.lock().unwrap() = Some(browser);
+    }
+}
+
+impl Room {
+    fn sign_in(&self, who: &str) {
+        let server = self.server.lock().unwrap();
+        *self.cookie.lock().unwrap() = sign_in(server.as_ref().unwrap(), &self.keys[who]);
+    }
+
+    /// Answers one request. A connection that ends without an answer is a server that is away.
+    fn serve(&self, stream: TcpStream) -> Option<()> {
+        let mut out = stream.try_clone().ok()?;
+        let mut stream = BufReader::new(stream);
+        let mut first = String::new();
+        stream.read_line(&mut first).ok()?;
+        let mut parts = first.split(' ');
+        let (method, path) = (parts.next()?, parts.next()?);
+        let (mut length, mut kind, mut accept) = (0, String::new(), String::new());
+        loop {
+            let mut line = String::new();
+            if stream.read_line(&mut line).ok()? == 0 {
+                return None;
+            }
+            let Some((name, value)) = line.split_once(':') else { break };
+            match name.to_ascii_lowercase().as_str() {
+                "content-length" => length = value.trim().parse().ok()?,
+                "content-type" => value.trim().clone_into(&mut kind),
+                "accept" => value.trim().clone_into(&mut accept),
+                _ => {}
+            }
+        }
+        let mut body = vec![0; length];
+        stream.read_exact(&mut body).ok()?;
+
+        let own =
+            path.strip_prefix("/walk").filter(|rest| !rest.starts_with(|next: char| next.is_alphabetic()));
+        let answer = match own {
+            Some("/script") => page("text/javascript", SCRIPT),
+            Some(rest) if rest.starts_with("/as/") => {
+                let mut rest = rest["/as/".len()..].splitn(3, '/');
+                let key = self.keys.get(&format!("{}/{}", rest.next()?, rest.next()?))?;
+                let who = format!("Authorization: Bearer {key}\r\nX-Factkeep-Instance: walk\r\n");
+                self.pass(method, &format!("/{}", rest.next()?), &who, &kind, &body)?
+            }
+            Some(rest) if method == "POST" => {
+                self.act(rest, &serde_json::from_slice(&body).ok()?);
+                page("application/json", "{}")
+            }
+            Some(_) => page(
+                "text/html; charset=utf-8",
+                "<!doctype html><title>A walk</title><body><script src=\"/walk/script\"></script>",
+            ),
+            None if *self.away.lock().unwrap() => return None,
+            None => {
+                let who = format!("Cookie: {}\r\nAccept: {accept}\r\n", self.cookie.lock().unwrap());
+                let answer = self.pass(method, path, &who, &kind, &body)?;
+                if ACTS.contains(&path) {
+                    thread::sleep(SLOW);
+                }
+                answer
+            }
+        };
+        let mut head = answer.head;
+        write!(head, "Content-Length: {}\r\nConnection: close\r\n\r\n", answer.body.len()).ok()?;
+        out.write_all(head.as_bytes()).ok()?;
+        out.write_all(&answer.body).ok()
+    }
+
+    /// Does what the walk asks for.
+    fn act(&self, what: &str, given: &Value) {
+        match what {
+            "/set" => {
+                if let Some(who) = given["who"].as_str() {
+                    self.sign_in(who);
+                }
+                if let Some(away) = given["away"].as_bool() {
+                    *self.away.lock().unwrap() = away;
+                }
+            }
+            "/restart" => {
+                let mut server = self.server.lock().unwrap();
+                // Two servers never run on one folder.
+                server.take();
+                let again = self.folder.serve();
+                again.address.clone_into(&mut self.upstream.lock().unwrap());
+                *server = Some(again);
+            }
+            "/press" => self.browser.lock().unwrap().as_mut().unwrap().press(given["key"].as_str().unwrap()),
+            "/say" => self.say.lock().unwrap().send(given.clone()).unwrap_or_default(),
+            other => {
+                let failed = json!({"failed": format!("the door knows no {other}")});
+                self.say.lock().unwrap().send(failed).unwrap_or_default();
+            }
+        }
+    }
+
+    /// Passes a request on as if it came to the server itself.
+    fn pass(&self, method: &str, path: &str, who: &str, kind: &str, body: &[u8]) -> Option<Answer> {
+        let to = self.upstream.lock().unwrap().clone();
+        let mut stream = TcpStream::connect(&to).ok()?;
+        stream.set_read_timeout(Some(WAIT)).ok()?;
+        let origin =
+            if who.starts_with("Cookie") { format!("Origin: http://{to}\r\n") } else { String::new() };
+        let kind = if kind.is_empty() { String::new() } else { format!("Content-Type: {kind}\r\n") };
+        write!(
+            stream,
+            "{method} {path} HTTP/1.1\r\nHost: {to}\r\nConnection: close\r\n{who}{origin}{kind}Content-Length: {}\r\n\r\n",
+            body.len()
+        )
+        .ok()?;
+        stream.write_all(body).ok()?;
+        let mut answer = Answer::read(stream, method == "HEAD")?;
+        // The walk looks at the page in a frame, which the server forbids to everyone.
+        let ours = ["content-length", "connection", "transfer-encoding", "set-cookie", "x-frame-options"];
+        let lines = answer.head.lines().filter(|line| {
+            let name = line.split(':').next().unwrap_or_default().to_ascii_lowercase();
+            !ours.contains(&name.as_str())
+        });
+        answer.head = lines
+            .map(|line| line.replace("frame-ancestors 'none'", "frame-ancestors 'self'") + "\r\n")
+            .collect();
+        Some(answer)
+    }
+}
+
+fn page(kind: &str, text: &str) -> Answer {
+    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nCache-Control: no-store\r\n");
+    Answer { status: 200, head, body: text.as_bytes().to_vec() }
+}

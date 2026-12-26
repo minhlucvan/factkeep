@@ -2,7 +2,7 @@
 id: D-every-store-is-equal
 type: decision
 date: 2026-12-25
-status: active
+status: superseded
 title: Every store is equal
 ---
 
@@ -20,3 +20,7 @@ A store implements three calls: read many, list, commit. Every store passes the 
 ## What would reverse it
 
 A store people need cannot pass the suite, or passes it too slowly to be useful. Then split the contract openly. Do not weaken a behaviour.
+
+## Updates
+
+- 2026-12-25: replaced by [[D-one-store-contract]], which adds a fourth call.

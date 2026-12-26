@@ -2,54 +2,26 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Key, Record};
 
+use crate::spread::spread;
+
 /// Returns the facts that can no longer be relied on, given the latest record of each fact.
 ///
 /// A fact is stale when something it rests on has a different version now, is missing, or is stale itself.
 pub fn stale(latest: &[Record]) -> BTreeSet<Key> {
     let current: BTreeMap<_, _> = latest.iter().map(|record| (&record.key, record.version)).collect();
-    let mut dependents: BTreeMap<&Key, Vec<&Key>> = BTreeMap::new();
-    let mut found = BTreeSet::new();
-    let mut to_visit = Vec::new();
-    for record in latest {
-        for source in &record.fact.rests_on {
-            dependents.entry(&source.key).or_default().push(&record.key);
-            if current.get(&source.key) != Some(&source.version) && found.insert(record.key.clone()) {
-                to_visit.push(&record.key);
-            }
-        }
-    }
-    while let Some(key) = to_visit.pop() {
-        for dependent in dependents.get(key).into_iter().flatten().copied() {
-            if found.insert(dependent.clone()) {
-                to_visit.push(dependent);
-            }
-        }
-    }
-    found
+    let moved = latest.iter().filter(|record| {
+        record.fact.rests_on.iter().any(|source| current.get(&source.key) != Some(&source.version))
+    });
+    let links = latest
+        .iter()
+        .flat_map(|record| record.fact.rests_on.iter().map(move |source| (&source.key, &record.key)));
+    spread(links, moved.map(|record| &record.key).collect()).into_iter().cloned().collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::{CommitId, Dependency, Fact, Kind, Status, Version};
-
     use super::*;
-
-    fn key(text: &str) -> Key {
-        Key::parse(text).unwrap()
-    }
-
-    fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
-        let rests_on = rests_on
-            .iter()
-            .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
-            .collect();
-        Record {
-            key: key(name),
-            version: Version(version),
-            commit: CommitId(1),
-            fact: Fact { value: 1.into(), kind: Kind::Derived, status: Status::Supported, rests_on },
-        }
-    }
+    use crate::testing::record;
 
     fn stale_names(latest: &[Record]) -> Vec<String> {
         stale(latest).into_iter().map(String::from).collect()

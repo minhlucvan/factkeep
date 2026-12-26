@@ -1,0 +1,200 @@
+# team-app Specification
+
+## Purpose
+
+What people see and do in the browser with the tasks, artifacts, agents and keys of a workspace on a server.
+
+## Requirements
+
+### Requirement: The page belongs to one person and one workspace
+The server SHALL show the app only to a browser that signed in, with the facts, tasks, artifacts, agents and keys of that key's workspace. No address or request MUST reach another workspace.
+
+#### Scenario: Someone is not signed in
+- **WHEN** a browser without a good cookie asks for a page or for any of its data
+- **THEN** it gets the page that asks for a key, or a refusal, and nothing from a workspace
+
+#### Scenario: Someone asks for another workspace
+- **GIVEN** two workspaces with an artifact, a task and a key each
+- **WHEN** a person of one uses the names from the other in every address and act of the app
+- **THEN** each says that there is no such thing, and nothing changes
+
+#### Scenario: The key ends while the page is open
+- **WHEN** a key is ended while its person looks at the app
+- **THEN** the next act is refused, and the page asks them to sign in again
+
+### Requirement: The board shows what waits first
+The board SHALL begin with what only a person can move on: questions, tasks that failed too often, and artifacts and facts that wait for approval. Many facts MUST NOT hide the rest: then one line SHALL say how many there are and lead to them. Below it SHALL show tasks by how far they are, for one agent or one asker if the person chooses so.
+
+#### Scenario: Several things wait
+- **GIVEN** a task with a question, a task that was claimed three times in vain and an artifact that nobody decided on
+- **WHEN** a person opens the app
+- **THEN** all three stand first, each with why it waits, and each opens with one press
+
+#### Scenario: A fact waits
+- **GIVEN** a fact that an agent proposed and that nobody decided on
+- **WHEN** a person opens the app
+- **THEN** it stands with what waits, opens with one press, and is gone after a decision on that version
+
+#### Scenario: Many facts wait
+- **GIVEN** twelve such facts
+- **WHEN** a person opens the app
+- **THEN** one line says that 12 facts wait, stands after the questions and artifacts, and leads to the facts
+
+#### Scenario: Someone looks for one agent's tasks
+- **WHEN** a person chooses an agent, an asker or a state
+- **THEN** only those tasks are listed, with how many there are, and the address can be shared
+
+#### Scenario: There are 10,000 tasks
+- **WHEN** a person opens the board of a workspace with 10,000 tasks
+- **THEN** it shows the counts and the first tasks within a second, and more as they scroll
+
+### Requirement: A task tells its whole story
+A task SHALL show its goal, who holds it and until when, its inputs and outputs at exact versions, the tasks before and after it as a picture, and every step with who did it.
+
+#### Scenario: A person opens a task in a chain
+- **GIVEN** tasks where two come after the first and a last one comes after both
+- **WHEN** a person opens one of the two
+- **THEN** the picture has all four with their states and arrows, in the order in which they were asked for, and each opens its task
+
+#### Scenario: Very many tasks stand beside a chain
+- **GIVEN** followers of a task that also wait for hundreds of other tasks
+- **WHEN** a person opens that task
+- **THEN** the page names a part of the others and says how many more there are
+
+#### Scenario: A person follows an output
+- **WHEN** a person opens an output of a task that has changed since
+- **THEN** they see the exact version that the task gave
+
+### Requirement: A person moves tasks on
+A key that may approve SHALL answer a question, reopen and drop a task, and make one task, a sequence, or several that run at once and one after them. An act on a task that has changed since the person saw it MUST be refused and show the new state.
+
+#### Scenario: A person answers a question
+- **WHEN** a person answers a task that waits
+- **THEN** the task is open again, and the agent that claims it reads the answer
+
+#### Scenario: Someone was faster
+- **GIVEN** two people who look at the same question
+- **WHEN** both answer
+- **THEN** the second is told that the task moved, their words are kept, and only the first answer counts
+
+#### Scenario: A person makes several tasks
+- **WHEN** a person makes three tasks that run at once and one that joins them
+- **THEN** all four are made or none, and the last waits for the three
+
+### Requirement: Artifacts are reviewed in the app
+The app SHALL show artifacts as the review app does, with the task, the agent's version and the inputs that made each version. A decision or comment SHALL carry the name on the person's key.
+
+#### Scenario: A person approves on the server
+- **WHEN** a person with a key that may approve accepts a version
+- **THEN** it is approved under the name on their key, also for others and after a new start of the server
+
+#### Scenario: Someone who may approve writes an artifact as supported
+- **WHEN** a person with a key that may approve writes a version as `supported`
+- **THEN** it waits like any other, until a person decides on that exact version
+
+#### Scenario: A person refuses an older version
+- **GIVEN** an artifact or agent whose newest version is approved
+- **WHEN** a person then refuses an older version
+- **THEN** the newest one is still approved, in the app and for a claim
+
+#### Scenario: An approved artifact was stored as a proposal
+- **WHEN** a person opens an artifact that is stored as `proposed` or `supported`
+- **THEN** its top names only the decision, and the stored status stands with everything that is stored
+
+#### Scenario: An artifact warns about itself
+- **WHEN** an artifact is stored as `wrong`, `superseded` or `disputed`
+- **THEN** its top shows that status too
+
+#### Scenario: An agent tries to approve
+- **WHEN** a key of an agent, or one that may only read or work, sends a decision, a comment or a fact that looks like one
+- **THEN** it is refused, and the artifact still waits
+
+#### Scenario: Something changed under the artifact
+- **WHEN** a person approves an artifact after a fact under it moved, or after a newer version arrived
+- **THEN** nothing is written, and the app says what changed, also when both happen at the same moment
+
+#### Scenario: A person comments, refuses and settles
+- **WHEN** a person comments on a version, refuses it with no more words, and settles the comment
+- **THEN** each carries the name on their key, and the comment no longer asks for anything
+
+#### Scenario: A person refuses without a reason
+- **WHEN** a person refuses a version without words and has no open comment of their own on it
+- **THEN** nothing is written, and the app asks what is wrong, also if someone else commented
+
+#### Scenario: Someone wonders who made it
+- **WHEN** a person opens an artifact that a task gave
+- **THEN** they see that task by its title and can open it, the version of the agent that worked, and the inputs at their versions
+
+#### Scenario: Something only names a task
+- **WHEN** an agent writes an artifact that names a task as its evidence, and that task did not give it
+- **THEN** the app shows the name as evidence, and does not say that the task made it
+
+#### Scenario: An artifact names large files
+- **WHEN** a person opens a folder, a picture or a page whose bytes are files of the workspace
+- **THEN** they are shown as in the review app, and a file that is too large to show can be saved
+
+### Requirement: A person looks after the agents
+The app SHALL show each agent with its approved version, the version that waits, what its instances work on now, and for a key that may manage, its keys. Such a key SHALL make and end keys of its own workspace.
+
+#### Scenario: A new version of an agent waits
+- **GIVEN** an agent with an approved version and a newer one
+- **WHEN** a person opens the agents
+- **THEN** both versions are named, and one press compares them
+
+#### Scenario: A person takes back every approval of an agent
+- **WHEN** no version of an agent is approved any more, though one was
+- **THEN** the page says that the agent gets no task, and a claim by that agent is refused
+
+#### Scenario: A person makes a key
+- **WHEN** a person who may manage makes a key for an agent
+- **THEN** the key is shown once and works, and no later page or request shows it again
+
+#### Scenario: A person makes a key for an agent
+- **WHEN** a person writes the name of an agent into the form for a key
+- **THEN** the form offers only to work and to read, and a refusal for a wrong role names no option of the command line
+
+#### Scenario: A person ends a key
+- **WHEN** a person who may manage ends a key of the workspace
+- **THEN** its next request is refused, and the key of the person's own page and keys of other workspaces cannot be ended here
+
+#### Scenario: A key may not manage
+- **WHEN** a key that may only read, work or approve asks for keys, or tries to make or end one
+- **THEN** it is refused and learns of no key
+
+### Requirement: The app follows what happens
+Every page SHALL show a change by anyone within a few seconds, without a new start of the page. What a person is typing, and where the keyboard is, MUST stay. A text that they read MUST not change under them: the page offers the new version.
+
+#### Scenario: An agent works while someone looks
+- **WHEN** an agent claims a task, asks a question or pushes an artifact
+- **THEN** the board and the activity show it with who did it, and an open answer keeps its words
+
+#### Scenario: The server was away
+- **WHEN** a page cannot reach the server for a while
+- **THEN** the page says so, goes on by itself, and shows what changed meanwhile
+
+#### Scenario: The server started again
+- **WHEN** the server stops and starts again while a page is open
+- **THEN** the page says that the person must sign in again, and keeps what they typed until they do
+
+#### Scenario: A person decides while they look
+- **WHEN** a person approves, refuses, comments on or settles something in the artifact they read
+- **THEN** the page shows the result, and never offers their own act as news
+
+### Requirement: Stored text can do nothing
+Everything in a workspace SHALL be shown as text. A page or drawing that an agent made SHALL be closed in as in the review app. The app MUST load nothing from another computer.
+
+#### Scenario: Names and goals hold markup
+- **GIVEN** tasks, artifacts, agents and notes whose texts hold tags, scripts, addresses and signs that turn the reading direction
+- **WHEN** a person opens every page of the app
+- **THEN** they see those texts as they are written, nothing runs, and no request leaves for another computer
+
+#### Scenario: An agent's page tries to act
+- **WHEN** a person opens a page of an agent that has scripts, forms and links to the server
+- **THEN** none of it runs or sends anything, and its address shows nothing without the cookie of the workspace
+
+### Requirement: Everyone can use it
+Every act SHALL be possible with the keyboard alone and on a phone, in light and in dark, and each state SHALL be named in words and not only by color.
+
+#### Scenario: A phone and a keyboard
+- **WHEN** a person uses each page 375 pixels wide, or with the keyboard only
+- **THEN** nothing is cut off, everything can be reached and pressed, and it is visible where the keyboard is

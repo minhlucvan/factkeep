@@ -1,0 +1,105 @@
+/* The pages for a team. Colors, buttons, cards and rows come from the style of the review app. */
+header { flex-wrap: wrap; gap: .3rem 1.1rem; }
+header nav { display: flex; gap: .2rem 1rem; }
+header nav a { color: var(--soft); text-decoration: none; padding: .15rem 0; border-bottom: 2px solid transparent; }
+header nav a:hover { color: var(--ink); }
+header nav a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--act); }
+header .me { order: 3; margin-inline-start: auto; display: flex; align-items: baseline; gap: .8rem; color: var(--soft); font-size: 13px; }
+header .where { flex: 0 1 auto; max-width: 40ch; }
+
+.team { max-width: 900px; margin: 0 auto; }
+.team h1 { font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.team h2 { margin: 1.7rem 0 .45rem; font-size: 15px; font-weight: 650; }
+.team h2 .soft { font-weight: 400; }
+.team .title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.team .words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.team .card h2 { margin-top: 0; }
+.team .row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .7rem; }
+
+.state.working { color: var(--good); } .state.quiet { color: var(--soft); }
+.rows .why { grid-column: 1 / -1; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.rows.tasks > li { content-visibility: auto; contain-intrinsic-size: auto 62px; }
+.rows .about bdi { min-width: 0; }
+.more { margin-top: .8rem; text-align: center; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { padding: .25rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: inherit; font-size: 14px; text-decoration: none; }
+.chip:hover { background: var(--rise); }
+.chip[aria-current] { border-color: var(--act); background: var(--act-soft); font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; margin: .8rem 0; }
+.field { display: grid; gap: .2rem; min-width: 0; }
+.field > span:first-child { font-size: 13px; font-weight: 600; }
+.field + .field { margin-top: .8rem; }
+.choices .field + .field { margin-top: 0; }
+.team select, .team input:not([type="radio"]), .team textarea {
+  width: 100%; min-width: 0; padding: .42rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); color: inherit; font: inherit;
+}
+.team .card input, .team .card textarea, .team .card select { background: var(--paper); }
+.team select { max-width: 24rem; }
+.team textarea { display: block; min-height: 5.5rem; resize: vertical; }
+.team fieldset { min-width: 0; margin: 1rem 0 0; }
+.team legend { font-weight: 650; padding: 0 .3rem; }
+.shapes { border: 0; padding: 0; display: grid; gap: .4rem; }
+.shapes legend { padding: 0; margin-bottom: .3rem; }
+.shapes label { display: flex; gap: .5rem; align-items: baseline; }
+
+.task > .about { display: flex; flex-wrap: wrap; gap: 0 .9rem; margin: .35rem 0 1rem; color: var(--soft); font-size: 13px; }
+.task > .alert { margin-bottom: .8rem; }
+.act { margin-top: .8rem; }
+.act > summary { cursor: pointer; color: var(--act); }
+.act > .card { margin-top: .5rem; }
+.card.act textarea { margin-top: 0; }
+.goal { max-width: 75ch; }
+.facts-of { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; margin-top: 1.4rem; }
+.facts-of > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .8rem; }
+.plain-list > li { padding: .15rem 0; overflow-wrap: anywhere; }
+.plain-list.long { max-height: 24rem; overflow-y: auto; }
+.steps { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
+
+.chain { overflow-x: auto; padding: .7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
+.chain svg { display: block; margin: 0 auto; }
+.arrow { fill: none; stroke: var(--soft); stroke-width: 1.5; }
+.arrow.asked { stroke-dasharray: 4 4; }
+.tip { fill: var(--soft); }
+.node rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
+.node:hover rect { fill: var(--rise); }
+.node.own rect { stroke: var(--act); stroke-width: 2.5; fill: var(--act-soft); }
+.node:focus-visible { outline: none; }
+.node:focus-visible rect { stroke: var(--act); stroke-width: 3.5; }
+.node-title { fill: var(--ink); font: 600 13px var(--text); }
+.node-state { fill: var(--soft); font: 12px var(--text); }
+.node.moved .node-state { fill: var(--warn); } .node.approved .node-state, .node.working .node-state { fill: var(--good); }
+.node.refused .node-state { fill: var(--bad); }
+
+.cards { display: grid; gap: .8rem; }
+.agent h3 { font-size: 15px; overflow-wrap: anywhere; }
+.agent > * + * { margin-top: .4rem; }
+.agent li.alert { padding: .6rem .8rem; }
+.secret { margin-top: 1rem; border-color: var(--act); }
+.secret .code { margin-top: .6rem; font-family: var(--code); }
+.activity { margin-top: .8rem; }
+.activity > li { padding: .55rem .9rem; }
+.rows.activity a { display: inline; padding: 0; color: var(--act); }
+.rows.activity a:hover { background: none; text-decoration: underline; }
+.activity .top { display: flex; justify-content: space-between; gap: 1rem; }
+.activity .top > span { min-width: 0; overflow-wrap: anywhere; }
+.activity time { flex: none; color: var(--soft); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fresh { animation: fresh 2s ease-out; }
+  @keyframes fresh { from { background: var(--act-soft); } }
+}
+
+@media (max-width: 900px) {
+  header nav { order: 4; width: 100%; justify-content: space-between; }
+  header nav a { padding: .4rem 0; }
+  header .where { display: none; }
+  #news { top: 5.2rem; }
+  html { scroll-padding-top: 7rem; }
+  .chip { padding: .4rem .8rem; }
+  .choices .field { flex: 1 1 100%; }
+  .team select { max-width: none; }
+  .team select, .team input:not([type="radio"]), .team textarea { font-size: 16px; padding: .55rem .6rem; }
+  .facts-of > div { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .activity .top { flex-direction: column; gap: 0; }
+}
+.origin { margin: .1rem 0 .6rem; }

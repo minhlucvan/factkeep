@@ -1,0 +1,53 @@
+//! The Factkeep tools for agents, over the Model Context Protocol.
+//!
+//! [`tools`] says what an agent can call, [`calls`] does it, [`shown`] keeps the answers short, and [`server`]
+//! carries the messages. Nothing here prints to standard output: it belongs to the protocol.
+
+mod calls;
+mod server;
+mod shown;
+mod tools;
+
+use factkeep_app::{Error, Facts, View};
+use factkeep_contract::{Author, Store};
+use pollster::block_on;
+use rmcp::model::{JsonObject, Tool};
+
+pub use calls::{Writes, nested};
+pub use tools::instructions;
+
+/// Serves the facts over standard input and output until the client closes the connection.
+///
+/// The view is fixed here, once. In a past view no tool writes, and nothing can reach a later fact. Days in a
+/// call are `utc_offset` minutes ahead of UTC. If the author has no agent, each write takes the name
+/// that its client gives itself.
+pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author) -> Result<(), Error> {
+    let (seen, notes) = (facts.at(view)?, facts.at(view)?);
+    let problems =
+        Box::new(move || Ok([notes.problems()?.unwrap_or_default(), block_on(notes.behind())?].concat()));
+    server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, problems))
+}
+
+/// The tools for the latest facts, for a server that carries the messages itself. Days are in UTC.
+pub struct Tools<S>(calls::Calls<S>);
+
+impl<S: Store> Tools<S> {
+    /// The tools for someone who may write this much. The facts already name their author.
+    pub fn new(facts: Facts<S>, writes: Writes, author: Author) -> Self {
+        // Only a vault has notes, and no server has a vault.
+        let problems = Box::new(|| Ok(Vec::new()));
+        Self(calls::Calls::new(facts, View::Latest, writes, 0, author, problems))
+    }
+
+    /// What this caller may use.
+    pub fn list(&self) -> Vec<Tool> {
+        tools::Name::of(self.0.writes).map(tools::Name::tool).collect()
+    }
+
+    /// Calls a tool, which may block. `None` means that this caller has no such tool. Both the answer and the
+    /// refusal are JSON.
+    pub fn call(&self, tool: &str, given: JsonObject) -> Option<Result<String, String>> {
+        let tool = tools::Name::of(self.0.writes).find(|name| name.as_str() == tool)?;
+        Some(self.0.call(tool, given, None))
+    }
+}

@@ -1,0 +1,28 @@
+[package]
+name = "factkeep-app"
+description = "What people and agents can ask of Factkeep, over any store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+factkeep-contract.workspace = true
+factkeep-core.workspace = true
+factkeep-store-memory.workspace = true
+factkeep-store-remote.workspace = true
+factkeep-store-sqlite.workspace = true
+factkeep-store-vault.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+tempfile.workspace = true

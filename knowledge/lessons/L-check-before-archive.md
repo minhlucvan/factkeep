@@ -14,4 +14,4 @@ A script that edited the plan stopped half way, and the next command archived th
 
 ## Step changed
 
-Step 8 of `.agents/skills/factkeep-change/SKILL.md` now runs only when step 7 passed and `verification.md` is complete.
+`cargo xtask archive` runs every check before it archives, and refuses if one fails. The first fix was a sentence in the skill. It did not hold: the next change was archived too early as well, with a test that named the wrong scenario.

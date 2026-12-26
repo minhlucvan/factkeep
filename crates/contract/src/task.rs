@@ -1,0 +1,175 @@
+use serde::{Deserialize, Serialize};
+
+use serde_json::{Value, json};
+
+use crate::reserved::{LOCK, TASK};
+use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
+
+/// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task {
+    /// What a person calls it.
+    pub title: String,
+    /// What to do, and what done looks like. An agent reads it as an order only because of who asked.
+    pub goal: String,
+    /// The agent it is for, such as `agents/researcher`. Without one, any agent may claim it.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+    /// Who asked for it. On a server this comes from the key, never from the request.
+    pub asked_by: String,
+    /// When it was asked for. The oldest is claimed first.
+    pub asked_at: Timestamp,
+    /// Its place in the request it came in, from 0. Of two with the same time, the smaller number is claimed first.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub number: u32,
+    /// The task whose work asked for it, if one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Key>,
+    /// How many tasks above it asked for each other.
+    #[serde(default)]
+    pub depth: u32,
+    /// The tasks that must be done first. Their outputs become inputs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<Key>,
+    /// The facts and artifacts to work from. A claim fixes each version.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<Input>,
+    /// Why it is needed, if whoever asked said so. One reason makes one task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// What nobody else may hold while this task is claimed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locks: Vec<Key>,
+    /// How often it was claimed since a person last looked at it.
+    #[serde(default)]
+    pub tries: u32,
+    /// Who held it lately, so that nobody hides how deep their work is by ending it first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_by: Vec<Holder>,
+    /// How many tasks its own work has asked for.
+    #[serde(default)]
+    pub asked: u32,
+    /// Where it stands.
+    pub state: State,
+    /// What the task gave, at exact versions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outputs: Vec<Dependency>,
+    /// The last words about it: what was done, what is left, or the answer of a person.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// So that a task that was asked for alone has no number.
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_first(number: &u32) -> bool {
+    *number == 0
+}
+
+/// Someone who held a task.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Holder {
+    /// The name on the key, such as `agents/researcher`.
+    pub by: String,
+    /// The running copy.
+    pub instance: String,
+    /// When it claimed the task, or last renewed the claim.
+    pub at: Timestamp,
+}
+
+impl Task {
+    /// Every task is below this key.
+    pub const SCOPE: &str = "sys/tasks";
+
+    /// Reads the task that a fact holds, if it holds one.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        marked(&fact.value, TASK)
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({TASK: self}), Kind::Asserted, Status::Supported)
+    }
+}
+
+impl Lock {
+    /// Every lock is below this key.
+    pub const SCOPE: &str = "sys/locks";
+
+    /// Where the lock of a key is kept.
+    pub fn key(of: &Key) -> Key {
+        Key::known(format!("{}/{of}", Self::SCOPE))
+    }
+
+    /// Reads the lock that a fact holds, if it holds one.
+    pub fn read(fact: &Fact) -> Option<Self> {
+        marked(&fact.value, LOCK)
+    }
+
+    /// The fact to store.
+    pub fn fact(&self) -> Fact {
+        Fact::new(json!({LOCK: self}), Kind::Asserted, Status::Supported)
+    }
+}
+
+/// Reads what an object with one single name holds under it.
+fn marked<T: serde::de::DeserializeOwned>(value: &Value, name: &str) -> Option<T> {
+    let fields = value.as_object().filter(|fields| fields.len() == 1)?;
+    T::deserialize(fields.get(name)?).ok()
+}
+
+/// Something to work from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    /// The fact or artifact.
+    pub key: Key,
+    /// The version to use. Without one, the claim takes the newest and writes it here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// Whether the claim chose the version. The next claim then chooses again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub newest: bool,
+}
+
+/// Where a task stands.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    /// Nobody works on it.
+    Open,
+    /// One instance works on it until its time ends.
+    Claimed(Claim),
+    /// Only a person can say how it goes on. The text says why.
+    Waiting(String),
+    /// It was finished.
+    Done,
+    /// It will not be done. The text says why.
+    Dropped(String),
+}
+
+/// Who works on a task, and until when. The claim is known by the version of the task that it made.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Claim {
+    /// The name on the key, such as `agents/researcher` or `people/ana`.
+    pub by: String,
+    /// The running copy, so that a thousand with one name stay apart.
+    pub instance: String,
+    /// The version of the agent that works, if it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Dependency>,
+    /// When the claim ends by itself.
+    pub until: Timestamp,
+}
+
+/// Says that a task holds a key. It is the value of the fact `sys/locks/` and that key, under the name `_lock`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lock {
+    /// The task that holds it, or `None` if it is free.
+    pub task: Option<Key>,
+    /// When it ends by itself.
+    pub until: Timestamp,
+}

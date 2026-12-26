@@ -1,0 +1,158 @@
+//! Finds the store and does what was typed.
+
+use factkeep_app::{
+    Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
+};
+use factkeep_review::App;
+use pollster::block_on;
+use serde_json::{Value, json};
+
+use crate::args::{Cli, Command, input};
+use crate::locate::{Located, locate, named_store, no_store, open};
+use crate::login::login;
+use crate::problem::Problem;
+use crate::review::{Review, review};
+use crate::team::{self, Desktop, files_of};
+use crate::{Said, server, show};
+
+/// Does what was typed. The review app comes back running.
+pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
+    let here = std::env::current_dir()
+        .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
+    let clock = system_clock()?;
+    let author = author_from(|name| std::env::var(name).ok())?;
+    let typed = cli.store;
+    let named = named_store(typed.as_deref())?;
+    if let Command::Server { command } = cli.command {
+        if typed.is_some() {
+            let problem = "a server keeps its own stores: leave --store out";
+            return Err(Error::Invalid(problem.into()).into());
+        }
+        if cli.as_of.is_some() || cli.public_by.is_some() {
+            return Err(Error::PastView.into());
+        }
+        return Ok((server::run(command, clock)?, None));
+    }
+    // What follows until the review writes, or asks about now.
+    let is_past = cli.as_of.is_some() || cli.public_by.is_some();
+    let is_about_now = matches!(
+        cli.command,
+        Command::Init { .. } | Command::Login { .. } | Command::Team(_) | Command::Review { .. }
+    );
+    if is_past && is_about_now {
+        return Err(Error::PastView.into());
+    }
+    if let Command::Init { dry } = &cli.command {
+        let store = named.ok_or_else(no_store)?;
+        return Ok((show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run), None));
+    }
+    if let Command::Login { address, extra, key } = &cli.command {
+        return Ok((login(address, extra.is_some() || key.is_some(), &author)?, None));
+    }
+    if let Command::Team(command) = cli.command {
+        return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
+    }
+
+    let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
+    let store = open(&address, typed.as_deref(), &author, clock.clone())?;
+    let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
+    if let Command::Review { by, files } = cli.command {
+        let by = by.or(author.person);
+        let files = files.or_else(|| files_of(&address).filter(|folder| folder.is_dir()));
+        let (said, app) = review(store, &address, Review { by, files, named, utc_offset })?;
+        return Ok((said, Some(app)));
+    }
+    let view = match (cli.as_of, cli.public_by) {
+        (None, None) => View::Latest,
+        (Some(date), None) => View::AsOf(moment(&date, utc_offset)?),
+        (None, Some(date)) => View::PublicBy(moment(&date, utc_offset)?),
+        // The parser misses this when one stands before the command and one after it.
+        (Some(_), Some(_)) => {
+            let problem = "--as-of and --public-by ask for two different views: use one of them";
+            return Err(Error::Invalid(problem.into()).into());
+        }
+    };
+    let surfaces = project.and_then(|project| Surfaces::of(&project, &address, utc_offset));
+    let facts = Facts::new(store, clock).by(author.clone()).with_surfaces(surfaces);
+    if let Command::Serve { .. } = cli.command {
+        factkeep_mcp::serve(&facts, view, utc_offset, author)?;
+        // Standard output belongs to the protocol, so nothing is left to say.
+        return Ok((Said::new(String::new(), Value::Null), None));
+    }
+    let facts = facts.at(view)?;
+    Ok((execute(&facts, cli.command, utc_offset)?, None))
+}
+
+/// Does one command on an open store. Days are this many minutes ahead of UTC.
+pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
+    Ok(match command {
+        Command::Init { .. }
+        | Command::Login { .. }
+        | Command::Team(_)
+        | Command::Review { .. }
+        | Command::Serve { .. }
+        | Command::Server { .. } => {
+            return Err(Error::Invalid("this command does not run on open facts".into()));
+        }
+        Command::Get { keys } => {
+            let read = block_on(facts.read_places(&keys))?;
+            Said::new(show::facts(&read), json!(read))
+        }
+        Command::Find { words, scope, status, by, kind, limit, after } => {
+            let search = Search { words: words.join(" "), scope, status, kind, by, after };
+            let found = block_on(facts.find(&search, limit))?;
+            Said::new(show::found(&found), json!(found))
+        }
+        Command::Explain { key } => {
+            let explained = block_on(facts.explain(&key))?;
+            Said::new(show::explanation(&explained), json!(explained))
+        }
+        Command::History { key } => {
+            let versions = block_on(facts.history(&key))?;
+            Said::new(show::history(&versions), json!({"versions": versions}))
+        }
+        Command::Add { key, fields, dry } => {
+            let written = block_on(facts.add(key, fields.fields(&[], utc_offset)?, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Set { key, saw, fields, clear, dry } => {
+            let fields = fields.fields(&clear, utc_offset)?;
+            if fields == Fields::default() {
+                return Err(Error::Invalid(
+                    "nothing to set: give a field, such as --value or --status".into(),
+                ));
+            }
+            let written = block_on(facts.set(key, saw, fields, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Link { key, source, dry } => {
+            let written = block_on(facts.link(&key, source, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Mv { from, to, dry } => {
+            let moved = block_on(facts.rename(&from, &to, dry.run))?;
+            Said::new(show::moved(&moved), json!(moved))
+        }
+        Command::Apply { file, dry } => {
+            let written = block_on(facts.apply(&Change::batch(&input(&file)?, utc_offset)?, dry.run))?;
+            Said::new(show::written(&written), json!(written))
+        }
+        Command::Due { scope, within } => {
+            let findings = block_on(facts.due(scope.as_ref(), within))?;
+            Said::new(show::due(&findings), json!({"findings": findings}))
+        }
+        Command::Check { scope } => {
+            let check = block_on(facts.check(scope.as_ref()))?;
+            Said { found_problems: !check.is_clean(), ..Said::new(show::check(&check), json!(check)) }
+        }
+        Command::Build { dry } => {
+            let built = block_on(facts.build(dry.run))?;
+            let mut json = json!(built);
+            json["dry_run"] = json!(dry.run);
+            Said {
+                found_problems: !built.problems.is_empty(),
+                ..Said::new(show::built(&built, dry.run), json)
+            }
+        }
+    })
+}

@@ -1,0 +1,150 @@
+//! Every way to say no, as JSON with a status.
+
+use axum::body::Body;
+use axum::http::header::{CONTENT_TYPE, RETRY_AFTER, WWW_AUTHENTICATE};
+use axum::http::{HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use factkeep_contract::wire::Refusal;
+use factkeep_contract::{CommitId, StoreError};
+use factkeep_team::files::FilesError;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+/// What a caller hears when this computer is at fault. The log has the rest.
+const OUR_FAULT: &str = "the server could not do this: try again, and if it lasts, tell the person who runs it to look at its log";
+
+/// A refusal on its way to the caller.
+#[derive(Debug)]
+pub struct Refused {
+    status: StatusCode,
+    body: Value,
+}
+
+impl Refused {
+    /// A refusal with a word that does not change, and what to do.
+    pub fn new(status: StatusCode, code: &str, message: impl Into<String>) -> Self {
+        let message = message.into();
+        Self { status, body: json!({"code": code, "message": message}) }
+    }
+
+    /// The request makes no sense.
+    pub fn invalid(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "invalid", message)
+    }
+
+    /// The same words whatever is wrong with the key, so that nobody learns which keys there were.
+    pub(crate) fn no_key() -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            "no_key",
+            "this needs a good key: send `Authorization: Bearer` and your key. If you did, it is wrong or has \
+             ended: ask for a new one",
+        )
+    }
+
+    pub(crate) fn busy(message: &str) -> Self {
+        Self::new(StatusCode::TOO_MANY_REQUESTS, "busy", message)
+    }
+
+    pub(crate) fn not_found(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::NOT_FOUND, "not_found", message)
+    }
+
+    /// Something here is broken. The caller cannot repair it, and must not learn how this computer looks inside.
+    pub(crate) fn broken(why: &str) -> Self {
+        eprintln!("factkeep: {why}");
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, "storage", OUR_FAULT)
+    }
+
+    fn reported(code: &str, body: impl Serialize) -> Self {
+        let body = json!(body);
+        let status = match code {
+            "forbidden" | "withdrawn" => StatusCode::FORBIDDEN,
+            "not_found" => StatusCode::NOT_FOUND,
+            "conflict" | "exists" | "lost" | "taken" | "not_ready" | "locked" => StatusCode::CONFLICT,
+            "busy" => StatusCode::SERVICE_UNAVAILABLE,
+            "not_built" => StatusCode::NOT_IMPLEMENTED,
+            "storage" | "address" | "project" => {
+                return Self::broken(body["message"].as_str().unwrap_or_default());
+            }
+            _ => StatusCode::BAD_REQUEST,
+        };
+        Self { status, body }
+    }
+
+    pub(crate) fn long_answer() -> Self {
+        let help = "the answer would be larger than 64 MB: ask for fewer facts at once";
+        Self::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", help)
+    }
+
+    /// The refusal as text, for an agent that calls a tool.
+    pub(crate) fn json(&self) -> String {
+        self.body.to_string()
+    }
+}
+
+impl From<factkeep_app::Error> for Refused {
+    fn from(error: factkeep_app::Error) -> Self {
+        let report = error.report();
+        Self::reported(report.code, &report)
+    }
+}
+
+impl From<factkeep_team::Error> for Refused {
+    fn from(error: factkeep_team::Error) -> Self {
+        let report = error.report();
+        Self::reported(report.code, &report)
+    }
+}
+
+impl From<FilesError> for Refused {
+    fn from(error: FilesError) -> Self {
+        match error {
+            FilesError::WrongBytes { .. } => Self::invalid(error.to_string()),
+            FilesError::TooLarge { .. } => {
+                Self::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", error.to_string())
+            }
+            FilesError::Reading(_) | FilesError::Writing(_) => Self::broken(&error.to_string()),
+        }
+    }
+}
+
+impl From<StoreError> for Refused {
+    fn from(error: StoreError) -> Self {
+        if let StoreError::UnknownCommit(CommitId(commit)) = error {
+            let message = format!(
+                "there is no commit {commit} here. If you follow changes, this server was put back to an older \
+                 state: start again from 0"
+            );
+            let refusal =
+                Refusal { code: "unknown_commit".into(), message, current: None, store: Some(error) };
+            return Self { status: StatusCode::NOT_FOUND, body: json!(refusal) };
+        }
+        let report = factkeep_app::Error::from(error.clone()).report();
+        let store = match error {
+            StoreError::Backend(_) => StoreError::Backend(OUR_FAULT.into()),
+            other => other,
+        };
+        let mut refused = Self::reported(report.code, &report);
+        let message = refused.body["message"].as_str().unwrap_or_default().to_owned();
+        refused.body =
+            json!(Refusal { code: report.code.into(), message, current: report.current, store: Some(store) });
+        refused
+    }
+}
+
+impl IntoResponse for Refused {
+    fn into_response(self) -> Response {
+        let mut response = Response::new(Body::from(self.body.to_string()));
+        *response.status_mut() = self.status;
+        let headers = response.headers_mut();
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        if self.status == StatusCode::UNAUTHORIZED {
+            headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+        }
+        if matches!(self.status, StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE) {
+            headers.insert(RETRY_AFTER, HeaderValue::from_static("1"));
+        }
+        response
+    }
+}

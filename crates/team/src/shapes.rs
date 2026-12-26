@@ -1,0 +1,469 @@
+//! What is asked and answered. Every way in takes and gives these shapes, so a tool, a command and a route that
+//! do the same thing cannot drift apart.
+
+use std::collections::BTreeMap;
+
+use factkeep_contract::{
+    Act, Author, CommitId, Dependency, Input, Key, Place, State, Status, Task, Timestamp, Unreadable, Version,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// What a key allows. Each role may do what the ones before it may.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Reads everything in its workspace.
+    Read,
+    /// Claims tasks, asks for tasks and pushes proposals. A key for an agent has at most this.
+    Work,
+    /// Accepts and refuses, and answers for tasks that wait.
+    Approve,
+    /// Makes keys and takes them back.
+    Manage,
+}
+
+impl Role {
+    /// The role as it stands in a sentence after "may".
+    pub(crate) fn may(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Work => "work",
+            Self::Approve => "approve",
+            Self::Manage => "manage",
+        }
+    }
+}
+
+/// Who is asking. On a server the name and the role come from the key, never from the request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Who {
+    /// Such as `agents/researcher` or `people/ana`.
+    pub name: Key,
+    /// What this key allows.
+    pub role: Role,
+    /// The running copy. The caller chooses it, once for each run.
+    pub instance: String,
+    /// Whether the caller chose that name itself and keeps it. If not, it can be another one each time, and only the
+    /// name of the agent counts.
+    #[serde(default)]
+    pub chosen: bool,
+    /// The model, as far as the caller says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+/// A claim that someone holds. Whatever changes a claimed task names it, so a late instance changes nothing.
+///
+/// More fields than these do no harm: who asks is known without them, and a refusal would cost finished work.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Held {
+    /// The task.
+    pub task: Key,
+    /// The version of the task that the claim made. Renewing gives a new one.
+    pub claim: Version,
+}
+
+/// A task to make.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewTask {
+    /// A short name of `a-z`, `0-9` and `-`, unique in this request. It becomes part of the key.
+    pub name: String,
+    /// What a person calls it.
+    pub title: String,
+    /// What to do, and what done looks like.
+    pub goal: String,
+    /// The agent it is for. Without one, any agent may claim it.
+    #[serde(default, rename = "for")]
+    pub agent: Option<Key>,
+    /// What must be done first: names in this request, or keys of other tasks.
+    #[serde(default)]
+    pub after: Vec<String>,
+    /// The facts and artifacts to work from.
+    #[serde(default)]
+    pub inputs: Vec<Input>,
+    /// What nobody else may hold meanwhile.
+    #[serde(default)]
+    pub locks: Vec<Key>,
+    /// Why it is needed, such as an issue number. The same reason never makes a second task.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// Asks for tasks. All are made, or none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Assign {
+    /// What to make.
+    pub tasks: Vec<NewTask>,
+    /// The claim of the agent that asks, if the tasks come from its work.
+    #[serde(default)]
+    pub from: Option<Held>,
+}
+
+/// One task in a list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Line {
+    /// Its key.
+    pub key: Key,
+    /// Its newest version.
+    pub version: Version,
+    /// What a person calls it.
+    pub title: String,
+    /// The agent it is for.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+    /// Who asked for it.
+    pub asked_by: String,
+    /// Where it stands now. A claim whose time is over is shown as open, and a task that the brakes stopped, or
+    /// that comes after a dropped one, as waiting.
+    pub state: State,
+    /// The tasks it still waits for: those that come first, and those that hold one of its locks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<Key>,
+    /// When it last changed.
+    pub changed_at: Timestamp,
+}
+
+/// What waits for an agent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Inbox {
+    /// Who the key says you are.
+    pub you: Who,
+    /// The approved version of the agent you are, if it has one. Without one, it works without instructions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Dependency>,
+    /// The tasks that this instance holds.
+    pub holds: Vec<Line>,
+    /// The oldest tasks that it can claim now.
+    pub ready: Vec<Line>,
+    /// How many are ready in all.
+    pub ready_total: usize,
+    /// What waits for a person. Only who may approve is shown this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<ForPerson>,
+}
+
+/// What only a person can move on: the oldest of each kind, at most 20, and how many there are.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForPerson {
+    /// Tasks that wait for an answer.
+    pub questions: Vec<Line>,
+    /// How many there are.
+    pub questions_total: usize,
+    /// Artifacts whose newest version nobody has approved or refused.
+    pub artifacts: Vec<Dependency>,
+    /// How many there are.
+    pub artifacts_total: usize,
+    /// Facts that are proposed and that nobody has approved or refused.
+    pub facts: Vec<Dependency>,
+    /// How many there are.
+    pub facts_total: usize,
+}
+
+/// Asks for a claim.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ClaimAsk {
+    /// This task. Without it, the oldest that is ready.
+    pub task: Option<Key>,
+    /// For how long: 1 to 240 minutes, and 30 if it is not given.
+    pub minutes: Option<u32>,
+}
+
+/// A task that is now yours.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Claimed {
+    /// Name this in every later request about the task.
+    pub held: Held,
+    /// The task, with the exact version of every input, also of those that came from the tasks before it.
+    pub task: Task,
+}
+
+/// An artifact to push.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Made {
+    /// Where it belongs, such as `reports/weekly`.
+    pub key: Key,
+    /// The version that was pulled, or nothing for a new one.
+    #[serde(default)]
+    pub saw: Option<Version>,
+    /// The artifact, as the contract has it. Files in it were sent before.
+    pub artifact: Value,
+}
+
+/// Gives back what was made. All of it is written in one commit, or none.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Push {
+    /// The claim, if it is the work of a task.
+    #[serde(default)]
+    pub held: Option<Held>,
+    /// Artifacts, new or changed.
+    #[serde(default)]
+    pub artifacts: Vec<Made>,
+    /// Facts, each like a change in a batch.
+    #[serde(default)]
+    pub facts: Vec<Value>,
+    /// Whether the task is finished.
+    #[serde(default)]
+    pub done: bool,
+    /// What was done, or what is left.
+    #[serde(default)]
+    pub note: String,
+    /// Tasks that follow from this one.
+    #[serde(default)]
+    pub next: Vec<NewTask>,
+}
+
+/// What a push wrote.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pushed {
+    /// Every artifact and fact with its version.
+    pub written: Vec<Dependency>,
+    /// The tasks that were made, in the order asked.
+    pub tasks: Vec<Key>,
+    /// Those that existed before, with where they stand. Nothing in them was changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub existed: Vec<BoardLine>,
+    /// The claim to name from now on, unless the task is finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<Held>,
+}
+
+/// The tasks that were made.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Assigned {
+    /// Their keys, in the order asked. One that was made before for the same reason is named again.
+    pub tasks: Vec<Key>,
+    /// Those that existed before, with where they stand. Nothing in them was changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub existed: Vec<BoardLine>,
+    /// The claim to name from now on, if the tasks came from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<Held>,
+}
+
+/// Asks a person something about a task. The claim ends, and the task waits for the answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    /// The claim.
+    pub held: Held,
+    /// What a person must decide.
+    pub question: String,
+}
+
+/// What a person says about a task.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Answer {
+    /// The task.
+    pub task: Key,
+    /// The version that the person saw.
+    pub saw: Version,
+    /// The answer, or why it is dropped.
+    pub text: String,
+    /// Drops the task, whatever its state, unless it is finished. Otherwise it is open again.
+    #[serde(default)]
+    pub drop: bool,
+}
+
+/// Gives a claimed task back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GiveUp {
+    /// The claim.
+    pub held: Held,
+    /// What was done and what is left, or why it cannot be done.
+    pub note: String,
+    /// Drops the task for good. Otherwise another instance can claim it.
+    #[serde(default)]
+    pub drop: bool,
+}
+
+/// How far a task is, in one word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    /// It can be claimed now.
+    Ready,
+    /// It waits for another task or for a lock.
+    Blocked,
+    /// Someone works on it.
+    Claimed,
+    /// It waits for a person.
+    Waiting,
+    /// It is finished.
+    Done,
+    /// It will not be done.
+    Dropped,
+}
+
+/// Asks for a part of the board.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BoardAsk {
+    /// Only tasks this far. Without it, all of them.
+    pub stage: Option<Stage>,
+    /// Only tasks for this agent.
+    #[serde(rename = "for")]
+    pub agent: Option<Key>,
+    /// Only tasks that this name asked for.
+    pub asked_by: Option<String>,
+    /// Whether to give the names for both of these too.
+    pub names: bool,
+    /// Only what comes after this task, which was the last of the page before.
+    pub after: Option<Key>,
+    /// How many, 1 to 200. Without it, 50.
+    pub limit: Option<usize>,
+}
+
+/// All tasks at a glance.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Board {
+    /// How many tasks there are at each stage, whatever was asked for.
+    pub counts: BTreeMap<Stage, usize>,
+    /// The tasks asked for, newest first.
+    pub lines: Vec<BoardLine>,
+    /// How many tasks fit the question, on all pages.
+    pub total: usize,
+    /// Give this as `after` for the next page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<Key>,
+    /// The commit that this was read at. What changed after it is in [`Changes`].
+    pub upto: CommitId,
+    /// Everyone that tasks are for, with how many of theirs are not over. Only if the names were asked for.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agents: BTreeMap<String, usize>,
+    /// Everyone who asked for tasks, with how many of theirs are not over. Only if the names were asked for.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub askers: BTreeMap<String, usize>,
+}
+
+/// A task on the board.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoardLine {
+    /// How far it is.
+    pub stage: Stage,
+    /// The task.
+    #[serde(flatten)]
+    pub line: Line,
+}
+
+/// One task, how it came to be and what follows from it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Story {
+    /// Where it stands.
+    pub line: BoardLine,
+    /// The task as it is stored.
+    pub task: Task,
+    /// Every version of it, oldest first.
+    pub steps: Vec<Step>,
+    /// Every task before it: those it comes after, the one whose work asked for it, and theirs.
+    pub above: Vec<Line>,
+    /// Every task that follows from it, however far down.
+    pub below: Vec<Line>,
+    /// Whether `above` or `below` was cut, because the chain is very long.
+    pub cut: bool,
+}
+
+/// One version of a task.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    /// Which version.
+    pub version: Version,
+    /// When it was written.
+    pub at: Timestamp,
+    /// Who wrote it.
+    pub by: Author,
+    /// Where the task stood then.
+    pub state: State,
+    /// The words that were written with it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// What changed in the workspace after a commit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Changes {
+    /// Each fact, artifact, task and review that changed, the oldest change first. Only its newest version is named.
+    pub changed: Vec<ChangedFact>,
+    /// What changed too, or some time before, and cannot be read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<Unreadable>,
+    /// Ask again from here.
+    pub upto: CommitId,
+    /// Whether there may be more: ask again at once.
+    pub more: bool,
+}
+
+/// One fact that changed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangedFact {
+    /// Its key.
+    pub key: Key,
+    /// Its newest version.
+    pub version: Version,
+    /// Whether it can be relied on.
+    pub status: Status,
+    /// The commit that wrote it.
+    pub commit: CommitId,
+    /// When it was written.
+    pub at: Timestamp,
+    /// Who wrote it.
+    pub by: Author,
+}
+
+/// What an agent asked for, and what of its work waits.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outbox {
+    /// The tasks it asked for, newest first, at most 100.
+    pub asked: Vec<Line>,
+    /// How many it asked for in all.
+    pub asked_total: usize,
+    /// Its artifacts whose newest version nobody has approved or refused.
+    pub waits_for_approval: Vec<Dependency>,
+}
+
+/// What someone says about one exact version of a fact or an artifact.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Judge {
+    /// The fact or artifact.
+    pub key: Key,
+    /// The version that was read.
+    pub saw: Version,
+    /// Approves it, refuses it, or only says something.
+    pub act: Act,
+    /// The words. An approval needs none, and neither does a refusal if the same person has an open comment on that
+    /// version.
+    #[serde(default)]
+    pub text: String,
+    /// Where in the artifact, if it is about one place.
+    #[serde(default)]
+    pub at: Option<Place>,
+    /// Facts that must still be at these versions, such as the sources that were read with it.
+    #[serde(default)]
+    pub unmoved: Vec<Dependency>,
+}
+
+/// Which task made a version of an artifact.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Origin {
+    /// The version of the artifact.
+    pub version: Version,
+    /// The task.
+    pub task: Key,
+    /// Who worked on it.
+    pub by: String,
+    /// The running copy.
+    pub instance: String,
+    /// The version of the agent that worked, if it had an approved one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Dependency>,
+    /// What it worked from, at exact versions.
+    pub inputs: Vec<Input>,
+}

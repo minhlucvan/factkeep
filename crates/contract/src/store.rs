@@ -2,15 +2,38 @@ use std::future::Future;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Fact, Key, Record, Version};
+use crate::author::MAX_NAME;
+use crate::reserved;
+use crate::{Author, Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CommitId(pub u64);
 
+/// Which past to read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum At {
+    /// Everything recorded so far.
+    #[default]
+    Latest,
+    /// Everything up to and including this commit.
+    Commit(CommitId),
+    /// Everything recorded on or before this moment. No commits by then means no facts, not an error.
+    Time(Timestamp),
+}
+
+/// How many lists and objects a value may hold inside each other.
+pub const MAX_NESTING: usize = 64;
+
+/// The longest key that a store writes, in characters. Our own names below `sys/` may add 100, because they hold the
+/// key of something else.
+pub const MAX_KEY: usize = 500;
+
 /// One fact to add a version of.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Write {
     /// The fact's name.
     pub key: Key,
@@ -18,10 +41,34 @@ pub struct Write {
     pub fact: Fact,
 }
 
+impl Write {
+    /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
+    pub fn check(&self) -> Result<(), StoreError> {
+        let length = self.key.as_str().len();
+        if length > MAX_KEY + if reserved::is_ours(&self.key) { 100 } else { 0 } {
+            return Err(StoreError::LongKey { start: self.key.as_str().chars().take(60).collect(), length });
+        }
+        if !fits(&self.fact.value, MAX_NESTING) {
+            return Err(StoreError::TooDeep(self.key.clone()));
+        }
+        reserved::check(&self.key, &self.fact.value)
+    }
+}
+
+/// Stops at the limit, so a hostile value cannot use up the stack here.
+fn fits(value: &serde_json::Value, levels: usize) -> bool {
+    match value {
+        serde_json::Value::Array(items) => levels > 0 && items.iter().all(|item| fits(item, levels - 1)),
+        serde_json::Value::Object(fields) => levels > 0 && fields.values().all(|item| fits(item, levels - 1)),
+        _ => true,
+    }
+}
+
 /// The version the author saw. `None` means the key had no fact.
 ///
 /// It may name keys that are only read, so a derived fact can require that its sources have not moved.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Expected {
     /// The key that was read.
     pub key: Key,
@@ -30,16 +77,33 @@ pub struct Expected {
 }
 
 /// The result of a commit.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Committed {
     /// The new commit.
     pub commit: CommitId,
+    /// When the store recorded it.
+    pub recorded_at: Timestamp,
     /// The new version of each write, in the order given.
     pub versions: Vec<Version>,
 }
 
+/// What changed after a commit.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Changed {
+    /// The newest version of each fact that changed, the oldest change first.
+    pub records: Vec<Record>,
+    /// The facts that changed and cannot be read. A store that cannot tell when they changed names them each time.
+    pub unreadable: Vec<Unreadable>,
+    /// Ask again from here. If it is the commit that was asked from, nothing has changed since.
+    pub upto: CommitId,
+    /// The newest commit that the store had when it answered. Who reads in parts can stop there, even if others go on
+    /// writing.
+    pub last: CommitId,
+}
+
 /// Which part of a listing to return.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Page {
     /// Return only keys after this one.
     pub after: Option<Key>,
@@ -48,7 +112,8 @@ pub struct Page {
 }
 
 /// Why a store refused or failed.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StoreError {
     /// Someone else wrote first.
     #[error("`{key}` is at {actual:?}, not {expected:?}: read it again, then redo the change")]
@@ -66,37 +131,137 @@ pub enum StoreError {
     /// One batch writes the same key twice.
     #[error("`{0}` is written twice in one commit: keep one write per key")]
     DuplicateWrite(Key),
+    /// The key is too long to write. One that a store holds already can still be read.
+    #[error(
+        "the key `{start}…` has {length} characters, and at most {MAX_KEY} are allowed: use a shorter one"
+    )]
+    LongKey {
+        /// How it starts.
+        start: String,
+        /// How many characters it has.
+        length: usize,
+    },
+    /// A value has too many lists and objects inside each other.
+    #[error("the value of `{0}` is nested more than {MAX_NESTING} levels deep: split it into several facts")]
+    TooDeep(Key),
+    /// The value has a name of Factkeep's own that this version does not know.
+    #[error(
+        "the value of `{key}` has the single name {name:?}, and a single name that starts with `_` is reserved for \
+         Factkeep: use a name without `_`. If a newer Factkeep made this fact, use that version to change it"
+    )]
+    ReservedValue {
+        /// The fact.
+        key: Key,
+        /// The name in its value.
+        name: String,
+    },
+    /// The key is in a place of Factkeep's own that this version does not know.
+    #[error(
+        "`{0}` cannot be written, because `sys` and everything below it is reserved for Factkeep: use a key that \
+         does not start with `sys/`. If this is a note or a folder of your own in a vault, rename it. If a newer \
+         Factkeep made this fact, use that version to change it"
+    )]
+    ReservedKey(Key),
+    /// A move would cross the border of Factkeep's own place.
+    #[error(
+        "`{from}` cannot move to `{to}`: `sys` is reserved for Factkeep, so nothing moves into or out of it. Leave \
+         the fact where it is, or add a new one under a key that does not start with `sys/`"
+    )]
+    ReservedMove {
+        /// Where the fact is.
+        from: Key,
+        /// Where it would go.
+        to: Key,
+    },
+    /// The store holds these facts, but cannot read them. It names every such key among those asked for.
+    #[error("{}", unreadable(.0))]
+    Unreadable(Vec<Unreadable>),
+    /// A name of the author cannot be used.
+    #[error(
+        "the {0} name of the author cannot be used: give 1 to {MAX_NAME} characters, with no line break and no \
+         space at the ends"
+    )]
+    WrongName(String),
+    /// Whoever asks may not do this. Only a store that knows who asks says so.
+    #[error("this is not allowed: {0}")]
+    NotAllowed(String),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),
+    /// Something the write depends on has a change that is not recorded yet, so it can still move.
+    #[error("{0}")]
+    NotRecorded(String),
     /// The storage underneath failed.
     #[error("the storage failed: {0}")]
     Backend(String),
 }
 
-/// Where facts are kept. Every store passes the same tests, in the `factkeep-conformance` crate.
+/// A fact that is in the store but cannot be read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unreadable {
+    /// The fact.
+    pub key: Key,
+    /// What is wrong with it and what to do.
+    pub problem: String,
+}
+
+fn unreadable(facts: &[Unreadable]) -> String {
+    let each = facts.iter().map(|fact| format!("`{}` cannot be read: {}", fact.key, fact.problem));
+    each.collect::<Vec<_>>().join("\n")
+}
+
+/// Where facts are kept.
+///
+/// A store is opened with a [`Clock`](crate::Clock) and stamps each commit from it. If the clock goes back, it
+/// uses the date of the commit before, so that no commit appears in a view of a time before it was made. It calls
+/// [`Write::check`] for each write and [`Author::check`] for the author. Every store passes the same tests, in the `factkeep-conformance` crate.
 pub trait Store: Send + Sync {
     /// Reads facts in the order asked, with `None` for each that does not exist.
-    /// `at` reads an earlier commit; `None` reads the latest.
     fn get_many(
         &self,
         keys: &[Key],
-        at: Option<CommitId>,
+        at: At,
     ) -> impl Future<Output = Result<Vec<Option<Record>>, StoreError>> + Send;
+
+    /// Reads every version of each key, oldest first, in the order asked. A key with no fact has no versions.
+    fn history(
+        &self,
+        keys: &[Key],
+        at: At,
+    ) -> impl Future<Output = Result<Vec<Vec<Record>>, StoreError>> + Send;
 
     /// Lists keys in order. `scope` keeps that key and everything below it.
     fn scan(
         &self,
         scope: Option<&Key>,
         page: Page,
-        at: Option<CommitId>,
+        at: At,
     ) -> impl Future<Output = Result<Vec<Key>, StoreError>> + Send;
 
     /// Writes everything, or nothing if any expected version has moved.
     /// It adds versions and never overwrites one.
+    ///
+    /// A write that repeats the latest version exactly adds none and returns that version. If nothing changes at
+    /// all, the result names the last commit, or commit 0 with the present time if there is none yet.
+    ///
+    /// Each new version shows `by`. If it is empty, a store may name whom its storage knows.
     fn commit(
         &self,
         writes: Vec<Write>,
         expected: Vec<Expected>,
+        by: Author,
     ) -> impl Future<Output = Result<Committed, StoreError>> + Send;
+
+    /// Reads the newest version of each fact that changed after a commit, in the order of the commits. Commit 0
+    /// gives every fact.
+    ///
+    /// It ends only between two commits, so it may give a few more than `limit`. A fact that cannot be read is left
+    /// out. A store need not write this: it follows from the other calls. One that can answer faster should.
+    fn changed(
+        &self,
+        after: CommitId,
+        limit: usize,
+    ) -> impl Future<Output = Result<Changed, StoreError>> + Send {
+        crate::changed::from_the_other_calls(self, after, limit)
+    }
 }

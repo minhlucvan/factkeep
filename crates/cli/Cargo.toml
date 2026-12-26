@@ -1,0 +1,29 @@
+[package]
+name = "factkeep"
+description = "A fact layer for AI agents: facts with evidence, history and freshness, over any storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "factkeep"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+factkeep-app.workspace = true
+factkeep-contract.workspace = true
+factkeep-mcp.workspace = true
+factkeep-server.workspace = true
+factkeep-review.workspace = true
+factkeep-store-remote.workspace = true
+factkeep-team.workspace = true
+pollster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

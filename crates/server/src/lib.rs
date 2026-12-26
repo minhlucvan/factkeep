@@ -1,0 +1,101 @@
+//! One server for many teams: facts, files and tasks over HTTP, for whoever has a key.
+//!
+//! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`],
+//! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
+
+mod app;
+mod body;
+mod caller;
+mod door;
+mod files;
+mod folder;
+mod keys;
+mod line;
+mod log;
+mod mcp;
+mod own;
+mod page;
+mod refused;
+mod routes;
+mod serve;
+mod sheet;
+mod texts;
+mod tools;
+mod web;
+mod workspace;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use factkeep_contract::Clock;
+use tokio::sync::watch;
+
+use crate::caller::Load;
+use crate::page::Sessions;
+use crate::refused::Refused;
+use crate::workspace::Workspace;
+
+pub use factkeep_team::shapes::Role;
+pub use folder::Folder;
+pub use keys::{KeyLine, Keys};
+pub use serve::{Options, run};
+
+/// Where a workspace is once it is open.
+type Place = Mutex<Option<Arc<Workspace>>>;
+
+/// What every request shares.
+pub(crate) struct Server {
+    folder: Folder,
+    /// Opened when the first request for one comes, and kept.
+    open: Mutex<HashMap<String, Arc<Place>>>,
+    loads: Mutex<HashMap<String, Arc<Load>>>,
+    sessions: Sessions,
+    /// A proxy in front does TLS.
+    secure: bool,
+    mcp: mcp::Slot,
+    /// The most bytes that a file may have.
+    most_file: u64,
+    /// Turns to `true` when the server shall stop.
+    stop: watch::Sender<bool>,
+}
+
+impl Server {
+    fn clock(&self) -> &Clock {
+        self.folder.clock()
+    }
+
+    /// Does work that may wait for the disk, on a thread that may wait. It is finished even if the client leaves.
+    async fn blocking<T: Send + 'static>(
+        self: &Arc<Self>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        let server = Arc::clone(self);
+        let done = tokio::task::spawn_blocking(move || work(&server)).await;
+        done.unwrap_or_else(|crash| Err(Refused::broken(&format!("a request crashed: {crash}"))))
+    }
+
+    async fn still_good(self: &Arc<Self>, id: String) -> Result<Option<KeyLine>, Refused> {
+        self.blocking(move |server| Ok(server.folder.keys().still_good(&id)?)).await
+    }
+
+    fn load_of(&self, key: &str) -> Arc<Load> {
+        let mut loads = self.loads.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(loads.entry(key.into()).or_default())
+    }
+
+    /// The workspace of a key. The name must come from the key, never from a request.
+    fn workspace(&self, name: &str) -> Result<Arc<Workspace>, Refused> {
+        // Opening one can take long, so nobody waits for it but those who want the same one.
+        let place = {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            Arc::clone(open.entry(name.into()).or_default())
+        };
+        let mut place = place.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(workspace) = &*place {
+            return Ok(Arc::clone(workspace));
+        }
+        let workspace = Arc::new(Workspace::open(&self.folder.workspace(name), self.clock())?);
+        *place = Some(Arc::clone(&workspace));
+        Ok(workspace)
+    }
+}

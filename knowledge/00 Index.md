@@ -2,40 +2,97 @@
 
 Start with [Architecture](Architecture.md) for the parts, [Roadmap](Roadmap.md) for the order, [Glossary](Glossary.md) for the words and [METHOD](METHOD.md) for how notes work.
 
+The foundation for others to build on: [Foundation](Foundation.md).
+
+What we are building and how we know it works: [Vision](Vision.md), [Journeys](Journeys.md), [Quality](Quality.md) and [Team](Team.md).
+
 <!-- auto:start -->
 
 ## Claims
 
+- [[C-knoverge-is-closest]]: Knoverge is the closest project we know (sourced)
+- [[C-knowstrata-is-free]]: The name knowstrata was free on 25 December 2026 (sourced)
 - [[C-name-is-free]]: The name factkeep is free on crates.io, npm and PyPI (sourced)
 - [[C-openspec-works-through-a-link]]: OpenSpec 2.4.2 works when its folder is a link (measured)
 
 ## Decisions
 
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
+- [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
+- [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
+- [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
+- [[D-beside-the-teams-tools]]: Knowstrata stands beside the tools of a team and replaces none (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
-- [[D-every-store-is-equal]]: Every store is equal (active)
-- [[D-licence]]: The licence is MIT or Apache-2.0 (proposed)
+- [[D-every-store-is-equal]]: Every store is equal (superseded)
+- [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
+- [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
+- [[D-licence]]: The licence is MIT or Apache-2.0 (active)
+- [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
+- [[D-markdown-in-the-core]]: The core reads Markdown (active)
+- [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
+- [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
+- [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
+- [[D-plugin-standard]]: One plugin standard, with three shapes of answer (active)
+- [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
+- [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)
+- [[D-small-core-many-outside]]: A small core, and most contributions outside it (active)
+- [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
+- [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
+- [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
+- [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons
 
 - [[L-check-before-archive]]: A change was archived before its record was finished (absorbed)
 - [[L-openspec-init-writes-to-home]]: OpenSpec's setup installs skills for the whole computer (absorbed)
+- [[L-stop-only-your-own-programs]]: Stop a program only by the process id you started (absorbed)
 
 ## Questions
 
-- [[Q-name]]: Is Factkeep the final name? (open)
+- [[Q-agents-around-the-clock]]: Should work on tasks come before schemas and plugins? (answered)
+- [[Q-connectors-are-folders]]: Can a connector be only a program that fills a folder? (open)
+- [[Q-first-plugin-kind]]: Should the first plugin kind be a processor, not a selector? (open)
+- [[Q-licence-before-contributors]]: Are the licence and the terms for contributors settled? (answered)
+- [[Q-name]]: Is Factkeep the final name? (answered)
 - [[Q-own-project]]: Should this be its own project, or help an existing one? (open)
 - [[Q-replace-or-wrap]]: Should the command line replace the first vault's current tool? (open)
+- [[Q-smaller-roadmap]]: Should databases, accounts, S3 and SDKs wait for a user who needs them? (answered)
 
 ## Specs
 
+- [[specs/agent-tasks/spec|agent-tasks]]: 69 scenarios
+- [[specs/agent-workspace/spec|agent-workspace]]: 14 scenarios
+- [[specs/artifact-reviews/spec|artifact-reviews]]: 6 scenarios
+- [[specs/artifacts/spec|artifacts]]: 18 scenarios
+- [[specs/asking/spec|asking]]: 24 scenarios
+- [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
+- [[specs/command-line/spec|command-line]]: 24 scenarios
+- [[specs/file-surface/spec|file-surface]]: 22 scenarios
+- [[specs/mcp-over-http/spec|mcp-over-http]]: 11 scenarios
+- [[specs/mcp-server/spec|mcp-server]]: 40 scenarios
+- [[specs/past-views/spec|past-views]]: 11 scenarios
+- [[specs/remote-store/spec|remote-store]]: 7 scenarios
+- [[specs/review/spec|review]]: 12 scenarios
+- [[specs/review-app/spec|review-app]]: 60 scenarios
+- [[specs/server/spec|server]]: 32 scenarios
+- [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
-- [[specs/store/spec|store]]: 12 scenarios
+- [[specs/store/spec|store]]: 39 scenarios
+- [[specs/team-app/spec|team-app]]: 39 scenarios
+- [[specs/team-commands/spec|team-commands]]: 15 scenarios
+- [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
 
+- [[changes/add-second-secret/proposal|add-second-secret]]
+- [[changes/add-team-kits/proposal|add-team-kits]]
+- [[changes/give-agents-a-login/proposal|give-agents-a-login]]
+- [[changes/give-tasks-a-scope/proposal|give-tasks-a-scope]]
+- [[changes/learn-playbooks/proposal|learn-playbooks]]
+- [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
+- [[changes/shape-recurring-work/proposal|shape-recurring-work]]
 
 <!-- auto:end -->
