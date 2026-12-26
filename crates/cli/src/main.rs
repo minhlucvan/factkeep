@@ -8,7 +8,9 @@ mod review;
 mod run;
 mod server;
 mod settings;
+mod setup;
 mod show;
+mod start;
 mod team;
 #[cfg(test)]
 mod tests;

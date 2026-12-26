@@ -1,6 +1,19 @@
 # Start
 
-This page goes from nothing to a checked fact, first in a folder of notes and then in one SQLite file. You can do either part alone.
+## Begin with one text
+
+1. Open the address of your [server](server.md) in a browser, sign in with your key, and press "Start".
+2. Copy the text and paste it into your AI agent, such as Claude Code or Codex, in the folder of your project.
+
+**The agent does the rest.** It sets up the folder, writes down the goal and the first tasks, and begins with them. It asks you only what it cannot find out.
+
+The first time on a computer, it shows you a code of eight letters. Type it on the page "Start". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+
+What the agent writes waits for you on the page "Board", where you approve or refuse it. The program `factkeep` must be on your computer: see [Install](#install).
+
+## Begin by hand
+
+The rest of this page goes from nothing to a checked fact, first in a folder of notes and then in one SQLite file. You can do either part alone.
 
 A **checked fact** here means three things. It has a source, someone compared it with that source, and `factkeep check` finds nothing wrong with it.
 

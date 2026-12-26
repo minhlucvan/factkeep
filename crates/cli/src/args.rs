@@ -152,6 +152,10 @@ pub enum Command {
     /// Start a project here: make the store and a .factkeep.toml that names it
     #[command(after_help = "Example: factkeep init --store vault://./knowledge")]
     Init {
+        /// Also write the skills for Claude Code and Codex. Nothing that exists is replaced. Without --store, it takes
+        /// the server of your last login
+        #[arg(long)]
+        skills: bool,
         #[command(flatten)]
         dry: Dry,
     },
@@ -300,11 +304,19 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
     /// Log this computer in to a server, or with --as an agent. Every command then works in any folder
     #[command(after_help = "\
 Examples:
-  factkeep login https://facts.example.com --computer 'red laptop' < key.txt
+  factkeep login https://facts.example.com --computer 'red laptop'
+  factkeep login https://facts.example.com < key.txt
   factkeep login --as agents/researcher
-The key of a person comes from FACTKEEP_KEY, or else from standard input. It is not kept: the computer gets a login of
-its own that decides nothing. An agent needs no key, because the person who is logged in here vouches for it.")]
+Without a key, it shows a code and waits until a person types it on the page /start of the server. A key comes from
+FACTKEEP_KEY or standard input, and the key of a person is not kept. Either way the computer gets a login of its own
+that decides nothing. An agent needs neither, because the person who is logged in here vouches for it.")]
     Login(Login),
+    /// Print an order for an agent. Without a name, it gets this project going from wherever it stands
+    #[command(after_help = "Example: factkeep start")]
+    Start {
+        #[command(subcommand)]
+        order: Option<Order>,
+    },
     #[command(flatten)]
     Team(TeamCommand),
     /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault
@@ -323,6 +335,28 @@ its own that decides nothing. An agent needs no key, because the person who is l
         #[arg(long, value_name = "FOLDER")]
         files: Option<PathBuf>,
     },
+}
+
+/// What to begin.
+#[derive(Debug, Subcommand)]
+pub enum Order {
+    /// Find out where this project stands, set it up, make the first tasks and begin. This is the one without a name
+    Begin,
+    /// Ask the person for the goal, and write it down with the rules and the first tasks
+    NewProject,
+    /// Read this folder, and propose what is true here
+    ThisProject,
+    /// Make steps of work that comes again, and try them once
+    Workflow,
+    /// Make one task from these words, and do it
+    #[command(after_help = "Example: factkeep start task 'Compare the two offers'")]
+    Task {
+        /// What the person wants done
+        #[arg(required = true, value_name = "WORDS")]
+        words: Vec<String>,
+    },
+    /// Do the task that waits longest. If nothing waits, it says so and ends with 1
+    Next,
 }
 
 /// Who logs in, and where.

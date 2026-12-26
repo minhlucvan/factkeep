@@ -229,10 +229,11 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has four pages, and each shows what changes while you look:
+This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has five pages, and each shows what changes while you look:
 
 | Page | What it is for |
 | --- | --- |
+| **Start** | A text to paste into your agent, and the place to type the code of a computer that wants in. [Start](start.md#begin-with-one-text) goes through it |
 | **Board** | First what waits for a person: questions, tasks that failed three times, artifacts and facts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
@@ -317,6 +318,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | Route | What it does |
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
+| `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, name and role, and when your key ends |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |

@@ -33,6 +33,10 @@ How a person begins with one text to paste into an agent program, without a key 
 ### Requirement: The page shows what to paste
 The web app SHALL have a page that gives, for each way to begin, one text that works in any agent program with a shell. A link that opens an agent program MUST NOT start anything by itself.
 
+#### Scenario: One text is enough
+- **WHEN** a person opens the page, chooses nothing and pastes the first text into their agent
+- **THEN** its order has the agent set up the folder, write the goal and the first tasks and begin with them, and gives the person no command to type
+
 #### Scenario: A person begins
 - **WHEN** a person chooses "A new project" and copies the text
 - **THEN** the text names this server and the order `new-project`

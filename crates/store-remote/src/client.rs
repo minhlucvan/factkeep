@@ -30,8 +30,9 @@ pub struct Client {
     agent: Agent,
     /// Without a `/` at the end.
     address: String,
-    bearer: String,
-    instance: String,
+    /// Without one, only what is open to everybody answers.
+    bearer: Option<String>,
+    instance: Option<String>,
     model: Option<String>,
 }
 
@@ -72,7 +73,6 @@ impl Client {
     /// A client for the server at this address, such as `https://facts.example.com`. `instance` names the running
     /// copy, and `model` the model, as far as the caller knows. The error says what is wrong with them.
     pub fn new(address: &str, key: &str, instance: &str, model: Option<&str>) -> Result<Self, String> {
-        let here = check(address)?;
         if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
             return Err("this is not a key: a key begins with `fk_` and has no spaces".into());
         }
@@ -83,6 +83,16 @@ impl Client {
                 ));
             }
         }
+        let mut client = Self::without_key(address)?;
+        client.bearer = Some(format!("Bearer {key}"));
+        client.instance = Some(instance.to_owned());
+        client.model = model.map(str::to_owned);
+        Ok(client)
+    }
+
+    /// A client that asks to join, and has no key yet.
+    pub fn without_key(address: &str) -> Result<Self, String> {
+        let here = check(address)?;
         let tls = TlsConfig::builder()
             .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
             // The certificates that this computer trusts, so that a company can use its own.
@@ -106,9 +116,9 @@ impl Client {
         Ok(Self {
             agent: config.build().new_agent(),
             address: address.trim_end_matches('/').to_owned(),
-            bearer: format!("Bearer {key}"),
-            instance: instance.to_owned(),
-            model: model.map(str::to_owned),
+            bearer: None,
+            instance: None,
+            model: None,
         })
     }
 
@@ -177,13 +187,17 @@ impl Client {
         if_lost: &str,
     ) -> Result<Response<Body>, Box<Refusal>> {
         for tried in 1.. {
-            let mut request = ureq::http::Request::builder()
-                .method(method)
-                .uri(format!("{}{path}", self.address))
-                .header("Authorization", &self.bearer)
-                .header("X-Factkeep-Instance", &self.instance);
-            if let Some(model) = &self.model {
-                request = request.header("X-Factkeep-Model", model);
+            let mut request =
+                ureq::http::Request::builder().method(method).uri(format!("{}{path}", self.address));
+            let said = [
+                ("Authorization", &self.bearer),
+                ("X-Factkeep-Instance", &self.instance),
+                ("X-Factkeep-Model", &self.model),
+            ];
+            for (name, value) in said {
+                if let Some(value) = value {
+                    request = request.header(name, value);
+                }
             }
             if let Some(size) = size {
                 let kind = if method == "POST" { "application/json" } else { "application/octet-stream" };

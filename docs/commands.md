@@ -47,7 +47,7 @@ END
 
 | Command | What it does | Writes |
 | --- | --- | --- |
-| `factkeep init` | Makes the store and a `.factkeep.toml` that names it | yes |
+| `factkeep init` | Makes the store and a `.factkeep.toml` that names it. [With `--skills`](#set-up-a-project-for-agents) also the skills for agents | yes |
 | `factkeep add` | Adds a new fact | yes |
 | `factkeep set` | Changes the given fields of a fact | yes |
 | `factkeep link` | Makes a fact rest on one more source, or on its newest version | yes |
@@ -62,7 +62,8 @@ END
 | `factkeep check` | Lists everything that needs attention | no |
 | `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
-| `factkeep login` | Keeps your key to a server | no |
+| `factkeep login` | [Logs this computer in](#login) to a server, or an agent | no |
+| `factkeep start` | Prints an [order for an agent](#start), such as to set up a project | no |
 | `factkeep inbox` and [14 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
@@ -409,6 +410,13 @@ factkeep login https://facts.example.com < key.txt
 
 The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an option, because other programs can read the command line.
 
+**Without a key, it shows a code.** Run `factkeep login https://facts.example.com` alone. It prints a code of eight letters and waits. Open the page `/start` of the server, sign in, and type the code there. The page shows which computer it is, and you let it in or refuse it.
+
+- **A code works once and for 10 minutes.** The code alone gives nobody the login: only the computer that showed it gets it.
+- **Let in only a computer whose code you see yourself.** If someone sends you a code, refuse it.
+- After five wrong codes in a row, none of yours is taken for 10 minutes.
+- If this computer is logged in already, the command says so and changes nothing.
+
 **Your own key is not kept.** The server gives this computer a login of its own for 90 days. With it you can propose and ask for tasks, and it decides nothing. So no agent on this computer can approve in your name. `approve`, `refuse` and `answer` give you the page in the web app instead. They work in the terminal only with your own key in `FACTKEEP_KEY`.
 
 - **`--computer 'red laptop'` names it** in the list of logins on the page "Agents", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
@@ -423,6 +431,37 @@ factkeep login https://facts.example.com --as agents/researcher
 ```
 
 It can leave out the address of the last login. It gets a key of its own, which lies in `factkeep/agents.json` and ends with the login of the person. Its name is free, or already belongs to that person. The same command again finds the same key. If a name has keys that were made by hand, only someone who may `manage` can take it, with their own key. Those earlier keys **stay good**, and the answer says how many there are and how to end them.
+
+### Set up a project for agents
+
+```sh
+factkeep init --skills --dry-run
+```
+
+It lists what it would write: `.factkeep.toml`, and the skills `factkeep` and `factkeep-team` in `.claude/skills` for Claude Code and in `.agents/skills` for Codex. Without `--dry-run` it writes them. Without `--store` it names the server of your last login.
+
+**It replaces nothing.** A file with other content stays as it is, the command names it, and it ends with 1. It does not touch `AGENTS.md` or `CLAUDE.md`, and prints two lines that you can add there. A second run changes nothing.
+
+### start
+
+`factkeep start` prints an order for an agent, as Markdown. It changes nothing itself. [The page "Start"](start.md#begin-with-one-text) of a server gives you the text that makes your agent run it.
+
+| Command | What the agent then does |
+| --- | --- |
+| `factkeep start` | Finds out where this project stands, sets it up, writes the goal and the first tasks, and does the first one. The same as `factkeep start begin`. **This one is enough nearly always** |
+| `factkeep start new-project` | Asks you for the goal, and writes down the goal, the rules and up to five first tasks for itself |
+| `factkeep start this-project` | Reads the folder, and proposes facts with their sources and the rules that it found. In the folder it writes only what `factkeep init --skills` writes |
+| `factkeep start workflow` | Asks what comes again and who decides, makes tasks of it, and tries them once with invented data |
+| `factkeep start task` | Makes one task from the words that you give, does it, and hands it in |
+| `factkeep start next` | Does the task that has waited longest |
+
+**The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
+
+If nothing waits, `factkeep start next` says so and ends with 1. So a timer can ask it first, and starts an agent only if there is work. This is one line for `cron` or a CI job, with an agent that has logged in as `agents/helper`:
+
+```sh
+order=$(FACTKEEP_AGENT=agents/helper factkeep start next) && FACTKEEP_AGENT=agents/helper claude -p "$order" --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
+```
 
 ### Who a command is
 

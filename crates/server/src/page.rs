@@ -26,6 +26,8 @@ const QUIET_SECONDS: i64 = 8 * 60 * 60;
 const MOST_FOR_A_KEY: usize = 20;
 
 const SIGN_IN: &str = include_str!("sign-in.html");
+/// Where the page of a code leads back to. Only this one is known, so a form can send nobody to a foreign place.
+const TO_START: &str = "<input type=\"hidden\" name=\"to\" value=\"start\">";
 const WRONG: &str =
     "<p role=\"alert\">This key is not good. Look for a missing letter, or ask for a new key.</p>";
 
@@ -127,14 +129,18 @@ pub(crate) enum Asking {
     NoPerson,
 }
 
-/// The page that asks for a key.
-pub(crate) fn ask_for_key(why: Asking) -> Response {
+/// The page that asks for a key, and then leads home or to the page "Start".
+pub(crate) fn ask_for_key(why: Asking, start: bool) -> Response {
     let (status, said) = match why {
         Asking::First => (StatusCode::OK, ""),
         Asking::Wrong => (StatusCode::UNAUTHORIZED, WRONG),
         Asking::NoPerson => (StatusCode::FORBIDDEN, NO_PERSON),
     };
-    let mut response = (status, SIGN_IN.replace("<!--wrong-->", said)).into_response();
+    let mut response = (
+        status,
+        SIGN_IN.replace("<!--wrong-->", said).replace("<!--to-->", if start { TO_START } else { "" }),
+    )
+        .into_response();
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
     // Nothing on it comes from anyone, so its own style may stand in it. No script runs.
@@ -159,15 +165,16 @@ pub(crate) async fn sign_in(
     let form = String::from_utf8_lossy(&form);
     // A key has only letters, digits and `_`, so nothing in it is encoded. Someone may paste spaces around it.
     let given = form.split('&').find_map(|pair| pair.strip_prefix("key="));
+    let start = form.split('&').any(|pair| pair == "to=start");
     let secret = given.unwrap_or_default().trim_matches('+').to_owned();
     let Some(line) = server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await? else {
-        return Ok(ask_for_key(Asking::Wrong));
+        return Ok(ask_for_key(Asking::Wrong, start));
     };
     if !line.is_own() {
-        return Ok(ask_for_key(Asking::NoPerson));
+        return Ok(ask_for_key(Asking::NoPerson, start));
     }
     let token = server.sessions.start(line.id, server.clock())?;
-    home(server.sessions.header(&token, LASTS_SECONDS)?)
+    lead(if start { "/start" } else { "/" }, server.sessions.header(&token, LASTS_SECONDS)?)
 }
 
 /// Ends the session of this browser.
@@ -177,11 +184,11 @@ pub(crate) async fn sign_out(
 ) -> Result<Response, Refused> {
     check_origin(request.headers(), server.secure)?;
     server.sessions.end(request.headers());
-    home(server.sessions.header("", 0)?)
+    lead("/", server.sessions.header("", 0)?)
 }
 
-fn home(cookie: HeaderValue) -> Result<Response, Refused> {
-    let headers = [(LOCATION, HeaderValue::from_static("/")), (SET_COOKIE, cookie)];
+fn lead(to: &'static str, cookie: HeaderValue) -> Result<Response, Refused> {
+    let headers = [(LOCATION, HeaderValue::from_static(to)), (SET_COOKIE, cookie)];
     Ok((StatusCode::SEE_OTHER, headers).into_response())
 }
 

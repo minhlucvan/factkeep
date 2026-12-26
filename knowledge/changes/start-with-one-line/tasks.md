@@ -4,12 +4,12 @@ The owner accepted the plan, the change to the Vision and leaving the desktop ap
 
 ## 1. Paste
 
-- [ ] 1.1 A failing test for each scenario of `first-steps`, with the red run in `verification.md`. `cargo test -p factkeep`
-- [ ] 1.2 Joining: the request, the code, the page that takes it, the limits. `cargo test -p factkeep-server -p factkeep`
-- [ ] 1.3 `factkeep start` with its five orders, and `init --skills`. `cargo test -p factkeep`
-- [ ] 1.4 The page "Start". `cargo test -p factkeep-review`, and a walk in a browser
+- [x] 1.1 A failing test for each scenario of `first-steps`, with the red run in `verification.md`. `cargo test -p factkeep`
+- [x] 1.2 Joining: the request, the code, the page that takes it, the limits. `cargo test -p factkeep-server -p factkeep`
+- [x] 1.3 `factkeep start` with one order for everything and five for one thing each, and `init --skills`. `cargo test -p factkeep`
+- [x] 1.4 The page "Start". `cargo test -p factkeep-review`, and a walk in a browser
 - [ ] 1.5 One real run of each order in Claude Code, and one in Codex if it is on the computer. What was not run is named
-- [ ] 1.6 Guides: `docs/start.md` begins with the page. `cargo xtask verify`
+- [x] 1.6 Guides: `docs/start.md` begins with the page. `cargo xtask verify`
 
 ## 2. Try it with people
 

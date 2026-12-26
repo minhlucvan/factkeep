@@ -81,6 +81,14 @@ fn a_person_ends_their_own_computers() {
     walk("logins");
 }
 
+/// Scenario: first-steps: A person lets a computer in
+/// Scenario: first-steps: A person begins
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_begins() {
+    walk("beginning");
+}
+
 /// Scenario: team-app: Someone looks at one scope
 /// Scenario: team-app: A person looks up the rules of a task
 /// Scenario: team-app: Nobody has claimed it yet

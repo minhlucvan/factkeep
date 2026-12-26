@@ -946,10 +946,90 @@ async function narrow(step) {
   });
 }
 
+async function beginning(step) {
+  const knock = async (computer) => {
+    const answer = await fetch("/v1/join", { method: "POST", body: JSON.stringify(computer ? { computer } : {}) });
+    return answer.json();
+  };
+  const hear = async ({ secret }) => (await fetch("/v1/join/wait", { method: "POST", body: JSON.stringify({ secret }) })).json();
+  const pasted = () => text('[data-name="paste"]');
+  const write = (name, words) => {
+    const box = field(name);
+    box.value = words;
+    box.dispatchEvent(new view.Event("input", { bubbles: true }));
+  };
+  const typed = async (code) => { write("code", code); await click("Go on"); };
+  const choose = (way) => one(`[value="${way}"]`).click();
+
+  await set({ who: "people/di" });
+  await step("one text is ready to be pasted, and nothing has to be chosen", async () => {
+    await load("/");
+    await click("Start");
+    await until("the page", () => pasted());
+    is("one text for everything", pasted().includes("`factkeep start`") && one(".start details[open]") === null);
+    is("this server", pasted().includes(`\`factkeep login ${location.origin}\``) && !/\{\w+\}/.test(pasted()));
+    is("no name, no key", !/fk_|people\/|acme/.test(pasted()));
+  });
+  await step("words of a person stay one word for the shell", async () => {
+    await click("Something else");
+    choose("new-project");
+    await until("its own text", () => pasted().includes("`factkeep start new-project`"));
+    choose("task");
+    await until("the box", () => field("task"));
+    write("task", "Sum up Ann's list and $(stop) {server} `it`");
+    is("quoted", pasted().includes("factkeep start task 'Sum up Ann'\\''s list and $(stop) {server} `it`'"));
+    choose("next");
+    await until("the box", () => field("agent"));
+    write("agent", "agents/helper; stop");
+    is("a name that is none is not used", pasted().includes("--as agents/helper`") && !pasted().includes("stop"));
+    write("agent", "agents/writer");
+    is("the agent", pasted().includes("--as agents/writer`"));
+  });
+  await step("the link fills in the same text and needs a folder", async () => {
+    const link = () => all("a.button").find((it) => it.textContent === "Open in Claude Code");
+    is("no folder, no link", link().hidden);
+    write("folder", "../up");
+    is("only a whole path", link().hidden);
+    write("folder", "/work/my project");
+    const query = new URLSearchParams(link().href.split("?")[1]);
+    is("the same", !link().hidden && link().href.startsWith("claude-cli://open?") && query.get("q") === pasted() && query.get("cwd") === "/work/my project");
+  });
+  await step("a wrong code says so, and what was typed stays", async () => {
+    await typed("BBBB-BBBB");
+    await until("told", () => news().includes("No computer waits"));
+    is("it stays", field("code").value === "BBBB-BBBB");
+  });
+  await step("a computer is let in, under the name that the person gives", async () => {
+    const waiting = await knock(EVIL);
+    await typed(waiting.code.toLowerCase());
+    await until("who it is", () => text("#join").includes("<img src=x"));
+    is("words stay words", !one("#join img") && !ran);
+    is("nobody is in yet", (await hear(waiting)).state === "waiting");
+    write("computer", "My laptop");
+    await click("Let it in");
+    await until("it is in", () => text("#join").includes("Your computer is in"));
+    const { state, key } = await hear(waiting);
+    is("its login", state === "allowed" && key.computer === "My laptop" && key.role === "work");
+  });
+  await step("another one is refused", async () => {
+    await click("Type another code");
+    const waiting = await knock();
+    await typed(waiting.code);
+    await until("who it is", () => text("#join").includes("without a name"));
+    await click("Refuse it");
+    await until("refused", () => text("#join").includes("It was refused"));
+    is("it hears so", (await hear(waiting)).state === "refused");
+  });
+  await step("a phone is wide enough", async () => {
+    await load("/start", 360);
+    is("nothing is cut off", page.documentElement.scrollWidth <= 360);
+  });
+}
+
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, scopes, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

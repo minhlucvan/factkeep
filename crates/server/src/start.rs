@@ -1,0 +1,103 @@
+//! The ways to begin that the page "Start" offers, each with the text that a person pastes into their agent.
+//!
+//! A pasted text holds no key, no code and no name of a person. The order itself is in the program: `factkeep start`.
+
+use serde_json::{Value, json};
+
+/// Stands in a text for the address of this server. Only the browser knows it for sure.
+const SERVER: &str = "{server}";
+/// Stands for the name of the agent that a person chooses on the page.
+const AGENT: &str = "{agent}";
+/// Stands for what a person wants done.
+const WORDS: &str = "{task}";
+
+struct Way {
+    /// The order in `factkeep start`.
+    name: &'static str,
+    title: &'static str,
+    about: &'static str,
+    /// What the text begins with.
+    first: &'static str,
+    run: &'static str,
+}
+
+const WAYS: [Way; 6] = [
+    Way {
+        name: "begin",
+        title: "Whatever this folder needs",
+        about: "Your agent finds out by itself. This fits nearly always.",
+        first: "Use Factkeep for this project. Do everything yourself, and ask me only what you cannot find out.",
+        run: "factkeep start",
+    },
+    Way {
+        name: "new-project",
+        title: "A new project",
+        about: "It asks what you want to reach, and writes down the goal, the rules and the first tasks.",
+        first: "Set up this folder as a new project on Factkeep.",
+        run: "factkeep start new-project",
+    },
+    Way {
+        name: "this-project",
+        title: "A project that exists",
+        about: "It reads the folder and writes down what is true there, each with its source.",
+        first: "Bring what is known about this project to Factkeep.",
+        run: "factkeep start this-project",
+    },
+    Way {
+        name: "workflow",
+        title: "Work that comes again",
+        about: "It asks what you do again and again, makes steps of it, and tries them once with invented data.",
+        first: "Set up work that comes again on Factkeep.",
+        run: "factkeep start workflow",
+    },
+    Way {
+        name: "task",
+        title: "One task",
+        about: "It does what you write here, and hands in the result.",
+        first: "Do one task on Factkeep.",
+        run: "factkeep start task \"{task}\"",
+    },
+    Way {
+        name: "next",
+        title: "The next task that waits",
+        about: "It does the task that has waited longest.",
+        first: "Do the next task that waits on Factkeep.",
+        run: "factkeep start next",
+    },
+];
+
+impl Way {
+    /// As short as it can be, because a person shall read it before they paste it.
+    fn text(&self) -> String {
+        let Self { first, run, .. } = self;
+        let login =
+            if self.name == "next" { format!("`factkeep login --as {AGENT}`, then ") } else { String::new() };
+        format!(
+            "{first}\n\
+             1. Run `factkeep login {SERVER}` in the background. If it shows a code, show me the code and the page at \
+             once, and wait.\n\
+             2. Run {login}`{run}`, and do what it prints.\n\
+             If `factkeep` is not installed, show me {SERVER}/llms.txt."
+        )
+    }
+}
+
+/// What the page asks for.
+pub(crate) fn ways() -> Value {
+    let ways = WAYS
+        .iter()
+        .map(|way| json!({"name": way.name, "title": way.title, "about": way.about, "text": way.text()}));
+    json!({"ways": ways.collect::<Vec<_>>()})
+}
+
+/// The same for a program that opens the page.
+pub(crate) fn text() -> String {
+    let ways = WAYS.iter().map(|Way { title, about, run, .. }| {
+        format!("\n## {title}\n\n{about}\n\nRun `{}` and do what it prints.\n", run.replace(WORDS, "..."))
+    });
+    format!(
+        "# Start\n\nHere a person lets a computer in: `factkeep login ADDRESS` shows a code there, and the person \
+         types it on this page in a browser. Then an agent begins in one of these ways.\n{}",
+        ways.collect::<String>()
+    )
+}

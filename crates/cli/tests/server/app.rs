@@ -76,7 +76,7 @@ fn a_stranger_sees_nothing() {
     let frame = ana.post("/api/frame", &open);
     assert_eq!(frame.status, 400, "a document needs no frame: {}", frame.text());
 
-    for path in ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/activity", "/new"] {
+    for path in ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/activity", "/new", "/start"] {
         let page = ana.get(path).is(200);
         assert!(page.text().contains("/team.js"), "{path}");
         let policy = page.header("content-security-policy").unwrap();

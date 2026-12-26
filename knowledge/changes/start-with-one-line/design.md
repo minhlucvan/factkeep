@@ -2,15 +2,16 @@
 
 ## What a person pastes
 
-The page "Start" makes it, for the server that one is signed in to:
+The owner said on 26 December 2026: a person does nothing but copy one prompt and paste it, from setting up a project to making tasks. So the page "Start" shows one text, and nothing has to be chosen:
 
 ```text
-Set up this folder as a new project on Factkeep.
-Run: factkeep login https://facts.example.com
-Then run: factkeep start new-project
-and do what it prints. Ask me before you change files that exist.
-If `factkeep` is not installed, tell me, and show me https://facts.example.com/llms.txt.
+Use Factkeep for this project. Do everything yourself, and ask me only what you cannot find out.
+1. Run `factkeep login https://facts.example.com` in the background. If it shows a code, show me the code and the page at once, and wait.
+2. Run `factkeep start`, and do what it prints.
+If `factkeep` is not installed, show me https://facts.example.com/llms.txt.
 ```
+
+`factkeep start` without a name has the agent find out where the project stands. It sets up the folder, writes the goal, makes the first tasks and does the first one. The other ways to begin are folded away under "Something else". One step stays with the person: the code, once for each computer.
 
 An agent program may ask before it runs a command or uses the network. That is right, and the page says so. Codex, for example, has [no network in its usual sandbox](https://developers.openai.com/codex/config-advanced).
 
@@ -39,9 +40,10 @@ This is the way of [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628), which tel
 
 | Name | What the agent does | It ends when |
 | --- | --- | --- |
-| `new-project` | Asks what the goal is, writes the goal, the page `how-we-work` and up to five first tasks | The person sees them on the board. All are proposals |
+| none, or `begin` | Finds out where the project stands, sets it up, writes the goal and first tasks for itself, and does the first | The first result is handed in |
+| `new-project` | Asks what the goal is, writes the goal, the page `how-we-work` and up to five first tasks for itself | The person sees them on the board. The documents are proposals |
 | `this-project` | Reads the folder and changes nothing in it. Proposes facts with their sources, and the page `how-we-work` from what it found, such as `AGENTS.md` | The person has a list to approve |
-| `workflow` | Asks what comes again, and who decides. Proposes tasks in a row, a bundle, or both | A try with invented data has run through once |
+| `workflow` | Asks what comes again, and who decides. Makes tasks in a row, and a document that describes them | A try with invented data has run through once |
 | `task "…"` | Makes the task from the words, claims it and does it | It is handed in |
 | `next` | Takes the task that waits longest, and does it | It is handed in, or nothing waits |
 

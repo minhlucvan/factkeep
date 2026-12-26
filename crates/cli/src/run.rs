@@ -7,11 +7,13 @@ use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
 
-use crate::args::{Cli, Command, input};
+use crate::args::{Cli, Command, Order, input};
 use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::problem::Problem;
 use crate::review::{Review, review};
+use crate::setup::setup;
+use crate::start::start;
 use crate::team::{self, Desktop, files_of};
 use crate::{Said, server, show};
 
@@ -37,17 +39,30 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     let is_past = cli.as_of.is_some() || cli.public_by.is_some();
     let is_about_now = matches!(
         cli.command,
-        Command::Init { .. } | Command::Login { .. } | Command::Team(_) | Command::Review { .. }
+        Command::Init { .. }
+            | Command::Login { .. }
+            | Command::Start { .. }
+            | Command::Team(_)
+            | Command::Review { .. }
     );
     if is_past && is_about_now {
         return Err(Error::PastView.into());
     }
-    if let Command::Init { dry } = &cli.command {
+    if let Command::Init { dry, skills: true } = &cli.command {
+        return Ok((setup(&here, named, clock, dry.run)?, None));
+    }
+    if let Command::Init { dry, .. } = &cli.command {
         let store = named.ok_or_else(no_store)?;
         return Ok((show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run), None));
     }
     if let Command::Login(asked) = &cli.command {
         return Ok((login(asked, typed.as_deref(), &here, &author)?, None));
+    }
+    if let Command::Start { order } = &cli.command {
+        return Ok((
+            start(order.as_ref().unwrap_or(&Order::Begin), &Desktop { here, typed, author, clock })?,
+            None,
+        ));
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
@@ -102,6 +117,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
     Ok(match command {
         Command::Init { .. }
         | Command::Login { .. }
+        | Command::Start { .. }
         | Command::Team(_)
         | Command::Review { .. }
         | Command::Serve { .. }

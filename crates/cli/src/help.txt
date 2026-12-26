@@ -21,14 +21,15 @@ Commands. A key is like team/spend, and team/ is all below it:
   history  KEY: show every version
   link     KEY SOURCE: rest a fact on one more
   mv       FROM TO: move a fact, with every link
-  due      List facts to look at again
+  due      Facts to look at again
   init     --store vault://./knowledge: start a project here
   build    Bring files made from facts up to date
   serve    Offer facts as MCP tools
   review   --by NAME: approve in a browser
   server   Run a server for teams
    For a team. Each --help has an example:
-  login    https://SERVER: keep the key from standard input
+  login    https://SERVER: log this computer in
+  start    An order for an agent, to begin
   inbox    Show your tasks. --wait for one
   pull     Claim a task as a folder with TASK.md
   push     Send your changes. --done ends the task
@@ -39,7 +40,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   refuse   KEY WHY --saw N
   give-up  Give it back
   assign   Give tasks to others
-  outbox   Show what you asked for
+  outbox   What you asked for
   claim    Claim without a folder
   playbooks  What was learned
   agent    pull NAME: get an agent
@@ -47,7 +48,7 @@ Commands. A key is like team/spend, and team/ is all below it:
 
 Fields for add and set. In a batch, write _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
-  --status  proposed (if you give none), supported, stale, disputed, superseded, wrong
+  --status  proposed (the default), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
   --public, --valid-from, --valid-until, --due  Days: public, true from, true until, look again
 A batch adds a fact, or with `saw` changes one. This is batch.json:
@@ -57,7 +58,7 @@ A batch adds a fact, or with `saw` changes one. This is batch.json:
 For every command:
   --json            Print JSON
   --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
-  --as-of DATE      What the store held, such as on 2026-12-25
+  --as-of DATE      What the store held on a day
   --public-by DATE  What anyone could have known
   --help, --version
 Fact writes and push take --dry-run. Exit codes: 0 done, 1 needs attention, 2 not done.
