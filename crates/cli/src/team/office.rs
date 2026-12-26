@@ -93,6 +93,11 @@ pub fn page(app: &str, key: &Key) -> String {
     }
 }
 
+/// A server does not know under which address it was reached, so it names its pages without one.
+fn whole_pages(address: &str, words: &str) -> String {
+    words.replace("`/w/", &format!("`{address}/w/"))
+}
+
 fn on_the_page(page: &str) -> Problem {
     let message = format!(
         "the login of this computer decides nothing: open {page} in your browser and decide there. In the terminal, \
@@ -175,7 +180,18 @@ impl Office {
     }
 
     fn ask_there<Q: Serialize, A: DeserializeOwned>(client: &Client, what: &str, ask: &Q) -> Answered<A> {
-        client.tell(&format!("/v1/team/{what}"), ask)
+        let answer = client.tell(&format!("/v1/team/{what}"), ask);
+        answer.map_err(|refusal| {
+            Box::new(Refusal { message: whole_pages(client.address(), &refusal.message), ..*refusal })
+        })
+    }
+
+    /// What a person does so that this version is approved, to come after "a person".
+    pub fn how_to_approve(&self, key: &Key, version: Version) -> String {
+        match &self.side {
+            Side::Here { .. } => format!("runs `factkeep approve {key} --saw {}`", version.0),
+            Side::There(client) => format!("approves it at {}", page(&format!("{}/", client.address()), key)),
+        }
     }
 
     /// Looks into the inbox, and waits for a task that is ready if it shall: for ever, or this many seconds.
@@ -254,7 +270,11 @@ impl Office {
     pub fn trigger(&self, ask: &TriggerAsk) -> Answered<Triggered> {
         match &self.side {
             Side::Here { team, who, .. } => block_on(team.trigger(who, ask)).map_err(|error| refused(&error)),
-            Side::There(client) => Self::ask_there(client, "trigger", ask),
+            Side::There(client) => {
+                let mut done: Triggered = Self::ask_there(client, "trigger", ask)?;
+                done.quiet.values_mut().for_each(|why| *why = whole_pages(client.address(), why));
+                Ok(done)
+            }
         }
     }
 

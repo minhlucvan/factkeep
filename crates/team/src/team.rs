@@ -41,6 +41,8 @@ pub struct Team<S> {
     clock: Clock,
     files: Files,
     reader: Reader,
+    /// Whether people decide on the pages of a server, and not with a command.
+    has_pages: bool,
     index: Mutex<Index>,
     /// How many asked for the news, and up to which of them were answered. Whoever reads holds the lock.
     wanted: AtomicU64,
@@ -57,6 +59,7 @@ impl<S: Store> Team<S> {
             clock,
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
+            has_pages: false,
             index: Mutex::default(),
             wanted: AtomicU64::new(0),
             reading: tokio::sync::Mutex::new(0),
@@ -75,6 +78,21 @@ impl<S: Store> Team<S> {
     /// The same team, which reads small files with this function, by their SHA-256. Without it there are no bundles.
     pub fn with_reader(self, read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
         Self { reader: Arc::new(read), ..self }
+    }
+
+    /// The same team behind a server, where people decide in the web app. There the command decides nothing with the login
+    /// of a computer, so what is said here names the page.
+    pub fn with_pages(self) -> Self {
+        Self { has_pages: true, ..self }
+    }
+
+    /// What a person does to approve this version, to come after "and" or "to".
+    pub(crate) fn how_to_approve(&self, key: &Key, version: Version) -> String {
+        if self.has_pages {
+            format!("approve it in the web app of the server, on the page `/w/{key}`")
+        } else {
+            format!("run `factkeep approve {key} --saw {}`", version.0)
+        }
     }
 
     pub(crate) fn small_file(&self, sha256: &str) -> Result<Vec<u8>, String> {

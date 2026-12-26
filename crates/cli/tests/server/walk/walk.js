@@ -1040,6 +1040,12 @@ async function restarted(step) {
     is("the words", one("textarea").value === "not lost");
     is("nothing happened", (await as("people/cy", "/v1/team/task", { task })).line.version === 1);
   });
+  await step("signing in again leads back to the page", async () => {
+    named("Sign in").click();
+    const asked = (name) => frame.contentDocument?.querySelector(`input[name=${name}]`);
+    await until("the page for the key", () => asked("key"));
+    is("the page that was open", asked("to").value === addressOf(task));
+  });
 }
 
 async function many(step) {

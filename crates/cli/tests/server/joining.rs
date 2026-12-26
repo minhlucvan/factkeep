@@ -284,9 +284,9 @@ fn signing_in_leads_back_to_the_page_that_takes_the_code() {
     let page = server.ask("GET", "/start", &[HTML], b"").is(200).text();
     assert!(page.contains("name=\"key\"") && page.contains("name=\"to\""), "{page}");
     let send = |form: String| server.ask("POST", "/sign-in", &origin(&server.address), form.as_bytes());
-    let wrong = send("to=start&key=fk_0".into()).is(401).text();
-    assert!(wrong.contains("name=\"to\""), "a second try leads there too");
-    assert_eq!(send(format!("to=start&key={key}")).is(303).header("location"), Some("/start"));
+    let wrong = send("to=%2Fstart&key=fk_0".into()).is(401).text();
+    assert!(wrong.contains("name=\"to\" value=\"/start\""), "a second try leads there too");
+    assert_eq!(send(format!("to=%2Fstart&key={key}")).is(303).header("location"), Some("/start"));
     assert_eq!(send(format!("to=//example.com&key={key}")).is(303).header("location"), Some("/"));
     get(&server, &sign_in(&server, &key), "/start").is(200);
 }

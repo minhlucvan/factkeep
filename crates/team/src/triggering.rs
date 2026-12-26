@@ -355,9 +355,8 @@ impl<S: Store> Team<S> {
                 let why: String = why.chars().filter(|c| !c.is_control()).take(TOLD).collect();
                 let words = format!(
                     "its last {MOST_FAILURES} questions failed, or people refused the answers. The last time: {why}. It \
-                     asks nothing more until a person approves the bundle again: correct what is wrong, and run \
-                     `factkeep approve {key} --saw {}`",
-                    version.0
+                     asks nothing more until a person approves the bundle again: correct what is wrong, and {}",
+                    self.how_to_approve(key, *version)
                 );
                 ("failures", mark.approval.0.to_string(), words)
             }

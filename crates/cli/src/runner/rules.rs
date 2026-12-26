@@ -288,7 +288,7 @@ pub fn allow(
     }
     text += &programs(&bundle, Some(&written), file);
     if !is_approved {
-        _ = writeln!(text, "It is {state}: a person runs `factkeep approve {key} --saw {}`.", saw.0);
+        _ = writeln!(text, "It is {state}: a person {}.", office.how_to_approve(key, saw));
     }
     text += "Next:\n  factkeep runner\n";
     let json = json!({"bundle": key, "version": saw, "approved": is_approved, "sha256": sha256, "allowed": true,

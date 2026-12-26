@@ -457,7 +457,7 @@ END
 
 **The triggers of a bundle ask by themselves** while a runner is there that may run it: when a fact in their scope changes, when a person approves something there, or at a time of day in UTC. The runner asks, under its own name and with its own rights, and the script or agent hears what happened. `factkeep runner allow` shows each trigger before you allow it.
 
-A trigger stops for the rest of the day after 100 questions, or as many as its `per_day` says. It does not ask when tasks have asked for each other 10 deep. After five failures or refused answers in a row it asks nothing more. Each time, a task in `factkeep inbox` says why. When you have corrected what was wrong, `factkeep approve` for the bundle starts it again, also with the same version.
+A trigger stops for the rest of the day after 100 questions, or as many as its `per_day` says. It does not ask when tasks have asked for each other 10 deep. After five failures or refused answers in a row it asks nothing more. Each time, a task in `factkeep inbox` says why. When you have corrected what was wrong, approve the bundle again. That starts it, also with the same version.
 
 ### plugin test
 

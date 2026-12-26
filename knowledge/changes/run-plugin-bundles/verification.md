@@ -249,3 +249,25 @@ Run beside it:
 - **The trial** (4.5). Only its rules and a guess of its price are written, and its harness is not built. The owner has not seen them yet.
 - `factkeep plugin test` and the page on Windows and Linux.
 - A page with very many bundles or questions: how long it takes was not measured.
+
+## Where a person approves
+
+26 December 2026. On a server, `query` and `runner allow` named a command that decides nothing with the login of a computer. "Allowed but not approved" now says what both must hear. Its test failed first:
+
+```text
+test bundles::an_allowed_version_is_not_run_until_it_is_approved ... FAILED
+    It is not approved, so nobody can ask it yet: a person runs `factkeep approve shop/plugins/sales --saw 1`.
+```
+
+The same words were in two more places, which now name the page too: why a trigger does not ask, and the task that says why one stopped.
+
+| Break | Noticed by |
+| --- | --- |
+| The server names the command | `an_allowed_version_is_not_run_until_it_is_approved` |
+| `runner allow` names the command | the same |
+| The page has no address of the server | the same |
+| What a runner says about a trigger has no address | the same |
+| A stopped trigger names the command | `behind_a_server_the_page_is_named` |
+| A store without a server names a page | `without_a_server_the_command_approves`, and four more |
+
+**Not changed:** `factkeep agent pull` still names the command on a server too, and a test holds that. A stopped trigger that was written before keeps its old words.
