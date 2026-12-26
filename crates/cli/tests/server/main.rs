@@ -22,7 +22,6 @@ mod members;
 mod pages;
 mod people;
 mod place;
-mod places;
 mod placing;
 mod playbooks;
 mod plugins;

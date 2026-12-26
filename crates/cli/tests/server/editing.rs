@@ -31,13 +31,20 @@ fn paragraph(words: &str) -> Value {
     json!({"type": "paragraph", "content": [{"type": "text", "text": words}]})
 }
 
-/// A page from a file outside, with its fields and a source.
-fn made(server: &Server, key: &str) {
+/// A page from a file outside, with its fields and a source. The login that keeps the folder brings it, by a rule that a
+/// person approved.
+fn made(folder: &Folder, server: &Server) {
+    let keeper = folder.key("acme", "agents/admin", "work").1;
+    let lead = folder.key("acme", "people/lead", "approve").1;
+    let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": [{"path": "Teas", "to": "teas", "files": 1}]}});
+    server.write(&keeper, "sys/folders/shop", &rule, "proposed").is(200);
+    let yes = json!({"key": "sys/folders/shop", "saw": 1, "act": "approve", "text": ""});
+    server.post(&lead, "/v1/team/review", &yes).is(200);
     let hash = "a".repeat(64);
     let artifact = json!({"title": "Green tea", "body": {"markdown": PAGE},
-        "from_file": {"folder": "shop", "path": "Teas/Green tea.md", "sha256": hash}});
+        "from_file": {"folder": "sys/folders/shop", "path": "Teas/Green tea.md", "sha256": hash}});
     let push = json!({"artifacts": [{"key": "teas/green", "artifact": {"_artifact": artifact}}]});
-    server.post(key, "/v1/team/push", &push).is(200);
+    server.post(&keeper, "/v1/team/push", &push).is(200);
 }
 
 fn stored(server: &Server, key: &str) -> Value {
@@ -56,7 +63,7 @@ fn a_page_that_nobody_changed_is_not_written() {
     let folder = Folder::new();
     let key = folder.key("acme", "people/ana", "work").1;
     let server = folder.serve();
-    made(&server, &key);
+    made(&folder, &server);
     let ana = Person::new(&server, &key);
     let page = ana.open("key=teas/green").is(200).json();
     assert_eq!(
@@ -80,7 +87,7 @@ fn a_change_writes_only_its_part_and_keeps_the_rest_of_the_page() {
     let folder = Folder::new();
     let key = folder.key("acme", "people/ana", "work").1;
     let server = folder.serve();
-    made(&server, &key);
+    made(&folder, &server);
     let ana = Person::new(&server, &key);
     let left =
         json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph("The end")}]);
@@ -92,7 +99,7 @@ fn a_change_writes_only_its_part_and_keeps_the_rest_of_the_page() {
     let now = stored(&server, &key);
     assert_eq!(text(&now), PAGE.replace("End", "The end"));
     assert_eq!(now["fact"]["value"]["_artifact"]["title"], "Green tea");
-    let from = json!({"folder": "shop", "path": "Teas/Green tea.md", "sha256": "a".repeat(64)});
+    let from = json!({"folder": "sys/folders/shop", "path": "Teas/Green tea.md", "sha256": "a".repeat(64)});
     assert_eq!(now["fact"]["value"]["_artifact"]["from_file"], from, "exactly as it was");
     assert!(
         now["author"].to_string().contains("people/ana") || now["by"].to_string().contains("people/ana"),
@@ -111,7 +118,7 @@ fn two_people_who_opened_the_same_version_lose_nothing() {
     let one = folder.key("acme", "people/ana", "work").1;
     let two = folder.key("acme", "people/bo", "work").1;
     let server = folder.serve();
-    made(&server, &one);
+    made(&folder, &server);
     let (ana, bo) = (Person::new(&server, &one), Person::new(&server, &two));
     let end = |words: &str| json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph(words)}]);
     ana.save(Some(1), &end("Ana was here")).is(200);
@@ -139,7 +146,7 @@ fn many_who_save_at_once_all_get_in() {
     let folder = Folder::new();
     let key = folder.key("acme", "people/ana", "work").1;
     let server = folder.serve();
-    made(&server, &key);
+    made(&folder, &server);
     let ana = Person::new(&server, &key);
     std::thread::scope(|scope| {
         for number in 0..8 {
@@ -176,7 +183,7 @@ fn only_who_may_write_writes_and_only_here() {
     let reader = folder.key("acme", "people/cy", "read").1;
     let stranger = folder.key("beta", "people/bo", "manage").1;
     let server = folder.serve();
-    made(&server, &key);
+    made(&folder, &server);
     let end = json!([{"same": 0}]);
     let cy = Person::new(&server, &reader);
     assert_eq!(cy.open("key=teas/green").is(200).json()["writes"], false);
@@ -309,14 +316,15 @@ fn the_history_shows_what_one_person_did_at_once_as_one() {
     let one = folder.key("acme", "people/ana", "work").1;
     let two = folder.key("acme", "people/bo", "work").1;
     let server = folder.serve();
-    made(&server, &one);
+    made(&folder, &server);
     let (ana, bo) = (Person::new(&server, &one), Person::new(&server, &two));
     let end = |words: &str| json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph(words)}]);
     ana.save(Some(1), &end("One")).is(200);
-    bo.save(Some(2), &end("Two")).is(200);
+    ana.save(Some(2), &end("One more")).is(200);
+    bo.save(Some(3), &end("Two")).is(200);
     let history = ana.open("key=teas/green").is(200).json()["history"].clone();
     let short: Vec<_> =
         history.as_array().unwrap().iter().map(|one| (one["version"].clone(), one["from"].clone())).collect();
-    assert_eq!(short, [(json!(3), json!(3)), (json!(2), json!(1))]);
+    assert_eq!(short, [(json!(4), json!(4)), (json!(3), json!(2)), (json!(1), json!(1))]);
     assert!(history[0]["by"].to_string().contains("people/bo"), "{history}");
 }
