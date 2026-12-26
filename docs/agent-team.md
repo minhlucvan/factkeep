@@ -282,7 +282,7 @@ The agent has the [tools for facts](for-agents.md#mcp-server) and six for the te
 | --- | --- |
 | `inbox` | Shows the tasks that the agent holds and those it can claim |
 | `claim` | Takes a task and gives its goal and its inputs with their texts |
-| `read` | Reads a document, or a file in it |
+| `read` | Reads a document, or a file in it, and says what a person decided about that version |
 | `push` | Gives back documents and facts, and ends the task |
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, or gives a task up |

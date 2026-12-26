@@ -237,6 +237,12 @@ impl Review {
         below(of, Some("decision"))
     }
 
+    /// The fact that a key holds the decision about. `None` if it is no key of a decision.
+    pub fn decides(key: &Key) -> Option<Key> {
+        let of = key.as_str().strip_prefix(REVIEWS)?.strip_prefix('/')?.strip_suffix("/decision")?;
+        Some(Key::known(of.into()))
+    }
+
     /// The key of a comment about a fact. Take the first number that is free.
     pub fn comment_key(of: &Key, number: u64) -> Key {
         below(of, Some(&format!("c{number}")))
@@ -404,6 +410,10 @@ mod tests {
     fn reviews_have_keys_that_name_their_fact() {
         let report = Key::parse("reports/q3").unwrap();
         assert_eq!(Review::decision_key(&report).as_str(), "sys/reviews/reports/q3/decision");
+        assert_eq!(Review::decides(&Review::decision_key(&report)), Some(report.clone()));
+        for other in ["sys/reviews/decision", "sys/reviews/a/c1", "a/decision", "sys/reviews/a/decision/c1"] {
+            assert_eq!(Review::decides(&Key::parse(other).unwrap()), None, "{other}");
+        }
         assert_eq!(Review::comment_key(&report, 12), Key::parse("sys/reviews/reports/q3/c12").unwrap());
         assert!(Review::comment_key(&report, 1).is_within(&Review::scope(&report)));
         assert!(Review::is_review_key(&Review::scope(&report)));

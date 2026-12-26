@@ -95,7 +95,9 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - The web app draws a chain of up to 60 tasks as a picture and shows a longer one as a list. The list has about 500 tasks before a task and 500 after it, and 200 others that those after it also wait for.
 - **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
 - `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
-- Without a server, `approved by` is only what the writer said, as with every name. Over MCP, an agent reads who refused a version and why, but not who approved it.
+- Without a server, `approved by` is only what the writer said, as with every name. Over MCP, `proved` is then `false`. No MCP tool can write a decision, but an agent with a shell can.
+- `history` does not show which older version was approved. On a server, the MCP tool `read` with a `version` does.
+- A decision that is made again about an older version hides the one about the newest version in `get`, `find` and `check`, on the command line and over MCP. The web app, the tasks and `read` still know it. Decide about the newest version again.
 
 ## Teams of agents
 

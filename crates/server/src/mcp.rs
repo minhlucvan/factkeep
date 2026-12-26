@@ -11,8 +11,8 @@ use axum::extract::{Request, State};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use factkeep_app::Facts;
-use factkeep_contract::{Author, Clock, StoreError};
-use factkeep_mcp::{Tools, Writes, instructions};
+use factkeep_contract::{Author, Clock, Key, Review, StoreError};
+use factkeep_mcp::{Tools, Writes, instructions, only_a_person};
 use factkeep_team::shapes::Role;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData, Implementation,
@@ -144,7 +144,9 @@ impl ServerHandler for Handler {
                     // The tool itself would call these keys wrong. Here they are somebody's, as on every other way in.
                     let mut keys = changes.iter().filter_map(|change| change["key"].as_str());
                     if let Some(key) = keys.find(|key| is_within(key, "sys")) {
-                        return Err(StoreError::NotAllowed(not_yours(key)).into());
+                        let decides = Key::parse(key).ok().and_then(|key| Review::decides(&key));
+                        let why = decides.map_or_else(|| not_yours(key), |about| only_a_person(&about));
+                        return Err(StoreError::NotAllowed(why).into());
                     }
                 }
                 Ok(facts(&clock, caller).call(&tool, given))

@@ -126,6 +126,12 @@ fn a_thousand_programs_wait_with_one_key() {
             assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
         }
         assign(&server, &person, &[task("first")]);
+        let start = Instant::now();
+        while done.load(order) == 0 {
+            assert!(start.elapsed() < Duration::from_secs(40), "nobody did the task");
+            thread::sleep(Duration::from_millis(20));
+        }
+        // Time for others to wake, if they do.
         thread::sleep(Duration::from_secs(2));
         assert_eq!((woken.load(order), done.load(order)), (1, 1), "one task wakes one");
         let names: Vec<Value> = (1..programs).map(|number| task(&format!("t{number}"))).collect();

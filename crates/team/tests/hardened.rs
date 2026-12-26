@@ -33,6 +33,7 @@ over_both! {
     a_wrong_clock
     taken_back
     never_approved
+    only_a_person_decides
     who_decides
     a_known_reason
     finish_and_then_ask
@@ -322,6 +323,26 @@ fn never_approved<S: Store>(world: World<S>) {
     assert_eq!(agent_of(&world), None, "nothing was ever approved, so nothing was taken back");
     let shown = block_on(world.team.outbox(&agent("writer"))).unwrap().waits_for_approval;
     assert!(shown.is_empty(), "{shown:?}");
+}
+
+/// Whoever can write into the store can write something that looks like a decision.
+fn only_a_person_decides<S: Store>(world: World<S>) {
+    let decided = || {
+        let price = world.get("price").unwrap();
+        block_on(world.team.decisions(&agent("writer"), &[price])).unwrap().remove(0)
+    };
+    world.put("price", fact(json!(20), Status::Proposed));
+    assert_eq!(decided(), None);
+    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let mut forged = fact(review.to_value(), Status::Supported);
+    forged.rests_on = vec![at("price", 1)];
+    world.put_as(an_agent(), "sys/reviews/price/decision", forged);
+    assert_eq!(decided(), None, "no person wrote this approval");
+    // The same words again add no version, so they would stay the agent's.
+    world.judge("price", 1, Act::Refuse);
+    world.judge("price", 1, Act::Approve);
+    let decision = decided().unwrap();
+    assert_eq!((decision.act, decision.by.as_deref()), (Act::Approve, Some("people/ana")));
 }
 
 /// Scenario: agent-tasks: An agent drops its task and then asks
@@ -793,9 +814,17 @@ fn too_large<S: Store>(world: World<S>) {
     assert!(matches!(block_on(world.team.give_up(&me, &give_up)), Err(Error::Invalid(_))));
     assert!(matches!(world.push(&me, &Push { note: long, ..done(&held) }), Err(Error::Invalid(_))));
     let many: Vec<_> = (0..20_000).map(|n| new(&format!("t{n}"))).collect();
-    let start = Instant::now();
-    let refused = world.try_assign(&me, many, Some(&held)).unwrap_err().to_string();
-    assert!(refused.contains("200") && start.elapsed() < Duration::from_millis(200), "{refused}");
+    // The best of five, because a busy computer can hold up any one of them.
+    let tries = (0..5).map(|_| {
+        let many = many.clone();
+        let start = Instant::now();
+        let refused = world.try_assign(&me, many, Some(&held)).unwrap_err().to_string();
+        let took = start.elapsed();
+        assert!(refused.contains("200"), "{refused}");
+        took
+    });
+    let best = tries.min().unwrap();
+    assert!(best < Duration::from_millis(200), "{best:?}");
     assert_eq!(world.last(), before);
     let made: Vec<_> = (0..150).map(|n| new(&format!("t{n}"))).collect();
     let held = {

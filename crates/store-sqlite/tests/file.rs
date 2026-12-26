@@ -4,8 +4,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Barrier;
-use std::time::Duration;
+use std::sync::{Barrier, mpsc};
+use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
 use factkeep_conformance::{TestClock, block_on};
@@ -254,19 +254,35 @@ fn a_read_is_one_moment() {
     let writer = open(&path);
     write_rounds(&writer, &ends, 1..=1);
     thread::scope(|scope| {
-        let writing = scope.spawn(|| write_rounds(&writer, &ends, 2..=60));
+        // The writer goes on until the reader has seen enough, however fast each of them is. If the reader fails,
+        // `enough` is dropped, and that ends the writer too.
+        let (enough, stop) = mpsc::channel::<()>();
+        let (writer, ends) = (&writer, &ends);
+        scope.spawn(move || {
+            for round in 2.. {
+                if stop.try_recv() != Err(mpsc::TryRecvError::Empty) {
+                    break;
+                }
+                write_rounds(writer, ends, round..=round);
+            }
+        });
         let reader = open(&path);
         let mut seen = Vec::new();
-        while !writing.is_finished() {
+        let start = Instant::now();
+        while seen.len() < 10 {
+            assert!(
+                start.elapsed() < Duration::from_secs(60),
+                "the reads did not overlap the writes: {seen:?}"
+            );
             let found = read(&reader, &keys);
             let (first, last) = (found[0].as_ref().unwrap(), found[1_001].as_ref().unwrap());
             assert_eq!(first.version, last.version);
             let histories = block_on(reader.history(&keys, At::Latest)).unwrap();
             assert_eq!(histories[0].len(), histories[1_001].len());
             seen.push(first.version);
+            seen.dedup();
         }
-        seen.dedup();
-        assert!(seen.len() > 3, "the reads did not overlap the writes: {seen:?}");
+        drop(enough);
     });
 }
 

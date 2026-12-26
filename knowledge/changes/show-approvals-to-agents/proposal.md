@@ -26,7 +26,7 @@ The status does not change: `proposed` is what the author said, and the approval
 
 ## Impact
 
-`crates/mcp` owns the answers for facts and the refusal, and `crates/server` those for `read` and tasks. `crates/cli` tells `crates/mcp` whether the store proves names. No new crate, dependency or import rule, and no change to what is stored.
+`crates/mcp` owns the answers for facts and the refusal, and `crates/server` those for `read` and tasks. `crates/team` says what was decided about a version, `crates/app` loads the words of an approval, and `crates/cli` tells `crates/mcp` whether the store proves names. No new crate, dependency or import rule, and no change to what is stored.
 
 An answer gets longer only for a fact that is approved. The descriptions of the tools do not grow: they take 4,902 of the 5,000 characters allowed.
 

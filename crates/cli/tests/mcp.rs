@@ -38,6 +38,23 @@ fn project() -> TempDir {
     folder
 }
 
+/// A folder with a store in Git, and the lock that every commit waits for. As long as the test holds it, no write can
+/// end, so what is said about the order holds on a computer of any speed.
+fn held_up() -> (TempDir, fs::File) {
+    let folder = tempfile::tempdir().unwrap();
+    let settings = ["user.name=Test", "user.email=test@example.com", "commit.gpgsign=false"];
+    let settings = settings.map(|setting| setting.split_once('=').unwrap());
+    let settings = settings.iter().map(|(name, value)| vec!["config", name, value]);
+    for args in std::iter::once(vec!["init", "-q"]).chain(settings) {
+        assert!(Command::new("git").args(args).current_dir(folder.path()).status().unwrap().success());
+    }
+    let made = run(folder.path(), &["init", "--store", "vault://notes"]);
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let lock = fs::File::create(folder.path().join(".git/factkeep.lock")).unwrap();
+    lock.lock().unwrap();
+    (folder, lock)
+}
+
 struct Client {
     child: Child,
     input: Option<ChildStdin>,
@@ -719,22 +736,28 @@ fn a_broken_message_ends_nothing() {
 /// Scenario: mcp-server: A long call does not block the others
 #[test]
 fn a_long_write_lets_others_pass() {
-    let folder = project();
+    let (folder, lock) = held_up();
     let mut client = Client::open(folder.path(), &[]);
-    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(8_000)}}));
+    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(20)}}));
     let short = client.request("tools/list", &json!({}));
-    assert_eq!((client.hear()["id"].clone(), client.hear()["id"].clone()), (json!(short), json!(long)));
+    assert_eq!(client.hear()["id"], short);
+    drop(lock);
+    assert_eq!(client.hear()["id"], long);
 }
 
 /// Scenario: mcp-server: A call is cancelled
 #[test]
 fn a_cancelled_call_gets_no_answer() {
-    let folder = project();
+    let (folder, lock) = held_up();
     let mut client = Client::open(folder.path(), &[]);
-    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(8_000)}}));
+    let long = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": many(20)}}));
     let cancel = json!({"requestId": long, "reason": "changed my mind"});
     client
         .send(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": cancel}).to_string());
+    // Once the list is here, the server has read the cancellation, and the write still waits for the lock.
+    let list = client.request("tools/list", &json!({}));
+    assert_eq!(client.hear()["id"], list);
+    drop(lock);
     let next = client.request("tools/call", &json!({"name": "find", "arguments": {}}));
     assert_eq!(client.hear()["id"], next);
     let (done, rest, _) = client.close();
@@ -742,21 +765,18 @@ fn a_cancelled_call_gets_no_answer() {
     assert_eq!(rest, [""; 0], "the cancelled call was answered");
     let now = run(folder.path(), &["find", "--json", "--limit", "1"]);
     let total = serde_json::from_slice::<Value>(&now.stdout).unwrap()["total"].clone();
-    assert!(total == 0 || total == 8_000, "{total} of 8000 were stored");
+    assert!(total == 0 || total == 20, "{total} of 20 were stored");
 }
 
 /// Scenario: mcp-server: A call is cancelled before its turn
 #[test]
 fn a_crowd_of_calls_leaves_room_to_cancel() {
-    let folder = project();
+    let (folder, lock) = held_up();
     let mut client = Client::open(folder.path(), &[]);
     let crowd: Vec<u64> = (0..12)
         .map(|n| {
-            let mut changes = many(1_500);
-            for change in changes.as_array_mut().unwrap() {
-                change["key"] = json!(format!("crowd{n}/{}", change["key"].as_str().unwrap()));
-            }
-            client.request("tools/call", &json!({"name": "write", "arguments": {"changes": changes}}))
+            let change = json!({"key": format!("crowd/n{n}"), "value": n, "kind": "observed"});
+            client.request("tools/call", &json!({"name": "write", "arguments": {"changes": [change]}}))
         })
         .collect();
     let late = client.request("tools/call", &json!({"name": "write", "arguments": {"changes": [price(20)]}}));
@@ -764,10 +784,10 @@ fn a_crowd_of_calls_leaves_room_to_cancel() {
         json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": late}});
     client.send(&cancel.to_string());
     let list = client.request("tools/list", &json!({}));
-    let heard: Vec<u64> = (0..=crowd.len()).map(|_| client.hear()["id"].as_u64().unwrap()).collect();
-    let place = heard.iter().position(|id| *id == list).unwrap();
-    assert!(place < 2, "the list came after {place} long calls");
-    assert!(!heard.contains(&late));
+    assert_eq!(client.hear()["id"], list);
+    drop(lock);
+    let heard: BTreeSet<u64> = crowd.iter().map(|_| client.hear()["id"].as_u64().unwrap()).collect();
+    assert_eq!(heard, crowd.into_iter().collect());
     client.no("get", json!({"keys": ["team/price"]}));
 }
 
@@ -1219,4 +1239,171 @@ fn an_agent_that_holds_a_task_stays_in_its_scope() {
     let refused = client.no("write", change("reports/may")).json;
     assert_eq!(refused["code"], "outside_scope", "{refused}");
     client.ok("write", change("prices/may"));
+}
+
+/// Decides as a person does on the command line.
+fn decide(folder: &Path, args: &[&str]) {
+    let done = factkeep(folder, args).env("FACTKEEP_PERSON", "people/ana").stdin(Stdio::null()).output();
+    let done = done.unwrap();
+    assert!(done.status.success(), "{args:?}: {}", String::from_utf8_lossy(&done.stderr));
+}
+
+fn proposal(value: u64) -> Value {
+    json!({"key": "team/price", "value": value, "kind": "asserted"})
+}
+
+/// What an agent would write to decide by itself.
+fn verdict(act: &str) -> Value {
+    json!({"key": "sys/reviews/team/price/decision", "value": {"_review": {"act": act, "by": "people/ana"}},
+           "kind": "asserted", "status": "supported", "rests_on": ["team/price"]})
+}
+
+/// Scenario: mcp-server: There is no server to prove the name
+#[test]
+fn an_approval_without_a_server_is_not_proved() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    client.write(json!([proposal(20)]));
+    let before = client.ok("get", json!({"keys": ["team/price"]}));
+    assert_eq!(before["facts"][0].get("decision"), None, "{before}");
+    decide(folder.path(), &["approve", "team/price", "--saw", "1"]);
+    let approval = json!({"act": "approve", "by": "people/ana", "proved": false});
+    let got = client.ok("get", json!({"keys": ["team/price"]}));
+    let found = client.ok("find", json!({}));
+    let explained = client.ok("explain", json!({"key": "team/price"}));
+    for fact in [&got["facts"][0], &found["facts"][0], &explained["fact"]] {
+        assert_eq!((&fact["status"], &fact["decision"]), (&json!("proposed"), &approval), "{fact}");
+    }
+}
+
+/// Scenario: mcp-server: An agent hears what an approval changes
+#[test]
+fn the_instructions_explain_an_approval() {
+    let folder = project();
+    for view in [&[][..], &["--as-of", "2026-01-01"]] {
+        let greeting = Client::start(folder.path(), view).greet();
+        let said = greeting["result"]["instructions"].as_str().unwrap();
+        assert!(said.contains("`decision`") && said.contains("stays `proposed`"), "{said}");
+    }
+}
+
+/// Scenario: mcp-server: The price moves after the approval
+#[test]
+fn an_approval_ends_with_its_version() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    client.write(json!([proposal(20)]));
+    decide(folder.path(), &["approve", "team/price", "--saw", "1"]);
+    assert_eq!(client.ok("check", json!({})).get("proposed"), None);
+    client.write(json!([{"key": "team/price", "saw": 1, "value": 25}]));
+    let got = client.ok("get", json!({"keys": ["team/price"]}));
+    assert_eq!((&got["facts"][0]["version"], got["facts"][0].get("decision")), (&json!(2), None), "{got}");
+    assert_eq!(client.ok("find", json!({}))["facts"][0].get("decision"), None);
+    assert_eq!(client.ok("check", json!({}))["proposed"], json!(["team/price@2"]));
+}
+
+/// Scenario: mcp-server: An approved fact has a source that moved
+#[test]
+fn an_approved_fact_can_be_stale() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    let total = json!({"key": "team/total", "value": 40, "kind": "derived", "rests_on": ["team/price"]});
+    client.write(json!([proposal(20), total]));
+    decide(folder.path(), &["approve", "team/total", "--saw", "1"]);
+    client.write(json!([{"key": "team/price", "saw": 1, "value": 25}]));
+    let got = client.ok("get", json!({"keys": ["team/total"]}));
+    let fact = &got["facts"][0];
+    assert_eq!(fact["decision"]["act"], "approve", "{got}");
+    assert_eq!(fact["attention"], json!([{"reason": "stale", "sources": ["team/price"]}]), "{got}");
+}
+
+/// Scenario: mcp-server: An agent looks at the time before the approval
+#[test]
+fn a_past_view_hides_a_later_approval() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    let mut early = price(20);
+    early["status"] = json!("proposed");
+    early["public_at"] = json!("2026-04-10");
+    client.write(json!([early]));
+    let recorded = client.ok("get", json!({"keys": ["team/price"]}))["facts"][0]["recorded_at"].clone();
+    thread::sleep(Duration::from_millis(20));
+    decide(folder.path(), &["approve", "team/price", "--saw", "1"]);
+    let now = client.call("get", json!({"keys": ["team/price"]})).raw;
+    assert!(now.contains("people/ana"), "{now}");
+    for view in [["--as-of", recorded.as_str().unwrap()], ["--public-by", "2026-04-30"]] {
+        let mut past = Client::open(folder.path(), &view);
+        for (tool, arguments) in [
+            ("find", json!({})),
+            ("get", json!({"keys": ["team/price"]})),
+            ("explain", json!({"key": "team/price"})),
+            ("check", json!({})),
+        ] {
+            let answer = past.call(tool, arguments);
+            assert!(!answer.refused && answer.raw.contains("team/price"), "{tool}: {}", answer.raw);
+            for later in ["people/ana", "decision", "approve"] {
+                assert!(!answer.raw.contains(later), "{view:?} {tool} shows {later}: {}", answer.raw);
+            }
+        }
+    }
+}
+
+/// Scenario: mcp-server: An agent approves its own fact
+#[test]
+fn an_agent_cannot_approve_with_a_tool() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    client.write(json!([proposal(20)]));
+    let other = json!({"key": "team/other", "value": 1, "kind": "observed"});
+    for dry_run in [false, true] {
+        for act in ["approve", "refuse"] {
+            for changes in [json!([verdict(act)]), json!([other, verdict(act)])] {
+                let refused = client.no("write", json!({"changes": changes, "dry_run": dry_run}));
+                assert_eq!(refused.json["code"], "forbidden", "{}", refused.raw);
+                let said = refused.json["message"].as_str().unwrap();
+                assert!(said.contains("person") && said.contains("factkeep approve team/price"), "{said}");
+            }
+        }
+    }
+    assert_eq!(client.ok("check", json!({}))["proposed"], json!(["team/price@1"]));
+    let kept = client.ok("find", json!({"scope": "sys/reviews"}));
+    assert_eq!(kept["facts"], json!([]), "{kept}");
+    client.no("get", json!({"keys": ["team/other"]}));
+}
+
+/// Scenario: mcp-server: An agent takes a refusal away
+#[test]
+fn an_agent_cannot_undo_a_refusal() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    client.write(json!([proposal(20)]));
+    decide(folder.path(), &["refuse", "team/price", "Without tax.", "--saw", "1"]);
+    let place = "sys/reviews/team/price/decision";
+    for change in [
+        json!({"key": place, "saw": 1, "value": "gone"}),
+        json!({"key": place, "saw": 1, "status": "wrong"}),
+        json!({"key": place, "saw": 1, "value": {"_review": {"act": "comment", "by": "people/ana"}}}),
+        json!({"key": place, "saw": 1, "rests_on": []}),
+    ] {
+        let refused = client.no("write", json!({"changes": [change]}));
+        assert_eq!(refused.json["code"], "forbidden", "{}", refused.raw);
+    }
+    let got = client.ok("get", json!({"keys": ["team/price"]}));
+    let refusal = json!([{"reason": "refused", "by": "people/ana", "why": "Without tax."}]);
+    assert_eq!(got["facts"][0]["attention"], refusal, "{got}");
+}
+
+/// Scenario: mcp-server: An agent comments on a fact
+#[test]
+fn an_agent_may_still_comment() {
+    let folder = project();
+    let mut client = Client::open(folder.path(), &[]);
+    client.write(json!([proposal(20)]));
+    let comment = json!({"key": "sys/reviews/team/price/c1", "text": "Is this with tax?",
+        "value": {"_review": {"act": "comment", "by": "agents/checker"}},
+        "kind": "asserted", "rests_on": ["team/price"]});
+    client.write(json!([comment]));
+    let said = client.ok("get", json!({"keys": ["sys/reviews/team/price/c1"]}));
+    assert_eq!(said["facts"][0]["text"], "Is this with tax?");
+    assert_eq!(client.ok("check", json!({"scope": "team"}))["proposed"], json!(["team/price@1"]));
 }
