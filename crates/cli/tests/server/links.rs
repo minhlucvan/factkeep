@@ -101,6 +101,54 @@ fn an_agent_reads_the_link_that_a_person_gives_it() {
     }
 }
 
+/// Scenario: team-commands: An agent passes on a page
+/// Scenario: team-commands: There is no page to name
+#[test]
+fn a_fact_says_where_its_page_is() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let agent = Someone::logged_in(&server, &key);
+    agent.write("may.md", "# May\n\nWe spent 1,200.\n");
+    agent.json(&["artifact", "put", "reports/may", "may.md"]);
+    agent.write("tasks.json", r#"[{"name": "tax", "title": "Tax", "goal": "Sum up."}]"#);
+    agent.json(&["assign", "tasks.json"]);
+    agent.json(&["add", "price/may", "--value", "4", "--kind", "asserted"]);
+    let task = agent.json(&["inbox"])["ready"][0]["key"].as_str().unwrap().to_owned();
+
+    let on_the_task = task.replacen("sys/tasks/", "/t/", 1);
+    let all = [
+        ("reports/may", "/w/reports/may", "We spent 1,200."),
+        ("price/may", "/w/price/may", "price/may"),
+        (&task, &on_the_task, "Sum up."),
+    ];
+    for (key, path, has) in all {
+        let page = at(&server, path);
+        let words = text(&agent.run(&["get", key]));
+        assert!(words.lines().any(|line| line == format!("  page      {page}")), "{page}: {words}");
+        assert_eq!(agent.json(&["get", key])["facts"][0]["page"], json!(page));
+        assert!(text(&agent.run(&["get", &page])).contains(has), "the address leads there: {page}");
+    }
+    let two = agent.json(&["get", "price/may", "reports/may", "price/june"]);
+    let pages: Vec<_> = two["facts"].as_array().unwrap().iter().map(|fact| fact["page"].clone()).collect();
+    assert_eq!(pages, [json!(at(&server, "/w/price/may")), json!(at(&server, "/w/reports/may"))]);
+
+    // A long list stays short, and a page always shows what is there now.
+    let past = ["get", "reports/may", "--as-of", "2100-01-01"];
+    for args in [&["get", "reports/"][..], &["get"], &past] {
+        let words = text(&agent.run(args));
+        assert!(words.contains("reports/may") && !words.contains("http://"), "{args:?}: {words}");
+        assert!(!agent.json(args).to_string().contains("\"page\""), "{args:?}");
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let store = format!("sqlite://{}", temp.path().join("facts.db").display());
+    assert!(Someone::new().run(&["init", "--store", &store]).status.success());
+    let alone = Someone::new().with("FACTKEEP_STORE", &store);
+    alone.json(&["add", "price/may", "--value", "4", "--kind", "asserted"]);
+    assert!(!text(&alone.run(&["get", "price/may"])).contains("page"));
+    assert_eq!(alone.json(&["get", "price/may"])["facts"][0].get("page"), None);
+}
+
 /// A long text ends with the address of its next part, and that can be read in the same way.
 #[test]
 fn every_part_of_a_long_text_can_be_read() {

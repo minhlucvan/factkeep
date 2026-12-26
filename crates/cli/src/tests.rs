@@ -35,7 +35,7 @@ fn typed(facts: &Facts, line: &str) -> Result<Said, factkeep_app::Error> {
             words.extend(part.split_whitespace().map(str::to_owned));
         }
     }
-    run::execute(facts, Cli::try_parse_from(words).unwrap().command, HANOI)
+    run::execute(facts, Cli::try_parse_from(words).unwrap().command, HANOI, None)
 }
 
 fn said(facts: &Facts, line: &str) -> Said {

@@ -3,6 +3,7 @@
 use factkeep_app::{
     Address, Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
 };
+use factkeep_contract::Key;
 use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -17,7 +18,7 @@ use crate::review::{Review, review};
 use crate::runner::guard::guard;
 use crate::setup::setup;
 use crate::start::start;
-use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of};
+use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of, page_of};
 use crate::{Said, server, show};
 
 /// Does what was typed. The review app comes back running.
@@ -140,11 +141,14 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         return Ok((Said::new(String::new(), Value::Null), None));
     }
     let facts = facts.at(view)?;
-    Ok((execute(&facts, cli.command, utc_offset)?, None))
+    // A page shows what is there now, so a view of the past names none.
+    let app = matches!(address, Address::Remote(_)).then(|| format!("{address}/")).filter(|_| !is_past);
+    Ok((execute(&facts, cli.command, utc_offset, app.as_deref())?, None))
 }
 
-/// Does one command on an open store. Days are this many minutes ahead of UTC.
-pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said, Error> {
+/// Does one command on an open store. Days are this many minutes ahead of UTC. `app` is the address of the web app, if
+/// the store has one.
+pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&str>) -> Result<Said, Error> {
     Ok(match command {
         Command::Init { .. }
         | Command::Login { .. }
@@ -165,7 +169,16 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             });
             let keys = places.collect::<Result<Vec<_>, _>>()?;
             let read = block_on(facts.read_places(&keys))?;
-            Said::new(show::facts(&read), json!(read))
+            // A list of a folder stays short.
+            let app = app.filter(|_| read.total.is_none());
+            let page = |key: &Key| app.and_then(|app| page_of(app, key));
+            let mut json = json!(read);
+            for (shown, fact) in json["facts"].as_array_mut().into_iter().flatten().zip(&read.facts) {
+                if let Some(page) = page(&fact.record.key) {
+                    shown["page"] = page.into();
+                }
+            }
+            Said::new(show::facts(&read, page), json)
         }
         Command::Find { words, scope, status, by, kind, limit, after } => {
             let search = Search { words: words.join(" "), scope, status, kind, by, after };

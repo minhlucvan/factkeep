@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
-pub use office::{Me, Office, Waits, files_of, refusal};
+pub use office::{Me, Office, Waits, files_of, page_of, refusal};
 
 use crate::args::input;
 use crate::locate::{self, Located};

@@ -9,5 +9,5 @@ The texts of the server, 1.1 to 1.4, start at once. The command line and the fre
 - [x] 1.5 Command line: the address of a page in `get`
 - [x] 1.6 Attacks: orders and fences in stored texts, a second workspace, and a link to a strange server
 - [x] 1.7 Five fresh agents with only the address and a login
-- [ ] 1.8 Mend what led the one wrong agent astray: `factkeep get KEY` does not say at which address the page of the key is. `cargo test -p factkeep`
 - [x] 1.8 Guides. Breaks on purpose. `cargo xtask verify` passes, and the walk in the browser
+- [x] 1.9 Mend what led the one wrong agent astray: `factkeep get KEY` says at which address the page of the key is. `cargo test -p factkeep`
