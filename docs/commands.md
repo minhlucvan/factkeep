@@ -54,7 +54,7 @@ END
 | `factkeep mv` | Moves a fact to a new key, with the facts that rest on it | yes |
 | `factkeep apply` | Writes a batch of changes from JSON as one commit | yes |
 | `factkeep build` | Brings the [files made from facts](#facts-as-files) up to date, and fills the marked lists in the notes of a vault | yes |
-| `factkeep get` | Shows facts by key | no |
+| `factkeep get` | Shows facts by key, or the text of [a page](#a-link-from-the-browser) | no |
 | `factkeep find` | Finds facts by words, scope, status, kind or writer | no |
 | `factkeep explain` | Shows what a fact was built from and what rests on it | no |
 | `factkeep history` | Shows every version of a fact, oldest first | no |
@@ -251,6 +251,21 @@ tax/sales  version 1, proposed, asserted
 
 1 fact
 ```
+
+### A link from the browser
+
+Every page of [the web app](server.md#the-web-app) also has a text. Copy its address, and `get` reads it:
+
+```sh
+factkeep get https://facts.example.com/w/reports/may
+```
+
+An agent reads it under its own name. So you can say "look at this report" and give it the link.
+
+- **A key goes only to a server that this computer is logged in to,** or that you named in `FACTKEEP_STORE`. For any other link, nothing is sent, and the message says so. A link in a stored text could lead anywhere.
+- **A long text comes in parts.** Each ends with the address of the next one, without the server. Put the server in front.
+- With `--json` you get `address`, `server` and `text`.
+- A page is always as it is now, so `--as-of` and `--public-by` are refused.
 
 ### find
 

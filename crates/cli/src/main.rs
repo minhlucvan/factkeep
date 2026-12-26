@@ -3,6 +3,7 @@
 mod args;
 mod locate;
 mod login;
+mod page;
 mod problem;
 mod review;
 mod run;

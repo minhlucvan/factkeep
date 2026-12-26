@@ -44,7 +44,7 @@ Say who you are, so that people can find and check what you wrote. If you are Cl
 
 ## Read
 
-Search with words, then read what fits. If you know the key, use `get`.
+Search with words, then read what fits. If you know the key, use `get`. It also takes [the address of a page](commands.md#a-link-from-the-browser) that a person gives you.
 
 ```sh
 factkeep find hosting year --json

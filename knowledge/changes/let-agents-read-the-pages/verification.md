@@ -1,6 +1,6 @@
 # Verification
 
-Only the texts of the server so far: 1.2 to 1.4, and their part of 1.1 and 1.6. The command line and the fresh agents follow.
+First the texts of the server, then the address of a page in `get`. The five fresh agents of 1.7 follow.
 
 ## Red
 
@@ -15,6 +15,8 @@ On 26 December 2026, before the first line of the texts was written. All ten tes
 - `a_program_without_a_key_is_not_led_to_a_page`: 200 and the page for signing in
 - `reading_everything_writes_nothing`: 404 for `/llms.txt`
 - `stored_words_stay_in_their_place`: 403 in its own preparation, because the server refuses a broken artifact. So this one proved nothing in red. It was corrected later, and the breaks below show that it works.
+
+On the same day, before `get` took an address, all five tests in `crates/cli/tests/server/links.rs` failed. Four of them because `get` refused the address as a wrong key, and `the_texts_and_the_help_name_the_command` because no text named the command. So the attacks proved nothing in red. The breaks below show that they work.
 
 ## Green
 
@@ -39,6 +41,12 @@ The new walk `texts` compares the page as it is drawn with the text: six states 
 
 The tests that open a page as a browser now send `Accept: text/html`, as every browser does. Nothing else in them changed.
 
+The five tests in `links.rs` pass, and so do two of the names of servers in `crates/cli/src/page.rs`. The attacks in them:
+
+- Eleven links that lead to a strange server or try to look like a known one, each for four people: without a login, with one, with only a key in `FACTKEEP_KEY`, and with both. For the last two a project file names the strange server. It got no connection.
+- A known server that sends its callers elsewhere, with five kinds of redirect, each in two forms. The strange server got no connection.
+- A link with `..`, also as `%2e%2e`, that would leave the folder of the server.
+
 ## Broken on purpose
 
 30 changes, one after the other. 28 were noticed at once. Two were not, and the tests were made stricter until they were: a board of very short tasks showed only the first 200, and the line that says who made a version was left out.
@@ -57,8 +65,19 @@ The tests that open a page as a browser now send `Accept: text/html`, as every b
 | No word of a newer version; another status for a name that is not here | `an_older_version_says_that_there_is_a_newer_one`, `a_name_of_another_workspace_is_no_name_here` |
 | Opening the board claims a task | `reading_everything_writes_nothing` |
 
+In `get` with an address, 15 changes. All were noticed. One made the test of long texts read the first part for ever, so that test has a limit now.
+
+| Change | Noticed by |
+| --- | --- |
+| The server of a link counts as logged in to, or as named by the person; `http` counts as `https` | `a_link_to_a_strange_server_gets_no_request_and_no_key` |
+| The start of a name is enough; `/teams` counts as `/team`; other signs in the name or the path; `..`; not the nearest server | The two tests in `page.rs` |
+| Redirects are followed; HTML counts as text | `a_known_server_cannot_send_the_key_elsewhere` |
+| A past view, a second link or another store is dropped without a word | `an_agent_reads_the_link_that_a_person_gives_it` |
+| What follows `?` is lost | `every_part_of_a_long_text_can_be_read` |
+
 ## Not run
 
-- `get` with an address, the attack with a link to a strange server, the five fresh agents and the guides: 1.5, 1.7, 1.8 and a part of 1.6.
+- The five fresh agents of 1.7.
+- `get` with an address over TLS. The tests use servers on this computer, without TLS.
 - How long the text of a very large artifact takes. Each part reads the whole of it again.
 - Safari, Firefox, Linux and Windows.

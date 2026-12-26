@@ -37,7 +37,7 @@ Without the program `factkeep`, a client for MCP reaches the tools at `/mcp`, wi
 
 ## Read
 
-Every page that a person opens in a browser is also a text for you, at the same address. Send the header `Authorization: Bearer` and your key, and do not ask for `text/html`. Then open `/llms.txt` again: it shows who you are, how many tasks wait for you and where everything is.
+Every page that a person opens in a browser is also a text for you, at the same address. Run `factkeep get ADDRESS`. Without that program, send the header `Authorization: Bearer` and your key, and do not ask for `text/html`. Then open `/llms.txt` again: it shows who you are, how many tasks wait for you and where everything is.
 
 A person signs in at `/` in a browser.
 ";
@@ -71,6 +71,7 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          - /agents : each agent, its approved version and what it works on\n\
          - /activity : what changed last\n\n\
          Each address gives you Markdown, and a person the same page in a browser. So you can give links to each other. \
+         `factkeep get ADDRESS` reads one, with the address of this server in front. \
          A long text ends with the address of its next part. These addresses are for reading: to change something, use \
          the commands or the tools.\n",
         caller.key.workspace,

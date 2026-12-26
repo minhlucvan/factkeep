@@ -8,6 +8,7 @@ mod commands;
 mod computers;
 mod files;
 mod keys;
+mod links;
 mod logins;
 mod pages;
 mod people;

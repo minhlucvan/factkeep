@@ -3,7 +3,7 @@ Facts with evidence, history and freshness
 Usage: factkeep [OPTIONS] <COMMAND>
 
 Commands. A key is like team/spend, and team/ is all below it:
-  get      Show facts, and why any needs attention. Without a key, all
+  get      Show facts by key, or all, or the page of a link
     factkeep get team/spend
   find     Find facts by words. Also --scope team/ --status stale --kind derived
     factkeep find spend
