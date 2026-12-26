@@ -2,7 +2,7 @@
 
 ## Why
 
-A key may have 500 characters, also between two slashes. A database takes that, but a file name has at most 255 bytes. So a server can hold a fact that no vault can, and a copy into a vault would stop at it. The [trial](../copy-to-edge-stores/verification.md) found it.
+A key may have 500 characters, also between two slashes. A database takes that, but a file name has at most 255 bytes. So a server can hold a fact that no vault can, and a copy into a vault would stop at it. The trial in `copy-to-edge-stores` found it.
 
 ## What Changes
 

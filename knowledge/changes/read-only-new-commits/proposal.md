@@ -2,7 +2,7 @@
 
 ## Why
 
-After each commit a vault store read the whole Git log again and built every version again. One commit took about 65 ms with a short history and 320 ms after 10,000 commits. A copy of a ledger writes thousands of commits in a row, so it would need hours. The [trial](../copy-to-edge-stores/verification.md) measured it.
+After each commit a vault store read the whole Git log again and built every version again. One commit took about 65 ms with a short history and 320 ms after 10,000 commits. A copy of a ledger writes thousands of commits in a row, so it would need hours. The trial in `copy-to-edge-stores` measured it.
 
 ## What Changes
 

@@ -11,7 +11,7 @@ The test takes the folder of the first commit out of Git after the store has rea
 
 ## Times
 
-Milliseconds for one small commit on a history that Git made, with other programs running. Before is the [trial](../copy-to-edge-stores/verification.md), and each has two runs:
+Milliseconds for one small commit on a history that Git made, with other programs running. Before is the trial in `copy-to-edge-stores`, and each has two runs:
 
 | History | Before | After |
 | --- | --- | --- |
