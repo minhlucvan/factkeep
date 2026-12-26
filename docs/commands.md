@@ -63,7 +63,7 @@ END
 | `factkeep review` | Opens what agents made in your browser, where you comment and decide | what you decide |
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 | `factkeep login` | Keeps your key to a server | no |
-| `factkeep inbox` and [14 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
+| `factkeep inbox` and [16 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
 These options work with every command:
@@ -397,6 +397,8 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep playbooks` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each playbook, and how often it helped |
+| `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them |
+| `factkeep runner` | Runs the scripts that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |

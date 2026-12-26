@@ -187,6 +187,7 @@ impl<S: Store> Team<S> {
                 scope: scope.cloned(),
                 applies: Vec::new(),
                 playbooks: Playbooks { needed: task.needs_playbook, ..Playbooks::default() },
+                question: None,
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,

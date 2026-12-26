@@ -4,11 +4,13 @@ use std::io::Read;
 use std::sync::Arc;
 
 use factkeep_app::{Decision, Source};
-use factkeep_contract::{Applied, At, Dependency, Input, Key, Record, State, Store, Timestamp, Version};
+use factkeep_contract::{
+    Applied, At, Dependency, Input, Key, Record, State, Store, Task, Timestamp, Version,
+};
 use factkeep_mcp::{Writes, nested};
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, Made, NewTask, Push, Role,
-    Who,
+    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, Made, NewTask, Push, Query,
+    Role, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -22,8 +24,8 @@ use crate::files::{Part, parts};
 use crate::keys::random;
 use crate::own::Own;
 use crate::refused::Refused;
-use crate::routes::{few_parts, few_tasks, inbox_after};
-use crate::workspace::Workspace;
+use crate::routes::{few_parts, few_tasks, inbox_after, queried_after};
+use crate::workspace::{Workspace, is_within};
 
 /// How many characters of one text an answer shows.
 const TEXT: usize = 10_000;
@@ -81,7 +83,7 @@ struct ClaimShown {
     held: Value,
 }
 
-const NAMES: [&str; 6] = ["inbox", "claim", "read", "push", "assign", "hold"];
+const NAMES: [&str; 7] = ["inbox", "claim", "read", "push", "assign", "hold", "query"];
 
 /// Whether this caller has such a tool.
 pub(crate) fn is_one(name: &str, role: Role) -> bool {
@@ -109,15 +111,15 @@ fn tool(name: &'static str) -> Tool {
         "inbox" => (
             "See the tasks you can claim now.",
             json!({"wait": {"type": "integer", "description":
-                "Seconds to wait until there is one, at most 50"}}),
+                "Seconds to wait for one, at most 50"}}),
             &[],
         ),
         "claim" => (
             "Take a task, so that nobody else works on it. Gives your instructions, its goal and its inputs \
              with their texts, or null if none is ready.",
             json!({
-                "task": {"type": "string", "description": "Else you get the oldest one for you"},
-                "minutes": {"type": "integer", "description": "How long you need: 1 to 240, else 30"},
+                "task": {"type": "string", "description": "Else the oldest one for you"},
+                "minutes": {"type": "integer", "description": "1 to 240, else 30"},
             }),
             &[],
         ),
@@ -125,8 +127,8 @@ fn tool(name: &'static str) -> Tool {
             "Read a document whole, or a file in it.",
             json!({
                 "key": {"type": "string"},
-                "version": {"type": "integer", "description": "The newest if left out"},
-                "file": {"type": "string", "description": "The name of a file in it"},
+                "version": {"type": "integer", "description": "Else the newest"},
+                "file": {"type": "string", "description": "A file in it"},
                 "from": {"type": "integer", "description": "The `next_from` of the answer before"},
             }),
             &["key"],
@@ -146,8 +148,8 @@ fn tool(name: &'static str) -> Tool {
                 }, "required": ["key", "title"]}},
                 "facts": {"type": "array", "items": fact, "description":
                     "What you found for the task, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \
-                     \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. It takes all that `write` takes. Give it here, \
-                     not there: the next task gets it"},
+                     \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. It takes all that `write` takes, and the next \
+                     task gets it"},
                 "used": {"type": "array", "items": {"type": "string"}, "description": "Playbooks that you used"},
                 "learned": {"type": "array", "items": {"type": "object"}, "description":
                     "Playbooks for the next time: {\"key\": \"sales/playbooks/ask-first\", \"title\", \"when\", \"do\", \"why\", \
@@ -158,7 +160,7 @@ fn tool(name: &'static str) -> Tool {
             &["held", "note"],
         ),
         "assign" => (
-            "Ask for new tasks, for others or for later. All are made, or none.",
+            "Ask for new tasks, for others or for later: all or none.",
             json!({
                 "tasks": {"type": "array", "items": {"type": "object", "properties": {
                     "name": {"type": "string", "description": "Short, such as check-may"},
@@ -179,6 +181,15 @@ fn tool(name: &'static str) -> Tool {
             }),
             &["tasks"],
         ),
+        "query" => (
+            "Ask a tool that your team added, such as a script over its own data. Without `tool` it lists them.",
+            json!({
+                "tool": {"type": "string", "description":
+                    "Its key, or the `task` of an earlier question"},
+                "question": {"type": "string"},
+            }),
+            &[],
+        ),
         _ => (
             "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, or `give_up` so that \
              another can try. The last two end your claim.",
@@ -196,8 +207,11 @@ fn tool(name: &'static str) -> Tool {
         schema["required"] = json!(required);
     }
     let schema = if let Value::Object(schema) = schema { schema } else { JsonObject::new() };
-    let hints = ToolAnnotations::new().read_only(matches!(name, "inbox" | "read")).open_world(false);
-    Tool::new(name, description, Arc::new(schema)).with_annotations(hints.destructive(false))
+    let reads = matches!(name, "inbox" | "read");
+    let hints = ToolAnnotations::new().open_world(false);
+    // What MCP takes for granted is left out: that a tool writes, and that one which only reads destroys nothing.
+    let hints = if reads { hints.read_only(true) } else { hints.destructive(false) };
+    Tool::new(name, description, Arc::new(schema)).with_annotations(hints)
 }
 
 fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Refused> {
@@ -331,12 +345,16 @@ pub(crate) async fn call(
         let inbox = inbox_after(server, caller, wait.min(WAIT)).await?;
         return Ok(inbox_shown(&inbox, caller.named).to_string());
     }
+    if name == "query" {
+        return query(server, caller, input(given)?).await;
+    }
     let (name, claims) = (name.to_owned(), name == "claim");
     let done = move |caller: &Caller| {
         let (space, who) = (&*caller.workspace, &caller.who);
         Ok(match name.as_str() {
             "claim" => {
-                let ask: ClaimAsk = input(given)?;
+                // An agent is no runner, whatever it says.
+                let ask = ClaimAsk { runner: false, ..input(given)? };
                 let mut who = who.clone();
                 if !caller.named {
                     who.instance = random()?[..NAME].to_owned();
@@ -415,6 +433,40 @@ pub(crate) async fn call(
         caller.took().await;
     }
     Ok(answer)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QueryInput {
+    tool: Option<Key>,
+    #[serde(default)]
+    question: String,
+}
+
+/// Lists the tools of the team, asks one, or looks for the answer of an earlier question.
+async fn query(server: &Arc<Server>, caller: &Caller, given: QueryInput) -> Result<String, Refused> {
+    let QueryInput { tool, question } = given;
+    let Some(tool) = tool else {
+        let list = move |caller: &Caller| Ok(block_on(caller.workspace.team.tools(&caller.who))?);
+        return Ok(json!(caller.run(server, list).await?).to_string());
+    };
+    let task = if is_within(tool.as_str(), Task::SCOPE) {
+        tool
+    } else {
+        let ask = move |caller: &Caller| {
+            Ok(block_on(caller.workspace.team.query(&caller.who, &Query { tool, question }))?)
+        };
+        caller.run(server, ask).await?.task
+    };
+    let asked = queried_after(server, caller, task, WAIT).await?;
+    let mut shown = json!(asked);
+    if asked.answer.is_some() {
+        shown["about"] = json!(CARE);
+    }
+    if let Some(waits) = asked.waits_for() {
+        shown["hint"] = json!(format!("{waits}. To look again, call `query` with this `task` as `tool`"));
+    }
+    Ok(shown.to_string())
 }
 
 fn inbox_shown(inbox: &Inbox, named: bool) -> Value {

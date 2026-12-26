@@ -19,7 +19,7 @@ pub struct World<S> {
     pub team: Team<S>,
     pub store: Arc<S>,
     pub clock: Clock,
-    time: Arc<AtomicI64>,
+    pub time: Arc<AtomicI64>,
 }
 
 pub fn over<S: Store>(open: impl FnOnce(Clock) -> S) -> World<S> {
@@ -158,7 +158,7 @@ impl<S: Store> World<S> {
     }
 
     pub fn claim_named(&self, who: &Who, task: &Key) -> Result<Claimed, Error> {
-        let ask = ClaimAsk { task: Some(task.clone()), minutes: None };
+        let ask = ClaimAsk { task: Some(task.clone()), ..ClaimAsk::default() };
         block_on(self.team.claim(who, &ask)).map(|claimed| claimed.expect("a named claim gives a task"))
     }
 

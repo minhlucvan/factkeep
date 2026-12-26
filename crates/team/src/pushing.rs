@@ -93,6 +93,7 @@ impl<S: Store> Team<S> {
             self.files(key, artifact).map_err(|problem| {
                 Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
             })?;
+            self.is_bundle(key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {

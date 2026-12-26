@@ -134,6 +134,13 @@ fn save(name: &str, what: &impl Serialize) -> Result<PathBuf, Error> {
     Ok(folder.join(name))
 }
 
+/// Writes a file of this person at any place. Nobody else can read it.
+pub fn write_private(file: &Path, text: &[u8]) -> std::io::Result<()> {
+    let folder = file.parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let name = file.file_name().and_then(|name| name.to_str()).ok_or(ErrorKind::InvalidInput)?;
+    write(folder, name, text, true)
+}
+
 /// Writes a file that only its owner can read, all of it or nothing.
 fn write(folder: &Path, name: &str, text: &[u8], over: bool) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
@@ -146,9 +153,14 @@ fn write(folder: &Path, name: &str, text: &[u8], over: bool) -> std::io::Result<
     named.map(|_| ()).map_err(|failed| failed.error)
 }
 
+/// A name for a running copy that no other one has.
+pub fn new_instance(what: &str) -> String {
+    format!("{what}-{:016x}", RandomState::new().build_hasher().finish())
+}
+
 /// The name of the running copy where the caller gave none: the same one each time for this person here.
 pub fn instance() -> String {
-    let new = || format!("cli-{:016x}", RandomState::new().build_hasher().finish());
+    let new = || new_instance("cli");
     let Ok(folder) = folder() else { return new() };
     let read = || {
         let kept = std::fs::read_to_string(folder.join(INSTANCE)).ok()?;

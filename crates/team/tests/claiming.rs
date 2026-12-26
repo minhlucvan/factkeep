@@ -317,7 +317,7 @@ fn wrong_requests<S: Store>(world: World<S>) {
     let me = agent("writer");
     world.assign(vec![after("a", &[])]);
     for minutes in [0, 241] {
-        let ask = ClaimAsk { task: None, minutes: Some(minutes) };
+        let ask = ClaimAsk { minutes: Some(minutes), ..ClaimAsk::default() };
         assert!(matches!(block_on(world.team.claim(&me, &ask)), Err(Error::Invalid(_))), "{minutes}");
     }
     let missing = key("sys/tasks/nothing");

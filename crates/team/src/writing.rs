@@ -83,9 +83,12 @@ impl<S: Store> Team<S> {
             return Ok(());
         }
         match Artifact::read(fact) {
-            Some(Ok(_)) => self.files(key, &fact.value).map_err(|problem| {
-                Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
-            }),
+            Some(Ok(_)) => {
+                self.files(key, &fact.value).map_err(|problem| {
+                    Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
+                })?;
+                self.is_bundle(key, &fact.value)
+            }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {
                 Some(name) => {

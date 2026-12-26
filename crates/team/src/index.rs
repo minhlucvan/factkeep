@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Changed, CommitId, Dependency, Holder, Key, Lock, Playbook, Record, Review, State,
-    Status, Task, Timestamp, Unreadable, Version,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Playbook, Question,
+    Record, Review, State, Status, Task, Timestamp, Unreadable, Version,
 };
 use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
 
@@ -38,6 +38,7 @@ pub(crate) struct Entry {
     title: String,
     pub agent: Option<Key>,
     pub scope: Option<Key>,
+    pub question: Option<Question>,
     pub asked_by: String,
     asked_at: Timestamp,
     number: u32,
@@ -97,6 +98,8 @@ pub(crate) struct Index {
     versions: HashMap<Key, Version>,
     /// What lies where playbooks are, whatever it holds.
     books: BTreeSet<Key>,
+    /// The same for bundles of tools.
+    bundles: BTreeSet<Key>,
     /// The tasks that used a playbook, in any version.
     uses: HashMap<Key, BTreeSet<Key>>,
     /// What was read about a playbook, or about a result of a task that used one, when it and its newest decision had
@@ -230,6 +233,7 @@ impl Index {
             title: task.title,
             agent: task.agent,
             scope: task.scope,
+            question: task.question,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
             number: task.number,
@@ -261,6 +265,9 @@ impl Index {
         self.versions.insert(key.clone(), version);
         if Playbook::is_place(&key) {
             self.books.insert(key.clone());
+        }
+        if Bundle::is_place(&key) {
+            self.bundles.insert(key.clone());
         }
         let artifact = Artifact::read(&fact).is_some();
         // The status `supported` is no approval of an artifact, but it is all that a fact needs.
@@ -316,6 +323,7 @@ impl Index {
             title: entry.title.clone(),
             agent: entry.agent.clone(),
             scope: entry.scope.clone(),
+            question: entry.question.clone(),
             asked_by: entry.asked_by.clone(),
             state,
             blocked_by,
@@ -333,7 +341,9 @@ impl Index {
     pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
         let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
-            entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
+            // Only a runner takes a question to a tool, and it names the task.
+            entry.question.is_none()
+                && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && self.way_out(who, &grips, entry).is_none()
         };
@@ -513,6 +523,19 @@ impl Index {
     /// Everything that lies where playbooks are, in this scope or anywhere.
     pub fn all_books(&self, scope: Option<&Key>) -> Vec<Key> {
         self.books.iter().filter(|key| scope.is_none_or(|scope| key.is_within(scope))).cloned().collect()
+    }
+
+    /// What lies where bundles are.
+    pub fn bundles(&self) -> Vec<Key> {
+        self.bundles.iter().cloned().collect()
+    }
+
+    /// Every fact in these scopes that is not within `without`, by key.
+    pub fn within(&self, scopes: &[Key], without: &Key) -> Vec<Key> {
+        let is_in = |key: &&Key| scopes.iter().any(|scope| key.is_within(scope)) && !key.is_within(without);
+        let mut found: Vec<Key> = self.versions.keys().filter(is_in).cloned().collect();
+        found.sort();
+        found
     }
 
     /// The playbooks that some task used and that a person decided about.

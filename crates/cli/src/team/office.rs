@@ -5,25 +5,38 @@ use std::time::{Duration, Instant};
 
 use factkeep_app::{Address, AnyStore, Error, worker};
 use factkeep_contract::wire::Refusal;
-use factkeep_contract::{At, Author, Clock, Dependency, Key, Record, Review, Store, Version};
+use factkeep_contract::{
+    At, Author, Clock, CommitId, Dependency, Key, Question, Record, Review, Store, Version,
+};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge, Line, Outbox, PlaybookList,
-    PlaybooksAsk, Push, Pushed, Role, Who,
+    Answer, Ask, Assign, Assigned, Board, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge,
+    Line, Outbox, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Role, Stage, ToolList, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version};
 use pollster::block_on;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::locate;
 use crate::problem::Problem;
 
 /// The longest that a server is asked to wait at once.
 const WAIT: u64 = 50;
+/// So often is a store without a server looked at while something is awaited.
+const HERE: Duration = Duration::from_millis(500);
+
+/// Who works in which place.
+pub struct Me {
+    pub name: String,
+    /// The address of the store or the server.
+    pub store: String,
+    /// The workspace on that server.
+    pub workspace: Option<String>,
+}
 
 /// Where the tasks are. Here and on a server the same is asked and answered.
 pub struct Office {
@@ -34,7 +47,7 @@ pub struct Office {
 }
 
 enum Side {
-    Here { team: Box<Team<AnyStore>>, files: PathBuf, who: Who },
+    Here { team: Box<Team<AnyStore>>, files: PathBuf, who: Who, named: String },
     There(Client),
 }
 
@@ -123,9 +136,12 @@ impl Office {
         let who = who(author, instance)?;
         let store = Arc::new(AnyStore::open(address, clock.clone())?);
         let seen = Files::seen(&files);
-        let team = Team::new(Arc::clone(&store), clock).with_files(move |_, value| seen.check(value));
+        let small = Files::seen(&files);
+        let team = Team::new(Arc::clone(&store), clock)
+            .with_files(move |_, value| seen.check(value))
+            .with_reader(move |sha256| small.small(sha256));
         let team = Box::new(team);
-        Ok(Self { store, side: Side::Here { team, files, who }, agent: None })
+        Ok(Self { store, side: Side::Here { team, files, who, named: address.to_string() }, agent: None })
     }
 
     fn ask_there<Q: Serialize, A: DeserializeOwned>(client: &Client, what: &str, ask: &Q) -> Answered<A> {
@@ -171,6 +187,103 @@ impl Office {
             }
             Side::There(client) => client.ask("/v1/team/playbooks", &json!(ask)),
         }
+    }
+
+    pub fn me(&self) -> Answered<Me> {
+        match &self.side {
+            Side::Here { who, named, .. } => {
+                Ok(Me { name: who.name.to_string(), store: named.clone(), workspace: None })
+            }
+            Side::There(client) => {
+                let me: Value = client.get("/v1/me")?;
+                let word = |name: &str| me[name].as_str().map(str::to_owned);
+                Ok(Me {
+                    name: word("name").unwrap_or_default(),
+                    store: client.address().to_owned(),
+                    workspace: word("workspace"),
+                })
+            }
+        }
+    }
+
+    pub fn tools(&self) -> Answered<ToolList> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.tools(who)).map_err(|error| refused(&error)),
+            Side::There(client) => client.ask("/v1/team/tools", &json!({})),
+        }
+    }
+
+    pub fn query(&self, ask: &Query) -> Answered<Queried> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.query(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "query", ask),
+        }
+    }
+
+    /// How far a question is, and its answer, after at most so many seconds.
+    pub fn queried(&self, task: &Key, wait: u64) -> Answered<Queried> {
+        let start = Instant::now();
+        loop {
+            let left = wait.saturating_sub(start.elapsed().as_secs()).min(WAIT);
+            let asked: Queried = match &self.side {
+                Side::Here { team, who, .. } => {
+                    block_on(team.queried(who, task)).map_err(|error| refused(&error))?
+                }
+                Side::There(client) => {
+                    client.ask("/v1/team/queried", &json!({"task": task, "wait": left}))?
+                }
+            };
+            if asked.is_over() || start.elapsed().as_secs() >= wait {
+                return Ok(asked);
+            }
+            if matches!(self.side, Side::Here { .. }) {
+                std::thread::sleep(HERE);
+            }
+        }
+    }
+
+    /// The questions that a runner can take, the oldest first, and up to which commit that is known.
+    pub fn waiting(&self) -> Answered<(Vec<(Key, Question)>, CommitId)> {
+        let mut ask =
+            BoardAsk { questions: true, stage: Some(Stage::Ready), limit: Some(200), ..BoardAsk::default() };
+        let (mut found, mut upto) = (Vec::new(), None);
+        loop {
+            let board: Board = match &self.side {
+                Side::Here { team, who, .. } => {
+                    block_on(team.board(who, &ask)).map_err(|error| refused(&error))?
+                }
+                Side::There(client) => client.ask("/v1/team/board", &ask)?,
+            };
+            // What comes while the pages are read is then seen as new.
+            let upto = *upto.get_or_insert(board.upto);
+            let one = |shown: factkeep_team::shapes::BoardLine| Some((shown.line.key, shown.line.question?));
+            found.extend(board.lines.into_iter().filter_map(one));
+            ask.after = board.next;
+            if ask.after.is_none() {
+                found.reverse();
+                return Ok((found, upto));
+            }
+        }
+    }
+
+    /// Ends when something was written after this commit, or when it is time to look again: a claim can end alone.
+    pub fn changed(&self, since: CommitId) -> Answered<()> {
+        match &self.side {
+            Side::Here { .. } => std::thread::sleep(HERE),
+            Side::There(client) => {
+                let ask = json!({"since": since, "limit": 1, "wait": WAIT});
+                client.ask::<_, Changes>("/v1/team/changed", &ask)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Every version of an artifact, and every decision about it, the oldest first.
+    pub fn history(&self, key: &Key) -> Result<(Vec<Record>, Vec<Record>), Problem> {
+        let both = [key.clone(), Review::decision_key(key)];
+        let mut histories = block_on(self.store.history(&both, At::Latest)).map_err(Error::from)?;
+        let decisions = histories.pop().unwrap_or_default();
+        Ok((histories.pop().unwrap_or_default(), decisions))
     }
 
     pub fn claim(&self, ask: &ClaimAsk) -> Answered<Option<Claimed>> {
@@ -271,10 +384,7 @@ impl Office {
     pub fn agent(&self, name: &str) -> Result<Record, Problem> {
         let name = name.strip_prefix("agents/").unwrap_or(name);
         let key = Key::parse(&format!("agents/{name}")).map_err(|error| Error::Invalid(error.to_string()))?;
-        let both = [key.clone(), Review::decision_key(&key)];
-        let mut histories = block_on(self.store.history(&both, At::Latest)).map_err(Error::from)?;
-        let decisions = histories.pop().unwrap_or_default();
-        let versions = histories.pop().unwrap_or_default();
+        let (versions, decisions) = self.history(&key)?;
         let approved = approved_version(&versions, &decisions);
         let newest = versions.last().map(|record| record.version.0);
         versions.into_iter().find(|record| Some(record.version) == approved).ok_or_else(|| {

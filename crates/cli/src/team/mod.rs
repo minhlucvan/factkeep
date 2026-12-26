@@ -9,20 +9,23 @@ use std::path::{Path, PathBuf};
 use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, PlaybooksAsk, Push,
+    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, PlaybooksAsk, Push, Query, Stage,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
 
-pub use args::TeamCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
-use office::Office;
-pub use office::files_of;
+pub use args::{RunnerCommand, TeamCommand};
+pub use office::{Me, Office, files_of};
 
-use crate::Said;
 use crate::args::input;
 use crate::locate::{self, Located};
 use crate::problem::Problem;
+use crate::settings;
+use crate::{Said, runner};
+
+/// So many seconds does a new question wait for its answer. Many programs of agents stop a command after two minutes.
+const ANSWER: u64 = 100;
 
 /// Who types, and where.
 pub struct Desktop {
@@ -61,6 +64,53 @@ impl Desktop {
     fn office(&self) -> Result<(Office, From), Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
         self.at(address, locate::instance(&self.author)?, &self.here)
+    }
+
+    /// The store around this folder, as this running copy.
+    pub fn office_here(&self) -> Result<Office, Problem> {
+        Ok(self.office()?.0)
+    }
+
+    /// The same as a runner. Each has a name of its own, so that two on one computer do not take the same question.
+    pub fn office_of_runner(&self) -> Result<Office, Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        Ok(self.at(address, settings::new_instance("runner"), &self.here)?.0)
+    }
+
+    /// Asks a tool, or looks at an earlier question, or lists the tools.
+    fn query(
+        &self,
+        tool: Option<Key>,
+        question: Option<String>,
+        no_wait: bool,
+        wait: Option<u64>,
+    ) -> Result<Said, Problem> {
+        let office = self.office_to_write()?;
+        let Some(tool) = tool else {
+            let list = office.tools()?;
+            return Ok(Said::new(show::tools(&list), json!(list)));
+        };
+        let (asked, wait) = if tool.as_str().starts_with("sys/tasks/") {
+            if question.is_some() {
+                let problem = "a task has its question already: name the tool to ask another one";
+                return Err(Error::Invalid(problem.into()).into());
+            }
+            (office.queried(&tool, 0)?, wait.unwrap_or(0))
+        } else {
+            let question = question.ok_or_else(|| {
+                Error::Invalid(format!("say what you want to know: factkeep query {tool} 'YOUR QUESTION'"))
+            })?;
+            (office.query(&Query { tool, question })?, wait.unwrap_or(ANSWER))
+        };
+        let asked = if no_wait || asked.is_over() { asked } else { office.queried(&asked.task, wait)? };
+        if let Some(why) = asked.why.as_ref().filter(|_| asked.stage != Stage::Done) {
+            let says = format!("`{}` gave no answer to {}: {why}", asked.tool, asked.task);
+            return Err(Problem::new("failed", says));
+        }
+        Ok(Said {
+            found_problems: !no_wait && !asked.is_over(),
+            ..Said::new(show::asked(&asked), json!(asked))
+        })
     }
 
     /// The same for a write that names no claim.
@@ -151,7 +201,7 @@ impl Desktop {
             let (office, from) = self.office()?;
             (office, from, root, task)
         };
-        let Some(claimed) = office.claim(&ClaimAsk { task: ask, minutes })? else {
+        let Some(claimed) = office.claim(&ClaimAsk { task: ask, minutes, runner: false })? else {
             return Ok(Said::new(show::nothing_ready(), json!({"folder": null})));
         };
         let root = root.unwrap_or_else(|| free(&self.here, &claimed.held.task));
@@ -232,7 +282,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(show::outbox(&outbox), json!(outbox))
         }
         TeamCommand::Claim { task, minutes } => {
-            let claimed = desktop.office()?.0.claim(&ClaimAsk { task, minutes })?;
+            let claimed = desktop.office()?.0.claim(&ClaimAsk { task, minutes, runner: false })?;
             let text = claimed.as_ref().map_or_else(show::nothing_ready, show::claimed);
             Said::new(text, json!({"claimed": claimed}))
         }
@@ -263,6 +313,10 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
         TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
         TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
+        TeamCommand::Query { tool, question, no_wait, wait } => {
+            desktop.query(tool, question, no_wait, wait)?
+        }
+        TeamCommand::Runner { once, settings, command } => runner::run(command, once, settings, desktop)?,
         TeamCommand::Playbooks { scope } => {
             let ask = PlaybooksAsk { scope: scope.map(Place::into_key) };
             let all = desktop.office()?.0.playbooks(&ask)?;

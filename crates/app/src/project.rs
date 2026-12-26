@@ -10,6 +10,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Address, AnyStore, Error};
 
+/// Reads settings from TOML. The error says in which line the mistake is.
+pub fn from_toml<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    toml::from_str(text).map_err(|error| {
+        // Its own words would repeat the line, and that can hold a password.
+        let line = error.span().map(|span| 1 + text[..span.start.min(text.len())].matches('\n').count());
+        let line = line.map(|line| format!("line {line}: ")).unwrap_or_default();
+        format!("{line}{}", error.message())
+    })
+}
+
 /// The settings of the nearest `.factkeep.toml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {

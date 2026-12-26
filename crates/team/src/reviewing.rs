@@ -7,7 +7,7 @@ use factkeep_contract::{
     Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Playbook, Record, Review, State, Status,
     Store, Task, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, Standing, approval, blocks, find, standing};
+use factkeep_core::{Approval, Standing, approval, blocks, find, standing, verdicts};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
@@ -303,6 +303,12 @@ pub fn approved_version(versions: &[Record], decisions: &[Record]) -> Option<Ver
         Approval::Version(version) => Some(version),
         Approval::Never | Approval::TakenBack => None,
     }
+}
+
+/// Whether a person approved this version and did not take it back, whatever they said about others.
+pub fn is_approved(version: Version, versions: &[Record], decisions: &[Record]) -> bool {
+    let said = verdicts(versions, decisions, by_a_person);
+    said.get(&version).is_some_and(|(act, _)| *act == Act::Approve)
 }
 
 /// Whether a person has settled a comment.

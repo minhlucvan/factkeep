@@ -85,6 +85,13 @@ impl Someone {
         self.json_in(&self.work, args)
     }
 
+    /// The same for a command that ends with 1 because of what it found.
+    pub fn json_or_found(&self, args: &[&str]) -> Value {
+        let output = self.run(&[args, &["--json"]].concat());
+        assert!(output.status.code() < Some(2), "{args:?}: {}", err(&output));
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
+
     /// Runs a command that must be refused, and gives its error.
     pub fn refused_in(&self, folder: &Path, args: &[&str]) -> Value {
         let output = self.run_in(folder, &[args, &["--json"]].concat());

@@ -123,6 +123,7 @@ impl Office {
             scope: None,
             applies: vec![],
             playbooks: Default::default(),
+            question: None,
             reason: None,
             depth: 0,
             after: vec![],

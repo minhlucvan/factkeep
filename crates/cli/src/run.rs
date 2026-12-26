@@ -12,11 +12,16 @@ use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::problem::Problem;
 use crate::review::{Review, review};
-use crate::team::{self, Desktop, files_of};
+use crate::runner::guard::guard;
+use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of};
 use crate::{Said, server, show};
 
 /// Does what was typed. The review app comes back running.
 pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
+    if let Command::Team(TeamCommand::Runner { command: Some(RunnerCommand::Guard), .. }) = cli.command {
+        // It has no settings and no place of its own, only what the runner tells it.
+        std::process::exit(guard());
+    }
     let here = std::env::current_dir()
         .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;
     let clock = system_clock()?;

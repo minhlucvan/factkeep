@@ -128,7 +128,7 @@ impl<S: Store> Caller<'_, S> {
             }
             (2..=4, _) => {
                 let minutes = Some(1 + u32::try_from(random.below(20)).unwrap());
-                let claimed = block_on(team.claim(&me, &ClaimAsk { task: None, minutes }))?;
+                let claimed = block_on(team.claim(&me, &ClaimAsk { minutes, ..ClaimAsk::default() }))?;
                 self.held.extend(claimed.map(|claimed| (me, claimed.held)));
                 Ok(())
             }

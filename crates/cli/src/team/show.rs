@@ -1,9 +1,11 @@
+use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, State};
 use factkeep_team::shapes::{
-    Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, PlaybookLine, Reach,
+    Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, PlaybookLine, Queried, Reach,
+    ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
@@ -289,6 +291,44 @@ pub fn sent(sent: &Sent) -> String {
 
 pub fn assigned(assigned: &Assigned) -> String {
     assigned.tasks.iter().map(|task| format!("{task}  asked for\n")).collect()
+}
+
+/// The tools that can be asked.
+pub fn tools(list: &ToolList) -> String {
+    if list.tools.is_empty() {
+        return "There are no tools yet. A tool is in a bundle, such as shop/plugins/sales, that a person approved.\n"
+            .into();
+    }
+    let mut text = String::new();
+    for ToolLine { tool, about, bundle } in &list.tools {
+        _ = writeln!(text, "{tool}  version {}\n  {}", bundle.version.0, visible(about));
+    }
+    text + "Next:\n  factkeep query TOOL 'YOUR QUESTION'\n"
+}
+
+/// A question to a tool, with its answer if there is one.
+pub fn asked(asked: &Queried) -> String {
+    let by = format!("{} version {}", asked.bundle.key, asked.bundle.version.0);
+    let Some(answer) = &asked.answer else {
+        let waits = asked.waits_for().map(|waits| format!("Not answered yet: {waits}\n")).unwrap_or_default();
+        return format!(
+            "{}\n  asks {}\n{waits}Next:\n  factkeep query {}\n",
+            asked.task, asked.tool, asked.task
+        );
+    };
+    // Its lines may stay lines.
+    let report: Vec<String> = answer.report.lines().map(visible).collect();
+    let mut text = format!("{}\n\n", report.join("\n"));
+    for fact in &answer.facts {
+        _ = writeln!(text, "{}  {}", fact.key, visible(&fact.value.to_string()));
+    }
+    let on: Vec<String> =
+        answer.rests_on.iter().map(|one| format!("{} version {}", one.key, one.version.0)).collect();
+    if !on.is_empty() {
+        _ = writeln!(text, "rests on  {}", on.join(", "));
+    }
+    _ = writeln!(text, "{}  version {}  answered by {by}", answer.key, answer.version.0);
+    text + "It is a proposal until a person approves it.\n"
 }
 
 #[cfg(test)]

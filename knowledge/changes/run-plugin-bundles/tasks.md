@@ -4,11 +4,11 @@ The owner accepted the plan and the change to the Vision on 26 December 2026. Ea
 
 ## 1. Ask a script
 
-- [ ] 1.1 Contract: `plugin.toml`, the request, the answer, and what a task keeps of a question. `cargo test -p factkeep-contract`
-- [ ] 1.2 A failing test for each scenario of this part, with the red run in `verification.md`. `cargo test -p factkeep-team -p factkeep`
-- [ ] 1.3 Core and team: a whole bundle, its approved version, a question as tasks. `cargo test -p factkeep-core -p factkeep-team`
-- [ ] 1.4 The runner: allow, claim, start, limits, the clean environment, the answer. `cargo test -p factkeep`
-- [ ] 1.5 `query` on the command line, over HTTP and over MCP, inside the limit of 10,000 characters. `cargo test -p factkeep -p factkeep-server -p factkeep-mcp`
+- [x] 1.1 Contract: `plugin.toml`, the request, the answer, and what a task keeps of a question. `cargo test -p factkeep-contract`
+- [x] 1.2 A failing test for each scenario of this part, with the red run in `verification.md`. `cargo test -p factkeep-team -p factkeep`
+- [x] 1.3 Core and team: a whole bundle, its approved version, a question as tasks. `cargo test -p factkeep-core -p factkeep-team`
+- [x] 1.4 The runner: allow, claim, start, limits, the clean environment, the answer. `cargo test -p factkeep`
+- [x] 1.5 `query` on the command line, over HTTP and over MCP, inside the limit of 10,000 characters. `cargo test -p factkeep -p factkeep-server -p factkeep-mcp`
 
 ## 2. An agent gathers and reports
 
@@ -25,6 +25,6 @@ The owner accepted the plan and the change to the Vision on 26 December 2026. Ea
 
 - [ ] 4.1 The page "Plugins". `cargo test -p factkeep-review`
 - [ ] 4.2 `factkeep plugin test FOLDER`, which tries a tool with invented requests, as the plugin standard says. `cargo test -p factkeep`
-- [ ] 4.3 A kit with the example bundle, guides, the glossary, `docs/limits.md`, the change in `D-plugin-standard`. `cargo xtask verify`
+- [ ] 4.3 A kit with the example bundle, guides, the glossary, the rest of `docs/limits.md`, the change in `D-plugin-standard`. `cargo xtask verify`
 - [ ] 4.4 Breaks on purpose: take out each limit and see a test fail. The runs go into `verification.md`
 - [ ] 4.5 The trial: agents with a bundle against agents that write their own script, on the same questions and money. Its rules are written first, and the owner sees them before a paid run
