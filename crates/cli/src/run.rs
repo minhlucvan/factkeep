@@ -87,7 +87,9 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         None => facts,
     };
     if let Command::Serve { .. } = cli.command {
-        factkeep_mcp::serve(&facts, view, utc_offset, author)?;
+        // Only a server knows who decides. In a file anyone can write a name.
+        let proved = matches!(address, Address::Remote(_));
+        factkeep_mcp::serve(&facts, view, utc_offset, author, proved)?;
         // Standard output belongs to the protocol, so nothing is left to say.
         return Ok((Said::new(String::new(), Value::Null), None));
     }

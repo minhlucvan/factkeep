@@ -1,7 +1,7 @@
 //! Does what a tool was called for. Everything here may block.
 
 use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View};
-use factkeep_contract::{Artifact, Author, Fact, Key, Kind, Status, Store, StoreError, Version};
+use factkeep_contract::{Artifact, Author, Fact, Key, Kind, Review, Status, Store, StoreError, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
 use serde::de::{DeserializeOwned, Error as _};
@@ -39,6 +39,8 @@ pub(crate) struct Calls<S = AnyStore> {
     pub writes: Writes,
     problems: Problems,
     utc_offset: i32,
+    /// Whether the store lets nobody decide under a name that is not theirs.
+    proved: bool,
     /// Who writes, as far as the environment says.
     author: Author,
 }
@@ -112,10 +114,11 @@ impl<S: Store> Calls<S> {
         writes: Writes,
         utc_offset: i32,
         author: Author,
+        proved: bool,
         problems: Problems,
     ) -> Self {
         let writes = if view == View::Latest { writes } else { Writes::Nothing };
-        Self { facts, view, writes, problems, utc_offset, author }
+        Self { facts, view, writes, problems, utc_offset, proved, author }
     }
 
     /// Answers with JSON, also when it refuses. The client is the name that the caller gave itself.
@@ -146,6 +149,9 @@ impl<S: Store> Calls<S> {
 
     fn whole(&self, seen: Seen, from: usize) -> Shown {
         let mut shown = Shown::whole(seen.record, unsaid(seen.reasons), from);
+        if let Some(decision) = seen.decision {
+            shown.decided(decision, self.proved);
+        }
         shown.recorded_at = shown.recorded_at.filter(|_| self.shows_recorded());
         shown
     }
@@ -153,7 +159,7 @@ impl<S: Store> Calls<S> {
     fn find(&self, Find { words, scope, by, limit, after }: Find) -> Result<String, Error> {
         let search = Search { words, scope, by, after, ..Search::default() };
         let found = block_on(self.facts.find(&search, limit.unwrap_or(ROWS)))?;
-        let mut rows = fit(found.facts.into_iter().map(Shown::row).collect());
+        let mut rows = fit(found.facts.into_iter().map(|seen| Shown::row(seen, self.proved)).collect());
         if search.by.is_none() {
             // Who wrote it is only worth its words when someone asks.
             rows.iter_mut().for_each(|row| row.by = Author::default());
@@ -294,6 +300,7 @@ impl<S: Store> Calls<S> {
             .map(|change| nested(change, self.writes))
             .collect::<Result<Vec<Value>, Error>>()?;
         let changes = Change::batch(&json!(changes).to_string(), self.utc_offset)?;
+        leave_decisions(&changes)?;
         self.keep_documents(&changes)?;
         let mut author = self.author.clone();
         author.agent = author.agent.or_else(|| client.filter(|name| Author::fits(name)));
@@ -346,6 +353,21 @@ impl<S: Store> Calls<S> {
             document.record.key
         )))
     }
+}
+
+/// Refuses to write where a decision is kept, whatever the change says. Anything else there would hide what a person
+/// decided. A program with the key of a person is still a program.
+fn leave_decisions(changes: &[Change]) -> Result<(), Error> {
+    let Some(about) = changes.iter().find_map(|change| Review::decides(&change.key)) else { return Ok(()) };
+    Err(StoreError::NotAllowed(only_a_person(&about)).into())
+}
+
+/// What a program hears that tries to decide about this fact.
+pub fn only_a_person(about: &Key) -> String {
+    format!(
+        "only a person decides about `{about}`, and no tool can do it, so nothing was written: ask them to run \
+         `factkeep approve {about} --saw N` with the version they read, or to decide in the app"
+    )
 }
 
 /// Turns the flat change an agent writes into the form of a batch, which [`Change::batch`] reads.

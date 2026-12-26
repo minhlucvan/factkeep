@@ -103,7 +103,7 @@ pub struct Decision {
     /// Who, as far as the writer said. A server proves it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
-    /// What they said with it.
+    /// What they said with it. A list leaves out the words of an approval.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
 }

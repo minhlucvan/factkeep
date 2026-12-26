@@ -3,6 +3,7 @@
 use std::io::Read;
 use std::sync::Arc;
 
+use factkeep_app::Decision;
 use factkeep_contract::{Applied, At, Input, Key, Record, State, Store, Task, Timestamp, Version};
 use factkeep_mcp::{Writes, nested};
 use factkeep_team::shapes::{
@@ -29,6 +30,8 @@ const TEXT: usize = 10_000;
 const INPUTS: usize = 40_000;
 /// The largest file that is read to show it.
 const FILE: u64 = 4 * 1024 * 1024;
+/// How many characters of the words that came with a decision are shown.
+const WORDS: usize = 1_000;
 /// How many files of one document are opened to show them beside each other.
 const LOOKS: usize = 20;
 /// The longest that `inbox` waits. Many clients give up on a tool after a minute.
@@ -329,7 +332,7 @@ pub(crate) async fn call(
                 return serde_json::to_string(&claimed)
                     .map_err(|error| Refused::broken(&format!("a claim could not be written: {error}")));
             }
-            "read" => read(space, input(given)?)?,
+            "read" => read(space, who, input(given)?)?,
             "push" => {
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
                 let given: PushInput = input(given)?;
@@ -432,12 +435,23 @@ fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
 
 fn claim_shown(space: &Workspace, who: &Who, task: Task, held: Value) -> ClaimShown {
     let mut left = INPUTS;
+    let records: Vec<Result<Record, Refused>> =
+        task.inputs.iter().map(|Input { key, version, .. }| record(space, key, *version)).collect();
+    let read: Vec<Record> = records.iter().flatten().cloned().collect();
+    // The task is claimed, so a decision that cannot be read must not stop it. The input then looks undecided.
+    let decisions = block_on(space.team.decisions(who, &read)).unwrap_or_default();
+    let mut decisions = decisions.into_iter();
     let inputs: Vec<Value> = task
         .inputs
         .iter()
-        .map(|Input { key, version, .. }| {
-            // The task is claimed. Whatever is wrong with an input, the agent must hear that.
-            let shown = record(space, key, *version).map(|record| shown(space, &record, left.min(TEXT)));
+        .zip(records)
+        .map(|(Input { key, version, .. }, record)| {
+            // Whatever is wrong with an input, the agent must hear that too.
+            let shown = record.map(|record| {
+                let mut shown = shown(space, &record, left.min(TEXT));
+                decided(&mut shown, decisions.next().flatten());
+                shown
+            });
             let shown = shown
                 .unwrap_or_else(|refused| json!({"key": key, "version": version, "problem": refused.json()}));
             left = left.saturating_sub(shown.to_string().chars().count());
@@ -499,6 +513,18 @@ pub(crate) fn record(space: &Workspace, key: &Key, version: Option<Version>) -> 
     wanted.ok_or_else(|| {
         Refused::not_found(format!("`{key}` has no version {}: its newest is {}", version.0, last.0))
     })
+}
+
+/// Says what a person decided about the version that is shown. The key of this server proves who it was.
+fn decided(shown: &mut Value, decision: Option<Decision>) {
+    let Some(mut decision) = decision else { return };
+    let length = decision.why.as_ref().map_or(0, |why| why.chars().count());
+    decision.why = decision.why.map(|why| why.chars().take(WORDS).collect());
+    shown["decision"] = json!(decision);
+    shown["decision"]["proved"] = json!(true);
+    if length > WORDS {
+        shown["decision"]["why_length"] = json!(length);
+    }
 }
 
 /// A fact or a document, with its text and the texts of its small files.
@@ -607,12 +633,19 @@ pub(crate) fn file_text(space: &Workspace, part: &Part) -> Result<String, String
     String::from_utf8(bytes).map_err(|_| "it is not text, so it cannot be shown here".into())
 }
 
-fn read(space: &Workspace, ReadInput { key, version, file, from }: ReadInput) -> Result<Value, Refused> {
+fn read(
+    space: &Workspace,
+    who: &Who,
+    ReadInput { key, version, file, from }: ReadInput,
+) -> Result<Value, Refused> {
     let record = record(space, &key, version)?;
     let Some(name) = file else {
         let (_, content) = content(&record.fact.value);
         if from == 0 {
-            return Ok(shown(space, &record, TEXT));
+            let decision = block_on(space.team.decisions(who, std::slice::from_ref(&record)))?.pop();
+            let mut shown = shown(space, &record, TEXT);
+            decided(&mut shown, decision.flatten());
+            return Ok(shown);
         }
         let mut shown = json!({"key": record.key, "version": record.version});
         match content {

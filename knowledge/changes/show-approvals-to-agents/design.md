@@ -16,11 +16,14 @@
 - **`write` refuses the place of a decision, not the word in the value.** That is every key that `Review::decision_key` can give. Whatever else is written there would also hide a decision that a person made. It is checked in `crates/mcp`, before anything is stored. Rejected: refusing it in every store, because the review app and `factkeep approve` write there. Reversed if decisions move out of the facts.
 - **It is refused also for the key of a person.** A program that holds such a key is still a program. The person has the app and `factkeep approve`.
 - **For `read` and the inputs, the rule in `crates/team` decides,** the same one that claims use. It counts only what a person decided. No second rule is written.
-- **Nothing is added to the descriptions of the tools.** They are 98 characters below their limit, and the names of the fields say what they mean. The limit is not raised.
+- **Nothing is added to the descriptions of the tools.** They are 98 characters below their limit, and the limit is not raised. One sentence in the instructions of the server says what an approval changes. Without it, three of three fresh agents saw the approval and still doubted the price, because its status was `proposed`.
+- **The words of an approval are loaded only for facts that are asked for by key.** A list may hold thousands of approved facts, and each would be one more look into the store. So `factkeep get` now shows these words too.
+- **The server and `crates/mcp` refuse with the same words.** The server already refused every key below `sys/`, but did not say that a person decides.
 
 ## Risks
 
 - [An agent takes an approval for proof that the fact is still true] → the reasons under `attention` stay beside it, and a scenario holds that for a stale fact.
 - [An agent with a shell writes a decision without MCP on a store without a server] → `proved` is false there. Only a server closes this.
 - [Someone relies on writing decisions with the MCP tool] → no guide describes it, and the refusal says what to use.
-- [A claim reads one more fact for each input] → they are read together, in one call to the store.
+- [A claim reads the decision of each input] → they are read together, in one call to the store. Only an input that is decided costs another look, for the words.
+- [A decision about an input cannot be read] → the claim goes on, and the input looks undecided. That is the safe side.

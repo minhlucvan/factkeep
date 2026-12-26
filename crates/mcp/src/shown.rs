@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen};
-use factkeep_contract::{Author, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version};
+use factkeep_app::{Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen};
+use factkeep_contract::{Act, Author, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -182,6 +182,9 @@ pub(crate) struct Shown {
     pub key: Key,
     pub version: Version,
     pub status: Status,
+    /// That a person approved this version. A refusal is under `attention`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    decision: Option<Approval>,
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<Value>,
     #[serde(flatten)]
@@ -196,6 +199,23 @@ pub(crate) struct Shown {
     /// How long each field is that is not shown whole.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     cut: BTreeMap<&'static str, usize>,
+}
+
+#[derive(Debug, Serialize)]
+struct Approval {
+    act: Act,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    why: Option<String>,
+    /// Always said, because a reader cannot know what a missing word would mean.
+    proved: bool,
+}
+
+impl Approval {
+    fn of(Decision { act, by, why }: Decision, proved: bool) -> Option<Self> {
+        (act == Act::Approve).then_some(Self { act, by, why, proved })
+    }
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -248,6 +268,7 @@ impl Shown {
             key,
             version,
             status: fact.status,
+            decision: None,
             kind,
             content,
             recorded_at,
@@ -257,8 +278,20 @@ impl Shown {
         }
     }
 
-    /// One row of a list.
-    pub fn row(seen: Seen) -> Self {
+    /// Says who approved this version, and with which words.
+    pub fn decided(&mut self, decision: Decision, proved: bool) {
+        let mut cut = Cut { from: 0, limit: OLD, lengths: BTreeMap::new() };
+        let why = decision.why.map(|why| cut.text("why", why));
+        self.decision = Approval::of(Decision { why, ..decision }, proved);
+        if self.decision.is_some() {
+            self.cut.append(&mut cut.lengths);
+        }
+    }
+
+    /// One row of a list. It has no room for the words of an approval.
+    pub fn row(seen: Seen, proved: bool) -> Self {
+        let decision =
+            seen.decision.and_then(|decision| Approval::of(Decision { why: None, ..decision }, proved));
         let Record { key, version, by, fact, .. } = seen.record;
         let mut cut = Cut { from: 0, limit: ROW, lengths: BTreeMap::new() };
         let (value, value_part) = cut.value(fact.value);
@@ -267,6 +300,7 @@ impl Shown {
             key,
             version,
             status: fact.status,
+            decision,
             kind: None,
             content,
             recorded_at: None,
@@ -286,6 +320,7 @@ impl Shown {
             key,
             version,
             status,
+            decision: None,
             kind: None,
             content,
             recorded_at: None,

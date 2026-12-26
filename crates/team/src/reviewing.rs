@@ -2,11 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use factkeep_app::Decision;
 use factkeep_contract::{
     Act, Artifact, At, Dependency, Expected, Fact, Key, Kind, Page, Record, Review, State, Status, Store,
     Task, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, approval, blocks, find};
+use factkeep_core::{Approval, Standing, approval, blocks, find, standing};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
@@ -96,6 +97,51 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// What a person decided about exactly these versions, in the same order. Other versions of the same facts do not
+    /// count, and neither does a decision that no person made. Needs `read`.
+    pub async fn decisions(&self, who: &Who, about: &[Record]) -> Result<Vec<Option<Decision>>, Error> {
+        self.may(who, Role::Read, "asking what was decided")?;
+        let keys: Vec<Key> =
+            about.iter().flat_map(|record| [record.key.clone(), Review::decision_key(&record.key)]).collect();
+        let histories = self.store().history(&keys, At::Latest).await?;
+        let mut found = Vec::new();
+        for (record, both) in about.iter().zip(histories.chunks(2)) {
+            let [versions, decisions] = both else { return Err(Error::NotFound(record.key.clone())) };
+            let stand = standing(record, versions, decisions, by_a_person);
+            let act = match stand.standing {
+                Standing::Approved => Act::Approve,
+                Standing::Refused => Act::Refuse,
+                Standing::Waiting(_) => {
+                    found.push(None);
+                    continue;
+                }
+            };
+            let Some(decision) = stand.decision else { return Err(Error::NotFound(record.key.clone())) };
+            let why = self.words(record, act, decision).await?;
+            found.push(Some(Decision { act, by: decision.by.person.clone(), why }));
+        }
+        Ok(found)
+    }
+
+    /// The words that came with a decision. Those of an approval are written together with it. A refusal rests on the
+    /// open comments of that person, and the newest one counts.
+    async fn words(&self, about: &Record, act: Act, decision: &Record) -> Result<Option<String>, Error> {
+        let (comments, _) = self.readable(self.reviews(&about.key).await?).await?;
+        let with = |comment: &&Record| {
+            let said = Review::read(&comment.fact).and_then(Result::ok);
+            said.is_some_and(|said| said.act == Act::Comment)
+                && Review::version_of(comment, &about.key) == Some(about.version)
+                && by_a_person(comment)
+                && comment.by.person == decision.by.person
+                && match act {
+                    Act::Refuse => comment.fact.status == Status::Proposed,
+                    _ => comment.commit == decision.commit,
+                }
+        };
+        let last = comments.values().filter(with).max_by_key(|comment| comment.commit);
+        Ok(last.map(|comment| comment.fact.text.clone()))
     }
 
     /// Settles a comment, so that it is no longer open. Needs `approve`. Gives the version that says so.
