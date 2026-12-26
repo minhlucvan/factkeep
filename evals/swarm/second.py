@@ -136,7 +136,8 @@ class CommandLine(team.Server):
 
     def ask(self, tasks):
         after = lambda t: [self.key_of.get(a, a) for a in t["after"]]
-        made = self.boss.assign([{"name": n, "title": n, "for": f"agents/{t['for']}", "after": after(t), "inputs": [{"key": k} for k in t["reads"]], "goal": f"{t['do']} The result is the document results/{n}."} for n, t in tasks.items()])
+        there = lambda key: self.boss.get(key).ok  # the server refuses an input that is not there, such as a result that an agent put in the wrong place
+        made = self.boss.assign([{"name": n, "title": n, "for": f"agents/{t['for']}", "after": after(t), "inputs": [{"key": k} for k in t["reads"] if there(k)], "goal": f"{t['do']} The result is the document results/{n}."} for n, t in tasks.items()])
         if not made.ok:
             raise SystemExit(f"asking failed: {made.body}")
         self.key_of.update(zip(tasks, made.body["tasks"]))

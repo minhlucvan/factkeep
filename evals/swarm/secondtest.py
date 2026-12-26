@@ -9,7 +9,7 @@ from pathlib import Path
 import second
 import team
 
-FAULTS = {"": set(), "wrong": {"counts", "rows"}, "row": {"rows"}, "total": {"total"}, "stale": {"counts", "again"}, "lost": {"rows"}}
+FAULTS = {"": set(), "wrong": {"counts", "rows"}, "row": {"rows"}, "total": {"total"}, "stale": {"counts", "again"}, "lost": {"rows"}, "place": {"again"}}
 
 
 def words():

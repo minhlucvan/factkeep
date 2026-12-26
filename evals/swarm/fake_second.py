@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Plays `claude` for second.py, by the folder's guide or by the command `factkeep`. FAKE_FAULT makes it a bad worker:
-`wrong` counts wrong, `row` leaves its row out, `total` leaves the total as it was, `stale` corrects nothing, `lost` throws away what others wrote."""
+`wrong` counts wrong, `row` leaves its row out, `total` leaves the total as it was, `stale` corrects nothing, `lost` throws away what others wrote,
+`place` puts the first count of a shop in the wrong place."""
 
 import json
 import os
@@ -26,11 +27,16 @@ def table(text, news):
 def work(name, do, read):
     """What the task makes, from the documents as they are now: the results, and a change for each shared document."""
     count = lambda shop: team.takings(read(f"shops/{shop}"), 2) + (FAULT == "wrong")
-    answer = lambda n: team.answer_of(read(f"results/{n}"))
+    def answer(n):
+        try:
+            return team.answer_of(read(f"results/{n}"))
+        except (FileNotFoundError, StopIteration):  # somebody put it in the wrong place
+            return None
+
     said = lambda text: f"ANSWER: {text}\n"
     if do.startswith("Count the takings"):
         number = count(name)
-        return {f"results/{name}": said(number)}, {"takings": lambda old: table(old, {name: number})}
+        return {name if FAULT == "place" else f"results/{name}": said(number)}, {"takings": lambda old: table(old, {name: number})}
     if do.startswith("Some lists"):
         news = {s: count(s) for s in second.SHOPS if s.startswith(name.split("-")[0]) and str(count(s)) != answer(s)} if FAULT != "stale" else {}
         return {f"results/{name}": said(", ".join(news) or "none"), **{f"results/{s}": said(n) for s, n in news.items()}}, {"takings": lambda old: table(old, news)} if news else {}

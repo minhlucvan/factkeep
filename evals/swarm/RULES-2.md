@@ -68,7 +68,7 @@ Ten seeds find only large differences. One model, one computer, no slow network,
 
 ## Changes
 
-All before the first counted run. No task, agent, guide, number or word above changed.
+No task, agent, guide, number or word above changed.
 
 1. **26 December, before the trial.** Each run notes the load of the computer.
 2. **26 December, after the trial.** The trial ran on the named build 2d1d242.
@@ -76,3 +76,7 @@ All before the first counted run. No task, agent, guide, number or word above ch
    - A run saves its sessions before it is graded.
    - **Not changed, though it cost the server points:** five answers of the server arm lacked the word `ANSWER:`, which `counter` and `writer` demand in both arms, and one was stored as `all` and not as `results/all`. They count as missing. Each run now lists the answers without that word, beside the points.
    - The first try of the trial was cut off from outside after six minutes, in the folder arm. We do not know by what.
+3. **26 December, after seed 1006: the counted runs stopped, and all ten seeds begin again in both arms.**
+   - **A fault of the harness, repaired:** in seed 1007 an agent stored its result as `west-4` and not as `results/west-4`. The server refuses a task with an input that is not there, and the harness gave up when the person asked for the rest. The person now leaves such an input out. The fault `place` in `secondtest.py` failed before the repair.
+   - **Not decided yet:** in seed 1005 three killed sessions in a row held the same task. The server then keeps it for a person, as its docs say. The harness has nobody who answers, so the run waited until its limit of 90 minutes.
+   - **What was seen before the repeat:** in the six complete seeds the folder had 98.8 points and the server 80.9, or 98.5 and 88.0 without seed 1005. The server was behind in all six. These runs are in `results/second-stopped`, and the report must show them.
