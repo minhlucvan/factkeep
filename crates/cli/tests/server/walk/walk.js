@@ -1269,10 +1269,101 @@ async function beginning(step) {
   });
 }
 
+// ---- The pages of a space ----
+
+async function pages(step) {
+  const side = () => all("#side a").map((link) => link.textContent.trim());
+  const open = (name) => all("#side button[aria-expanded]").find((it) => it.getAttribute("aria-label") === name);
+  const words = `---\nprice: 3.20\n---\n# Taste\n\nMild and **light**, see [the shop](https://example.com/tea) or [this](javascript:top.postMessage(1,"*")).\n\n- [x] tried\n- [ ] written\n\n| Tea | Price |\n| --- | ---: |\n| Sencha | 3 |\n\n<b onclick="x">bold</b> ${EVIL}\n\n<div>\nraw\n</div>\n`;
+  await push("people/di", [document_("teas/green", null, words, "Green tea"), document_("teas/black/assam", null, "Strong", "Assam"), document_("teas", null, "All of them", "Our teas"), document_("garden", null, "Grass", "Garden")]);
+
+  await step("the list shows the first pages, and the old ones are one click away", async () => {
+    await load("/");
+    await click("Pages");
+    await until("the list", () => side().includes("Our teas") && side().includes("Garden"));
+    is("not what is below", !side().includes("Green tea"));
+    is("the old ones", ["Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every(named));
+  });
+  await step("a place opens, and stays open on the next page", async () => {
+    open("Pages below Our teas").click();
+    await until("what is below", () => side().includes("Green tea") && side().includes("black"));
+    await click("Green tea");
+    await until("the page", () => text("h1") === "Green tea");
+    is("the address", page.location.pathname === "/pages/teas/green");
+    is(`nothing stands beside the parts: ${text().slice(0, 60)}`, [...one("#main").childNodes].every((it) => it.nodeType === 1));
+    is("it is marked", one('#side [aria-current="page"]').textContent.trim() === "Green tea");
+  });
+  await step("a page shows all its parts, and what others wrote is only text", async () => {
+    is("looks", text(".page strong") === "light" && all(".page input[type=checkbox]").map((box) => box.checked).join() === "true,false");
+    is("a table", text(".page th") === "Tea" && text(".page td") === "Sencha");
+    is("a link outside", all(".page a").map((link) => link.href).join() === "https://example.com/tea");
+    is("no tag", !one(".page b, .page img, .page div div[onclick]") && text(".page").includes('<b onclick="x">') && text(".page").includes("<div>\nraw"));
+    is("the turning sign is a mark", !text().includes("\u202e"));
+    is("the fields", text(".page .front").includes("price: 3.20"));
+    await pause(300);
+    is("nothing ran", !ran);
+  });
+  await step("a link to a page below opens the list down to it", async () => {
+    await load("/pages/teas/black/assam");
+    await until("down to it", () => side().includes("Assam") && one('#side [aria-current="page"]')?.textContent.trim() === "Assam");
+    is("where it lies", all(".crumbs a").map((link) => link.textContent).join() === "Our teas,black");
+  });
+  await step("a place without a page of its own lists what is in it", async () => {
+    all(".crumbs a").at(-1).click();
+    await until("the place", () => text("h1") === "black" && text(".below").includes("Assam"));
+    is("open in the list too", open("Pages below black").getAttribute("aria-expanded") === "true");
+  });
+  await step("words are found, and the address can be shared", async () => {
+    type(field("find"), "mild");
+    await until("found", () => all(".found a").map((link) => link.textContent).join() === "Green tea" && text(".found").includes("Mild and"));
+    is("the keyboard stays", page.activeElement === field("find"));
+    is("the address", page.location.pathname + page.location.search === "/pages?find=mild");
+    type(field("find"), "nothing like this");
+    await until("says so", () => text().includes("No page has these words"));
+    await load("/pages?find=strong");
+    await until("a shared one", () => text(".found").includes("Assam") && field("find").value === "strong");
+  });
+  await step("a change by someone else is offered, and never moves the text", async () => {
+    await load("/pages/garden");
+    await push("people/cy", [document_("garden", 1, "Trees", "Big garden"), document_("attic", null, "Dust", "Attic")]);
+    await until("the offer", () => news().includes("newer version"));
+    is("the text", text(".page").includes("Grass"));
+    await until("the list", () => side().includes("Attic") && side().includes("Big garden"));
+    await click("Show it");
+    await until("the new one", () => text(".page").includes("Trees") && text("h1") === "Big garden");
+  });
+  await step("the history leads to an older version and back", async () => {
+    await click("History");
+    await until("both", () => all(".history li").length === 2 && text(".history").includes("people/cy") && text(".history").includes("people/di"));
+    all(".history a").at(-1).click();
+    await until("the old one", () => text(".page").includes("Grass") && text().includes("an older version"));
+    await click("Show the newest");
+    await until("the newest", () => text(".page").includes("Trees") && !page.location.search);
+  });
+  await step("what is not here says so", async () => {
+    await load("/pages/nothing/here");
+    await until("the reason", () => text().includes("There is no page here"));
+  });
+  await step("the old page is still there", async () => {
+    await load("/pages/garden");
+    await click("Decide and comment");
+    await until("the old one", () => page.location.pathname === "/w/garden" && one(".decide"));
+    is("without the list", !one("#side") || one("#side").hidden);
+  });
+  await step("a phone and the keyboard are enough", async () => {
+    await load("/pages/teas/green", 375);
+    is(`nothing is cut off: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
+    is("the list is closed", one("#side").offsetParent === null);
+    await click("All pages");
+    await until("it opens", () => one("#side").offsetParent !== null);
+    is(`nor with the list: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
+  });
+}
+
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

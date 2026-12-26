@@ -22,6 +22,7 @@ use tokio::sync::{Semaphore, watch};
 
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
+use crate::listing::Listing;
 use crate::refused::Refused;
 
 /// How much work of one workspace runs at once.
@@ -36,6 +37,8 @@ pub(crate) struct Workspace {
     pub store: Arc<Told>,
     pub files: Arc<Files>,
     pub team: Team<Told>,
+    /// What the app lists and finds.
+    pub listing: Listing,
     /// What everyone who looks at its artifacts in a browser shares.
     pub room: Arc<Room>,
     /// The last commit that the web app has heard of. It may be behind, and never ahead.
@@ -82,6 +85,7 @@ impl Workspace {
             store,
             files,
             team,
+            listing: Listing::default(),
             room,
             seen: AtomicU64::new(0),
             turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)),

@@ -13,6 +13,7 @@ mod folder;
 mod join;
 mod keys;
 mod line;
+mod listing;
 mod load;
 mod log;
 mod login;

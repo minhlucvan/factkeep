@@ -195,3 +195,121 @@ fn only_who_may_write_writes_and_only_here() {
     ana.save(Some(7), &end).refused(400, "invalid");
     assert_eq!(stored(&server, &key)["version"], 1);
 }
+
+fn page(server: &Server, key: &str, name: &str, title: &str, words: &str) {
+    let artifact = json!({"_artifact": {"title": title, "body": {"markdown": words}}});
+    let push = json!({"artifacts": [{"key": name, "artifact": artifact}]});
+    server.post(key, "/v1/team/push", &push).is(200);
+}
+
+impl Person<'_> {
+    fn get(&self, path: &str) -> Value {
+        self.0.ask("GET", path, &[("Cookie", &self.1)], b"").is(200).json()
+    }
+}
+
+/// The names in one place, with how many pages are below each and what it is called.
+fn listed(found: &Value) -> Vec<(String, String, u64)> {
+    let text = |value: &Value| value.as_str().unwrap_or("-").to_owned();
+    let all = found["places"].as_array().unwrap().iter();
+    all.map(|one| (text(&one["key"]), text(&one["page"]["title"]), one["below"].as_u64().unwrap())).collect()
+}
+
+#[test]
+fn pages_are_listed_place_by_place() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let lead = folder.key("acme", "people/cy", "manage").1;
+    let stranger = folder.key("beta", "people/bo", "manage").1;
+    let server = folder.serve();
+    let ana = Person::new(&server, &key);
+    assert_eq!(listed(&ana.get("/api/pages")), []);
+    page(&server, &key, "teas/green", "Green tea", "Mild");
+    page(&server, &key, "teas/black/assam", "Assam", "Strong");
+    page(&server, &key, "teas", "Our teas", "All of them");
+    page(&server, &key, "teapots", "Teapots", "Round");
+    page(&server, &key, "teas-old", "Old teas", "Gone");
+    server.write(&key, "teas/count", &json!(3), "proposed").is(200);
+    let row = |key: &str, title: &str, below| (key.to_owned(), title.to_owned(), below);
+    let first = [row("teapots", "Teapots", 0), row("teas", "Our teas", 2), row("teas-old", "Old teas", 0)];
+    assert_eq!(listed(&ana.get("/api/pages")), first);
+    let below = ana.get("/api/pages?in=teas");
+    assert_eq!(
+        listed(&below),
+        [row("teas/black", "-", 1), row("teas/green", "Green tea", 0)],
+        "a fact is no page"
+    );
+    assert_eq!(below["places"][1]["page"]["opens"], true);
+    // A new title is there at once, and what is set aside is gone.
+    let left = json!({"key": "teas/green", "saw": 1, "title": "Sencha", "left": [{"same": 0}]});
+    let headers = [("Cookie", ana.1.as_str()), origin(&server.address)[0]];
+    server.ask("POST", "/api/page/save", &headers, left.to_string().as_bytes()).is(200);
+    assert_eq!(listed(&ana.get("/api/pages?in=teas"))[1], row("teas/green", "Sencha", 0));
+    let aside = json!({"writes": [{"key": "teas/green", "fact": {"value": stored(&server, &key)["fact"]["value"], "kind": "observed",
+        "status": "superseded"}}], "expected": [{"key": "teas/green", "version": 2}]});
+    server.post(&lead, "/v1/store/commit", &aside).is(200);
+    assert_eq!(listed(&ana.get("/api/pages?in=teas")), [row("teas/black", "-", 1)]);
+    // Another workspace is another wall.
+    let bo = Person::new(&server, &stranger);
+    assert_eq!(listed(&bo.get("/api/pages")), []);
+    assert_eq!(bo.get("/api/pages/find?words=tea")["total"], 0);
+}
+
+#[test]
+fn a_long_place_comes_in_parts() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let all: Vec<Value> = (0..230)
+        .map(|at| json!({"key": format!("notes/n{at:03}"), "artifact": {"_artifact": {"title": "N", "body": {"markdown": "x"}}}}))
+        .collect();
+    for part in all.chunks(50) {
+        server.post(&key, "/v1/team/push", &json!({"artifacts": part})).is(200);
+    }
+    let ana = Person::new(&server, &key);
+    let first = ana.get("/api/pages?in=notes");
+    assert_eq!((listed(&first).len(), &first["total"]), (200, &json!(230)));
+    let last = &listed(&first)[199].0;
+    let rest = ana.get(&format!("/api/pages?in=notes&after={last}"));
+    assert_eq!(listed(&rest).len(), 30);
+    assert_eq!(listed(&rest)[0].0, "notes/n200");
+}
+
+#[test]
+fn a_page_is_found_by_its_title_its_name_and_its_words() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    page(&server, &key, "teas/green", "Green tea", "# Taste\n\n- Mild, with *a hint* of GRASS.\n");
+    page(&server, &key, "notes/grass", "Lawn", "Cut it");
+    page(&server, &key, "garden", "Grass and trees", "Tall");
+    let ana = Person::new(&server, &key);
+    let names = |words: &str| {
+        let found = ana.get(&format!("/api/pages/find?words={words}"));
+        let all =
+            found["found"].as_array().unwrap().iter().map(|one| one["key"].as_str().unwrap().to_owned());
+        (all.collect::<Vec<_>>(), found["found"][0]["line"].clone())
+    };
+    assert_eq!(names("grass").0, ["garden", "notes/grass", "teas/green"], "title, then name, then words");
+    assert_eq!(names("hint+MILD"), (vec!["teas/green".into()], json!("Mild, with *a hint* of GRASS.")));
+    assert_eq!(names("hint+lawn").0, Vec::<String>::new(), "all words are in one page");
+    assert_eq!(names("+").0, Vec::<String>::new());
+}
+
+#[test]
+fn the_history_shows_what_one_person_did_at_once_as_one() {
+    let folder = Folder::new();
+    let one = folder.key("acme", "people/ana", "work").1;
+    let two = folder.key("acme", "people/bo", "work").1;
+    let server = folder.serve();
+    made(&server, &one);
+    let (ana, bo) = (Person::new(&server, &one), Person::new(&server, &two));
+    let end = |words: &str| json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}, {"was": 4, "node": paragraph(words)}]);
+    ana.save(Some(1), &end("One")).is(200);
+    bo.save(Some(2), &end("Two")).is(200);
+    let history = ana.open("key=teas/green").is(200).json()["history"].clone();
+    let short: Vec<_> =
+        history.as_array().unwrap().iter().map(|one| (one["version"].clone(), one["from"].clone())).collect();
+    assert_eq!(short, [(json!(3), json!(3)), (json!(2), json!(1))]);
+    assert!(history[0]["by"].to_string().contains("people/bo"), "{history}");
+}

@@ -90,12 +90,12 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
     if let Some(task) = path.strip_prefix("/t/") {
         return page.task(task);
     }
-    if let Some(key) = path.strip_prefix("/w/") {
+    if let Some(key) = path.strip_prefix("/w/").or(path.strip_prefix("/pages/")) {
         return page.artifact(key);
     }
     match path {
         "/" => page.board(),
-        "/artifacts" => page.artifacts(),
+        "/artifacts" | "/pages" => page.artifacts(),
         "/agents" => page.agents(),
         "/tips" => page.tips(),
         "/plugins" => page.plugins(),

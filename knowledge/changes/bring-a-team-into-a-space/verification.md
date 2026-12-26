@@ -63,6 +63,10 @@ test editing::tests::parts_leave_out_nothing_but_empty_lines ... ok
 Before the routes were there, all six tests of `cargo test -p factkeep --test server editing` failed. So did three for joining the changes of two people, and all three for the shape that the editor takes.
 ||||||| 0f2cdc4
 
+### The list of pages, search, reading and history, 3.3 without the editor
+
+Four tests of the server failed before the routes were there. The walk `pages` failed before the page was. Later it failed once more, for a word “false” above each title that only a picture had shown.
+
 ## Broken on purpose
 
 ### The invented company, 4.4
@@ -104,6 +108,20 @@ The first, second and seventh survived at first. Their tests were written becaus
 | Both added something, and only one stays | `changes_to_different_parts_are_joined` and one other |
 | The side of a column is lost | `each_part_has_the_shape_that_the_editor_knows` |
 | A new line in a heading stops the saving | `a_line_that_cannot_be_broken_keeps_its_words` |
+
+### The list of pages, search, reading and history, 3.3 without the editor
+
+| Broken | Noticed by |
+| --- | --- |
+| Any address in a text is a link | the walk: a page shows all its parts |
+| Signs that turn the reading direction are not marked | the walk: a page shows all its parts |
+| The text moves under the reader | the walk: a change by someone else is offered |
+| The list does not follow what others write | the walk: a change by someone else is offered |
+| The list stays when an old page opens | the walk: the old page is still there |
+| `teas-old` counts as below `teas` | `pages_are_listed_place_by_place`, after a second name was added |
+| What is set aside stays in the list | `pages_are_listed_place_by_place` |
+| The next part of a long list begins anew | `a_long_place_comes_in_parts` |
+| One of the words is enough | `a_page_is_found_by_its_title_its_name_and_its_words` |
 
 ## Green
 
@@ -162,9 +180,16 @@ The limits:
 Six tests against a real server, three for the shape, and three for joining. Every page in `knowledge` and `docs` comes back byte for byte also through the shape that the editor takes. So did every page of the invented company, in one run by hand on 26 December 2026: no crate may use `factkeep-example` in its tests yet, so this is no standing test.
 ||||||| 0f2cdc4
 
+### The list of pages, search, reading and history, 3.3 without the editor
+
+Four tests of the server, and the walk `pages` in a real browser with 11 steps, also at 375 pixels.
+
+With the invented company and 5,000 more pages, on a build for tests: the first list took 191 ms, when the server had read nothing yet. After that a list took at most 43 ms, and a search with 5,001 hits 102 ms. That is one run of each on one computer, and no test holds it yet: 3.4 brings one.
+
 ## Not run
 
 - **The shapes of the requests, 0.1,** are only written down. Nothing answers those of 2.3, 2.4 and 4 yet.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
 - **Tiptap, 3.1 and the rest of 3.2.** It is not on this computer yet. So nobody has shown that it takes the parts of a page and gives them back as they were.
-- **A browser,** for all of part 3.
+- **Changing a page in a browser,** and what happens there when someone was faster or the connection is lost. That waits for the editor.
+- **A page with keys only.** The walk `pages` opens the list on a narrow screen, and presses no key.

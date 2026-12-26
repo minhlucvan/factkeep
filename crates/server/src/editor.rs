@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, Body, Key, Record, Version};
+use factkeep_contract::{Artifact, At, Author, Body, Key, Record, Version};
 use factkeep_review::{Clash, field, from_editor, joined, to_editor};
 use factkeep_team::Error;
 use factkeep_team::shapes::{Made, Push, Role};
@@ -17,6 +17,8 @@ use crate::routes::may_write;
 
 /// How often to join anew if someone else saves in the same moment.
 const TRIES: usize = 20;
+/// For so many milliseconds do the versions of one person count as one change.
+const AT_ONCE: u64 = 10 * 60_000;
 
 /// The page at one version, or the newest one.
 pub(crate) fn open(caller: &Caller, query: &str) -> Result<Value, Refused> {
@@ -26,7 +28,29 @@ pub(crate) fn open(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
     let history = history(caller, &key)?;
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(&key))?;
-    shown(caller, at(&history, version.unwrap_or(newest))?, newest)
+    let mut page = shown(caller, at(&history, version.unwrap_or(newest))?, newest)?;
+    page["history"] = told(&history);
+    Ok(page)
+}
+
+/// The versions, the newest first. What one person saved within a short time is one line.
+fn told(history: &[Record]) -> Value {
+    // The same person in another window is still the same person.
+    let same = |one: &Author, two: &Author| one.person == two.person && one.agent == two.agent;
+    let mut lines: Vec<(&Record, Version)> = Vec::new();
+    for record in history.iter().rev() {
+        let near = |newest: &Record| {
+            newest.recorded_at.as_millis().abs_diff(record.recorded_at.as_millis()) <= AT_ONCE
+        };
+        match lines.last_mut() {
+            Some((newest, from)) if same(&newest.by, &record.by) && near(newest) => *from = record.version,
+            _ => lines.push((record, record.version)),
+        }
+    }
+    let lines = lines.into_iter().map(|(newest, from)| {
+        json!({"version": newest.version, "from": from, "by": newest.by, "at": newest.recorded_at})
+    });
+    lines.collect()
 }
 
 /// What a person left in the editor.

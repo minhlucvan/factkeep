@@ -201,6 +201,8 @@ impl World<'_> {
             ("POST", "/api/chain", json!({"task": task}), 200),
             // It opens a page, and what it saves is only proposed, as with a push.
             ("GET", &page, Value::Null, 200),
+            ("GET", "/api/pages", Value::Null, 200),
+            ("GET", "/api/pages/find", Value::Null, 200),
             (
                 "POST",
                 "/api/page/save",
