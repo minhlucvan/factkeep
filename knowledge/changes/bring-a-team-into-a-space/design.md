@@ -92,7 +92,6 @@ The owner decided on 26 December 2026: in Claude Code this goes through our plug
 | `SessionStart`, also after `resume`, `clear` and `compact` | Loads the approved handbook, and says what the agent holds and what waits |
 | `Stop` | Gives the next task. If there is none, a program waits, and no model |
 | `PreToolUse` | Refuses a tool that the approved folder sets to no, and has the person asked for one that asks first |
-| `SubagentStart` | Gives the helper for another agent the handbook of that one |
 | `SessionEnd` | Says that the window is closed. It has 1.5 seconds, so silence says the same later |
 
 - **The command line comes first.** The owner said the same day that most of it must work with the command line alone. So the plugin holds no rule and no work of its own: each hook only calls `factkeep`. Without it an agent joins, reads its handbook, takes tasks, answers, waits and hands in. What is missing then: the handbook does not come back by itself after a long conversation was shortened, the next task comes only if the agent follows its order, and no tool is refused.

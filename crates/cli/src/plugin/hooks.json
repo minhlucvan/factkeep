@@ -2,7 +2,18 @@
   "description": "Each hook only calls factkeep. In a window that is no agent, it ends at once and says nothing",
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "FACTKEEP", "args": ["hook", "session-start"], "timeout": 30 }] }
+      {
+        "hooks": [
+          { "type": "command", "command": "FACTKEEP", "args": ["hook", "session-start"], "timeout": 30 },
+          {
+            "type": "command",
+            "command": "FACTKEEP",
+            "args": ["hook", "stop"],
+            "asyncRewake": true,
+            "timeout": 604800
+          }
+        ]
+      }
     ],
     "Stop": [
       {

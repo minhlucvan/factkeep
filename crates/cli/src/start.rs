@@ -62,14 +62,15 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
             let session = author_session(desktop)?;
             let waiter = session.as_deref().filter(|_| *wait).map(Waiter::only).transpose()?;
             if let Some(None) = waiter {
-                let text = "Another program waits already for this window. End your turn: it tells you when there is \
-                            work.\n";
-                return Ok(Said {
-                    found_problems: true,
-                    ..Said::new(text.into(), json!({"order": name, "waits": true}))
-                });
+                let text = "Another program waits already for this window, so all is well. End your turn: it tells you \
+                            when there is work.\n";
+                return Ok(Said::new(text.into(), json!({"order": name, "waits": true})));
             }
-            let found = if *wait { desktop.wait_for_work(*most)? } else { Some(desktop.waiting()?) };
+            let agent = || session.as_deref().and_then(|session| Agents::of_session(session).ok().flatten());
+            let first = agent();
+            let is_still = || first.is_none() || agent() == first;
+            let found =
+                if *wait { desktop.wait_for_work(*most, is_still)? } else { Some(desktop.waiting()?) };
             let Some(Work { ready, holds, beside }) = found else {
                 let text = format!(
                     "This agent began {most} tasks today, and that is the most. Stop here, and tell the person that \

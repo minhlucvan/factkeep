@@ -571,6 +571,22 @@ If nothing waits, `factkeep start next` says so and ends with 1. So a timer can 
 order=$(FACTKEEP_AGENT=agents/helper factkeep start next) && FACTKEEP_AGENT=agents/helper claude -p "$order" --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
 ```
 
+### Keep an agent at work in Claude Code
+
+An agent does all its work with the commands above, in any program that can run them. In Claude Code, a plugin takes over what an agent can forget:
+
+- **It has its handbook again** at each start, after `/clear`, and after the conversation was shortened.
+- **New work wakes the window.** While nothing waits for it, a program waits and no model. It wakes the window once for each task, and at most 50 times a day.
+- **A tool that the handbook sets to `no` is refused,** and one that `asks` first asks you. The names in `agent.toml` are those of Claude Code, such as `WebFetch`, or a part between `__`, such as `gmail` for `mcp__gmail__send`. An agent with a shell can find another way, so this is a help and no lock.
+
+A window in which nobody ran `factkeep start agent` does not notice the plugin.
+
+`factkeep init --plugin` writes it into your own settings folder and prints two commands for Claude Code. They install it for you and this project alone, and one more command takes it back. It comes from the program on your computer, never from a server. Write it again after you moved `factkeep` to another folder.
+
+- **How long it waits:** up to seven days without a word, by its settings. In a real window only 25 minutes were tried. After that, or if it does not wake, write anything in the window.
+- **On Windows** the agent is not known any more after `/clear`: run `factkeep start agent NAME` again.
+- **In the mode that asks nothing at all,** `bypassPermissions`, nobody tried whether a refusal holds.
+
 ### Who a command is
 
 Many agents can work on one computer. On a server, the first of these that is there counts:

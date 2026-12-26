@@ -83,6 +83,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
 - **A stranger can use up the codes.** At most 100 computers wait for a code at once, for the whole server, and anyone who reaches the server can ask. Then `factkeep login` without a key is refused for up to 10 minutes. Logging in with a key still works, and so does everything else.
 - If the server starts again while a computer waits, its code works no more. Run `factkeep login` again.
+- **A handbook that sets a tool to `no` is no lock.** Only Claude Code with [the plugin](commands.md#keep-an-agent-at-work-in-claude-code) refuses it, and an agent with a shell can find another way. A helper that an agent starts is held to the tools of the window, not to its own.
 - **What you allow with `--allow-commands` is broad.** The agent can then send any file it can read to the server of the project, and write files where `factkeep pull` puts them, without asking you. It is only for Claude Code: Codex keeps asking in its own way.
 - **An agent program may hide the code.** Some show an agent what a command printed only when it ends, or stop it after two minutes. The text of the page "Start" says so. If you see no code, run `factkeep login` in your own terminal.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.

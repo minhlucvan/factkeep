@@ -2,6 +2,7 @@
 //! other commands. In a window that is no agent it says nothing, also if something fails.
 
 use std::io::Read;
+use std::time::{Duration, Instant};
 
 use factkeep_app::{Error, visible};
 use factkeep_contract::{Author, Clock, Leave};
@@ -19,6 +20,9 @@ use crate::team::Desktop;
 const MOST_SAID: usize = 9_000;
 /// How many tasks a hook brings to one agent on one day.
 const MOST: u32 = 50;
+
+/// So long may the other hook need after `/clear`.
+const A_START: Duration = Duration::from_secs(5);
 
 /// What Claude Code tells a hook, as far as it matters here.
 #[derive(Default, Deserialize)]
@@ -89,7 +93,14 @@ fn begins(told: &Told, desktop: Desktop) -> Says {
 /// Waits beside an idle window, and wakes it when there is new work. Its words are only ours.
 fn waits(told: &Told, desktop: Desktop) -> Says {
     let session = &told.session_id;
-    let Some((address, agent)) = Agents::of_session(session)? else { return Ok(None) };
+    let mut found = Agents::of_session(session)?;
+    let start = Instant::now();
+    // After `/clear`, the hook that says who this window is runs at the same time.
+    while found.is_none() && told.source == "clear" && start.elapsed() < A_START {
+        std::thread::sleep(Duration::from_millis(100));
+        found = Agents::of_session(session)?;
+    }
+    let Some((address, agent)) = found else { return Ok(None) };
     let Some(mut waiter) = Waiter::only(session)? else { return Ok(None) };
     let desktop = Desktop {
         typed: Some(address.clone()),
@@ -173,13 +184,13 @@ pub fn lay_out(dry_run: bool) -> Result<Said, Problem> {
         }
     }
     let commands = [
-        format!("claude plugin marketplace add '{place}'"),
+        format!("claude plugin marketplace add '{place}' --scope local"),
         "claude plugin install factkeep-agents@factkeep-here --scope local".to_owned(),
     ];
     let done = if dry_run { "would write" } else { "wrote" };
     let text = format!(
-        "{done} the plugin into {}\nClaude Code does not use it yet. Run these two in your project. The second holds \
-         for you and this project alone:\n  {}\n  {}\nThen type /reload-plugins in a window that is open, or open a \
+        "{done} the plugin into {}\nClaude Code does not use it yet. Run these two in your project. They hold for \
+         you and this project alone:\n  {}\n  {}\nThen type /reload-plugins in a window that is open, or open a \
          new one.\nTo take it back: claude plugin uninstall factkeep-agents@factkeep-here --scope local\n",
         visible(place),
         visible(&commands[0]),

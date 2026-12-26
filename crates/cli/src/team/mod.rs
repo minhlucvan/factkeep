@@ -174,12 +174,17 @@ impl Desktop {
     }
 
     /// Waits until there is work, and counts it for this day. `None` means that this agent began `most` today already.
-    pub fn wait_for_work(&self, most: u32) -> Result<Option<Work>, Problem> {
+    /// If the window is not this agent any more, it finds nothing.
+    pub fn wait_for_work(&self, most: u32, is_still: impl Fn() -> bool) -> Result<Option<Work>, Problem> {
         let office = self.office()?.0;
         let me = office.me()?;
         let mut pause = 1;
         let found = loop {
-            match work(&office, me.name == ADMIN, true) {
+            let looked = work(&office, me.name == ADMIN, true);
+            if !is_still() {
+                return Ok(Some(Work::default()));
+            }
+            match looked {
                 Ok(found) if found.is_some() => break found,
                 Ok(_) => pause = 1,
                 // The server may only have been started again, and nobody is here to look.

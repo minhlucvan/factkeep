@@ -44,6 +44,10 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 
 `cargo test -p factkeep --test server starting`: `0 passed; 5 failed`. There was no `start admin`. A sixth test came later, because nothing told admin that an agent without a window has work: "nobody told admin".
 
+### The plugin for Claude Code, 4.2b
+
+`cargo test -p factkeep --test server hooks`: `1 passed; 6 failed`. The one that passed took the error of an unknown command for a wake, and now looks at the words too. An eighth test came after the trial below: after `/clear` nobody types, so nothing waited.
+
 ### A question under a page, 2.1
 
 The team first, with the functions empty, then the ways in, without a route:
@@ -117,6 +121,20 @@ test result: FAILED. 3 passed; 1 failed
 | No limit for one day | `the_command_line_is_enough` |
 | A new space is empty | all six |
 
+### The plugin for Claude Code, 4.2b
+
+| Broken | Noticed by |
+| --- | --- |
+| Two programs wait for one window | `new_work_wakes_a_window`. It hung at first, and now fails after a minute |
+| The same task wakes a window for ever | the same |
+| An agent that holds a task is woken | the same |
+| The old conversation goes on waiting after `/clear` | `a_cleared_conversation_waits_no_more` |
+| A handbook that is too long is sent whole | `an_agent_has_its_handbook_again` |
+| A tool set to no is allowed | `a_tool_that_is_set_to_no_is_refused` |
+| Only the whole name of a tool counts | the same |
+| The tools of a version without a yes count | the same |
+| Damaged settings are shown in every window | Nothing at first. `a_window_without_an_agent_notices_nothing` now tries that |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -169,6 +187,17 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 | What happens when the window closes? | The waiting program gets a signal and ends |
 | What does a wake look like? | It also runs the `UserPromptSubmit` hooks. The person sees "Stop hook feedback" and the text |
 
+### The plugin for Claude Code, 4.2b
+
+In a real window of Claude Code 2.1.318 with Haiku 5.5, loaded with `--plugin-dir`:
+
+- The agent did a task that came while it waited, and waited again.
+- After `/clear`, and before anybody typed, new work woke the window. The agent had its handbook and handed the task in.
+- `WebSearch`, which its handbook sets to `no`, was refused, also after the person allowed it in the chat.
+- Closing the window ended every program that waited.
+
+The two commands that `factkeep init --plugin` prints were run in a settings folder of their own. They wrote only into the project.
+
 ### A question under a page, 2.1
 
 `20 passed` and `3 passed`. The list of every route in `logins.rs` and the attacks on another workspace know the six new routes.
@@ -186,6 +215,10 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 
 ## Not run
 
+- **A plugin on Windows, and a hook that waits longer than 25 minutes.** The limit in its settings is seven days.
+- **A refusal in the mode `bypassPermissions`.**
+- **"Pause" on the page of an agent.** There is no such button yet. An agent that is taken out of the team gets no work.
+- **An agent program other than Claude Code,** such as Codex. The test for the command line alone goes through the same steps without a session.
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The shapes of the requests, 0.1,** are only written down. Nothing answers those of 2.3, 2.4 and 4 yet.
