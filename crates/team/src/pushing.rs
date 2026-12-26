@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Tip,
+    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Task, Tip,
     Version, Write, mark,
 };
 use serde_json::Value;
@@ -119,6 +119,12 @@ impl<S: Store> Team<S> {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
         };
+        if let Some(holding) = holding.as_ref().filter(|holding| holding.task.under.is_some()) {
+            return Err(Error::Invalid(format!(
+                "`{}` is a question under a page, and its answer is words: give it with `reply`, and change no page",
+                holding.key
+            )));
+        }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
@@ -270,7 +276,9 @@ fn change(
         // What was learned is not worked out from the inputs, so a newer one does not make it stale.
         _ if is_tip(&made.artifact) => Vec::new(),
         Some(holding) => {
-            let own = |key: &Key| pushed(key) || holding.task.outputs.iter().any(|output| output.key == *key);
+            let Task { outputs, earlier, .. } = &holding.task;
+            // It has what a person refused only to change it.
+            let own = |key: &Key| pushed(key) || outputs.iter().chain(earlier).any(|one| one.key == *key);
             sources(&holding.task.inputs, own)
         }
         None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),

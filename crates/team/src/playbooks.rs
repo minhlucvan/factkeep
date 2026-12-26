@@ -483,6 +483,7 @@ fn new_task(step: &PlaybookStep, ask: &Start) -> NewTask {
         scope: Some(ask.scope.clone()),
         locks: keys_of(&step.gives, &ask.works_on),
         needs_tip: false,
+        needs_yes: false,
         reason: None,
     }
 }

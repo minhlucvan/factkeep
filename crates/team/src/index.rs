@@ -11,11 +11,13 @@ use factkeep_contract::{
     Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
     Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
 };
-use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
+use factkeep_core::{
+    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, needs_a_yes, outcome, pages, turn, verdicts,
+};
 
 use crate::asking::is_agent;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
-use crate::steps::with_noes;
+use crate::steps::{noes, with_noes};
 
 mod runs;
 
@@ -43,6 +45,10 @@ pub(crate) struct Entry {
     pub scope: Option<Key>,
     pub question: Option<Question>,
     pub step: Option<StepOf>,
+    /// The page that it is a question about, until someone closes it.
+    under: Option<Key>,
+    /// Whether it is such a question, also after that.
+    is_under: bool,
     pub asked_by: String,
     pub asked_at: Timestamp,
     number: u32,
@@ -57,8 +63,24 @@ pub(crate) struct Entry {
     pub held_by: Vec<Holder>,
     /// The tips that its work used.
     used: Vec<Dependency>,
-    /// What it gave, if it used a tip or is a step of a run.
+    /// What it gave, if it used a tip, is a step of a run or needs a yes.
     outputs: Vec<Dependency>,
+    /// Whether a person must approve all that it gave. A step says so itself.
+    needs_yes: bool,
+    /// How often a person refused what it gave.
+    noes: usize,
+}
+
+impl Entry {
+    fn needs_a_yes(&self) -> Vec<Dependency> {
+        needs_a_yes(self.step.as_ref(), self.needs_yes, &self.outputs)
+    }
+
+    /// What a decision about it can concern this task for.
+    fn promised(&self) -> impl Iterator<Item = &Key> {
+        let gave = self.outputs.iter().filter(|_| self.needs_yes).map(|output| &output.key);
+        self.step.iter().flat_map(|step| &step.gives).chain(gave)
+    }
 }
 
 /// The newest decision about a fact.
@@ -88,6 +110,8 @@ pub(crate) struct Index {
     /// The tasks that come after a task, or that its work asked for.
     below: HashMap<Key, BTreeSet<Age>>,
     asked_by: HashMap<String, BTreeSet<Newest>>,
+    /// The questions that stand under a page.
+    under: HashMap<Key, BTreeSet<Newest>>,
     /// The tasks that each name has claimed, the oldest first, also if the time of the claim is over.
     claimed_by: HashMap<String, BTreeSet<Age>>,
     /// What each name worked on, when, and in which instance.
@@ -119,7 +143,7 @@ pub(crate) struct Index {
     runs: BTreeMap<Key, Run>,
     /// The tasks of each run, the oldest first.
     steps: HashMap<Key, BTreeSet<Age>>,
-    /// The steps that promise each artifact.
+    /// The steps that promise each artifact, and the tasks that gave it and need a yes.
     promised: HashMap<Key, BTreeSet<Key>>,
     /// What lies where playbooks are, whatever it holds.
     playbooks: BTreeSet<Key>,
@@ -221,14 +245,15 @@ impl Index {
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
             asked.remove(&newest);
         }
-        if let Some(step) = &entry.step {
-            if let Some(steps) = self.steps.get_mut(&step.run) {
-                steps.remove(&age);
-            }
-            for artifact in &step.gives {
-                if let Some(promised) = self.promised.get_mut(artifact) {
-                    promised.remove(key);
-                }
+        if let Some(under) = entry.under.as_ref().and_then(|page| self.under.get_mut(page)) {
+            under.remove(&newest);
+        }
+        if let Some(steps) = entry.step.as_ref().and_then(|step| self.steps.get_mut(&step.run)) {
+            steps.remove(&age);
+        }
+        for artifact in entry.promised() {
+            if let Some(promised) = self.promised.get_mut(artifact) {
+                promised.remove(key);
             }
         }
         for used in &entry.used {
@@ -258,6 +283,11 @@ impl Index {
             self.below.entry(above.clone()).or_default().insert(age.clone());
         }
         self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
+        let (is_under, noes) = (task.under.is_some(), noes(&task));
+        let under = task.under.filter(|under| under.closed.is_none()).map(|under| under.page.key);
+        if let Some(page) = &under {
+            self.under.entry(page.clone()).or_default().insert(newest.clone());
+        }
         self.all.insert(newest);
         for Holder { by, instance, at } in &task.held_by {
             let worked = self.worked.entry(by.clone()).or_default();
@@ -265,9 +295,6 @@ impl Index {
         }
         if let Some(step) = &task.step {
             self.steps.entry(step.run.clone()).or_default().insert(age.clone());
-            for artifact in &step.gives {
-                self.promised.entry(artifact.clone()).or_default().insert(key.clone());
-            }
         }
         for used in &task.tips.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
@@ -278,8 +305,11 @@ impl Index {
                 *made = (output.version, key.clone());
             }
         }
+        let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
         let entry = Entry {
-            outputs: if task.tips.used.is_empty() && task.step.is_none() { Vec::new() } else { task.outputs },
+            noes,
+            needs_yes: task.needs_yes,
+            outputs: if is_asked_for { task.outputs } else { Vec::new() },
             used: task.tips.used,
             version,
             title: task.title,
@@ -287,6 +317,8 @@ impl Index {
             scope: task.scope,
             question: task.question,
             step: task.step,
+            under,
+            is_under,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
             number: task.number,
@@ -301,6 +333,9 @@ impl Index {
             changed_at: recorded_at,
             held_by: task.held_by,
         };
+        for artifact in entry.promised() {
+            self.promised.entry(artifact.clone()).or_default().insert(key.clone());
+        }
         self.tasks.insert(key, entry);
     }
 
@@ -360,7 +395,7 @@ impl Index {
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
-            Turn::Person(why) => Turn::Person(with_noes(why, entry.step.as_ref())),
+            Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             turn => turn,
         }
     }
@@ -441,12 +476,14 @@ impl Index {
     /// with the same name count.
     pub fn grips(&self, who: &Who, now: Timestamp) -> Vec<Grip> {
         let own = self.claimed(&who.name, now).filter(|(.., held)| !who.chosen || *held == who.instance);
-        own.map(|(key, entry, _)| Grip {
-            task: key.clone(),
-            version: entry.version,
-            scope: entry.scope.clone(),
-        })
-        .collect()
+        // A question gives no right to write, so it takes no limit away.
+        own.filter(|(_, entry, _)| !entry.is_under)
+            .map(|(key, entry, _)| Grip {
+                task: key.clone(),
+                version: entry.version,
+                scope: entry.scope.clone(),
+            })
+            .collect()
     }
 
     /// The task that keeps this caller from claiming another one: it is held, it has a scope, and the caller asked from
@@ -475,6 +512,24 @@ impl Index {
     pub fn asked(&self, name: &str) -> (usize, impl Iterator<Item = &Key>) {
         let asked = self.asked_by.get(name);
         (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The questions that stand under a page, the newest first.
+    pub fn under(&self, page: &Key) -> (usize, impl Iterator<Item = &Key>) {
+        let under = self.under.get(page);
+        (under.map_or(0, BTreeSet::len), under.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The tasks that a person made of an answer, the oldest first.
+    pub fn asked_from(&self, question: &Key) -> Vec<Key> {
+        let from = |key: &&Key| {
+            let entry = self.tasks.get(*key);
+            entry.is_some_and(|entry| {
+                entry.parent.as_ref() == Some(question) && !entry.asked_by.starts_with("agents/")
+            })
+        };
+        let below = self.below.get(question).into_iter().flatten().map(|(.., key)| key);
+        below.filter(from).cloned().collect()
     }
 
     /// How many tasks that this name asked for are not over.

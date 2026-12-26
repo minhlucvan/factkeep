@@ -19,6 +19,7 @@ mod pages;
 mod people;
 mod playbooks;
 mod plugins;
+mod questions;
 mod running;
 mod scopes;
 mod team;
