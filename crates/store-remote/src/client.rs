@@ -122,6 +122,25 @@ impl Client {
         self.json(self.send("GET", path, None, None, NOTHING_CHANGES)?)
     }
 
+    /// Reads the text of a page, which the server makes for whoever does not ask for HTML.
+    pub fn page(&self, path: &str) -> Result<String, Box<Refusal>> {
+        let mut answer = self.good(self.send("GET", path, None, None, NOTHING_CHANGES)?)?;
+        let kind =
+            answer.headers().get("content-type").and_then(|kind| kind.to_str().ok()).unwrap_or_default();
+        if !kind.starts_with("text/markdown") && !kind.starts_with("text/plain") {
+            let help = format!(
+                "{} has no text at this address: give the address of a page. A server from before has no texts: \
+                 there, use `factkeep get KEY`",
+                self.address
+            );
+            return Err(refusal("network", help));
+        }
+        let text = answer.body_mut().with_config().limit(MOST_ANSWER).read_to_string();
+        text.map_err(|error| {
+            refusal("network", format!("a page of {} cannot be read: {error}", self.address))
+        })
+    }
+
     /// Asks something that changes nothing.
     pub fn ask<Q: Serialize, A: DeserializeOwned>(&self, path: &str, ask: &Q) -> Result<A, Box<Refusal>> {
         self.post(path, ask, NOTHING_CHANGES)

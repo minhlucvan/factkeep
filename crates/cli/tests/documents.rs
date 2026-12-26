@@ -95,6 +95,10 @@ cd ..
         "it needs a server at that name. agent-team.md runs it without the address",
     ),
     (
+        "factkeep get https://facts.example.com/w/reports/may\n",
+        "it needs a server at that name. agent-team.md runs it with the address of its own server",
+    ),
+    (
         "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
         "it needs Caddy and a name on the internet",
     ),

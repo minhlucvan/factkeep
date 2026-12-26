@@ -238,6 +238,7 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
 | **Activity** | Who did what, the newest first |
 
+- **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
 - **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.
 - **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.

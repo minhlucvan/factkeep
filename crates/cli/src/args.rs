@@ -3,6 +3,7 @@
 use std::io::Read;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -147,6 +148,23 @@ pub struct Dir {
     pub dir: PathBuf,
 }
 
+/// What `get` shows.
+#[derive(Clone, Debug)]
+pub enum Wanted {
+    Facts(Place),
+    /// The address of a page of a server.
+    Page(String),
+}
+
+impl FromStr for Wanted {
+    type Err = InvalidKey;
+
+    fn from_str(text: &str) -> Result<Self, InvalidKey> {
+        // No key has such a sign.
+        if text.contains("://") { Ok(Self::Page(text.to_owned())) } else { text.parse().map(Self::Facts) }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Start a project here: make the store and a .factkeep.toml that names it
@@ -156,11 +174,14 @@ pub enum Command {
         dry: Dry,
     },
     /// Show facts, with why any of them needs attention
-    #[command(after_help = "Example: factkeep get team/spend outside/")]
+    #[command(
+        after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/w/reports/may"
+    )]
     Get {
-        /// A key, or with a slash at the end everything below it. Without a key, every fact
+        /// A key, or with a slash at the end everything below it. Without a key, every fact. Or one address of a page
+        /// that a person has open in the browser, which gives its text
         #[arg(value_name = "KEY")]
-        keys: Vec<Place>,
+        keys: Vec<Wanted>,
     },
     /// Find facts that hold every word in their key, value, text or evidence
     #[command(after_help = "Example: factkeep find march budget --scope team --status supported")]

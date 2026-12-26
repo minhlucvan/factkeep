@@ -7,9 +7,10 @@ use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
 
-use crate::args::{Cli, Command, input};
+use crate::args::{Cli, Command, Wanted, input};
 use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
+use crate::page::page;
 use crate::problem::Problem;
 use crate::review::{Review, review};
 use crate::team::{self, Desktop, files_of};
@@ -51,6 +52,22 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
+    }
+
+    if let Command::Get { keys } = &cli.command
+        && let Some(link) = keys.iter().find_map(|wanted| match wanted {
+            Wanted::Page(link) => Some(link),
+            Wanted::Facts(_) => None,
+        })
+    {
+        if is_past {
+            return Err(Error::PastView.into());
+        }
+        if keys.len() > 1 || typed.is_some() {
+            let help = "a link names its server and one page: give nothing else with it, also no --store";
+            return Err(Error::Invalid(help.into()).into());
+        }
+        return Ok((page(link, &here, &author)?, None));
     }
 
     let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
@@ -109,6 +126,13 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32) -> Result<Said,
             return Err(Error::Invalid("this command does not run on open facts".into()));
         }
         Command::Get { keys } => {
+            let places = keys.into_iter().map(|wanted| match wanted {
+                Wanted::Facts(place) => Ok(place),
+                Wanted::Page(_) => {
+                    Err(Error::Invalid("read one page at a time, and no facts with it".into()))
+                }
+            });
+            let keys = places.collect::<Result<Vec<_>, _>>()?;
             let read = block_on(facts.read_places(&keys))?;
             Said::new(show::facts(&read), json!(read))
         }

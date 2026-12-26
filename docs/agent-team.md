@@ -160,6 +160,12 @@ An agent that tries this is refused, whatever it says about itself. Its login do
 FACTKEEP_AGENT=researcher factkeep approve reports/hosting --saw 1
 ```
 
+It can read the report, and a link from the browser is enough for that. Give an agent the address of the page:
+
+```sh
+FACTKEEP_AGENT=researcher factkeep get http://127.0.0.1:4600/w/reports/hosting
+```
+
 ## 5. One task after another
 
 A task can wait for others. It is ready when all of them are done, and it gets what they made as its inputs.
