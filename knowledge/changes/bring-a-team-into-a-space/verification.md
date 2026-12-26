@@ -668,6 +668,10 @@ The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_dra
 
 The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and one more step in the walk `pages`. In the walk with 5,000 pages the first pages, a search and a board must each come within one second, and they do in a debug build too. `any_words_can_stand_in_any_field` writes 1,056 values in eight fields and reads each back.
 
+### Pages of the handbook that have no words, 4.2
+
+`cargo xtask verify`, with the mended test below: 1830 passed, 0 failed, 305 ignored. The walks in a browser were not run for this.
+
 ### The test that kills a writer at any moment
 
 `a_kill_at_any_moment_leaves_whole_commits` failed in two full runs here, with 24 and 26 commits where it wants more than 30. It now makes up to 60 more turns of the same kind until there are enough. The 30 turns, their waiting times and every check stay.
