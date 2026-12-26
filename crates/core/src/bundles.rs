@@ -159,7 +159,7 @@ fn order_problem(tools: &BTreeMap<String, Tool>) -> Option<String> {
     Some(format!("the tools {} wait for each other in a circle, so none could ever start", names.join(", ")))
 }
 
-fn is_name(name: &str, longest: usize) -> bool {
+pub(crate) fn is_name(name: &str, longest: usize) -> bool {
     let letters = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
     name.starts_with(letters) && name.len() <= longest && name.chars().all(|c| letters(c) || c == '-')
 }

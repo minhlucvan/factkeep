@@ -12,7 +12,7 @@ Each part is merged and checked before the next one that needs it. Part 3 needs 
 
 - [x] 2.1 Contract: the shape of `playbook.toml`, the value `_run`, and the run and step of a task. `cargo test -p factkeep-contract`
 - [ ] 2.2 A failing test for each scenario of `playbooks` and `runs`, except the events and the stops of part 6. The red run goes into `verification.md`. `cargo test -p factkeep-team`
-- [ ] 2.3 Core: whether a playbook is whole, how far a run is, whether a step is passed, and the record, as pure rules. `cargo test -p factkeep-core`
+- [x] 2.3 Core: whether a playbook is whole, how far a run is, whether a step is passed, and the record, as pure rules. `cargo test -p factkeep-core`
 - [ ] 2.4 Team: start, claim, end, the yes and the no in one commit, skip, stop. `cargo test -p factkeep-team`
 - [ ] 2.5 The folder of a task: the step, the artifacts, and the text from outside in a file of its own. `cargo test -p factkeep-team`
 - [ ] 2.6 Command line, MCP and HTTP. The two limits of words stay as they are. `cargo test -p factkeep -p factkeep-mcp -p factkeep-server`
