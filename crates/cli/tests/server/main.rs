@@ -11,6 +11,7 @@ mod computers;
 mod databases;
 mod edges;
 mod files;
+mod folders;
 mod joining;
 mod keys;
 mod links;

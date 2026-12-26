@@ -13,6 +13,7 @@ use factkeep_contract::{CommitId, Key, Version};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::disk::Disk;
 use crate::error::failed;
 
 const NAME: &str = "index.json";
@@ -75,9 +76,15 @@ pub(crate) struct Kept {
 }
 
 impl Kept {
-    pub fn open(state: &Path, root: &str, space: &str) -> Result<Self, Error> {
+    pub fn open(state: &Path, disk: &Disk, space: &str) -> Result<Self, Error> {
+        let root = &*disk.root().display().to_string();
         let shown = state.display().to_string();
         fs::create_dir_all(state).map_err(failed(&shown))?;
+        if state.canonicalize().map_err(failed(&shown))?.starts_with(disk.root()) {
+            return Err(Error::Wrong(
+                "the index would lie in the folder itself: keep it somewhere else".into(),
+            ));
+        }
         // Windows locks no file that is open only to append.
         let lock = File::options().read(true).create(true).append(true).open(state.join(LOCK));
         let lock = lock.map_err(failed(&shown))?;
@@ -95,11 +102,7 @@ impl Kept {
             }
         }
         let new = Index { format: FORMAT, root: root.into(), space: space.into(), ..Index::default() };
-        let (index, saved) = match fs::read_to_string(state.join(NAME)) {
-            Err(error) if error.kind() == ErrorKind::NotFound => (new, None),
-            Err(error) => return Err(failed(&shown)(error)),
-            Ok(text) => (read(&text, &state.join(NAME))?, Some(text)),
-        };
+        let (index, saved) = read_from(state)?.map_or((new, None), |(index, text)| (index, Some(text)));
         if (&*index.root, &*index.space) != (root, space) {
             return Err(Error::Wrong(format!(
                 "`{shown}` belongs to the folder `{}` and the space {}, not to `{root}` and {space}: give this \
@@ -135,6 +138,16 @@ impl Drop for Kept {
     fn drop(&mut self) {
         // A program that is being started at this moment has a copy of the open file, and would hold the lock on.
         self.lock.unlock().ok();
+    }
+}
+
+/// The index in this folder of ours and its text, if there is one.
+pub(crate) fn read_from(state: &Path) -> Result<Option<(Index, String)>, Error> {
+    let path = state.join(NAME);
+    match fs::read_to_string(&path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(failed(path.display().to_string())(error)),
+        Ok(text) => Ok(Some((read(&text, &path)?, text))),
     }
 }
 

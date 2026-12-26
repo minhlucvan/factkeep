@@ -28,6 +28,7 @@ Commands. A key is like team/spend. team/ is all below:
   review   --by NAME: approve in a browser
   server   Run a team server
   edge     Copy a server to Git
+  folder   look, suggest, sync, status: a folder in step with pages
 For a team. Each --help has an example:
   login    https://SERVER: log in
   start    An order for an agent

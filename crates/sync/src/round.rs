@@ -3,9 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use factkeep_contract::{
-    At, Author, CommitId, Folder, Key, LeftOut, Part, Record, Store, Timestamp, Version,
-};
+use factkeep_contract::{At, Author, CommitId, Folder, Key, Record, Store, Timestamp, Version};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
@@ -130,11 +128,8 @@ pub async fn round<S: Store, F: Files>(
     }
     let trash = place.state.join("trash").join(how.now.as_millis().to_string());
     let disk = Disk::open(place.root, trash)?;
-    let mut kept = Kept::open(place.state, &disk.root().display().to_string(), place.space)?;
+    let mut kept = Kept::open(place.state, &disk, place.space)?;
     let state = place.state.canonicalize().map_err(failed(place.state.display().to_string()))?;
-    if state.starts_with(disk.root()) {
-        return Err(Error::Wrong("the index would lie in the folder itself: keep it somewhere else".into()));
-    }
     if kept.index.rule != Some(version) {
         // A page of a new part can be older than the last look.
         kept.index.rule = Some(version);
@@ -150,36 +145,12 @@ pub async fn round<S: Store, F: Files>(
     Ok(side.round)
 }
 
-/// What stands in a folder that has no rule yet.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Look {
-    /// The files that can come in.
-    pub files: BTreeSet<String>,
-    /// Those of them that give orders to agents. They come in, and are never written from a page.
-    pub orders: BTreeSet<String>,
-    /// What stays where it is, and why. A folder stands for all below it.
-    pub held: BTreeMap<String, String>,
-}
-
-/// Looks at a folder, or at the parts of one, and changes nothing. `state` is a folder for ourselves outside of it.
-pub fn look(root: &Path, state: &Path, parts: &[String]) -> Result<Look, Error> {
-    let to = Key::parse("look").map_err(|error| Error::Wrong(error.to_string()))?;
-    let part = |path: &String| Part { path: path.clone(), to: to.clone(), files: 0 };
-    let rule = Folder { parts: parts.iter().map(part).collect(), out: Vec::<LeftOut>::new() };
-    let disk = Disk::open(root, state.join("trash"))?;
-    let walk = disk.walk(&rule, &Ignored::new(disk.root(), state))?;
-    let mut look = Look { held: walk.held.clone(), ..Look::default() };
-    look.files = read_all(&disk, &walk, &mut look.held).into_keys().collect();
-    look.held.extend(held_twins(look.files.iter().map(|path| &**path)));
-    look.files.retain(|path| !look.held.contains_key(path));
-    let orders = orders(&disk, &rule, &walk);
-    let gives = |path: &&String| gives_orders(path) || orders.contains(&loose(path));
-    look.orders = look.files.iter().filter(gives).cloned().collect();
-    Ok(look)
-}
-
 /// The hash of each file that can be a page. The others are held back.
-fn read_all(disk: &Disk, walk: &Walk, held: &mut BTreeMap<String, String>) -> BTreeMap<String, String> {
+pub(crate) fn read_all(
+    disk: &Disk,
+    walk: &Walk,
+    held: &mut BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
     let mut there = BTreeMap::new();
     for path in &walk.files {
         let why = match disk.read(path) {
@@ -200,7 +171,9 @@ fn read_all(disk: &Disk, walk: &Walk, held: &mut BTreeMap<String, String>) -> BT
     there
 }
 
-fn held_twins<'a>(paths: impl IntoIterator<Item = &'a str>) -> impl Iterator<Item = (String, String)> {
+pub(crate) fn held_twins<'a>(
+    paths: impl IntoIterator<Item = &'a str>,
+) -> impl Iterator<Item = (String, String)> {
     twins(paths).into_iter().map(|(path, first)| (path, Held::Twin(first).to_string()))
 }
 
@@ -624,12 +597,12 @@ impl<S: Store, F: Files> Side<'_, S, F> {
 }
 
 /// Whether the text of a page may go into this file. `orders` are the files that files with orders take in.
-fn may_write(path: &str, orders: &BTreeSet<String>) -> bool {
+pub(crate) fn may_write(path: &str, orders: &BTreeSet<String>) -> bool {
     goes_back(path) && !orders.contains(&loose(path))
 }
 
 /// The files that files with orders take in. They are orders too.
-fn orders(disk: &Disk, rule: &Folder, walk: &Walk) -> BTreeSet<String> {
+pub(crate) fn orders(disk: &Disk, rule: &Folder, walk: &Walk) -> BTreeSet<String> {
     const NAMES: [&str; 4] = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude/CLAUDE.md"];
     let mut folders = BTreeSet::from([""]);
     for path in walk.files.iter().chain(rule.parts.iter().map(|part| &part.path)) {

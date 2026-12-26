@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, Order, Wanted, input};
 use crate::edge::edge;
+use crate::folder::folder;
 use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::page::page;
@@ -51,6 +52,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
             | Command::Login { .. }
             | Command::Start { .. }
             | Command::Edge(_)
+            | Command::Folder { .. }
             | Command::Team(_)
             | Command::Review { .. }
     );
@@ -79,6 +81,9 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
             return Err(Error::Invalid(problem.into()).into());
         }
         return Ok((edge(asked, &here, &author, &clock, cli.json)?, None));
+    }
+    if let Command::Folder { command } = &cli.command {
+        return Ok((folder(command, &Desktop { here, typed, author, clock }, cli.json)?, None));
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
@@ -154,6 +159,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
         | Command::Login { .. }
         | Command::Start { .. }
         | Command::Edge(_)
+        | Command::Folder { .. }
         | Command::Team(_)
         | Command::Review { .. }
         | Command::Serve { .. }

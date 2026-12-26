@@ -378,6 +378,7 @@ dependencies = [
  "factkeep-review",
  "factkeep-server",
  "factkeep-store-remote",
+ "factkeep-sync",
  "factkeep-team",
  "pollster",
  "serde",
