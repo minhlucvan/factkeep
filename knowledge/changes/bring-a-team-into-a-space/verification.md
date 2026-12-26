@@ -82,6 +82,10 @@ Before the routes were there, all six tests of `cargo test -p factkeep --test se
 
 Four tests of the server failed before the routes were there. The walk `pages` failed before the page was. Later it failed once more, for a word “false” above each title that only a picture had shown.
 
+### The choice of a space, and who is in it, for 3.3 and 3.6
+
+The walk `spaces` failed before the pages were there. It failed again after a second space was made: the page that was open went on with addresses that name no space. A draft below `sys/` counted as a page until `a_draft_is_in_no_list`.
+
 ## Broken on purpose
 
 ### The invented company, 4.4
@@ -162,6 +166,15 @@ The first, second and seventh survived at first. Their tests were written becaus
 | What is set aside stays in the list | `pages_are_listed_place_by_place` |
 | The next part of a long list begins anew | `a_long_place_comes_in_parts` |
 | One of the words is enough | `a_page_is_found_by_its_title_its_name_and_its_words` |
+
+### The choice of a space, and who is in it, for 3.3 and 3.6
+
+| Broken | Noticed by |
+| --- | --- |
+| The new key stays on the page | the walk: another space is made |
+| The reason for a refusal is not said | the walk: the last one who looks after the space stays |
+| Everyone sees the choice of a right | the walk: who may not change it only reads it |
+| A right changes when it is chosen, without a second press | the walk: a person gets more rights, after a check was added |
 
 ## Green
 
@@ -246,6 +259,10 @@ Six tests against a real server, three for the shape, and three for joining. Eve
 Four tests of the server, and the walk `pages` in a real browser with 12 steps, also at 375 pixels and below `/s/ADDRESS`. That last step failed while the page wrote its addresses without the space.
 
 With the invented company and 5,000 more pages, on a build for tests: the first list took 191 ms, when the server had read nothing yet. After that a list took at most 43 ms, and a search with 5,001 hits 102 ms. That is one run of each on one computer, and no test holds it yet: 3.4 brings one.
+
+### The choice of a space, and who is in it, for 3.3 and 3.6
+
+The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_draft_is_in_no_list`. The test for saving also tries a draft. The server refused that before too, with words that did not fit.
 
 ## Not run
 

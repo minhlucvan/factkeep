@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
+use crate::listing::is_listed;
 use crate::refused::Refused;
 use crate::routes::may_write;
 
@@ -71,6 +72,11 @@ pub(crate) struct Save {
 /// Saves a page. If someone else saved it meanwhile, both changes are joined, or both are shown.
 pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
     may_write(&caller.who)?;
+    if !is_listed(key) {
+        return Err(Refused::invalid(format!(
+            "`{key}` is no page that anyone changes: say yes to it, or send it back with a sentence"
+        )));
+    }
     for _ in 0..TRIES {
         let history = history(caller, key)?;
         let newest = history.iter().max_by_key(|record| record.version);

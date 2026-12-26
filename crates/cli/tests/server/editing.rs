@@ -194,6 +194,12 @@ fn only_who_may_write_writes_and_only_here() {
     assert!(refused.text().contains("`script`"), "{}", refused.text());
     refused.refused(400, "invalid");
     ana.save(Some(7), &end).refused(400, "invalid");
+    // A draft waits for a yes, and nobody changes it on the way.
+    let draft = json!({"key": "sys/drafts/may/1", "left": [{"node": paragraph("Mine")}]}).to_string();
+    let headers = [("Cookie", ana.1.as_str()), origin(&server.address)[0]];
+    let refused = server.ask("POST", "/api/page/save", &headers, draft.as_bytes());
+    assert!(refused.text().contains("no page"), "{}", refused.text());
+    refused.refused(400, "invalid");
     assert_eq!(stored(&server, &key)["version"], 1);
 }
 

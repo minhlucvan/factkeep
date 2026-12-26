@@ -54,7 +54,7 @@ function nav() {
   spacePages.showSide(spacePages.inPages(here));
   const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
   return [
-    h("nav", { "aria-label": "Pages" }, to(spacePages.pageAddress(), "Pages", [spacePages.PAGES]), to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/tips", "Tips"), to("/plugins", "Plugins"), to("/activity", "Activity")),
+    h("nav", { "aria-label": "Pages" }, to(spacePages.pageAddress(), "Pages", [spacePages.PAGES]), to("/people", "People"), to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/tips", "Tips"), to("/plugins", "Plugins"), to("/activity", "Activity")),
     h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
@@ -81,6 +81,7 @@ function place(path, query) {
   if (path === "/tips") return { ask: () => ask(`/api/tips?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawTips, fresh: () => again() };
   if (path === "/plugins") return { ask: () => ask("/api/plugins"), draw: drawPlugins, fresh: () => again() };
   if (spacePages.inPages(path)) return spacePages.pagesPlace(path, query);
+  if (path === "/people") return { ask: people.askPeople, draw: people.drawPeople };
   if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
   return null;
 }

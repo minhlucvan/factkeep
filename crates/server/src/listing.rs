@@ -46,9 +46,14 @@ struct Line {
     words: [String; 2],
 }
 
+/// What we keep for ourselves is no page, such as a draft that waits for a yes.
+pub(crate) fn is_listed(key: &Key) -> bool {
+    key.as_str() != "sys" && !key.as_str().starts_with("sys/")
+}
+
 impl Line {
     fn new(record: &Record) -> Option<Self> {
-        if matches!(record.fact.status, Status::Wrong | Status::Superseded) {
+        if !is_listed(&record.key) || matches!(record.fact.status, Status::Wrong | Status::Superseded) {
             return None;
         }
         let (title, text) = match Artifact::read(&record.fact)? {
@@ -184,4 +189,24 @@ fn line_with(record: &Record, wanted: &BTreeSet<&str>) -> Option<String> {
     let line = line.trim_start_matches(|sign: char| "#>-*+ \t".contains(sign)).trim_end();
     let short: String = line.chars().take(MOST_LINE).collect();
     (count > 0).then(|| if short.len() < line.len() { format!("{short}…") } else { short })
+}
+
+#[cfg(test)]
+mod tests {
+    use factkeep_contract::Key;
+
+    use super::is_listed;
+
+    #[test]
+    fn a_draft_is_in_no_list() {
+        for (key, listed) in [
+            ("sys/drafts/may/1", false),
+            ("sys", false),
+            ("system/x", true),
+            ("teas/sys/x", true),
+            ("teas", true),
+        ] {
+            assert_eq!(is_listed(&Key::parse(key).unwrap()), listed, "{key}");
+        }
+    }
 }

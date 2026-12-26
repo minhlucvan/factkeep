@@ -101,6 +101,9 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/plugins" => page.plugins(),
         "/activity" => page.activity(),
         "/start" => Ok(start::text()),
+        "/people" => {
+            Err(Refused::not_found("this page is for people: a program asks `POST /v1/members` who is here"))
+        }
         _ => Err(Refused::not_found(
             "this page is a form for people and has no text: ask for tasks with `factkeep assign` or the tool `assign`",
         )),

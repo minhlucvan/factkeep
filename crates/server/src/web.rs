@@ -29,6 +29,7 @@ const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
 const START: &str = include_str!("../page/start.js");
 const STYLE: &str = include_str!("../page/team.css");
+const PEOPLE: &str = include_str!("../page/people.js");
 const PAGES: &str = include_str!("../page/pages.js");
 const PAGES_STYLE: &str = include_str!("../page/pages.css");
 
@@ -166,6 +167,7 @@ fn part(path: &str) -> Option<Answer> {
         "/team.js" => Some(Answer::script(SCRIPT)),
         "/start.js" => Some(Answer::script(START)),
         "/team.css" => Some(Answer::style(STYLE)),
+        "/people.js" => Some(Answer::script(PEOPLE)),
         "/pages.js" => Some(Answer::script(PAGES)),
         "/pages.css" => Some(Answer::style(PAGES_STYLE)),
         _ => Answer::part(path),
@@ -177,7 +179,15 @@ fn is_page(path: &str) -> bool {
     let named = |place: &str| path.strip_prefix(place).is_some_and(|key| Key::parse(key).is_ok());
     matches!(
         path,
-        "/" | "/pages" | "/artifacts" | "/agents" | "/tips" | "/plugins" | "/activity" | "/new" | "/start"
+        "/" | "/pages"
+            | "/people"
+            | "/artifacts"
+            | "/agents"
+            | "/tips"
+            | "/plugins"
+            | "/activity"
+            | "/new"
+            | "/start"
     ) || named("/t/")
         || named("/w/")
         || named("/pages/")

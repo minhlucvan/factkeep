@@ -1378,10 +1378,90 @@ async function pages(step) {
   });
 }
 
+// ---- Spaces and people ----
+
+async function spaces(step) {
+  const row = (name) => all(".people > li").find((it) => it.textContent.includes(name));
+  const choose = (name, role) => {
+    const box = row(name).querySelector("select");
+    box.value = role;
+    box.dispatchEvent(new view.Event("change", { bubbles: true }));
+    return [...row(name).querySelectorAll("button")].find((it) => it.textContent === "Change");
+  };
+  await push("agents/writer", [document_("only/here", null, "Words", "Only here")]);
+
+  await step("people and agents stand in one list, in plain words", async () => {
+    await load("/pages");
+    await click("People");
+    await until("the list", () => all(".people > li").length === 6);
+    is("what they may do", text(".people").includes("looks after it") && row("people/bo").textContent.includes("sees"));
+    is("an agent has no choice here", !row("agents/writer").querySelector("select"));
+    is("yourself", row("people/ana").textContent.includes("you"));
+  });
+  await step("a person gets more rights, after a second press", async () => {
+    is("nothing to change yet", ![...row("people/bo").querySelectorAll("button")].length);
+    const stored = async () => (await as("people/cy", "/v1/members", {})).members.find((one) => one.name === "people/bo").role;
+    const button = choose("people/bo", "approve");
+    await pause(300);
+    is("a choice alone changes nothing", await stored() === "read");
+    button.click();
+    await until("it is so", () => row("people/bo").querySelector("select").value === "approve" && news().includes("says yes"));
+    is("on the server", await stored() === "approve");
+  });
+  await step("the last one who looks after the space stays", async () => {
+    choose("people/ana", "work").click();
+    await until("the reason, as the server says it", () => news().includes("obody else looks after this space"));
+    is("nothing changed", row("people/ana").querySelector("select").value === "manage");
+  });
+  await step("another space is made, and its key is shown once", async () => {
+    await load("/pages");
+    one(".space > summary").click();
+    type(await until("the form", () => field("space name")), "The garden");
+    await click("Make the space");
+    const secret = (await until("the key", () => one(".secret input"))).value;
+    is("a key", secret.length > 30);
+    await click("I have it");
+    await until("it is gone", () => !one(".secret"));
+    is("nowhere else", !page.documentElement.outerHTML.includes(secret) && !all("input").some((box) => box.value === secret));
+  });
+  await step("the page that is open goes on in its own space", async () => {
+    await click("People");
+    await until("still the first space", () => all(".people > li").length === 6 && page.location.pathname.startsWith("/s/"));
+    await click("Pages");
+    await until("its pages", () => text("#side").includes("only"));
+    one(".space").open || one(".space > summary").click();
+  });
+  await step("each space has its own pages", async () => {
+    const link = await until("the garden", () => all(".space a").find((it) => it.textContent.includes("The garden")));
+    const there = link.getAttribute("href");
+    await load(there);
+    is("its name", text(".space > summary").includes("The garden"));
+    await until("empty", () => text().includes("There are no pages yet"));
+    is("nothing of the other one", !text("body").includes("Only here"));
+    one(".space > summary").click();
+    const back = await until("the way back", () => all(".space li a").find((it) => it.getAttribute("href") !== there));
+    await load(back.getAttribute("href"));
+    await until("the first one", () => text("#side").includes("only"));
+  });
+  await step("a phone is wide enough", async () => {
+    await load("/people", 375);
+    is(`nothing is cut off: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
+  });
+  await step("who may not change it only reads it", async () => {
+    await set({ who: "people/di" });
+    await load("/people");
+    await until("the list", () => all(".people > li").length === 6);
+    is("no choice", !one(".people select"));
+    await load("/pages");
+    one(".space > summary").click();
+    is("no form", !field("space name"));
+  });
+}
+
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

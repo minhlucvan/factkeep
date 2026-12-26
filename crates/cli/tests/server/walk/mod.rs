@@ -133,6 +133,13 @@ fn a_person_finds_and_reads_pages() {
     walk("pages");
 }
 
+/// The choice of a space, one more space, and what each person may do.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_looks_after_spaces() {
+    walk("spaces");
+}
+
 /// Scenario: team-app: Many facts wait
 #[test]
 #[ignore = "it needs a browser"]

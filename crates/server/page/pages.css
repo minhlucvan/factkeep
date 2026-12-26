@@ -71,3 +71,18 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
   #side input { font-size: 16px; padding: .6rem; }
   .page h1 { font-size: 28px; }
 }
+
+.space { margin-bottom: .7rem; }
+.space > summary { padding: .3rem; font-weight: 650; font-size: 15px; cursor: pointer; border-radius: 6px; overflow-wrap: anywhere; }
+.space > summary:hover { background: var(--rise); }
+.spaces { display: grid; gap: .6rem; padding: .5rem; margin-top: .3rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
+.spaces li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .6rem; padding: .2rem 0; }
+.spaces a { overflow-wrap: anywhere; }
+.spaces [aria-current] { font-weight: 650; }
+.spaces form { display: grid; gap: .4rem; }
+#side .spaces input { margin: 0; }
+.people > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem 1rem; padding: .55rem .8rem; }
+.who-is { display: flex; flex-wrap: wrap; gap: 0 .7rem; align-items: baseline; overflow-wrap: anywhere; min-width: 0; }
+.choice { display: flex; gap: .5rem; align-items: center; }
+.choice select { font: inherit; color: inherit; padding: .3rem .4rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
+@media (max-width: 800px) { .choice select { min-height: 2.5rem; font-size: 16px; } .space > summary { padding-block: .6rem; } }

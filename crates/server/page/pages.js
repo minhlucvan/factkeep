@@ -57,7 +57,7 @@ function showSide(is) {
   if (!$("side")) {
     const find = h("input", { type: "search", "data-name": "find", placeholder: "Find a page", "aria-label": "Find a page", oninput: soon });
     const list = h("div", { id: "tree" });
-    const side = h("nav", { id: "side", "aria-label": "All pages", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, find, list);
+    const side = h("nav", { id: "side", "aria-label": "All pages", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(), find, list);
     $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "All pages"), side);
   }
   $("side").hidden = false;

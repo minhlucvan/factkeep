@@ -207,6 +207,10 @@ impl Room {
         .ok()?;
         stream.write_all(body).ok()?;
         let mut answer = Answer::read(stream, method == "HEAD")?;
+        // As a browser does. Several spaces are one cookie, and one more space gives a new one.
+        if let Some(cookie) = answer.header("set-cookie").filter(|_| who.starts_with("Cookie")) {
+            cookie.split(';').next()?.clone_into(&mut self.cookie.lock().unwrap());
+        }
         // The walk looks at the page in a frame, which the server forbids to everyone.
         let ours = ["content-length", "connection", "transfer-encoding", "set-cookie", "x-frame-options"];
         let lines = answer.head.lines().filter(|line| {
