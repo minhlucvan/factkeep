@@ -1,6 +1,7 @@
 //! How a computer and an agent log in, and how a person sees and ends what logged in through them. What is made
 //! here never decides anything.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Extension;
@@ -91,7 +92,13 @@ fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> 
     // Once a name had a key, only the keys say whose it is.
     let others = keys.owner(workspace, name)?.is_none() && is_instructed_by_others(server, caller, name)?;
     match keys.add_agent(&caller.key, name, others)? {
-        Naming::Given(line, secret) => Ok(json!({"key": line, "secret": secret})),
+        Naming::Given { line, secret, earlier } => {
+            let mut made = json!({"key": line, "secret": secret});
+            if !earlier.is_empty() {
+                made["earlier"] = still_working(&earlier);
+            }
+            Ok(made)
+        }
         Naming::Taken => Err(Refused::new(
             StatusCode::CONFLICT,
             "taken",
@@ -105,6 +112,27 @@ fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> 
         ))),
         Naming::Ended => Err(Refused::no_key()),
     }
+}
+
+/// Says whose keys go on under a name that was just taken. Taking it ends none of them.
+fn still_working(earlier: &[KeyLine]) -> Value {
+    let mut owners: BTreeMap<Option<&Key>, usize> = BTreeMap::new();
+    earlier.iter().for_each(|line| *owners.entry(line.owner.as_ref()).or_default() += 1);
+    let whose = owners.iter().map(|(owner, keys)| match owner {
+        Some(owner) => format!("{keys} of {owner}"),
+        None => format!("{keys} made by hand"),
+    });
+    let many = match earlier.len() {
+        1 => "1 earlier key of this name still works".into(),
+        many => format!("{many} earlier keys of this name still work"),
+    };
+    let message = format!(
+        "{many}: {}. End what should stop on the page /agents of this server, or with \
+         `factkeep server key end ID` where the server runs",
+        whose.collect::<Vec<_>>().join(", "),
+    );
+    let keys: Vec<_> = owners.iter().map(|(owner, keys)| json!({"owner": owner, "keys": keys})).collect();
+    json!({"keys": keys, "message": message})
 }
 
 /// Whether anyone but this person and their own agents wrote a version of the instructions under this name.

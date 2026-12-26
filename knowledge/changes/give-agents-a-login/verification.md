@@ -61,6 +61,17 @@ test logins::each_agent_names_its_owner ... FAILED
 
 For the routes of the page, 16 more changes were tried, and all 16 were noticed: who may see and end a login, what ended is named, where an agent stands, the name of a computer, and the owner and `by_hand` of each agent.
 
+## A taken name, and the inbox of a computer
+
+Added after the review of the first part. Before the code, both tests failed:
+
+```text
+test logins::a_computer_shows_what_waits_for_its_person ... FAILED
+test logins::whoever_takes_a_name_hears_of_the_keys_that_go_on ... FAILED
+```
+
+Of 10 changes, 8 were noticed at first. An agent made straight from the key of someone who may approve would have seen what waits for people, and someone who took a name back would have been told of their own keys. Both cases were added to the tests, and now all 10 are noticed.
+
 ## Not run
 
 - Tasks 1.3, 1.4 and 1.7 and the page of 1.5 are not built, so nothing here shows the command line, the page of the agents or the guides.

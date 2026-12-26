@@ -18,7 +18,8 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, 
 use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, GiveUp, Held, Inbox, Judge, Push, Role, Who,
+    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, ForPerson, GiveUp, Held, Inbox, Judge, Push,
+    Role, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -317,7 +318,23 @@ async fn inbox(
     request: Request,
 ) -> Answered<Inbox> {
     let InboxAsk { wait } = body::json(request.into_body()).await?;
-    Ok(Json(inbox_after(&server, &caller, wait).await?))
+    let mut inbox = inbox_after(&server, &caller, wait).await?;
+    if caller.key.kind() == "computer" {
+        let own = Arc::clone(&server);
+        inbox.person = caller.run(&server, move |caller| waits_for_the_person(&own, caller)).await?;
+        inbox.decide_at = inbox.person.is_some().then(|| "/".into());
+    }
+    Ok(Json(inbox))
+}
+
+/// The login of a computer decides nothing, but its person may, on the page.
+fn waits_for_the_person(server: &Server, caller: &Caller) -> Result<Option<ForPerson>, Refused> {
+    let Some(parent) = &caller.key.parent else { return Ok(None) };
+    let person = server.folder.keys().still_good(parent)?.ok_or_else(Refused::no_key)?;
+    if person.role < Role::Approve {
+        return Ok(None);
+    }
+    Ok(Some(block_on(caller.workspace.team.waits_for_people())?))
 }
 
 /// The inbox, as soon as a task is ready or the time is over.

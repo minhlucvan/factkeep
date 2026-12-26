@@ -8,4 +8,4 @@ The server parts, 1.1 and 1.2, start at once. The command line starts after `giv
 - [ ] 1.4 Command line: `approve`, `refuse` and `answer` with the login of a computer print the address of the page. `inbox` shows what waits with that address
 - [ ] 1.5 Web app: sign-in only for people, and the owner of each agent and login with "End it"
 - [x] 1.6 Attacks: every route and tool with the login of a computer and with the key of an agent. None decides, manages or makes a key that it should not
-- [ ] 1.7 Guides, skill and `SECURITY.md`. Breaks on purpose. `cargo xtask verify` passes, and the walk in the browser
+- [ ] 1.7 Guides, skill and `SECURITY.md`. The guide says that the login of a computer can claim a task that is for its person, as any key with `work` can, and that the keys of an earlier owner stay good when a name is taken. Breaks on purpose. `cargo xtask verify` passes, and the walk in the browser

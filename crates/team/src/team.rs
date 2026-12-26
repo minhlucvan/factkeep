@@ -83,9 +83,7 @@ impl<S: Store> Team<S> {
             Err(error) => return Err(error),
         };
         self.refresh().await?;
-        if role(who) >= Role::Approve {
-            self.look_up_decisions().await?;
-        }
+        let person = if role(who) >= Role::Approve { Some(self.waits_for_people().await?) } else { None };
         let (now, index) = (self.now(), self.index());
         let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
@@ -98,28 +96,33 @@ impl<S: Store> Team<S> {
                 }
             }
         }
-        let person = (role(who) >= Role::Approve).then(|| {
-            let mut person = ForPerson::default();
-            for key in index.questions(now) {
-                person.questions_total += 1;
-                if person.questions.len() < SHOWN {
-                    person.questions.extend(line(key));
-                }
+        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person, decide_at: None })
+    }
+
+    /// What only a person can move on. Whoever calls this knows that a person who may approve will see it.
+    pub async fn waits_for_people(&self) -> Result<ForPerson, Error> {
+        self.refresh().await?;
+        self.look_up_decisions().await?;
+        let (now, index) = (self.now(), self.index());
+        let mut person = ForPerson::default();
+        for key in index.questions(now) {
+            person.questions_total += 1;
+            if person.questions.len() < SHOWN {
+                person.questions.extend(index.line(key, now).map(|shown| shown.line));
             }
-            for (at, _, artifact) in index.undecided() {
-                let (shown, total) = if artifact {
-                    (&mut person.artifacts, &mut person.artifacts_total)
-                } else {
-                    (&mut person.facts, &mut person.facts_total)
-                };
-                *total += 1;
-                if shown.len() < SHOWN {
-                    shown.push(at);
-                }
+        }
+        for (at, _, artifact) in index.undecided() {
+            let (shown, total) = if artifact {
+                (&mut person.artifacts, &mut person.artifacts_total)
+            } else {
+                (&mut person.facts, &mut person.facts_total)
+            };
+            *total += 1;
+            if shown.len() < SHOWN {
+                shown.push(at);
             }
-            person
-        });
-        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person })
+        }
+        Ok(person)
     }
 
     /// What this caller asked for, and what it made that waits for approval. Needs `read`.
