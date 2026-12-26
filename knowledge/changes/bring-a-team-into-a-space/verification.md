@@ -210,6 +210,15 @@ Found by reading. `cargo test -p factkeep --test server starting`: `6 passed; 2 
 - One approved table or folder below `handbook/` stopped `factkeep start` for every agent of the space.
 - The order looked only at the first 50 pages, also those that nobody approved. So 50 proposals with early names pushed every approved rule out, without a word.
 
+### Collections and the trash, 3.4
+
+Each test failed before its part was there: the rule for fields, the rule for views, the five routes (404), and the three walks (`never: the table`). Later findings, each with a test or a picture first:
+
+- A small folder has too few pages to guess that a property is a choice, so an empty group vanished from the board.
+- A saved view stood on the old board as something that waits for a decision.
+- After each refresh the buttons of the view changed an old copy of it.
+- Seen only in a picture: the values of a table had the letters of large numbers, because both had the class `value`.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -389,6 +398,25 @@ The first, second and seventh survived at first. Their tests were written becaus
 | The reason for a refusal is not said | the walk: the last one who looks after the space stays |
 | Everyone sees the choice of a right | the walk: who may not change it only reads it |
 | A right changes when it is chosen, without a second press | the walk: a person gets more rights, after a check was added |
+
+### Collections and the trash, 3.4
+
+| Broken | Noticed by |
+| --- | --- |
+| Every value counts as plain | `what_cannot_be_written_is_refused` |
+| Pages without a value come first | `the_order_follows_the_kind_and_nothing_comes_last` |
+| A group without pages is gone | `groups_are_there_even_when_empty` |
+| The value of someone else is written over | `a_page_moves_to_another_group` |
+| The views of someone else are written over | `a_view_is_there_for_everybody` |
+| The views are listed as a page | `a_view_is_there_for_everybody` |
+| Anything with the name of the views is hidden from those who decide | `a_view_is_there_for_everybody` |
+| A change by someone else takes away the field in which a person types | the walk `collection` |
+| What was typed goes when someone was faster | the walk `collection` |
+| All 5,000 pages are asked for at once | the walk `many_pages` |
+| A page in the trash can be changed | `a_page_in_the_trash_is_in_no_list_and_comes_back` |
+| A page in the trash stands in the list | `a_page_in_the_trash_is_in_no_list_and_comes_back` |
+
+Two breaks were not noticed. Without its check of the role, the route for saving views still refuses, because the team checks it too. The last look before a property is written is a net: no input that we know needs it.
 
 ### admin and agents by the command line, 4.2 and 4.3
 
@@ -636,7 +664,15 @@ With the invented company and 5,000 more pages, on a build for tests: the first 
 
 The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_draft_is_in_no_list`. The test for saving also tries a draft. The server refused that before too, with words that did not fit.
 
+### Collections and the trash, 3.4
+
+The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and one more step in the walk `pages`. In the walk with 5,000 pages the first pages, a search and a board must each come within one second, and they do in a debug build too. `any_words_can_stand_in_any_field` writes 1,056 values in eight fields and reads each back.
+
 ## Not run
+
+### Collections and the trash, 3.4
+
+No list on a page says who checked it: that comes with 3.5. A page is moved to the trash by the folder sync, and not yet in the app.
 
 - **A plugin on Windows, and a hook that waits longer than 25 minutes.** The limit in its settings is seven days.
 - **A refusal in the mode `bypassPermissions`.**
