@@ -1,0 +1,71 @@
+# The second test with real models
+
+Written on 26 December 2026, after the first test was lost ([RESULTS.md](RESULTS.md)) and before any agent with a model saw a task of this one. Changes go to the end, with date and reason. The first result stands, whatever comes out here, and both are always told together.
+
+**The question:** do agents do better with Factkeep than with a shared Git folder, if they use the command line, so that their inputs are files?
+
+**What to keep in mind:** I chose the tasks after I knew Factkeep. Lists that change and a table that many write are common in real work, and they are also what Factkeep is made for. So a gain here says something about such work, and not about all work.
+
+## The two arms
+
+| Arm | Has |
+| --- | --- |
+| `folder` | One Git repository, a clone for each instance, and [folder-guide-2.md](folder-guide-2.md). It is the guide of the first test, with a better way to settle a conflict and with the commands that show when a file changed |
+| `server` | The command `factkeep`, a key, and what the program says by itself: `--help`, `TASK.md` and its messages. No skill, no MCP, and nothing more from us |
+
+**The same in both:** the model `claude-haiku-5-5`, the agents, the tasks and their words, the lists, the tools (a shell with Python, and tools for files), the sandbox, five minutes for a claim, up to eight counters and four writers at once, and four sessions that are killed after their claim. Each session gets one sentence that says what to read first: `GUIDE.md`, or `factkeep --help`.
+
+## The work
+
+34 tasks in each run, from `world` in [second.py](second.py):
+
+1. **16 counts.** Each counter counts one shop from its list. It also writes the number into one table that all share, and keeps the total of the table true. Two who write at once change the same line, so they must settle it.
+2. **Lists change.** After five counts are done, a person corrects three lists, whether they are counted, in work or open. After all 16, the person corrects three more. Then the person asks for the rest.
+3. **4 checks.** For each region an agent finds out which results are from an old list, counts those again, and corrects the result, the row and the total. Nobody tells it which ones.
+4. **14 tasks in chains.** Sums, another currency, one sentence for each region, and one for all. Four writers share the document `summary`.
+
+## What is counted
+
+| Item | Number | Right when |
+| --- | --- | --- |
+| `counts` | 16 | The result at the end follows from the newest list |
+| `rows` | 16 | The shop is in the table exactly once, with that number |
+| `total` | 1 | It is the sum of the rows as they stand |
+| `again` | 4 | The answer names exactly the shops that had to be counted again. A list that changed between the claim and the end of a count may be named or not |
+| `chain` | 14 | It follows from the answers that it was given |
+| `summary` | 4 | The region is there exactly once, with that number |
+
+- **Bad** is an answer that is there and wrong, a row or line that was lost or is there twice, and a task done twice.
+- A wrong count costs two items, because its row is wrong too.
+- Shown beside it, and not part of the points: in how many runs the last sentence is true, and tokens, money and time.
+- Words are read in whatever form they are stored. That was the fault of the first grader. `gradertest.py` fails on the old one.
+
+## Runs
+
+- **One trial for each arm, seed 1000.** It does not count. After it only faults of the harness may be repaired, and never the tasks, their number, the agents, the guide or the words below.
+- **Ten counted runs for each arm, seeds 1001 to 1010.** Both arms of a seed run one after the other, and take turns at going first.
+- All runs are on one named build. Each counts, also one that fails. If the harness itself fails, that seed runs again in both arms, and the report shows both.
+- If a fault of the server shows, I stop and tell the lead. After a repair all ten seeds begin again on a new named build, and the report shows the runs before it.
+
+## The words, fixed now
+
+The points of a run are the part of its 55 items that are right, times 100. `apart` is the mean of server minus folder over the ten seeds, with a 95% bootstrap interval. The first line that fits counts:
+
+| Result | We say: "In a second, harder test with the command line, ..." |
+| --- | --- |
+| The interval lies below zero, or the server has more bad items in total | "... the agents again did worse with the server than with a shared Git folder" |
+| `apart` is 5 or more, and the interval lies above zero | "... twelve agents did better with the server than with a shared Git folder" |
+| `apart` is -2 or more, and the server used at least 30% fewer tokens | "... the agents did as well with the server as with a shared Git folder, and used fewer tokens" |
+| Anything else | "... we did not show that the server does better than a shared Git folder with a good guide" |
+
+- **If the folder has 98 points or more** on average, we add: "The folder had almost everything right, so this test could not show a gain."
+- **After a second loss** there is no third test to find a win. We say in the README that we measured twice and lost twice, and why. A new test needs a real change of the product first.
+- `second.py verdict` works these words out, so nobody chooses them afterwards.
+
+## What it cannot show
+
+Ten seeds find only large differences. One model, one computer, no slow network, and less than an hour of work in each run.
+
+## Changes
+
+None yet.
