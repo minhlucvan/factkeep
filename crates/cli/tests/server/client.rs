@@ -17,6 +17,10 @@ pub const WAIT: Duration = Duration::from_secs(60);
 pub fn factkeep(args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
     command.args(args).stdin(Stdio::null());
+    // The one who runs the tests may be logged in somewhere, and no test may write there.
+    for name in ["XDG_CONFIG_HOME", "APPDATA"] {
+        command.env(name, concat!(env!("CARGO_TARGET_TMPDIR"), "/nobody"));
+    }
     for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
         command.env_remove(format!("FACTKEEP_{name}"));
     }

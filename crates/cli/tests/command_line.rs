@@ -11,6 +11,10 @@ use tempfile::TempDir;
 fn command(folder: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
     command.args(args).current_dir(folder).stdin(Stdio::null());
+    // The one who runs the tests may be logged in somewhere, and no test may write there.
+    for name in ["XDG_CONFIG_HOME", "APPDATA"] {
+        command.env(name, concat!(env!("CARGO_TARGET_TMPDIR"), "/nobody"));
+    }
     // The tests may themselves be run by an agent.
     for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
         command.env_remove(format!("FACTKEEP_{name}"));
@@ -935,6 +939,7 @@ fn every_example_in_the_help_works() {
     for line in writes.into_iter().chain(reads) {
         let mut shell = Command::new("sh");
         shell.args(["-c", line]).current_dir(here);
+        shell.env("XDG_CONFIG_HOME", here).env("APPDATA", here);
         for name in ["AUTHOR", "COMMITTER"] {
             shell
                 .env(format!("GIT_{name}_NAME"), "Test")
