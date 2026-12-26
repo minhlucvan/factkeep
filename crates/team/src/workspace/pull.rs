@@ -15,6 +15,7 @@ use crate::artifact::{Laid, Source, lay};
 use crate::files::Hash;
 use crate::names;
 use crate::shapes::Claimed;
+use crate::under::answer_in_words;
 
 /// What a pull did.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -171,6 +172,11 @@ pub(super) fn lay_out(record: Record) -> Result<(Loose, Entry), Stopped> {
         cites: Vec::new(),
         files: Vec::new(),
     };
+    if let Some(text) = answer_in_words(&record.fact) {
+        "A question and its answer".clone_into(&mut entry.title);
+        let files = vec![(String::new(), Source::Here(text.into_bytes()))];
+        return Ok((Loose { ending: ".md".into(), files }, entry));
+    }
     let Some(artifact) = Artifact::read(&record.fact) else {
         let mut text = serde_json::to_vec_pretty(&record).map_err(|error| bad(error.to_string()))?;
         text.push(b'\n');

@@ -11,8 +11,8 @@ use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, holds, inp
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
-use crate::steps::{First, wanted as wanted_by, way_out, with_noes};
-use crate::team::{ROUNDS, Team};
+use crate::steps::{First, noes, wanted as wanted_by, way_out, with_noes};
+use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
 const MINUTES: u32 = 30;
@@ -143,6 +143,12 @@ impl<S: Store> Team<S> {
         if let Some(step) = task.step.as_ref().filter(|step| !step.part && self.is_free(&task)) {
             task.inputs = wanted_by(step);
         }
+        // Whoever takes it after a no changes what was refused, so they must have it.
+        for refused in task.earlier.iter().map(|one| &one.key) {
+            if self.is_free(&task) && !task.inputs.iter().any(|input| input.key == *refused) {
+                task.inputs.push(Input { key: refused.clone(), version: None, newest: false });
+            }
+        }
         let from_outside = self.said_at_start(&task).await?;
         let lock_keys: Vec<Key> = task.locks.iter().map(Lock::key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
@@ -199,7 +205,7 @@ impl<S: Store> Team<S> {
                 return Err(not_ready(format!("it waits for {}: claim another one", first.join(", "))));
             }
             (Turn::Person(why), _) => {
-                let why = with_noes(why, task.step.as_ref());
+                let why = with_noes(why, noes(&task));
                 return Err(not_ready(format!("{why}. A person must answer first")));
             }
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
@@ -412,7 +418,7 @@ impl<S: Store> Team<S> {
                     )));
                 }
                 _ if answer.drop => String::new(),
-                Turn::Person(why) => with_noes(why, task.step.as_ref()),
+                Turn::Person(why) => with_noes(why, noes(&task)),
                 _ if !first.stuck.is_empty() => {
                     let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));
@@ -503,7 +509,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Writes a task and its locks. Without `until`, the locks are free again. `None` means that something moved.
-    async fn write_held(
+    pub(crate) async fn write_held(
         &self,
         who: &Who,
         holding: &Holding,
@@ -589,7 +595,7 @@ fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
         .map_err(|error| Error::Invalid(error.to_string()))
 }
 
-fn needed(text: &str, what: &str) -> Result<String, Error> {
+pub(crate) fn needed(text: &str, what: &str) -> Result<String, Error> {
     match text.trim() {
         "" => Err(Error::Invalid(format!("{what} is empty: say what the next one must know"))),
         text => too_long(text, what).map(|()| text.to_owned()),
@@ -605,6 +611,7 @@ pub(crate) fn the_end(note: String) -> String {
 
 /// The versions that an output rests on: what the claim fixed, but not what the same task changes.
 pub(crate) fn sources(inputs: &[Input], changed: impl Fn(&Key) -> bool) -> Vec<Dependency> {
-    let used = inputs.iter().filter(|input| !changed(&input.key));
+    // A task among them, such as one with an answer, says where the work came from. It is nothing to rest on.
+    let used = inputs.iter().filter(|input| !changed(&input.key) && !is_ours(&input.key));
     used.filter_map(|input| Some(Dependency { key: input.key.clone(), version: input.version? })).collect()
 }

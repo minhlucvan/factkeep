@@ -304,4 +304,10 @@ pub struct Decided {
     /// The steps that had begun already, so nothing was opened again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub begun: Vec<StepAt>,
+    /// The other tasks that this no opened again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opened_tasks: Vec<Key>,
+    /// The tasks that had begun already, so the one before them was not opened again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub begun_tasks: Vec<Key>,
 }

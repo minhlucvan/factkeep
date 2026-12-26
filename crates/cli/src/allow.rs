@@ -12,7 +12,7 @@ pub const PERSONAL: &str = ".claude/settings.local.json";
 
 /// Only work that a server checks. What makes keys, lets a computer in, ends a login or decides is not here, and
 /// neither is this command itself.
-const WORK: [&str; 23] = [
+const WORK: [&str; 24] = [
     "start *",
     "login --as *",
     "init --skills",
@@ -25,6 +25,7 @@ const WORK: [&str; 23] = [
     "renew *",
     "ask *",
     "give-up *",
+    "reply *",
     "assign *",
     "artifact put *",
     "find *",

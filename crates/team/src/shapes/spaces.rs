@@ -115,7 +115,7 @@ pub struct MakeWork {
     pub title: String,
     /// What to do, and what done looks like.
     pub goal: String,
-    /// Whether the result waits for a yes.
+    /// Whether a person must approve the result before it has passed.
     #[serde(default)]
     pub needs_yes: bool,
 }

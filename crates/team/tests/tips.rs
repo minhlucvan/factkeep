@@ -240,7 +240,7 @@ fn a_tip_belongs_elsewhere<S: Store>(world: World<S>) {
 fn a_task_demands_a_tip<S: Store>(world: World<S>) {
     let me = agent("writer");
     let hold = |name: &str| -> Held {
-        let task = NewTask { needs_tip: true, ..new(name) };
+        let task = NewTask { needs_tip: true, needs_yes: false, ..new(name) };
         world.claim_named(&me, &world.assign(vec![task])[0]).unwrap().held
     };
     let held = hold("a");

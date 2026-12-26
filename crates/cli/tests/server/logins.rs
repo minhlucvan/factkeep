@@ -161,6 +161,23 @@ impl World<'_> {
                 json!({"task": task, "saw": story["story"]["line"]["version"], "text": "x"}),
                 403,
             ),
+            // A question under a page is for a person to ask, to use and to close, and here is none to answer.
+            (
+                "POST",
+                "/v1/team/ask_page",
+                json!({"page": {"key": report, "version": 1}, "for": "agents/writer", "question": "x"}),
+                if name.starts_with("agents/") { 400 } else { 200 },
+            ),
+            ("POST", "/v1/team/reply", json!({"held": held, "text": "x"}), 409),
+            ("POST", "/v1/team/under", json!({"page": report}), 200),
+            ("POST", "/v1/team/keep", json!({"question": task, "saw": 1, "page": 1, "text": "x"}), 400),
+            (
+                "POST",
+                "/v1/team/make_work",
+                json!({"question": task, "saw": 1, "title": "x", "goal": "x"}),
+                400,
+            ),
+            ("POST", "/v1/team/close", json!({"question": task, "saw": 1}), 400),
             ("POST", "/v1/team/review", judge("approve"), 403),
             ("POST", "/v1/team/review", judge("refuse"), 403),
             ("POST", "/v1/team/outbox", json!({}), 200),

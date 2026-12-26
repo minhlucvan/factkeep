@@ -25,6 +25,29 @@ test result: FAILED. 3 passed; 6 failed; 0 ignored
 
 The three that passed only go through the list of files, which was empty.
 
+### A question under a page, 2.1
+
+The team first, with the functions empty, then the ways in, without a route:
+
+```text
+cargo test -p factkeep-team --test questions
+test result: FAILED. 0 passed; 20 failed; 10 ignored
+cargo test -p factkeep --test server questions::
+test result: FAILED. 0 passed; 3 failed
+"there is no such route: see docs/server.md"
+```
+
+### A task that needs a yes, 2.2
+
+With the field in the request and nothing behind it, and then for the ways in:
+
+```text
+cargo test -p factkeep-team --test yes
+test result: FAILED. 0 passed; 18 failed; 9 ignored
+cargo test -p factkeep --test server questions::
+test result: FAILED. 3 passed; 1 failed
+```
+
 ### The text of a page stays the same, 3.2 without the editor
 
 26 December 2026, with the reader written and the writer not:
@@ -38,6 +61,7 @@ test editing::tests::parts_leave_out_nothing_but_empty_lines ... ok
 ### Opening and saving a page, for 3.3
 
 Before the routes were there, all six tests of `cargo test -p factkeep --test server editing` failed. So did three for joining the changes of two people, and all three for the shape that the editor takes.
+||||||| 0f2cdc4
 
 ## Broken on purpose
 
@@ -91,6 +115,21 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 
 `cargo xtask verify`, 26 December 2026: 1513 passed, 0 failed, 231 ignored.
 
+### A question under a page, 2.1
+
+`20 passed` and `3 passed`. The list of every route in `logins.rs` and the attacks on another workspace know the six new routes.
+
+- Two checks of length failed on the way, and the text was made shorter, not the check: the help has 3,000 characters and the tools have 10,000.
+- What was taken out of the tools stands elsewhere in the same list: what a key looks like, that `text` holds the unit, and what `get` gives.
+
+### A task that needs a yes, 2.2
+
+`18 passed` and `4 passed`. There is one rule for a yes: `needs_a_yes` in `crates/core/src/runs.rs` says for a step and for any other task what waits, and the same code asks, opens again and refuses.
+
+- `a_no_to_a_plain_task_never_crosses` puts a no, a claim and an end between each call of the others. It was green at once, so it has not yet shown that it can fail.
+- The tools passed 10,000 characters again. Six short descriptions lost words that said nothing new, and the check stayed as it is.
+- Every test of the workspace: 1557 passed, and 2 failed: that length, and a wrong field in a new test. Both are mended, and only the tests of the server were run again: `30 passed`.
+
 ### The text of a page stays the same, 3.2 without the editor
 
 **How it works.** The server reads a page into parts, with the place of each in the text. An editor sends back, for each part, "the same" or what stands there now. What is the same is copied from the stored text and never goes through the editor. Before a text is stored it is read again, and if it does not say what the person left, nothing is stored.
@@ -121,10 +160,11 @@ The limits:
 ### Opening and saving a page, for 3.3
 
 Six tests against a real server, three for the shape, and three for joining. Every page in `knowledge` and `docs` comes back byte for byte also through the shape that the editor takes. So did every page of the invented company, in one run by hand on 26 December 2026: no crate may use `factkeep-example` in its tests yet, so this is no standing test.
+||||||| 0f2cdc4
 
 ## Not run
 
-- **The shapes of the requests, 0.1,** are only written down. Nothing answers them yet.
+- **The shapes of the requests, 0.1,** are only written down. Nothing answers those of 2.3, 2.4 and 4 yet.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
 - **Tiptap, 3.1 and the rest of 3.2.** It is not on this computer yet. So nobody has shown that it takes the parts of a page and gives them back as they were.
 - **A browser,** for all of part 3.

@@ -20,6 +20,7 @@ mod steps;
 mod team;
 mod tips;
 mod triggering;
+mod under;
 pub mod workspace;
 mod writing;
 
@@ -28,3 +29,4 @@ pub use factkeep_core::{MOST_PER_DAY, answer_problem};
 pub use querying::{bundle_from, bundle_name, fingerprint, folder_of, read_bundle};
 pub use reviewing::{approved_version, is_approved};
 pub use team::Team;
+pub use under::answer_in_words;

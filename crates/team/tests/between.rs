@@ -810,3 +810,51 @@ fn a_late_end_and_a_no_never_cross() {
         check,
     );
 }
+
+/// A plain task that needs a yes, and one after it. The first one gave its result, and has ended if `is_over`.
+fn given(world: &World<MemoryStore>, is_over: bool) -> (Vec<Key>, Held) {
+    let first = NewTask { needs_yes: true, ..new("write") };
+    let tasks = world.assign(vec![first, common::after("send", &["write"])]);
+    let claimed = world.claim_named(&two(), &tasks[0]).unwrap();
+    let push = Push { artifacts: vec![made("shop/offer", None, "Buy")], ..nothing(Some(&claimed.held)) };
+    let held = world.push(&two(), &push).unwrap().held.unwrap();
+    if is_over {
+        world.push(&two(), &done(&held)).unwrap();
+        world.judge("shop/offer", 1, Judged::Approve);
+    }
+    (tasks, held)
+}
+
+/// Scenario: page-questions: A person says no
+#[test]
+fn a_no_to_a_plain_task_never_crosses() {
+    let passed = |world: &World<MemoryStore>| given(world, true).0;
+    let either = |world: &World<MemoryStore>, tasks: &Vec<Key>| {
+        let opened = world.state(&tasks[0]) != State::Done;
+        let next = matches!(world.state(&tasks[1]), State::Claimed(_));
+        assert!(opened != next, "either the task is open again, or the next one has begun");
+    };
+    at_every_call(
+        passed,
+        |team, _| no(team),
+        |world, tasks| claims(&world.team, &agent("sender"), &tasks[1]),
+        either,
+    );
+    at_every_call(
+        passed,
+        |team, tasks| claims(team, &agent("sender"), &tasks[1]),
+        |world, _| no(&world.team),
+        either,
+    );
+
+    fn ends(team: &Team<impl Store>, held: &Held) {
+        let pushed = block_on(team.push(&two(), &done(held)));
+        assert!(matches!(pushed, Ok(_) | Err(Error::Invalid(_) | Error::Lost { .. })), "{pushed:?}");
+    }
+    let going = |world: &World<MemoryStore>| given(world, false);
+    let open = |world: &World<MemoryStore>, (tasks, _): &(Vec<Key>, Held)| {
+        assert_ne!(world.state(&tasks[0]), State::Done, "nobody would work on it again");
+    };
+    at_every_call(going, |team, _| no(team), |world, (_, held)| ends(&world.team, held), open);
+    at_every_call(going, |team, (_, held)| ends(team, held), |world, _| no(&world.team), open);
+}
