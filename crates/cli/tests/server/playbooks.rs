@@ -1,10 +1,17 @@
 //! Playbooks and their runs, as a person and an agent meet them: on the command line, over MCP and over HTTP.
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::io::Write as _;
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::client::{Folder, Server};
+use super::client::{Answer, Counter, Folder, Server, WAIT};
 use super::commands::{Someone, err, text};
 
 const WIN: &str = r#"
@@ -213,4 +220,311 @@ fn an_agent_with_only_tools_runs_a_playbook() {
     push["stays"] = json!({"sales/blue-cafe/notes": "Nothing is new"});
     sales.tool("push", &push);
     assert_eq!(sales.stage(run.as_str().unwrap(), "research"), "passed");
+}
+
+/// A server that is killed and comes back at another address.
+#[derive(Clone)]
+struct There(Arc<Mutex<String>>);
+
+impl There {
+    /// Asks once. `None` means that no answer came, so nobody knows what was done.
+    fn ask(&self, key: &str, instance: &str, path: &str, body: &Value) -> Option<Result<Value, Value>> {
+        let address = self.0.lock().unwrap().clone();
+        let mut stream = TcpStream::connect(&address).ok()?;
+        stream.set_read_timeout(Some(WAIT)).ok()?;
+        let body = body.to_string();
+        let head = format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {key}\r\n\
+             X-Factkeep-Instance: {instance}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(head.as_bytes()).ok()?;
+        let answer = Answer::read(stream, false)?;
+        Some(if answer.status == 200 { Ok(answer.json()) } else { Err(answer.json()) })
+    }
+
+    /// Asks until the server is back and answers.
+    fn insist(&self, key: &str, instance: &str, path: &str, body: &Value) -> Result<Value, Value> {
+        let start = Instant::now();
+        while start.elapsed() < WAIT * 2 {
+            match self.ask(key, instance, path, body) {
+                // Too many at once is no answer either.
+                Some(Err(refused)) if refused["code"] == "busy" => {}
+                Some(answer) => return answer,
+                None => {}
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        panic!("no answer to {path} {body}");
+    }
+}
+
+/// Every step writes one line into a list that five runs share.
+const LISTS: &str = r#"
+title = "Add to a list"
+when = "Always"
+owner = "people/ana"
+
+[works_on]
+list = "One line for each step that was done"
+
+[[steps]]
+name = "add"
+title = "Add a line"
+done_when = "It is there"
+gives = ["list"]
+needs_yes = true
+
+[[steps]]
+name = "check"
+title = "Check it"
+done_when = "Another line is there"
+after = ["add"]
+gives = ["list"]
+not_by = ["add"]
+
+[[steps]]
+name = "end"
+title = "End it"
+done_when = "All was read"
+after = ["check"]
+"#;
+
+/// Hands in a playbook and approves it.
+fn with_playbook(name: &str, text: &str) -> (Folder, String) {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let person = Someone::logged_in(&server, &ana).with("FACTKEEP_KEY", &ana);
+    fs::create_dir(person.work.join(name)).unwrap();
+    fs::write(person.work.join(name).join("playbook.toml"), text).unwrap();
+    person.json(&["artifact", "put", &format!("shop/playbooks/{name}"), name, "--approve"]);
+    (folder, ana)
+}
+
+fn a_list(key: &str, saw: &Value, lines: &str) -> Value {
+    json!({"key": key, "saw": saw, "artifact": {"_artifact": {"title": "List", "body": {"markdown": lines}}}})
+}
+
+/// The newest version of a list, and its text.
+fn newest(record: &Value) -> (Value, String) {
+    let text = record["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap_or_default();
+    (record["version"].clone(), text.to_owned())
+}
+
+/// Takes steps and does them until all runs are over.
+fn take_steps(there: &There, key: &str, instance: &str, over: &AtomicBool, count: &Counter) {
+    let mut unsure = false;
+    while !over.load(Ordering::SeqCst) {
+        let mut ask = json!({});
+        if unsure {
+            // The answer to a claim was lost, so this one may hold a step and not know it.
+            let inbox = there.insist(key, instance, "/v1/team/inbox", &json!({})).unwrap();
+            if let Some(held) = inbox["holds"].get(0) {
+                ask = json!({"task": held["key"]});
+            }
+        }
+        let claimed = match there.ask(key, instance, "/v1/team/claim", &ask) {
+            Some(Ok(claimed)) if !claimed.is_null() => claimed,
+            answer => {
+                unsure = answer.is_none();
+                thread::sleep(Duration::from_millis(30));
+                continue;
+            }
+        };
+        unsure = false;
+        let step = &claimed["task"]["step"];
+        let mut push = json!({"held": claimed["held"], "done": true, "note": "Done"});
+        if let Some(list) = step["gives"].get(0) {
+            let found = there.insist(key, instance, "/v1/store/get", &json!({"keys": [list]})).unwrap();
+            let (saw, mut text) = newest(&found["records"][0]);
+            text += &format!("- {} {}\n", step["run"].as_str().unwrap(), step["name"].as_str().unwrap());
+            push["artifacts"] = json!([a_list(list.as_str().unwrap(), &saw, &text)]);
+        }
+        // Said again if the answer was lost. If the first one arrived, this one is refused or changes nothing.
+        let _ = there.insist(key, instance, "/v1/team/push", &push);
+        count.add();
+    }
+}
+
+/// Says yes and sometimes no, until all runs are over.
+fn decide(there: &There, ana: &str, over: &AtomicBool) {
+    let mut seen = 0;
+    let start = Instant::now();
+    while !over.load(Ordering::SeqCst) {
+        if start.elapsed() > WAIT * 4 {
+            over.store(true, Ordering::SeqCst);
+            panic!("the runs never ended");
+        }
+        let runs = there.insist(ana, "ana", "/v1/team/runs", &json!({"going": true})).unwrap();
+        let runs = runs["runs"].as_array().unwrap();
+        if runs.is_empty() {
+            over.store(true, Ordering::SeqCst);
+        }
+        for wanted in runs.iter().flat_map(|run| run["decide"].as_array().into_iter().flatten()) {
+            seen += 1;
+            let act = if seen % 5 == 0 { "refuse" } else { "approve" };
+            let judge =
+                json!({"key": wanted["key"], "saw": wanted["version"], "act": act, "text": "I read it"});
+            let _ = there.ask(ana, "ana", "/v1/team/review", &judge);
+        }
+        // After the third no, or a third claim that a kill ended, a step waits for this person.
+        let inbox = there.insist(ana, "ana", "/v1/team/inbox", &json!({})).unwrap();
+        for asks in inbox["person"]["questions"].as_array().into_iter().flatten() {
+            let answer = json!({"task": asks["key"], "saw": asks["version"], "text": "Try again"});
+            let _ = there.ask(ana, "ana", "/v1/team/answer", &answer);
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Scenario: runs: Three processes work on one offer
+/// Scenario: runs: Two steps want it at once
+/// Scenario: runs: The writer wants to look back
+#[test]
+fn fifty_agents_do_twenty_runs_while_the_server_is_killed() {
+    let (folder, ana) = with_playbook("list", LISTS);
+    let agents: Vec<String> = (0..5).map(|n| folder.key("acme", &format!("agents/a{n}"), "work").1).collect();
+    let mut server = folder.serve();
+    for run in 0..20 {
+        let list = format!("shop/lists/l{}", run % 4);
+        let start = json!({"playbook": "list", "scope": "shop/lists", "works_on": {"list": list}});
+        server.post(&ana, "/v1/team/start", &start).is(200);
+    }
+    let there = There(Arc::new(Mutex::new(server.address.clone())));
+    let (over, count) = (Arc::new(AtomicBool::new(false)), Counter::default());
+    let mut workers: Vec<_> = (0..50)
+        .map(|n| {
+            let (there, key, over, count) =
+                (there.clone(), agents[n % 5].clone(), Arc::clone(&over), count.clone());
+            thread::spawn(move || take_steps(&there, &key, &format!("i{n}"), &over, &count))
+        })
+        .collect();
+    workers.push({
+        let (there, ana, over) = (there.clone(), ana.clone(), Arc::clone(&over));
+        thread::spawn(move || decide(&there, &ana, &over))
+    });
+    for done in [5, 20, 35, 50] {
+        count.reach(done);
+        drop(server);
+        server = folder.serve();
+        server.address.clone_into(&mut there.0.lock().unwrap());
+    }
+    workers.into_iter().for_each(|worker| worker.join().unwrap());
+
+    drop(server);
+    let server = folder.serve();
+    let runs = server.post(&ana, "/v1/team/runs", &json!({})).is(200).json()["runs"].clone();
+    let runs = runs.as_array().unwrap();
+    assert_eq!(runs.len(), 20);
+    let mut wanted: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut noes = 0;
+    for line in runs {
+        assert_eq!(line["stage"], "kept", "{line}");
+        let story = server.post(&ana, "/v1/team/run", &json!({"run": line["run"]})).is(200).json();
+        let list = story["works_on"]["list"].as_str().unwrap();
+        let steps = story["steps"].as_array().unwrap();
+        for step in steps.iter().filter(|step| step["name"] != "end") {
+            let said = step["noes"].as_u64().unwrap_or(0);
+            noes += said;
+            let task = server.post(&ana, "/v1/store/get", &json!({"keys": [step["task"]]})).is(200).json();
+            let task = &task["records"][0]["fact"]["value"]["_task"];
+            let opened = task["step"]["earlier"].as_array().map_or(0, Vec::len);
+            // Two runs can ask about one version. A no after the yes for the other one can be too late, and then the
+            // step still stands by what was refused.
+            let gave = &step["gave"][0];
+            let decision = json!({"keys": [format!("sys/reviews/{list}/decision")]});
+            let decisions = server.post(&ana, "/v1/store/history", &decision).is(200).json();
+            let about = |one: &&Value| one["fact"]["rests_on"].as_array().unwrap().contains(gave);
+            let last = decisions["histories"][0].as_array().unwrap().iter().rfind(about).cloned();
+            let late = last.is_some_and(|last| last["fact"]["value"]["_review"]["act"] == "refuse");
+            assert_eq!(said, opened as u64 + u64::from(late), "{story}");
+            let line = format!("- {} {}", story["run"].as_str().unwrap(), step["name"].as_str().unwrap());
+            for _ in 0..=opened {
+                wanted.entry(list.to_owned()).or_default().push(line.clone());
+            }
+        }
+        let by = |step: usize| steps[step]["by"].as_array().unwrap().clone();
+        assert!(by(1).iter().all(|name| !by(0).contains(name)), "{story}");
+    }
+    let mut refused = 0;
+    for (list, mut wanted) in wanted {
+        let keys = json!({"keys": [list, format!("sys/reviews/{list}/decision")]});
+        let found = server.post(&ana, "/v1/store/history", &keys).is(200).json();
+        let versions = found["histories"][0].as_array().unwrap();
+        let (_, text) = newest(versions.last().unwrap());
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        assert_eq!(versions.len(), lines.len(), "each version adds one line: {text}");
+        lines.sort();
+        wanted.sort();
+        assert_eq!(lines, wanted, "a line for each step, and one more each time that it was opened again");
+        // The last word about each version counts, because a person can take a no back.
+        let mut last = BTreeMap::new();
+        for one in found["histories"][1].as_array().unwrap() {
+            last.insert(
+                one["fact"]["rests_on"][0]["version"].as_u64(),
+                &one["fact"]["value"]["_review"]["act"],
+            );
+        }
+        refused += last.into_values().filter(|act| *act == "refuse").count();
+    }
+    assert!(noes > 0, "nobody said no");
+    assert_eq!(refused as u64, noes, "no decision was lost");
+}
+
+/// Scenario: runs: The program stops in between
+#[test]
+fn a_kill_in_a_no_leaves_both_or_nothing() {
+    let one = LISTS.split("[[steps]]\nname = \"check\"").next().unwrap();
+    let (folder, ana) = with_playbook("list", one);
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let mut runs = Vec::new();
+    for n in 0..100 {
+        let list = format!("shop/lists/l{n}");
+        let start = json!({"playbook": "list", "scope": "shop/lists", "works_on": {"list": list}});
+        let run = server.post(&ana, "/v1/team/start", &start).is(200).json();
+        let claim = json!({"task": run["tasks"]["add"]});
+        let held = server.post(&agent, "/v1/team/claim", &claim).is(200).json()["held"].clone();
+        let push = json!({"held": held, "done": true, "note": "x", "artifacts": [a_list(&list, &Value::Null, "One")]});
+        server.post(&agent, "/v1/team/push", &push).is(200);
+        runs.push((run["run"].clone(), list));
+    }
+    drop(server);
+    let (mut next, mut answered) = (0, 0);
+    for round in 0..6 {
+        let server = folder.serve();
+        let there = There(Arc::new(Mutex::new(server.address.clone())));
+        let count = Counter::default();
+        let (lists, ana, counts) = (runs[next..].to_vec(), ana.clone(), count.clone());
+        let person = thread::spawn(move || {
+            let mut asked = 0;
+            for (_, list) in lists {
+                let no = json!({"key": list, "saw": 1, "act": "refuse", "text": "Too short"});
+                asked += 1;
+                match there.ask(&ana, "ana", "/v1/team/review", &no) {
+                    Some(answer) => drop(answer.unwrap()),
+                    None => break,
+                }
+                counts.add();
+            }
+            asked
+        });
+        count.reach(4 + 2 * round);
+        drop(server);
+        next += person.join().unwrap();
+        answered += count.now();
+    }
+    let server = folder.serve();
+    let mut refused = 0;
+    for (run, list) in &runs {
+        let story = server.post(&ana, "/v1/team/run", &json!({"run": run})).is(200).json();
+        let step = &story["steps"][0];
+        let decision = json!({"keys": [format!("sys/reviews/{list}/decision")]});
+        let decision = server.post(&ana, "/v1/store/get", &decision).is(200).json()["records"][0].clone();
+        let (stage, noes) = if decision.is_null() { ("undecided", 0) } else { ("ready", 1) };
+        assert_eq!((&step["stage"], step["noes"].as_u64().unwrap_or(0)), (&json!(stage), noes), "{story}");
+        refused += usize::from(!decision.is_null());
+    }
+    assert!(refused >= answered && refused < runs.len(), "{refused} of {answered} that were answered");
 }

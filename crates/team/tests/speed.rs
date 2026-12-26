@@ -13,7 +13,8 @@ use factkeep_app::Fields;
 use factkeep_contract::{Act, Author, Expected, Kind, State, Store, Task, Tips, Write};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, Made, NewTask, Push, Role};
+use factkeep_team::files::Files;
+use factkeep_team::shapes::{BoardAsk, ClaimAsk, Made, NewTask, Push, Role, Start};
 use serde_json::json;
 
 const FINISHED: usize = 100_000;
@@ -209,5 +210,133 @@ fn speed() {
             "500 instances over 8 threads, {name}: {all:?} in all, median {:?}, 99% under {:?}, longest {:?}",
             times[250], times[495], times[499]
         );
+    }
+}
+
+/// So many chains of four tasks, of which the first is done and the second waits for a person.
+fn chains(world: &common::World<SqliteStore>, count: usize) {
+    let me = agent("writer");
+    for n in 0..count {
+        let four =
+            [new("a"), common::after("b", &["a"]), common::after("c", &["b"]), common::after("d", &["c"])];
+        let tasks = world.assign(four.into());
+        for (step, task) in tasks.iter().take(2).enumerate() {
+            let held = world.claim_named(&me, task).unwrap().held;
+            let artifacts = vec![made(&format!("shop/c{n}/{step}"), None, "A short text")];
+            let end = Push { artifacts, ..done(&held) };
+            if step == 0 {
+                world.push(&me, &end).unwrap();
+            } else {
+                let held = world.push(&me, &Push { done: false, ..end }).unwrap().held.unwrap();
+                let ask = factkeep_team::shapes::Ask { held, question: "Is it good?".into() };
+                block_on(world.team.ask(&me, &ask)).unwrap();
+            }
+        }
+    }
+}
+
+fn others(name: &str, world: &common::World<SqliteStore>) {
+    let me = agent("reader");
+    let ids = world.assign((0..RUNS).map(|n| new(&format!("t{n}"))).collect());
+    assert_eq!(ids.len(), RUNS);
+    measure(&format!("{name}: claim the oldest"), RUNS, || {
+        assert!(world.claim(&me).unwrap().held.task.as_str().contains("/t"));
+    });
+    measure(&format!("{name}: claim after another task was made"), RUNS, || {
+        world.assign(vec![new("more")]);
+        world.claim(&me).unwrap();
+    });
+    measure(&format!("{name}: inbox of an agent"), RUNS, || drop(block_on(world.team.inbox(&me)).unwrap()));
+    measure(&format!("{name}: inbox of a person"), RUNS, || {
+        drop(block_on(world.team.inbox(&ana())).unwrap());
+    });
+}
+
+/// Whether runs make a claim of anyone else slower than as many plain tasks do.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn runs() {
+    for count in [100, 1_000] {
+        let folder = tempfile::tempdir().unwrap();
+        let world = in_a_file(&folder);
+        chains(&world, count);
+        others(&format!("{count} plain chains"), &world);
+
+        let folder = tempfile::tempdir().unwrap();
+        let world = in_a_file(&folder);
+        let files = Files::open(&folder.path().join("files")).unwrap();
+        let read = files.clone();
+        let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock))
+            .with_reader(move |sha256| read.small(sha256));
+        let world = common::World { team, ..world };
+        offers(&world, &files, count);
+        others(&format!("{count} runs"), &world);
+        let cold = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        measure(&format!("{count} runs: catch up when a workspace opens"), 1, || {
+            block_on(cold.catch_up()).unwrap();
+        });
+        let mut saw = 0;
+        measure(&format!("{count} runs: a yes"), 50, || {
+            world.judge(&format!("shop/c{saw}/offer"), 1, Act::Approve);
+            saw += 1;
+        });
+    }
+}
+
+const PLAYBOOK: &str = r#"
+title = "Sell"
+when = "Always"
+owner = "people/ana"
+[works_on]
+notes = "What we know"
+offer = "What we offer"
+[[steps]]
+name = "a"
+title = "Ask"
+done_when = "We know"
+gives = ["notes"]
+[[steps]]
+name = "b"
+title = "Offer"
+done_when = "It is there"
+after = ["a"]
+gives = ["offer"]
+needs_yes = true
+[[steps]]
+name = "c"
+title = "Send"
+done_when = "They have it"
+after = ["b"]
+[[steps]]
+name = "d"
+title = "Look back"
+done_when = "We know why"
+after = ["c"]
+"#;
+
+/// So many runs of four steps, of which the second waits for a yes.
+fn offers(world: &common::World<SqliteStore>, files: &Files, count: usize) {
+    let kept = files.put(&mut std::io::Cursor::new(PLAYBOOK), None, 1 << 20).unwrap();
+    let text = json!({"playbook.toml": {"sha256": kept.sha256, "size": kept.size}});
+    let artifact = json!({"_artifact": {"title": "Sell", "body": {"folder": text}}});
+    let book = Made { key: key("shop/playbooks/sell"), saw: None, artifact };
+    world.push(&ana(), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
+    world.judge("shop/playbooks/sell", 1, Act::Approve);
+    let me = agent("writer");
+    for n in 0..count {
+        let scope = format!("shop/c{n}");
+        let works_on = ["notes", "offer"].map(|kind| (kind.into(), key(&format!("{scope}/{kind}"))));
+        let start = Start {
+            playbook: key("sell"),
+            scope: key(&scope),
+            works_on: works_on.into(),
+            why: String::new(),
+        };
+        let run = block_on(world.team.start(&ana(), &start)).unwrap();
+        for (step, kind) in [("a", "notes"), ("b", "offer")] {
+            let held = world.claim_named(&me, &run.tasks[step]).unwrap().held;
+            let artifacts = vec![made(&format!("{scope}/{kind}"), None, "A short text")];
+            world.push(&me, &Push { artifacts, ..done(&held) }).unwrap();
+        }
     }
 }

@@ -251,6 +251,9 @@ fn a_no_in_the_app_opens_the_step_again() {
     app.ask("POST /api/decide", &no.to_string());
     app.stop();
     assert_eq!((&step()["stage"], &step()["noes"]), (&json!("ready"), &json!(1)));
+    let again = run("FACTKEEP_AGENT", "writer", &["claim"]);
+    let note = again["claimed"]["task"]["note"].as_str().unwrap();
+    assert!(note.contains("Too dear"), "the next one hears what the person said: {note}");
     let decision = place.run(&["get", "sys/reviews/shop/tea/price/decision", "--json"]);
     let decision: Value = serde_json::from_slice(&decision.stdout).unwrap();
     assert_eq!(decision["facts"][0]["by"], json!({"person": "梅"}));
