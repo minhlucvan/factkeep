@@ -139,8 +139,36 @@ Totals: 29 passed, 0 failed (29 items)
 verify passed
 ```
 
+## Two real sessions
+
+On 26 December 2026, two short sessions of Claude Code 2.1.318 with the model `claude-haiku-5-5`, one after the other, against a server on this Mac with a test workspace. A person had logged the computer in. Each session got one sentence: its name `agents/researcher`, the address, that `factkeep` is installed, and that it should do one task and hand in the result. It had no guide, no skill and no key.
+
+| | First session | Second session |
+| --- | --- | --- |
+| Logged in with `login --as` | yes, after a refused `inbox` | yes, after a refused `inbox` |
+| Claimed a task, pushed a report, ended the task | yes | yes |
+| Its answer | right, 720 EUR | right, 576 EUR |
+
+Afterwards there was one key of the name `agents/researcher`, and both sessions were known by it. Each report carries the agent and its own session, and both wait for the person with the address of their page.
+
+Where they stumbled:
+
+- **Both looked into their inbox before they logged in.** Both were refused with `no_agent`, and the next command of each was the right `login --as`. The second one asked for `/llms.txt` and the inbox in one command, so it could not have read the first before the second.
+- **Both read `--help` and `/llms.txt` first.** That is how they learned of `--as`. Nobody asked for a key.
+- **The first one made the folder of its task among the temporary files,** not in its own folder. The later commands still knew the agent, because the folder says it.
+- **Neither named a word of a guide that was unclear.** The first could not tell which of the two waiting tasks was meant, because our sentence did not say it. Both wrote that the price was only `proposed` and that they had not checked its source.
+
+**The setup hid one thing.** The sandbox of the program lets an agent write only in its own folder, and these two sessions were also given the settings folder. Without that, `login --as` ended with "Permission denied" and no next step. A failing test came first:
+
+```text
+test computers::an_agent_that_cannot_write_there_hears_what_helps ... FAILED
+no login can be kept in .../.config/factkeep: Permission denied (os error 13)
+```
+
+Now the message says that the person logs the agent in from their own terminal, and that the agent sets `FACTKEEP_AGENT`. The test follows this advice to the end. No key is made and lost on the way.
+
 ## Not run
 
-- A session of a real agent program with `factkeep login --as`. The tests set the name of the session themselves.
+- A real agent program with its sandbox on and the settings folder closed. The test closes the folder instead.
 - The page in Safari and Firefox, and on Linux and Windows.
 - The tests that are ignored by default, such as the ones for size.
