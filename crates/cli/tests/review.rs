@@ -207,6 +207,55 @@ fn the_link_is_not_given_to_a_program() {
     assert_eq!(place.settings(), Vec::<String>::new());
 }
 
+/// Scenario: runs: A person says no
+#[test]
+fn a_no_in_the_app_opens_the_step_again() {
+    let place = Place::new();
+    fs::create_dir(place.work().join("price")).unwrap();
+    fs::write(
+        place.work().join("price/playbook.toml"),
+        "title = \"Set a price\"\nwhen = \"Always\"\nowner = \"people/mai\"\n\n[works_on]\nprice = \"What it costs\"\n\n\
+         [[steps]]\nname = \"set\"\ntitle = \"Set it\"\ndone_when = \"It is there\"\ngives = [\"price\"]\n\
+         needs_yes = true\n",
+    )
+    .unwrap();
+    let run = |who: &str, name: &str, args: &[&str]| -> Value {
+        let output = place.prepare(FACTKEEP).args(args).arg("--json").env(who, name).output().unwrap();
+        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    let mai = |args: &[&str]| run("FACTKEEP_PERSON", "Mai", args);
+    mai(&["artifact", "put", "shop/playbooks/price", "price", "--approve"]);
+    let started = mai(&["playbook", "start", "price", "--scope", "shop/tea", "--on", "price=shop/tea/price"]);
+    let started = started["run"].as_str().unwrap();
+    run("FACTKEEP_AGENT", "writer", &["pull", "--into", "task"]);
+    let task = place.work().join("task");
+    fs::create_dir_all(task.join("outputs/shop/tea")).unwrap();
+    fs::write(task.join("outputs/shop/tea/price.md"), "# Price\n\n20\n").unwrap();
+    let pushed = place
+        .prepare(FACTKEEP)
+        .args(["push", "--done"])
+        .current_dir(&task)
+        .env("FACTKEEP_AGENT", "writer")
+        .output()
+        .unwrap();
+    assert!(pushed.status.success(), "{}", String::from_utf8_lossy(&pushed.stderr));
+    let step = || mai(&["playbook", "show", started])["steps"][0].clone();
+    assert_eq!(step()["stage"], "undecided");
+
+    // A name of which no key can be made decides too.
+    let app = place.start("--by 梅");
+    let shown = &app.ask("GET /api/artifact?key=shop/tea/price", "")["shown"];
+    let no =
+        json!({"key": "shop/tea/price", "version": 1, "shown": shown, "act": "refuse", "words": "Too dear"});
+    app.ask("POST /api/decide", &no.to_string());
+    app.stop();
+    assert_eq!((&step()["stage"], &step()["noes"]), (&json!("ready"), &json!(1)));
+    let decision = place.run(&["get", "sys/reviews/shop/tea/price/decision", "--json"]);
+    let decision: Value = serde_json::from_slice(&decision.stdout).unwrap();
+    assert_eq!(decision["facts"][0]["by"], json!({"person": "梅"}));
+}
+
 /// Scenario: review-app: The command cannot know who decides
 #[test]
 fn a_start_that_makes_no_sense_is_refused() {

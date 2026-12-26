@@ -10,7 +10,8 @@ use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, Decided, GiveUp,
-    Held, Inbox, Judge, Line, Outbox, Push, Pushed, Queried, Query, Role, Stage, TipList, TipsAsk, ToolList,
+    Held, Inbox, Judge, Line, Outbox, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query,
+    Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk, ToolList,
     TriggerAsk, Triggered, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
@@ -229,6 +230,48 @@ impl Office {
             Side::Here { team, who, .. } => block_on(team.tips(who, ask)).map_err(|error| refused(&error)),
             Side::There(client) => client.ask("/v1/team/tips", &json!(ask)),
         }
+    }
+
+    /// Asks the same here or on a server.
+    fn either<Q: Serialize, A: DeserializeOwned>(
+        &self,
+        what: &str,
+        ask: &Q,
+        here: impl FnOnce(&Team<AnyStore>, &Who) -> Result<A, factkeep_team::Error>,
+    ) -> Answered<A> {
+        match &self.side {
+            Side::Here { team, who, .. } => here(team, who).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, what, ask),
+        }
+    }
+
+    pub fn playbooks(&self, ask: &PlaybooksAsk) -> Answered<PlaybookList> {
+        self.either("playbooks", ask, |team, who| block_on(team.playbooks(who, ask)))
+    }
+
+    pub fn playbook(&self, key: &Key) -> Answered<PlaybookLine> {
+        self.either("playbook", &json!({"key": key}), |team, who| block_on(team.playbook(who, key)))
+    }
+
+    pub fn runs(&self, ask: &RunsAsk) -> Answered<RunList> {
+        self.either("runs", ask, |team, who| block_on(team.runs(who, ask)))
+    }
+
+    pub fn run(&self, run: &Key) -> Answered<RunStory> {
+        self.either("run", &json!({"run": run}), |team, who| block_on(team.run(who, run)))
+    }
+
+    /// Makes a run of a playbook, with a task for each step.
+    pub fn start(&self, ask: &Start) -> Answered<Started> {
+        self.either("start", ask, |team, who| block_on(team.start(who, ask)))
+    }
+
+    pub fn skip(&self, ask: &Skip) -> Answered<RunStory> {
+        self.either("skip", ask, |team, who| block_on(team.skip(who, ask)))
+    }
+
+    pub fn stop(&self, ask: &Stop) -> Answered<RunStory> {
+        self.either("stop", ask, |team, who| block_on(team.stop(who, ask)))
     }
 
     pub fn me(&self) -> Answered<Me> {

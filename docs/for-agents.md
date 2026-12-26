@@ -392,6 +392,10 @@ cd ..
 - `push` takes those names in `used`: `["price/tips/renewal-price@1"]`.
 - `push` takes new ones in `learned`, with the same parts as above. `saw` changes one.
 
+## Work that comes again
+
+Before you plan a larger piece of work, look whether your team has a way for it: `factkeep playbook list`. If a person approved one, start it with `factkeep playbook start`. Each step becomes a task, and you or others take it from the inbox like any other. [Commands](commands.md#playbook) has the details. Over MCP, the tool `playbook` does the same with `list`, `show` and `start`. A step can wait for a person. Only a person skips a step or stops a run.
+
 ## MCP server
 
 An agent without a shell can use Factkeep through the Model Context Protocol, MCP. An agent with a shell can use it too: the answers are shorter than those of the command line.

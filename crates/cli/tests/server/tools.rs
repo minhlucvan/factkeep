@@ -89,9 +89,12 @@ fn a_reader_sees_no_tool_that_writes() {
 fn the_tools_are_short() {
     let folder = Folder::new();
     let key = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let listed = server.rpc(&key, "tools/list", &json!({})).json()["result"]["tools"].to_string();
-    assert!(listed.len() < 10_000, "{} characters", listed.len());
+    for key in [&key, &person] {
+        let listed = server.rpc(key, "tools/list", &json!({})).json()["result"]["tools"].to_string();
+        assert!(listed.len() < 10_000, "{} characters", listed.len());
+    }
     let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}});
     let said = server.rpc(&key, "initialize", &hello).json()["result"]["instructions"].to_string();
     assert!(said.len() < 1_000, "{} characters", said.len());

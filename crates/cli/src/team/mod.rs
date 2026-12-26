@@ -2,6 +2,7 @@
 
 mod args;
 mod office;
+mod playbooks;
 mod show;
 
 use std::path::{Path, PathBuf};
@@ -349,6 +350,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let all = desktop.office()?.0.tips(&ask)?;
             Said::new(show::tips(&all.tips), json!(all))
         }
+        TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
@@ -392,7 +394,7 @@ fn decided(
     let word = if act == Act::Approve { "approved" } else { "refused" };
     let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() };
     let decision = office.review(&judge).map_err(|refusal| office.not_decided(refusal, &key))?;
-    let shown = format!("{key}  version {}  {word}\n", saw.0);
+    let shown = format!("{key}  version {}  {word}\n{}", saw.0, playbooks::after_a_no(&decision));
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }
 

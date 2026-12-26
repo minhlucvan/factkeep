@@ -16,8 +16,8 @@ use crate::asking::{LONGEST_TEXT, too_long};
 use crate::querying::folder_of;
 use crate::reviewing::approved_version;
 use crate::shapes::{
-    NewTask, PlaybookLine, PlaybookList, PlaybooksAsk, Role, RunIs, RunList, RunStory, Skip, Start, Started,
-    StepCount, StepIs, Stop, Who,
+    NewTask, PlaybookLine, PlaybookList, PlaybooksAsk, Role, RunIs, RunList, RunStory, RunsAsk, Skip, Start,
+    Started, StepCount, StepIs, Stop, Who,
 };
 use crate::steps::wanted;
 use crate::team::{ROUNDS, Team};
@@ -390,13 +390,13 @@ impl<S: Store> Team<S> {
     }
 
     /// Every run, or those in a scope and below it, the newest first. Needs `read`.
-    pub async fn runs(&self, who: &Who, ask: &PlaybooksAsk) -> Result<RunList, Error> {
+    pub async fn runs(&self, who: &Who, ask: &RunsAsk) -> Result<RunList, Error> {
         self.may(who, Role::Read, "looking at runs")?;
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         let is_in = |run: &Run| ask.scope.as_ref().is_none_or(|scope| run.scope.is_within(scope));
         let runs = index.runs().filter(|(_, run)| is_in(run)).filter_map(|(key, _)| index.run_line(key, now));
-        Ok(RunList { runs: runs.collect() })
+        Ok(RunList { runs: runs.filter(|line| !ask.going || line.stage == RunIs::Going).collect() })
     }
 
     /// Every playbook, or those of a scope and of all below it, with what became of their runs. Needs `read`.

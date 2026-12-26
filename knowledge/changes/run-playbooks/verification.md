@@ -37,6 +37,15 @@ playbooks: FAILED. 94 passed; 4 failed; 49 ignored
 workspace: FAILED. 27 passed; 2 failed
 ```
 
+For the interfaces (2.6), one test at the terminal of a person, one of a late no, one of an agent with only tools, one for the routes of a login, and one of a no in the app on the own computer:
+
+```text
+review: FAILED. 0 passed; 1 failed
+server: FAILED. 17 passed; 4 failed
+```
+
+There was no command, no tool and no route. A no in the app would have been written past the step.
+
 ## Green
 
 `cargo test -p factkeep-team` passes: 42 tests of playbooks in memory and in SQLite, and 6 tests where someone else acts before each call to the store. The 42 pass over a vault too.

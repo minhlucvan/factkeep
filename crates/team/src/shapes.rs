@@ -16,8 +16,8 @@ use crate::files::Hash;
 mod playbooks;
 
 pub use playbooks::{
-    Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, Skip,
-    Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,
+    Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
+    Skip, Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,
 };
 
 /// What a key allows. Each role may do what the ones before it may.

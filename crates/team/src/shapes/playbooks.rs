@@ -58,13 +58,24 @@ pub struct Stop {
     pub why: String,
 }
 
-/// Asks for a list of playbooks or of runs.
+/// Asks for a list of playbooks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PlaybooksAsk {
     /// Only those of this scope, and of all below it.
     #[serde(deserialize_with = "place")]
     pub scope: Option<Key>,
+}
+
+/// Asks for a list of runs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RunsAsk {
+    /// Only those of this scope, and of all below it.
+    #[serde(deserialize_with = "place")]
+    pub scope: Option<Key>,
+    /// Only those that go on.
+    pub going: bool,
 }
 
 /// The step of a run that a task belongs to.
