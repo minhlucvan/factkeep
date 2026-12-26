@@ -221,6 +221,7 @@ fn the_trash_is_never_told_by_a_task<S: Store>(world: World<S>) {
     world.judge("sys/folders/shop", 1, Act::Approve);
     round(&world, (0..5).map(|n| (format!("notes/{n}"), "One".into(), None)));
     (0..2).for_each(|n| trash(&world, &agent("writer"), &format!("notes/{n}")));
+    trash(&world, &agent("admin"), "notes/2");
     let news = today(&world, &ana(), &SeenBy::default()).news;
     let lines = |news: &[News]| -> usize {
         news.iter()
@@ -231,8 +232,8 @@ fn the_trash_is_never_told_by_a_task<S: Store>(world: World<S>) {
             })
             .sum()
     };
-    // Those that someone else trashed are lines of their own, or part of the folder with their number.
-    assert!([32, 52].contains(&lines(&news)), "{news:?}");
+    // What its keeper did is one line with the number. What someone else did stands alone.
+    assert_eq!((news.len(), lines(&news)), (3, 3 * 10 + 1 + 2), "{news:?}");
 
     // An agent moves pages to the trash as its work, and changes another one.
     let task = world.assign(vec![new("tidy")]).remove(0);
@@ -244,7 +245,11 @@ fn the_trash_is_never_told_by_a_task<S: Store>(world: World<S>) {
     world.push(&agent("writer"), &push).unwrap();
     let shown = journal(&world, None).entries;
     let trashed: Vec<_> = shown.iter().filter(|one| one.trashed).flat_map(|one| &one.pages).collect();
-    assert_eq!(trashed, [&at("notes/3", 2), &at("notes/1", 2), &at("notes/0", 2)], "{shown:?}");
+    assert_eq!(
+        trashed,
+        [&at("notes/3", 2), &at("notes/2", 2), &at("notes/1", 2), &at("notes/0", 2)],
+        "{shown:?}"
+    );
     assert!(shown.iter().any(|one| one.task == Some(task.clone())));
 }
 

@@ -49,7 +49,13 @@ Two changes are joined only in a file that may be written from a page. For all o
 
 **What never comes back into the folder:** a file outside the parts of the rule; a file that gives orders to an agent or runs by itself, such as `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, scripts and settings. Else someone who can write a page could give orders to every agent in that folder. These come in to be read, and a change is shown as a suggestion with the text to copy.
 
-**Two more stops.** If more than 20 files and more than a tenth of a part are gone at once, or all of a part with two files or more, nothing is moved to the trash and a person is asked: a disk may be missing. `sync --gone 300` agrees to exactly 300. And a file that changed since the last look is never overwritten: it is read again right before writing.
+**Two more stops.** If more than 20 files and more than a tenth of a part are gone, or all of a part with two files or more, nothing is moved to the trash and a person is asked: a disk may be missing. `sync --gone 300` agrees to exactly 300. The same limit holds for texts that change in the space, with `--changed`. **What happened in the last 24 hours counts too,** or someone could empty a folder in steps of 20 that nobody is asked about. It counts for each part and direction, not for each login, because one person can use many logins. A yes begins the count again. And a file that changed since the last look is never overwritten: it is read again right before writing.
+
+**The record belongs to one computer.** It has the mark of the folder that it lies in. If it was copied, or is lost, the next round begins as on a new computer: nothing is overwritten, and where both sides differ a person is asked. The helper file for writing has the same mark in its name, so two computers that share a folder never take each other's.
+
+**What is in the trash** is in no list and no search. Who names it can still read it. Today and the journal say that it was moved there, also if a task did it. If a person agrees that an approved page goes, no older version of it works any more.
+
+**The views of a collection** are kept beside its pages at `collection.views`. That key is no page: it never becomes a file, and no file can take it.
 
 **Exactly the same.** A file comes back byte for byte if nobody changed it. The path is kept with the page, so names with capitals and spaces survive.
 

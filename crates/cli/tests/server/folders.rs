@@ -420,6 +420,7 @@ fn it_is_killed_at_any_moment() {
     assert!(killed >= 4, "only {killed} were killed while they ran");
 }
 
+/// Scenario: folder-sync: Harm comes in small steps
 /// Someone who may only work changes a few pages at a time while the program watches, so that no round is over the limit.
 #[test]
 fn harm_in_small_steps_ends_at_a_question() {
@@ -576,6 +577,78 @@ fn a_company_with_everything_that_is_wrong() {
             ["agents.md", "claude.md", "claude.local.md", "gemini.md", "skill.md", "passwords.md", "con.md"];
         assert!(!orders.contains(&&*name), "{path}");
         assert!(!path.split('/').any(|part| part.starts_with('.')), "{path}");
+    }
+}
+
+/// Scenario: folder-sync: The record of another computer
+#[test]
+fn a_lost_and_a_copied_record_overwrite_nothing() {
+    let world = World::agreed(&[("notes/a.md", "old"), ("notes/b.md", "same")]);
+    world.sync();
+    let index = everything(&world.keeper.home).into_iter().map(|(path, _)| path);
+    let state = index.into_iter().find(|path| path.ends_with("index.json")).unwrap();
+    let state = state.parent().unwrap().to_owned();
+    world.save("notes/a.md", "new");
+    world.sync();
+    let record = fs::read(state.join("index.json")).unwrap();
+    // The first time it is lost, and the second time it comes from the other computer. The files are older each time.
+    for copied in [false, true] {
+        fs::remove_dir_all(&state).unwrap();
+        if copied {
+            fs::create_dir_all(&state).unwrap();
+            fs::write(state.join("index.json"), &record).unwrap();
+        }
+        world.save("notes/a.md", "old");
+        let company = world.company.to_str().unwrap();
+        let round = world.keeper.json_or_found(&["folder", "sync", "shop", company]);
+        assert_eq!((&round["sent"], &round["written"]), (&json!([]), &json!([])), "{round}");
+        assert_eq!(round["waits"].as_array().unwrap().len(), 1, "{round}");
+        assert_eq!((&*world.text_of("notes/a"), &*world.file("notes/a.md")), ("new", "old"));
+        // Once both are the same, all goes on.
+        world.save("notes/a.md", "new");
+        assert_eq!(world.sync()["in_step"], 2);
+    }
+}
+
+/// Scenario: folder-sync: Two computers share one folder
+#[test]
+fn two_programs_watch_one_folder() {
+    let start = "one\n\ntwo\n\nthree\n";
+    let world = World::agreed(&[("notes/0.md", start)]);
+    let name = |n: usize| format!("notes/{n}.md");
+    (1..12).for_each(|n| world.save(&name(n), start));
+    world.sync();
+    let other = Someone::logged_in(&world.server, &world.admin);
+    let company = world.company.to_str().unwrap();
+    other.json_or_found(&["folder", "sync", "shop", company]);
+    let mut both = [&world.keeper, &other].map(|one| {
+        let mut command = one.command(&one.work, &["folder", "sync", "shop", company, "--watch"]);
+        command.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()
+    });
+    for turn in 0..3 {
+        for n in 0..12 {
+            if n % 2 == 0 {
+                world.save(&name(n), &world.file(&name(n)).replace("one", &format!("one {turn}")));
+            } else {
+                let page = format!("notes/{n}");
+                world.edit(&page, &world.text_of(&page).replace("three", &format!("three {turn}")));
+            }
+        }
+        wait_until("both sides are the same", || {
+            (0..12).all(|n| {
+                let word = if n % 2 == 0 { format!("one {turn}") } else { format!("three {turn}") };
+                let file = fs::read_to_string(world.company.join(name(n))).unwrap_or_default();
+                file.contains(&word) && file == world.text_of(&format!("notes/{n}"))
+            })
+        });
+    }
+    for child in &mut both {
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+    for one in [&world.keeper, &other] {
+        let round = one.json_or_found(&["folder", "sync", "shop", company]);
+        assert_eq!((&round["in_step"], &round["waits"]), (&json!(12), &json!([])), "{round}");
     }
 }
 

@@ -454,7 +454,8 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 
 - **What needs a yes:** results of tasks that ask for one, the folders of agents, the rules of folders outside, playbooks, and pages that changed after a person approved them. **Any other proposal waits for nobody** and stands under `news`.
 - **New pages from a folder outside** need no yes. Under `news`, all of one folder are one line with their number. Once a person approved such a page, each change of it waits for a yes, also one that the folder brought.
-- **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
+- **The trash:** what was moved to the trash has `trashed`, in all three lists of `today` and in the journal. For a folder it is their number. If a person approved the page, it waits for a yes. Pages in the trash are in no list and no search, and whoever names one can still read it.
+- **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Those that it moved to the trash are another one, also if a task did it. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
 
 ### Routes that are not built yet
 

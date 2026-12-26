@@ -1258,6 +1258,7 @@ fn later(hours: i64) -> Timestamp {
     Timestamp::from_millis(now().as_millis() + hours * 3_600_000).unwrap()
 }
 
+/// Scenario: folder-sync: Harm comes in small steps
 /// Someone takes a few away each time, so that no round is over the limit.
 #[test]
 fn many_are_gone_in_small_steps() {
@@ -1331,6 +1332,7 @@ fn many_texts_change_in_the_space() {
     assert_eq!(world.round().many_changed, Some(22));
 }
 
+/// Scenario: folder-sync: The record of another computer
 /// Our record goes to another computer, and the folder there is an older copy. Its old texts are no changes of a person.
 #[cfg(unix)]
 #[test]
@@ -1350,6 +1352,7 @@ fn a_copied_record_is_not_believed() {
     assert_eq!(world.page("wiki/notes/a").as_deref(), Some("new"));
 }
 
+/// Scenario: folder-sync: Two computers share one folder
 /// One folder that two computers share, as on a drive in a network, and each has a record of its own.
 #[test]
 fn two_computers_share_one_folder() {

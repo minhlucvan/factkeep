@@ -195,6 +195,41 @@ Four tests of the server failed before the routes were there. The walk `pages` f
 
 The walk `spaces` failed before the pages were there. It failed again after a second space was made: the page that was open went on with addresses that name no space. A draft below `sys/` counted as a page until `a_draft_is_in_no_list`.
 
+### The folder, 1.5
+
+Four attacks on a round, and all four worked:
+
+```text
+$ cargo test -p factkeep-sync --test round
+test many_are_gone_in_small_steps ... FAILED
+test many_texts_change_in_the_space ... FAILED
+test a_copied_record_is_not_believed ... FAILED
+test two_computers_share_one_folder ... FAILED
+test result: FAILED. 44 passed; 4 failed
+```
+
+- **Small steps:** each round looked only at itself. With 20 pages at a time, a whole folder went to the trash of the computer, and the same with texts. Nobody was asked.
+- **A copied record** beside older files: the old text of the file went over the newer page.
+- **Two computers with one folder** used the same name for the helper file. One put the new text in its place, the other one put the old text back, and that went to the space as if someone had typed it. An edit was lost from the newest version.
+
+Then the trash and the views of a collection:
+
+```text
+$ cargo test --no-fail-fast -p factkeep-app --test asking -p factkeep-team --test day -p factkeep-core -p factkeep-sync --test round --test folder --lib
+test a_page_in_the_trash_is_in_no_list ... FAILED
+test artifact::standing::tests::what_a_person_let_go_to_the_trash_counts_no_more ... FAILED
+test no_file_is_the_views_of_a_collection ... FAILED
+test the_trash_is_never_told_by_a_task::memory ... FAILED
+test what_went_to_the_trash_says_so::memory ... FAILED
+$ cargo test -p factkeep-sync --test round
+test the_views_of_a_collection_are_no_file ... FAILED
+test result: FAILED. 48 passed; 1 failed
+```
+
+The last one passed at first, because a page of data never becomes a file. It failed after it also put a text at that key.
+
+The attacks with the real program in `crates/cli/tests/server/folders.rs` came after the code and found nothing more. So **they never had a red run of their own.**
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -374,6 +409,30 @@ The first, second and seventh survived at first. Their tests were written becaus
 | The reason for a refusal is not said | the walk: the last one who looks after the space stays |
 | Everyone sees the choice of a right | the walk: who may not change it only reads it |
 | A right changes when it is chosen, without a second press | the walk: a person gets more rights, after a check was added |
+
+### The folder, 1.5, and the trash
+
+| Broken | Noticed by |
+| --- | --- |
+| Nothing of the last day counts | `many_are_gone_in_small_steps`, `many_texts_change_in_the_space` |
+| It is never forgotten | `many_are_gone_in_small_steps` |
+| A yes does not begin the count again | `many_are_gone_in_small_steps` |
+| Many texts are not noticed | `many_texts_change_in_the_space` |
+| What happened is not written down | `many_are_gone_in_small_steps`, `many_texts_change_in_the_space` |
+| A copied record is believed | `a_copied_record_is_not_believed` |
+| Two computers have one helper file | `a_text_that_a_round_left_is_not_lost` |
+| A file takes the place of the views | `no_file_is_the_views_of_a_collection`, `the_views_of_a_collection_are_no_file` |
+| The views of a collection become a file | `the_views_of_a_collection_are_no_file` |
+| A trashed page is in the lists | `a_page_in_the_trash_is_in_no_list` |
+| Any mark hides a fact | `a_page_in_the_trash_is_in_no_list` |
+| An approved page can leave without a yes | `what_went_to_the_trash_says_so` |
+| What nobody approved waits in the trash | `what_went_to_the_trash_says_so` |
+| A task hides what it moved to the trash | `the_trash_is_never_told_by_a_task`, `what_went_to_the_trash_says_so` |
+| The folder does not say how many went | **Missed at first.** The test took two answers for right. Now `the_trash_is_never_told_by_a_task` |
+| A trashed playbook is in the list | `what_went_to_the_trash_says_so` |
+| A yes to the trash brings back the old version | `what_a_person_let_go_to_the_trash_counts_no_more` |
+
+OLDBREAKS
 
 ## Green
 
@@ -562,6 +621,13 @@ The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_dra
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+
+### The folder, 1.5, and the trash
+
+- The web app does not know the trash yet. That is another part
+- `factkeep check` still names a bad link in a note of a vault if the note is in the trash
+- Two real computers. Two programs with a record each ran on one Mac
+- A drive in a network. It can lack the swap of two files in one step
 
 ### The folder, 1.1 to 1.4
 
