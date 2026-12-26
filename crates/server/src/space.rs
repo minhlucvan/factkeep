@@ -8,12 +8,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::header::SET_COOKIE;
+use axum::http::header::{CONTENT_SECURITY_POLICY, SET_COOKIE};
 use axum::http::uri::PathAndQuery;
-use axum::http::{StatusCode, Uri};
+use axum::http::{HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Clock, Key, Timestamp};
-use factkeep_review::field;
+use factkeep_review::{Answer, field};
 use factkeep_team::shapes::Role;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use crate::caller::{self, Caller, check_origin};
 use crate::keys::{KeyLine, hash};
 use crate::page::{bare, read_form};
 use crate::refused::Refused;
-use crate::web::escaped;
+use crate::web::{escaped, send};
 use crate::{Server, body, start};
 
 /// How long the link for the first space works.
@@ -33,6 +33,7 @@ const MOST_LETTERS: usize = 60;
 
 const BEGIN: &str = include_str!("begin.html");
 const BEGUN: &str = include_str!("begun.html");
+const SCRIPT: &str = include_str!("begin.js");
 const GONE: &str = include_str!("gone.html");
 
 /// The space that a request names. It can be any text, and whether there is such a space is nobody's business.
@@ -76,6 +77,12 @@ impl Link {
         Ok(Self(Mutex::new(Some((hash(code.as_bytes()), ends)))))
     }
 
+    /// Whether there is still a link that nobody used.
+    fn waits(&self, clock: &Clock) -> bool {
+        let link = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        link.as_ref().is_some_and(|(_, ends)| clock() < *ends)
+    }
+
     fn works(&self, code: &str, clock: &Clock) -> bool {
         fits(self.0.lock().unwrap_or_else(PoisonError::into_inner).as_ref(), code, clock)
     }
@@ -102,9 +109,13 @@ fn fits(link: Option<&(String, Timestamp)>, code: &str, clock: &Clock) -> bool {
 }
 
 /// The page that a link opens. Looking at it does not use the link up, because some programs look before a person does.
-pub(crate) async fn open(State(server): State<Arc<Server>>, request: Request) -> Response {
-    let code = field(request.uri().query().unwrap_or_default(), "code").unwrap_or_default();
-    if server.link.works(&code, server.clock()) { ask("", &code, "", "") } else { gone() }
+pub(crate) async fn open(State(server): State<Arc<Server>>) -> Response {
+    if server.link.waits(server.clock()) { ask("", "", "", "") } else { gone() }
+}
+
+/// Puts the code of the link into the form.
+pub(crate) async fn script() -> Response {
+    send(Answer::script(SCRIPT))
 }
 
 /// Makes the first space, signs its person in and shows their key.
@@ -161,7 +172,12 @@ fn ask(problem: &str, code: &str, name: &str, space: &str) -> Response {
             page.replace_range(at..at + from.len(), to);
         }
     }
-    bare(status, page)
+    let mut response = bare(status, page);
+    // The one script is that of the form. It is ours, and nothing that someone typed can be one.
+    let policy = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; \
+                  frame-ancestors 'none'; base-uri 'none'";
+    response.headers_mut().insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy));
+    response
 }
 
 fn gone() -> Response {
@@ -216,7 +232,7 @@ pub(crate) async fn list(
     let show = move |server: &Server| {
         let line = |line: &KeyLine| {
             let title = server.folder.keys().title(&line.workspace)?;
-            Ok(json!({"address": line.workspace, "title": title, "name": line.name, "role": line.role}))
+            Ok(json!({"address": line.workspace, "name": title, "you": line.name, "role": line.role}))
         };
         lines.iter().map(line).collect::<Result<Vec<_>, Refused>>()
     };
@@ -226,7 +242,7 @@ pub(crate) async fn list(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NewSpace {
-    title: String,
+    name: String,
 }
 
 /// Makes one more space for a person who looks after this one. The answer never says whether others have the name.
@@ -237,7 +253,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
         let help = "only a person who looks after a space makes another one: ask one of them";
         return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help));
     }
-    let NewSpace { title: typed } = read(sent).await?;
+    let NewSpace { name: typed } = read(sent).await?;
     let title = title(&typed).map_err(Refused::invalid)?;
     let (own, shown) = (Arc::clone(&server), title.clone());
     let make = move |caller: &Caller| {
@@ -245,7 +261,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
         Ok(own.folder.add_space(&title, &from.name, Some(from))?)
     };
     let (line, secret) = caller.run(&server, make).await?.ok_or_else(Refused::no_key)?;
-    let made = json!({"address": line.workspace, "title": shown, "name": line.name, "secret": secret});
+    let made = json!({"address": line.workspace, "name": shown, "you": line.name, "secret": secret});
     let mut response = crate::routes::Json(made).into_response();
     if server.sessions.is_open(&parts.headers) {
         let cookie = server.sessions.sign_in(&parts.headers, &line, server.clock())?.0;

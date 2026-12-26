@@ -111,7 +111,7 @@ async fn listen(
             if server.secure { "https://YOUR.ADDRESS".to_owned() } else { format!("http://{address}") };
         eprintln!(
             "factkeep: open this link to make your first space. It works once, for 10 minutes:\n\n  \
-             {place}/begin?code={code}\n"
+             {place}/begin#{code}\n"
         );
     }
 

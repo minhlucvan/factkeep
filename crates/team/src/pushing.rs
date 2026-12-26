@@ -279,7 +279,7 @@ fn change(
     let kind = if is_agent(who) || !rests_on.is_empty() { Kind::Derived } else { Kind::Asserted };
     let source = |link: Dependency| Source { key: link.key, version: Some(link.version) };
     let set = Fields {
-        value: Some(made.artifact.clone()),
+        value: Some(from_file(&made.artifact, before)),
         kind: Some(kind),
         status: Some(Status::Supported),
         rests_on: Some(rests_on.into_iter().map(source).collect()),
@@ -287,6 +287,21 @@ fn change(
         ..Fields::default()
     };
     Change { key: made.key.clone(), saw: made.saw, set }
+}
+
+/// An artifact that says which file of a folder outside it is, if the version before did. Whoever changes a page need not
+/// know of the folder, and without this it would lose its file.
+fn from_file(artifact: &Value, before: Option<&Record>) -> Value {
+    let read = |value: &Value| {
+        Artifact::read(&Fact::new(value.clone(), Kind::Derived, Status::Proposed)).and_then(Result::ok)
+    };
+    let file = before.and_then(|before| read(&before.fact.value)?.from_file);
+    match (file, read(artifact)) {
+        (Some(file), Some(new)) if new.from_file.is_none() => {
+            Artifact { from_file: Some(file), ..new }.to_value()
+        }
+        _ => artifact.clone(),
+    }
 }
 
 fn is_text(value: &Value) -> bool {

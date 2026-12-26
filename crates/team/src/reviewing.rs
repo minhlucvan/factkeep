@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::Decision;
 use factkeep_contract::{
-    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Key, Kind, Page, Record, Review, State, Status,
-    Store, Task, Tip, Version, Write, is_kept,
+    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Page, Record, Review, State,
+    Status, Store, Task, Tip, Version, Write, is_kept,
 };
 use factkeep_core::{Approval, Standing, approval, blocks, find, standing, verdicts};
 
@@ -36,7 +36,7 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) {
+        if is_kept(key) && !Folder::is_place(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));

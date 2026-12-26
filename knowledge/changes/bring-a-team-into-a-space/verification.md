@@ -1,5 +1,7 @@
 # Verification
 
+Each part adds its own heading.
+
 ## Red
 
 ### The invented company, 4.4
@@ -61,5 +63,19 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
-
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+
+## Part 0: shared shapes
+
+**Red.** `cargo test -p factkeep-contract` before the names were known: `31 passed; 3 failed`. After that, `cargo test -p factkeep-team --test spaces`:
+
+```text
+test result: FAILED. 2 passed; 4 failed; 3 ignored
+```
+
+- A rule of a folder could not be stored: "holds `_folder` beside something else".
+- A page lost its file outside when an agent changed it.
+
+**Green.** Both pass, with every other test of the two crates.
+
+**Not run.** The shapes of the requests are only written down. Nothing answers them yet.

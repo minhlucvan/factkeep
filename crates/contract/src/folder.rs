@@ -1,0 +1,156 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::artifact::{InvalidShape, unwrap, wrap};
+use crate::reserved::FOLDER;
+use crate::{Fact, Key, path};
+
+/// The rule of a folder outside that stays in step with this workspace. It is the value of a fact at
+/// `sys/folders/NAME`, under the name `_folder`.
+///
+/// An agent may suggest one. Only a version that a person approved counts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Folder {
+    /// The parts that come in. Whatever is in none of them stays out.
+    pub parts: Vec<Part>,
+    /// What stays out, for the person who reads the rule. It changes nothing, because only the parts come in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub out: Vec<LeftOut>,
+}
+
+/// A part of the folder that comes in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    /// Its path from the top of the folder, such as `Notes/Weekly`. The whole folder is `.`.
+    pub path: String,
+    /// Its pages lie below this key.
+    pub to: Key,
+    /// How many files it had when the rule was suggested.
+    pub files: u32,
+}
+
+/// A part of the folder that stays out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeftOut {
+    /// Its path from the top of the folder.
+    pub path: String,
+    /// Why.
+    pub why: String,
+}
+
+/// The file of a folder outside that a page is. It stays with the page in every version, also after a change here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FromFile {
+    /// The rule of the folder, such as `sys/folders/shop`.
+    pub folder: Key,
+    /// The path from the top of the folder, exactly as it is there.
+    pub path: String,
+    /// The SHA-256 of the bytes that last came from there, as 64 lower case hex digits. A version came from the folder
+    /// if it holds these bytes, so nobody takes the change of a person for one of the folder.
+    pub sha256: String,
+}
+
+impl Folder {
+    /// Every rule is directly below this key.
+    pub const SCOPE: &str = "sys/folders";
+    /// What the path of the whole folder is.
+    pub const WHOLE: &str = ".";
+
+    /// Whether the rule of a folder can be at this key.
+    pub fn is_place(key: &Key) -> bool {
+        key.as_str().rsplit_once('/').is_some_and(|(place, _)| place == Self::SCOPE)
+    }
+
+    /// Reads the rule in a fact. `None` means that the fact is no rule of a folder.
+    pub fn read(fact: &Fact) -> Option<Result<Self, InvalidShape>> {
+        Self::read_value(&fact.value)
+    }
+
+    pub(crate) fn read_value(value: &Value) -> Option<Result<Self, InvalidShape>> {
+        Some(unwrap::<Self>(value, FOLDER)?.and_then(|folder| match folder.problem() {
+            Some(problem) => Err(InvalidShape { mark: FOLDER, problem }),
+            None => Ok(folder),
+        }))
+    }
+
+    /// The value to store.
+    pub fn to_value(&self) -> Value {
+        wrap(self, FOLDER)
+    }
+
+    fn problem(&self) -> Option<String> {
+        if self.parts.is_empty() {
+            return Some("it names no part of the folder: say what comes in, and where it goes".into());
+        }
+        let paths = self.parts.iter().map(|part| &part.path).chain(self.out.iter().map(|out| &out.path));
+        let wrong = paths.filter(|path| *path != Self::WHOLE).find_map(|path| path::problem([path.as_str()]));
+        wrong.or_else(|| {
+            let part = self.parts.iter().find(|part| part.to.is_within(&Key::known("sys".into())))?;
+            Some(format!(
+                "`{}` would go to `{}`, which belongs to Factkeep: use another key",
+                part.path, part.to
+            ))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::{Kind, Status, StoreError, Write, belongs_to_tasks, is_kept};
+
+    fn key(text: &str) -> Key {
+        Key::parse(text).unwrap()
+    }
+
+    fn rule(path: &str, to: &str) -> Folder {
+        let out = LeftOut { path: "raw".into(), why: "raw data".into() };
+        Folder { parts: vec![Part { path: path.into(), to: key(to), files: 41 }], out: vec![out] }
+    }
+
+    fn fact(value: Value) -> Fact {
+        Fact::new(value, Kind::Asserted, Status::Proposed)
+    }
+
+    #[test]
+    fn a_rule_is_read_as_it_was_written() {
+        for path in [".", "Notes/Weekly plan"] {
+            let rule = rule(path, "notes");
+            assert_eq!(Folder::read(&fact(rule.to_value())), Some(Ok(rule)));
+        }
+        assert_eq!(Folder::read(&fact(json!(1))), None);
+    }
+
+    #[test]
+    fn a_rule_that_leads_astray_is_refused() {
+        let none = Folder { parts: Vec::new(), out: Vec::new() };
+        for (wrong, says) in [
+            (rule("../other", "notes"), "`..`"),
+            (rule("/etc", "notes"), "empty name"),
+            (rule("notes", "sys/tasks"), "belongs to Factkeep"),
+            (none, "names no part"),
+        ] {
+            let refused = Folder::read(&fact(wrong.to_value())).unwrap().unwrap_err().to_string();
+            assert!(refused.contains(says), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_rule_has_a_place_of_its_own() {
+        let at = key("sys/folders/shop");
+        assert!(Folder::is_place(&at) && is_kept(&at));
+        assert!(!belongs_to_tasks(&at), "an agent may suggest one");
+        assert!(!Folder::is_place(&key("sys/folders/shop/more")) && !Folder::is_place(&key("notes/shop")));
+        let write = |key: &Key, value| Write { key: key.clone(), fact: fact(value) }.check();
+        write(&at, rule(".", "notes").to_value()).unwrap();
+        for (key, value) in [(&at, json!(1)), (&key("notes/shop"), rule(".", "notes").to_value())] {
+            assert!(matches!(write(key, value), Err(StoreError::WrongFolder { .. })), "{key}");
+        }
+    }
+}

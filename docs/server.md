@@ -270,7 +270,7 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
 - **One browser can be signed in to several.** Open `/sign-in` and give the key of the next one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
-- **Make one more** with `POST /api/spaces`, if you look after a space. The answer has its key, once. From your first space, 100 can be made.
+- **Make one more** with `POST /v1/spaces`, if you look after a space. The answer has its key, once. From your first space, 100 can be made.
 - **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
 - **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.
 
@@ -351,8 +351,9 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `GET /healthz` | Says that the server runs. It needs no key |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
-| `GET /api/spaces` | The spaces that this browser or key opens: `{"spaces": [{"address", "title", "name", "role"}]}` |
-| `POST /api/spaces` | Makes a space from `{"title": "..."}`, for a person with `manage` and their own key. It answers `address`, `title`, `name` and, once, `secret`. A browser is then signed in to it |
+| `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
+| `POST /v1/spaces` | Makes a space from `{"name": "..."}`, for a person with `manage` and their own key. It answers `address`, `name`, `you` and, once, your key as `secret`. A browser is then signed in to it |
+| `GET /begin`, `POST /begin` | The page of the link, and its form with `code`, `name` and `space`. The code stands behind `#` in the link, so it is in no log. Once it is used or older than 10 minutes, both answer 410 |
 | `GET /sign-in`, `POST /sign-in`, `POST /sign-out` | The page for a key, the form of it with `key` and `to`, and the way out |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
@@ -364,7 +365,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | Status | Code | What to do |
 | --- | --- | --- |
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
-| 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/api/spaces` lists yours |
+| 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/v1/spaces` lists yours |
 | 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
 | 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
@@ -377,6 +378,32 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
 | 429, 503 | `busy` | Wait as long as `Retry-After` says, then try again |
+
+### Routes that are not built yet
+
+These come with the change `bring-a-team-into-a-space`. **None of them answers yet.** They stand here so that the pages, the commands and the server are built for the same ones. Each leaves this list when it works. All take `POST` with JSON and need a key, unless the line says otherwise.
+
+| Route | Needs | Takes | Gives |
+| --- | --- | --- | --- |
+| `/v1/team/ask_page` | `work`, a person | `page` with key and version, `for`, `question` | `question`, the key of its task |
+| `/v1/team/reply` | `work`, and the claim | `held`, `text`, `rests_on` | The task, which is done. It is the one thing that an agent may write that only sees |
+| `/v1/team/under` | `read` | `page` | The questions under a page with their answers, and the newest version of the page |
+| `/v1/team/keep` | `work`, a person | `question`, `saw`, `page` as the version that was read, `text` | The new version of the page |
+| `/v1/team/make_work` | `work`, a person | `question`, `saw`, `for`, `title`, `goal`, `needs_yes` | The task |
+| `/v1/team/close` | `work`, a person | `question`, `saw` | Nothing |
+| `/v1/team/assign` | `work` | Each task can also say `needs_yes` | As today |
+| `/v1/team/agents` | `read` | Nothing | Each agent: the version that counts and the one that waits, its place, tools and window, how it stands, its trial, and when it was last heard from |
+| `/v1/team/member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
+| `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |
+| `/v1/team/seen` | `read`, a person | `upto`, and `page` for only one | Nothing |
+| `/v1/team/journal` | `read` | `by`, `before`, `limit` | Who did what, the newest first, and `next` |
+| `/v1/members` | `read` | Nothing | People and agents in one list: `name`, `role`, `heard_at`, `quiet`, and for an agent `stands` |
+| `/v1/members/role` | `manage` | `name`, `role` | The member. The last person who may `manage` keeps that role: 409 `last_one` |
+| `/v1/start` | `read` | `agent` | The text to paste, without a key |
+
+- **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
+- **An agent whose place is `sees`** gets 403 `only_sees` for whatever it writes, except `claim`, `renew`, `reply` and `give_up` of a question under a page.
+- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else.
 
 ## Limits
 

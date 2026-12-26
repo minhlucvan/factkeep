@@ -257,7 +257,7 @@ fn since(query: &str) -> Result<Option<CommitId>, Refused> {
     Ok(Some(CommitId(number)))
 }
 
-fn send(answer: Answer) -> Response {
+pub(crate) fn send(answer: Answer) -> Response {
     let headers = answer.headers();
     let mut response = Response::new(Body::from(answer.body));
     *response.status_mut() = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);

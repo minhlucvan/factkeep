@@ -27,11 +27,11 @@ impl New {
     }
 
     fn code(&self) -> &str {
-        self.link.split_once("code=").unwrap().1
+        self.link.split_once('#').unwrap().1
     }
 
     fn page(&self) -> Answer {
-        self.server.ask("GET", &self.link, &[HTML], b"")
+        self.server.ask("GET", "/begin", &[HTML], b"")
     }
 
     fn send(&self, code: &str, name: &str, space: &str) -> Answer {
@@ -44,7 +44,7 @@ fn begin(folder: &std::path::Path) -> (Server, String) {
     let server =
         Server::run(factkeep(&["server", "new", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"]));
     let start = std::time::Instant::now();
-    let whole = format!("http://{}/begin?code=", server.address);
+    let whole = format!("http://{}/begin#", server.address);
     let link = loop {
         assert!(start.elapsed() < WAIT, "no link: {:?}", server.log.lock().unwrap());
         let line = server
@@ -54,7 +54,7 @@ fn begin(folder: &std::path::Path) -> (Server, String) {
             .iter()
             .find_map(|line| line.split_once(&whole).map(|(_, code)| code.to_owned()));
         if let Some(code) = line {
-            break format!("/begin?code={code}");
+            break format!("/begin#{code}");
         }
         thread::sleep(std::time::Duration::from_millis(5));
     };
@@ -93,6 +93,10 @@ fn the_first_space_is_made_in_the_browser() {
     let page = new.page().is(200);
     assert!(page.header("content-security-policy").unwrap().contains("default-src 'none'"));
     assert!(page.text().contains("name=\"name\"") && page.text().contains("name=\"space\""));
+    // The code stands behind `#`, which no browser sends. So it is in no log, and a script of ours puts it into the form.
+    assert!(!page.text().contains(new.code()) && page.text().contains("<script src=\"/begin.js\">"));
+    let script = new.server.ask("GET", "/begin.js", &[], b"").is(200);
+    assert!(script.header("content-type").unwrap().starts_with("text/javascript"));
     // A browser may load a link before anyone looks at it.
     let done = new.send(new.code(), "Zoë Đặng", "Larkmoor <b>Seeds</b>").is(200);
     let (page, cookie) = (done.text(), cookie(&done));
@@ -169,11 +173,14 @@ fn a_server_without_a_space_gives_a_new_link() {
     assert_eq!(server.ended(), Some(0));
     let (server, newer) = begin(&temp.path().join("team"));
     assert_ne!(link, newer);
-    server.ask("GET", &link, &[HTML], b"").is(410);
-    server.ask("GET", &newer, &[HTML], b"").is(200);
+    server.ask("GET", "/begin", &[HTML], b"").is(200);
+    let form = |link: &str| format!("code={}&name=Ana&space=Seeds", link.split_once('#').unwrap().1);
+    let send = |link: &str| server.ask("POST", "/begin", &origin(&server.address), form(link).as_bytes());
+    send(&link).is(410);
+    send(&newer).is(200);
     // A server that was started without this command has no link at all.
     let other = Folder::new().serve();
-    other.ask("GET", "/begin?code=", &[HTML], b"").is(410);
+    other.ask("GET", "/begin", &[HTML], b"").is(410);
 }
 
 /// Scenario: spaces: One browser, two spaces
@@ -216,8 +223,8 @@ fn a_browser_has_the_right_of_each_space() {
         assert_ne!(server.ask("GET", &format!("/{part}"), &[], b"").status, 200, "a stranger gets {part}");
     }
 
-    let spaces = get(&server, &both, "/api/spaces").is(200).json();
-    let line = |address: &str, role: &str| json!({"address": address, "title": address, "name": "people/ana", "role": role});
+    let spaces = get(&server, &both, "/v1/spaces").is(200).json();
+    let line = |address: &str, role: &str| json!({"address": address, "name": address, "you": "people/ana", "role": role});
     assert_eq!(spaces, json!({"spaces": [line("acme", "manage"), line("beta", "read")]}));
     // It can leave one and stay in the other.
     let headers = [("Cookie", &*both), origin(&server.address)[0]];
@@ -229,7 +236,7 @@ fn a_browser_has_the_right_of_each_space() {
     said(&["server", "key", "end", "--workspace", "acme", "--name", "people/ana", "--dir", folder.text()]);
     get(&server, &both, "/s/beta/v1/me").is(200);
     get(&server, &both, "/s/acme/v1/me").refused(401, "no_key");
-    assert_eq!(get(&server, &both, "/api/spaces").json()["spaces"], json!([line("beta", "read")]));
+    assert_eq!(get(&server, &both, "/v1/spaces").json()["spaces"], json!([line("beta", "read")]));
 }
 
 /// Scenario: spaces: Someone names another space
@@ -255,7 +262,7 @@ fn a_refusal_does_not_say_whether_there_is_a_space() {
         ("GET", ""),
         ("POST", "/v1/store/commit"),
         ("POST", "/mcp"),
-        ("POST", "/api/spaces"),
+        ("POST", "/v1/spaces"),
         ("POST", "/sign-out"),
     ] {
         for headers in [
@@ -288,17 +295,17 @@ fn a_second_space_says_nothing_about_others() {
     let cookie_ = cookie(&first);
     let own = origin(&new.server.address)[0];
     let add = |headers: &[(&str, &str)], path: &str, title: &str| {
-        new.server.ask("POST", path, headers, json!({"title": title}).to_string().as_bytes())
+        new.server.ask("POST", path, headers, json!({"name": title}).to_string().as_bytes())
     };
     // Someone else has a space with this name, and it cannot be seen here.
-    let made = add(&[("Cookie", &cookie_), own], "/api/spaces", "Private").is(200);
+    let made = add(&[("Cookie", &cookie_), own], "/v1/spaces", "Private").is(200);
     let other = made.json();
     let hers = cookie(&made);
     let bearer = format!("Bearer {}", key(&first.text()));
-    let same = add(&[("Authorization", &bearer)], "/api/spaces", "Private").is(200);
+    let same = add(&[("Authorization", &bearer)], "/v1/spaces", "Private").is(200);
     assert!(same.header("set-cookie").is_none(), "a program has no browser");
     let same = same.json();
-    assert_eq!((&same["title"], &other["title"]), (&json!("Private"), &json!("Private")));
+    assert_eq!((&same["name"], &other["name"]), (&json!("Private"), &json!("Private")));
     assert_ne!(same["address"], other["address"]);
     assert_eq!(
         same.as_object().unwrap().keys().collect::<Vec<_>>(),
@@ -307,8 +314,8 @@ fn a_second_space_says_nothing_about_others() {
 
     let place = format!("/s/{}", other["address"].as_str().unwrap());
     assert_eq!(get(&new.server, &hers, &format!("{place}/v1/me")).is(200).json()["role"], "manage");
-    let titles = get(&new.server, &hers, "/api/spaces").is(200).json();
-    let titles: Vec<_> = titles["spaces"].as_array().unwrap().iter().map(|space| &space["title"]).collect();
+    let titles = get(&new.server, &hers, "/v1/spaces").is(200).json();
+    let titles: Vec<_> = titles["spaces"].as_array().unwrap().iter().map(|space| &space["name"]).collect();
     assert_eq!(titles, ["Seeds", "Private"]);
     // Whoever logs in hears the name that people use.
     let secret = other["secret"].as_str().unwrap();
@@ -319,9 +326,9 @@ fn a_second_space_says_nothing_about_others() {
     let keys = said(&["server", "key", "list", "--dir", &new.folder()]);
     assert!(keys.contains("(Private)") && keys.contains("(Seeds)"), "{keys}");
     // A name that says nothing is refused before anything is made, and only who looks after a space makes one.
-    add(&[("Authorization", &bearer)], "/api/spaces", " ").refused(400, "invalid");
+    add(&[("Authorization", &bearer)], "/v1/spaces", " ").refused(400, "invalid");
     let address =
-        get(&new.server, &hers, "/api/spaces").json()["spaces"][0]["address"].as_str().unwrap().to_owned();
+        get(&new.server, &hers, "/v1/spaces").json()["spaces"][0]["address"].as_str().unwrap().to_owned();
     for (name, role) in [("people/bo", "approve"), ("agents/a", "work")] {
         let args = [
             "server",
@@ -337,9 +344,9 @@ fn a_second_space_says_nothing_about_others() {
             &new.folder(),
         ];
         let bearer = format!("Bearer {}", said(&args).trim());
-        add(&[("Authorization", &bearer)], "/api/spaces", "More").refused(403, "forbidden");
+        add(&[("Authorization", &bearer)], "/v1/spaces", "More").refused(403, "forbidden");
     }
-    add(&[("Cookie", &hers), ("Origin", "http://example.com")], &format!("{place}/api/spaces"), "More")
+    add(&[("Cookie", &hers), ("Origin", "http://example.com")], &format!("{place}/v1/spaces"), "More")
         .refused(403, "forbidden");
 }
 

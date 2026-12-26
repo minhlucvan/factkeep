@@ -105,7 +105,7 @@ impl Sessions {
             (None, _) => Err(Refused::invalid_as(
                 "which_space",
                 "this browser is signed in to more than one space: begin the path with /s/ and the address of the \
-                 one you mean. /api/spaces lists them",
+                 one you mean. /v1/spaces lists them",
             )),
         })
     }
