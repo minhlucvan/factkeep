@@ -219,6 +219,7 @@ Whoever has a key can use it. Keep your own in a password manager and not in a f
 
 - **To a person:** share it through a password manager, not in a chat or an email.
 - **To an agent:** on a computer where a person is logged in it needs none, and types [`factkeep login --as`](commands.md#login). Elsewhere, put the key where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
+- **The login of a computer or an agent never does more than the key it came from.** If a person may only read from now on, so may all of theirs, at once.
 - **One for each place:** you can make several keys with the same name, and each stays good.
 - **With an end:** "Days until it ends" in the browser, or `--days 90`, ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
 
@@ -352,6 +353,8 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
+| `POST /v1/members` | Everyone with a good key here: `name`, `role`, and for an agent how it `stands` |
+| `POST /v1/members/role` | Says what a person may do from now on: `name` and `role`. It needs `manage` and your own key. All their computers and agents follow at once. The place of an agent stands in its handbook instead |
 | `POST /v1/spaces` | Makes a space from `{"name": "..."}`, for a person with `manage` and their own key. It answers `address`, `name`, `you` and, once, your key as `secret`. A browser is then signed in to it |
 | `GET /begin`, `POST /begin` | The page of the link, and its form with `code`, `name` and `space`. The code stands behind `#` in the link, so it is in no log. Once it is used or older than 10 minutes, both answer 410 |
 | `GET /sign-in`, `POST /sign-in`, `POST /sign-out` | The page for a key, the form of it with `key` and `to`, and the way out |
@@ -374,6 +377,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |
 | 409 | `locked` | Another task holds what you push to. Wait until it is done, and push again |
+| 409 | `last_one` | Nobody else looks after this space. Give someone else the role `manage` first. The message names one, if there is one |
 | 409 | `taken`, `not_ready` | Claim another task |
 | 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
@@ -397,8 +401,7 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 | `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |
 | `/v1/team/seen` | `read`, a person | `upto`, and `page` for only one | Nothing |
 | `/v1/team/journal` | `read` | `by`, `before`, `limit` | Who did what, the newest first, and `next` |
-| `/v1/members` | `read` | Nothing | People and agents in one list: `name`, `role`, `heard_at`, `quiet`, and for an agent `stands` |
-| `/v1/members/role` | `manage` | `name`, `role` | The member. The last person who may `manage` keeps that role: 409 `last_one` |
+| `/v1/members` | `read` | It answers already. Later it also says when an agent was last heard from, as `heard_at` and `quiet` | |
 | `/v1/start` | `read` | `agent` | The text to paste, without a key |
 
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.

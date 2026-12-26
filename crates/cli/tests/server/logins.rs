@@ -200,6 +200,8 @@ impl World<'_> {
             ("POST", "/api/join/allow", json!({"code": "BBBB-BBBB"}), 403),
             ("POST", "/api/join/refuse", json!({"code": "BBBB-BBBB"}), 403),
             ("GET", "/v1/spaces", Value::Null, 200),
+            ("POST", "/v1/members", json!({}), 200),
+            ("POST", "/v1/members/role", json!({"name": "people/ana", "role": "manage"}), 403),
             ("POST", "/v1/spaces", json!({"name": "Mine"}), 403),
             ("GET", "/api/logins", Value::Null, 403),
             ("POST", "/api/logins/end", json!({"id": ana_id}), 403),

@@ -34,11 +34,11 @@ const STEPS: [&str; 4] = [
     ) STRICT",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
-/// A key ends with the key that it came from, and that one with its own. There are never more than two above.
+/// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
 const LINES: &str = "SELECT k.id, k.workspace, k.name, k.role, k.made_at,
         (SELECT min(a.ends_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
         (SELECT min(a.ended_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
-        k.parent, k.owner, k.computer
+        k.parent, k.owner, k.computer, p.role, (SELECT g.role FROM keys g WHERE g.id = p.parent)
     FROM keys k LEFT JOIN keys p ON p.id = k.parent";
 /// Each name of an agent belongs to whoever logged in as it last.
 const OWNERS: &str = "SELECT name, owner, max(rowid) FROM keys
@@ -94,6 +94,17 @@ pub(crate) enum Naming {
     TooMany,
     /// The key that asked has ended meanwhile.
     Ended,
+}
+
+/// What came of a change to who may do what in a workspace.
+pub(crate) enum Change {
+    Done,
+    /// Nobody would look after the workspace any more. Someone else in it, if there is one.
+    LastOne(Option<Key>),
+    /// There is no such person or key in this workspace.
+    Unknown,
+    /// Whoever asked has lost the right meanwhile.
+    Lost,
 }
 
 impl KeyLine {
@@ -320,6 +331,56 @@ impl Keys {
         owner(&self.lock(), workspace, name)
     }
 
+    /// Says what a person may do from now on, with every key that they have here. What came from those keys follows.
+    pub(crate) fn set_role(&self, from: &KeyLine, name: &Key, role: Role) -> Result<Change, Error> {
+        self.change(from, |change, own| {
+            let (theirs, others): (Vec<_>, Vec<_>) = own.into_iter().partition(|line| line.name == *name);
+            if theirs.is_empty() {
+                return Ok(Change::Unknown);
+            }
+            if role < Role::Manage && !others.iter().any(|line| line.role == Role::Manage) {
+                return Ok(Change::LastOne(others.into_iter().next().map(|line| line.name)));
+            }
+            for line in theirs {
+                change
+                    .execute("UPDATE keys SET role = ?2 WHERE id = ?1", params![line.id, word(role)])
+                    .map_err(failed)?;
+            }
+            Ok(Change::Done)
+        })
+    }
+
+    /// Ends a key of the workspace of `from`, which stays good. So someone still looks after it.
+    pub(crate) fn end_other(&self, from: &KeyLine, id: &str) -> Result<Change, Error> {
+        self.change(from, |change, _| {
+            let now = (self.clock)().as_millis();
+            let ended = change.execute(
+                "UPDATE keys SET ended_at = coalesce(ended_at, ?3) WHERE id = ?1 AND workspace = ?2",
+                params![id, from.workspace, now],
+            );
+            Ok(if ended.map_err(failed)? == 0 { Change::Unknown } else { Change::Done })
+        })
+    }
+
+    /// Does something for a key that may manage, if it still may, and with nobody else in between. It gets the good own
+    /// keys of the people in that workspace.
+    fn change(
+        &self,
+        from: &KeyLine,
+        then: impl FnOnce(&Connection, Vec<KeyLine>) -> Result<Change, Error>,
+    ) -> Result<Change, Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        let mut own = self.good_in(&change, &from.workspace)?;
+        own.retain(KeyLine::is_own);
+        if !own.iter().any(|line| line.id == from.id && line.role == Role::Manage) {
+            return Ok(Change::Lost);
+        }
+        let done = then(&change, own)?;
+        change.commit().map_err(failed)?;
+        Ok(done)
+    }
+
     /// Refuses one more login if this person has as many good ones as one may have.
     fn has_room(&self, connection: &Connection, from: &KeyLine) -> Result<(), Error> {
         let good = self.good_in(connection, &from.workspace)?;
@@ -484,12 +545,17 @@ fn line(row: &Row<'_>) -> rusqlite::Result<KeyLine> {
             .map(|millis| Timestamp::from_millis(millis).map_err(|_| wrong(column)))
             .transpose()
     };
-    let role: String = row.get(3)?;
+    let role = |column: usize| {
+        let role = row.get::<_, Option<String>>(column)?;
+        role.map(|role| serde_json::from_value::<Role>(role.into()).map_err(|_| wrong(column))).transpose()
+    };
+    let above = [role(10)?, role(11)?];
+    let own = role(3)?.ok_or_else(|| wrong(3))?;
     Ok(KeyLine {
         id: row.get(0)?,
         workspace: row.get(1)?,
         name: known_as(row, 2)?.ok_or_else(|| wrong(2))?,
-        role: serde_json::from_value(role.into()).map_err(|_| wrong(3))?,
+        role: above.into_iter().flatten().fold(own, Role::min),
         made_at: moment(4)?.ok_or_else(|| wrong(4))?,
         ends_at: moment(5)?,
         ended_at: moment(6)?,

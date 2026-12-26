@@ -26,6 +26,10 @@ Four did not know `server new`, one asked `/s/ADDRESS/v1/join` and got 401, and 
 
 A walk by hand in a browser then found what these tests had missed: in a browser with two spaces, the page got neither its script nor its style, because their addresses name no space. The test that now looks for this failed first.
 
+### The members of a space, 4.1b
+
+`cargo test -p factkeep --test server members`: `0 passed; 4 failed`. The routes were not there.
+
 ## Broken on purpose
 
 ### The invented company, 4.4
@@ -53,6 +57,16 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 | Someone who may only approve makes a space | `a_second_space_says_nothing_about_others` |
 | Another website sends the form of the link | `the_link_works_once` |
 
+### The members of a space, 4.1b
+
+| Broken | Noticed by |
+| --- | --- |
+| The last person who looks after a space may leave | `someone_always_looks_after_a_space` |
+| The login of a computer keeps a right that the person lost | `a_login_may_never_do_more_than_the_person` |
+| Whoever lost the right a moment ago still uses it | `two_who_take_it_from_each_other_leave_one` |
+| The login of a computer counts as someone who looks after the space | `a_login_may_never_do_more_than_the_person` |
+| The file of the keys ends a key of another space | Nobody. The route looks at the space before that, so this is a second lock |
+
 ## Green
 
 ### The invented company, 4.4
@@ -62,6 +76,10 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 ### How a space begins, 4.1
 
 `cargo xtask verify`, 26 December 2026: 1538 passed, 0 failed, 234 ignored. The 15 walks in a browser passed before the last change to the link, which I then went through by hand.
+
+### The members of a space, 4.1b
+
+`cargo xtask verify`, 26 December 2026: 1542 passed, 0 failed, 234 ignored.
 
 ### Hooks in real windows, 4.2a
 

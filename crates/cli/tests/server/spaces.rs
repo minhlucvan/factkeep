@@ -226,6 +226,15 @@ fn a_browser_has_the_right_of_each_space() {
     let spaces = get(&server, &both, "/v1/spaces").is(200).json();
     let line = |address: &str, role: &str| json!({"address": address, "name": address, "you": "people/ana", "role": role});
     assert_eq!(spaces, json!({"spaces": [line("acme", "manage"), line("beta", "read")]}));
+    // Something that was stored in one space and is shown in a frame has no origin. It writes in none, and reads none.
+    for from in ["null", "http://example.com"] {
+        for place in ["/s/acme", "/s/beta"] {
+            let headers = [("Cookie", &*both), ("Origin", from)];
+            for path in ["/v1/store/commit", "/v1/spaces", "/sign-out", "/api/decide"] {
+                server.ask("POST", &format!("{place}{path}"), &headers, b"{}").refused(403, "forbidden");
+            }
+        }
+    }
     // It can leave one and stay in the other.
     let headers = [("Cookie", &*both), origin(&server.address)[0]];
     server.ask("POST", "/s/beta/sign-out", &headers, b"").is(303);
