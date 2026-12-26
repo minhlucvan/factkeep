@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 factkeep-contract.workspace = true
 pulldown-cmark.workspace = true
+similar.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

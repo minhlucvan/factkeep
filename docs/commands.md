@@ -65,6 +65,7 @@ END
 | `factkeep login` | [Logs this computer in](#login) to a server, or an agent | no |
 | `factkeep start` | Prints an [order for an agent](#start), such as to set up a project | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
+| `factkeep folder` | Keeps a folder of notes and the pages of a server in step. See [folder](#folder) | after a person approved it |
 | `factkeep inbox` and [16 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
@@ -411,6 +412,25 @@ factkeep review --by Mai
 | `--watch` | Goes on, and copies what is new every few seconds until you press Ctrl-C |
 
 With `--json`, `commits` is how many commits were made now, `edge` says how far the copy goes, and `pushed` where it was sent. `--store`, `--as-of` and `--public-by` do not work here.
+
+### folder
+
+`factkeep folder` keeps a folder of a person and the pages of a space in step, in both directions. [A folder in step](folder.md) shows it from the first step.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep folder look FOLDER` | Counts what could come in, and names what never does. It sends nothing |
+| `factkeep folder suggest NAME FOLDER --part PATH=KEY` | Hands in the rule at `sys/folders/NAME`. A person must approve it. `--part` can be repeated, and `--out PATH=WHY` leaves something out |
+| `factkeep folder sync NAME` | Does one round. The first time on a computer, write the folder after the name |
+| `factkeep folder status NAME` | Says what a round would do, and changes nothing |
+
+| Option of `sync` | Meaning |
+| --- | --- |
+| `--watch` | Goes on, and looks again every few seconds until you press Ctrl-C |
+| `--gone NUMBER` | Agrees that so many are gone at once |
+| `--dry-run` | The same as `status` |
+
+`sync` and `status` end with 1 if something waits for a person. The text shows the first 20 names of a kind, and `--json` has all of them.
 
 ## Work in a team
 
@@ -893,13 +913,14 @@ The message can change between releases. The code does not. `current` is there w
 | `forbidden` | Your key does not allow this. Only a [server](server.md) says so | Ask for another key, or leave the status out so that a person can accept it |
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
 | `no_key` | There is no key for this server, or it is wrong or has ended | Run `factkeep login`, or ask for a new key |
-| `no_agent` | You are an agent and have not logged in, so nothing was done in the name of your owner | Run the line in the message: `factkeep login --as agents/NAME` |
+| `no_agent` | You are an agent and have not logged in, or a person or another agent runs `folder sync` than the one that the rule names. Nothing was done | Run the line in the message: `factkeep login --as agents/NAME` |
 | `not_confirmed` | A first copy needs a yes. Nothing was copied | Read what would be copied and who can read it, then add `--yes` |
 | `edge` | A copy cannot be made or pushed like this | Do what the message says. What was copied before is still there |
 | `foreign_commit` | Someone else wrote where only `factkeep edge` may write. Nothing was copied | Keep what you need of it, in Git on another branch, and begin a new copy in an empty place |
 | `away` | The server gave no answer during a copy, or a push failed | Look at the line and the message, then run the same command again. It goes on where it stopped |
 | `network` | The server gave no answer that Factkeep can read | Check the address and the line. If you wrote something, look before you do it again |
-| `folder` | Something in the folder of a task must be put right | Do what the message says. Nothing was sent |
+| `folder` | Something in the folder of a task, or of `factkeep folder`, must be put right | Do what the message says. Nothing was sent |
+| `not_approved` | No person has approved what may come in from this folder. Nothing was sent | Ask a person to read the version in the message and to approve it |
 | `disk` | A file could not be read or written | Look at its rights and the free space, then type the same command again |
 | `lost` | Your claim is over | Keep your files, and run `factkeep pull` in the folder |
 | `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |

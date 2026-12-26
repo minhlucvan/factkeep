@@ -61,6 +61,8 @@ One word for each thing, in code, specs and talk.
 | Outbox | The tasks that an agent asked for, and what it made that waits for approval | sent |
 | Ledger | The one place where the facts of a workspace are decided: the store of its server | master, primary |
 | Edge | A store that holds a copy of one scope of a ledger. Only `factkeep edge` writes it | mirror, replica |
+| Rule of a folder | Which parts of a folder on a computer come into a space, and what stays out. It counts after a person approved it | mapping, config |
+| Round | One look at a folder and its pages, that puts both in step | pass, cycle |
 | Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
 | Space | What people call a workspace on a server. It has a name for them, and an address that says nothing about it | room, organisation |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_artifact` | tag |

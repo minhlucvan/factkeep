@@ -34,20 +34,26 @@ So rights per space need no new check in each query. The alternative was rights 
 | same | in the trash | The file moves to a trash of ours beside our settings, never deleted |
 | gone | changed | Nothing is removed. It is asked |
 
-**The rule of the folder** is a value of ours, `_folder` at `sys/folders/NAME`: which parts come in, where each goes, and what stays out and why. An agent suggests it. Only a version that a person approved counts, and each change needs a new yes.
+Two changes are joined only in a file that may be written from a page. For all others a person is asked.
+
+**What both had last** stands in a record of the program on that computer, and nowhere else. A page says which file it came from and with which hash, but whoever may write a page may have written that. So where a page is written follows from the approved rule and the key of the page, or from that record. If the two disagree, nothing is written and `status` says so.
+
+**The trash of the space** is a mark on the page, `trashed`. A status could not say it: an agent may only write `proposed` on a server.
+
+**The rule of the folder** is a value of ours, `_folder` at `sys/folders/NAME`: which parts come in, where each goes, and what stays out and why. An agent suggests it, and the rule names that login in `kept_by`. No other one may keep the folder in step, or say on a server which file a page is. Only a version that a person approved counts, and each change needs a new yes.
 
 **What never leaves,** also if the rule names it. The program checks this, not the agent:
 
-- names that begin with a dot, what Git ignores, links that lead outside, and files that are neither text nor a picture
+- names that begin with a dot, what Git ignores, links, also those that stay inside, and files that are neither text nor a picture
 - files for keys and logins by name, and text that looks like a key. The file is held back and listed by name, without its content
 
 **What never comes back into the folder:** a file outside the parts of the rule; a file that gives orders to an agent or runs by itself, such as `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, scripts and settings. Else someone who can write a page could give orders to every agent in that folder. These come in to be read, and a change is shown as a suggestion with the text to copy.
 
-**Two more stops.** If more than 20 files and more than a tenth of a part are gone at once, nothing is moved to the trash and a person is asked: a disk may be missing. And a file that changed since the last look is never overwritten: it is read again right before writing.
+**Two more stops.** If more than 20 files and more than a tenth of a part are gone at once, or all of a part with two files or more, nothing is moved to the trash and a person is asked: a disk may be missing. `sync --gone 300` agrees to exactly 300. And a file that changed since the last look is never overwritten: it is read again right before writing.
 
 **Exactly the same.** A file comes back byte for byte if nobody changed it. The path is kept with the page, so names with capitals and spaces survive.
 
-**Who wrote it.** The name on a version is that of the login that sent it, with the words "from the folder". We cannot know who typed in the folder, so we never say it was the person.
+**Who wrote it.** The name on a version is that of the login that sent it, with the words "from the folder". We cannot know who typed in the folder, so we never say it was the person. For the same reason `sync` refuses the login of a person on a server.
 
 **Commands:** `factkeep folder look` counts and suggests, `suggest` hands in a rule, `sync` does one round, `sync --watch` goes on, and `status` says what is not in step. The page shows when the folder was last heard from.
 

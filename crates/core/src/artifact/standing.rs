@@ -104,6 +104,11 @@ pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Rec
     }
 }
 
+/// Whether a person made a decision. On a server the key proves the name, and the role lets nobody else decide.
+pub fn by_a_person(record: &Record) -> bool {
+    record.by.person.is_some() && record.by.agent.is_none()
+}
+
 /// What a person said last about each version, and in which commit. A version that nobody decided about, or whose
 /// approval no longer counts, is left out. The rule and `trusted` are those of [`standing`].
 pub fn verdicts(

@@ -5,13 +5,13 @@ Usage: factkeep [OPTIONS] <COMMAND>
 Commands. A key is like team/spend. team/ is all below:
   get      Show facts by key, all, or a linked page
     factkeep get team/spend
-  find     Find by words. Also --scope team/ --status stale --kind derived
+  find     By words. Also --scope team/ --status stale --kind derived
     factkeep find spend
   check    What needs attention
     factkeep check team/
   explain  What a fact rests on, and what rests on it
     factkeep explain team/pace
-  add      Add a fact, from a source or from other facts
+  add      Add a fact
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
     factkeep add team/pace --value 60 --kind derived --rests-on team/spend --text 'EUR a day'
   set      Change fields. --saw is the version you read. A new value needs --source or --rests-on again
@@ -28,6 +28,7 @@ Commands. A key is like team/spend. team/ is all below:
   review   --by NAME: approve in a browser
   server   Run a team server
   edge     Copy a server to Git
+  folder   Keep notes and a server in step
 For a team. Each --help has an example:
   login    https://SERVER: log in
   start    An order for an agent
@@ -37,7 +38,7 @@ For a team. Each --help has an example:
   renew    Hold it longer
   ask      Ask a person
   answer   Answer, as a person
-  approve  KEY --saw N: accept it
+  approve  KEY --saw N
   refuse   KEY WHY --saw N
   give-up  Give it back
   reply    Answer on a page

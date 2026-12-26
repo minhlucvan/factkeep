@@ -466,7 +466,7 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 | `/v1/start` | `read` | `agent` | The text to paste, without a key |
 
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
-- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
+- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, which is the only key below `sys` that this takes, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
 
 ## Limits
 

@@ -16,7 +16,7 @@ const KEEPER: &str = "say which login keeps the folder in step, such as `agents/
 pub struct Folder {
     /// The parts that come in. Whatever is in none of them stays out.
     pub parts: Vec<Part>,
-    /// What stays out, for the person who reads the rule. It changes nothing, because only the parts come in.
+    /// What stays out, and why, for the person who reads the rule. It holds inside a part too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out: Vec<LeftOut>,
     /// The login that keeps the folder in step, such as `agents/admin`. Nobody else can say which file a page is.

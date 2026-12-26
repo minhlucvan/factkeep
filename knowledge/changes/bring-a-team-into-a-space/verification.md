@@ -24,6 +24,71 @@ test result: FAILED. 3 passed; 6 failed; 0 ignored
 
 The three that passed only go through the list of files, which was empty.
 
+### The folder, 1.1 and 1.2
+
+The rules of task 1.1, before they were written. `a_long_text_is_looked_at_quickly` passed, since empty rules are fast:
+
+```text
+$ cargo test -p factkeep-core --test folder --no-fail-fast
+test files_for_keys_and_hidden_ones_never_leave ... FAILED
+test orders_and_programs_are_never_written ... FAILED
+test every_case_of_the_table ... FAILED
+test result: FAILED. 1 passed; 12 failed
+```
+
+The round of task 1.2, with a round that did nothing:
+
+```text
+$ cargo test -p factkeep-sync --test round
+test a_file_changes ... FAILED
+test a_key_stands_in_a_note ... FAILED
+test a_name_leads_outside ... FAILED
+test a_missing_disk_empties_nothing ... FAILED
+test result: FAILED. 2 passed; 21 failed
+```
+
+`a_key_that_comes_at_the_last_moment_stays` and `no_saved_text_is_lost_in_a_race` passed, since doing nothing loses nothing. The breaks below stand in for their red run.
+
+### The folder, 1.3
+
+With the shapes of 0.1, and without the new behaviour:
+
+```text
+$ cargo test -p factkeep-core --test folder
+test result: FAILED. 13 passed; 4 failed
+$ cargo test -p factkeep-sync --test round
+test result: FAILED. 30 passed; 12 failed
+```
+
+This run found a hole in 1.2: a page that changed the file name in itself got its text written into the file of another page.
+
+### The folder, 1.4
+
+The commands were there, and the server did not take the rule of a folder, although `docs/server.md` said so:
+
+```text
+$ cargo test -p factkeep --test server folders::
+test result: FAILED. 0 passed; 8 failed; 1 ignored
+{"code":"forbidden","message":"this is not allowed: `sys/folders/shop` belongs to Factkeep: ..."}
+```
+
+Seven failed for this reason. The eighth, with a store on the same computer, failed because the test had no Git repository. So it never had a red run of its own.
+
+Then `kept_by` came, first without a check of it:
+
+```text
+$ cargo test -p factkeep-sync --test round
+test another_login_keeps_nothing ... FAILED
+test a_name_leads_outside ... FAILED
+test result: FAILED. 42 passed; 2 failed
+$ cargo test -p factkeep --test server folders::
+test result: FAILED. 2 passed; 7 failed; 1 ignored
+```
+
+The second name was a surprise: a page with a path such as `../x` is no longer read as a page, so `status` did not list it any more. Looking at that showed one more fault, with a red run of its own: a page that gets no file was named only once, and never again.
+
+`a_folder_stays_with_its_space` has the same folder name in two spaces of one server. Nothing crossed, also before any change. Red was only its last part: the address without the space in it did not find the folder again.
+
 ### How a space begins, 4.1
 
 `cargo test -p factkeep --test server spaces`, before any code:
@@ -158,6 +223,58 @@ Each alone, and then taken back:
 | It is written over a folder in use | `it_is_written_once_and_never_over_something`, after it was made stricter |
 | An address that may be real | `no_address_in_it_is_real` |
 
+### The folder, 1.1 and 1.2
+
+Each was made in the code, and the tests were run again. All 21 were noticed.
+
+| What must never happen | Break | Noticed by |
+| --- | --- | --- |
+| A key or login file leaves | Names of key files are not looked at | `what_never_leaves_stays_also_if_the_rule_names_it` and 3 more |
+| | No text looks like a key | `a_key_stands_in_a_note` and 3 more |
+| | The text is not looked at again before it is sent | `a_key_that_comes_at_the_last_moment_stays` |
+| | Git is not asked, or not in a repository inside | `a_repository_in_the_folder_has_its_own_rules` |
+| | Links are followed | `a_link_leads_outside` |
+| A file outside the approved parts is written | The part of a path is not compared | `a_name_leads_outside` |
+| Orders, a script or settings are written | No file gives orders | `someone_rewrites_the_orders_of_the_agents` |
+| | Any ending is written | the same |
+| | What `CLAUDE.md` takes in is forgotten | the same |
+| | The right to run is not looked at | `a_file_with_the_right_to_run_is_never_written` |
+| A file that changed is overwritten | No look before the write | `someone_types_during_a_round` |
+| | The file that was swapped out is not looked at | `no_saved_text_is_lost_in_a_race` |
+| | A new file takes a name that is there | `someone_types_during_a_round` |
+| | Both changed, and the folder wins | `both_changed_and_neither_is_lost` |
+| | The page is not compared before it gets a version | `a_page_that_moves_meanwhile_is_not_overwritten` |
+| A missing disk empties the space | What cannot be read counts as gone | `what_cannot_be_read_is_not_gone` |
+| An untouched file comes back different | The end of a text is tidied | `untouched_files_come_back_the_same` |
+
+The table joins two of them in one line. The other three: a person is named as the writer, a new part does not read older pages, and two files take one key.
+
+### The folder, 1.3 and 1.4
+
+The 21 breaks above were made again in the new code, with 25 more. 45 of the 46 were noticed at once.
+
+| What must never happen | Break | Noticed by |
+| --- | --- | --- |
+| Something comes in without a yes | The newest rule counts, or an agent can say yes | `an_agent_suggests_a_rule` |
+| | What the rule keeps out comes in | `only_what_the_rule_names_comes_in` |
+| | Any login keeps the folder | `another_login_keeps_nothing` |
+| A page chooses its file | Its path is believed, at once or later | `a_page_names_the_file_of_another` |
+| | Its hash is believed | `a_page_has_a_forged_hash` |
+| | A claimed name comes before a real file, or two names that differ in capitals are two files | `names_that_differ_only_in_case` |
+| | A page with a bad path is not listed, or only once | `a_name_leads_outside` |
+| A change is lost | Lines beside each other are joined | `changes_that_do_not_touch_are_joined` |
+| | What was joined is forgotten when killed | `a_round_is_killed_at_every_call` |
+| | A file is taken away without a last look | `someone_types_before_a_file_goes_to_the_trash` |
+| | The trash has one place for each name | `a_page_in_the_trash_moves_its_file_to_a_trash_here` |
+| | A text that a killed round left is deleted | `a_text_that_a_round_left_is_not_lost` |
+| | Two rounds run at once | `two_programs_at_once` |
+| A joined text brings a key | It is not looked at again | `a_join_never_brings_a_key` |
+| Orders are written or moved | A file with orders is joined, or goes to the trash | `both_change`, `a_page_in_the_trash_moves_its_file_to_a_trash_here` |
+| A missing disk empties the space | Many gone are not noticed, or any number is a yes | `many_are_gone_at_once` |
+| | A page that is no page takes its file away | `a_page_that_is_no_page_any_more` |
+| `status` changes something | It saves our own record | Nobody. `a_look_changes_nothing` read the record too late. It is stricter now and notices it |
+| Something crosses into another space | The record of a folder does not say which space it is for | `a_folder_stays_with_its_space` |
+
 ### How a space begins, 4.1
 
 | Broken | Noticed by |
@@ -192,6 +309,67 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 ### The invented company, 4.4
 
 `cargo xtask verify`, 26 December 2026: 1513 passed, 0 failed, 231 ignored.
+
+### The folder, 1.1 and 1.2
+
+13 tests of the rules and 23 of the round pass.
+
+**Found on the way:**
+
+- The search for keys took longer than ten minutes for one long line of `|`. The test for speed found it. It now looks at a fixed number of letters
+- Two rounds at once in one program: the lock of an ended round could stay held by a `git` that was just being started. The lock is now given back by name
+- A question to Git with a setting that this command does not take. The round stopped and sent nothing, as it should
+
+The full check from an empty build folder, after 1.1 and 1.2: 1,540 tests passed, none failed, 231 were ignored.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
+
+**Limits:**
+
+- **Not every key is noticed.** The search knows how the keys of some well-known services begin, and lines such as `password: …`. It misses a password in the middle of a sentence, and anything inside a picture
+- **Orders are known by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`.** If such a file only says "read plan.md", then `plan.md` can still be written from its page
+- **Text that a plugin of an editor runs,** such as a block of code in Obsidian, is not noticed
+- An editor that writes into an open file, and does so between our swap and our look, can lose that one save. Editors that write a new file and rename it do not
+- Once in about 2,000 tries macOS refused the save of the other program at the moment of our swap. That program gets an error, and the text is still there
+
+### The folder, 1.3 and 1.4
+
+17 tests of the rules, 44 of the round and 10 with the real program and a real server pass.
+
+- **Killed at any moment.** In `round.rs` a round stops at each call to the store and to the files, one after the other. In `it_is_killed_at_any_moment` the system kills the real program 12 times at different moments, with changes on both sides of 30 files. After two more rounds both sides are the same, with every change once
+- **5,000 files** of 2 KB, a build without optimisation, a server on the same computer: `cargo test -p factkeep --test server -- --ignored folders::`
+
+| Round | Before the merge of the spaces | After it |
+| --- | --- | --- |
+| The first, all are sent | 5.4 s | 4.1 s |
+| Nothing changed | 1.2 s | 1.4 s |
+| One file changed | 1.3 s | 1.3 s |
+| One page changed | 1.4 s | 1.4 s |
+| All into an empty folder on another computer | 54.8 s | 67.7 s |
+
+Each is one run on a computer that did other work too. At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
+
+The full check from an empty build folder, on the merged code, 26 December 2026: 1,712 tests passed, none failed, 279 were ignored. Two runs before it failed on one test: the help was 65 characters too long. It is shorter now, and the limit is the same.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
 
 ### How a space begins, 4.1
 
@@ -268,3 +446,10 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+
+### The folder, 1.1 to 1.4
+
+- **"Nobody runs the program any more"** in `folder-sync` has no test. The page can say it only with task 2.4 and the app
+- A real agent that does all of this by itself
+- Linux and Windows. Only macOS was tried
+- A real folder of a person. It was never read

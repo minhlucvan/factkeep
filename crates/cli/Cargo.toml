@@ -22,6 +22,7 @@ factkeep-mcp.workspace = true
 factkeep-server.workspace = true
 factkeep-review.workspace = true
 factkeep-store-remote.workspace = true
+factkeep-sync.workspace = true
 factkeep-team.workspace = true
 pollster.workspace = true
 serde.workspace = true

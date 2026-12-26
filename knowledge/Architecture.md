@@ -34,6 +34,7 @@ Arrows mean "uses". The core and the stores never use each other. An app reads f
 | Tracked files, formulas, refresh | `crates/core`, `crates/app` | being built |
 | Schemas | `crates/contract` for the shape, `crates/core` for the rule | planned |
 | Starting and checking plugins, and their shared suite | `crates/app`, behind the command `plugin test` | planned |
+| Folder: a folder of a person in step with a space | `crates/contract` for the rule, `crates/core` for what may leave and come back, `crates/sync` for a round over a store | built |
 | Teams: tasks, locks, artifacts and approvals | `crates/contract` for the shapes, `crates/core` for the rules, `crates/team` for the work over a store | built |
 | TypeScript and Python SDKs | bindings over the same core | when a user needs them |
 

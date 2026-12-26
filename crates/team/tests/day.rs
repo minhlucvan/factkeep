@@ -114,6 +114,7 @@ fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String
             body: Body::Markdown(text),
             cites: Vec::new(),
             from_file: Some(file),
+            trashed: false,
         };
         let write =
             Write { key: key(&name), fact: Fact::new(page.to_value(), Kind::Extracted, Status::Proposed) };
