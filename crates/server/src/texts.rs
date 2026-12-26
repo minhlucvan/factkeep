@@ -72,6 +72,7 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          - /artifacts : everything that agents made\n\
          - /agents : each agent, its approved version and what it works on\n\
          - /playbooks : what agents learned, who gets it and how often it helped. `?scope=prices` works here too\n\
+         - /plugins : the tools that the team added, what they were asked, and why a trigger stopped\n\
          - /activity : what changed last\n\n\
          Each address gives you Markdown, and a person the same page in a browser. So you can give links to each other. \
          `factkeep get ADDRESS` reads one, with the address of this server in front. \
@@ -97,6 +98,7 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/artifacts" => page.artifacts(),
         "/agents" => page.agents(),
         "/playbooks" => page.playbooks(),
+        "/plugins" => page.plugins(),
         "/activity" => page.activity(),
         "/start" => Ok(start::text()),
         _ => Err(Refused::not_found(
@@ -609,6 +611,22 @@ impl Page<'_> {
         sheet.finish()
     }
 
+    fn plugins(&self) -> Result<String, Refused> {
+        let found = app::plugins(self.caller)?;
+        let mut sheet = self.sheet("Plugins", "/plugins", &[])?;
+        let plugins = list(&found["plugins"]);
+        if sheet.is_first() {
+            sheet.say(&format!("Bundles of tools: {}.", plugins.len()));
+            sheet.say(
+                "To ask a tool, use `factkeep query` or the tool `query`. Only the version that a person approved \
+                 answers.",
+            );
+        }
+        let plugins: Vec<Entry> = plugins.iter().map(plugin_lines).collect();
+        sheet.list("plugins", "Each bundle by its key", &plugins);
+        sheet.finish()
+    }
+
     fn activity(&self) -> Result<String, Refused> {
         let since = field(self.query, "since").map(|text| text.parse().map(CommitId));
         let since = since.transpose().map_err(|_| Refused::invalid("`since` is the number of a commit"))?;
@@ -878,6 +896,92 @@ fn playbook_lines(line: &Value) -> Entry {
         );
     }
     Entry::new(key, text)
+}
+
+fn plugin_lines(line: &Value) -> Entry {
+    let key = word(&line["key"]);
+    let versions = list(&line["versions"]);
+    let approved = versions.iter().any(|version| version["state"] == "approved");
+    let answers = if approved { "" } else { " | nothing answers until a person approves a version" };
+    let mut text = format!(
+        "{key} | {} answered, {} failed, {} open{answers}",
+        line["answered"], line["failed"], line["open"]
+    );
+    if let Some(problem) = line["problem"].as_str() {
+        text += &format!("\n  it cannot be read: {}", quoted(problem));
+    }
+    for version in versions {
+        text += &version_lines(key, version);
+    }
+    if approved {
+        text += &match &line["seen"] {
+            Value::Null => format!(
+                "\n  no runner took a question of this version yet: a person runs `factkeep runner allow {key}` on \
+                 the computer of a runner"
+            ),
+            seen => format!("\n  the last runner: {} at {}", name(word(&seen["by"])), word(&seen["at"])),
+        };
+    }
+    for (trigger, one) in line["triggers"].as_object().into_iter().flatten() {
+        text += &format!("\n  the trigger {trigger} asked {} of {} times today", one["asked"], one["most"]);
+        if let Some(why) = one["stopped"]["why"].as_str() {
+            text += &format!(", and stopped: {}", quoted(why));
+        }
+        text.extend(list(&one["last"]).iter().map(asked_line));
+    }
+    let last = list(&line["last"]);
+    if !last.is_empty() {
+        text += "\n  the last questions of agents and people:";
+        text.extend(last.iter().map(asked_line));
+    }
+    Entry::new(key, text)
+}
+
+/// One version of a bundle: its state, its tools and triggers, and how its files differ.
+fn version_lines(key: &str, version: &Value) -> String {
+    let by = |field: &str| version[field].as_str().map_or("someone".into(), name);
+    let state = match word(&version["state"]) {
+        "approved" => format!("approved by {}", by("decided_by")),
+        "refused" => format!("refused by {}", by("decided_by")),
+        _ => "waits for a person".to_owned(),
+    };
+    let mut text = format!("\n/w/{key}?v={} | {state} | written by {}", version["version"], by("by"));
+    if let Some(problem) = version["problem"].as_str() {
+        text += &format!("\n  it cannot be used: {}", quoted(problem));
+    }
+    for (tool, one) in version["bundle"]["tools"].as_object().into_iter().flatten() {
+        let how = one["agent"].as_str().map(|agent| format!(" | answered by {}", name(agent)));
+        text += &format!("\n  tool {tool}: {}{}", quoted(word(&one["about"])), how.unwrap_or_default());
+    }
+    for (trigger, one) in version["bundle"]["triggers"].as_object().into_iter().flatten() {
+        let on = match word(&one["on"]) {
+            "time" => format!("at {} UTC", word(&one["at"])),
+            on => format!("{on} {}", word(&one["scope"])),
+        };
+        text += &format!("\n  trigger {trigger}: {on} | asks {}", word(&one["ask"]));
+    }
+    let files = list(&version["files"]).iter().filter(|file| file["change"] != "same");
+    let files: Vec<String> = files
+        .map(|file| {
+            let change = file["change"].as_str().map(|change| format!(" ({change})"));
+            quoted(word(&file["path"])) + &change.unwrap_or_default()
+        })
+        .collect();
+    text + "\n  files: " + &files.join(", ")
+}
+
+fn asked_line(one: &Value) -> String {
+    let stage = serde_json::from_value(one["stage"].clone()).map_or("", stage_name);
+    let refused = if one["refused"] == true { ", and a person refused the answer" } else { "" };
+    let why = one["why"].as_str().map(|why| format!(": {}", quoted(why))).unwrap_or_default();
+    format!(
+        "\n  - {} | {} | {stage}{refused}{why} | {} | asked by {} at {}",
+        page_of(word(&one["task"])),
+        word(&one["tool"]),
+        short(word(&one["title"])),
+        name(word(&one["asked_by"])),
+        word(&one["asked_at"])
+    )
 }
 
 fn change_line(one: &Value) -> Entry {

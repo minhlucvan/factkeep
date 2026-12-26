@@ -6,7 +6,7 @@
 //! How far each trigger is stands in one fact, which is written in the same commit as its questions. So one event asks
 //! once, also with two runners or after a restart. That a key follows from the event says it a second time.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Act, At, Dependency, Event, Expected, Key, Mark, Marks, On, Record, Review, State, Store, Task, Trigger,
@@ -282,24 +282,17 @@ impl<S: Store> Team<S> {
 
     /// Whether each of the last questions that are over went well, the oldest first, and why the last one did not.
     /// Those that count no more leave the mark.
-    async fn ended(&self, mark: &mut Mark) -> Result<(Vec<bool>, String), Error> {
+    pub(crate) async fn ended(&self, mark: &mut Mark) -> Result<(Vec<bool>, String), Error> {
         let known = self.newest(mark.last.iter().cloned().collect()).await?;
         let tasks: BTreeMap<&Key, Task> =
             known.iter().filter_map(|(key, record)| Some((key, Task::read(&record.fact)?))).collect();
         let place = |key: &Key| Some(tasks.get(key)?.question.as_ref()?.answer(key));
-        let decisions: Vec<Key> =
-            mark.last.iter().filter_map(place).map(|place| Review::decision_key(&place)).collect();
-        let decisions = self.store().get_many(&decisions, At::Latest).await?;
-        let refused = |place: &Key| {
-            let mut all = decisions.iter().flatten().filter(|one| by_a_person(one));
-            let said = all.find(|one| decided(&one.key).as_ref() == Some(place));
-            let said = said.and_then(|one| Review::read(&one.fact)?.ok());
-            said.is_some_and(|said| said.act == Act::Refuse)
-        };
+        let places: Vec<Key> = mark.last.iter().filter_map(place).collect();
+        let refused = self.refused(&places).await?;
         let (mut ended, mut why) = (Vec::new(), String::new());
         for key in &mark.last {
             let good = match tasks.get(key).map(|task| &task.state) {
-                Some(State::Done) if place(key).is_some_and(|place| refused(&place)) => {
+                Some(State::Done) if place(key).is_some_and(|place| refused.contains(&place)) => {
                     "a person refused the answer".clone_into(&mut why);
                     false
                 }
@@ -321,6 +314,18 @@ impl<S: Store> Team<S> {
             !is_old
         });
         Ok((ended.into_iter().map(|(_, good)| good).collect(), why))
+    }
+
+    /// Those of these answers that a person refused, as the newest decision says.
+    pub(crate) async fn refused(&self, places: &[Key]) -> Result<BTreeSet<Key>, Error> {
+        let decisions: Vec<Key> = places.iter().map(Review::decision_key).collect();
+        let decisions = self.store().get_many(&decisions, At::Latest).await?;
+        let refuses = |said: &Record| {
+            let review = Review::read(&said.fact).and_then(Result::ok);
+            by_a_person(said) && review.is_some_and(|review| review.act == Act::Refuse)
+        };
+        let all = decisions.into_iter().flatten().filter(refuses);
+        Ok(all.filter_map(|said| decided(&said.key)).collect())
     }
 
     /// Leaves one task that only a person can end, and that says why a trigger stopped. For each stop there is one.
@@ -387,7 +392,7 @@ impl<S: Store> Team<S> {
             scope: None,
             locks: Vec::new(),
             needs_playbook: false,
-            reason: Some(event_reason(&json!([key, name, kind, of]))),
+            reason: Some(note(key, name, kind, &of)),
         };
         let mut making = self.make_from(who, &[new], None, None).await?;
         if making.writes.is_empty() || plan.stopped.contains(&making.keys[0]) {
@@ -404,6 +409,11 @@ impl<S: Store> Team<S> {
         plan.expected.append(&mut making.expected);
         Ok(())
     }
+}
+
+/// The reason of the task that tells of a stop. There is one for each bundle, trigger, kind, and day or approval.
+pub(crate) fn note(bundle: &Key, trigger: &str, kind: &str, of: &str) -> String {
+    event_reason(&json!([bundle, trigger, kind, of]))
 }
 
 /// The fact that a decision is about, given the key of the decision.

@@ -247,6 +247,54 @@ mod tests {
         assert!(found.contains("`tools.Bad Name`"), "{found}");
     }
 
+    /// Each number is written out here, so nobody moves a limit without a test that says so.
+    #[test]
+    fn each_part_has_a_limit() {
+        let many = |more: usize, one: &serde_json::Value| -> serde_json::Value {
+            (0..more).map(|number| (format!("more-{number}"), one.clone())).collect()
+        };
+        let set = |path: &str, value: serde_json::Value| {
+            bundle(|bundle| *bundle.pointer_mut(path).unwrap() = value.clone())
+        };
+        let trigger = json!({"on": "time", "at": "07:00", "ask": "stock", "question": "What is new?"});
+        let triggers = |number: usize| bundle(|bundle| bundle["triggers"] = many(number, &trigger));
+        let tool = json!({"about": "x", "run": ["a"]});
+        for (what, good, bad, named) in [
+            ("tools", set("/tools", many(50, &tool)), set("/tools", many(51, &tool)), "51 tools"),
+            ("triggers", triggers(50), triggers(51), "50 triggers"),
+            (
+                "words",
+                set("/tools/lines/run", json!(vec!["a"; 100])),
+                set("/tools/lines/run", json!(vec!["a"; 101])),
+                "`run`",
+            ),
+            (
+                "scopes",
+                set("/tools/lines/reads", json!(vec!["shop/a"; 20])),
+                set("/tools/lines/reads", json!(vec!["shop/a"; 21])),
+                "`reads`",
+            ),
+            (
+                "about",
+                set("/tools/lines/about", json!("a".repeat(300))),
+                set("/tools/lines/about", json!("a".repeat(301))),
+                "`about`",
+            ),
+        ] {
+            assert_eq!(good, None, "{what}");
+            assert!(bad.unwrap_or_else(|| panic!("too many {what}")).contains(named), "{what}");
+        }
+        let answer = |facts: usize| {
+            let facts: Vec<_> = (0..facts)
+                .map(|number| json!({"name": format!("a-{number}"), "value": 1, "rests_on": []}))
+                .collect();
+            let answer = json!({"protocol": 1, "report": "Green", "facts": facts});
+            answer_problem(&serde_json::from_value(answer).unwrap(), &BTreeSet::new())
+        };
+        assert_eq!(answer(500), None);
+        assert!(answer(501).unwrap().contains("501 facts"));
+    }
+
     #[test]
     fn what_comes_later_is_refused_by_name() {
         let both = bundle(|bundle| bundle["tools"]["lines"]["agent"] = json!("agents/analyst")).unwrap();

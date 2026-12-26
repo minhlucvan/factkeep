@@ -172,3 +172,80 @@ The tests of bundles over a vault ran too, with `--ignored vault`: `28 passed; 0
 - Many events at once: how long a commit with 100 questions takes was not measured.
 - Windows and Linux.
 - The browser walks. No page changed, and the page of the bundles is part 4.
+
+# Part 4: people
+
+## Red, part 4
+
+On 26 December 2026, before the code: `cargo test -p factkeep --test server -- plugins:: pages:: logins:: bundles::` gave `43 passed; 10 failed`. The 10 are the 5 new tests in `plugins.rs`, 4 of the pages and 1 of the logins, which all ask for the new page.
+
+**A fault of part 3 came up.** `a_change_asks_once_with_two_runners` failed once while the computer was busy. A change that came after a runner had looked for events, and before it looked for questions, was seen only at the next change, or after up to 50 seconds. The new test `a_change_in_between_is_not_missed` was red ("the change waits", after 30 seconds) and is green since the runner waits from the look before.
+
+Written after the code, so without a red run: `each_part_has_a_limit`, `a_tool_gets_only_so_many_facts`, `only_so_many_scripts_run_at_once`, `the_page_names_the_runner_and_what_was_refused`, `a_tool_is_tried_with_its_triggers_and_twice`, and what the older tests now say about the page. The breaks below turn each of them red.
+
+## Broken on purpose, part 4
+
+Each change was made alone, the tests ran, and the change was taken back. The limits on what a script may see and do, and on triggers, are in the tables of parts 1 to 3.
+
+| Limit | Changed to | Noticed by |
+| --- | --- | --- |
+| 900 seconds for a run | 9,000 | `each_wrong_part_is_named` |
+| 500 facts in an answer | 501 | `each_part_has_a_limit` |
+| 50 tools in a bundle | 51 | `each_part_has_a_limit` |
+| 50 triggers in a bundle | 1,050 | `each_part_has_a_limit` |
+| 100 words in `run` | 101 | `each_part_has_a_limit` |
+| 20 scopes in `reads` | 21 | `each_part_has_a_limit` |
+| 20 tools in `first` | 21 | `what_comes_later_is_refused_by_name` |
+| 300 characters in `about` | 301 | `each_part_has_a_limit` |
+| 100 questions a day for a trigger | 1,000 | `each_wrong_part_is_named` |
+| 5 failures in a row | 6 | `a_trigger_that_fails_stops_until_it_is_approved_again` |
+| 10 tasks deep | 12 | `bundles_that_start_each_other_end`, `questions_that_ask_each_other_end` |
+| 1,000 facts for a tool | 1,001 | `a_tool_gets_only_so_many_facts` |
+| 200 characters for an event | 201 | `an_event_from_outside_asks_once` |
+| `at_once` of at most 32 | 33 | `a_version_is_allowed_beside_what_stands_there` |
+| As many scripts at once as `at_once` says | 100 more | `only_so_many_scripts_run_at_once` |
+| 1 MB for an answer | 8 MB | `a_wrong_answer_is_refused_whole` |
+
+| Change to the page, the runner or `plugin test` | Noticed by |
+| --- | --- |
+| The page does not say that the limit of a day stopped a trigger | `too_many_changes_ask_only_so_often` |
+| It does not say that failures did | `a_page_shows_what_a_bundle_does` |
+| It does not say that the depth did | `bundles_that_start_each_other_end` |
+| A trigger that was approved again still looks stopped | `a_page_shows_what_a_bundle_does` |
+| A changed file is called the same | `a_page_shows_what_a_bundle_does` |
+| A refused answer looks like a good one | `the_page_names_the_runner_and_what_was_refused` |
+| An agent that answers is called the runner | `the_page_names_the_runner_and_what_was_refused` |
+| The runner waits from the newest look | `a_change_in_between_is_not_missed` |
+| `plugin test` does not say what it runs | `a_folder_is_tried_without_a_store` |
+| It takes a script that follows an order | `a_script_that_obeys_or_guesses_fails` |
+| It takes one that ignores `protocol`, or fails without a word | `a_script_that_obeys_or_guesses_fails` |
+| It does not try an unknown field | `a_script_that_obeys_or_guesses_fails` |
+| It shows the value of a setting | `a_tool_is_tried_with_the_request_of_its_author` |
+| It goes on without a setting | `a_tool_is_tried_with_the_request_of_its_author` |
+| It takes a request with facts that no runner would give | `a_tool_is_tried_with_the_request_of_its_author` |
+| It does not try the triggers | `a_tool_is_tried_with_its_triggers_and_twice` |
+| It does not say that a second answer differs | `a_tool_is_tried_with_its_triggers_and_twice` |
+
+**One break was not noticed, and cannot be:** the page without its check for the role `read`. No key has less than that, and a request without a key is refused before, which `logins.rs` tests for this page too.
+
+## Green, part 4
+
+```text
+$ cargo xtask verify
+1359 passed, 0 failed, 179 ignored   (added up from its test results)
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+```
+
+Run beside it:
+
+- All browser walks, `cargo test -p factkeep --test server walk:: -- --ignored --test-threads=1`: `15 passed; 0 failed`. One is new, and the walk of the phone opens this page too, with long names.
+- The tests of bundles over a vault, with `--ignored vault`: `30 passed; 0 failed`.
+- The guide of the kit, from top to bottom: `every_kit_works_as_it_is`, a part of the verify above.
+
+## Not run, part 4
+
+- **A real agent** (2.3), which waits until the other measurement is over.
+- **The trial** (4.5). Only its rules and a guess of its price are written, and its harness is not built. The owner has not seen them yet.
+- `factkeep plugin test` and the page on Windows and Linux.
+- A page with very many bundles or questions: how long it takes was not measured.

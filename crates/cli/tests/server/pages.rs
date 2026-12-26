@@ -138,7 +138,9 @@ fn the_map_says_who_you_are_and_where_things_are() {
         assert!(map.chars().count() <= 4_000, "{map}");
         assert!(map.contains(name) && map.contains("acme") && map.contains(wait), "{map}");
         let links = links(&map);
-        for place in ["/", "/artifacts", "/agents", "/playbooks", "/activity", &format!("/?for={name}")] {
+        for place in
+            ["/", "/artifacts", "/agents", "/playbooks", "/plugins", "/activity", &format!("/?for={name}")]
+        {
             assert!(links.contains(place), "{place} is not in {links:?}");
         }
         for link in &links {
@@ -275,7 +277,7 @@ fn only_who_asks_for_html_gets_a_page() {
         server.ask("GET", path, &headers, b"").is(200)
     };
     let browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    for path in ["/", "/artifacts", "/agents", "/playbooks", "/activity", "/w/prices/north"] {
+    for path in ["/", "/artifacts", "/agents", "/playbooks", "/plugins", "/activity", "/w/prices/north"] {
         for accept in [browser, "TEXT/HTML", "text/plain, text/html;q=0.5"] {
             let page = ask(Some(accept), path);
             assert!(page.text().contains("/team.js"), "{accept} {path}");
@@ -433,6 +435,7 @@ fn a_name_of_another_workspace_is_no_name_here() {
         "/artifacts",
         "/agents",
         "/playbooks",
+        "/plugins",
         "/activity",
         "/llms.txt",
         "/?for=agents/zebra",
@@ -463,6 +466,7 @@ fn a_program_without_a_key_is_not_led_to_a_page() {
         "/artifacts",
         "/agents",
         "/playbooks",
+        "/plugins",
         "/activity",
         "/zebra",
         "/api/home",
@@ -541,12 +545,26 @@ fn stored_words_stay_in_their_place() {
         &agent,
         &[json!({"key": "bad/playbooks/a", "saw": null, "artifact": {"_playbook": learned}})],
     );
+    let words = json!(line);
+    let toml = format!(
+        "name = \"sales\"\nversion = \"1\"\nprotocol = 1\n[tools.lines]\nabout = {words}\nrun = [\"python3\"]\n"
+    );
+    let sha = factkeep_team::files::Hash::of(toml.as_bytes()).to_string();
+    server.with(&agent, "PUT", &format!("/v1/files/{sha}"), toml.as_bytes()).is(201);
+    let files = json!({"folder": {"plugin.toml": {"sha256": sha, "size": toml.len()}}});
+    push(&server, &agent, &[made("plugins/sales", None, EVIL, &files)]);
+    let judged = json!({"key": "plugins/sales", "saw": 1, "act": "approve", "text": ""});
+    server.post(&person, "/v1/team/review", &judged).is(200);
+    let asked = as_evil("/v1/team/query", &json!({"tool": "plugins/sales/lines", "question": EVIL}));
+    let asked = asked["task"].clone();
+    let end = json!({"task": asked, "saw": 1, "text": EVIL, "drop": true});
+    server.post(&person, "/v1/team/answer", &end).is(200);
     for (act, key) in [("comment", "bad/markdown"), ("refuse", "bad/html")] {
         let said = json!({"key": key, "saw": 1, "act": act, "text": EVIL, "at": null});
         server.post(&person, "/v1/team/review", &said).is(200);
     }
     let mut pages: Vec<String> =
-        ["/", "/artifacts", "/agents", "/playbooks", "/activity", "/artifacts?facts=1"]
+        ["/", "/artifacts", "/agents", "/playbooks", "/plugins", "/activity", "/artifacts?facts=1"]
             .map(str::to_owned)
             .into();
     pages.extend(tasks.iter().map(|task| page_of(task)));

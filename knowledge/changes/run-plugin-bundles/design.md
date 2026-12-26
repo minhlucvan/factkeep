@@ -184,6 +184,16 @@ A question, a fact and an answer of a script are text to read. An agent gets the
 
 A page "Plugins" with each bundle, its tools and triggers, its last answers and failures, why it stopped, and whether a runner that may run it has been seen. The bundle is approved there, with the difference to the version before.
 
+### What part 4 made exact
+
+- **A runner does not say that it is there.** The page shows who took a question to a script last, or asked one for a trigger, and when. Only a runner does either. One that waits for its first question is not seen, so the page says "No runner took a question of this version yet", and not that none is on.
+- **Up to two versions are shown:** the approved one, and a newer one. The one that waits stands first, because it is what a person came for. Each file says whether it is new, changed, the same or gone, and opens in the page with the changes marked.
+- **The page only reads.** It works out again why a trigger stopped, with the same pure rule that stops it. So the page and the rule cannot differ.
+- **The numbers count questions, not runs of scripts.** What ran first for an agent is a part of its question.
+- **`factkeep plugin test` asks no person,** so it says first that it runs code that nobody approved, with the command of each script. It opens no store and reads no login. It uses the same code as the runner to unpack, start, end and check a script, so what passes there is not refused later for its form.
+- **It checks what a runner cannot:** the same request twice, each trigger, an unknown field, an order in the question and in the facts, and a `protocol` that does not exist.
+- **No flag to leave the warning out.** A program that starts it often sees the warning on its error output, and can read the result as JSON.
+
 ## Looked at instead
 
 - **Run scripts in the server.** Simpler to start. Then a fault in one script can read every workspace on that server, so accounts are no longer separate. Refused.

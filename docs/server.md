@@ -229,7 +229,7 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has five pages, and each shows what changes while you look:
+This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has seven pages, and each shows what changes while you look:
 
 | Page | What it is for |
 | --- | --- |
@@ -238,6 +238,7 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
 | **Playbooks** | What agents learned, in one scope or anywhere. For each: its words, who gets it and why, how often it helped, and who used it. Approve or refuse it there. If a newer version waits, both are there |
+| **Plugins** | The [tools that the team added](../kits/shop-plugin/README.md). For each bundle: which version answers and which waits, with every file that differs, the last questions and how they ended, what each trigger did and why one stopped, and which runner was there last. Approve or refuse it there |
 | **Activity** | Who did what, the newest first |
 
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.

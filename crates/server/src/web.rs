@@ -149,8 +149,10 @@ async fn answer(
 /// The pages of the app. The script reads the address and draws what it names.
 fn is_page(path: &str) -> bool {
     let named = |place: &str| path.strip_prefix(place).is_some_and(|key| Key::parse(key).is_ok());
-    matches!(path, "/" | "/artifacts" | "/agents" | "/playbooks" | "/activity" | "/new" | "/start")
-        || named("/t/")
+    matches!(
+        path,
+        "/" | "/artifacts" | "/agents" | "/playbooks" | "/plugins" | "/activity" | "/new" | "/start"
+    ) || named("/t/")
         || named("/w/")
 }
 
@@ -184,6 +186,7 @@ fn data(
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/playbooks") => app::playbooks(server, caller, query),
+        (false, "/api/plugins") => app::plugins(caller),
         (false, "/api/doubts") => app::doubts(caller),
         (false, "/api/made") => app::made(caller, query),
         (false, "/api/activity") => app::activity(caller, since(query)?),

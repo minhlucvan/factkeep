@@ -35,7 +35,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-paste-first-manager-if-wanted]]: One pasted text is enough to start, and a manager is a choice (active)
-- [[D-plugin-standard]]: One plugin standard, with three shapes of answer (active)
+- [[D-plugin-standard]]: One plugin standard, with four shapes of answer (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)

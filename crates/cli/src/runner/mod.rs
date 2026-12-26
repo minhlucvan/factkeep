@@ -8,8 +8,10 @@ mod agent;
 pub mod guard;
 mod rules;
 mod script;
+pub mod trial;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem::replace;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::thread;
@@ -18,7 +20,7 @@ use std::time::Duration;
 use factkeep_app::visible;
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, Body, Bundle, Dependency, GivenAnswer, GivenFact, Key, Question, Record, Task, Tool,
+    Artifact, Body, Bundle, CommitId, Dependency, GivenAnswer, GivenFact, Key, Question, Record, Task, Tool,
     ToolAnswer, ToolRequest,
 };
 use factkeep_team::shapes::{ClaimAsk, Claimed, GiveUp, Made, Push, TriggerAsk};
@@ -66,7 +68,6 @@ struct Runner<'a> {
 /// A tool that may run here, with all that is known before its question is taken.
 struct Ready {
     record: Record,
-    files: BTreeSet<String>,
     tool: Tool,
     env: BTreeMap<String, String>,
     /// The agent that answers, if it is no script.
@@ -105,6 +106,8 @@ impl Runner<'_> {
         let (tell, told) = channel();
         thread::scope(|scope| -> Result<(), Problem> {
             let mut busy = Busy::new();
+            // Up to where the look before this one saw everything.
+            let mut seen = CommitId(0);
             let mut end = |busy: &mut Busy, (task, end): (Key, End)| {
                 busy.remove(&task);
                 *match end {
@@ -149,7 +152,9 @@ impl Runner<'_> {
                     }
                 } else if once {
                     return Ok(());
-                } else if let Err(refusal) = self.office.changed(look.upto) {
+                } else if let Err(refusal) = self.office.changed(replace(&mut seen, look.upto)) {
+                    // It waits from the look before. What came between the events and the questions of this one was
+                    // seen by none of them, so it ends the wait at once.
                     eprintln!("{}", visible(&refusal.message));
                     thread::sleep(AGAIN);
                 }
@@ -310,7 +315,7 @@ impl Runner<'_> {
             };
             env.insert(name.clone(), value.clone());
         }
-        Ok(Ok(Ready { record, files: files.into_keys().collect(), tool, env, agent }))
+        Ok(Ok(Ready { record, tool, env, agent }))
     }
 
     /// Runs the script and hands in what it answered, or why it did not.
@@ -388,30 +393,56 @@ impl Runner<'_> {
             inputs,
         };
 
-        // Each run has new folders, which are gone with it.
-        let place = tempfile::Builder::new().prefix("factkeep-run-").tempdir();
-        let place =
-            place.map_err(|error| failed("this computer has no place for the script", error.to_string()))?;
-        let (bundle, work) = (place.path().join("bundle"), place.path().join("work"));
-        std::fs::create_dir(&work)
-            .map_err(|error| failed("this computer has no place", error.to_string()))?;
-        workspace::save(self.office, ready.record.clone(), Some(&bundle))
-            .map_err(|stopped| failed("the bundle could not be unpacked", stopped.to_string()))?;
-        let script = Script {
-            run: &ready.tool.run,
-            env: &ready.env,
-            limit: Duration::from_secs(ready.tool.seconds().into()),
-            files: ready.files.iter().map(String::as_str).collect(),
-        };
-        let answer = script::run(&script, &bundle, &work, json!(request).to_string())?;
-        let answer: ToolAnswer = serde_json::from_slice(&answer).map_err(|error| {
-            format!("the answer of the script is not the JSON that is asked for: {error}")
-        })?;
-        if let Some(problem) = answer_problem(&answer, &versions.keys().collect()) {
-            return Err(format!("the answer of the script is wrong: {problem}"));
-        }
+        let answer = asked(
+            &Asked {
+                desk: self.office,
+                record: &ready.record,
+                tool: &ready.tool,
+                env: &ready.env,
+                given: &versions.keys().collect(),
+            },
+            json!(request).to_string(),
+        )?;
         let push = handed_in(claimed, question, answer, &versions, hidden)?;
         self.office.push(&push).map(|_| ()).map_err(|refusal| refused("the answer was not taken", &refusal))
+    }
+}
+
+/// A script with all that one run of it needs beside the request.
+struct Asked<'a> {
+    /// Where the files of the bundle come from.
+    desk: &'a dyn Desk,
+    record: &'a Record,
+    tool: &'a Tool,
+    env: &'a BTreeMap<String, String>,
+    /// The facts in the request. An answer may rest on no other.
+    given: &'a BTreeSet<&'a Key>,
+}
+
+/// Runs a script once and gives its answer, or why that is none. Both can still hold the settings.
+fn asked(Asked { desk, record, tool, env, given }: &Asked, request: String) -> Result<ToolAnswer, String> {
+    let failed = |what: &str, problem: String| format!("{what}: {problem}");
+    // Each run has new folders, which are gone with it.
+    let place = tempfile::Builder::new().prefix("factkeep-run-").tempdir();
+    let place =
+        place.map_err(|error| failed("this computer has no place for the script", error.to_string()))?;
+    let (bundle, work) = (place.path().join("bundle"), place.path().join("work"));
+    std::fs::create_dir(&work).map_err(|error| failed("this computer has no place", error.to_string()))?;
+    workspace::save(*desk, (*record).clone(), Some(&bundle))
+        .map_err(|stopped| failed("the bundle could not be unpacked", stopped.to_string()))?;
+    let files = folder_of(&record.fact.value).unwrap_or_default();
+    let script = Script {
+        run: &tool.run,
+        env,
+        limit: Duration::from_secs(tool.seconds().into()),
+        files: files.keys().map(String::as_str).collect(),
+    };
+    let answer = script::run(&script, &bundle, &work, request)?;
+    let answer: ToolAnswer = serde_json::from_slice(&answer)
+        .map_err(|error| format!("the answer of the script is not the JSON that is asked for: {error}"))?;
+    match answer_problem(&answer, given) {
+        Some(problem) => Err(format!("the answer of the script is wrong: {problem}")),
+        None => Ok(answer),
     }
 }
 

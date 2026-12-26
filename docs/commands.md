@@ -429,8 +429,9 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep playbooks` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each playbook, and how often it helped |
-| `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
+| `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
 | `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
+| `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
@@ -457,6 +458,22 @@ END
 **The triggers of a bundle ask by themselves** while a runner is there that may run it: when a fact in their scope changes, when a person approves something there, or at a time of day in UTC. The runner asks, under its own name and with its own rights, and the script or agent hears what happened. `factkeep runner allow` shows each trigger before you allow it.
 
 A trigger stops for the rest of the day after 100 questions, or as many as its `per_day` says. It does not ask when tasks have asked for each other 10 deep. After five failures or refused answers in a row it asks nothing more. Each time, a task in `factkeep inbox` says why. When you have corrected what was wrong, `factkeep approve` for the bundle starts it again, also with the same version.
+
+### plugin test
+
+`factkeep plugin test FOLDER` asks each script of a bundle again and again, and says what a runner would refuse. It ends with 1 if a tool fails. It checks that the script:
+
+- answers in time and in the right shape, and names only facts that it was given
+- answers when each of its triggers asks
+- leaves alone a field that it does not know
+- does not do what a question or a fact orders
+- ends with an error that says why if it does not know the `protocol` of the request
+
+If the same request gets another answer the second time, it says so. That can be right, for example for a script that reads a database.
+
+It asks with invented numbers, or with your own request in `requests/`, in a file such as `months.json` with the name of the tool. The settings that a tool names in `env` come from your environment, and no other. An agent is not started.
+
+A test proves only what it tried. The same limits hold for every real answer.
 
 ### login
 

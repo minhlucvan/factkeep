@@ -67,7 +67,7 @@ fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
     refusal(report.code, report.message)
 }
 
-fn refusal(code: &str, message: String) -> Box<Refusal> {
+pub fn refusal(code: &str, message: String) -> Box<Refusal> {
     Box::new(Refusal { code: code.into(), message, current: None, store: None })
 }
 

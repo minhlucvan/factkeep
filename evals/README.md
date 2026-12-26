@@ -44,6 +44,7 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `KIT.md` | The plan for testing the skill, the package and the wiki kit. Not run yet |
 | `standin/` | A small package that is not Factkeep. `evals.py loads` uses it to prove that a skill counts as read |
 | `playbooks/` | Do playbooks help on a second round of like tasks? Rules and harness. Not run yet |
+| `plugins/` | Do agents answer better with a bundle of tools than with a script of their own? Only the rules. Not built and not run yet |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
 | `links/` | Five fresh agents with only an address and a login must find one report. Not run yet |
 | `DESIGN-2.md` | The second evaluation: harder cases, rules first, on hold until the next build |

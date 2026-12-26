@@ -1,8 +1,11 @@
 //! Tools that a team added: from the folder to the answer, with a real runner and real scripts.
 
 use std::fs;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Output, Stdio};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -518,7 +521,7 @@ fn a_store_in_a_file_has_tools_too() {
 }
 
 /// Asks when a price changes. The tool says what it was told.
-const PRICE_MOVED: &str = "\n[triggers.price-moved]\non = \"changed\"\nscope = \"shop/prices\"\nask = \"lines\"\n\
+pub const PRICE_MOVED: &str = "\n[triggers.price-moved]\non = \"changed\"\nscope = \"shop/prices\"\nask = \"lines\"\n\
                            question = \"What does it mean?\"\n";
 const TELLS: &str = r#"
 import json, sys
@@ -528,7 +531,7 @@ print(json.dumps({"protocol": 1, "report": report}))
 "#;
 
 impl Shop {
-    fn price(&self, name: &str, value: u64) {
+    pub fn price(&self, name: &str, value: u64) {
         let key = format!("shop/prices/{name}");
         let known = self.server.post(&self.planner, "/v1/store/get", &json!({"keys": [key]}));
         let saw = &known.json()["records"][0]["version"];
@@ -544,6 +547,47 @@ impl Shop {
         let lines = board["lines"].as_array().unwrap();
         lines.iter().map(|one| (word(&one["key"]), word(&one["stage"]))).collect()
     }
+}
+
+/// A way to the server that holds the first request to this address. It says so, and waits until it may go on.
+fn on_the_way(server: &Server, address: &'static str) -> (String, Receiver<()>, Sender<()>) {
+    let (listener, to) = (TcpListener::bind("127.0.0.1:0").unwrap(), server.address.clone());
+    let own = listener.local_addr().unwrap().to_string();
+    let ((tell, arrived), (go_on, may)) = (channel(), channel());
+    thread::spawn(move || {
+        let mut is_first = true;
+        for stream in listener.incoming() {
+            let mut from = BufReader::new(stream.unwrap());
+            let (mut head, mut length) = (String::new(), 0);
+            while !head.ends_with("\r\n\r\n") {
+                let at = head.len();
+                if from.read_line(&mut head).unwrap_or(0) == 0 {
+                    break;
+                }
+                let line = head[at..].to_ascii_lowercase();
+                length =
+                    line.strip_prefix("content-length:").map_or(length, |text| text.trim().parse().unwrap());
+            }
+            if head.is_empty() {
+                continue;
+            }
+            let mut body = vec![0; length];
+            from.read_exact(&mut body).unwrap();
+            if is_first && head.split(' ').nth(1) == Some(address) {
+                is_first = false;
+                tell.send(()).unwrap();
+                may.recv().unwrap();
+            }
+            // One request for each connection. One that waits holds up no other.
+            let head = head.replacen("\r\n", "\r\nConnection: close\r\n", 1);
+            let mut there = TcpStream::connect(&to).unwrap();
+            thread::spawn(move || {
+                there.write_all(&[head.as_bytes(), &body].concat()).unwrap();
+                std::io::copy(&mut there, from.get_mut()).ok();
+            });
+        }
+    });
+    (own, arrived, go_on)
 }
 
 /// Scenario: plugin-bundles: A price changes
@@ -577,6 +621,24 @@ fn a_change_asks_once_with_two_runners() {
     // Who asks is the runner, and nothing more is allowed to it than to work.
     let task = shop.asks.json(&["get", &questions[0].0]);
     assert_eq!(task["facts"][0]["fact"]["value"]["_task"]["asked_by"], "agents/runner");
+}
+
+/// A change between the look for events and the look for questions is asked for at once, and not after the wait.
+#[test]
+fn a_change_in_between_is_not_missed() {
+    let mut shop = Shop::new();
+    shop.hand_in(None, PRICE_MOVED, TELLS);
+    shop.judge(1, "approve");
+    let (address, arrived, go_on) = on_the_way(&shop.server, "/v1/team/board");
+    let runner = shop.folder.key("acme", "agents/other", "work").1;
+    shop.computer = Someone::logged_in_at(&address, &runner);
+    shop.allow(1);
+    let _runner = shop.start();
+    arrived.recv_timeout(Duration::from_secs(30)).unwrap();
+    // The runner has looked for events already, and now asks which questions wait.
+    shop.price("tea", 1);
+    go_on.send(()).unwrap();
+    until("the change waits", || shop.questions().iter().any(|(_, stage)| stage == "done"));
 }
 
 /// Scenario: plugin-bundles: The runner was off
@@ -614,4 +676,29 @@ fn an_event_from_outside_asks_once() {
     assert_eq!(told["event"], json!({"on": "query", "name": words}));
     let refused = shop.asks.refused_in(&shop.asks.work, &["query", &task, "--event", "change-41"]);
     assert_eq!(refused["code"], "invalid", "{refused}");
+}
+
+/// The computer says how many scripts run at the same time.
+#[test]
+fn only_so_many_scripts_run_at_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let log = folder.path().join("log");
+    let script = format!(
+        "import time\ndef say(word):\n    with open({log:?}, 'a') as file:\n        file.write(word + '\\n')\n\
+         say('begins')\ntime.sleep(0.5)\nsay('ends')\n{BEST}"
+    );
+    let shop = Shop::ready("", &script);
+    let settings = fs::read_to_string(shop.settings()).unwrap();
+    for most in [1, 2] {
+        fs::write(shop.settings(), format!("at_once = {most}\n{settings}")).unwrap();
+        fs::write(&log, "").unwrap();
+        (0..4).for_each(|_| drop(shop.ask()));
+        assert_eq!(shop.run()["answered"], 4);
+        let (mut now, mut highest) = (0, 0);
+        for word in fs::read_to_string(&log).unwrap().lines() {
+            now = if word == "begins" { now + 1 } else { now - 1 };
+            highest = highest.max(now);
+        }
+        assert_eq!((now, highest), (0, most));
+    }
 }

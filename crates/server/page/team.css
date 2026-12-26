@@ -109,6 +109,8 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
   html { scroll-padding-top: 9.2rem; }
 }
 .origin { margin: .1rem 0 .6rem; }
+.team > .soft + .cards { margin-top: 1rem; }
+.opened .block, .opened .block > *, .opened .was { margin-block: 0; }
 .playbook h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .playbook h3 { margin: .9rem 0 .2rem; font-size: 14px; }
 .playbook > * + * { margin-top: .5rem; }

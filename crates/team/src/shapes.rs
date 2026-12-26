@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, CommitId, Dependency, Input, Key, Place, Playbook, Question, State, Status, Task, Timestamp,
-    Unreadable, Version,
+    Act, Author, Bundle, CommitId, Dependency, Event, Input, Key, Place, Playbook, Question, State, Status,
+    Task, Timestamp, Unreadable, Version,
 };
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -752,4 +752,170 @@ pub struct Origin {
     pub agent: Option<Dependency>,
     /// What it worked from, at exact versions.
     pub inputs: Vec<Input>,
+}
+
+/// The bundles of tools of a team, by key.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct PluginList {
+    /// Each bundle once.
+    pub plugins: Vec<PluginLine>,
+}
+
+/// One bundle of tools, and what it did lately.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PluginLine {
+    /// Where it is.
+    pub key: Key,
+    /// The version that answers, if a person approved one, and then the newest if that is another.
+    pub versions: Vec<PluginVersion>,
+    /// Why nothing can be said about it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// How many questions were answered, to any version. The tools that ran for another one are not counted.
+    pub answered: usize,
+    /// How many failed.
+    pub failed: usize,
+    /// How many wait or are worked on.
+    pub open: usize,
+    /// The last questions that no trigger asked, the newest first.
+    pub last: Vec<Asked>,
+    /// The triggers of the version that answers, by name.
+    pub triggers: BTreeMap<String, TriggerLine>,
+    /// The runner that was there last for the version that answers.
+    pub seen: Option<Seen>,
+}
+
+/// One version of a bundle.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PluginVersion {
+    /// Its number.
+    pub version: Version,
+    /// What a person said about it.
+    pub state: Judged,
+    /// Who wrote it.
+    pub by: Option<String>,
+    /// When.
+    pub at: Timestamp,
+    /// Who approved or refused it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_by: Option<String>,
+    /// When.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<Timestamp>,
+    /// Its tools and triggers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bundle: Option<Bundle>,
+    /// What is wrong with it, if it cannot be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// Its files, and those that the approved version had.
+    pub files: Vec<PluginFile>,
+}
+
+/// What a person said about a version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Judged {
+    /// It may answer.
+    Approved,
+    /// It may not.
+    Refused,
+    /// Nothing yet.
+    Waiting,
+}
+
+/// One file of a bundle.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PluginFile {
+    /// Its path in the folder.
+    pub path: String,
+    /// Its size in bytes.
+    pub size: u64,
+    /// How it differs from the approved version, if there is another one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<FileChange>,
+}
+
+/// How a file differs from that of the version before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileChange {
+    /// It was not there.
+    New,
+    /// It has other bytes.
+    Changed,
+    /// It is not there any more.
+    Gone,
+    /// It has the same bytes.
+    Same,
+}
+
+/// A question to a tool, and how it ended.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Asked {
+    /// The task.
+    pub task: Key,
+    /// The version of the bundle that it was asked.
+    pub version: Version,
+    /// The tool.
+    pub tool: String,
+    /// The start of the question.
+    pub title: String,
+    /// What happened, if an event asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event: Option<Event>,
+    /// Who asked.
+    pub asked_by: String,
+    /// When.
+    pub asked_at: Timestamp,
+    /// How far it is.
+    pub stage: Stage,
+    /// Why there is no answer, if it failed or waits for a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// Whether a person refused the answer.
+    pub refused: bool,
+}
+
+/// What a trigger did lately.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TriggerLine {
+    /// How often it asked today, in UTC.
+    pub asked: u32,
+    /// How often it may.
+    pub most: u32,
+    /// Its last questions, the newest first.
+    pub last: Vec<Asked>,
+    /// Why it asks nothing at the moment.
+    pub stopped: Option<Stopped>,
+}
+
+/// Why a trigger asks nothing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Stopped {
+    /// Which limit it reached.
+    pub by: StoppedBy,
+    /// The same in words. They can hold what a script said.
+    pub why: String,
+}
+
+/// A limit of a trigger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoppedBy {
+    /// Too many failures in a row. Only a new approval ends it.
+    Failures,
+    /// Too many questions on this day.
+    Day,
+    /// Too many tasks that asked for each other. Other events still ask.
+    Depth,
+}
+
+/// When a runner was there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Seen {
+    /// The name of its login.
+    pub by: String,
+    /// When it took or asked a question.
+    pub at: Timestamp,
 }

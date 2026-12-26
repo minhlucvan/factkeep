@@ -381,7 +381,7 @@ fn keys(
             Some("") => {
                 return Err(Error::Invalid(format!("the reason of `{}` is empty: leave it out", task.name)));
             }
-            Some(reason) => below(Task::SCOPE, &format!("{}{}", slug(reason), hash(reason))),
+            Some(reason) => key_of_reason(reason),
             None => below(Task::SCOPE, &format!("{day}-{request}/{}", task.name)),
         };
         if keys.contains(&key) {
@@ -393,6 +393,11 @@ fn keys(
         keys.push(key);
     }
     Ok(keys)
+}
+
+/// The key of the task with this reason.
+pub(crate) fn key_of_reason(reason: &str) -> Key {
+    below(Task::SCOPE, &format!("{}{}", slug(reason), hash(reason)))
 }
 
 /// The first words of a reason, so that a person can recognise the key.

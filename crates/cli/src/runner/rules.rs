@@ -478,6 +478,15 @@ mod tests {
         let more = parse(Path::new("runner.toml"), &with(Some(&agent), &me, &key("plugins/b"), one)).unwrap();
         let start = &more.agents[&key("agents/a")];
         assert_eq!((start.start.len(), start.at_once, start.per_day), (1, 1, 50));
+        // So many at once and no more, of scripts and of one agent.
+        for (number, good) in [(0, false), (32, true), (33, false)] {
+            let all = format!("at_once = {number}\n{}", with(None, &me, &key("plugins/a"), one));
+            let own = format!("{agent}at_once = {number}\n");
+            for text in [all, own] {
+                let read = parse(Path::new("runner.toml"), &text);
+                assert_eq!(read.is_ok(), good, "{number}: {text}");
+            }
+        }
         let triggers = parse(Path::new("runner.toml"), &format!("{changed}\n[triggers.a]\n"));
         assert!(triggers.unwrap_err().to_string().contains("`triggers`"));
     }

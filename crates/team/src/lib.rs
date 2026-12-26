@@ -11,6 +11,7 @@ pub mod files;
 mod index;
 mod names;
 mod playbooks;
+mod plugins;
 mod pushing;
 mod querying;
 mod reviewing;
@@ -22,6 +23,6 @@ mod writing;
 
 pub use error::{Error, Moved, Report};
 pub use factkeep_core::{MOST_PER_DAY, answer_problem};
-pub use querying::{bundle_from, fingerprint, folder_of};
+pub use querying::{bundle_from, bundle_name, fingerprint, folder_of, read_bundle};
 pub use reviewing::{approved_version, is_approved};
 pub use team::Team;

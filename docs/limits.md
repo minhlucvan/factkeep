@@ -133,6 +133,9 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **An event of the same name is never asked again,** also if it failed. Give the next try another name.
 - **A question whose bundle was taken back waits.** Approve that version again, or drop the task.
 - **`per_day` counts on one computer,** and for one settings folder. Two computers start an agent twice as often.
+- **The page "Plugins" does not know whether a runner is on.** It shows which one took a question last, or asked one for a trigger. One that waits for its first question is not there yet.
+- **That page shows the last five questions** of agents and people, and the last three of each trigger. The others are on the board. The numbers count the questions to all versions.
+- **`factkeep plugin test` proves only what it tried.** It uses few requests, and it cannot see what a script does beside its answer: read the script. It starts no agent, and nobody has tried it on Windows or Linux.
 - `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`. The name of an event can be given only on the command line.
 
 ## Dates
