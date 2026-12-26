@@ -20,6 +20,7 @@ over_both! {
     work_is_divided
     a_scope_is_not_for_tasks
     the_board_shows_one_scope
+    the_board_names_the_scopes
     rules_come_from_above
     a_page_has_a_newer_proposal
     a_page_changes_after_the_work
@@ -126,6 +127,22 @@ fn the_board_shows_one_scope<S: Store>(world: World<S>) {
         let first = block_on(team.board(&ana(), &first)).unwrap();
         let second = BoardAsk { after: first.next, ..ask.clone() };
         assert_eq!(block_on(team.board(&ana(), &second)).unwrap().lines, board.lines[1..]);
+        assert!(board.scopes.is_empty(), "nobody asked for the names");
+    }
+}
+
+/// Which scopes there are to choose from, each with what is not over in it and below it.
+fn the_board_names_the_scopes<S: Store>(world: World<S>) {
+    let tasks = [("a", "prices"), ("b", "prices/energy/gas"), ("c", "prices-old"), ("d", "reports")];
+    let made =
+        world.assign(tasks.iter().map(|(name, scope)| scoped(name, scope)).chain([new("e")]).collect());
+    world.finish(&agent("writer"), &made[3]);
+    let ask = BoardAsk { names: true, limit: Some(1), ..BoardAsk::default() };
+    let wanted = [("prices", 2), ("prices-old", 1), ("prices/energy/gas", 1), ("reports", 0)];
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    for team in [&world.team, &fresh] {
+        let board = block_on(team.board(&ana(), &ask)).unwrap();
+        assert_eq!(board.scopes, wanted.map(|(scope, count)| (scope.to_owned(), count)).into());
     }
 }
 

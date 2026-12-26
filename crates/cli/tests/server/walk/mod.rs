@@ -81,6 +81,17 @@ fn a_person_ends_their_own_computers() {
     walk("logins");
 }
 
+/// Scenario: team-app: Someone looks at one scope
+/// Scenario: team-app: A person looks up the rules of a task
+/// Scenario: team-app: Nobody has claimed it yet
+/// Scenario: team-app: A task with a scope is asked for again
+/// Scenario: team-app: A scope is not allowed
+#[test]
+#[ignore = "it needs a browser"]
+fn a_task_shows_where_it_belongs() {
+    walk("scopes");
+}
+
 /// Scenario: agent-pages: One link for both
 #[test]
 #[ignore = "it needs a browser"]

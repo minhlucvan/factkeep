@@ -108,7 +108,7 @@ async function together(step) {
     await assign(Array.from({ length: 60 }, (_, at) => ({ ...work(`filler${at}`), for: "agents/checker" })));
     await click("New task");
     (await until("the form", () => one('[value="together"]'))).click();
-    await until("three and the join", () => all("fieldset.card legend").length === 4);
+    await until("two and the join", () => all('[data-name^="title "]').length === 3);
     type(field("title 2"), "the join");
     await click("Add a task");
     await until("one more", () => field("title 3"));
@@ -531,6 +531,110 @@ async function texts(step) {
   });
 }
 
+async function scopes(step) {
+  const within = (title, scope) => ({ ...work(title), ...(scope ? { scope } : {}) });
+  const rules = (key, saw, markdown) => push("people/cy", [document_(key, saw, markdown)]);
+  const approve = (key, saw) => as("people/cy", "/v1/team/review", { key, saw, act: "approve", text: "" });
+  const choose = (scope) => {
+    field("scope").value = scope;
+    field("scope").dispatchEvent(new view.Event("change"));
+  };
+  const rows = () => all(".tasks li");
+  const applied = () => all('[aria-label="Pages that applied"] li');
+  let above, inside, old, free;
+
+  await step("the board shows one scope with all below it", async () => {
+    [above, inside, old, free] = await assign([within("Above", "prices"), within("Inside", "prices/energy"), within("Old", "prices-old"), within("Free")]);
+    await load("/");
+    const row = (title) => rows().find((it) => it.textContent.includes(title)).textContent;
+    is("each says its scope", row("Above").includes("in prices") && row("Inside").includes("in prices/energy") && row("Old").includes("in prices-old"));
+    is("one has none", !/\bin /.test(row("Free").replace("In work", "")));
+    is("the choices", [...field("scope").options].map((it) => it.textContent).join() === "Anywhere,prices (2),prices-old (1),prices/energy (1)");
+    choose("prices");
+    await until("the address", () => page.location.search === "?scope=prices");
+    await until("only two", () => rows().length === 2 && ["Above", "Inside"].every((title) => rows().some((it) => it.textContent.includes(title))));
+    is("the count", count("#total") === 2);
+    all(".chip").find((chip) => chip.textContent.startsWith("Ready")).click();
+    await until("both in the address", () => ["state=ready", "scope=prices"].every((part) => page.location.search.includes(part)));
+  });
+  await step("the choice holds when more tasks load and when new ones come", async () => {
+    await assign(Array.from({ length: 60 }, (_, at) => within(`p${at}`, "prices")).concat(Array.from({ length: 60 }, (_, at) => within(`o${at}`, "prices-old"))));
+    await load("/?scope=prices");
+    is("a shared address", field("scope").value === "prices" && count("#total") === 62);
+    if (rows().length < 62) await click("Show more");
+    await until("all of them", () => rows().length === 62);
+    is("none from elsewhere", rows().every((it) => [...it.querySelectorAll("bdi")].some((part) => ["in prices", "in prices/energy"].includes(part.textContent))));
+    await load("/?scope=prices/energy");
+    await assign([within("Elsewhere", "prices-old"), within("Newest", "prices/energy")]);
+    await until("the new one", () => text(".tasks").includes("Newest"));
+    is("only that", rows().length === 2 && !text(".tasks").includes("Elsewhere"));
+  });
+  await step("a task that nobody claimed says that the claim fixes the pages", async () => {
+    await claim(above);
+    await load(addressOf(above));
+    is("claimed before there was a page", text().includes("No page said how work is done there") && !applied().length);
+    await rules("how-we-work", null, "Name the source");
+    await approve("how-we-work", 1);
+    await load(addressOf(inside));
+    is("the scope", text(".facts-of").includes("Scope") && text(".facts-of").includes("prices/energy"));
+    is("not fixed", text().includes("The claim fixes the pages") && !applied().length);
+    await load(addressOf(free));
+    is("without a scope nothing is said", !text(".facts-of").includes("Scope") && !text().includes("fixes the pages"));
+  });
+  await step("the scope of a task leads to its tasks", async () => {
+    await load(addressOf(inside));
+    named("prices/energy").click();
+    await until("its tasks", () => page.location.search === "?scope=prices%2Fenergy" && rows().length === 2);
+  });
+  await step("a claimed task names the pages, and how they stood then", async () => {
+    await rules("prices/how-we-work", null, "Prices are in EUR");
+    await claim(inside);
+    await rules("how-we-work", 1, "Another rule");
+    await approve("how-we-work", 2);
+    await approve("prices/how-we-work", 1);
+    await load(addressOf(inside));
+    const shown = applied().map((it) => [it.querySelector("a").getAttribute("href"), it.textContent]);
+    is(`both in order: ${JSON.stringify(shown)}`, shown.length === 2 && shown[0][0] === "/w/how-we-work?v=1" && shown[1][0] === "/w/prices/how-we-work?v=1");
+    is("the first was approved", shown[0][1].includes("(approved at the claim)"));
+    is("the second was not", shown[1][1].includes("(not approved at the claim)"));
+    applied()[1].querySelector("a").click();
+    await until("the version", () => page.location.pathname === "/w/prices/how-we-work" && text().includes("Prices are in EUR"));
+  });
+  await step("a task that is asked for again keeps its scope", async () => {
+    await as("people/cy", "/v1/team/answer", { task: old, saw: 1, text: "Later", drop: true });
+    await load(addressOf(old));
+    named("Ask for it again").click();
+    await until("the form", () => field("scope") && field("title 0").value === "Old");
+    is("the scope", field("scope").value === "prices-old");
+    one("form [type=submit]").click();
+    await until("the new task", () => page.location.pathname.startsWith("/t/") && addressOf(old) !== page.location.pathname && text(".facts-of").includes("prices-old"));
+    // The next form does not remember it. The way there stays in the app, because a new visit forgets everything.
+    await click("Board");
+    await click("New task");
+    await until("an empty form", () => field("scope") && field("title 0").value === "");
+    is("no scope", field("scope").value === "");
+  });
+  await step("a scope that is not allowed is refused, and the words stay", async () => {
+    const before = (await as("people/cy", "/v1/team/board", {})).total;
+    type(field("title 0"), "Mine");
+    type(field("goal 0"), "Long words");
+    type(field("scope"), "sys/reviews");
+    one("form [type=submit]").click();
+    await until("told", () => news().includes("sys"));
+    is("the words", field("title 0").value === "Mine" && field("goal 0").value === "Long words" && field("scope").value === "sys/reviews");
+    is("no task", (await as("people/cy", "/v1/team/board", {})).total === before);
+    type(field("scope"), "reports");
+    one('[value="sequence"]').click();
+    await until("two", () => field("title 1"));
+    is("the scope stays", field("scope").value === "reports");
+    type(field("title 1"), "Then");
+    type(field("goal 1"), "More");
+    one("form [type=submit]").click();
+    await until("made", () => page.location.pathname.startsWith("/t/"));
+    is("both have it", (await as("people/cy", "/v1/team/board", { scope: "reports" })).total === 2);
+  });
+}
+
 async function logins(step) {
   const login = ({ key, secret }) => ({ ...key, secret });
   const computer = async (who, name) => login(await as(who, "/v1/login/computer", name ? { computer: name } : {}));
@@ -795,7 +899,11 @@ async function narrow(step) {
   const { secret } = await as("people/ana", "/v1/login/computer", { computer: long });
   await with_({ secret }, "/v1/login/agent", { as: "agents/helper" });
 
-  const pages = ["/", "/new", addressOf(join), addressOf(question), "/artifacts", "/agents", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
+  const [placed] = await assign([{ ...work("Placed"), for: "agents/checker", scope: long }]);
+  await push("people/cy", [document_("how-we-work", null, "Name the source"), document_(`${long}/how-we-work`, null, "Be brief")]);
+  await as("agents/checker", "/v1/team/claim", { task: placed });
+
+  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -841,7 +949,7 @@ async function narrow(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, scopes, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

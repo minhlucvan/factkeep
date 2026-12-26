@@ -608,3 +608,84 @@ fn reading_everything_writes_nothing() {
     }
     assert_eq!(state(), before);
 }
+
+/// The lines of a text that begin with an address.
+fn rows<'a>(text: &'a str, start: &str) -> Vec<&'a str> {
+    text.lines().filter(|line| line.starts_with(start)).collect()
+}
+
+/// Scenario: agent-pages: An agent looks up the rules of a task
+#[test]
+fn a_task_names_its_scope_and_the_pages_that_applied() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &person);
+    let rules = |key: &str, saw: Option<u64>| {
+        let words = json!({"markdown": format!("Be brief, after {saw:?}")});
+        push(&server, &person, &[made(key, saw, "How we work", &words)]);
+    };
+    let approve = |key: &str, saw: u32| {
+        let judge = json!({"key": key, "saw": saw, "act": "approve"});
+        server.post(&person, "/v1/team/review", &judge).is(200);
+    };
+    let tasks = json!([{"name": "a", "title": "a", "goal": "x", "scope": "prices/"},
+        {"name": "b", "title": "b", "goal": "x"}]);
+    let tasks = assign(&server, &person, &tasks);
+    let text = |task: &str| read(&server, &agent, &page_of(task)).is(200).text();
+
+    let fixes = "The claim fixes the pages";
+    assert!(text(&tasks[0]).contains("scope: prices\n") && text(&tasks[0]).contains(fixes));
+    assert!(!text(&tasks[1]).contains("scope: ") && !text(&tasks[1]).contains(fixes));
+    // Before there is a page, a claim finds none.
+    let held =
+        server.post(&agent, "/v1/team/claim", &json!({"task": tasks[0]})).is(200).json()["held"].clone();
+    let none = text(&tasks[0]);
+    assert!(none.contains("No page said how work is done") && !none.contains(fixes), "{none}");
+    server.post(&agent, "/v1/team/give_up", &json!({"held": held, "note": "Later"})).is(200);
+
+    rules("how-we-work", None);
+    approve("how-we-work", 1);
+    rules("prices/how-we-work", None);
+    server.post(&agent, "/v1/team/claim", &json!({"task": tasks[0]})).is(200);
+    // What a person does later changes nothing about the claim.
+    rules("how-we-work", Some(1));
+    approve("how-we-work", 2);
+    approve("prices/how-we-work", 1);
+    let text = text(&tasks[0]);
+    let shown = [
+        "/w/how-we-work?v=1 | approved at the claim",
+        "/w/prices/how-we-work?v=1 | not approved at the claim",
+    ];
+    assert_eq!(rows(&text, "/w/"), shown, "{text}");
+    let headers = [("Cookie", cookie.as_str()), ("Accept", "text/plain")];
+    let same = server.ask("GET", &page_of(&tasks[0]), &headers, b"").is(200).text();
+    assert_eq!(rows(&same, "/w/"), shown);
+}
+
+/// Scenario: agent-pages: An agent reads the board of one scope
+#[test]
+fn the_board_of_one_scope_has_all_of_it_and_nothing_else() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let title = "long ".repeat(30);
+    let make = |scope: &str, count: usize| {
+        let one = |at: usize| json!({"name": format!("n{at}"), "title": title, "goal": "x", "scope": scope});
+        assign(&server, &person, &(0..count).map(one).collect())
+    };
+    let inside = [make("prices", 90), make("prices/energy", 90)].concat();
+    let outside = [make("prices-old", 90), make("reports", 5)].concat();
+    let parts = parts(&server, &person, "/?scope=prices");
+    assert!(parts.len() > 1, "it must be long");
+    let all = content(&parts);
+    let found = rows(&all, "/t/");
+    let has =
+        |task: &String| found.iter().filter(|row| row.starts_with(&format!("{} ", page_of(task)))).count();
+    assert!(inside.iter().all(|task| has(task) == 1));
+    assert!(outside.iter().all(|task| has(task) == 0));
+    assert!(found.iter().all(|row| row.contains(" | in prices")), "{found:?}");
+    read(&server, &person, "/?scope=a//b").refused(400, "invalid");
+    assert!(read(&server, &person, "/llms.txt").text().contains("scope"));
+}

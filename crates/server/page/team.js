@@ -214,6 +214,7 @@ function askOf(query, after, limit = PART) {
   if (query.get("state")) wanted.stage = query.get("state");
   if (query.get("for")) wanted.for = query.get("for");
   if (query.get("by")) wanted.asked_by = query.get("by");
+  if (query.get("scope")) wanted.scope = query.get("scope");
   return wanted;
 }
 
@@ -271,11 +272,11 @@ const boardAddress = (query, name, value) => {
 };
 
 function tasksPart(view, query) {
-  const { counts, agents = {}, askers = {} } = view.tasks;
+  const { counts, agents = {}, askers = {}, scopes = {} } = view.tasks;
   const wanted = query.get("state") ?? "";
   const all = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const chip = (name, words, count) => h("a", { class: "chip", href: boardAddress(query, "state", name), onclick: follow, "aria-current": wanted === name ? "true" : null }, words, " ", h("span", { class: "soft" }, count.toLocaleString("en-GB")));
-  const choose = (name, words, names) => {
+  const choose = (name, words, names, any = "Anyone") => {
     const chosen = query.get(name) ?? "";
     // A name from the address may have no open task any more, and must still be shown as chosen.
     const known = Object.entries(names);
@@ -283,15 +284,15 @@ function tasksPart(view, query) {
     return field(words, h("select", { "data-name": name, onchange: (event) => {
       history.pushState(null, "", boardAddress(query, name, event.target.value));
       open(false, () => document.querySelector(`select[data-name="${name}"]`));
-    } }, h("option", { value: "" }, "Anyone"), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
+    } }, h("option", { value: "" }, any), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
   };
   const rows = h("ul", { class: "rows tasks" });
-  const narrowed = wanted || query.get("for") || query.get("by");
+  const narrowed = wanted || query.get("for") || query.get("by") || query.get("scope");
   Object.assign(board, { lines: view.tasks.lines, next: view.tasks.next ?? null, rows, query: String(query) });
   rows.append(...board.lines.map(taskRow));
   const part = h("section", { "aria-label": "Tasks" }, h("h2", {}, "Tasks ", h("span", { class: "soft", id: "total" }, view.tasks.total.toLocaleString("en-GB"))),
     h("nav", { class: "chips", "aria-label": "How far they are" }, chip("", "All", all), Object.entries(STAGES).map(([name, words]) => chip(name, words, counts[name] ?? 0))),
-    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers)),
+    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers), choose("scope", "In the scope", scopes, "Anywhere")),
     board.lines.length ? rows : h("p", { class: "empty" }, narrowed ? "No task fits this choice." : decides ? "No tasks yet. Make one, and an agent with a key can claim it." : "No tasks yet."));
   moreRows(part);
   return part;
@@ -301,7 +302,7 @@ function taskRow(line) {
   const { claimed } = line.state;
   return h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
     h("bdi", { class: "name" }, line.title), stage(line.stage),
-    h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`),
+    h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), line.scope && h("bdi", {}, `in ${line.scope}`), h("bdi", {}, `asked by ${line.asked_by}`),
       claimed && h("span", {}, h("bdi", {}, `${claimed.by} works on it until `), when(claimed.until)),
       line.blocked_by?.length > 0 && h("span", {}, `waits for ${many(line.blocked_by.length, "task")}`), when(line.changed_at))));
 }
@@ -369,6 +370,10 @@ function drawTask(view) {
   const inputs = task.inputs?.length > 0 && h("ul", { class: "plain-list" }, task.inputs.map((input) => h("li", {}, exact(input), input.newest && h("span", { class: "soft small" }, " (the newest at the claim)"), !input.version && h("span", { class: "soft small" }, " (the newest when it is claimed)"))));
   const outputs = task.outputs?.length > 0 && h("ul", { class: "plain-list" }, task.outputs.map((output) => h("li", {}, exact(output))));
   const part = (name, content) => content && h("section", { "aria-label": name }, h("h2", {}, name), content);
+  // The task keeps how each page stood at its last claim. How it stands today is on its own page.
+  const pages = task.applies?.length > 0
+    ? h("ul", { class: "plain-list" }, task.applies.map((page) => h("li", {}, exact(page), h("span", { class: "soft small" }, page.approved ? " (approved at the claim)" : " (not approved at the claim)"))))
+    : h("p", { class: "soft" }, steps.some((step) => step.state.claimed) ? "No page said how work is done there." : "The claim fixes the pages that say how work is done there.");
   $("main").replaceChildren(h("div", { class: "team task" },
     h("h1", {}, h("bdi", {}, task.title)),
     h("p", { class: "about" }, stage(line.stage), key(line.key)),
@@ -378,6 +383,7 @@ function drawTask(view) {
     part("What to do", h("p", { class: "words goal" }, task.goal)),
     h("dl", { class: "facts-of" }, [
       row("For", task.for ? h("bdi", {}, task.for) : "any agent"),
+      task.scope && row("Scope", link(boardAddress("", "scope", task.scope), key(task.scope))),
       row("Asked by", h("bdi", {}, task.asked_by), ", ", when(task.asked_at)),
       claimed && row("In work", h("bdi", {}, `${claimed.by} (${claimed.instance})`), claimed.agent && [", ", exact(claimed.agent)], ", until ", when(claimed.until)),
       task.reason && row("Reason", h("bdi", {}, task.reason)),
@@ -386,7 +392,7 @@ function drawTask(view) {
       line.blocked_by?.length > 0 && row("Waits for", list(line.blocked_by.map((name) => taskLink(name, view.lines.find((one) => one.key === name)?.title)))),
     ].filter(Boolean)),
     task.note && part("Last words", h("p", { class: "words" }, task.note)),
-    part("Works from", inputs), part("Gave", outputs),
+    task.scope && part("Pages that applied", pages), part("Works from", inputs), part("Gave", outputs),
     view.lines.length > 1 && part("Before and after", chainPicture(view)),
     part("What happened", h("ol", { class: "list steps" }, [...steps].reverse().map(stepRow)))));
 }
@@ -504,12 +510,12 @@ const SHAPES = { one: "One task", sequence: "One after another", together: "At t
 async function askNew(query) {
   if (!decides) throw Object.assign(new Error("your key may not ask for tasks here: ask a person whose key may approve"), { status: 403 });
   const like = query.get("like");
-  const [agents, chain] = await Promise.all([ask("/api/agents"), like ? post("/api/chain", { task: like }) : null]);
+  const [agents, { scopes = {} }, chain] = await Promise.all([ask("/api/agents"), post("/v1/team/board", { names: true, limit: 1 }), like ? post("/api/chain", { task: like }) : null]);
   if (chain && form.like !== like) {
-    const { title, goal, for: agent, inputs = [] } = chain.story.task;
-    Object.assign(form, { like, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
+    const { title, goal, for: agent, scope = "", inputs = [] } = chain.story.task;
+    Object.assign(form, { like, scope, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
   }
-  return { agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")) };
+  return { agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")), scopes: Object.keys(scopes) };
 }
 
 const empty = () => ({ title: "", goal: "", agent: "" });
@@ -541,28 +547,33 @@ function drawNew(view) {
   };
   const inputs = h("textarea", { "data-name": "inputs", placeholder: "reports/weekly", oninput: () => { form.inputs = inputs.value; } });
   inputs.value = form.inputs ?? "";
+  const scope = h("input", { "data-name": "scope", list: "scopes", placeholder: "anywhere", oninput: () => { form.scope = scope.value; } });
+  scope.value = form.scope ?? "";
   $("main").replaceChildren(h("form", { class: "team new", onsubmit: (event) => { event.preventDefault(); make(event, shown); } },
     h("h1", {}, "New task"),
     h("fieldset", { class: "shapes" }, h("legend", {}, "How many"), Object.entries(SHAPES).map(([name, words]) => h("label", {}, h("input", { type: "radio", name: "shape", value: name, checked: name === shape, onchange: () => { form.shape = name; redraw(`[value="${name}"]`); } }), words))),
     shown.map(block),
     shape !== "one" && h("p", {}, button("Add a task", add_, { "data-name": "add" })),
     h("fieldset", { class: "card" }, h("legend", {}, shape === "one" ? "To work from" : "To work from, for the first ones"), field("Facts and artifacts, one key in each line", inputs, "Each claim takes the newest version and says which one it was. What a task gives goes to the ones after it.")),
+    h("fieldset", { class: "card" }, h("legend", {}, "Where it belongs"), field("Scope", scope, "Such as prices. The agent then writes only there and below it, and gets the pages that say how work is done there.")),
     h("datalist", { id: "agents" }, view.agents.map((name) => h("option", { value: name }))),
+    h("datalist", { id: "scopes" }, view.scopes.map((name) => h("option", { value: name }))),
     h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, shown.length === 1 ? "Ask for it" : `Ask for these ${shown.length} tasks`))));
 }
 
 async function make(event, items) {
   const inputs = (form.inputs ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((name) => ({ key: name }));
   const last = items.length - 1;
+  const scope = (form.scope ?? "").trim();
   const called = (index) => `t${index + 1}`;
   const after = (index) => form.shape === "sequence" && index ? [called(index - 1)] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => called(other)) : [];
   const tasks = items.map(({ title, goal, agent }, index) => ({
     name: called(index), title: title.trim(), goal, after: after(index),
-    ...(agent.trim() ? { for: agent.trim() } : {}), ...(after(index).length ? {} : { inputs }),
+    ...(agent.trim() ? { for: agent.trim() } : {}), ...(scope ? { scope } : {}), ...(after(index).length ? {} : { inputs }),
   }));
   const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/v1/team/assign", { tasks });
   if (!made) return;
-  Object.assign(form, { shape: "one", tasks: [], inputs: "", like: null });
+  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", like: null });
   say("The tasks are made.");
   history.pushState(null, "", taskAddress(made.tasks[0]));
   open(true);
@@ -583,7 +594,7 @@ function drawAgents(view) {
   header();
   const keys = Map.groupBy(view.keys ?? [], (line) => line.name);
   const known = new Set(view.agents.map((agent) => agent.key));
-  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0, ...whose(keys.get(name)) }));
+  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0 }));
   const all = [...view.agents, ...others];
   const part = (name, wanted, none) => {
     const found = all.filter((one) => one.key.startsWith("people/") === wanted).sort((one, two) => one.key.localeCompare(two.key));
@@ -595,12 +606,6 @@ function drawAgents(view) {
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Agents"),
     secret && secretCard(), manages && keyForm(view), loginsPart(view.mine),
     part("Agents", false, "No agent yet. An agent needs a key, and what it is stands in an artifact below agents/."), part("People", true)));
-}
-
-/** What the list of agents says of the others. This one only has a key. */
-function whose(lines) {
-  const owner = lines.filter((line) => line.kind === "agent").sort((one, two) => one.made_at.localeCompare(two.made_at)).at(-1)?.owner;
-  return { owner, by_hand: !owner && lines.some((line) => line.kind === "hand" && isGood(line)) };
 }
 
 function agentCard(agent, keys, view) {

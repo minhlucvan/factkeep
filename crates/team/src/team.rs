@@ -206,7 +206,7 @@ impl<S: Store> Team<S> {
             }
         }
         let next = keys.last().filter(|_| more).map(|&key| key.clone());
-        let (agents, askers) = if ask.names { index.names() } else { Default::default() };
+        let [agents, askers, scopes] = if ask.names { index.names() } else { Default::default() };
         Ok(Board {
             counts,
             lines: keys.into_iter().filter_map(|key| index.line(key, now)).collect(),
@@ -215,6 +215,7 @@ impl<S: Store> Team<S> {
             upto: index.upto,
             agents,
             askers,
+            scopes,
         })
     }
 
