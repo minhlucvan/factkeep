@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use factkeep_core::{Kind, Left, Line, parts, saved};
+use factkeep_review::{from_editor, to_editor};
+use serde_json::json;
 
 #[allow(clippy::unwrap_used, reason = "this only runs in tests")]
 fn files(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -30,6 +32,10 @@ fn the_pages_of_this_repository_stay_as_they_are() {
         let read = parts(&text);
         let same: Vec<Left> = (0..read.len()).map(Left::Same).collect();
         assert!(saved(&text, &same).unwrap() == text, "{}", path.display());
+        // The same on the way through the shape that an editor in the browser takes.
+        let shown = to_editor(&text)["content"].as_array().unwrap().clone();
+        let sent = shown.into_iter().enumerate().map(|(number, node)| json!({"was": number, "node": node}));
+        assert!(from_editor(&text, &sent.collect()).unwrap() == text, "{}", path.display());
         let kinds = read.into_iter().map(|part| part.kind);
         let anew: Vec<Left> = kinds.enumerate().map(|(number, kind)| Left::New(Some(number), kind)).collect();
         assert!(saved(&text, &anew).unwrap() == text, "{}", path.display());

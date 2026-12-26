@@ -27,6 +27,13 @@ impl Refused {
         Self { status, body: json!({"code": code, "message": message}) }
     }
 
+    /// A refusal that also says something for a program.
+    pub(crate) fn with(status: StatusCode, code: &str, message: &str, mut more: Value) -> Self {
+        more["code"] = code.into();
+        more["message"] = message.into();
+        Self { status, body: more }
+    }
+
     /// The request makes no sense.
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "invalid", message)

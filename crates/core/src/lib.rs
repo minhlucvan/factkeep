@@ -23,7 +23,9 @@ pub use artifact::{
     blocks, find, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
-pub use editing::{Item, Kind, Left, Line, Look, Part, Row, Says, Side, Unsaved, Word, parts, saved};
+pub use editing::{
+    Clash, Item, Kind, Left, Line, Look, Part, Row, Says, Side, Unsaved, Word, joined, parts, saved,
+};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::playbook_problem;

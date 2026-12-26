@@ -476,3 +476,85 @@ fn line_ends_stay_those_of_the_page() {
     let new = saved(page, &[Left::Same(0), Left::Same(1), Left::New(None, more)]).unwrap();
     assert_eq!(new, format!("{page}\r\n```sh\r\none\r\n\r\ntwo\r\n```\r\n"));
 }
+
+#[test]
+fn changes_to_different_parts_are_joined() {
+    let base = "# Tea\n\nGreen\n\n* one\n* two\n\n_Old_ end\n";
+    let join = |mine: &str, theirs: &str| joined(base, mine, theirs).unwrap();
+    let (mine, theirs) = (base.replace("Green", "Black"), base.replace("# Tea", "# Teas"));
+    assert_eq!(
+        join(&mine, &theirs),
+        base.replace("Green", "Black").replace("# Tea", "# Teas"),
+        "parts side by side"
+    );
+    let theirs = base.replace("Green\n\n", "") + "\nMore\n";
+    assert_eq!(join(&base.replace("* two", "* three"), &theirs), theirs.replace("* two", "* three"));
+    // Both added something at the same place. Both stay.
+    assert_eq!(
+        join(&format!("{base}\nMine\n"), &format!("{base}\nTheirs\n")),
+        format!("{base}\nTheirs\n\nMine\n")
+    );
+    // The same change twice is one.
+    assert_eq!(join(&mine, &mine), mine);
+    assert_eq!(join(base, &mine), mine);
+    assert_eq!(join(&mine, base), mine);
+}
+
+#[test]
+fn changes_to_the_same_part_are_shown_beside_each_other() {
+    let base = "# Tea\n\nGreen\n\nEnd\n";
+    let clash =
+        |mine: &str, theirs: &str| joined(base, &base.replace("Green", mine), &base.replace("Green", theirs));
+    let one =
+        |mine: &str, theirs: &str| Clash { before: "Green".into(), mine: mine.into(), theirs: theirs.into() };
+    assert_eq!(clash("Black", "White"), Err(vec![one("Black", "White")]));
+    assert_eq!(clash("Black", ""), Err(vec![one("Black", "")]), "taken away by the other one");
+    // I made one part of two, and the other one changed the second. Both sides show all that would stand there.
+    for theirs in ["One\n\nThree", "Three\n\nTwo"] {
+        let whole = joined("One\n\nTwo\n", "Both\n", &format!("{theirs}\n"));
+        let clash = Clash { before: "One\n\nTwo".into(), mine: "Both".into(), theirs: theirs.into() };
+        assert_eq!(whole, Err(vec![clash]));
+    }
+}
+
+/// Whatever two people do, each word that one of them typed is in the page or in what is shown.
+#[test]
+fn no_words_are_lost_between_two_people() {
+    let mut dice = Dice(0x02_9e0f1e);
+    let (mut whole, mut clashes) = (0, 0);
+    for base in pages() {
+        let mut version = |name: &str| {
+            let read = parts(&base);
+            let mut left = untouched(&base);
+            let typed =
+                |number: usize| Kind::Paragraph(Line { at: 0..0, words: text(&format!("{name}{number}")) });
+            for number in 0..1 + dice.below(3) {
+                let at = dice.below(left.len() + 1);
+                if at < read.len().min(left.len()) && dice.below(2) == 0 {
+                    left[at] = Left::New(None, typed(number));
+                } else {
+                    left.insert(at, Left::New(None, typed(number)));
+                }
+            }
+            saved(&base, &left).ok()
+        };
+        let (Some(mine), Some(theirs)) = (version("mine"), version("theirs")) else { continue };
+        let typed = |text: &str, name: &str| -> Vec<String> {
+            (0..3).map(|number| format!("{name}{number}")).filter(|word| text.contains(word)).collect()
+        };
+        let words = [typed(&mine, "mine"), typed(&theirs, "theirs")].concat();
+        match joined(&base, &mine, &theirs) {
+            Ok(new) => {
+                whole += 1;
+                words.iter().for_each(|word| {
+                    assert!(new.contains(word), "{word} is lost: {base:?}\n{mine:?}\n{theirs:?}\n{new:?}")
+                });
+            }
+            Err(found) => {
+                clashes += 1;
+                assert!(found.iter().all(|clash| clash.mine != clash.theirs));
+            }
+        }
+    }
+    assert!(whole > 1_000 && clashes > 100, "{whole} joined, {clashes} not");
+}

@@ -10,6 +10,7 @@ mod commands;
 mod computers;
 mod databases;
 mod edges;
+mod editing;
 mod files;
 mod joining;
 mod keys;

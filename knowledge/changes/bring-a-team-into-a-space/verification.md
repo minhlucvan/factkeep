@@ -25,6 +25,20 @@ test result: FAILED. 3 passed; 6 failed; 0 ignored
 
 The three that passed only go through the list of files, which was empty.
 
+### The text of a page stays the same, 3.2 without the editor
+
+26 December 2026, with the reader written and the writer not:
+
+```text
+test editing::tests::one_change_leaves_every_other_part_as_it_was ... FAILED
+test editing::tests::a_page_that_nobody_changed_is_the_same_byte_for_byte ... FAILED
+test editing::tests::parts_leave_out_nothing_but_empty_lines ... ok
+```
+
+### Opening and saving a page, for 3.3
+
+Before the routes were there, all six tests of `cargo test -p factkeep --test server editing` failed. So did three for joining the changes of two people, and all three for the shape that the editor takes.
+
 ## Broken on purpose
 
 ### The invented company, 4.4
@@ -37,6 +51,36 @@ The three that passed only go through the list of files, which was empty.
 | It is written over a folder in use | `it_is_written_once_and_never_over_something`, after it was made stricter |
 | An address that may be real | `no_address_in_it_is_real` |
 
+### The text of a page stays the same, 3.2 without the editor
+
+| Break | Noticed by |
+| --- | --- |
+| Nothing reads the result again | `what_markdown_cannot_say_is_refused` |
+| What a list hides is not noticed | `a_list_that_hides_something_is_shown_as_it_is_written` |
+| An address goes missing | `parts_leave_out_nothing_but_empty_lines` and four others |
+| Signs that were typed are not marked as words | `typed_signs_stay_what_was_typed` and two others |
+| The backslash before a line is forgotten | `one_change_leaves_every_other_part_as_it_was` |
+| Two lists next to each other become one | `parts_can_be_moved_taken_away_and_added` |
+| Line ends of Windows are lost | `line_ends_stay_those_of_the_page` |
+| No limit to how deep a page goes | the test program runs out of stack |
+| A list is always written anew | `a_person_finds_their_own_way_of_writing_again` |
+| A nested list is unknown | `only_html_and_addresses_are_unknown` |
+
+The first, second and seventh survived at first. Their tests were written because of that.
+
+### Opening and saving a page, for 3.3
+
+| Broken | Noticed by |
+| --- | --- |
+| The version that was opened is not looked at | `two_people_who_opened_the_same_version_lose_nothing` and one other |
+| A page that nobody changed is written | `a_page_that_nobody_changed_is_not_written` |
+| Only one try when many save at once | `many_who_save_at_once_all_get_in` |
+| Both changed the same part, and mine wins | `changes_to_the_same_part_are_shown_beside_each_other` and one other |
+| One side of a clash lacks the part that was left alone | the same, after a second example was added |
+| Both added something, and only one stays | `changes_to_different_parts_are_joined` and one other |
+| The side of a column is lost | `each_part_has_the_shape_that_the_editor_knows` |
+| A new line in a heading stops the saving | `a_line_that_cannot_be_broken_keeps_its_words` |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -47,7 +91,40 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 
 `cargo xtask verify`, 26 December 2026: 1513 passed, 0 failed, 231 ignored.
 
+### The text of a page stays the same, 3.2 without the editor
+
+**How it works.** The server reads a page into parts, with the place of each in the text. An editor sends back, for each part, "the same" or what stands there now. What is the same is copied from the stored text and never goes through the editor. Before a text is stored it is read again, and if it does not say what the person left, nothing is stored.
+
+`cargo test -p factkeep-core editing`: 15 passed. `cargo test -p factkeep-review --test pages_stay`: 2 passed. Each number below is the same on every run.
+
+| What | How many |
+| --- | --- |
+| Made pages in the habits of many hands, opened and saved | 5,000, not one byte different |
+| Every page in `knowledge` and `docs`, opened and saved | more than 200, not one byte different |
+| Pieces of junk, opened and saved | 60,000, not one byte different |
+| One change of any kind in such a page: words, boxes, items, rows | more than 15,000. Every other part is the same, none was refused |
+| A part moved, taken away or added | more than 16,000, none was refused |
+
+Three faults that the first tests could not see:
+
+- An item four spaces in made its whole list unknown, so a person would have seen its source. An unknown part always comes back as it was, so no test failed. Now a test counts what is unknown: in this repository only comments.
+- A text such as `7. seven` right below the address of a link is a line of words, and in another place it is a list. It is now written so that it goes on to say the same.
+- Code without an end lost a line that held only a tab when it got its end. Other dice in the same test found it.
+
+The limits:
+
+- Within the paragraph, item or cell that a person changes, `_so_` can become `*so*`, and a line end of two spaces can become a backslash.
+- A new column writes the whole table anew, and a new item in a numbered list writes that list anew, because its numbers move.
+- Lists and quotations more than 12 deep are shown as they are written.
+- Some looks cannot be said in Markdown, such as bold that ends in the middle of a word after a bracket. Then nothing is stored, and the message says what to do.
+
+### Opening and saving a page, for 3.3
+
+Six tests against a real server, three for the shape, and three for joining. Every page in `knowledge` and `docs` comes back byte for byte also through the shape that the editor takes. So did every page of the invented company, in one run by hand on 26 December 2026: no crate may use `factkeep-example` in its tests yet, so this is no standing test.
+
 ## Not run
 
 - **The shapes of the requests, 0.1,** are only written down. Nothing answers them yet.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+- **Tiptap, 3.1 and the rest of 3.2.** It is not on this computer yet. So nobody has shown that it takes the parts of a page and gives them back as they were.
+- **A browser,** for all of part 3.

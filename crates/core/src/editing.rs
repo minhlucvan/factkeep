@@ -3,12 +3,14 @@
 //! Whatever nobody changed is copied from the stored text and never written anew. Before a text is handed back it
 //! is read again: if it does not say what the person left in the editor, there is no text but a problem.
 
+mod join;
 mod read;
 mod write;
 
 use std::fmt;
 use std::ops::Range;
 
+pub use join::joined;
 pub use read::parts;
 pub use write::saved;
 
@@ -131,6 +133,17 @@ pub enum Left {
     Same(usize),
     /// Something else, and the number of the part that it was before, if it was one.
     New(Option<usize>, Kind),
+}
+
+/// A place that two people changed at the same time, each in their own way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Clash {
+    /// What stood there before. Empty if both put something new there.
+    pub before: String,
+    /// What the one who saves now left there.
+    pub mine: String,
+    /// What the other one left there.
+    pub theirs: String,
 }
 
 /// Why there is no text to store. The stored page is as it was.

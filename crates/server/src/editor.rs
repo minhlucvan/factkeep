@@ -1,0 +1,161 @@
+//! The routes of the editor in the web app: opening a page and saving it.
+
+use std::collections::BTreeMap;
+
+use axum::http::StatusCode;
+use factkeep_contract::{Artifact, At, Body, Key, Record, Version};
+use factkeep_review::{Clash, field, from_editor, joined, to_editor};
+use factkeep_team::Error;
+use factkeep_team::shapes::{Made, Push, Role};
+use pollster::block_on;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::caller::Caller;
+use crate::refused::Refused;
+use crate::routes::may_write;
+
+/// How often to join anew if someone else saves in the same moment.
+const TRIES: usize = 20;
+
+/// The page at one version, or the newest one.
+pub(crate) fn open(caller: &Caller, query: &str) -> Result<Value, Refused> {
+    let key = field(query, "key").unwrap_or_default();
+    let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
+    let version = field(query, "version").map(|version| version.parse().map(Version));
+    let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
+    let history = history(caller, &key)?;
+    let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(&key))?;
+    shown(caller, at(&history, version.unwrap_or(newest))?, newest)
+}
+
+/// What a person left in the editor.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Save {
+    key: Key,
+    /// The version that was opened, or nothing for a new page.
+    #[serde(default)]
+    saw: Option<Version>,
+    /// A new title. Without it the page keeps its own.
+    #[serde(default)]
+    title: Option<String>,
+    /// For each part, `same` or what stands there now.
+    left: Value,
+}
+
+/// Saves a page. If someone else saved it meanwhile, both changes are joined, or both are shown.
+pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
+    may_write(&caller.who)?;
+    for _ in 0..TRIES {
+        let history = history(caller, key)?;
+        let newest = history.iter().max_by_key(|record| record.version);
+        let (mut artifact, base) = match (saw, newest) {
+            (Some(saw), Some(newest)) => (page(newest)?.0, page(at(&history, *saw)?)?.1),
+            (Some(_), None) => return Err(gone(key)),
+            (None, Some(_)) => {
+                let help = format!("there is already a page `{key}`: open it, or choose another name");
+                return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
+            }
+            (None, None) => {
+                let title = key.to_string();
+                let body = Body::Markdown(String::new());
+                (Artifact { title, body, cites: Vec::new(), from_file: None }, String::new())
+            }
+        };
+        let mine = from_editor(&base, left).map_err(Refused::invalid)?;
+        let now = newest.map(|newest| newest.version);
+        let stored = if let Body::Markdown(text) = &artifact.body { text.clone() } else { String::new() };
+        let faster = now != *saw;
+        let text =
+            if faster { joined(&base, &mine, &stored).map_err(|clashes| both(&clashes, now))? } else { mine };
+        let title = title.as_ref().unwrap_or(&artifact.title).clone();
+        if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
+            return Ok(answer(shown(caller, newest, newest.version)?, false, faster));
+        }
+        (artifact.title, artifact.body) = (title, Body::Markdown(text));
+        let made = Made { key: key.clone(), saw: now, artifact: artifact.to_value() };
+        let push = Push {
+            held: None,
+            used: Vec::new(),
+            artifacts: vec![made],
+            facts: Vec::new(),
+            done: false,
+            note: String::new(),
+            stays: BTreeMap::new(),
+            next: Vec::new(),
+        };
+        match block_on(caller.workspace.team.push(&caller.who, &push)) {
+            // Someone was faster between our look and our write.
+            Err(Error::Conflict(_)) => {}
+            Err(error) => return Err(error.into()),
+            Ok(pushed) => {
+                let written = pushed.written.first().map(|written| written.version);
+                let history = self::history(caller, key)?;
+                let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
+                let page = shown(caller, at(&history, written.unwrap_or(newest))?, newest)?;
+                return Ok(answer(page, true, faster));
+            }
+        }
+    }
+    Err(Refused::busy("many people save this page at this moment: save it again"))
+}
+
+fn answer(mut page: Value, written: bool, joined: bool) -> Value {
+    page["written"] = written.into();
+    page["joined"] = joined.into();
+    page
+}
+
+/// Both changed the same part. The page stays as it is, and the person chooses.
+fn both(clashes: &[Clash], newest: Option<Version>) -> Refused {
+    let clashes = clashes
+        .iter()
+        .map(|Clash { before, mine, theirs }| json!({"before": before, "mine": mine, "theirs": theirs}));
+    let message =
+        "someone else changed the same part while you did: nothing is saved yet. Look at both, and choose";
+    let more = json!({"newest": newest, "clashes": clashes.collect::<Vec<_>>()});
+    Refused::with(StatusCode::CONFLICT, "both", message, more)
+}
+
+fn gone(key: &Key) -> Refused {
+    Refused::not_found(format!("there is no page `{key}`: look for its name in the list of pages"))
+}
+
+fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
+    Ok(caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default())
+}
+
+fn at(history: &[Record], version: Version) -> Result<&Record, Refused> {
+    history
+        .iter()
+        .find(|record| record.version == version)
+        .ok_or_else(|| Refused::invalid(format!("this page has no version {}: open it again", version.0)))
+}
+
+/// The page and its text.
+fn page(record: &Record) -> Result<(Artifact, String), Refused> {
+    match Artifact::read(&record.fact) {
+        Some(Ok(artifact)) => match &artifact.body {
+            Body::Markdown(text) => {
+                let text = text.clone();
+                Ok((artifact, text))
+            }
+            _ => Err(Refused::invalid(format!(
+                "`{}` is no page of text, so the editor cannot open it: look at it at `/w/{}`",
+                record.key, record.key
+            ))),
+        },
+        Some(Err(problem)) => Err(Refused::invalid(format!("`{}` cannot be read: {problem}", record.key))),
+        None => Err(gone(&record.key)),
+    }
+}
+
+fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Value, Refused> {
+    let (artifact, text) = page(record)?;
+    Ok(json!({
+        "key": record.key, "version": record.version, "newest": newest, "title": artifact.title,
+        "by": record.by, "at": record.recorded_at, "from_file": artifact.from_file,
+        "writes": caller.who.role >= Role::Work, "doc": to_editor(&text),
+    }))
+}

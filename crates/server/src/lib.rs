@@ -7,6 +7,7 @@ mod app;
 mod body;
 mod caller;
 mod door;
+mod editor;
 mod files;
 mod folder;
 mod join;

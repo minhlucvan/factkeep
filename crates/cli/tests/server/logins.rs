@@ -133,6 +133,7 @@ impl World<'_> {
         let decide = |act: &str| json!({"key": report, "version": 1, "shown": shown["shown"], "act": act, "words": "No"});
         let judge = |act: &str| json!({"key": report, "saw": 1, "act": act, "text": "No"});
         let own = format!("notes/{place}");
+        let page = format!("/api/page?key={report}");
         // Each route with something it would do for a person who may manage, and whether this caller gets it.
         let asks: Vec<(&str, &str, Value, u16)> = vec![
             ("GET", "/v1/me", Value::Null, 200),
@@ -181,6 +182,14 @@ impl World<'_> {
             ("POST", "/v1/team/trigger", json!({"bundles": {}}), 200),
             ("POST", "/v1/team/queried", json!({"task": task}), 400),
             ("POST", "/api/chain", json!({"task": task}), 200),
+            // It opens a page, and what it saves is only proposed, as with a push.
+            ("GET", &page, Value::Null, 200),
+            (
+                "POST",
+                "/api/page/save",
+                json!({"key": format!("{own}/d"), "left": [{"node": {"type": "horizontalRule"}}]}),
+                200,
+            ),
             ("POST", "/api/decide", decide("approve"), 403),
             ("POST", "/api/decide", decide("refuse"), 403),
             (
@@ -219,6 +228,7 @@ impl World<'_> {
             "/v1/team/claim",
             AGENT,
             "/api/made",
+            "/api/page",
         ];
         let tried: BTreeSet<String> =
             asks.iter().map(|ask| ask.1.to_owned()).chain(elsewhere.map(str::to_owned)).collect();

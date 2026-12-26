@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
-use crate::{Server, app, body, join, login, start, texts};
+use crate::{Server, app, body, editor, join, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
@@ -195,6 +195,8 @@ fn data(
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
             return whole(answer);
         }
+        (false, "/api/page") => editor::open(caller, query),
+        (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/tips") => app::tips(server, caller, query),
