@@ -93,6 +93,7 @@ The owner decided on 26 December 2026: in Claude Code this goes through our plug
 | `SubagentStart` | Gives the helper for another agent the handbook of that one |
 | `SessionEnd` | Says that the window is closed. It has 1.5 seconds, so silence says the same later |
 
+- **The command line comes first.** The owner said the same day that most of it must work with the command line alone. So the plugin holds no rule and no work of its own: each hook only calls `factkeep`. Without it an agent joins, reads its handbook, takes tasks, answers, waits and hands in. What is missing then: the handbook does not come back by itself after a long conversation was shortened, the next task comes only if the agent follows its order, and no tool is refused.
 - **A window without an agent is left alone.** The window becomes one agent when `factkeep start agent NAME` runs in it, and only that window. In every other one each hook ends at once and says nothing.
 - **The plugin comes from our program, never from a server.** `factkeep` writes it into its own settings folder, and Claude Code installs it from there, for this person and this project. A server that could send hooks could run code on every computer.
 - **The person agrees to it once for a project,** and Claude Code needs `/reload-plugins` or a new window after that. The page says so. The text to paste stays short and has no key.

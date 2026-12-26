@@ -42,6 +42,18 @@ The page of an approved agent SHALL show one text to paste, without a key. An ag
 - **WHEN** a person asks that agent
 - **THEN** the answer comes under its name, and follows its handbook
 
+### Requirement: The command line is enough
+An agent SHALL be able to do all its work with the command line alone, in any program that can run commands. The plugin MUST NOT be needed for a right or a result, and its hooks SHALL only call the command line.
+
+#### Scenario: Nobody installed the plugin
+- **GIVEN** a computer that was let in, without the plugin
+- **WHEN** an approved agent is started with the pasted text
+- **THEN** it reads its handbook, takes work, answers a question, waits for the next and hands in, and the place it has is held as with the plugin
+
+#### Scenario: The plugin is taken away
+- **WHEN** the plugin is removed while an agent holds a task
+- **THEN** the agent can hand it in, and nothing is lost
+
 ### Requirement: In Claude Code the plugin keeps an agent at work
 In a window of Claude Code that became an agent, hooks SHALL load its approved handbook at every start and after the conversation was shortened, and SHALL bring the next task when one is done. While nothing waits, no model MUST be used. A window that is no agent MUST NOT notice the plugin.
 
