@@ -47,7 +47,7 @@ fn refusal(code: &str) -> Box<Refusal> {
 }
 
 fn from() -> From {
-    From { store: "sqlite://team.db".into(), instance: "run-1".into() }
+    From { store: "sqlite://team.db".into(), instance: "run-1".into(), agent: None }
 }
 
 const TASK: &str = "sys/tasks/1";

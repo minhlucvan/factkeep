@@ -297,20 +297,14 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[command(subcommand)]
         command: ServerCommand,
     },
-    /// Keep the key to a server. Every command then works in any folder
+    /// Log this computer in to a server, or with --as an agent. Every command then works in any folder
     #[command(after_help = "\
-Example: factkeep login https://facts.example.com < key.txt
-The key comes from FACTKEEP_KEY, or else from standard input. It is kept in a file that only you can read.")]
-    Login {
-        /// The address that you got with the key
-        #[arg(value_name = "ADDRESS")]
-        address: String,
-        // A key that is typed here is refused with the reason, and never repeated.
-        #[arg(hide = true)]
-        extra: Option<String>,
-        #[arg(long, hide = true)]
-        key: Option<String>,
-    },
+Examples:
+  factkeep login https://facts.example.com --computer 'red laptop' < key.txt
+  factkeep login --as agents/researcher
+The key of a person comes from FACTKEEP_KEY, or else from standard input. It is not kept: the computer gets a login of
+its own that decides nothing. An agent needs no key, because the person who is logged in here vouches for it.")]
+    Login(Login),
     #[command(flatten)]
     Team(TeamCommand),
     /// Bring the files made from facts up to date, and the generated lists inside the notes of a vault
@@ -329,6 +323,25 @@ The key comes from FACTKEEP_KEY, or else from standard input. It is kept in a fi
         #[arg(long, value_name = "FOLDER")]
         files: Option<PathBuf>,
     },
+}
+
+/// Who logs in, and where.
+#[derive(Debug, clap::Args)]
+pub struct Login {
+    /// The address that you got with the key. With --as, the server that this folder or the last login means
+    #[arg(value_name = "ADDRESS", required_unless_present = "name")]
+    pub address: Option<String>,
+    /// The agent that you are, such as agents/researcher
+    #[arg(long = "as", value_name = "AGENT")]
+    pub name: Option<String>,
+    /// A name for this computer, which only you and those who manage the server see
+    #[arg(long, value_name = "NAME", conflicts_with = "name")]
+    pub computer: Option<String>,
+    // A key that is typed here is refused with the reason, and never repeated.
+    #[arg(hide = true)]
+    pub extra: Option<String>,
+    #[arg(long, hide = true)]
+    pub key: Option<String>,
 }
 
 fn person(name: &str) -> Result<String, String> {

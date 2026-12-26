@@ -58,20 +58,21 @@ impl Desktop {
     /// The store that is named, and this running copy.
     fn office(&self) -> Result<(Office, From), Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
-        self.at(address, locate::instance(&self.author)?)
+        self.at(address, locate::instance(&self.author)?, &self.here)
     }
 
     /// The same for a write that names no claim.
     fn office_to_write(&self) -> Result<Office, Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
         let instance = locate::instance_at(&self.here, &address, &self.author)?;
-        Ok(self.at(address, instance)?.0)
+        Ok(self.at(address, instance, &self.here)?.0)
     }
 
-    fn at(&self, address: Address, instance: String) -> Result<(Office, From), Problem> {
+    fn at(&self, address: Address, instance: String, here: &Path) -> Result<(Office, From), Problem> {
         let office =
-            Office::open(&address, self.typed.as_deref(), &self.author, &instance, self.clock.clone())?;
-        Ok((office, From { store: address.to_string(), instance }))
+            Office::open(&address, self.typed.as_deref(), here, &self.author, &instance, self.clock.clone())?;
+        let agent = office.agent.clone();
+        Ok((office, From { store: address.to_string(), instance, agent }))
     }
 
     /// The store of a task that lies in a folder, as the copy that claimed it.
@@ -80,7 +81,7 @@ impl Desktop {
             let problem = format!("this task belongs to {}: leave --store out", from.store);
             return Err(Error::Invalid(problem).into());
         }
-        Ok(self.at(Address::parse(&from.store, root)?, from.instance.clone())?.0)
+        Ok(self.at(Address::parse(&from.store, root)?, from.instance.clone(), root)?.0)
     }
 
     fn around(&self) -> Result<Option<(PathBuf, List)>, Problem> {
@@ -252,7 +253,9 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(show::line(&line), json!(line))
         }
         TeamCommand::Answer { task, text, saw, drop } => {
-            let line = desktop.office()?.0.answer(&Answer { task, saw, text, drop })?;
+            let office = desktop.office()?.0;
+            let answer = Answer { task, saw, text, drop };
+            let line = office.answer(&answer).map_err(|refusal| office.not_decided(refusal, &answer.task))?;
             Said::new(show::line(&line), json!(line))
         }
         TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
@@ -269,7 +272,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title, approve } } => {
             let office = desktop.office_to_write()?;
             if approve {
-                office.may_approve()?;
+                office.may_approve(&key)?;
             }
             let before = saw.map(|saw| office.record(&key, Some(saw))).transpose()?;
             let made = workspace::made(&office, key, &path, title, before.as_ref())?;
@@ -287,6 +290,7 @@ fn decided(
 ) -> Result<Said, Problem> {
     let office = desktop.office()?.0;
     let Some(saw) = saw else {
+        office.may_decide_here(&key)?;
         let newest = office.record(&key, None)?;
         let read = if Artifact::read(&newest.fact).is_some() { "artifact get" } else { "get" };
         let act = if act == Act::Approve { format!("approve {key}") } else { format!("refuse {key} WHY") };
@@ -298,8 +302,8 @@ fn decided(
         .into());
     };
     let word = if act == Act::Approve { "approved" } else { "refused" };
-    let decision =
-        office.review(&Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() })?;
+    let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() };
+    let decision = office.review(&judge).map_err(|refusal| office.not_decided(refusal, &key))?;
     let shown = format!("{key}  version {}  {word}\n", saw.0);
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }

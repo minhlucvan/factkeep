@@ -87,11 +87,13 @@ What an agent makes is a proposal until a person approves it, with `factkeep app
 
 The program must end its task with `factkeep push --done`, as `TASK.md` says. If it ends without that, the loop gives the task back with the reason. A task that was claimed three times without a result waits for a person.
 
-**Your server.** For more than one computer you need a [server](../../docs/server.md). On each of them, log in once with a key and start the loop. Leave `FACTKEEP_AGENT` out: the key says who works.
+**Your server.** For more than one computer you need a [server](../../docs/server.md). On each of them, log in once with the key of an agent and start the loop. Leave `FACTKEEP_AGENT` out: the key says who works.
 
 ```sh
 factkeep login https://facts.example.com < key.txt
 ```
+
+If a person is logged in on that computer, the agent needs no key. Run `factkeep login --as agents/writer`, and start the loop with `FACTKEEP_AGENT=writer`.
 
 **An agent of your own.** An agent is a folder of files, such as instructions and examples. Store it under the name on its key, and let a person approve it. From then on, each task it claims has that folder as `agent/`:
 

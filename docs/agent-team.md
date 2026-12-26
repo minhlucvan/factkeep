@@ -20,13 +20,10 @@ factkeep server workspace add acme --dir team
 factkeep server run team
 ```
 
-Leave it running, and open a second terminal in the same folder. Ctrl-C ends it when you have finished this page. If the port 4600 is taken, add `--listen 127.0.0.1:4601` and use 4601 below. Make a key for yourself and one for each agent. These lines keep them in this terminal and show them to nobody:
+Leave it running, and open a second terminal in the same folder. Ctrl-C ends it when you have finished this page. If the port 4600 is taken, add `--listen 127.0.0.1:4601` and use 4601 below. Make a key for yourself. This line keeps it in this terminal and shows it to nobody. Do not `export` it, or every agent that you start here could decide in your name:
 
 ```sh
 ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
-RESEARCHER_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --dir team)
-WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
-export ANA_KEY RESEARCHER_KEY WRITER_KEY
 ```
 
 A key says who you are and what you may do. [Keys](server.md#keys) explains the roles, and how to hand a key over.
@@ -39,22 +36,28 @@ A key says who you are and what you may do. [Keys](server.md#keys) explains the 
 echo "$ANA_KEY"
 ```
 
-**On the command line,** log in with the same key. Do this also if you use the browser, because the commands of the agents on this page need to know the server:
+**On the command line,** log this computer in with the same key. Do this also if you use the browser, because the agents on this page log in through you:
 
 ```sh
 echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
 ```
 
-From now on, every command in this terminal works on the server, and you are Ana. The login stays in `~/.config/factkeep` on this computer, so you do it once. The key is in that folder as plain text, which only you can read. If you cannot write there, set `XDG_CONFIG_HOME` to another folder.
+From now on, every command in this terminal works on the server, and you are Ana. You do this once on each computer. Your key is not kept. The computer gets a login of its own for 90 days, in `~/.config/factkeep`, and it **decides nothing**: with it you can propose and ask for tasks. You approve and answer in the browser, or with your own key in front of the command, as this page does with `FACTKEEP_KEY=$ANA_KEY`.
 
-An agent on another computer logs in there on the command line, with its own key. On this page one computer plays everyone. So the commands of an agent begin with its key, which counts more than the login. The server stays the same: `FACTKEEP_KEY=$RESEARCHER_KEY factkeep inbox`.
+**An agent logs in by its name.** It needs no key, because you are logged in here:
+
+```sh
+factkeep login --as agents/researcher
+```
+
+Claude Code gives each session a name, so an agent types this once in a session, and all its commands are its own. In this terminal you play everyone, so say with `FACTKEEP_AGENT=researcher` who a command is. In the folder of a task you need not say it: there you are the agent that pulled it. [Who a command is](commands.md#who-a-command-is) has the whole order.
 
 ## 3. The first task
 
-A task says what to do, when it is done, and which facts to work from. First write a fact that you have checked. The web app shows facts, but only the command line and agents write them:
+A task says what to do, when it is done, and which facts to work from. First write a fact that you have checked. Only your own key may say that it is `supported`. The web app shows facts, but only the command line and agents write them:
 
 ```sh
-factkeep add price/hosting --value 20 --text "EUR a month." --kind extracted --status supported \
+FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month." --kind extracted --status supported \
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
@@ -94,14 +97,14 @@ sys/tasks/hosting-2027-dc5c23abe1fa  asked for
 `pull` takes the oldest task that is ready, and makes a folder with all that the agent needs:
 
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep pull --into hosting
+FACTKEEP_AGENT=researcher factkeep pull --into hosting
 ```
 
 `TASK.md` in that folder says what to do and how to give it back. So any agent program that works with files and a shell can do it. With Claude Code:
 
 ```sh
 cd hosting
-FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
+claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
 cd ..
 ```
 
@@ -115,7 +118,7 @@ cat > outputs/reports/hosting.md <<'END'
 
 240 EUR: 12 months at 20 EUR.
 END
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep push --done --note "12 times price/hosting"
+factkeep push --done --note "12 times price/hosting"
 cd ..
 ```
 
@@ -127,10 +130,10 @@ What an agent makes is `proposed`. It counts only when a person has read and app
 
 **In the browser,** the report is on the board under "Waits for you". Open it and read it. "Sources" beside the text leads to the price that it used. Then press "Approve version 1", or "Refuse" and write what is wrong. A single fact, such as a price, stands there too. If more than three facts wait, one line says how many and leads to them.
 
-**On the command line,** your inbox shows documents and facts, with the command to approve each. Read the report before you do:
+**On the command line,** your inbox shows documents and facts, each with its address in the web app. With your own key it shows the command to approve instead. Read the report before you do:
 
 ```sh
-factkeep inbox
+FACTKEEP_KEY=$ANA_KEY factkeep inbox
 factkeep get reports/hosting
 factkeep artifact get reports/hosting
 ```
@@ -140,7 +143,7 @@ The second command shows what the report rests on. The third writes the report i
 If the numbers and the words hold, approve it. `--saw` is the version that you read:
 
 ```sh
-factkeep approve reports/hosting --saw 1
+FACTKEEP_KEY=$ANA_KEY factkeep approve reports/hosting --saw 1
 ```
 
 The other way is `factkeep refuse reports/hosting 'The price is without tax.' --saw 1`.
@@ -150,11 +153,11 @@ The other way is `factkeep refuse reports/hosting 'The price is without tax.' --
 - **The status stays `proposed`,** because the version itself does not change. Beside it stands who approved it.
 - **If a result is wrong, refuse it.** Then ask for a new task that says what is wrong, with the result to work from. You can also refuse what you approved before.
 
-An agent that tries this is refused, whatever it says about itself. Its key does not allow it:
+An agent that tries this is refused, whatever it says about itself. Its login does not allow it, and neither does that of your computer:
 
 <!-- ends with 2 -->
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep approve reports/hosting --saw 1
+FACTKEEP_AGENT=researcher factkeep approve reports/hosting --saw 1
 ```
 
 ## 5. One task after another
@@ -196,7 +199,7 @@ Name a `scope`, and what the agent makes for this task goes only there. The rule
 cat > rules.md <<'END'
 Prices are in EUR and without tax. Name the bill for each one.
 END
-factkeep artifact put price/how-we-work rules.md --approve
+FACTKEEP_KEY=$ANA_KEY factkeep artifact put price/how-we-work rules.md --approve
 cat > paper.json <<'END'
 [{"name": "paper", "title": "What paper costs", "for": "agents/buyer", "scope": "price", "reason": "paper 2027",
   "goal": "Find what paper costs the office in a month. Give back the fact price/paper with its source."}]
@@ -218,31 +221,31 @@ To do task after task without a person, start the loop from [the kit for a team 
 The agent takes the task about power, and finds two bills. If you made the task in the browser, its page shows another name below the title: use that one here.
 
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep pull sys/tasks/power-2027-2c5ec3bc5818 --into power
+FACTKEEP_AGENT=researcher factkeep pull sys/tasks/power-2027-2c5ec3bc5818 --into power
 cd power
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep ask "There are two bills for May. Which one counts?"
+factkeep ask "There are two bills for May. Which one counts?"
 cd ..
 ```
 
 **In the browser,** the question is on the board under "Waits for you". Open it, write your answer and press "Answer and open again".
 
-**On the command line,** your inbox shows the question and the command to answer it. `--saw` is the version of the task:
+**On the command line,** your inbox shows the question and, with your own key, the command to answer it. `--saw` is the version of the task:
 
 ```sh
-factkeep inbox
-factkeep answer sys/tasks/power-2027-2c5ec3bc5818 "The later one, 90 EUR." --saw 3
+FACTKEEP_KEY=$ANA_KEY factkeep inbox
+FACTKEEP_KEY=$ANA_KEY factkeep answer sys/tasks/power-2027-2c5ec3bc5818 "The later one, 90 EUR." --saw 3
 ```
 
 Now the task is open again. In the same folder, `pull` takes it again and writes your answer into `TASK.md`. This time the agent gives back a fact:
 
 ```sh
 cd power
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep pull
+factkeep pull
 cat > facts.json <<'END'
 [{"key": "price/power", "set": {"value": 90, "text": "EUR a month.", "kind": "extracted",
   "source": "bills/power-may.pdf", "quote": "90 EUR"}}]
 END
-FACTKEEP_KEY=$RESEARCHER_KEY factkeep push --done --note "The later bill, as Ana said."
+factkeep push --done --note "The later bill, as Ana said."
 cd ..
 ```
 
@@ -253,7 +256,7 @@ An agent does better work with its own instructions. They are a folder with the 
 ```sh
 mkdir researcher
 echo 'Name the source of every number. If two sources differ, ask a person.' > researcher/AGENTS.md
-factkeep artifact put agents/researcher researcher --title Researcher --approve
+FACTKEEP_KEY=$ANA_KEY factkeep artifact put agents/researcher researcher --title Researcher --approve
 ```
 
 - **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
@@ -264,7 +267,14 @@ factkeep artifact put agents/researcher researcher --title Researcher --approve
 
 ## Agents without a shell
 
-An agent that has no shell uses the server over MCP. Any program that speaks MCP over HTTP and can send a header works. For Claude Code, go to the folder where the agent should work, and type:
+An agent that has no shell uses the server over MCP. Any program that speaks MCP over HTTP and can send a header works. It cannot log in by a name, so make a key for it:
+
+```sh
+WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
+export WRITER_KEY
+```
+
+For Claude Code, go to the folder where the agent should work, and type:
 
 ```sh
 claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Authorization: Bearer ${FACTKEEP_KEY}'
@@ -273,7 +283,7 @@ claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Aut
 **Keep the single quotes.** Claude Code keeps this line in your own settings, for this folder only. With single quotes, it holds only the name `FACTKEEP_KEY`, and not the key. Give the key when you start the agent:
 
 ```sh
-FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
+FACTKEEP_KEY=$WRITER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 ```
 
 The agent has the [tools for facts](for-agents.md#mcp-server) and six for the team:
@@ -294,7 +304,7 @@ Several copies can work with one key at once. Each claim belongs to the copy tha
 A program that you write can talk to the server over HTTP. It sends JSON, with the key in a header. A second header names the running copy, with a name that each run chooses once. `curl -H @-` reads the key from `echo`, so that other programs on this computer cannot see it:
 
 ```sh
-echo "Authorization: Bearer $RESEARCHER_KEY" | curl -H @- -H "X-Factkeep-Instance: run-7f3a" \
+echo "Authorization: Bearer $WRITER_KEY" | curl -H @- -H "X-Factkeep-Instance: run-7f3a" \
   http://127.0.0.1:4600/v1/team/claim -d '{}'
 ```
 

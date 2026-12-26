@@ -384,7 +384,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 
 | Command | What it does |
 | --- | --- |
-| `factkeep inbox` | Shows the tasks that you hold and those you can claim. If you may approve, it first shows the questions and the artifacts that wait for you, each with the command that settles it. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
+| `factkeep inbox` | Shows the tasks that you hold and those you can claim. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
 | `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left |
@@ -406,7 +406,34 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 factkeep login https://facts.example.com < key.txt
 ```
 
-The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an option, because other programs can read the command line. The command asks the server whether the key is good, and keeps it in `factkeep/logins.json` in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, delete the address from it.
+The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an option, because other programs can read the command line.
+
+**Your own key is not kept.** The server gives this computer a login of its own for 90 days. With it you can propose and ask for tasks, and it decides nothing. So no agent on this computer can approve in your name. `approve`, `refuse` and `answer` give you the page in the web app instead. They work in the terminal only with your own key in `FACTKEEP_KEY`.
+
+- **`--computer 'red laptop'` names it** in the list of logins on the page "Agents", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
+- **The login can claim a task that is for you,** like every key that may `work`. So an agent that uses it could take such a task.
+- **It lies in `factkeep/logins.json`** in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, end the login on the page "Agents".
+- **The key of an agent is kept as it is.** Use one on a computer where no person logs in.
+
+An agent logs in by its name, through the person who is logged in on this computer:
+
+```sh
+factkeep login https://facts.example.com --as agents/researcher
+```
+
+It can leave out the address of the last login. It gets a key of its own, which lies in `factkeep/agents.json` and ends with the login of the person. Its name is free, or already belongs to that person. The same command again finds the same key. If a name has keys that were made by hand, only someone who may `manage` can take it, with their own key. Those earlier keys **stay good**, and the answer says how many there are and how to end them.
+
+### Who a command is
+
+Many agents can work on one computer. On a server, the first of these that is there counts:
+
+1. The key in `FACTKEEP_KEY`
+2. In the folder of a pulled task, the agent that pulled it
+3. The agent that `FACTKEEP_AGENT` names
+4. The agent that logged in during this session. Claude Code names each session by itself
+5. The login of this computer
+
+An agent that has not logged in is refused, and nothing is done in the name of its owner. The message gives the line to type. Helpers that share a session set `FACTKEEP_AGENT` to be different agents. `factkeep serve --mcp` finds its login in the same way.
 
 You can also set `FACTKEEP_STORE` and `FACTKEEP_KEY` and never log in. A key goes only to a server that you named yourself. If a project or the folder of a task names another one, the command stops and asks you to log in there.
 
@@ -703,6 +730,7 @@ The message can change between releases. The code does not. `current` is there w
 | `forbidden` | Your key does not allow this. Only a [server](server.md) says so | Ask for another key, or leave the status out so that a person can accept it |
 | `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
 | `no_key` | There is no key for this server, or it is wrong or has ended | Run `factkeep login`, or ask for a new key |
+| `no_agent` | You are an agent and have not logged in, so nothing was done in the name of your owner | Run the line in the message: `factkeep login --as agents/NAME` |
 | `network` | The server gave no answer that Factkeep can read | Check the address and the line. If you wrote something, look before you do it again |
 | `folder` | Something in the folder of a task must be put right | Do what the message says. Nothing was sent |
 | `disk` | A file could not be read or written | Look at its rights and the free space, then type the same command again |

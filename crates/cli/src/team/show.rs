@@ -5,6 +5,8 @@ use factkeep_contract::{Applied, Dependency, State};
 use factkeep_team::shapes::{Assigned, Claimed, ForPerson, Inbox, Line, Outbox};
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
+use super::office::page;
+
 pub fn nothing_ready() -> String {
     "No task is ready. To wait for one: factkeep inbox --wait\n".into()
 }
@@ -46,10 +48,10 @@ fn lines(all: &[Line]) -> String {
 }
 
 pub fn inbox(inbox: &Inbox) -> String {
-    let Inbox { you, holds, ready, ready_total, person, .. } = inbox;
+    let Inbox { you, holds, ready, ready_total, person, decide_at, .. } = inbox;
     let mut text = format!("You are {}\n", you.name);
     if let Some(person) = person {
-        text += &waiting(person);
+        text += &waiting(person, decide_at.as_deref());
     }
     if !holds.is_empty() {
         text += &format!("\nYou hold {}:\n{}", tasks(holds.len()), lines(holds));
@@ -65,8 +67,8 @@ pub fn inbox(inbox: &Inbox) -> String {
     text + "\nNext:\n  factkeep pull\n"
 }
 
-/// What only a person can settle, each with the command that does it.
-fn waiting(person: &ForPerson) -> String {
+/// What only a person can settle, each with the command that does it, or with its page if this login decides nothing.
+fn waiting(person: &ForPerson, app: Option<&str>) -> String {
     let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total } = person;
     let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
         0 => String::new(),
@@ -77,7 +79,10 @@ fn waiting(person: &ForPerson) -> String {
         text += "\nThese wait for your answer:\n";
         for one in questions {
             text += &line(one);
-            text += &format!("  factkeep answer {} 'your answer' --saw {}\n", one.key, one.version.0);
+            text += &match app {
+                Some(app) => format!("  {}\n", page(app, &one.key)),
+                None => format!("  factkeep answer {} 'your answer' --saw {}\n", one.key, one.version.0),
+            };
         }
         text += &more(*questions_total, questions.len());
     }
@@ -91,9 +96,16 @@ fn waiting(person: &ForPerson) -> String {
         ("These facts wait until you approve them. Read each first", "get", facts, facts_total),
     ];
     for (words, read, all, total) in drafts.into_iter().filter(|(_, _, all, _)| !all.is_empty()) {
-        text += &format!("\n{words}, with `factkeep {read} KEY`:\n");
+        let how =
+            if app.is_some() { "in your browser".into() } else { format!("with `factkeep {read} KEY`") };
+        text += &format!("\n{words}, {how}:\n");
         for Dependency { key, version } in all {
-            text += &format!("{key}  version {}\n  factkeep approve {key} --saw {}\n", version.0, version.0);
+            text += &match app {
+                Some(app) => format!("{key}  version {}\n  {}\n", version.0, page(app, key)),
+                None => {
+                    format!("{key}  version {}\n  factkeep approve {key} --saw {}\n", version.0, version.0)
+                }
+            };
         }
         text += &more(*total, all.len());
     }

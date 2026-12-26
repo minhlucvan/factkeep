@@ -58,6 +58,9 @@ pub struct From {
     pub store: String,
     /// The running copy that claimed the task.
     pub instance: String,
+    /// The agent that claimed it with the login of this computer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
 }
 
 /// A file of this folder.

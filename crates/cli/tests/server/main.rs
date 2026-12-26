@@ -5,6 +5,7 @@ mod app;
 mod attacks;
 mod client;
 mod commands;
+mod computers;
 mod files;
 mod keys;
 mod logins;

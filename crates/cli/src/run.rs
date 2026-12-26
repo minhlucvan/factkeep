@@ -46,8 +46,8 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         let store = named.ok_or_else(no_store)?;
         return Ok((show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run), None));
     }
-    if let Command::Login { address, extra, key } = &cli.command {
-        return Ok((login(address, extra.is_some() || key.is_some(), &author)?, None));
+    if let Command::Login(asked) = &cli.command {
+        return Ok((login(asked, typed.as_deref(), &here, &author)?, None));
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));
@@ -61,7 +61,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     } else {
         None
     };
-    let store = open(&address, typed.as_deref(), &author, instance.as_deref(), clock.clone())?;
+    let store = open(&address, typed.as_deref(), &here, &author, instance.as_deref(), clock.clone())?;
     let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
     if let Command::Review { by, files } = cli.command {
         let by = by.or(author.person);

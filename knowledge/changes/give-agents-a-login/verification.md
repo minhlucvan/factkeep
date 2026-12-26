@@ -118,8 +118,29 @@ Nobody was refused in any run.
 
 Of 14 changes, 12 were noticed at first. The names of two people could be mixed up unnoticed, and one change made a test hang and not fail. Both tests were repaired, and now all 14 are noticed.
 
+## The command line: 1.3, 1.4 and 1.7
+
+Before the code, all 10 tests of `crates/cli/tests/server/computers.rs` failed:
+
+```text
+error: unexpected argument '--as' found
+test result: FAILED. 0 passed; 10 failed; 0 ignored; 0 measured; 155 filtered out; finished in 6.96s
+```
+
+Every command in the guides runs in a test, so the guides were changed to what works now. That showed one mistake in them: they exported the person's own key to every program started from that terminal, also to agents. It is now a variable of the terminal only.
+
+Of 16 changes, 15 were noticed at first: the own key kept, something of the machine sent, an agent that works as its owner, each step of the order in which a command finds its agent, a helper that takes over the session, no lock between two logins at once, a second key for the same agent, the agents of another person on the computer, and each missing or wrong address of a page. The agent of a task folder that also counted on another server was not noticed. The test has that case now, and it is.
+
+The walk in Chrome on macOS ran once more on this state, with a debug build: 11 passed, 0 failed.
+
+```text
+$ cargo xtask verify
+Totals: 29 passed, 0 failed (29 items)
+verify passed
+```
+
 ## Not run
 
-- Tasks 1.3, 1.4 and 1.7 are not built, so nothing here shows the command line or the guides.
+- A session of a real agent program with `factkeep login --as`. The tests set the name of the session themselves.
 - The page in Safari and Firefox, and on Linux and Windows.
 - The tests that are ignored by default, such as the ones for size.

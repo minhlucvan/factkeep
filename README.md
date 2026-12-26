@@ -97,12 +97,10 @@ factkeep server workspace add acme --dir team
 factkeep server run team
 ```
 
-Leave it running, and open a second terminal in the same folder. Make a key for yourself and one for an agent. These lines keep both in this terminal, log in there with yours, and show yours:
+Leave it running, and open a second terminal in the same folder. Make a key for yourself. These lines keep it in this terminal, log this computer in with it, and show it:
 
 ```sh
 ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
-WRITER_KEY=$(factkeep server key add --workspace acme --name agents/writer --role work --dir team)
-export WRITER_KEY
 echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
 echo "$ANA_KEY"
 ```
@@ -119,14 +117,15 @@ END
 factkeep assign tasks.json
 ```
 
-Now play the agent. It works with its own key, takes the task as a folder, writes the document and gives it back. Any agent program that works with files and a shell can do the same, because `TASK.md` in that folder says how:
+Now play the agent. It logs in by its name and needs no key, because you are logged in on this computer. It takes the task as a folder, writes the document and gives it back. Any agent program that works with files and a shell can do the same, because `TASK.md` in that folder says how:
 
 ```sh
-FACTKEEP_KEY=$WRITER_KEY factkeep pull --into welcome
+factkeep login --as agents/writer
+FACTKEEP_AGENT=writer factkeep pull --into welcome
 cd welcome
 mkdir -p outputs/texts
 echo 'Welcome! Your desk is by the window. Ask Ana for your key.' > outputs/texts/welcome.md
-FACTKEEP_KEY=$WRITER_KEY factkeep push --done
+factkeep push --done
 cd ..
 ```
 
@@ -141,18 +140,18 @@ factkeep inbox
 ```text
 You are people/ana
 
-These artifacts wait until you approve them. Read each first, with `factkeep artifact get KEY`:
+These artifacts wait until you approve them. Read each first, in your browser:
 texts/welcome  version 1
-  factkeep approve texts/welcome --saw 1
+  http://127.0.0.1:4600/w/texts/welcome
 
 No task is ready. To wait for one: factkeep inbox --wait
 ```
 
-Take it as a file, read it, then approve the version that you read:
+The login of your computer decides nothing, or every agent on it could. To approve in the terminal, take the document as a file, read it, and give your own key with the version that you read:
 
 ```sh
 factkeep artifact get texts/welcome
-factkeep approve texts/welcome --saw 1
+FACTKEEP_KEY=$ANA_KEY factkeep approve texts/welcome --saw 1
 ```
 
 What next:

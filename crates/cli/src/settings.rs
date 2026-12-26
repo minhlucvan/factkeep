@@ -1,15 +1,24 @@
 //! What belongs to one person on this computer: their keys, and the name of their running copy.
 
 use std::collections::BTreeMap;
+use std::fs::File;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use factkeep_app::Error;
+use factkeep_contract::Key;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::problem::Problem;
+
 const LOGINS: &str = "logins.json";
+const AGENTS: &str = "agents.json";
+const LOCK: &str = "logins.lock";
 const INSTANCE: &str = "instance";
+/// How many sessions of agents are remembered for one server.
+const MOST_SESSIONS: usize = 1_000;
 
 /// The person's own folder for Factkeep, which is in no store and no repository.
 pub fn folder() -> Result<PathBuf, Error> {
@@ -36,29 +45,93 @@ pub struct Logins {
 
 impl Logins {
     pub fn read() -> Result<Self, Error> {
-        // Without a place for them there are none.
-        let Ok(file) = folder().map(|folder| folder.join(LOGINS)) else { return Ok(Self::default()) };
-        let wrong = |problem: String| {
-            Error::Invalid(format!("{} {problem}: correct it, or delete it and log in again", file.display()))
-        };
-        let text = match std::fs::read(&file) {
-            Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
-            Err(error) => return Err(wrong(format!("cannot be read: {error}"))),
-        };
-        // The words of the error could repeat a key.
-        serde_json::from_slice(&text)
-            .map_err(|error| wrong(format!("has a mistake in line {}", error.line())))
+        read(LOGINS)
     }
 
     pub fn save(&self) -> Result<PathBuf, Error> {
-        let folder = folder()?;
-        let text = serde_json::to_vec_pretty(self).map_err(|error| Error::Invalid(error.to_string()))?;
-        write(&folder, LOGINS, &text, true).map_err(|error| {
-            Error::Invalid(format!("your key cannot be kept in {}: {error}", folder.display()))
-        })?;
-        Ok(folder.join(LOGINS))
+        save(LOGINS, self)
     }
+}
+
+/// The agents that logged in through a person, for each address. They are apart from the login of the person.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Agents(BTreeMap<String, Place>);
+
+/// Who logged in to one server from this computer.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    /// Whose key `logins.json` has. A program from before did not say.
+    pub login: Option<Key>,
+    /// The key of each agent.
+    pub keys: BTreeMap<Key, String>,
+    /// Which agent a session is, with the newest last.
+    sessions: Vec<(String, Key)>,
+}
+
+impl Place {
+    pub fn agent_of(&self, session: &str) -> Option<&Key> {
+        self.sessions.iter().find(|(known, _)| known == session).map(|(_, agent)| agent)
+    }
+
+    pub fn remember(&mut self, session: &str, agent: Key) {
+        self.sessions.retain(|(known, _)| known != session);
+        self.sessions.push((session.to_owned(), agent));
+        let old = self.sessions.len().saturating_sub(MOST_SESSIONS);
+        self.sessions.drain(..old);
+    }
+}
+
+impl Agents {
+    /// Those that logged in to this server.
+    pub fn at(address: &str) -> Result<Place, Error> {
+        Ok(read::<Self>(AGENTS)?.0.remove(address).unwrap_or_default())
+    }
+
+    /// Changes who is logged in to this server. Everyone else on this computer waits meanwhile, or two agents that
+    /// log in at once would lose one of their keys.
+    pub fn change<T>(
+        address: &str,
+        change: impl FnOnce(&mut Place) -> Result<T, Problem>,
+    ) -> Result<T, Problem> {
+        let folder = folder()?;
+        let lock = std::fs::create_dir_all(&folder)
+            .and_then(|()| File::options().create(true).append(true).open(folder.join(LOCK)))
+            .and_then(|file| file.lock().map(|()| file));
+        let lock = lock.map_err(|error| {
+            Error::Invalid(format!("no login can be kept in {}: {error}", folder.display()))
+        })?;
+        let mut agents: Self = read(AGENTS)?;
+        let done = change(agents.0.entry(address.to_owned()).or_default())?;
+        save(AGENTS, &agents)?;
+        drop(lock);
+        Ok(done)
+    }
+}
+
+fn read<T: Default + DeserializeOwned>(name: &str) -> Result<T, Error> {
+    // Without a place for them there are none.
+    let Ok(file) = folder().map(|folder| folder.join(name)) else { return Ok(T::default()) };
+    let wrong = |problem: String| {
+        Error::Invalid(format!("{} {problem}: correct it, or delete it and log in again", file.display()))
+    };
+    let text = match std::fs::read(&file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(T::default()),
+        Err(error) => return Err(wrong(format!("cannot be read: {error}"))),
+    };
+    // The words of the error could repeat a key.
+    serde_json::from_slice(&text).map_err(|error| wrong(format!("has a mistake in line {}", error.line())))
+}
+
+fn save(name: &str, what: &impl Serialize) -> Result<PathBuf, Error> {
+    let folder = folder()?;
+    let text = serde_json::to_vec_pretty(what).map_err(|error| Error::Invalid(error.to_string()))?;
+    write(&folder, name, &text, true).map_err(|error| {
+        Error::Invalid(format!("your key cannot be kept in {}: {error}", folder.display()))
+    })?;
+    Ok(folder.join(name))
 }
 
 /// Writes a file that only its owner can read, all of it or nothing.

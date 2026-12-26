@@ -2,13 +2,14 @@
 
 use std::path::Path;
 
-use factkeep_app::{Address, AnyStore, Error, Project};
-use factkeep_contract::{Author, Clock};
+use factkeep_app::{Address, AnyStore, Error, Project, visible, worker};
+use factkeep_contract::{Author, Clock, Key};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::workspace::Workspace;
+use serde_json::Value;
 
 use crate::problem::Problem;
-use crate::settings::{self, Logins};
+use crate::settings::{self, Agents, Logins};
 
 /// A store that was named.
 pub struct Located {
@@ -21,7 +22,7 @@ pub struct Located {
     pub project: Option<Project>,
 }
 
-fn variable(name: &str) -> Result<Option<String>, Error> {
+pub fn variable(name: &str) -> Result<Option<String>, Error> {
     let Some(value) = std::env::var_os(name).filter(|value| !value.is_empty()) else { return Ok(None) };
     let value = value.into_string();
     value.map(Some).map_err(|_| Error::Address(format!("{name} is not readable text: set it again")))
@@ -80,38 +81,109 @@ pub fn instance_at(here: &Path, address: &Address, author: &Author) -> Result<St
     Ok(instance(author)?)
 }
 
+/// The key for one command, and which agent it belongs to if that agent logged in on this computer.
+struct Access {
+    key: String,
+    agent: Option<Key>,
+}
+
 /// The key for exactly this server.
 ///
 /// A project file or the folder of a task may come from someone else, and so may the address in it. So the key in the
 /// environment goes only to a server that this person named, on the command line, in the environment or by a login.
-fn key(address: &str, typed: Option<&str>) -> Result<String, Problem> {
+fn access(address: &str, typed: Option<&str>, here: &Path, author: &Author) -> Result<Access, Problem> {
     let logins = Logins::read()?;
     let is_it = |named: &str| named.trim_end_matches('/') == address;
     let own = named_store(typed)?.is_some_and(|named| is_it(&named))
         || logins.last.as_deref().is_some_and(is_it)
         || logins.keys.contains_key(address);
-    let given = if own { variable("FACTKEEP_KEY")? } else { None };
-    given.or_else(|| logins.keys.get(address).cloned()).ok_or_else(|| {
+    if let Some(key) = if own { variable("FACTKEEP_KEY")? } else { None } {
+        return Ok(Access { key, agent: None });
+    }
+    let kept = logins.keys.get(address).ok_or_else(|| {
         Problem::new("no_key", format!("there is no key for {address}: run `factkeep login {address}` first"))
+    })?;
+    let place = Agents::at(address)?;
+    let puller = puller(address, here)?;
+    let named = puller.or(named_agent()?);
+    let agent = named.as_ref().or_else(|| place.agent_of(author.session.as_deref()?));
+    if let Some((agent, key)) = agent.and_then(|agent| place.keys.get_key_value(agent)) {
+        return Ok(Access { key: key.clone(), agent: Some(agent.clone()) });
+    }
+    let is_agent = agent.is_some() || author.agent.is_some() || author.session.is_some();
+    if is_agent && is_of_a_person(place.login.as_ref(), address, kept)? {
+        return Err(no_agent(agent, author));
+    }
+    Ok(Access { key: kept.clone(), agent: None })
+}
+
+/// The agent that pulled the task around this folder from this server.
+fn puller(address: &str, here: &Path) -> Result<Option<Key>, Problem> {
+    let Some((root, list)) = Workspace::around(here)? else { return Ok(None) };
+    let is_from_here =
+        matches!(Address::parse(&list.from.store, &root)?, Address::Remote(from) if from == address);
+    Ok(list.from.agent.filter(|_| is_from_here))
+}
+
+/// The agent that `FACTKEEP_AGENT` names, written as a server knows it.
+pub fn named_agent() -> Result<Option<Key>, Error> {
+    let Some(name) = variable("FACTKEEP_AGENT")? else { return Ok(None) };
+    agent(&name).map(Some)
+}
+
+/// The name of an agent, with its place in front if that was left out.
+pub fn agent(name: &str) -> Result<Key, Error> {
+    let author = Author { agent: Some(name.to_owned()), ..Author::default() };
+    worker(&author).ok_or_else(|| {
+        Error::Invalid(format!(
+            "`{}` cannot be the name of an agent: use letters from a to z, digits and `-`",
+            visible(name)
+        ))
     })
 }
 
-/// A client for a server.
+/// Whether the key that was kept is that of a person. A program from before kept no name with it.
+fn is_of_a_person(login: Option<&Key>, address: &str, key: &str) -> Result<bool, Problem> {
+    let name = match login {
+        Some(name) => name.to_string(),
+        None => {
+            let client = Client::new(address, key, "cli", None).map_err(Error::Address)?;
+            client.get::<Value>("/v1/me")?["name"].as_str().unwrap_or_default().to_owned()
+        }
+    };
+    Ok(!name.starts_with("agents/"))
+}
+
+fn no_agent(agent: Option<&Key>, author: &Author) -> Problem {
+    let name = agent.map_or("agents/YOUR-NAME", Key::as_str);
+    let mut message = format!(
+        "you are an agent and have not logged in, so nothing was done in the name of your owner: run `factkeep \
+         login --as {name}`"
+    );
+    if agent.is_none() && author.session.is_none() {
+        message += &format!(", and set FACTKEEP_AGENT={name} for each command");
+    }
+    Problem::new("no_agent", message)
+}
+
+/// A client for a server, and which agent it is for if that agent logged in on this computer.
 pub fn client(
     address: &str,
     typed: Option<&str>,
+    here: &Path,
     author: &Author,
     instance: &str,
-) -> Result<Client, Problem> {
-    let key = key(address, typed)?;
-    Client::new(address, &key, instance, author.model.as_deref())
-        .map_err(|problem| Error::Address(problem).into())
+) -> Result<(Client, Option<Key>), Problem> {
+    let Access { key, agent } = access(address, typed, here, author)?;
+    let client = Client::new(address, &key, instance, author.model.as_deref()).map_err(Error::Address)?;
+    Ok((client, agent))
 }
 
 /// Opens the store at an address, as this running copy.
 pub fn open(
     address: &Address,
     typed: Option<&str>,
+    here: &Path,
     author: &Author,
     instance: Option<&str>,
     clock: Clock,
@@ -119,7 +191,7 @@ pub fn open(
     match address {
         Address::Remote(server) => {
             let instance = instance.map_or_else(|| self::instance(author), |given| Ok(given.to_owned()))?;
-            Ok(AnyStore::Remote(RemoteStore::new(client(server, typed, author, &instance)?)))
+            Ok(AnyStore::Remote(RemoteStore::new(client(server, typed, here, author, &instance)?.0)))
         }
         _ => Ok(AnyStore::open(address, clock)?),
     }

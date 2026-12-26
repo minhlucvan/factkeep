@@ -15,15 +15,15 @@ use tempfile::TempDir;
 use super::client::{Folder, Server, factkeep};
 
 /// Someone with a home folder of their own.
-struct Someone {
+pub struct Someone {
     _temp: TempDir,
-    home: PathBuf,
-    work: PathBuf,
+    pub home: PathBuf,
+    pub work: PathBuf,
     env: Vec<(String, String)>,
 }
 
 impl Someone {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let (home, work) = (temp.path().join("home"), temp.path().join("work"));
         fs::create_dir(&home).unwrap();
@@ -31,19 +31,19 @@ impl Someone {
         Self { _temp: temp, home, work, env: Vec::new() }
     }
 
-    fn with(mut self, name: &str, value: &str) -> Self {
+    pub fn with(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.into(), value.into()));
         self
     }
 
-    fn logged_in(server: &Server, key: &str) -> Self {
+    pub fn logged_in(server: &Server, key: &str) -> Self {
         let someone = Self::new();
         let output = someone.type_in(&["login", &format!("http://{}", server.address)], key);
         assert!(output.status.success(), "{}", err(&output));
         someone
     }
 
-    fn command(&self, folder: &Path, args: &[&str]) -> std::process::Command {
+    pub fn command(&self, folder: &Path, args: &[&str]) -> std::process::Command {
         let mut command = factkeep(args);
         for name in
             ["FACTKEEP_KEY", "FACTKEEP_INSTANCE", "AI_AGENT", "CLAUDE_CODE_SESSION_ID", "XDG_CONFIG_HOME"]
@@ -55,15 +55,15 @@ impl Someone {
         command
     }
 
-    fn run_in(&self, folder: &Path, args: &[&str]) -> Output {
+    pub fn run_in(&self, folder: &Path, args: &[&str]) -> Output {
         self.command(folder, args).output().unwrap()
     }
 
-    fn run(&self, args: &[&str]) -> Output {
+    pub fn run(&self, args: &[&str]) -> Output {
         self.run_in(&self.work, args)
     }
 
-    fn type_in(&self, args: &[&str], words: &str) -> Output {
+    pub fn type_in(&self, args: &[&str], words: &str) -> Output {
         let mut child = self
             .command(&self.work, args)
             .stdin(Stdio::piped())
@@ -75,29 +75,29 @@ impl Someone {
         child.wait_with_output().unwrap()
     }
 
-    fn json_in(&self, folder: &Path, args: &[&str]) -> Value {
+    pub fn json_in(&self, folder: &Path, args: &[&str]) -> Value {
         let output = self.run_in(folder, &[args, &["--json"]].concat());
         assert!(output.status.success(), "{args:?}: {}", err(&output));
         serde_json::from_slice(&output.stdout).unwrap()
     }
 
-    fn json(&self, args: &[&str]) -> Value {
+    pub fn json(&self, args: &[&str]) -> Value {
         self.json_in(&self.work, args)
     }
 
     /// Runs a command that must be refused, and gives its error.
-    fn refused_in(&self, folder: &Path, args: &[&str]) -> Value {
+    pub fn refused_in(&self, folder: &Path, args: &[&str]) -> Value {
         let output = self.run_in(folder, &[args, &["--json"]].concat());
         assert_eq!(output.status.code(), Some(2), "{args:?}: {}", String::from_utf8_lossy(&output.stdout));
         serde_json::from_slice(&output.stderr).unwrap_or_else(|_| panic!("{}", err(&output)))
     }
 
-    fn write(&self, path: &str, text: &str) {
+    pub fn write(&self, path: &str, text: &str) {
         fs::write(self.work.join(path), text).unwrap();
     }
 }
 
-fn err(output: &Output) -> String {
+pub fn err(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
@@ -122,7 +122,9 @@ fn on_a_server() -> Team {
     let (asks, works, person) =
         (key("agents/planner", "work"), key("agents/writer", "work"), key("people/ana", "approve"));
     let server = folder.serve();
-    let [asks, works, person] = [asks, works, person].map(|key| Someone::logged_in(&server, &key));
+    let [asks, works, decides] = [&asks, &works, &person].map(|key| Someone::logged_in(&server, key));
+    // The login of a computer decides nothing, so this person gives their own key to each command.
+    let person = decides.with("FACTKEEP_KEY", &person);
     Team { asks, works, person, _place: (Some((server, folder)), tempfile::tempdir().unwrap()) }
 }
 
@@ -553,7 +555,7 @@ fn pulled(team: &Team) -> PathBuf {
     team.works.work.join("may")
 }
 
-fn text(output: &Output) -> String {
+pub fn text(output: &Output) -> String {
     assert!(output.status.success(), "{}", err(output));
     String::from_utf8_lossy(&output.stdout).into_owned()
 }

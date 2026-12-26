@@ -29,6 +29,8 @@ const WAIT: u64 = 50;
 pub struct Office {
     store: Arc<AnyStore>,
     side: Side,
+    /// Which agent works here, if it logged in on this computer.
+    pub agent: Option<Key>,
 }
 
 enum Side {
@@ -61,6 +63,22 @@ pub fn files_of(address: &Address) -> Option<PathBuf> {
     }
 }
 
+/// The page where a person decides about a key. The address of the app ends with a slash.
+pub fn page(app: &str, key: &Key) -> String {
+    match key.as_str().strip_prefix("sys/tasks/") {
+        Some(task) => format!("{app}t/{task}"),
+        None => format!("{app}w/{key}"),
+    }
+}
+
+fn on_the_page(page: &str) -> Problem {
+    let message = format!(
+        "the login of this computer decides nothing: open {page} in your browser and decide there. In the terminal, \
+         only your own key in FACTKEEP_KEY decides"
+    );
+    Problem::new("forbidden", message)
+}
+
 /// Who works on a store without a server. It is what the caller says, as with the author of a fact.
 fn who(author: &Author, instance: &str) -> Result<Who, Problem> {
     let (name, role) = match (&author.agent, &author.person) {
@@ -88,14 +106,15 @@ impl Office {
     pub fn open(
         address: &Address,
         typed: Option<&str>,
+        here: &Path,
         author: &Author,
         instance: &str,
         clock: Clock,
     ) -> Result<Self, Problem> {
         if let Address::Remote(server) = address {
-            let client = locate::client(server, typed, author, instance)?;
+            let (client, agent) = locate::client(server, typed, here, author, instance)?;
             let store = Arc::new(AnyStore::Remote(RemoteStore::new(client.clone())));
-            return Ok(Self { store, side: Side::There(client) });
+            return Ok(Self { store, side: Side::There(client), agent });
         }
         let Some(files) = files_of(address) else {
             let problem = "`memory://` forgets every task when the command ends: use a server, `vault://` or `sqlite://`";
@@ -106,7 +125,7 @@ impl Office {
         let seen = Files::seen(&files);
         let team = Team::new(Arc::clone(&store), clock).with_files(move |_, value| seen.check(value));
         let team = Box::new(team);
-        Ok(Self { store, side: Side::Here { team, files, who } })
+        Ok(Self { store, side: Side::Here { team, files, who }, agent: None })
     }
 
     fn ask_there<Q: Serialize, A: DeserializeOwned>(client: &Client, what: &str, ask: &Q) -> Answered<A> {
@@ -122,11 +141,14 @@ impl Office {
                 Some(None) => WAIT,
                 Some(Some(most)) => most.saturating_sub(start.elapsed().as_secs()).min(WAIT),
             };
-            let inbox: Inbox = match &self.side {
+            let mut inbox: Inbox = match &self.side {
                 Side::Here { team, who, .. } => block_on(team.inbox(who)).map_err(|error| refused(&error))?,
                 Side::There(client) => client.ask("/v1/team/inbox", &json!({"wait": left}))?,
             };
             if left == 0 || !inbox.ready.is_empty() {
+                if let (Side::There(client), Some(place)) = (&self.side, &mut inbox.decide_at) {
+                    *place = format!("{}{place}", client.address());
+                }
                 return Ok(inbox);
             }
             if matches!(self.side, Side::Here { .. }) {
@@ -198,13 +220,32 @@ impl Office {
     }
 
     /// Refuses who may not approve, before anything is sent or written.
-    pub fn may_approve(&self) -> Result<(), Problem> {
-        let Who { role: has, .. } = self.inbox(None)?.you;
+    pub fn may_approve(&self, key: &Key) -> Result<(), Problem> {
+        let Inbox { you: Who { role: has, .. }, decide_at, .. } = self.inbox(None)?;
+        if let Some(place) = decide_at {
+            let mut problem = on_the_page(&page(&place, key));
+            problem.message += ". Nothing was written: leave --approve out to write it first";
+            return Err(problem);
+        }
         if has < Role::Approve {
             let what = "approving a version";
             return Err(refused(&factkeep_team::Error::Forbidden { what, needs: Role::Approve, has }).into());
         }
         Ok(())
+    }
+
+    /// Refuses a person who has only the login of their computer, and says where they decide.
+    pub fn may_decide_here(&self, key: &Key) -> Result<(), Problem> {
+        match self.inbox(None)?.decide_at {
+            Some(place) => Err(on_the_page(&page(&place, key))),
+            None => Ok(()),
+        }
+    }
+
+    /// The same, after a server refused the decision.
+    pub fn not_decided(&self, refusal: Box<Refusal>, key: &Key) -> Problem {
+        let sent_on = if refusal.code == "forbidden" { self.may_decide_here(key).err() } else { None };
+        sent_on.filter(|problem| problem.code == "forbidden").unwrap_or_else(|| refusal.into())
     }
 
     /// Approves or refuses one version.
