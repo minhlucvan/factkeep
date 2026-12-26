@@ -639,6 +639,29 @@ async function logins(step) {
     await click("End this key");
     await until("ended", async () => !await works(desk));
   });
+  await step("who takes a name sees whose keys for it still work, and ends them", async () => {
+    const [name, foreign] = ["agents/foreign", others[1]];
+    const whole = () => one(`[aria-label="Agents"] [aria-label="${name}"]`);
+    await load("/agents");
+    is("before, all is well", card(name).includes("people/cy") && !whole().querySelector(".alert"));
+    const own = login(await as("people/ana", "/v1/login/agent", { as: name }));
+    await load("/agents");
+    is("the new owner", card(name).includes("Its owner is people/ana (you)"));
+    is("a warning", /1 key from before .*still works/.test(whole().querySelector(".alert")?.textContent));
+    is("and it does", await works(foreign));
+    const row = (id) => [...whole().querySelectorAll("li")].find((it) => it.textContent.includes(id));
+    is("whose key each is", row(foreign.id).textContent.includes("through people/cy") && row(own.id).textContent.includes("through people/ana"));
+    inside(whole(), `End the key ${foreign.id}`).click();
+    await click("End this key");
+    await until("no warning", () => whole() && !whole().querySelector(".alert"));
+    is("only the old one ended", !await works(foreign) && await works(own));
+  });
+  await step("a key made by hand is no less a key from before", async () => {
+    await as("people/ana", "/v1/login/agent", { as: "agents/writer" });
+    await load("/agents");
+    const warned = one('[aria-label="agents/writer"]');
+    is("a warning", /1 key from before .*still works/.test(warned.querySelector(".alert")?.textContent) && warned.textContent.includes("made by hand"));
+  });
 }
 
 async function away(step) {

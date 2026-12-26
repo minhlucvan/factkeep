@@ -613,12 +613,15 @@ function agentCard(agent, keys, view) {
   ];
   const good = keys.filter(isGood);
   const old = keys.length - good.length;
+  // Who takes a name does not end the keys that others have for it.
+  const before = agent.owner ? good.filter((line) => line.owner !== agent.owner).length : 0;
   return h("article", { class: "card agent", "aria-label": agent.key }, h("h3", {}, h("bdi", {}, agent.title || agent.key)), agent.title && h("p", { class: "soft small" }, key(agent.key)),
     !agent.key.startsWith("people/") && h("p", {}, what),
     !agent.key.startsWith("people/") && (agent.owner || agent.by_hand) && h("p", { class: "small" }, agent.owner ? ["Its owner is ", h("bdi", {}, agent.owner), agent.owner === me.name && " (you)", "."] : "Its key was made by hand."),
     (agent.works_total > 0 || !agent.key.startsWith("people/")) && h("p", { class: "small" }, agent.works_total ? h("span", { class: "state working" }, `Works on ${many(agent.works_total, "task")}`) : h("span", { class: "soft" }, "Works on nothing now.")),
     agent.works.length > 0 && h("ul", { class: "plain-list small" }, agent.works.map((work) => h("li", {}, taskLink(work.task, work.title), h("span", { class: "soft" }, " ", h("bdi", {}, work.instance), work.agent && `, version ${work.agent.version}`, ", until ", when(work.until))))),
     agent.works_total > agent.works.length && h("p", { class: "soft small" }, `The first ${agent.works.length} are shown.`),
+    before > 0 && h("p", { class: "alert" }, `${many(before, "key")} from before `, h("bdi", {}, agent.owner), ` took this name still ${before === 1 ? "works" : "work"}. Until you end ${before === 1 ? "it" : "them"} below, someone else can work under this name.`),
     view.keys && h("div", {}, good.length ? h("ul", { class: "plain-list small" }, good.map((line) => keyRow(line, view))) : h("p", { class: "soft small" }, "It has no key that works."),
       old > 0 && h("p", { class: "soft small" }, `${many(old, "key")} ended.`)));
 }
@@ -689,7 +692,7 @@ function cameFrom(id, keys) {
 
 function keyRow(line, view) {
   const own = line.id === view.yours;
-  const from = { hand: ", made by hand ", computer: ", the login of a computer, made ", agent: ", logged in " }[line.kind];
+  const from = { hand: ", made by hand ", computer: ", the login of a computer, made ", agent: [", logged in through ", h("bdi", {}, line.owner), " "] }[line.kind];
   const about = [h("code", {}, line.id), ` may ${line.role}`, from, when(line.made_at), line.ends_at && [", ends ", when(line.ends_at)]];
   if (own) return h("li", {}, about, ". You are signed in with it.");
   if (ending !== line.id) return h("li", {}, about, " ", h("button", { type: "button", class: "plain", "aria-label": `End the key ${line.id}`, onclick: () => { ending = line.id; drawAgents(state.view); document.querySelector("[data-name='keep']")?.focus(); } }, "End it"));
