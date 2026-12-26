@@ -21,7 +21,7 @@ use serde_json::json;
 over_both! {
     today_has_three_parts
     a_folder_is_one_line
-    a_page_of_a_folder_that_changed_here_waits
+    an_approved_page_that_changed_waits
     what_an_earlier_keeper_brought_still_came_from_the_folder
     someone_who_only_writes_has_nothing_to_approve
     what_one_has_seen_is_new_for_the_other
@@ -144,13 +144,17 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     assert_eq!((folder, *pages), (&key("sys/folders/shop"), 3_000));
 }
 
-fn a_page_of_a_folder_that_changed_here_waits<S: Store>(world: World<S>) {
+/// Scenario: team-day: An approved page changed
+fn an_approved_page_that_changed_waits<S: Store>(world: World<S>) {
     rule(&world, "agents/admin");
     world.judge("sys/folders/shop", 1, Act::Approve);
     round(&world, [("notes/a".into(), "One".into(), None)].into_iter());
     world.judge("notes/a", 1, Act::Approve);
     round(&world, [("notes/a".into(), "Two".into(), Some(Version(1)))].into_iter());
-    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0, "it came from the folder");
+    // Also from who keeps the folder. That can be an agent, and it says itself which bytes the file has.
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 2)));
+    assert_eq!(shown.news_total, 0, "it is no line of the folder");
     page(&world, &agent("writer"), "notes/a", Some(2), "Three");
     let shown = today(&world, &ana(), &SeenBy::default());
     assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 3)));

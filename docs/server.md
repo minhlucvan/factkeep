@@ -402,7 +402,7 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 | `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `trial`, `heard_at` and `quiet` |
 | `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
 
-- **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too.
+- **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too. Pages that it writes outside a task are proposals, and do not wait for a yes.
 - **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.
 - **`heard_at`** comes from its requests, to the minute, and stands beside the keys. `quiet` means that this is more than 26 hours ago, or never. A question under a page says both of the agent that shall answer.
 
@@ -417,7 +417,7 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 | `journal` | `read` | `by`, such as `agents/writer`, `before` and `limit`, 1 to 200 | `entries`, the newest first: who, when, and `did`, `learned` or `not_sure`, with the words and the pages. `next` is the `before` of the next part |
 
 - **What needs a yes:** results of tasks that ask for one, the folders of agents, the rules of folders outside, playbooks, and pages that changed after a person approved them. **Any other proposal waits for nobody** and stands under `news`.
-- **Pages from a folder outside** need no yes. Under `news`, all of one folder are one line with their number. A page that someone changed here is one of those above again.
+- **New pages from a folder outside** need no yes. Under `news`, all of one folder are one line with their number. Once a person approved such a page, each change of it waits for a yes, also one that the folder brought.
 - **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
 
 ### Routes that are not built yet
@@ -435,7 +435,7 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 
 - **Several spaces in one browser:** a page of a space is at `/s/ADDRESS/…`, and its scripts name the space in the header `X-Factkeep-Space`. A space without a login and one that does not exist both get 404 `not_found`, with the same words.
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
-- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
+- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
 
 ## Limits
 

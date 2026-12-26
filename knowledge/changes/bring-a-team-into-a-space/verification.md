@@ -77,6 +77,12 @@ The four that passed expect nothing: a refused result, and an agent that only lo
 - **Which file a page is.** Anyone who may work could set `from_file`. `cargo test -p factkeep-contract`: `34 passed; 1 failed`, and `cargo test -p factkeep-team --test day`: `22 passed; 4 failed`. The two new tests of `spaces` failed too, but with "no expected version": the test called for a write that every store refuses. So they were not seen to fail for the claim itself. That mistake was in the first code as well, which gave such a write its version, and is gone.
 - **A part of a step that a person refused** came back without what was refused: `0 passed; 2 failed`.
 
+### What the lead found while reading, 2.3 and 2.4
+
+- **An approved page that the folder changed** stood only in the line of the folder. An agent could hide a change there. `cargo test -p factkeep-team --test day an_approved`: `0 passed; 2 failed`.
+- **A rule without `kept_by`, or with half a name,** did not say what to do, or was taken. `cargo test -p factkeep-contract folder`: `4 passed; 2 failed`.
+- **The task about a page** told every agent to run `factkeep ask`, which one that only sees may not do. `an_agent_answers_in_a_folder` failed.
+
 ### A result finds its place, 2.5
 
 With the shapes and no behaviour, all but one of the first twelve tests of `cargo test -p factkeep-team --test placing` failed, because no push gave a draft. The one that passed, `a_draft_claims_no_file_of_a_folder`, holds a rule that was there before. Two tests about a no were written after the code, and nobody saw them fail. Over the server, `cargo test -p factkeep --test server -- placing::` had `1 passed; 3 failed`, because the tool did not say which drafts it made. The test in the browser came after that.
@@ -98,7 +104,7 @@ Each alone, and then taken back:
 
 | Broken | Noticed by |
 | --- | --- |
-| A page that someone changed here still counts as from the folder | `a_page_of_a_folder_that_changed_here_waits` |
+| A page that someone changed here still counts as from the folder | `a_page_of_a_folder_that_changed_here_waits`, now `an_approved_page_that_changed_waits` |
 | What was seen may be ahead of the store, as after a backup | `what_one_has_seen_is_new_for_the_other` |
 | A page is told with its task and once more alone | `each_act_is_there_once` |
 | The line of a folder counts one page | `a_folder_is_one_line` |
@@ -178,6 +184,10 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 
 - **Which file a page is.** `cargo test -p factkeep-contract`: `35 passed`. Of the team, `spaces`: `10 passed`, and `day`: `26 passed`.
 - **A part of a step that a person refused.** `cargo test -p factkeep-team --test playbooks`: `102 passed`.
+
+### What the lead found while reading, 2.3 and 2.4
+
+`cargo test -p factkeep-contract`: `36 passed`. Every test of `factkeep-team` passed, and over the server those about questions, members, the day and placing: `14 passed`.
 
 ### A result finds its place, 2.5
 

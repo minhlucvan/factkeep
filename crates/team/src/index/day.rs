@@ -84,9 +84,9 @@ impl Index {
         } else if self.playbooks.contains(key) {
             Some(Wants::Playbook)
         } else {
-            let is_outside = self.pages.get(key).is_some_and(|page| self.came_from(page).is_some());
+            // Also if the folder brought it: its keeper can be an agent, which says itself what the file holds.
             let was_approved = self.decided.get(key).is_some_and(|decision| decision.approves);
-            (was_approved && !is_outside).then_some(Wants::Page)
+            was_approved.then_some(Wants::Page)
         }
     }
 

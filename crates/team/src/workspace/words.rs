@@ -169,8 +169,7 @@ fn about_a_page(
              - The answer is words. Change no page: nothing in this folder is sent but your answer.\n\
              - Write it in Markdown into `scratch/answer.md`. Then run `factkeep reply scratch/answer.md --rests-on {}@{}`, \
              with one `--rests-on KEY@VERSION` for each page that the answer rests on. That ends the task.\n\
-             - If only a person can decide, run `factkeep ask \"your question\"`. If you cannot answer, run \
-             `factkeep give-up \"why\"`.\n",
+             - If only a person can decide, say so in the answer. If you cannot answer, run `factkeep give-up \"why\"`.\n",
         page.key, page.version.0
     )
 }

@@ -74,6 +74,9 @@ fn an_agent_answers_in_a_folder() {
         assert!(task.contains(part), "{part} is not in {task}");
     }
     assert!(!task.contains("push --done"), "{task}");
+    // An agent that only sees may not ask, so nobody is told to.
+    assert!(!task.contains("factkeep ask"), "{task}");
+    assert!(task.contains("If only a person can decide, say so in the answer"), "{task}");
     std::fs::create_dir_all(folder.join("scratch")).unwrap();
     std::fs::write(folder.join("scratch/answer.md"), "The shop was closed.\n").unwrap();
     let args = ["reply", "scratch/answer.md", "--rests-on", "notes/shop@1", "--rests-on", "notes/weekly@1"];
