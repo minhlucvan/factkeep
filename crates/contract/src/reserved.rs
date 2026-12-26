@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::{Key, Lock, Marks, Run, StoreError, Task, Tip};
+use crate::{Folder, Key, Lock, Marks, Member, Run, StoreError, Task, Tip};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
@@ -14,6 +14,8 @@ pub(crate) const LOCK: &str = "_lock";
 pub(crate) const TIP: &str = "_tip";
 pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const RUN: &str = "_run";
+pub(crate) const FOLDER: &str = "_folder";
+pub(crate) const MEMBER: &str = "_member";
 pub(crate) const EDGE: &str = "_edge";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
@@ -24,11 +26,12 @@ pub(crate) const EDGE_KEY: &str = "sys/edge";
 const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
-const PLACES: &[&str] = &[REVIEWS, Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE];
+const PLACES: &[&str] =
+    &[REVIEWS, Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Folder::SCOPE, Member::SCOPE];
 
-/// Refuses a name of ours that this version does not know, and a tip that is not whole or in no place for one.
+/// Refuses a name of ours that this version does not know, and a tip or a rule of a folder that is not whole or in no place for one.
 pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     if is_ours(key) && !is_kept(key) {
         return Err(StoreError::ReservedKey(key.clone()));
@@ -42,6 +45,15 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     };
     if let Some(problem) = problem {
         return Err(StoreError::WrongTip { key: key.clone(), problem });
+    }
+    let problem = match (Folder::read_value(value), Folder::is_place(key)) {
+        (Some(Err(problem)), _) => Some(problem.to_string()),
+        (Some(Ok(_)), false) => Some(format!("the rule of a folder lies at `{}/NAME`", Folder::SCOPE)),
+        (None, true) => Some(format!("only the rule of a folder lies here: write `{FOLDER}`")),
+        _ => None,
+    };
+    if let Some(problem) = problem {
+        return Err(StoreError::WrongFolder { key: key.clone(), problem });
     }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
     match fields.and_then(|fields| fields.keys().next()) {
@@ -64,9 +76,9 @@ pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run or the triggers of a bundle. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, a member or the triggers of a bundle. Only a team changes those, because each change has rules of its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
-    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE]
+    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE]
         .iter()
         .any(|place| key.is_within(&Key::known((*place).into())))
 }

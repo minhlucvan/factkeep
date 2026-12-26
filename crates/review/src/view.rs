@@ -578,9 +578,12 @@ impl Placed {
 pub fn read(fact: &Fact) -> Result<Artifact, String> {
     match Artifact::read(fact) {
         Some(artifact) => artifact.map_err(|error| error.to_string()),
-        None => {
-            Ok(Artifact { title: String::new(), body: Body::Markdown(fact.text.clone()), cites: Vec::new() })
-        }
+        None => Ok(Artifact {
+            title: String::new(),
+            body: Body::Markdown(fact.text.clone()),
+            cites: Vec::new(),
+            from_file: None,
+        }),
     }
 }
 

@@ -9,7 +9,9 @@ mod bundle;
 mod changed;
 mod edge;
 mod fact;
+mod folder;
 mod key;
+mod member;
 mod path;
 mod playbook;
 mod reserved;
@@ -29,7 +31,9 @@ pub use bundle::{
 };
 pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
+pub use folder::{Folder, FromFile, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
@@ -40,6 +44,6 @@ pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
     Unreadable, Write,
 };
-pub use task::{Applied, Claim, Holder, Input, Lock, State, Task, Tips};
+pub use task::{Applied, Claim, Closed, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips};
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;

@@ -255,7 +255,8 @@ mod tests {
 
     fn citing(cites: Vec<Cite>) -> (Fact, Artifact) {
         let mut fact = record("report", 1, &[("spend/search", 2)]).fact;
-        let artifact = Artifact { title: "Spend".into(), body: Body::Markdown(REPORT.into()), cites };
+        let artifact =
+            Artifact { title: "Spend".into(), body: Body::Markdown(REPORT.into()), cites, from_file: None };
         fact.value = artifact.to_value();
         (fact, artifact)
     }

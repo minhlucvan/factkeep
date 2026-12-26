@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Playbook,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
     Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
 };
 use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
@@ -190,7 +190,7 @@ impl Index {
             if let Some(run) = Run::read(&record.fact) {
                 self.runs.insert(record.key, run);
             }
-        } else if !is_below(&record.key, Marks::SCOPE) {
+        } else if !is_below(&record.key, Marks::SCOPE) && !is_below(&record.key, Member::SCOPE) {
             self.take_fact(record);
         }
     }

@@ -114,6 +114,7 @@ mod tests {
             StoreError::TooDeep(key.clone()),
             StoreError::ReservedValue { key: key.clone(), name: "_new".into() },
             StoreError::WrongTip { key: key.clone(), problem: "`why` is empty".into() },
+            StoreError::WrongFolder { key: key.clone(), problem: "it names no part".into() },
             StoreError::ReservedKey(key.clone()),
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
             StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
@@ -134,6 +135,7 @@ mod tests {
                 | StoreError::TooDeep(_)
                 | StoreError::ReservedValue { .. }
                 | StoreError::WrongTip { .. }
+                | StoreError::WrongFolder { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::Unreadable(_)
