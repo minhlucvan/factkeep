@@ -305,9 +305,9 @@ verify passed
 | Round | Before the merge of the spaces | After it |
 | --- | --- | --- |
 | The first, all are sent | 5.4 s | 4.1 s |
-| Nothing changed | 1.2 s | 1.4 s | 1.4 s |
+| Nothing changed | 1.2 s | 1.4 s |
 | One file changed | 1.3 s | 1.3 s |
-| One page changed | 1.4 s |
+| One page changed | 1.4 s | 1.4 s |
 | All into an empty folder on another computer | 54.8 s | 67.7 s |
 
 Each is one run on a computer that did other work too. At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
