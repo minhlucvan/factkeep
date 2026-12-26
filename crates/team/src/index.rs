@@ -8,13 +8,15 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Question, Record,
-    Review, State, Status, Task, Timestamp, Tip, Unreadable, Version,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Playbook,
+    Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
 };
 use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
 
 use crate::asking::is_agent;
-use crate::shapes::{BoardLine, Line, Stage, Who};
+use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
+
+mod runs;
 
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
@@ -39,6 +41,7 @@ pub(crate) struct Entry {
     pub agent: Option<Key>,
     pub scope: Option<Key>,
     pub question: Option<Question>,
+    pub step: Option<StepOf>,
     pub asked_by: String,
     pub asked_at: Timestamp,
     number: u32,
@@ -51,8 +54,9 @@ pub(crate) struct Entry {
     state: State,
     changed_at: Timestamp,
     pub held_by: Vec<Holder>,
-    /// The tips that its work used, and what it gave. Both are empty if it used none.
+    /// The tips that its work used.
     used: Vec<Dependency>,
+    /// What it gave, if it used a tip or is a step of a run.
     outputs: Vec<Dependency>,
 }
 
@@ -110,6 +114,14 @@ pub(crate) struct Index {
     /// What was found out about an agent when it and its newest decision had these versions.
     approved: HashMap<Key, (Seen, Approval)>,
     unreadable: HashMap<Key, String>,
+    /// The runs, by key. The day is in it, so they are in the order in which they started.
+    runs: BTreeMap<Key, Run>,
+    /// The tasks of each run, the oldest first.
+    steps: HashMap<Key, BTreeSet<Age>>,
+    /// The steps that promise each artifact.
+    promised: HashMap<Key, BTreeSet<Key>>,
+    /// What lies where playbooks are, whatever it holds.
+    playbooks: BTreeSet<Key>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -121,6 +133,9 @@ pub(crate) type Seen = (Option<Version>, Option<Version>);
 pub(crate) struct Known {
     pub said: Verdicts,
     pub books: Arc<Vec<(Version, Option<String>, Tip)>>,
+    /// When each version was written, and what people decided about which version and when, the oldest first.
+    written: BTreeMap<Version, Timestamp>,
+    decided: Vec<(Version, Timestamp)>,
 }
 
 impl Known {
@@ -130,7 +145,14 @@ impl Known {
             Some((record.version, name(record.by.clone()), tip))
         };
         let books = Arc::new(versions.iter().filter_map(book).collect());
-        Self { said: verdicts(versions, decisions, by_a_person), books }
+        let written = versions.iter().map(|record| (record.version, record.recorded_at)).collect();
+        let of = versions.first().map(|record| &record.key);
+        let about = |decision: &Record| {
+            let counts = by_a_person(decision) && decides(decision);
+            Some((Review::version_of(decision, of?).filter(|_| counts)?, decision.recorded_at))
+        };
+        let decided = decisions.iter().filter_map(about).collect();
+        Self { said: verdicts(versions, decisions, by_a_person), books, written, decided }
     }
 }
 
@@ -163,6 +185,10 @@ impl Index {
             }
         } else if Review::is_review_key(&record.key) {
             self.take_decision(&record);
+        } else if is_below(&record.key, Run::SCOPE) {
+            if let Some(run) = Run::read(&record.fact) {
+                self.runs.insert(record.key, run);
+            }
         } else if !is_below(&record.key, Marks::SCOPE) {
             self.take_fact(record);
         }
@@ -172,6 +198,7 @@ impl Index {
     fn forget(&mut self, key: &Key) {
         self.unreadable.remove(key);
         self.locks.remove(key);
+        self.runs.remove(key);
         if let Some(draft) = self.drafts.remove(key) {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
@@ -192,6 +219,16 @@ impl Index {
         }
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
             asked.remove(&newest);
+        }
+        if let Some(step) = &entry.step {
+            if let Some(steps) = self.steps.get_mut(&step.run) {
+                steps.remove(&age);
+            }
+            for artifact in &step.gives {
+                if let Some(promised) = self.promised.get_mut(artifact) {
+                    promised.remove(key);
+                }
+            }
         }
         for used in &entry.used {
             if let Some(tasks) = self.uses.get_mut(&used.key) {
@@ -225,6 +262,12 @@ impl Index {
             let worked = self.worked.entry(by.clone()).or_default();
             worked.insert((*at, key.clone(), instance.clone()));
         }
+        if let Some(step) = &task.step {
+            self.steps.entry(step.run.clone()).or_default().insert(age.clone());
+            for artifact in &step.gives {
+                self.promised.entry(artifact.clone()).or_default().insert(key.clone());
+            }
+        }
         for used in &task.tips.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
         }
@@ -235,13 +278,14 @@ impl Index {
             }
         }
         let entry = Entry {
-            outputs: if task.tips.used.is_empty() { Vec::new() } else { task.outputs },
+            outputs: if task.tips.used.is_empty() && task.step.is_none() { Vec::new() } else { task.outputs },
             used: task.tips.used,
             version,
             title: task.title,
             agent: task.agent,
             scope: task.scope,
             question: task.question,
+            step: task.step,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
             number: task.number,
@@ -262,8 +306,7 @@ impl Index {
     fn take_decision(&mut self, record: &Record) {
         let of = record.key.as_str().strip_prefix(REVIEWS).and_then(|rest| rest.strip_suffix("/decision"));
         let Some(of) = of.and_then(|of| Key::parse(of).ok()) else { return };
-        let review = Review::read(&record.fact).and_then(Result::ok);
-        let counts = by_a_person(record) && review.is_some_and(|review| review.act != Act::Comment);
+        let counts = by_a_person(record) && decides(record);
         let about = Review::version_of(record, &of).filter(|_| counts);
         self.decided.insert(of, Decision { version: record.version, commit: record.commit, about });
     }
@@ -276,6 +319,9 @@ impl Index {
         }
         if Bundle::is_place(&key) {
             self.bundles.insert(key.clone());
+        }
+        if Playbook::is_place(&key) {
+            self.playbooks.insert(key.clone());
         }
         let artifact = Artifact::read(&fact).is_some();
         // The status `supported` is no approval of an artifact, but it is all that a fact needs.
@@ -308,7 +354,7 @@ impl Index {
     }
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
-        let before = entry.after.iter().map(|key| (key, self.tasks.get(key).map(|task| &task.state)));
+        let before = entry.after.iter().map(|key| (key, self.counts_as(key)));
         let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
@@ -332,9 +378,12 @@ impl Index {
             agent: entry.agent.clone(),
             scope: entry.scope.clone(),
             question: entry.question.clone(),
+            step: entry.step.as_ref().map(|step| StepAt { run: step.run.clone(), step: step.name.clone() }),
             asked_by: entry.asked_by.clone(),
             state,
             blocked_by,
+            decide: self.to_decide(entry),
+            not_for: self.barred(entry).into_keys().collect(),
             changed_at: entry.changed_at,
         };
         Some(BoardLine { stage, line })
@@ -353,6 +402,7 @@ impl Index {
             (entry.question.is_none() || entry.agent.is_some())
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
+                && !self.barred(entry).contains_key(who.name.as_str())
                 && self.way_out(who, &grips, entry).is_none()
         };
         self.live().filter(fits).map(|(key, _)| key)
@@ -745,6 +795,11 @@ fn over(state: &State) -> Stage {
 /// The name on the key of whoever wrote.
 fn name(by: Author) -> Option<String> {
     by.agent.or(by.person)
+}
+
+/// Whether a review approves or refuses.
+fn decides(record: &Record) -> bool {
+    Review::read(&record.fact).and_then(Result::ok).is_some_and(|review| review.act != Act::Comment)
 }
 
 /// Whether a person made a decision. On a server the key proves the name, and the role lets nobody else decide.

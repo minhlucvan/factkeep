@@ -5,14 +5,12 @@ use std::time::{Duration, Instant};
 
 use factkeep_app::{Address, AnyStore, Error, worker};
 use factkeep_contract::wire::Refusal;
-use factkeep_contract::{
-    At, Author, Clock, CommitId, Dependency, Key, Question, Record, Review, Store, Version,
-};
+use factkeep_contract::{At, Author, Clock, CommitId, Key, Question, Record, Review, Store, Version};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, GiveUp, Held,
-    Inbox, Judge, Line, Outbox, Push, Pushed, Queried, Query, Role, Stage, TipList, TipsAsk, ToolList,
+    Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, Decided, GiveUp,
+    Held, Inbox, Judge, Line, Outbox, Push, Pushed, Queried, Query, Role, Stage, TipList, TipsAsk, ToolList,
     TriggerAsk, Triggered, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
@@ -429,7 +427,7 @@ impl Office {
     }
 
     /// Approves or refuses one version.
-    pub fn review(&self, judge: &Judge) -> Answered<Dependency> {
+    pub fn review(&self, judge: &Judge) -> Answered<Decided> {
         match &self.side {
             Side::Here { team, who, .. } => {
                 block_on(team.review(who, judge)).map_err(|error| refused(&error))

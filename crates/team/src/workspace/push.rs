@@ -559,6 +559,7 @@ impl Workspace {
             facts: look.facts.iter().map(|one| one.1.clone()).collect(),
             done,
             note: note.to_owned(),
+            stays: BTreeMap::new(),
             next: look.next.iter().map(|one| one.1.clone()).collect(),
         };
         Ok((push, Sending { entries, told, done }))

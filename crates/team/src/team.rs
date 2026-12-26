@@ -75,7 +75,8 @@ impl<S: Store> Team<S> {
         Self { files: Arc::new(files), ..self }
     }
 
-    /// The same team, which reads small files with this function, by their SHA-256. Without it there are no bundles.
+    /// The same team, which reads small files with this function, by their SHA-256. Without it there are no
+    /// bundles and no playbooks.
     pub fn with_reader(self, read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
         Self { reader: Arc::new(read), ..self }
     }
@@ -356,6 +357,9 @@ impl<S: Store> Team<S> {
                 index.take(record);
             }
         }
+        // Whether the next step is ready depends on what people decided about the artifacts of this one.
+        let judged = self.index().judged();
+        self.read_all(judged).await?;
         *answered = all;
         Ok(())
     }

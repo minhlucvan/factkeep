@@ -365,7 +365,7 @@ pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) ->
     };
     let judge = judge(checked);
     let done = block_on(caller.workspace.team.review(&caller.who, &judge))?;
-    Ok(Answer::json(&if judge.act == Act::Comment { json!({"key": done.key}) } else { json!({}) }))
+    Ok(Answer::json(&if judge.act == Act::Comment { json!({"key": done.at.key}) } else { json!({}) }))
 }
 
 /// The same for the team, with all that must not have moved.

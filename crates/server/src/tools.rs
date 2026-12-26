@@ -797,7 +797,16 @@ fn push(
     });
     let used = used.collect::<Result<_, _>>()?;
     let facts = facts.into_iter().map(|fact| nested(fact, writes)).collect::<Result<_, _>>()?;
-    Ok(Push { held: Some(held), used, artifacts, facts, done, note, next: Vec::new() })
+    Ok(Push {
+        held: Some(held),
+        used,
+        artifacts,
+        facts,
+        done,
+        note,
+        stays: std::collections::BTreeMap::new(),
+        next: Vec::new(),
+    })
 }
 
 fn tip(mut given: Map<String, Value>) -> Result<Made, Refused> {

@@ -13,6 +13,13 @@ use serde_json::Value;
 
 use crate::files::Hash;
 
+mod playbooks;
+
+pub use playbooks::{
+    Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, Skip,
+    Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,
+};
+
 /// What a key allows. Each role may do what the ones before it may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -61,6 +68,12 @@ pub struct Who {
 fn place<'de, D: Deserializer<'de>>(given: D) -> Result<Option<Key>, D::Error> {
     let place = Option::<String>::deserialize(given)?.map(|text| text.parse::<factkeep_app::Place>());
     Ok(place.transpose().map_err(D::Error::custom)?.map(factkeep_app::Place::into_key))
+}
+
+/// The same where one must be given.
+fn whole_place<'de, D: Deserializer<'de>>(given: D) -> Result<Key, D::Error> {
+    let place = String::deserialize(given)?.parse::<factkeep_app::Place>();
+    place.map(factkeep_app::Place::into_key).map_err(D::Error::custom)
 }
 
 /// A claim that someone holds. Whatever changes a claimed task names it, so a late instance changes nothing.
@@ -136,6 +149,9 @@ pub struct Line {
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
+    /// The step of a run that it is, or that it is a part of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<StepAt>,
     /// Who asked for it.
     pub asked_by: String,
     /// Where it stands now. A claim whose time is over is shown as open, and a task that the brakes stopped, or
@@ -144,6 +160,12 @@ pub struct Line {
     /// The tasks it still waits for: those that come first, and those that hold one of its locks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_by: Vec<Key>,
+    /// What a person must approve before it starts, or before the step after it does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decide: Vec<Dependency>,
+    /// Who must not do it, because of what they did in the same run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_for: Vec<String>,
     /// When it last changed.
     pub changed_at: Timestamp,
 }
@@ -189,12 +211,12 @@ pub struct ForPerson {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doubted: Vec<Doubt>,
     /// How many there are.
-    #[serde(default, skip_serializing_if = "is_none")]
+    #[serde(default, skip_serializing_if = "none")]
     pub doubted_total: usize,
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
-fn is_none(number: &usize) -> bool {
+fn none(number: &usize) -> bool {
     *number == 0
 }
 
@@ -490,6 +512,9 @@ pub struct Push {
     /// What was done, or what is left.
     #[serde(default)]
     pub note: String,
+    /// If the task is a step of a run and ends: each artifact that it should have changed and did not, with the reason.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stays: BTreeMap<Key, String>,
     /// Tasks that follow from this one.
     #[serde(default)]
     pub next: Vec<NewTask>,
@@ -743,6 +768,9 @@ pub struct Origin {
     pub version: Version,
     /// The task.
     pub task: Key,
+    /// The step of a run that the task was, or that it was a part of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<StepAt>,
     /// Who worked on it.
     pub by: String,
     /// The running copy.

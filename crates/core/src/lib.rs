@@ -26,7 +26,9 @@ pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::playbook_problem;
 pub use review::{Finding, Reason, review};
-pub use runs::{RunStage, StepRecord, StepStage, counts_as, passed_on, run_stage, step_stage};
+pub use runs::{
+    RunStage, StepRecord, StepStage, barred, counts_as, passed_on, run_stage, stands_by, step_stage,
+};
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};

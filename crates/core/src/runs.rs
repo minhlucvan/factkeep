@@ -2,9 +2,31 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Act, State, Timestamp, Version};
+use factkeep_contract::{Act, Dependency, Holder, State, StepOf, Timestamp, Version};
 
 use crate::{Turn, Verdicts};
+
+/// What a step stands by: of each artifact that it promised, the version it gave or the one it left as it was.
+pub fn stands_by(step: &StepOf, outputs: &[Dependency]) -> Vec<Dependency> {
+    let gave = outputs.iter().filter(|output| step.gives.contains(&output.key)).cloned();
+    let stays = step.stays.iter().map(|one| Dependency { key: one.key.clone(), version: one.version });
+    gave.chain(stays).collect()
+}
+
+/// Who must not do a step, each with the step that they worked on. It goes by the name, so another instance is the
+/// same, and whoever gave a task back did a part of it. `tasks` are those of the same run.
+pub fn barred<'a>(
+    not_by: &[String],
+    tasks: impl IntoIterator<Item = (&'a StepOf, &'a [Holder])>,
+) -> BTreeMap<String, String> {
+    let mut barred = BTreeMap::new();
+    for (step, holders) in tasks.into_iter().filter(|(step, _)| not_by.contains(&step.name)) {
+        for holder in holders {
+            barred.entry(holder.by.clone()).or_insert_with(|| step.name.clone());
+        }
+    }
+    barred
+}
 
 /// The version that a step passes on, if a person must approve what it gave: the newest approved one that is not older
 /// than what it gave. A later version contains it. `None` if a person has yet to decide.

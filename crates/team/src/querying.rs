@@ -258,20 +258,18 @@ impl<S: Store> Team<S> {
         };
         for _ in 0..ROUNDS {
             let approved = self.approved(&bundle, None).await?;
-            self.refresh().await?;
-            let held = self.index().held(&who.name, &who.instance, self.now()).next().cloned();
-            let from = match held {
-                Some(key) => Some((key.clone(), self.read_task(&key).await?.1)),
-                None => None,
-            };
-            let from = From::Caller(from.as_ref().map(|(key, task)| (key, task)));
+            let from = self.works_on(who).await?;
+            // If a person drops that task meanwhile, the question must not outlive it.
+            let unmoved =
+                from.as_ref().map(|(key, version, _)| Expected { key: key.clone(), version: Some(*version) });
+            let from = From::Caller(from.as_ref().map(|(key, _, task)| (key, task)));
             let mut making = self.question(who, &approved, name, question, event.as_ref(), from).await?;
             // The tool that was asked comes last.
             let Some(asked) = making.keys.pop() else { continue };
             if making.known.contains(&asked) {
                 return self.queried(who, &asked).await;
             }
-            making.expected.push(approved.unmoved);
+            making.expected.extend(unmoved.into_iter().chain([approved.unmoved]));
             if self.commit(who, making.writes, making.expected).await?.is_some() {
                 return self.queried(who, &asked).await;
             }

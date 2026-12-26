@@ -404,6 +404,7 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
         facts: vec![],
         done: false,
         note: String::new(),
+        stays: std::collections::BTreeMap::new(),
         next: vec![],
     };
     let written = office.push(&push)?.written;
