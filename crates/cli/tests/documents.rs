@@ -776,6 +776,8 @@ fn the_package_offers_the_facts_of_the_project() {
     let mut child = Command::new(factkeep())
         .args(args)
         .current_dir(&place.work)
+        .env("HOME", &place.home)
+        .env_remove("XDG_CONFIG_HOME")
         .env_remove("FACTKEEP_STORE")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
