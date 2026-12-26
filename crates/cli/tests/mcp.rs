@@ -1195,3 +1195,28 @@ fn the_words_of_the_command_line_work_here_too() {
     let refused = client.no("write", json!({"changes": [twice]}));
     assert!(refused.json["message"].as_str().unwrap().contains("`evidence`"));
 }
+
+/// The server on this computer knows no tasks of its own, but the store does.
+///
+/// Scenario: agent-tasks: An agent leaves out its claim
+#[test]
+fn an_agent_that_holds_a_task_stays_in_its_scope() {
+    let folder = project();
+    let own = |args: &[&str]| {
+        let mut command = factkeep(folder.path(), args);
+        command.env("FACTKEEP_AGENT", "writer").env("FACTKEEP_INSTANCE", "one").stdin(Stdio::null());
+        command
+    };
+    let tasks = r#"[{"name": "a", "title": "A", "goal": "Do it.", "scope": "prices"}]"#;
+    fs::write(folder.path().join("tasks.json"), tasks).unwrap();
+    for args in [&["assign", "tasks.json"][..], &["claim"]] {
+        let done = own(args).output().unwrap();
+        assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    }
+    let mut client = Client::spawn(&mut own(&["serve", "--mcp"]));
+    client.greet_as("one-client");
+    let change = |key: &str| json!({"changes": [{"key": key, "value": 1, "kind": "observed"}]});
+    let refused = client.no("write", change("reports/may")).json;
+    assert_eq!(refused["code"], "outside_scope", "{refused}");
+    client.ok("write", change("prices/may"));
+}

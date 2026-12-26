@@ -59,7 +59,7 @@ impl Refused {
     fn reported(code: &str, body: impl Serialize) -> Self {
         let body = json!(body);
         let status = match code {
-            "forbidden" | "withdrawn" => StatusCode::FORBIDDEN,
+            "forbidden" | "withdrawn" | "outside_scope" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
             "conflict" | "exists" | "lost" | "taken" | "not_ready" | "locked" => StatusCode::CONFLICT,
             "busy" => StatusCode::SERVICE_UNAVAILABLE,

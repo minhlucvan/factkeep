@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{agent, ana, block_on, done, in_a_file, key, made, new, nothing};
-use factkeep_contract::{Act, Author, Expected, State, Store, Task, Write};
+use factkeep_app::Fields;
+use factkeep_contract::{Act, Author, Expected, Kind, State, Store, Task, Write};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, Push, Role};
+use factkeep_team::shapes::{BoardAsk, ClaimAsk, NewTask, Push, Role};
 
 const FINISHED: usize = 100_000;
 const RUNS: usize = 200;
@@ -50,6 +51,8 @@ fn speed() {
                 depth: 0,
                 after: Vec::new(),
                 inputs: Vec::new(),
+                scope: None,
+                applies: Vec::new(),
                 reason: None,
                 locks: Vec::new(),
                 tries: 1,
@@ -85,6 +88,38 @@ fn speed() {
         number += 1;
         let artifacts = vec![made(&format!("new/{number}"), None, "A short text")];
         world.push(&me, &Push { artifacts, ..done(&all.next().unwrap()) }).unwrap();
+    });
+    for page in ["how-we-work", "prices/how-we-work", "prices/energy/how-we-work"] {
+        for version in 0..50 {
+            let saw = Some(version).filter(|version| *version > 0);
+            world
+                .push(
+                    &ana(),
+                    &Push { artifacts: vec![made(page, saw, &format!("Rule {version}"))], ..nothing(None) },
+                )
+                .unwrap();
+        }
+        world.judge(page, 25, Act::Approve);
+    }
+    let scoped = |n| NewTask { scope: Some(key("prices/energy")), ..new(&format!("s{n}")) };
+    let mut tasks = world.assign((0..RUNS).map(scoped).collect()).into_iter();
+    measure("claim one with a scope and three pages of 50 versions", RUNS, || {
+        let claimed = world.claim_named(&me, &tasks.next().unwrap()).unwrap();
+        assert_eq!(claimed.task.applies.len(), 3);
+    });
+    let mut number = 0;
+    measure("a push without a claim, while 200 tasks with a scope are held", RUNS, || {
+        number += 1;
+        let artifacts = vec![made(&format!("prices/energy/{number}"), None, "A short text")];
+        world.push(&me, &Push { artifacts, ..nothing(None) }).unwrap();
+    });
+    let by = Author { agent: Some("writer".into()), ..Author::default() };
+    let alone = factkeep_app::Facts::new(Arc::clone(&world.store), Arc::clone(&world.clock)).by(by);
+    let alone = alone.in_scope_of("one".into());
+    measure("a plain write of an agent without a server, which reads every task", 10, || {
+        number += 1;
+        let fields = Fields { value: Some(1.into()), kind: Some(Kind::Observed), ..Fields::default() };
+        block_on(alone.add(key(&format!("prices/energy/plain-{number}")), fields, false)).unwrap();
     });
     measure("inbox", RUNS, || drop(block_on(world.team.inbox(&me)).unwrap()));
     measure("board, first page", RUNS, || {

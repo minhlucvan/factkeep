@@ -4,6 +4,7 @@ mod artifact;
 mod past;
 mod plain;
 mod review;
+mod scopes;
 mod spread;
 mod staleness;
 mod surface;
@@ -18,6 +19,7 @@ pub use artifact::{
 pub use past::public_by;
 pub use plain::{cell, markdown, visible, visible_json};
 pub use review::{Finding, Reason, review};
+pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Dependency, State};
+use factkeep_contract::{Applied, Dependency, State};
 use factkeep_team::shapes::{Assigned, Claimed, ForPerson, Inbox, Line, Outbox};
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
@@ -34,6 +34,9 @@ pub fn line(line: &Line) -> String {
     if !line.blocked_by.is_empty() {
         let first: Vec<_> = line.blocked_by.iter().map(ToString::to_string).collect();
         text += &format!("  after {}\n", first.join(", "));
+    }
+    if let Some(scope) = &line.scope {
+        text += &format!("  scope {scope}\n");
     }
     text
 }
@@ -119,13 +122,19 @@ pub fn outbox(outbox: &Outbox) -> String {
 pub fn claimed(claimed: &Claimed) -> String {
     let (held, task) = (&claimed.held, &claimed.task);
     let until = if let State::Claimed(claim) = &task.state { claim.until.to_string() } else { "?".into() };
-    format!(
-        "You hold {}@{} until {until}\n  {}\nTo work on it in a folder: factkeep pull {}\n",
-        held.task,
-        held.claim.0,
-        visible(&task.title),
-        held.task
-    )
+    let mut text =
+        format!("You hold {}@{} until {until}\n  {}\n", held.task, held.claim.0, visible(&task.title));
+    if let Some(scope) = &task.scope {
+        text += &format!("Write only {scope} and what is below it.\n");
+    }
+    if !task.applies.is_empty() {
+        text += "How work is done there:\n";
+    }
+    for Applied { key, version, approved } in &task.applies {
+        let approved = if *approved { "" } else { ", not approved" };
+        text += &format!("  factkeep artifact get {key}@{}{approved}\n", version.0);
+    }
+    text + &format!("To work on it in a folder: factkeep pull {}\n", held.task)
 }
 
 pub fn pulled(root: &Path, claimed: &Claimed, pulled: &Pulled) -> String {

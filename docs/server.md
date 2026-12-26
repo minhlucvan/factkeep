@@ -330,6 +330,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
 | 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
+| 403 | `outside_scope` | You hold a task with a `scope`, and what you push is outside. Leave it out, or ask for a task there, as the message shows. A plain fact gets `forbidden` with the same message |
 | 403 | `withdrawn` | A person refused every version of this agent that they had approved. Ask them to approve one |
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |

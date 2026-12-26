@@ -61,6 +61,13 @@ impl Desktop {
         self.at(address, locate::instance(&self.author)?)
     }
 
+    /// The same for a write that names no claim.
+    fn office_to_write(&self) -> Result<Office, Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        let instance = locate::instance_at(&self.here, &address, &self.author)?;
+        Ok(self.at(address, instance)?.0)
+    }
+
     fn at(&self, address: Address, instance: String) -> Result<(Office, From), Problem> {
         let office =
             Office::open(&address, self.typed.as_deref(), &self.author, &instance, self.clock.clone())?;
@@ -260,7 +267,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             saved(&office, office.record(&key, version)?, into)?
         }
         TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title, approve } } => {
-            let office = desktop.office()?.0;
+            let office = desktop.office_to_write()?;
             if approve {
                 office.may_approve()?;
             }
