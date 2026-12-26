@@ -573,8 +573,8 @@ async function make(event, items) {
 let secret = null;
 
 async function askAgents() {
-  const [found, keys] = await Promise.all([ask("/api/agents"), manages ? ask("/api/keys") : null]);
-  return { ...found, keys: keys?.keys ?? null, yours: keys?.yours };
+  const [found, mine, keys] = await Promise.all([ask("/api/agents"), ask("/api/logins"), manages ? ask("/api/keys") : null]);
+  return { ...found, mine, keys: keys?.keys ?? null, yours: keys?.yours };
 }
 
 const isGood = (line) => !line.ended_at && (!line.ends_at || Date.parse(line.ends_at) > Date.now());
@@ -583,7 +583,7 @@ function drawAgents(view) {
   header();
   const keys = Map.groupBy(view.keys ?? [], (line) => line.name);
   const known = new Set(view.agents.map((agent) => agent.key));
-  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0 }));
+  const others = [...keys.keys()].filter((name) => !known.has(name)).map((name) => ({ key: name, works: [], works_total: 0, ...whose(keys.get(name)) }));
   const all = [...view.agents, ...others];
   const part = (name, wanted, none) => {
     const found = all.filter((one) => one.key.startsWith("people/") === wanted).sort((one, two) => one.key.localeCompare(two.key));
@@ -593,8 +593,14 @@ function drawAgents(view) {
     return h("section", { "aria-label": name }, h("h2", {}, name), found.length ? holder : h("p", { class: "soft" }, none));
   };
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Agents"),
-    secret && secretCard(), manages && keyForm(view),
+    secret && secretCard(), manages && keyForm(view), loginsPart(view.mine),
     part("Agents", false, "No agent yet. An agent needs a key, and what it is stands in an artifact below agents/."), part("People", true)));
+}
+
+/** What the list of agents says of the others. This one only has a key. */
+function whose(lines) {
+  const owner = lines.filter((line) => line.kind === "agent").sort((one, two) => one.made_at.localeCompare(two.made_at)).at(-1)?.owner;
+  return { owner, by_hand: !owner && lines.some((line) => line.kind === "hand" && isGood(line)) };
 }
 
 function agentCard(agent, keys, view) {
@@ -609,6 +615,7 @@ function agentCard(agent, keys, view) {
   const old = keys.length - good.length;
   return h("article", { class: "card agent", "aria-label": agent.key }, h("h3", {}, h("bdi", {}, agent.title || agent.key)), agent.title && h("p", { class: "soft small" }, key(agent.key)),
     !agent.key.startsWith("people/") && h("p", {}, what),
+    !agent.key.startsWith("people/") && (agent.owner || agent.by_hand) && h("p", { class: "small" }, agent.owner ? ["Its owner is ", h("bdi", {}, agent.owner), agent.owner === me.name && " (you)", "."] : "Its key was made by hand."),
     (agent.works_total > 0 || !agent.key.startsWith("people/")) && h("p", { class: "small" }, agent.works_total ? h("span", { class: "state working" }, `Works on ${many(agent.works_total, "task")}`) : h("span", { class: "soft" }, "Works on nothing now.")),
     agent.works.length > 0 && h("ul", { class: "plain-list small" }, agent.works.map((work) => h("li", {}, taskLink(work.task, work.title), h("span", { class: "soft" }, " ", h("bdi", {}, work.instance), work.agent && `, version ${work.agent.version}`, ", until ", when(work.until))))),
     agent.works_total > agent.works.length && h("p", { class: "soft small" }, `The first ${agent.works.length} are shown.`),
@@ -616,14 +623,79 @@ function agentCard(agent, keys, view) {
       old > 0 && h("p", { class: "soft small" }, `${many(old, "key")} ended.`)));
 }
 
+/** The key or login that a person is about to end, and where on the page they pressed. */
 let ending = null;
+
+/** What logged in through the person who looks. Everyone has this part, whatever their role. */
+function loginsPart({ logins, agents }) {
+  const [part, none] = ["Your computers and agents", "No computer or agent is logged in through you."];
+  const cards = logins.map((login) => h("article", { class: "card agent" },
+    h("h3", {}, login.computer === null ? "A computer without a name" : h("bdi", {}, login.computer)),
+    h("div", { class: "small" }, h("span", { class: "soft" }, "Logged in ", when(login.made_at), login.ends_at && [", ends ", when(login.ends_at)]), " ",
+      endLogin(login.id, "computer", login.computer ?? "a computer without a name", login.agents)),
+    login.agents.length ? agentLogins(login.agents) : h("p", { class: "soft small" }, "No agent is logged in on it.")));
+  if (agents.length) cards.push(h("article", { class: "card agent" }, h("h3", {}, "With your own key, not through a computer"), agentLogins(agents)));
+  return h("section", { "aria-label": part }, h("h2", {}, part), cards.length ? h("div", { class: "cards" }, cards) : h("p", { class: "soft" }, none));
+}
+
+const agentLogins = (agents) => h("ul", { class: "plain-list small" }, agents.map((agent) => h("li", {}, key(agent.name), ", logged in ", when(agent.made_at), " ", endLogin(agent.id, "agent", agent.name, []))));
+
+function endLogin(id, kind, name, agents) {
+  const mark = `login ${id}`;
+  if (ending !== mark) return h("button", { type: "button", class: "plain", "data-name": mark, "aria-label": `End the login of ${name}`, onclick: () => askToEnd(mark) }, "End it");
+  const close = () => { ending = null; drawAgents(state.view); $("main").focus(); };
+  return h("div", { class: "alert bad" }, h("p", {}, "Once you end it, ", h("bdi", {}, name), " is refused until someone logs in there again."),
+    agents.length > 0 && [h("p", {}, `${many(agents.length, "agent")} on it ${agents.length === 1 ? "ends" : "end"} too:`), h("ul", { class: "plain-list small" }, agents.map((agent) => h("li", {}, key(agent.name))))],
+    h("p", { class: "row" }, button(`End this ${kind}`, async (event) => {
+      const pressed = event.currentTarget;
+      pressed.disabled = true;
+      let late = false;
+      try {
+        const { ended } = await post("/api/logins/end", { id });
+        say(ended.length > 1 ? `${many(ended.length, "login")} ended.` : "The login has ended.");
+      } catch (error) {
+        pressed.disabled = false;
+        if (error.status !== 404) return error.status === 401 ? null : news(sentence(error.message));
+        late = true;
+      }
+      ending = null;
+      await open(false, () => $("main"));
+      // Opening the page clears the news.
+      if (late) news("This login has ended already.");
+    }, { class: "button main" }), button("Keep it", close, { "data-name": "keep" })));
+}
+
+/** Asks the person, and names what runs there now. No change of a fact tells this page that an agent logged in. */
+async function askToEnd(mark) {
+  ending = mark;
+  try {
+    await again();
+  } catch (error) {
+    ending = null;
+    return error.status === 401 ? null : news(sentence(error.message));
+  }
+  const keep = document.querySelector("[data-name='keep']");
+  if (keep) return keep.focus();
+  if (ending !== mark) return;
+  ending = null;
+  news("This login has ended already.");
+}
+
+/** Every good key that came from this one, and so ends with it. */
+function cameFrom(id, keys) {
+  const direct = keys.filter((line) => line.parent === id && isGood(line));
+  return direct.flatMap((line) => [line, ...cameFrom(line.id, keys)]);
+}
 
 function keyRow(line, view) {
   const own = line.id === view.yours;
-  const about = [h("code", {}, line.id), ` may ${line.role}, made `, when(line.made_at), line.ends_at && [", ends ", when(line.ends_at)]];
+  const from = { hand: ", made by hand ", computer: ", the login of a computer, made ", agent: ", logged in " }[line.kind];
+  const about = [h("code", {}, line.id), ` may ${line.role}`, from, when(line.made_at), line.ends_at && [", ends ", when(line.ends_at)]];
   if (own) return h("li", {}, about, ". You are signed in with it.");
   if (ending !== line.id) return h("li", {}, about, " ", h("button", { type: "button", class: "plain", "aria-label": `End the key ${line.id}`, onclick: () => { ending = line.id; drawAgents(state.view); document.querySelector("[data-name='keep']")?.focus(); } }, "End it"));
+  const below = cameFrom(line.id, view.keys);
   return h("li", { class: "alert bad" }, h("p", {}, "Whoever uses the key ", h("code", {}, line.id), " is refused from then on. This cannot be undone."),
+    below.length > 0 && [h("p", {}, "What logged in with it ends too:"), h("ul", { class: "plain-list small" }, below.map((one) => h("li", {}, h("code", {}, one.id), " ", one.kind === "computer" ? "a computer of " : "", key(one.name))))],
     h("p", { class: "row" }, button("End this key", async (event) => {
       if (!await send(event, "/api/keys/end", { id: line.id })) return;
       ending = null;

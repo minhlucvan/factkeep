@@ -232,6 +232,9 @@ fn a_page_and_its_text_show_the_same() {
         "{text}"
     );
 
+    let writer = made("agents/writer", None, "The writer", &json!({"markdown": "Write."}));
+    server.post(&agent, "/v1/team/push", &json!({"artifacts": [writer]})).is(200);
+    server.post(&person, "/v1/login/agent", &json!({"as": "agents/helper"})).is(200);
     for (place, api) in
         [("/artifacts", "/api/home"), ("/agents", "/api/agents"), ("/activity", "/api/activity")]
     {
@@ -239,13 +242,20 @@ fn a_page_and_its_text_show_the_same() {
         let answer = get(&server, &cookie, api).is(200).json();
         let lists = ["artifacts", "agents", "changed"];
         let rows = lists.iter().find_map(|name| answer[name].as_array()).unwrap();
-        assert!(!rows.is_empty() || place == "/agents", "{place}");
+        assert!(rows.len() >= if place == "/agents" { 2 } else { 1 }, "{place}");
         for row in rows {
             // A task stands there by its address, and a review by what it is about.
             let key = row["of"]["key"].as_str().or(row["key"].as_str()).unwrap();
             assert!(text.contains(key.trim_start_matches("sys/tasks/")), "{place}: {row} is not in {text}");
             if let Some(title) = row["title"].as_str() {
                 assert!(text.contains(title), "{place}: {title}");
+            }
+            if place == "/agents" {
+                let line = text.lines().find(|line| line.split(' ').any(|word| word.ends_with(key))).unwrap();
+                let owner = row["owner"].as_str().map(|owner| format!("| owner {owner}"));
+                let by_hand = (row["by_hand"] == true).then(|| "| its key was made by hand".to_owned());
+                let whose = owner.or(by_hand).unwrap();
+                assert!(line.contains(&whose), "{line} does not say: {whose}");
             }
         }
     }

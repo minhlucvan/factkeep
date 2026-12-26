@@ -6,6 +6,6 @@ The server parts, 1.1 and 1.2, start at once. The command line starts after `giv
 - [x] 1.2 Server: the login of a computer, the login of an agent, and whose name it is
 - [ ] 1.3 Command line: `login` swaps the key, `login --as`, which agent a command is, and the refusal with the line to type
 - [ ] 1.4 Command line: `approve`, `refuse` and `answer` with the login of a computer print the address of the page. `inbox` shows what waits with that address
-- [ ] 1.5 Web app: sign-in only for people, and the owner of each agent and login with "End it"
+- [x] 1.5 Web app: sign-in only for people, and the owner of each agent and login with "End it"
 - [x] 1.6 Attacks: every route and tool with the login of a computer and with the key of an agent. None decides, manages or makes a key that it should not
 - [ ] 1.7 Guides, skill and `SECURITY.md`. Breaks on purpose. `cargo xtask verify` passes, and the walk in the browser

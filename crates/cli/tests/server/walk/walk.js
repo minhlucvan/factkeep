@@ -10,9 +10,14 @@ const press = (...keys) => keys.reduce((before, key) => before.then(() => tell("
 const pause = (time) => new Promise((done) => setTimeout(done, time));
 
 /** Speaks to the server as a program with the key of this name. */
-async function as(who, path, body) {
+const as = (who, path, body) => speak(`/walk/as/${who}`, who, path, body);
+
+/** Speaks to the server as a program that logged in. */
+const with_ = (login, path, body) => speak(`/walk/with/${login.secret}`, login.name, path, body);
+
+async function speak(door, who, path, body) {
   const headers = body ? { "Content-Type": "application/json" } : {};
-  const answer = await fetch(`/walk/as/${who}${path}`, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+  const answer = await fetch(`${door}${path}`, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
   const said = await answer.json().catch(() => null);
   if (!answer.ok) throw new Error(`${path} as ${who}: ${answer.status} ${JSON.stringify(said)}`);
   return said;
@@ -511,6 +516,10 @@ async function texts(step) {
     const words = await read();
     const card = text('[aria-label="agents/writer"]');
     for (const state of ["Version 1 is approved", "Version 2 waits for a person"]) is(state, card.includes(state) && line(words, "/w/agents/writer ", state.replace("V", "v")));
+    is("its key", card.includes("made by hand") && line(words, "/w/agents/writer ", "made by hand"));
+    await as("people/ana", "/v1/login/agent", { as: "agents/new" });
+    await load("/agents");
+    is("its owner", text('[aria-label="agents/new"]').includes("people/ana") && line(await read(), "agents/new ", "owner people/ana"));
     is("its work", card.includes("Works on 1 task") && card.includes("Held") && line(words, "/w/agents/writer ", "works on 1 task") && line(words, "/t/", '"Held"', "agents/writer"));
   });
   await step("the activity names the same things in the same order", async () => {
@@ -519,6 +528,116 @@ async function texts(step) {
     const rows = all("#changes li");
     is("as many", rows.length === lines.length && rows.length > 10);
     rows.forEach((row, at) => is(row.textContent, lines[at].includes(bare(row.querySelector(".top a")).split("?")[0]) && lines[at].includes(part(row, "strong"))));
+  });
+}
+
+async function logins(step) {
+  const login = ({ key, secret }) => ({ ...key, secret });
+  const computer = async (who, name) => login(await as(who, "/v1/login/computer", name ? { computer: name } : {}));
+  const agent = async (from, name) => login(await with_(from, "/v1/login/agent", { as: name }));
+  const works = (login) => with_(login, "/v1/me").then(() => true, () => false);
+  const yours = () => one('[aria-label="Your computers and agents"]');
+  const about = (words) => [...yours().querySelectorAll("article")].find((card) => card.textContent.includes(words));
+  const inside = (card, words) => [...card.querySelectorAll("button")].find((it) => it.textContent === words || it.getAttribute("aria-label") === words);
+  const card = (name) => text(`[aria-label="Agents"] [aria-label="${name}"]`);
+  const described = (key) => push("agents/writer", [document_(key, null, "I am one", "One of them")]);
+  let laptop, desk, helper, reader, onDesk, direct, others;
+
+  await set({ who: "people/di" });
+  await step("without a login the page says so", async () => {
+    await load("/agents");
+    is("nothing yet", yours().textContent.includes("No computer") && !yours().querySelector("button"));
+  });
+  await step("each agent names its owner, or that its key was made by hand", async () => {
+    [laptop, desk, others] = [await computer("people/di", EVIL), await computer("people/di"), await computer("people/cy", "of someone else")];
+    [helper, reader, onDesk] = [await agent(laptop, "agents/helper"), await agent(laptop, "agents/reader"), await agent(desk, "agents/helper")];
+    direct = login(await as("people/di", "/v1/login/agent", { as: "agents/direct" }));
+    others = [others, await agent(others, "agents/foreign")];
+    await described("agents/writer");
+    await described("agents/nobody");
+    await load("/agents");
+    is("the own one", card("agents/helper").includes("people/di (you)"));
+    is("of someone else", card("agents/foreign").includes("people/cy") && !card("agents/foreign").includes("(you)"));
+    is("by hand", card("agents/writer").includes("made by hand"));
+    is("no key at all", card("agents/nobody") && !/by hand|owner/i.test(card("agents/nobody")));
+  });
+  await step("a person sees their own computers, and what runs on them", async () => {
+    is("two and the direct one", yours().querySelectorAll("article").length === 3);
+    is("words stay words", about("evil").textContent.includes("<img src=x") && !yours().querySelector("img") && !ran);
+    is("one without a name has its date", about("without a name").querySelector("time").dateTime === desk.made_at);
+    is("its agents", ["agents/helper", "agents/reader"].every((name) => about("evil").textContent.includes(name)) && !about("evil").textContent.includes("agents/direct"));
+    is("no one else's", !yours().textContent.includes("agents/foreign") && !yours().textContent.includes("someone else"));
+    is("no key to see", !page.documentElement.outerHTML.includes("fk_") && !named("Make a key") && !text().includes(others[0].id));
+  });
+  await step("the page names every agent before the person confirms, also a new one", async () => {
+    // It logs in while the page is open, and the page has not heard of it.
+    const late = await agent(laptop, "agents/late");
+    is("not there yet", !yours().textContent.includes("agents/late"));
+    inside(about("evil"), "End it").click();
+    const asked = await until("asked", () => yours().querySelector(".alert"));
+    is("all three", ["agents/helper", "agents/reader", "agents/late"].every((name) => asked.textContent.includes(name)));
+    is("not the other computer's", !asked.textContent.includes("agents/direct"));
+    is("the keyboard is on the safe button", page.activeElement.textContent === "Keep it");
+    is("nothing ended", await works(laptop) && await works(late));
+    await click("Keep it");
+    await until("closed", () => !yours().querySelector(".alert"));
+    is("still nothing", await works(laptop));
+  });
+  await step("one computer ends with its agents, and the other goes on", async () => {
+    inside(about("evil"), "End it").click();
+    await until("asked", () => yours().querySelector(".alert"));
+    await click("End this computer");
+    await until("gone", () => yours().querySelectorAll("article").length === 2 && !about("evil"));
+    is("ended", !await works(laptop) && !await works(helper) && !await works(reader));
+    is("the others go on", await works(desk) && await works(onDesk) && await works(direct) && await works(others[0]) && await works(others[1]));
+    is("the list of agents follows", !card("agents/reader") && card("agents/helper").includes("(you)"));
+  });
+  await step("one agent ends alone", async () => {
+    inside(about("agents/direct"), "End it").click();
+    is("named", (await until("asked", () => yours().querySelector(".alert"))).textContent.includes("agents/direct"));
+    await click("End this agent");
+    await until("gone", () => yours().querySelectorAll("article").length === 1);
+    is("only it", !await works(direct) && await works(desk) && await works(onDesk));
+  });
+  await step("what ended meanwhile is told, and no failure", async () => {
+    inside(about("agents/helper"), "End the login of agents/helper").click();
+    await until("asked", () => named("End this agent"));
+    const { logins: [{ agents: [{ id }] }] } = await (await fetch("/api/logins")).json();
+    is("ended elsewhere", (await fetch("/api/logins/end", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) })).ok);
+    await click("End this agent");
+    await until("told", () => news().includes("ended already"));
+    await until("gone", () => !yours().textContent.includes("agents/helper") && !yours().querySelector(".alert"));
+  });
+  await step("what is not theirs is refused, and tells nothing", async () => {
+    const end = async (id) => {
+      const answer = await fetch("/api/logins/end", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+      return `${answer.status} ${await answer.text()}`;
+    };
+    const unknown = await end("nothing");
+    is("not found", unknown.startsWith("404"));
+    for (const { id } of others) is("the same words", await end(id) === unknown);
+    is("both go on", await works(others[0]) && await works(others[1]));
+  });
+  await step("who may only read sees and ends their own", async () => {
+    const own = await computer("people/bo", "Old one");
+    await set({ who: "people/bo" });
+    await load("/agents");
+    inside(about("Old one"), "End it").click();
+    await click("End this computer");
+    await until("gone", () => yours().textContent.includes("No computer"));
+    is("ended", !await works(own));
+  });
+  await step("who may manage reads what ends with a key", async () => {
+    await agent(desk, "agents/helper");
+    await set({ who: "people/ana" });
+    await load("/agents");
+    const people = () => one('[aria-label="People"] [aria-label="people/di"]');
+    is("what each is", people().textContent.includes("a computer") && card("agents/helper").includes("logged in"));
+    inside(people(), `End the key ${desk.id}`).click();
+    const asked = await until("asked", () => people().querySelector(".alert"));
+    is("what goes with it", asked.textContent.includes("agents/helper") && !asked.textContent.includes("agents/foreign"));
+    await click("End this key");
+    await until("ended", async () => !await works(desk));
   });
 }
 
@@ -650,6 +769,9 @@ async function narrow(step) {
   await as("agents/writer", "/v1/team/ask", { held: asked.held, question: `Which money? ${long}` });
   const question = asked.held.task;
 
+  const { secret } = await as("people/ana", "/v1/login/computer", { computer: long });
+  await with_({ secret }, "/v1/login/agent", { as: "agents/helper" });
+
   const pages = ["/", "/new", addressOf(join), addressOf(question), "/artifacts", "/agents", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
@@ -696,7 +818,7 @@ async function narrow(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

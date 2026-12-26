@@ -72,6 +72,15 @@ fn a_warning_stands_at_the_top() {
     walk("warnings");
 }
 
+/// Scenario: team-app: A person looks at the agents
+/// Scenario: team-app: A person ends their own computer
+/// Scenario: team-app: A person tries to end what is not theirs
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_ends_their_own_computers() {
+    walk("logins");
+}
+
 /// Scenario: agent-pages: One link for both
 #[test]
 #[ignore = "it needs a browser"]
