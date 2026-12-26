@@ -10,6 +10,8 @@ title: Each agent learns its craft in its own vault, and the shared mind holds w
 
 ## Decision
 
+**Two words changed on 26 December 2026:** a "playbook" here is now a tip, and a "team play" is now a playbook. See [[D-playbooks-are-processes]].
+
 The owner accepted this on 26 December 2026. It was proposed that day, changed the same day after reading the owner's own vaults, and again when the owner said that the shared mind is more than shared playbooks. The owner said the same day to start at once, with step 1.
 
 **Knowledge must lie on the path of the work.** A note that waits to be read changes nothing. So what an agent learned comes with the task, is named in the result, and is graded by what happened.

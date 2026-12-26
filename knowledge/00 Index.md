@@ -35,6 +35,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-paste-first-manager-if-wanted]]: One pasted text is enough to start, and a manager is a choice (active)
+- [[D-playbooks-are-processes]]: A playbook says how work is done, and the outcome belongs to the scope (active)
 - [[D-plugin-standard]]: One plugin standard, with four shapes of answer (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
@@ -96,8 +97,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
+- [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
-- [[changes/shape-recurring-work/proposal|shape-recurring-work]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 
 <!-- auto:end -->

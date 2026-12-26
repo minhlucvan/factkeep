@@ -32,7 +32,7 @@ None. A workspace without bundles works as before.
 - **Owner of the change:** `crates/team` for bundles, questions and triggers. The values are in `crates/contract` and the rules without storage in `crates/core`. The runner is in `crates/cli`. Then `mcp`, `server` and `review`. No new import rule and no new dependency
 - **The [Vision](../../Vision.md) changed, and the owner accepted that with this plan** on 26 December 2026: [[D-a-runner-does-the-work]]. It said that we are no program that starts agents, and no scheduler. After this the runner is both, for the tools of a bundle, on a computer where someone turned it on. The server and the ledger stay as they are
 - **[[D-plugin-standard]] gets a fourth shape of answer:** a report with facts. The tools of a bundle use the same one request in and one answer out
-- **`shape-recurring-work` gets smaller:** a routine would no longer need something outside to start it. Its rules for one event and for stopping are built here once, and used there
+- **Routines became playbooks** on 26 December 2026: [[D-playbooks-are-processes]]. Their rules for one event and for stopping are in the plan `run-playbooks`, which uses the triggers of this change
 
 ## Not in this change
 
