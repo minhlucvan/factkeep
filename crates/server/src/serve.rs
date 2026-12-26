@@ -17,9 +17,11 @@ use tokio::sync::{Semaphore, watch};
 
 use crate::door::Door;
 use crate::join::Joins;
+use crate::keys::random;
 use crate::line::Line;
 use crate::load::Loads;
 use crate::page::Sessions;
+use crate::space::{Link, take_out};
 use crate::{Folder, Server, routes};
 
 /// How many connections are open at once. When all places are taken, a new one takes that of the oldest without a key.
@@ -48,6 +50,8 @@ pub struct Options {
     pub behind_tls_proxy: bool,
     /// The most bytes that a file may have.
     pub most_file: u64,
+    /// Print a link with which one person makes the first space.
+    pub begin: bool,
 }
 
 /// Runs until a signal to stop comes. It says where it listens, and then one line for each request, on standard error.
@@ -66,18 +70,21 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
     let runtime = runtime.map_err(failed)?;
     let listener = runtime.block_on(bind(options.listen))?;
     let address = listener.local_addr().unwrap_or(options.listen);
+    let code = if options.begin { Some(random()?) } else { None };
+    let link = code.as_deref().map(|code| Link::new(code, (folder.clock())())).transpose()?;
     let server = Arc::new(Server {
         folder,
         open: Mutex::default(),
         loads: Loads::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         joins: Joins::new(),
+        link: link.unwrap_or_default(),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,
         mcp: Default::default(),
         stop: watch::Sender::new(false),
     });
-    let done = runtime.block_on(listen(server, listener, address));
+    let done = runtime.block_on(listen(server, listener, address, code.as_deref()));
     // A write that nobody waits for any more is still finished.
     runtime.shutdown_timeout(GRACE);
     done
@@ -91,9 +98,22 @@ async fn bind(address: SocketAddr) -> Result<TcpListener, Error> {
     })
 }
 
-async fn listen(server: Arc<Server>, listener: TcpListener, address: SocketAddr) -> Result<(), Error> {
+async fn listen(
+    server: Arc<Server>,
+    listener: TcpListener,
+    address: SocketAddr,
+    code: Option<&str>,
+) -> Result<(), Error> {
     let mut end = std::pin::pin!(signal()?);
     eprintln!("factkeep: listening on http://{address}");
+    if let Some(code) = code {
+        let place =
+            if server.secure { "https://YOUR.ADDRESS".to_owned() } else { format!("http://{address}") };
+        eprintln!(
+            "factkeep: open this link to make your first space. It works once, for 10 minutes:\n\n  \
+             {place}/begin?code={code}\n"
+        );
+    }
 
     let app = routes::router(&server);
     let most = connections();
@@ -128,6 +148,7 @@ async fn listen(server: Arc<Server>, listener: TcpListener, address: SocketAddr)
         let (service, here) = (TowerToHyperService::new(app.clone()), guest.clone());
         let service = service_fn(move |mut request: Request<Incoming>| {
             here.has_asked();
+            take_out(&mut request);
             request.extensions_mut().insert(here.clone());
             service.call(request)
         });

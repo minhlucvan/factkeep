@@ -10,7 +10,7 @@ const begin = { way: "begin", more: false, task: "", agent: "agents/helper", fol
   host.place = (path, query) => (path === "/start" ? { ask: () => ask("/api/start"), draw: drawStart } : place(path, query));
   host.nav = () => {
     const [pages, ...rest] = nav();
-    pages.prepend(h("a", { href: "/start", onclick: follow, "aria-current": location.pathname === "/start" ? "page" : null }, "Start"));
+    pages.prepend(h("a", { href: "/start", onclick: follow, "aria-current": pathHere() === "/start" ? "page" : null }, "Start"));
     return [pages, ...rest];
   };
 }
@@ -23,7 +23,7 @@ const isFolder = (path) => /^(\/|[A-Za-z]:[\\/])/.test(path) && !path.split(/[\\
 function pasted(way) {
   const words = begin.task.trim() || "WHAT YOU WANT DONE";
   // One pass, so that nothing that was typed is taken for a place to fill.
-  return way.text.replace(/\{server\}|\{agent\}|"\{task\}"/g, (found) => ({ "{server}": location.origin, "{agent}": agentName() })[found] ?? shell(words));
+  return way.text.replace(/\{server\}|\{agent\}|"\{task\}"/g, (found) => ({ "{server}": location.origin + SPACE, "{agent}": agentName() })[found] ?? shell(words));
 }
 
 async function copy(text, box) {

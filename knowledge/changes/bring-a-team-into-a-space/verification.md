@@ -12,6 +12,18 @@ test result: FAILED. 3 passed; 6 failed; 0 ignored
 
 The three that passed only go through the list of files, which was empty.
 
+### How a space begins, 4.1
+
+`cargo test -p factkeep --test server spaces`, before any code:
+
+```text
+test result: FAILED. 0 passed; 7 failed; 0 ignored
+```
+
+Four did not know `server new`, one asked `/s/ADDRESS/v1/join` and got 401, and two were not led to a space.
+
+A walk by hand in a browser then found what these tests had missed: in a browser with two spaces, the page got neither its script nor its style, because their addresses name no space. The test that now looks for this failed first.
+
 ## Broken on purpose
 
 ### The invented company, 4.4
@@ -24,6 +36,21 @@ The three that passed only go through the list of files, which was empty.
 | It is written over a folder in use | `it_is_written_once_and_never_over_something`, after it was made stricter |
 | An address that may be real | `no_address_in_it_is_real` |
 
+### How a space begins, 4.1
+
+| Broken | Noticed by |
+| --- | --- |
+| The link stays after its use | `the_link_works_once`, `the_link_ends_after_ten_minutes` |
+| The link never ends | `the_link_ends_after_ten_minutes`, after it also looked at a later moment |
+| A key opens a path that names another space | `a_refusal_does_not_say_whether_there_is_a_space` |
+| A browser uses the login of one space for another | `a_browser_has_the_right_of_each_space`, and three more |
+| With several spaces, the last one is taken without asking | `a_browser_has_the_right_of_each_space` |
+| The cookie from before a second sign-in stays good | `too_many_browsers_or_spaces_end_the_oldest_alone` |
+| Two spaces cannot have the same name | `a_second_space_says_nothing_about_others` |
+| A person lets a computer into a space that it did not name | `a_computer_joins_the_space_that_it_names` |
+| Someone who may only approve makes a space | `a_second_space_says_nothing_about_others` |
+| Another website sends the form of the link | `the_link_works_once` |
+
 ## Green
 
 ### The invented company, 4.4
@@ -31,5 +58,8 @@ The three that passed only go through the list of files, which was empty.
 `cargo xtask verify`, 26 December 2026: 1513 passed, 0 failed, 231 ignored.
 
 ## Not run
+
+- **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
+- **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.

@@ -9,7 +9,7 @@ use factkeep_contract::{Clock, Key};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::shapes::Role;
 
-use crate::keys::{KeyLine, Keys};
+use crate::keys::{KeyLine, Keys, random};
 
 const KEYS: &str = "keys.db";
 const LOCK: &str = "server.lock";
@@ -42,6 +42,22 @@ impl Folder {
         make_private(&path.join(WORKSPACES))?;
         let keys = Keys::open(&path.join(KEYS), clock.clone())?;
         Ok(Self { path: path.into(), clock, keys })
+    }
+
+    /// The folder of a server that has no space yet: a new one, or one where nobody has used the link.
+    pub fn without_space(path: &Path, clock: Clock) -> Result<Self, Error> {
+        if !path.join(KEYS).is_file() {
+            return Self::init(path, clock);
+        }
+        let folder = Self::open(path, clock)?;
+        if folder.workspaces()?.is_empty() {
+            return Ok(folder);
+        }
+        let place = path.display();
+        Err(Error::Invalid(format!(
+            "{place} has a space already: start it with `factkeep server run {place}`. If nobody has a key, see \
+             `factkeep server key list --dir {place}` and make one with `factkeep server key add`"
+        )))
     }
 
     /// Opens the folder of a server.
@@ -88,6 +104,24 @@ impl Folder {
         SqliteStore::open(&path.join(FACTS), self.clock.clone())?;
         sync(&path)?;
         sync(&self.path.join(WORKSPACES))
+    }
+
+    /// Makes a workspace that people know by its title, with the key of the one who looks after it. Its address is 64
+    /// random bits, so it says nothing about the title or about other spaces.
+    pub(crate) fn add_space(
+        &self,
+        title: &str,
+        person: &Key,
+        from: Option<&KeyLine>,
+    ) -> Result<Option<(KeyLine, String)>, Error> {
+        let address = random()?[..16].to_owned();
+        self.add_workspace(&address)?;
+        let made = self.keys.add_space(&address, title, person, from);
+        if !matches!(made, Ok(Some(_))) {
+            // It was made a moment ago, nobody has a key to it, and its name is in no answer.
+            let _ = fs::remove_dir_all(self.workspace(&address));
+        }
+        made
     }
 
     /// Makes a key to a workspace. The text beside the line is the key itself, which nobody can see again.

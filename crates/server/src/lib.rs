@@ -22,6 +22,7 @@ mod refused;
 mod routes;
 mod serve;
 mod sheet;
+mod space;
 mod start;
 mod texts;
 mod tools;
@@ -38,6 +39,7 @@ use crate::join::Joins;
 use crate::load::Loads;
 use crate::page::Sessions;
 use crate::refused::Refused;
+use crate::space::Link;
 use crate::workspace::Workspace;
 
 pub use factkeep_team::shapes::Role;
@@ -56,6 +58,8 @@ pub(crate) struct Server {
     loads: Loads,
     sessions: Sessions,
     joins: Joins,
+    /// How the first space is made. Without it nobody can make one here.
+    link: Link,
     /// A proxy in front does TLS.
     secure: bool,
     mcp: mcp::Slot,
@@ -95,7 +99,8 @@ impl Server {
         if let Some(workspace) = &*place {
             return Ok(Arc::clone(workspace));
         }
-        let workspace = Arc::new(Workspace::open(&self.folder.workspace(name), self.clock())?);
+        let workspace =
+            Arc::new(Workspace::open(&self.folder.workspace(name), &space::place(name), self.clock())?);
         *place = Some(Arc::clone(&workspace));
         Ok(workspace)
     }

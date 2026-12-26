@@ -21,6 +21,7 @@ mod playbooks;
 mod plugins;
 mod running;
 mod scopes;
+mod spaces;
 mod team;
 mod tips;
 mod tools;

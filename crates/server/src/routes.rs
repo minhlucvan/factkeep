@@ -34,7 +34,7 @@ use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, body, join, log, login, mcp, page, web};
+use crate::{Server, body, join, log, login, mcp, page, space, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -105,7 +105,9 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/healthz", get(|| async { Json(json!({"ok": true})) }))
         .route("/v1/join", post(join::ask))
         .route("/v1/join/wait", post(join::wait))
-        .route("/sign-in", post(page::sign_in))
+        .route("/api/spaces", get(space::list).post(space::add))
+        .route("/begin", get(space::open).post(space::make))
+        .route("/sign-in", get(page::asked).post(page::sign_in))
         .route("/sign-out", post(page::sign_out))
         .fallback(web::handle)
         .layer(from_fn_with_state(Arc::clone(server), log::each))
@@ -116,13 +118,15 @@ async fn nothing() -> Refused {
     Refused::not_found("there is no such route: see docs/server.md")
 }
 
-async fn me(Extension(caller): Extension<Caller>) -> Json<serde_json::Value> {
+async fn me(State(server): State<Arc<Server>>, Extension(caller): Extension<Caller>) -> Answered<Value> {
     let key = &caller.key;
-    Json(json!({
-        "workspace": key.workspace, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
+    let space = key.workspace.clone();
+    let title = server.blocking(move |server| Ok(server.folder.keys().title(&space)?)).await?;
+    Ok(Json(json!({
+        "workspace": key.workspace, "title": title, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
         "parent": key.parent, "owner": key.owner,
         "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
-    }))
+    })))
 }
 
 pub(crate) fn few(keys: usize) -> Result<(), Refused> {

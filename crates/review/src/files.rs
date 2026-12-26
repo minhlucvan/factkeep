@@ -56,13 +56,13 @@ pub type ReadFile = Box<dyn Fn(&str, u64) -> io::Result<Option<Vec<u8>>> + Send 
 pub struct Files {
     read: ReadFile,
     /// The beginning of the address that has a file by its hash, if there is one.
-    link: Option<&'static str>,
+    link: Option<String>,
 }
 
 impl Files {
     /// Files that someone else keeps, and that a browser can also fetch at `link` and the hash.
-    pub fn kept(read: ReadFile, link: &'static str) -> Self {
-        Self { read, link: Some(link) }
+    pub fn kept(read: ReadFile, link: impl Into<String>) -> Self {
+        Self { read, link: Some(link.into()) }
     }
 
     /// Files in one folder, each named by its hash.
@@ -87,7 +87,7 @@ impl Files {
     /// Where a browser can fetch this file itself.
     pub(crate) fn elsewhere(&self, file: &File) -> Option<String> {
         let Bytes::Outside { sha256, .. } = &file.bytes else { return None };
-        self.link.map(|link| format!("{link}{sha256}"))
+        self.link.as_ref().map(|link| format!("{link}{sha256}"))
     }
 
     /// Reads the bytes of a file. The record's hash is the only thing that names a file on disk, and

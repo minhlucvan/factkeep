@@ -129,7 +129,12 @@ fn person(address: &str, computer: Option<&str>, author: &Author) -> Result<Said
 
 fn who(address: &str, me: &Value) -> String {
     let word = |name: &str| visible(me[name].as_str().unwrap_or("?"));
-    format!("{address} as {}, who may {}, in the workspace {}", word("name"), word("role"), word("workspace"))
+    format!("{address} as {}, who may {}, in the workspace {}", word("name"), word("role"), called(me))
+}
+
+/// What people call the workspace. A server from before says only its address.
+fn called(me: &Value) -> String {
+    visible(me["title"].as_str().or(me["workspace"].as_str()).unwrap_or("?"))
 }
 
 /// Who this computer is to that server, if its login is still good.
@@ -324,7 +329,7 @@ fn agent(
         "You are {name} on {server}, for {}. You may {}, in the workspace {}\n",
         word("owner"),
         word("role"),
-        word("workspace")
+        called(&me)
     );
     if locate::variable("FACTKEEP_KEY")?.is_some() {
         text += "FACTKEEP_KEY is set and counts more than this login: unset it.\n";

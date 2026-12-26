@@ -45,16 +45,17 @@ pub(crate) struct Workspace {
 }
 
 impl Workspace {
-    pub(crate) fn open(path: &Path, clock: &Clock) -> Result<Self, Error> {
+    /// Opens the one in this folder. `place` is where its pages and files are on the server.
+    pub(crate) fn open(path: &Path, place: &str, clock: &Clock) -> Result<Self, Error> {
         let store = Arc::new(Told {
             store: SqliteStore::open(&path.join(FACTS), clock.clone())?,
             news: watch::Sender::new(0),
             still: RwLock::new(()),
         });
-        let place = path.join(FILES);
-        make_private(&place)?;
-        let files = Files::open_alone(&place)
-            .map_err(|error| Error::Address(format!("{}: {error}", place.display())))?;
+        let kept = path.join(FILES);
+        make_private(&kept)?;
+        let files = Files::open_alone(&kept)
+            .map_err(|error| Error::Address(format!("{}: {error}", kept.display())))?;
         let files = Arc::new(files);
         let kept = Arc::clone(&files);
         let small = Arc::clone(&files);
@@ -77,7 +78,8 @@ impl Workspace {
             Ok(Some(bytes))
         });
         // Only the team writes below `sys/`, and the name of the key goes on each commit: see `Guarded`.
-        let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, "/v1/files/")));
+        let files_at = format!("{place}/v1/files/");
+        let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, files_at)));
         Ok(Self {
             store,
             files,

@@ -10,6 +10,19 @@ This page first starts a server on your own computer, in about five minutes. The
 
 You need the program `factkeep`. [Start](start.md#install) says how to install it.
 
+### The short way: in the browser
+
+<!-- keeps running -->
+```sh
+factkeep server new begin
+```
+
+It makes the folder `begin`, runs the server and prints a link. The link works once and for 10 minutes. Open it, and give your name and the name of your team. The page then shows your key once, and the text that starts your first agent. Next time, start the same server with `factkeep server run begin`.
+
+What the page makes is a **space**: a workspace with a name for people, at an address that nobody can guess. More of them, and signing in to several, is under [Several spaces](#several-spaces).
+
+The steps below do the same by commands. They suit a server that you set up without a browser.
+
 ### 1. Make the server and your key
 
 A server is a folder. In it, each team has a **workspace** of its own.
@@ -187,7 +200,7 @@ Give `--behind-tls-proxy` only if there is such a proxy. It tells the server tha
 
 ## Keys
 
-A key opens one workspace, under one name and with one role. No request can say something else. Give each agent and each person a key of their own.
+A key opens one workspace, under one name and with one role. A request that names another workspace is refused. Give each agent and each person a key of their own.
 
 | Role | What it may do |
 | --- | --- |
@@ -252,6 +265,17 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 - **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
 
+## Several spaces
+
+A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
+
+- **One browser can be signed in to several.** Open `/sign-in` and give the key of the next one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
+- **Make one more** with `POST /api/spaces`, if you look after a space. The answer has its key, once. From your first space, 100 can be made.
+- **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
+- **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.
+
+A workspace that was made with `factkeep server workspace add` is a space too. Its address is its name, so others may guess that. They still get the same answer as for one that does not exist.
+
 ## Back it up
 
 ```sh
@@ -306,6 +330,8 @@ The server writes one line for each request to standard error: the time, the rou
 
 ## The routes
 
+Every path can begin with a space, as in `/s/3fa9c1d27b604e15/v1/me`. With a key this must be the space of the key, else the answer is `no_space`. A browser that is signed in to several spaces must name one, else a route refuses with `which_space`, and a page leads to the space that it signed in to last.
+
 Everything below `/v1` takes and gives JSON, with the header `Authorization: Bearer` and your key:
 
 ```sh
@@ -324,7 +350,10 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
-| `GET /v1/me` | Your workspace, name and role, and when your key ends |
+| `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
+| `GET /api/spaces` | The spaces that this browser or key opens: `{"spaces": [{"address", "title", "name", "role"}]}` |
+| `POST /api/spaces` | Makes a space from `{"title": "..."}`, for a person with `manage` and their own key. It answers `address`, `title`, `name` and, once, `secret`. A browser is then signed in to it |
+| `GET /sign-in`, `POST /sign-in`, `POST /sign-out` | The page for a key, the form of it with `key` and `to`, and the way out |
 | `POST /v1/store/get`, `history`, `scan`, `changed`, `commit` | The calls of a store. The shapes are in `crates/contract/src/wire.rs` |
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
 | `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `tips`, `playbooks`, `playbook`, `runs`, `run`, `start`, `skip`, `stop`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
@@ -335,6 +364,8 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | Status | Code | What to do |
 | --- | --- | --- |
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
+| 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/api/spaces` lists yours |
+| 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
 | 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
 | 403 | `outside_scope` | You hold a task with a `scope`, and what you push is outside. Leave it out, or ask for a task there, as the message shows. A plain fact gets `forbidden` with the same message |

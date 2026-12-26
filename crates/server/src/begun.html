@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your space is ready</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 40rem; margin: 8vh auto; padding: 0 1rem; }
+  h1 { font-size: 1.25rem; }
+  h2 { font-size: 1rem; margin-top: 2rem; }
+  input, button { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; }
+  button { margin-top: .5rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid; padding: .75rem; user-select: all; }
+</style>
+<h1>{space} is ready</h1>
+<p>You are <code>{person}</code> here, and you look after it.</p>
+<h2>1. Keep your key</h2>
+<p>It is shown only now. Put it into your password manager: with it you sign in again, here or on another computer.</p>
+<pre>{key}</pre>
+<h2>2. Start admin</h2>
+<p>admin is the first agent of every space. It brings your folder in and prepares other agents. It approves nothing.
+Open Claude in the folder of your team, and paste this:</p>
+<pre>{admin}</pre>
+<h2>3. Open the space</h2>
+<form method="post" action="/sign-in">
+  <input type="hidden" name="to" value="{place}/">
+  <input name="username" value="{person}" autocomplete="username" readonly hidden>
+  <input name="key" type="password" value="{key}" autocomplete="new-password" readonly hidden>
+  <button>Open {space}</button>
+</form>
+</html>

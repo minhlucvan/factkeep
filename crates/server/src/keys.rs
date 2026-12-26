@@ -13,6 +13,7 @@ use factkeep_contract::{Author, Clock, Key, Timestamp};
 use factkeep_team::shapes::Role;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior, params};
 use serde::Serialize;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 /// Starts every key, so that a tool that looks for secrets can find a lost one.
@@ -20,13 +21,17 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 3] = [
+const STEPS: [&str; 4] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
     ) STRICT",
     "ALTER TABLE keys ADD COLUMN parent TEXT; ALTER TABLE keys ADD COLUMN owner TEXT",
     "ALTER TABLE keys ADD COLUMN computer TEXT",
+    // `root` is the first space of the row that this one was made from. A workspace that was made by hand has no line.
+    "CREATE TABLE spaces (
+        address TEXT PRIMARY KEY, title TEXT NOT NULL, made_at INTEGER NOT NULL, root TEXT NOT NULL
+    ) STRICT",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. There are never more than two above.
@@ -45,6 +50,8 @@ const MOST_DAYS: u32 = 3650;
 const COMPUTER_DAYS: u32 = 90;
 /// How many good logins one person may have in a workspace, of computers and agents together.
 const MOST_LOGINS: usize = 1_000;
+/// How many spaces can come from one, and from those that were made in them.
+const MOST_SPACES: i64 = 100;
 /// How many names of agents one person may own in a workspace.
 pub(crate) const MOST_NAMES: i64 = 200;
 
@@ -229,6 +236,63 @@ impl Keys {
             self.insert(&change, &from.workspace, name, from.role.min(Role::Work), None, Some(from))?;
         change.commit().map_err(failed)?;
         Ok(Naming::Given { line: Box::new(line), secret, earlier })
+    }
+
+    /// Gives an empty workspace its name for people and the key of the one who looks after it. `from` is the key with
+    /// which they asked for one more. Nothing is made if that one has ended meanwhile.
+    pub(crate) fn add_space(
+        &self,
+        address: &str,
+        title: &str,
+        person: &Key,
+        from: Option<&KeyLine>,
+    ) -> Result<Option<(KeyLine, String)>, Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        let mut root = address.to_owned();
+        if let Some(from) = from {
+            if !self.is_still_good(&change, from)? {
+                return Ok(None);
+            }
+            let known =
+                change.query_row("SELECT root FROM spaces WHERE address = ?1", [&from.workspace], |row| {
+                    row.get(0)
+                });
+            root = known.optional().map_err(failed)?.unwrap_or_else(|| from.workspace.clone());
+            let many: i64 = change
+                .query_row("SELECT count(*) FROM spaces WHERE root = ?1", [&root], |row| row.get(0))
+                .map_err(failed)?;
+            if many >= MOST_SPACES {
+                return Err(Error::Invalid(format!(
+                    "{MOST_SPACES} spaces were made from your first one, and that is the most: use one of them"
+                )));
+            }
+        }
+        change
+            .execute(
+                "INSERT INTO spaces (address, title, made_at, root) VALUES (?1, ?2, ?3, ?4)",
+                params![address, title, (self.clock)().as_millis(), root],
+            )
+            .map_err(failed)?;
+        let made = self.insert(&change, address, person, Role::Manage, None, None)?;
+        change.commit().map_err(failed)?;
+        Ok(Some(made))
+    }
+
+    /// A new login as whoever asked for it gets it, with what people call its workspace.
+    pub(crate) fn shown(&self, line: &KeyLine) -> Result<Value, Error> {
+        let mut shown = json!(line);
+        shown["title"] = self.title(&line.workspace)?.into();
+        Ok(shown)
+    }
+
+    /// What people call a workspace. One that was made by hand has only the name that its folder has.
+    pub fn title(&self, workspace: &str) -> Result<String, Error> {
+        let connection = self.lock();
+        let mut query =
+            connection.prepare_cached("SELECT title FROM spaces WHERE address = ?1").map_err(failed)?;
+        let title = query.query_row([workspace], |row| row.get(0)).optional().map_err(failed)?;
+        Ok(title.unwrap_or_else(|| workspace.to_owned()))
     }
 
     /// The keys of a workspace that are good now.
@@ -474,8 +538,6 @@ fn failed(error: rusqlite::Error) -> Error {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-
-    use serde_json::{Value, json};
 
     use super::*;
 
