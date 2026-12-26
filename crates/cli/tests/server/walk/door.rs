@@ -21,12 +21,13 @@ const SCRIPT: &str = include_str!("walk.js");
 /// is always there first.
 const ACTS: [&str; 3] = ["/api/decide", "/api/comment", "/api/settle"];
 const SLOW: Duration = Duration::from_millis(400);
-const KEYS: [(&str, &str); 5] = [
+const KEYS: [(&str, &str); 6] = [
     ("agents/writer", "work"),
     ("agents/checker", "work"),
     ("people/ana", "manage"),
     ("people/bo", "read"),
     ("people/cy", "approve"),
+    ("people/di", "work"),
 ];
 
 /// It is closed at the end of the test, with the server and the browser.
@@ -127,6 +128,16 @@ impl Room {
                 let key = self.keys.get(&format!("{}/{}", rest.next()?, rest.next()?))?;
                 let who = format!("Authorization: Bearer {key}\r\nX-Factkeep-Instance: walk\r\n");
                 self.pass(method, &format!("/{}", rest.next()?), &who, &kind, &body)?
+            }
+            Some(rest) if rest.starts_with("/with/") => {
+                let (key, path) = rest["/with/".len()..].split_once('/')?;
+                self.pass(
+                    method,
+                    &format!("/{path}"),
+                    &format!("Authorization: Bearer {key}\r\n"),
+                    &kind,
+                    &body,
+                )?
             }
             Some(rest) if method == "POST" => {
                 self.act(rest, &serde_json::from_slice(&body).ok()?);

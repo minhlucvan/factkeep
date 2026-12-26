@@ -74,7 +74,7 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .cards { display: grid; gap: .8rem; }
 .agent h3 { font-size: 15px; overflow-wrap: anywhere; }
 .agent > * + * { margin-top: .4rem; }
-.agent li.alert { padding: .6rem .8rem; }
+.agent .alert { padding: .6rem .8rem; }
 .secret { margin-top: 1rem; border-color: var(--act); }
 .secret .code { margin-top: .6rem; font-family: var(--code); }
 .activity { margin-top: .8rem; }

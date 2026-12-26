@@ -186,6 +186,10 @@ impl<S: Store> Team<S> {
         for (key, entry, stage) in index.stages(now) {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
+                || ask
+                    .scope
+                    .as_ref()
+                    .is_some_and(|wanted| entry.scope.as_ref().is_none_or(|scope| !scope.is_within(wanted)))
                 || ask.agent.as_ref().is_some_and(|wanted| Some(wanted) != entry.agent.as_ref())
                 || ask.asked_by.as_ref().is_some_and(|wanted| *wanted != entry.asked_by)
             {

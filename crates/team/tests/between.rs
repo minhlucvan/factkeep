@@ -386,3 +386,81 @@ fn others_never_stop_writing() {
     block_on(team.assign(&common::ana(), &Assign { tasks, from: None })).unwrap();
     assert_eq!(block_on(team.inbox(&agent("writer"))).unwrap().ready_total, 3);
 }
+
+fn plain(name: &str) -> (Vec<Write>, Vec<Expected>) {
+    let fact = Fact::new(1, Kind::Observed, Status::Proposed);
+    (vec![Write { key: key(name), fact }], vec![Expected { key: key(name), version: None }])
+}
+
+/// The claim that allows a write ends while the write is on its way: that of a task in the same scope, or of one
+/// without a scope. It must not get in after that, whichever way it takes.
+///
+/// Scenario: agent-tasks: An agent leaves out its claim
+#[test]
+fn a_claim_ends_while_its_agent_writes() {
+    let me = || agent("writer");
+    for (scope, plain_write) in
+        [(Some("reports"), true), (Some("reports"), false), (None, true), (None, false)]
+    {
+        at_every_call(
+            move |world| {
+                let of = |name: &str, scope: Option<&str>| NewTask { scope: scope.map(key), ..new(name) };
+                let tasks = world.assign(vec![of("a", Some("prices")), of("b", scope)]);
+                world.claim_named(&me(), &tasks[0]).unwrap();
+                (tasks[1].clone(), world.claim_named(&me(), &tasks[1]).unwrap().held)
+            },
+            move |team, _| {
+                let wrote = if plain_write {
+                    let (writes, expected) = plain("reports/may");
+                    block_on(team.write(&me(), writes, expected)).map(drop)
+                } else {
+                    let push = Push { artifacts: vec![made("reports/may", None, "May")], ..nothing(None) };
+                    block_on(team.push(&me(), &push)).map(drop)
+                };
+                let refused = wrote.err().map(|error| error.report().code);
+                assert!(refused.is_none_or(|code| code == "outside_scope"), "{refused:?}");
+            },
+            move |world, (_, held)| drop(world.push(&me(), &done(held)).unwrap()),
+            |world, (task, _)| {
+                let over = world.get(task.as_str()).unwrap().commit;
+                let written = world.get("reports/may").map(|record| record.commit);
+                assert!(written.is_none_or(|written| written < over), "{written:?} came after {over:?}");
+            },
+        );
+    }
+}
+
+/// The same for a store without a server.
+///
+/// Scenario: agent-tasks: An agent leaves out its claim
+#[test]
+fn a_claim_ends_while_its_agent_writes_without_the_team() {
+    for call in 0..20 {
+        let world = Arc::new(in_memory());
+        let of = |name: &str, scope: &str| NewTask { scope: Some(key(scope)), ..new(name) };
+        let tasks = world.assign(vec![of("a", "prices"), of("b", "reports")]);
+        let me = agent("writer");
+        world.claim_named(&me, &tasks[0]).unwrap();
+        let held = world.claim_named(&me, &tasks[1]).unwrap().held;
+        let other = Arc::clone(&world);
+        let who = me.clone();
+        let act: Act = Box::new(move || drop(other.push(&who, &done(&held)).unwrap()));
+        let between = Between { store: Arc::clone(&world.store), act: Mutex::new(Some((call, act))) };
+        let by = Author { agent: Some("writer".into()), ..Author::default() };
+        let facts = Facts::new(between, Arc::clone(&world.clock)).by(by).in_scope_of(me.instance.clone());
+        let set = Fields { value: Some(json!(1)), kind: Some(Kind::Asserted), ..Fields::default() };
+        let wrote = block_on(facts.add(key("reports/may"), set, false));
+        let written = world.get("reports/may").map(|record| record.commit);
+        if world.state(&tasks[1]) == State::Done {
+            let over = world.get(tasks[1].as_str()).unwrap().commit;
+            assert!(written.is_none_or(|written| written < over), "call {call}");
+            let refused = wrote.err().map(|error| error.report().code);
+            assert_eq!(refused, written.is_none().then_some("outside_scope"), "call {call}");
+        } else {
+            wrote.unwrap();
+            assert!(call >= 2, "the claims were never looked at");
+            return;
+        }
+    }
+    panic!("the write never ended");
+}

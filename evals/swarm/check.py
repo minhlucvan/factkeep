@@ -71,6 +71,13 @@ class Check:
             for row in rows:
                 self.in_commit[row.commit].append((key, row))
 
+    def words(self, key, version):
+        """The words at a key, also if an agent stored them as a plain fact and not as a document. For part 3."""
+        rows = self.history.get(key, [])
+        held = rows[version - 1].fact["value"] if 0 < version <= len(rows) else None
+        plain = held.get("markdown") if isinstance(held, dict) and set(held) == {"markdown"} else held
+        return plain if isinstance(plain, str) else self.text(key, version)
+
     def approved(self, key, before=float("inf")):
         """The versions that a person's latest decision about them approves, before a commit. The status of the artifact does not count."""
         acts = {}

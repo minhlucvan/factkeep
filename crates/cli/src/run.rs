@@ -1,14 +1,14 @@
 //! Finds the store and does what was typed.
 
 use factkeep_app::{
-    Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
+    Address, Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
 };
 use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::args::{Cli, Command, input};
-use crate::locate::{Located, locate, named_store, no_store, open};
+use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::problem::Problem;
 use crate::review::{Review, review};
@@ -54,7 +54,14 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     }
 
     let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
-    let store = open(&address, typed.as_deref(), &author, clock.clone())?;
+    // Only for those who need it, since a new one is kept in a file.
+    let is_served = matches!(cli.command, Command::Serve { .. });
+    let instance = if matches!(address, Address::Remote(_)) || author.agent.is_some() || is_served {
+        Some(instance_at(&here, &address, &author)?)
+    } else {
+        None
+    };
+    let store = open(&address, typed.as_deref(), &author, instance.as_deref(), clock.clone())?;
     let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
     if let Command::Review { by, files } = cli.command {
         let by = by.or(author.person);
@@ -74,6 +81,11 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     };
     let surfaces = project.and_then(|project| Surfaces::of(&project, &address, utc_offset));
     let facts = Facts::new(store, clock).by(author.clone()).with_surfaces(surfaces);
+    // A server sees to that itself.
+    let facts = match instance.filter(|_| !matches!(address, Address::Remote(_))) {
+        Some(instance) => facts.in_scope_of(instance),
+        None => facts,
+    };
     if let Command::Serve { .. } = cli.command {
         factkeep_mcp::serve(&facts, view, utc_offset, author)?;
         // Standard output belongs to the protocol, so nothing is left to say.

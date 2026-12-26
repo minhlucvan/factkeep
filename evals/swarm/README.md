@@ -12,6 +12,8 @@ Does the team server keep its promises, and does it help? The rules, written bef
 | `rights.py` | The attack on rights |
 | `team.py` | Ten instances with a real model, on a shared Git folder or on the server |
 | `api.py` | The only place that knows the server's routes and files |
+| `RULES-2.md`, `second.py`, `folder-guide-2.md` | The second test with a real model: the command line, lists that change, a table that many write. Not run yet |
+| `gradertest.py`, `secondtest.py`, `fake_second.py` | They prove the grader and the second test. `secondtest.py` needs `FACTKEEP_BIN` |
 | `RESULTS.md`, `results` | What came out of the counted runs |
 | `standin.py`, `fake_agent.py`, `selftest.py` | A small server and a worker of our own, with faults that can be switched on. They prove the harness and say nothing about Factkeep |
 

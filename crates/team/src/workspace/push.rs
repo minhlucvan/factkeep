@@ -312,7 +312,8 @@ impl Workspace {
         let ours =
             [self.list.task.path.as_str(), "facts.json", "next.json", "inputs", "outputs", "agent", SCRATCH];
         for name in self.disk.names("")? {
-            if name.starts_with('.') || litter(&name) || ours.contains(&&*name) {
+            let is_pages = self.list.pages.as_ref().is_some_and(|pages| pages.path == name);
+            if name.starts_with('.') || litter(&name) || is_pages || ours.contains(&&*name) {
                 continue;
             }
             let is_folder = self.disk.at(&name)?.is_some_and(|is| is.is_dir());

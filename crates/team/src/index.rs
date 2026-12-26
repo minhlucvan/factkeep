@@ -5,11 +5,12 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Artifact, Author, Changed, CommitId, Dependency, Holder, Key, Lock, Record, Review, State, Status,
     Task, Timestamp, Unreadable, Version,
 };
-use factkeep_core::{Approval, Turn, holds, turn};
+use factkeep_core::{Approval, Turn, holds, pages, turn};
 
 use crate::shapes::{BoardLine, Line, Stage, Who};
 
@@ -34,6 +35,7 @@ pub(crate) struct Entry {
     version: Version,
     title: String,
     pub agent: Option<Key>,
+    pub scope: Option<Key>,
     pub asked_by: String,
     asked_at: Timestamp,
     number: u32,
@@ -75,6 +77,8 @@ pub(crate) struct Index {
     /// The tasks that come after a task, or that its work asked for.
     below: HashMap<Key, BTreeSet<Age>>,
     asked_by: HashMap<String, BTreeSet<Newest>>,
+    /// The tasks that each name has claimed, the oldest first, also if the time of the claim is over.
+    claimed_by: HashMap<String, BTreeSet<Age>>,
     /// What each name worked on, when, and in which instance.
     worked: HashMap<String, BTreeSet<(Timestamp, Key, String)>>,
     locks: HashMap<Key, Lock>,
@@ -139,6 +143,11 @@ impl Index {
         let age = (entry.asked_at, entry.number, key.clone());
         let newest = (Reverse(entry.asked_at), entry.number, key.clone());
         self.live.remove(&age);
+        if let State::Claimed(claim) = &entry.state
+            && let Some(claimed) = self.claimed_by.get_mut(&claim.by)
+        {
+            claimed.remove(&age);
+        }
         self.all.remove(&newest);
         for above in entry.after.iter().chain(&entry.parent) {
             if let Some(below) = self.below.get_mut(above) {
@@ -163,6 +172,9 @@ impl Index {
         if !over {
             self.live.insert(age.clone());
         }
+        if let State::Claimed(claim) = &task.state {
+            self.claimed_by.entry(claim.by.clone()).or_default().insert(age.clone());
+        }
         for above in task.after.iter().chain(&task.parent) {
             self.below.entry(above.clone()).or_default().insert(age.clone());
         }
@@ -176,6 +188,7 @@ impl Index {
             version,
             title: task.title,
             agent: task.agent,
+            scope: task.scope,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
             number: task.number,
@@ -231,7 +244,9 @@ impl Index {
             return None;
         }
         let locks = entry.locks.iter().map(Lock::key);
-        let mut needed = entry.inputs.iter().chain(&entry.after).cloned().chain(locks);
+        // Of a page, an agent must know what a person decided too.
+        let pages = entry.scope.iter().flat_map(pages).flat_map(|page| [Review::decision_key(&page), page]);
+        let mut needed = entry.inputs.iter().chain(&entry.after).cloned().chain(locks).chain(pages);
         needed.find_map(|key| self.unreadable.get(&key).map(|problem| cannot_be_read(&key, problem)))
     }
 
@@ -258,6 +273,7 @@ impl Index {
             version: entry.version,
             title: entry.title.clone(),
             agent: entry.agent.clone(),
+            scope: entry.scope.clone(),
             asked_by: entry.asked_by.clone(),
             state,
             blocked_by,
@@ -294,11 +310,28 @@ impl Index {
         instance: &'a str,
         now: Timestamp,
     ) -> impl Iterator<Item = &'a Key> {
-        let mine = move |(_, entry): &(&Key, &Entry)| {
-            matches!(&entry.state, State::Claimed(claim)
-                if claim.by == name.as_str() && claim.instance == instance && holds(claim.until, now))
-        };
-        self.live().filter(mine).map(|(key, _)| key)
+        self.claimed(name, now).filter(move |(.., held)| *held == instance).map(|(key, ..)| key)
+    }
+
+    /// The tasks that some instance of this name works on, the oldest first, and which instance.
+    fn claimed(&self, name: &Key, now: Timestamp) -> impl Iterator<Item = (&Key, &Entry, &str)> {
+        self.claimed_by.get(name.as_str()).into_iter().flatten().filter_map(move |(.., key)| {
+            let entry = self.tasks.get(key)?;
+            let State::Claimed(claim) = &entry.state else { return None };
+            holds(claim.until, now).then_some((key, entry, &*claim.instance))
+        })
+    }
+
+    /// The tasks that say where this caller may write. Without a chosen name it can be any instance, so those of all
+    /// with the same name count.
+    pub fn grips(&self, who: &Who, now: Timestamp) -> Vec<Grip> {
+        let own = self.claimed(&who.name, now).filter(|(.., held)| !who.chosen || *held == who.instance);
+        own.map(|(key, entry, _)| Grip {
+            task: key.clone(),
+            version: entry.version,
+            scope: entry.scope.clone(),
+        })
+        .collect()
     }
 
     /// The tasks that this name asked for, the newest first.

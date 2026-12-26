@@ -270,8 +270,8 @@ impl Store for Guarded {
         // The key proves the name. The rest is what the program says.
         let mut who = self.who.clone();
         who.model = by.model.or(who.model);
-        who.instance = by.session.unwrap_or(who.instance);
-        self.space.team.write(&who, writes, expected).await.map_err(|error| match error {
+        let session = by.session.unwrap_or_else(|| who.instance.clone());
+        self.space.team.write_in(&who, &session, writes, expected).await.map_err(|error| match error {
             factkeep_team::Error::Store(error) => error,
             factkeep_team::Error::Busy => StoreError::Backend(error.to_string()),
             refused => StoreError::NotAllowed(refused.to_string()),

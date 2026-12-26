@@ -110,6 +110,12 @@ struct Team {
     _place: (Option<(Server, Folder)>, TempDir),
 }
 
+impl Team {
+    fn on_a_server(&self) -> bool {
+        self._place.0.is_some()
+    }
+}
+
 fn on_a_server() -> Team {
     let folder = Folder::new();
     let key = |name: &str, role: &str| folder.key("acme", name, role).1;
@@ -882,5 +888,89 @@ fn work_beside_the_agent_or_behind_a_dot_is_not_lost() {
                 {"path": "outputs/.may.md", "instead": "outputs/may.md"}])
         );
         assert_eq!(team.works.refused_in(&folder, &["push"])["code"], "folder");
+    }
+}
+
+const SCOPED: &str = r#"[{"name": "may", "title": "May", "goal": "Write prices/may.", "scope": "prices"}]"#;
+
+/// Every command that writes. None of them names the claim, except for the push in the folder.
+///
+/// Scenario: agent-tasks: An agent leaves out its claim
+/// Scenario: agent-workspace: A result lies outside
+#[test]
+fn an_agent_stays_in_the_scope_of_its_task() {
+    for team in both() {
+        let works = &team.works;
+        for name in ["reports/old", "prices/old"] {
+            works.json(&["add", name, "--value", "1", "--kind", "observed"]);
+        }
+        team.person.write("rules.md", "Prices are in EUR.\n");
+        let page = ["artifact", "put", "prices/how-we-work", "rules.md", "--approve"];
+        team.person.json(&page);
+        team.asks.write("tasks.json", SCOPED);
+        team.asks.json(&["assign", "tasks.json"]);
+        assert_eq!(works.json(&["inbox"])["ready"][0]["scope"], "prices");
+        assert!(text(&works.run(&["inbox"])).contains("scope prices"));
+        works.json(&["pull", "--into", "may"]);
+        let folder = works.work.join("may");
+        let rules = fs::read_to_string(folder.join("how-we-work.md")).unwrap();
+        assert!(rules.contains("> Prices are in EUR.") && rules.contains("version 1, approved"), "{rules}");
+
+        works.write("may.md", "# May\n");
+        works.write(
+            "batch.json",
+            r#"[{"key": "prices/x", "set": {"value": 1, "kind": "observed"}},
+            {"key": "reports/may", "set": {"value": 1, "kind": "observed"}}]"#,
+        );
+        let add = ["add", "reports/may", "--value", "1", "--kind", "observed"];
+        let commands: [&[&str]; 7] = [
+            &add,
+            &[&add[..], &["--dry-run"]].concat(),
+            &["set", "reports/old", "--saw", "1", "--value", "2"],
+            &["link", "reports/old", "prices/old"],
+            &["mv", "prices/old", "reports/may"],
+            &["apply", "batch.json"],
+            &["artifact", "put", "reports/may", "may.md"],
+        ];
+        for args in commands {
+            // A dry run against a server never gets there, and there an agent may not move anything.
+            if (args.contains(&"--dry-run") || args[0] == "mv") && team.on_a_server() {
+                continue;
+            }
+            let error = works.refused_in(&works.work, args);
+            let message = error["message"].as_str().unwrap();
+            assert!(message.contains("`reports/") && message.contains("`prices`"), "{args:?}: {message}");
+            assert!(message.contains("\"scope\": \"reports\""), "{args:?}: {message}");
+        }
+        assert_eq!(works.refused_in(&works.work, &["get", "prices/x"])["code"], "not_found");
+        works.json(&["add", "prices/new", "--value", "1", "--kind", "observed"]);
+        // Others are free: a person, another agent and another copy of this one.
+        team.person.json(&["add", "reports/ana", "--value", "1", "--kind", "observed"]);
+        team.asks.json(&["add", "reports/planner", "--value", "1", "--kind", "observed"]);
+
+        // A new session in the folder of the task works on that task. Elsewhere it is another copy.
+        for (place, is_free) in [(&folder, false), (&works.work, true)] {
+            let key = if is_free { "reports/other" } else { "reports/may" };
+            let page = format!("{key}-page");
+            let file = works.work.join("may.md");
+            for args in [
+                &["add", key, "--value", "1", "--kind", "observed"][..],
+                &["artifact", "put", &page, file.to_str().unwrap()],
+            ] {
+                let done = works.command(place, args).env("FACTKEEP_INSTANCE", "new").output().unwrap();
+                assert_eq!(done.status.success(), is_free, "{args:?}: {}", err(&done));
+            }
+        }
+
+        fs::create_dir_all(folder.join("outputs/reports")).unwrap();
+        fs::write(folder.join("outputs/reports/may.md"), "# May\n").unwrap();
+        let error = works.refused_in(&folder, &["push", "--done"]);
+        assert_eq!(error["code"], "outside_scope", "{error}");
+        assert!(error["message"].as_str().unwrap().contains("`reports/may`"), "{error}");
+        assert_eq!(fs::read_to_string(folder.join("outputs/reports/may.md")).unwrap(), "# May\n");
+        fs::create_dir_all(folder.join("outputs/prices")).unwrap();
+        fs::rename(folder.join("outputs/reports/may.md"), folder.join("outputs/prices/may.md")).unwrap();
+        works.json_in(&folder, &["push", "--done"]);
+        works.json(&add);
     }
 }

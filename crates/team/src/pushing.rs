@@ -102,6 +102,8 @@ impl<S: Store> Team<S> {
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
+        let named: Vec<Key> = seen.keys().map(|&key| key.clone()).collect();
+        let in_scope = self.in_scope(who, &named, holding.as_ref()).await?;
         let known = self.newest(seen.keys().map(|&key| key.clone()).collect()).await?;
         let mut moved = Vec::new();
         for (key, saw) in &seen {
@@ -142,6 +144,8 @@ impl<S: Store> Team<S> {
                 .map(|fact| Dependency { key: fact.key, version: fact.version })
                 .collect();
         }
+        // A push that names its claim expects it below, so it is not named twice.
+        expected.extend(in_scope.into_iter().filter(|_| holding.is_none()));
         expected.extend(same.iter().map(|one| Expected { key: one.key.clone(), version: Some(one.version) }));
         written.extend(same);
         let asked = push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key));

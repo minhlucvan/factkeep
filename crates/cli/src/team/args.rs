@@ -118,9 +118,9 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
     },
     /// Ask others for tasks, from JSON. All are made, or none
     #[command(after_help = "\
-Example of a file, where `sum` waits for both others:
+Example of a file, where `sum` waits for both others, and `june` may write only below `spend`:
   [{\"name\": \"may\", \"title\": \"Read May\", \"goal\": \"Write down the spend.\", \"for\": \"agents/reader\"},
-   {\"name\": \"june\", \"title\": \"Read June\", \"goal\": \"Write down the spend.\"},
+   {\"name\": \"june\", \"title\": \"Read June\", \"goal\": \"Write down the spend.\", \"scope\": \"spend\"},
    {\"name\": \"sum\", \"title\": \"Compare\", \"goal\": \"Say what changed.\", \"after\": [\"may\", \"june\"],
     \"inputs\": [{\"key\": \"team/plan\"}]}]
 Example: factkeep assign tasks.json")]

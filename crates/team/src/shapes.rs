@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use factkeep_contract::{
     Act, Author, CommitId, Dependency, Input, Key, Place, State, Status, Task, Timestamp, Unreadable, Version,
 };
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 /// What a key allows. Each role may do what the ones before it may.
@@ -53,6 +54,12 @@ pub struct Who {
     pub model: Option<String>,
 }
 
+/// Reads a scope, which means the same with a slash at the end and without it.
+fn place<'de, D: Deserializer<'de>>(given: D) -> Result<Option<Key>, D::Error> {
+    let place = Option::<String>::deserialize(given)?.map(|text| text.parse::<factkeep_app::Place>());
+    Ok(place.transpose().map_err(D::Error::custom)?.map(factkeep_app::Place::into_key))
+}
+
 /// A claim that someone holds. Whatever changes a claimed task names it, so a late instance changes nothing.
 ///
 /// More fields than these do no harm: who asks is known without them, and a refusal would cost finished work.
@@ -83,6 +90,9 @@ pub struct NewTask {
     /// The facts and artifacts to work from.
     #[serde(default)]
     pub inputs: Vec<Input>,
+    /// Where its work belongs: this key and everything below it. Without one, it gets that of the task it comes from.
+    #[serde(default, deserialize_with = "place")]
+    pub scope: Option<Key>,
     /// What nobody else may hold meanwhile.
     #[serde(default)]
     pub locks: Vec<Key>,
@@ -114,6 +124,9 @@ pub struct Line {
     /// The agent it is for.
     #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
     pub agent: Option<Key>,
+    /// Where its work belongs, if it has a scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Key>,
     /// Who asked for it.
     pub asked_by: String,
     /// Where it stands now. A claim whose time is over is shown as open, and a task that the brakes stopped, or
@@ -314,6 +327,9 @@ pub struct BoardAsk {
     /// Only tasks for this agent.
     #[serde(rename = "for")]
     pub agent: Option<Key>,
+    /// Only tasks with this scope, or with one below it.
+    #[serde(deserialize_with = "place")]
+    pub scope: Option<Key>,
     /// Only tasks that this name asked for.
     pub asked_by: Option<String>,
     /// Whether to give the names for both of these too.

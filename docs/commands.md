@@ -464,6 +464,7 @@ The folder holds:
 | Path | What it is |
 | --- | --- |
 | `TASK.md` | The task in words, and how to give it back |
+| `how-we-work.md` | If the task has a `scope`: the rules for that part of the work, with the version of each |
 | `inputs/` | Each input at the version of the claim. An artifact is a file or a folder, and a fact is a `.fact.json` |
 | `agent/` | The files of the agent that you are, if a person approved one |
 | `outputs/` | Your results. The path is the key: `outputs/reports/weekly.md` becomes `reports/weekly`. A folder that ends in `.folder` is one result |
@@ -708,6 +709,7 @@ The message can change between releases. The code does not. `current` is there w
 | `lost` | Your claim is over | Keep your files, and run `factkeep pull` in the folder |
 | `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |
 | `locked` | A task that someone works on has a lock on this key. Nothing was written | Wait until that task is finished |
+| `outside_scope` | You hold a task with a `scope`, and this fact is outside. Nothing was written. For a plain fact, a server says `forbidden` | Leave it out, or ask for a task there, as the message shows |
 | `withdrawn` | A person took back every approved version of this agent, so it gets no task | Ask a person to approve a better version |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 

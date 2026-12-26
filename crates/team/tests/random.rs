@@ -24,6 +24,8 @@ use factkeep_team::{Error, Team};
 
 const THREADS: usize = 4;
 const STEPS: usize = 250;
+/// What a person approves here: an agent and two pages.
+const JUDGED: [&str; 3] = ["agents/writer", "how-we-work", "out/how-we-work"];
 
 struct Faulty<S> {
     inner: Arc<S>,
@@ -86,6 +88,15 @@ impl Random {
         (0..self.below(3)).map(|_| self.key()).collect()
     }
 
+    fn scope(&mut self) -> Option<Key> {
+        [None, Some("out"), Some("k0")][usize::try_from(self.below(3)).unwrap()].map(key)
+    }
+
+    /// The agent itself, or a page that says how work is done.
+    fn judged(&mut self) -> Key {
+        key(JUDGED[usize::try_from(self.below(3)).unwrap()])
+    }
+
     fn key(&mut self) -> Key {
         key(&format!("k{}", self.below(3)))
     }
@@ -110,7 +121,9 @@ impl<S: Store> Caller<'_, S> {
         match (random.below(16), held) {
             (0 | 1, _) => {
                 let mut tasks = vec![new("a"), after("b", &["a"])];
-                tasks.iter_mut().for_each(|task| task.locks = random.keys());
+                for task in &mut tasks {
+                    (task.locks, task.scope) = (random.keys(), random.scope());
+                }
                 block_on(team.assign(&ana(), &Assign { tasks, from: None })).map(drop)
             }
             (2..=4, _) => {
@@ -164,11 +177,13 @@ impl<S: Store> Caller<'_, S> {
                 let expected = vec![Expected { key: key.clone(), version: saw }];
                 block_on(team.write(&me, vec![Write { key, fact }], expected)).map(drop)
             }
-            // The agent changes itself, and a person decides about any of its versions.
+            // The agent changes itself or a page, and a person decides about any version.
             (13, _) => {
                 let saw = Some(random.below(9)).filter(|saw| *saw > 0);
-                let push =
-                    Push { artifacts: vec![made("agents/writer", saw, &step.to_string())], ..nothing(None) };
+                let push = Push {
+                    artifacts: vec![made(random.judged().as_str(), saw, &step.to_string())],
+                    ..nothing(None)
+                };
                 let who = if random.below(3) == 0 { ana() } else { me };
                 block_on(team.push(&who, &push)).map(drop)
             }
@@ -176,7 +191,7 @@ impl<S: Store> Caller<'_, S> {
                 let act = if random.below(3) == 0 { Act::Refuse } else { Act::Approve };
                 let saw = Version(1 + random.below(6));
                 let judge = Judge {
-                    key: key("agents/writer"),
+                    key: random.judged(),
                     saw,
                     act,
                     text: "Because".into(),
@@ -196,13 +211,14 @@ impl<S: Store> Caller<'_, S> {
 
 /// Everything that ever happened, one commit after the other. Counts the claims and the finished tasks, and says whether
 /// the newest version of the agent waits for a person.
-fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
+fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, usize, bool) {
     let keys = block_on(store.scan(None, Page { after: None, limit: 100_000 }, At::Latest)).unwrap();
     let mut all: Vec<Record> =
         block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten().collect();
     all.sort_by_key(|record| record.commit);
-    let (mut now, mut verdicts) = (BTreeMap::<Key, Task>::new(), BTreeMap::<Version, Act>::new());
-    let (mut claims, mut finished) = (0, 0);
+    let (mut now, mut verdicts) = (BTreeMap::<Key, Task>::new(), BTreeMap::<(Key, Version), Act>::new());
+    let mut newest = BTreeMap::<Key, Version>::new();
+    let (mut claims, mut finished, mut kept) = (0, 0, 0);
     for commit in all.chunk_by(|a, b| a.commit == b.commit) {
         let at = commit[0].recorded_at;
         let locked = |now: &BTreeMap<Key, Task>, key: &Key| -> Vec<Key> {
@@ -216,6 +232,7 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
             .filter(|one| one.key.as_str().starts_with("sys/tasks/"))
             .map(|one| &one.key)
             .collect();
+        kept += usize::from(stays_in_scope(commit, &now, seed));
         for record in commit {
             if let Some(task) = Task::read(&record.fact) {
                 let old = now.get(&record.key);
@@ -228,14 +245,33 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
                     claims += 1;
                     assert_eq!(task.tries, tries + 1, "{seed}");
                     assert!(task.tries <= 3, "{seed}");
-                    let approved = |version: &Version| verdicts.get(version) == Some(&Act::Approve);
-                    let newest = verdicts.keys().rev().copied().find(approved);
+                    let approved = |name: &str| {
+                        let of_it = verdicts.iter().rev().filter(|((key, _), _)| key.as_str() == name);
+                        of_it
+                            .filter(|(_, act)| **act == Act::Approve)
+                            .map(|((_, version), _)| *version)
+                            .next()
+                    };
                     assert_eq!(
                         claim.agent.as_ref().map(|agent| agent.version),
-                        newest,
+                        approved("agents/writer"),
                         "{seed}: {}",
                         record.key
                     );
+                    let scope = task.scope.as_ref().map(Key::as_str);
+                    let pages = JUDGED[1..].iter().filter(|page| match **page {
+                        "how-we-work" => scope.is_some(),
+                        _ => scope == Some("out"),
+                    });
+                    let applies: Vec<_> = pages
+                        .filter_map(|page| Some((*page, approved(page), *newest.get(&key(page))?)))
+                        .map(|(page, approved, newest)| {
+                            (page, approved.unwrap_or(newest), approved.is_some())
+                        })
+                        .collect();
+                    let given =
+                        task.applies.iter().map(|page| (page.key.as_str(), page.version, page.approved));
+                    assert_eq!(given.collect::<Vec<_>>(), applies, "{seed}: {}", record.key);
                 }
                 assert!(task.tries >= tries || record.by.person.is_some(), "{seed}: an agent began again");
                 finished += usize::from(task.state == State::Done);
@@ -244,9 +280,13 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
                 for holder in locked(&now, &record.key) {
                     assert!(of_task.contains(&&holder), "{seed}: {} was written past {holder}", record.key);
                 }
-            } else if record.key.as_str() == "sys/reviews/agents/writer/decision" {
-                let act = factkeep_contract::Review::read(&record.fact).unwrap().unwrap().act;
-                verdicts.insert(record.fact.rests_on[0].version, act);
+            } else if let Some(Ok(review)) = factkeep_contract::Review::read(&record.fact) {
+                let about = &record.fact.rests_on[0];
+                if review.act != Act::Comment {
+                    verdicts.insert((about.key.clone(), about.version), review.act);
+                }
+            } else {
+                newest.insert(record.key.clone(), record.version);
             }
         }
         now.extend(news);
@@ -256,12 +296,43 @@ fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, bool) {
         }
     }
     let agent = all.iter().rev().find(|record| record.key.as_str() == "agents/writer");
-    let waits = agent.is_some_and(|agent| !verdicts.contains_key(&agent.version));
-    (claims, finished, waits)
+    let waits = agent.is_some_and(|agent| !verdicts.contains_key(&(agent.key.clone(), agent.version)));
+    (claims, finished, kept, waits)
+}
+
+/// Whether this commit is one of an agent that had to stay in a scope. It must have.
+fn stays_in_scope(commit: &[Record], now: &BTreeMap<Key, Task>, seed: u64) -> bool {
+    let (at, by) = (commit[0].recorded_at, &commit[0].by);
+    let holds = |task: &Task, more: i64| {
+        matches!(&task.state, State::Claimed(claim) if at.as_millis() < claim.until.as_millis() + more
+            && by.agent.as_deref() == Some(&*claim.by) && by.session.as_deref() == Some(&*claim.instance))
+    };
+    let written: Vec<&Key> =
+        commit.iter().map(|one| &one.key).filter(|key| !key.as_str().starts_with("sys/")).collect();
+    // A push for a task writes the task too.
+    let named = commit.iter().find_map(|one| Task::read(&one.fact).map(|task| task.scope));
+    let scopes: Vec<Option<Key>> = match named.clone() {
+        Some(scope) => vec![scope],
+        None => now.values().filter(|task| holds(task, 0)).map(|task| task.scope.clone()).collect(),
+    };
+    if written.is_empty() || by.person.is_some() || scopes.is_empty() || scopes.contains(&None) {
+        return false;
+    }
+    // The time counts at which the write was checked. Here the clock jumps by minutes, so another claim can run out
+    // between that and the commit.
+    let just_over = now.values().filter(|task| holds(task, 15 * 60_000) && !holds(task, 0));
+    let just_over: Vec<Option<Key>> = just_over.map(|task| task.scope.clone()).collect();
+    for key in written {
+        let allows = |scope: &Option<Key>| scope.as_ref().is_none_or(|scope| key.is_within(scope));
+        let is_in = scopes.iter().any(allows);
+        let was_in = named.is_none() && just_over.iter().any(allows);
+        assert!(is_in || was_in, "{seed}: {key} was written from outside {scopes:?}, {just_over:?}");
+    }
+    true
 }
 
 fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path) -> S) {
-    let (mut claims, mut finished) = (0, 0);
+    let (mut claims, mut finished, mut kept) = (0, 0, 0);
     for seed in seeds {
         let folder = tempfile::tempdir().unwrap();
         let time = Arc::new(AtomicI64::new("2026-03-01T09:00:00Z".parse::<Timestamp>().unwrap().as_millis()));
@@ -290,6 +361,7 @@ fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path)
         let counts = check(&*inner, seed);
         claims += counts.0;
         finished += counts.1;
+        kept += counts.2;
         // An index that followed all of it shows the same as one that reads it now.
         let ask = BoardAsk { limit: Some(200), names: true, ..BoardAsk::default() };
         let fresh = Team::new(Arc::clone(&store), Arc::clone(&clock));
@@ -306,12 +378,13 @@ fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path)
         let truth = shown(&fresh);
         let person = truth.1.person.as_ref().unwrap();
         let waits = person.artifacts.iter().any(|artifact| artifact.key.as_str() == "agents/writer");
-        assert!(waits == counts.2 || person.artifacts_total > person.artifacts.len(), "{seed}: {waits}");
+        assert!(waits == counts.3 || person.artifacts_total > person.artifacts.len(), "{seed}: {waits}");
         for team in &teams {
             assert_eq!(shown(team), truth, "{seed}");
         }
     }
-    assert!(claims > 100 && finished > 20, "too little happened: {claims} claims, {finished} finished");
+    let happened = format!("{claims} claims, {finished} finished, {kept} writes in a scope");
+    assert!(claims > 100 && finished > 20 && kept > 0, "too little happened: {happened}");
 }
 
 #[test]

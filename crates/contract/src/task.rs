@@ -35,6 +35,13 @@ pub struct Task {
     /// The facts and artifacts to work from. A claim fixes each version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<Input>,
+    /// Where its work belongs: this key and everything below it. Without one, anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Key>,
+    /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
+    /// a result does not rest on them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub applies: Vec<Applied>,
     /// Why it is needed, if whoever asked said so. One reason makes one task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -131,6 +138,18 @@ pub struct Input {
     /// Whether the claim chose the version. The next claim then chooses again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub newest: bool,
+}
+
+/// A page that applied to a task when it was claimed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Applied {
+    /// The page, such as `prices/how-we-work`.
+    pub key: Key,
+    /// The version that applied.
+    pub version: Version,
+    /// Whether a person had approved that version.
+    pub approved: bool,
 }
 
 /// Where a task stands.

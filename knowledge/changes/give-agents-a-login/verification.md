@@ -1,6 +1,6 @@
 # Verification
 
-So far this covers the keys and the server: tasks 1.1, 1.2 and 1.6, and of 1.5 only the routes that the page of the agents asks.
+So far this covers the keys, the server and the web app: tasks 1.1, 1.2, 1.5 and 1.6.
 
 ## Red
 
@@ -31,9 +31,37 @@ test logins::each_agent_names_its_owner ... FAILED
 
 `a_computer_has_a_name_that_fits_on_a_line` passed, because the field was refused altogether. A break below shows that it can fail.
 
+The page of the agents came third, on 26 December 2026. Before it was built, three tests failed:
+
+- The walk `logins`: the page had no part for the computers of a person
+- The walk `texts`: the card of an agent did not say that its key was made by hand
+- `a_page_and_its_text_show_the_same`: neither did its line in the Markdown
+
+Later the walk `logins` got two steps for a name that someone who may manage took over. They failed too: nothing warned that the keys from before still work.
+
 ## Green
 
 `cargo xtask verify` passes. A folder that the program made before this change was also opened by the new server: the two good keys worked, the ended one did not, and the list of keys was the same as before.
+
+The walk in a real browser, on 26 December 2026 with Chrome on macOS:
+
+```text
+$ cargo test --release -p factkeep --test server walk:: -- --ignored --test-threads=1 --nocapture
+test walk::a_drawn_page_and_its_text_say_the_same ... texts: 5 steps
+test walk::a_person_ends_their_own_computers ... logins: 12 steps
+test walk::a_phone_and_a_keyboard_are_enough ... narrow: 20 steps
+test walk::a_warning_stands_at_the_top ... warnings: 3 steps
+test walk::an_output_opens_at_its_version ... output: 2 steps
+test walk::facts_that_wait_stand_on_the_board ... facts: 3 steps
+test walk::people_and_agents_work_together ... together: 22 steps
+test walk::the_board_stands_with_ten_thousand_tasks ... many: 2 steps
+test walk::the_page_goes_on_after_the_server_was_away ... away: 2 steps
+test walk::the_stored_status_is_not_beside_the_decision ... stored: 2 steps
+test walk::words_stay_when_the_server_starts_again ... restarted: 2 steps
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 137 filtered out; finished in 35.66s
+```
+
+`logins` goes through the page as someone who may work, as someone who may only read, and as someone who may manage. It ends a computer and an agent, and asks the server with each key what still works.
 
 ## Every route and tool
 
@@ -60,6 +88,8 @@ test logins::each_agent_names_its_owner ... FAILED
 | No parent or owner is kept, or the log hides the owner (3) | `an_agent_gets_a_name_of_its_own` |
 
 For the routes of the page, 16 more changes were tried, and all 16 were noticed: who may see and end a login, what ended is named, where an agent stands, the name of a computer, and the owner and `by_hand` of each agent.
+
+For the page and its Markdown, 26 more changes were tried, and all 26 were noticed: the owner, "(you)" and a key made by hand, the name of a computer put in as HTML, an agent that logged in while the page was open, ending without a question, where the keyboard stands, a login that ended meanwhile, what ends with a key, and the keys that still work after someone took a name.
 
 ## A taken name, and the inbox of a computer
 
@@ -90,5 +120,6 @@ Of 14 changes, 12 were noticed at first. The names of two people could be mixed 
 
 ## Not run
 
-- Tasks 1.3, 1.4 and 1.7 and the page of 1.5 are not built, so nothing here shows the command line, the page of the agents or the guides.
+- Tasks 1.3, 1.4 and 1.7 are not built, so nothing here shows the command line or the guides.
+- The page in Safari and Firefox, and on Linux and Windows.
 - The tests that are ignored by default, such as the ones for size.

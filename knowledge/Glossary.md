@@ -44,6 +44,7 @@ One word for each thing, in code, specs and talk.
 | Surface | What a projection gives, or any other place where facts are shown, such as the review app | output, frontend |
 | Refresh | To repeat every step that needs no judgement | sync, run |
 | Task | Something to do about some facts, that one agent claims | job, ticket |
+| Page of a scope | The artifact `how-we-work` in a scope, which says how work is done there | rulebook, guideline |
 | Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |
 | Instance | One running copy of an agent | worker, process |
 | Claim | The right of one instance to work on a task until a time | lease |

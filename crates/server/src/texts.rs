@@ -732,8 +732,13 @@ fn agent_line(agent: &Value) -> Entry {
         0 => "works on nothing now".to_owned(),
         total => format!("works on {}", many_of(total, "task")),
     };
+    let whose = match agent["owner"].as_str() {
+        Some(owner) => format!(" | owner {owner}"),
+        None if agent["by_hand"] == true => " | its key was made by hand".into(),
+        None => String::new(),
+    };
     if version.is_null() {
-        return Entry::new(key, format!("{key} | it has no description of itself | {works}"));
+        return Entry::new(key, format!("{key} | it has no description of itself{whose} | {works}"));
     }
     let mut state = if !approved.is_null() {
         format!("version {approved} is approved")
@@ -748,7 +753,7 @@ fn agent_line(agent: &Value) -> Entry {
     }
     Entry::new(
         key,
-        format!("/w/{key} | {} | {state} | {works}", short(agent["title"].as_str().unwrap_or(key))),
+        format!("/w/{key} | {} | {state}{whose} | {works}", short(agent["title"].as_str().unwrap_or(key))),
     )
 }
 
