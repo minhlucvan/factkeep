@@ -1,6 +1,6 @@
 # Verification of tasks 1.1 to 1.5, and 1.7
 
-Task 1.6 is built elsewhere. For 1.8 there is only a draft of the rules, in `evals/playbooks/RULES.md`.
+Task 1.6 is built elsewhere. For 1.8 the rules and the harness exist, in `evals/playbooks`. No agent with a model has run it.
 
 ## Red
 
@@ -91,6 +91,26 @@ One run in a release build over SQLite, on a shared Mac, with 100,000 finished t
 | The inbox of a person | 33 ms |
 
 The time grows with the number of tasks that used the playbooks that fit, because each one is counted again.
+
+## The harness for 1.8
+
+`evals/playbooks/roundtest.py` proves it without a model: right numbers worked out by hand, made-up results for each line of the verdict, and a stand-in agent with seven planted faults. The first run had two failures, both in how a number is read from a text. One was a fault, and it is repaired. The other was a case that asked for a guess, and it was replaced by another case.
+
+Broken on purpose, in `second_round.py`:
+
+| Change | Noticed by |
+| --- | --- |
+| Harm starts at 7 lost tasks and not at 6 | Nothing at first. Now "the words for 6 of 120 are harm" |
+| 15% more tokens are allowed | "11% more are not" |
+| Noise is added to each drawn mean | "the arms of a seed stay together" |
+| A store room counts whole | No check: the search for a task never ended, and I stopped it by hand |
+| The words "notes did better" are never said | "a gain, and notes are better" |
+| `none` works with the agent that wrote the playbooks | "a clerk who learns" |
+| No correction is asked for | the same |
+| The newcomer gets no notes | the same |
+| The second round is not judged | the same |
+
+The stand-in ignores the options of `claude`, so the sandbox, the limits and the count of real tokens are not proved here.
 
 ## Not run
 
