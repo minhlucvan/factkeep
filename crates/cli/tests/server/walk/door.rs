@@ -101,7 +101,7 @@ impl Room {
         stream.read_line(&mut first).ok()?;
         let mut parts = first.split(' ');
         let (method, path) = (parts.next()?, parts.next()?);
-        let (mut length, mut kind) = (0, String::new());
+        let (mut length, mut kind, mut accept) = (0, String::new(), String::new());
         loop {
             let mut line = String::new();
             if stream.read_line(&mut line).ok()? == 0 {
@@ -111,6 +111,7 @@ impl Room {
             match name.to_ascii_lowercase().as_str() {
                 "content-length" => length = value.trim().parse().ok()?,
                 "content-type" => value.trim().clone_into(&mut kind),
+                "accept" => value.trim().clone_into(&mut accept),
                 _ => {}
             }
         }
@@ -137,7 +138,7 @@ impl Room {
             ),
             None if *self.away.lock().unwrap() => return None,
             None => {
-                let who = format!("Cookie: {}\r\n", self.cookie.lock().unwrap());
+                let who = format!("Cookie: {}\r\nAccept: {accept}\r\n", self.cookie.lock().unwrap());
                 let answer = self.pass(method, path, &who, &kind, &body)?;
                 if ACTS.contains(&path) {
                     thread::sleep(SLOW);

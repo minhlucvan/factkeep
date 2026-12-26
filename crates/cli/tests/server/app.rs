@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server, commit};
 use crate::keys::origin;
-use crate::people::{get, sign_in};
+use crate::people::{HTML, get, sign_in};
 
 /// A browser that signed in with a key.
 struct Browser<'a> {
@@ -77,7 +77,7 @@ fn a_stranger_sees_nothing() {
         let policy = page.header("content-security-policy").unwrap();
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
-        let stranger = server.ask("GET", path, &[], b"");
+        let stranger = server.ask("GET", path, &[HTML], b"");
         assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
     }
     for path in
