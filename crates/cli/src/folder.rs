@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::args::Dry;
 use crate::locate::{self, Located, locate};
 use crate::problem::Problem;
-use crate::team::{Desktop, files_of};
+use crate::team::{Desktop, files_of, page_of};
 use crate::{Said, settings, show};
 
 /// How long `--watch` waits after each round, and at least so many times as long as the round took. So a large folder
@@ -114,6 +114,8 @@ struct Space {
     shelf: Shelf,
     /// A text that no other space has.
     space: String,
+    /// The address of the app, if this is on a server. It ends with a slash.
+    app: Option<String>,
     /// Who writes there. On a server the login says it.
     by: Author,
 }
@@ -195,6 +197,7 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
             store,
             shelf: Shelf::Here(shelf),
             space: address.to_string(),
+            app: None,
             by: author.clone(),
         });
     };
@@ -220,6 +223,7 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
         store: AnyStore::Remote(RemoteStore::new(client)),
         shelf: Shelf::There(shelf),
         space: format!("{at} {workspace}"),
+        app: Some(format!("{server}/")),
         by: Author { agent: Some(login), person: None, ..author.clone() },
     })
 }
@@ -299,13 +303,20 @@ fn hand_in(
     text += &format!("  {} keeps it in step, and nobody else may\n", rule.kept_by);
     let held = look.held.iter().map(|(path, why)| format!("{}: {}", visible(path), visible(why)));
     text += &list("These stay here too", held);
-    text += &format!(
-        "Nothing was sent. Ask a person to approve it, in the app or with `factkeep approve {key} --saw {}`. Then: \
-         factkeep folder sync {name}\n",
-        version.0
-    );
-    let json =
+    let page = side.app.as_deref().and_then(|app| page_of(app, &key));
+    text += &match &page {
+        Some(page) => format!("Nothing was sent. A person reads it, and says yes or no, at {page}\n"),
+        None => format!(
+            "Nothing was sent. Ask a person to approve it with `factkeep approve {key} --saw {}`\n",
+            version.0
+        ),
+    };
+    text += &format!("After the yes: factkeep folder sync {name}\n");
+    let mut json =
         json!({"key": key, "version": version, "rule": rule, "held": look.held, "only_in": look.only_in});
+    if let Some(page) = page {
+        json["page"] = page.into();
+    }
     Ok(Said::new(text, json))
 }
 

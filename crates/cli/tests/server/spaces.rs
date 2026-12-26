@@ -60,7 +60,8 @@ impl New {
     }
 }
 
-fn begin(folder: &std::path::Path) -> (Server, String) {
+/// A new server, and the link that it printed, without the address in front.
+pub fn begin(folder: &std::path::Path) -> (Server, String) {
     let server =
         Server::run(factkeep(&["server", "new", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"]));
     let start = std::time::Instant::now();

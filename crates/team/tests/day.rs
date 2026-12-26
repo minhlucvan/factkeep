@@ -5,10 +5,12 @@ mod common;
 
 use std::collections::BTreeMap;
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Artifact, Author, Body, CommitId, Dependency, Expected, Fact, Folder, FromFile, Kind, Part, Status,
-    Store, Version, Write,
+    Act, Artifact, Author, Body, Bytes, CommitId, Dependency, Expected, Fact, File, Folder, FromFile, Kind,
+    Part, Status, Store, Version, Write,
 };
 use factkeep_team::Error;
 use factkeep_team::files::Hash;
@@ -109,13 +111,15 @@ fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String
             path: format!("{name}.md"),
             sha256: Hash::of(text.as_bytes()).to_string(),
         };
-        let page = Artifact {
-            title: name.clone(),
-            body: Body::Markdown(text),
-            cites: Vec::new(),
-            from_file: Some(file),
-            trashed: false,
+        // A small file that is no Markdown lies in the fact as Base64.
+        let body = if name.ends_with(".txt") {
+            let bytes = Bytes::Base64(BASE64_STANDARD.encode(&text));
+            Body::File(File { name: "a.txt".into(), media: "text/plain".into(), bytes })
+        } else {
+            Body::Markdown(text)
         };
+        let page =
+            Artifact { title: name.clone(), body, cites: Vec::new(), from_file: Some(file), trashed: false };
         let write =
             Write { key: key(&name), fact: Fact::new(page.to_value(), Kind::Extracted, Status::Proposed) };
         (Expected { key: write.key.clone(), version: saw }, write)
@@ -136,7 +140,10 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     for part in 0..3 {
         round(
             &world,
-            (0..1_000).map(|number| (format!("notes/{part}-{number}"), format!("Page {number}"), None)),
+            (0..1_000).map(|number| {
+                let end = if number == 7 { ".txt" } else { "" };
+                (format!("notes/{part}-{number}{end}"), format!("Page {number}"), None)
+            }),
         );
     }
     let shown = today(&world, &who("people/bo", Role::Approve, "page"), &SeenBy::default());

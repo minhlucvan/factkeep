@@ -374,6 +374,7 @@ dependencies = [
  "clap",
  "factkeep-app",
  "factkeep-contract",
+ "factkeep-example",
  "factkeep-mcp",
  "factkeep-review",
  "factkeep-server",
