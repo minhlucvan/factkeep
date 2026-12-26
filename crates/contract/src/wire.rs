@@ -119,6 +119,7 @@ mod tests {
             StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
             StoreError::WrongName("agent".into()),
             StoreError::LongKey { start: "team/".into(), length: 501 },
+            StoreError::LongPart { start: "team".into(), length: 241 },
             StoreError::NotAllowed("no".into()),
             StoreError::UnknownCommit(CommitId(9)),
             StoreError::NotRecorded("full".into()),
@@ -138,6 +139,7 @@ mod tests {
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }
+                | StoreError::LongPart { .. }
                 | StoreError::NotAllowed(_)
                 | StoreError::UnknownCommit(_)
                 | StoreError::NotRecorded(_)

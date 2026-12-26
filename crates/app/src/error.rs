@@ -132,7 +132,8 @@ impl Error {
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongName(_)
-                | StoreError::LongKey { .. },
+                | StoreError::LongKey { .. }
+                | StoreError::LongPart { .. },
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Store(StoreError::NotAllowed(_)) => "forbidden",

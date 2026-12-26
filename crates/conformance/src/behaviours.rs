@@ -360,6 +360,24 @@ pub async fn refuses_a_key_that_is_too_long(store: impl Store, _: TestClock) {
     store.commit(vec![Write { key: ours, fact }], expected, Author::default()).await.unwrap();
 }
 
+/// Scenario: store: A part of a key is too long
+pub async fn refuses_a_part_of_a_key_that_is_too_long(store: impl Store, _: TestClock) {
+    let longest = "a".repeat(240);
+    for bad in [format!("{longest}a"), format!("b/{longest}a/c"), format!("sys/reviews/{longest}a/decision")]
+    {
+        let batch = vec![write("spend", 1), write(&bad, 1)];
+        let refused = store.commit(batch, vec![saw("spend", None), saw(&bad, None)], Author::default()).await;
+        assert!(matches!(refused, Err(StoreError::LongPart { length: 241, .. })), "{refused:?}");
+        let told = refused.unwrap_err().to_string();
+        assert!(told.contains("240") && told.len() < 300, "{told}");
+        assert_eq!(value(&store, "spend", At::Latest).await, None);
+    }
+    for good in [longest.clone(), format!("{longest}/{longest}")] {
+        put(&store, &good, 1, None).await;
+        assert!(value(&store, &good, At::Latest).await.is_some());
+    }
+}
+
 /// Scenario: store: A value is nested too deeply
 pub async fn refuses_a_value_that_is_too_deep(store: impl Store, _: TestClock) {
     for levels in [MAX_NESTING + 1, 200] {

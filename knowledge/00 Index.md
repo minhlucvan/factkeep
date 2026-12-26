@@ -94,6 +94,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/give-agents-a-login/proposal|give-agents-a-login]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
+- [[changes/read-only-new-commits/proposal|read-only-new-commits]]
+- [[changes/refuse-long-key-parts/proposal|refuse-long-key-parts]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
 - [[changes/show-scopes-in-the-app/proposal|show-scopes-in-the-app]]
 

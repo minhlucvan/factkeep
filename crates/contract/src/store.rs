@@ -31,6 +31,10 @@ pub const MAX_NESTING: usize = 64;
 /// key of something else.
 pub const MAX_KEY: usize = 500;
 
+/// The most bytes that a key may have between two slashes when a store writes it. A file name takes 255, and the rest is
+/// for endings such as `.md`.
+pub const MAX_PART: usize = 240;
+
 /// One fact to add a version of.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +51,9 @@ impl Write {
         let length = self.key.as_str().len();
         if length > MAX_KEY + if reserved::is_ours(&self.key) { 100 } else { 0 } {
             return Err(StoreError::LongKey { start: self.key.as_str().chars().take(60).collect(), length });
+        }
+        if let Some(part) = self.key.as_str().split('/').find(|part| part.len() > MAX_PART) {
+            return Err(StoreError::LongPart { start: part.chars().take(60).collect(), length: part.len() });
         }
         if !fits(&self.fact.value, MAX_NESTING) {
             return Err(StoreError::TooDeep(self.key.clone()));
@@ -139,6 +146,17 @@ pub enum StoreError {
         /// How it starts.
         start: String,
         /// How many characters it has.
+        length: usize,
+    },
+    /// A part of the key is too long to write. One that a store holds already can still be read.
+    #[error(
+        "the part `{start}…` of the key has {length} bytes, and at most {MAX_PART} are allowed, so \
+         that it can be the name of a file: use a shorter one"
+    )]
+    LongPart {
+        /// How the part starts.
+        start: String,
+        /// How many bytes it has.
         length: usize,
     },
     /// A value has too many lists and objects inside each other.
