@@ -1,6 +1,6 @@
 # Tasks
 
-Not before the owner accepts the plan and the change to the Vision. Each step ends with something that works.
+The owner accepted the plan and the change to the Vision on 26 December 2026. Each step ends with something that works.
 
 ## 1. Ask a script
 
