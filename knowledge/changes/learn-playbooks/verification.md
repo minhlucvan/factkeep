@@ -1,6 +1,6 @@
-# Verification of tasks 1.1 to 1.5, and 1.7
+# Verification of tasks 1.1 to 1.7
 
-Task 1.6 is built elsewhere. For 1.8 the rules and the harness exist, in `evals/playbooks`. No agent with a model has run it.
+The page of task 1.6 has a part of its own at the end. For 1.8 the rules and the harness exist, in `evals/playbooks`. No agent with a model has run it.
 
 ## Red
 
@@ -92,6 +92,53 @@ One run in a release build over SQLite, on a shared Mac, with 100,000 finished t
 
 The time grows with the number of tasks that used the playbooks that fit, because each one is counted again.
 
+## The page of playbooks (1.6)
+
+Red, before the page was there. `Team::doubted` and the field `used_by` stood empty, so that the tests could be built:
+
+```text
+$ cargo test -p factkeep-team --test playbooks
+test result: FAILED. 34 passed; 4 failed; 19 ignored
+assertion `left == right` failed: whoever reads may know it
+  left: []
+$ cargo test -p factkeep --test server pages::
+test result: FAILED. 8 passed; 5 failed
+$ cargo test -p factkeep --test server app::
+test result: FAILED. 22 passed; 2 failed
+$ cargo test -p factkeep --test server walk::a_person_decides -- --ignored
+the walk `playbooks` failed after `it began`: the page shows the playbooks of one scope — never: a button “Playbooks”
+```
+
+Green, with the tests that came later:
+
+```text
+$ cargo test -p factkeep-team --test playbooks       38 passed, 19 ignored
+$ cargo test -p factkeep --test server pages::       13 passed
+$ cargo test -p factkeep --test server app::         24 passed
+$ cargo test -p factkeep --test server walk::a_person_decides -- --ignored   1 passed
+```
+
+I also looked at it in a browser, wide and as narrow as a phone. That showed a waiting playbook on the board as raw JSON. The board now says that it is a playbook and leads to its words, and the walk checks it.
+
+Broken on purpose, 27 changes. The walk runs only where Chrome is, and not in `cargo xtask verify`:
+
+| Change | Noticed by |
+| --- | --- |
+| Copies of one agent count twice; only the newest holder of a task counts | `the_list_says_who_used_it` |
+| The scope is not applied, or the start of a name is enough | `an_agent_reads_what_was_learned_and_what_is_in_doubt`, the walk |
+| The text hides a doubt on the board or on the result, or names it twice | the same test |
+| The text says that all agents get a proposal, or leaves out who used it | the same test |
+| The words of a playbook are not quoted | `stored_words_stay_in_their_place` |
+| The newer words are left out; doubts of other results stand on a page | the test and the walk |
+| The choice loses the other scopes; what waits does not come first; no owner | the walk |
+| A decision goes to another version, on the page of playbooks or for a result in doubt | the walk |
+| Typed words are lost when something changes; the page does not follow; a refusal needs no reason | the walk |
+| The board leads to the newest version, names a doubt twice, or shows a playbook as code | the walk |
+| Every version is in doubt; one whose source moved can be kept | the walk |
+| Who may only read gets buttons; the page does not say why nobody gets a playbook | the walk |
+
+Two of them were missed at first: the newest holder, and every version in doubt. Their tests are stricter now.
+
 ## The harness for 1.8
 
 `evals/playbooks/roundtest.py` proves it without a model: right numbers worked out by hand, made-up results for each line of the verdict, and a stand-in agent with seven planted faults. The first run had two failures, both in how a number is read from a text. One was a fault, and it is repaired. The other was a case that asked for a guess, and it was replaced by another case.
@@ -114,5 +161,6 @@ The stand-in ignores the options of `claude`, so the sandbox, the limits and the
 
 ## Not run
 
-- Linux and Windows.
+- Linux and Windows. The page of playbooks only in Chrome.
+- The page of playbooks and the results in doubt with very many tasks. They read what the inbox reads, but nobody measured them.
 - Real agents. Whether playbooks help at all is not known: that is task 1.8.

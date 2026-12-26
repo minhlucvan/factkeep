@@ -80,6 +80,13 @@ impl<S: Store> Team<S> {
         Ok(task.given.iter().filter_map(given).collect())
     }
 
+    /// Every result that a person should look at again, because a playbook behind it was refused. Needs `read`.
+    pub async fn doubted(&self, who: &Who) -> Result<Vec<Doubt>, Error> {
+        self.may(who, Role::Read, "looking at results in doubt")?;
+        self.refresh().await?;
+        self.doubts().await
+    }
+
     /// The results that a person should look at again, because a playbook behind them was refused.
     pub(crate) async fn doubts(&self) -> Result<Vec<Doubt>, Error> {
         let books = self.index().judged_books();
@@ -193,6 +200,7 @@ fn line(index: &Index, key: Key) -> Option<PlaybookLine> {
         waits: waits.filter(|waits| waits != version),
         by: by.clone(),
         count: counted(&outcomes),
+        used_by: index.used_by(&key),
         playbook: playbook.clone(),
         key,
     })

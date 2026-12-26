@@ -100,7 +100,7 @@ async function together(step) {
   await step("the header says who and where", async () => {
     await load("/");
     is("name", text("#top").includes("people/ana in acme"));
-    is("pages", ["Board", "Artifacts", "Agents", "Activity"].every(named));
+    is("pages", ["Board", "Artifacts", "Agents", "Playbooks", "Activity"].every(named));
     is("this page", named("Board").getAttribute("aria-current") === "page");
   });
 
@@ -531,6 +531,153 @@ async function texts(step) {
   });
 }
 
+async function playbooks(step) {
+  const ask = "prices/playbooks/ask-first";
+  const learn = (key, saw, what) => push("agents/writer", [{ key, saw, artifact: { _playbook: { title: `About ${key}`, when: "Two bills differ", do: what, why: EVIL, not_when: "There is one bill", ends_if: "They agree" } } }]);
+  const card = (key) => one(`article[aria-label="${key}"]`);
+  const says = (key, words) => card(key)?.textContent.includes(words);
+  const press_ = async (name) => (await until(name, () => one(`[data-name="${name}"]`))).click();
+  const waits = () => text('[aria-label="Waits for a person"]');
+  const use = async (login, title, key, inputs = []) => {
+    const [task] = await assign([{ name: "t", title, goal: "x", scope: "prices", inputs }]);
+    const { held } = await with_(login, "/v1/team/claim", { task });
+    await with_(login, "/v1/team/push", { held, done: true, note: "x", used: [{ key: ask, version: 1 }], artifacts: [document_(key, null, "Words", title)] });
+  };
+  const judge = (key, saw, act) => as("people/cy", "/v1/team/review", { key, saw, act, text: "So" });
+
+  await step("the page shows the playbooks of one scope", async () => {
+    await learn(ask, null, "Ask which one counts");
+    await learn("prices-old/playbooks/no", null, "Elsewhere");
+    await learn("playbooks/all", null, "Everywhere");
+    await load(`/w/${ask}`);
+    is("the way to the readable words", named("Read it as a playbook").getAttribute("href") === "/playbooks?scope=prices");
+    await load("/");
+    is("a new one waits, and not as code", waits().includes(ask) && waits().includes("A playbook") && !waits().includes("_playbook"));
+    await click("Playbooks");
+    await until("three", () => all("article").length === 3);
+    is("all its words", ["Two bills differ", "Ask which one counts", "onerror", "There is one bill", "They agree"].every((words) => says(ask, words)));
+    is("who gets it", says(ask, "Only its writer gets it") && says(ask, "agents/writer"));
+    is("no record yet", says(ask, "Nobody judged a result yet"));
+    field("scope").value = "prices";
+    field("scope").dispatchEvent(new view.Event("change"));
+    await until("one", () => all("article").length === 1 && card(ask));
+    is("the address", page.location.search === "?scope=prices");
+    is("the choices stay", [...field("scope").options].map((it) => it.textContent).join() === "Anywhere,prices (1),prices-old (1)");
+    await load("/playbooks?scope=prices");
+    is("a shared address", all("article").length === 1 && field("scope").value === "prices");
+    is("nothing ran", !ran);
+  });
+  await step("a person approves what they read, and sees who used it", async () => {
+    await press_(`approve ${ask} 1`);
+    await until("approved", () => says(ask, "Every agent gets it"));
+    const { key, secret } = await as("people/ana", "/v1/login/agent", { as: "agents/scout" });
+    const scout = { ...key, secret };
+    await use(scout, "May", "prices/may");
+    await use(scout, "June", "prices/june");
+    await use(scout, "March", "prices/march");
+    await store("prices/base", { value: 1, kind: "observed", status: "supported" });
+    await use(scout, "April", "prices/april", [{ key: "prices/base" }]);
+    await judge("prices/may", 1, "approve");
+    await until("the record", () => says(ask, "Helped in 1 of 1 judged tasks"));
+    is("who used it", says(ask, "agents/scout") && says(ask, "4 tasks") && says(ask, "people/ana"));
+  });
+  await step("a better version waits, and the approved one stays when it is refused", async () => {
+    await learn(ask, 1, "Ask twice");
+    await until("both", () => says(ask, "Ask which one counts") && says(ask, "Ask twice") && says(ask, "Version 2 waits for you"));
+    await click(`Refuse version 2 of ${ask}`);
+    await press_(`refuse ${ask} 2`);
+    await until("it needs words", () => news().includes("Say what is wrong"));
+    type(field(`why ${ask} 2`), "Once is enough");
+    // Someone else changes something meanwhile. The words stay.
+    await learn("prices/playbooks/other", null, "Something else");
+    await until("the news", () => card("prices/playbooks/other"));
+    is("the words stay", field(`why ${ask} 2`).value === "Once is enough");
+    await press_(`refuse ${ask} 2`);
+    await until("gone", () => !says(ask, "Ask twice"));
+    is("what waits comes first", all("article").at(-1) === card(ask));
+    is("the first stays", says(ask, "Every agent gets it") && says(ask, "Ask which one counts"));
+  });
+  await step("a person ends a playbook, and the page says why", async () => {
+    await push("agents/writer", [document_("prices/june", 1, "Better words", "June")]);
+    await click(`Refuse version 1 of ${ask}`);
+    type(field(`why ${ask} 1`), "The older bill was right");
+    await press_(`refuse ${ask} 1`);
+    await until("nobody", () => says(ask, "Nobody gets it") && says(ask, "a person refused version"));
+    const other = "prices/playbooks/other";
+    await press_(`approve ${other} 1`);
+    await until("approved", () => says(other, "Every agent gets it"));
+    await click(`Refuse version 1 of ${other}`);
+    type(field(`why ${other} 1`), "No");
+    await press_(`refuse ${other} 1`);
+    await until("nobody gets that one", () => says(other, "Nobody gets it, because a person refused version 1"));
+    await press_(`approve ${other} 1`);
+    await until("it is back", () => says(other, "Every agent gets it"));
+  });
+  await step("a result in doubt waits on the board, and a person says that it still holds", async () => {
+    await as("people/cy", "/v1/store/commit", { writes: [{ key: "prices/base", fact: { value: 2, kind: "observed", status: "supported" } }], expected: [{ key: "prices/base", version: 1 }] });
+    await load("/");
+    const rows = () => all('[aria-label="Waits for a person"] li').map((row) => row.textContent);
+    is("they wait", ["prices/may", "prices/june", "In doubt", ask].every((words) => waits().includes(words)));
+    is("one that nobody decided on stands there once", rows().filter((row) => row.includes("prices/march")).length === 1 && rows().find((row) => row.includes("prices/march")).includes("In doubt"));
+    one('[aria-label="Waits for a person"] a[href="/w/prices/may?v=1"]').click();
+    await until("why", () => text('[aria-label="In doubt"]').includes(ask));
+    is("it was approved", text(".decide .state") === "Approved");
+    await click("Version 1 still holds");
+    await until("no doubt", () => one(".decide") && !one('[aria-label="In doubt"]'));
+    is("still approved", text(".decide .state") === "Approved");
+    await load("/");
+    is("only the other waits", !waits().includes("prices/may") && waits().includes("prices/june"));
+  });
+  await step("a result in doubt whose source moved can only be refused", async () => {
+    await load("/w/prices/april?v=1");
+    is("why", text('[aria-label="In doubt"]').includes("can only be refused"));
+    is("no way to keep it", named("Version 1 still holds").disabled);
+    await click("Refuse version 1");
+    await press_("refuse in doubt");
+    await until("it needs words", () => news().includes("Say what is wrong"));
+    type(field("doubt prices/april 1"), "It used the old price");
+    await press_("refuse in doubt");
+    await until("no doubt", () => one(".decide") && !one('[aria-label="In doubt"]'));
+  });
+  await step("the usual decision settles a doubt too", async () => {
+    await load("/w/prices/march");
+    is("in doubt", one('[aria-label="In doubt"]'));
+    await click("Approve version 1");
+    await until("no doubt", () => text(".decide .state") === "Approved" && !one('[aria-label="In doubt"]'));
+    await load("/");
+  });
+  await step("an older version in doubt can be refused, and the newer one stays", async () => {
+    await load("/w/prices/june");
+    is("only the older one is in doubt", !one('[aria-label="In doubt"]') && !text().includes("in doubt"));
+    await load("/");
+    one('[aria-label="Waits for a person"] a[href="/w/prices/june?v=1"]').click();
+    await until("why", () => text('[aria-label="In doubt"]').includes(ask));
+    await click("Refuse version 1");
+    type(field("doubt prices/june 1"), "The wrong bill");
+    await press_("refuse in doubt");
+    await until("no doubt", () => one(".decide") && !one('[aria-label="In doubt"]'));
+    await load("/w/prices/june");
+    is("the newer one waits as before", text(".decide .state").includes("Waiting") && text(".decide").includes("Approve version 2"));
+    await load("/");
+    is("no doubt is left", !waits().includes("In doubt"));
+  });
+  await step("who may not approve reads all of it and decides nothing", async () => {
+    await learn(ask, 2, "Ask three times");
+    await set({ who: "people/bo" });
+    await load("/playbooks");
+    is("the words", says(ask, "Ask three times") && says(ask, "Only its writer gets it"));
+    is("no buttons", !all("article button").length);
+  });
+  await step("the text says the same", async () => {
+    await load("/playbooks");
+    const answer = await (await fetch("/playbooks?as=text")).text();
+    for (const it of all("article")) {
+      const name = it.getAttribute("aria-label");
+      is(name, answer.split("\n").some((line) => line.startsWith(`/w/${name}?v=`) && line.includes(it.querySelector(".state").textContent)));
+    }
+  });
+}
+
 async function scopes(step) {
   const within = (title, scope) => ({ ...work(title), ...(scope ? { scope } : {}) });
   const rules = (key, saw, markdown) => push("people/cy", [document_(key, saw, markdown)]);
@@ -903,7 +1050,7 @@ async function narrow(step) {
   await push("people/cy", [document_("how-we-work", null, "Name the source"), document_(`${long}/how-we-work`, null, "Be brief")]);
   await as("agents/checker", "/v1/team/claim", { task: placed });
 
-  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
+  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/playbooks", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -949,7 +1096,7 @@ async function narrow(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, scopes, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, scopes, playbooks, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

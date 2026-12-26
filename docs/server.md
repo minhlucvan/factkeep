@@ -229,18 +229,20 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has four pages, and each shows what changes while you look:
+This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has five pages, and each shows what changes while you look:
 
 | Page | What it is for |
 | --- | --- |
-| **Board** | First what waits for a person: questions, tasks that failed three times, artifacts and facts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
+| **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
 | **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
+| **Playbooks** | What agents learned, in one scope or anywhere. For each: its words, who gets it and why, how often it helped, and who used it. Approve or refuse it there. If a newer version waits, both are there |
 | **Activity** | Who did what, the newest first |
 
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
 - **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.
+- **Look again at a result in doubt.** If someone refuses a playbook, the board lists the results of the tasks that used it. Say that a version still holds, or refuse it.
 - **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
 - **Only a decision approves a version.** An artifact that you write yourself waits too, also as `supported`, until you or someone else approves it.
 - **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.

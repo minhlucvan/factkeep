@@ -138,7 +138,7 @@ fn the_map_says_who_you_are_and_where_things_are() {
         assert!(map.chars().count() <= 4_000, "{map}");
         assert!(map.contains(name) && map.contains("acme") && map.contains(wait), "{map}");
         let links = links(&map);
-        for place in ["/", "/artifacts", "/agents", "/activity", &format!("/?for={name}")] {
+        for place in ["/", "/artifacts", "/agents", "/playbooks", "/activity", &format!("/?for={name}")] {
             assert!(links.contains(place), "{place} is not in {links:?}");
         }
         for link in &links {
@@ -275,7 +275,7 @@ fn only_who_asks_for_html_gets_a_page() {
         server.ask("GET", path, &headers, b"").is(200)
     };
     let browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    for path in ["/", "/artifacts", "/agents", "/activity", "/w/prices/north"] {
+    for path in ["/", "/artifacts", "/agents", "/playbooks", "/activity", "/w/prices/north"] {
         for accept in [browser, "TEXT/HTML", "text/plain, text/html;q=0.5"] {
             let page = ask(Some(accept), path);
             assert!(page.text().contains("/team.js"), "{accept} {path}");
@@ -428,9 +428,16 @@ fn a_name_of_another_workspace_is_no_name_here() {
         let nobody = read(&server, &ours, &path.replace("zebra", "nobody"));
         assert_eq!(answer.text().replace("zebra", "nobody"), nobody.text());
     }
-    for path in
-        ["/", "/artifacts", "/agents", "/activity", "/llms.txt", "/?for=agents/zebra", "/?by=people/zebra"]
-    {
+    for path in [
+        "/",
+        "/artifacts",
+        "/agents",
+        "/playbooks",
+        "/activity",
+        "/llms.txt",
+        "/?for=agents/zebra",
+        "/?by=people/zebra",
+    ] {
         let text = read(&server, &ours, path).is(200).text();
         let asked = links(&text).iter().map(String::len).sum::<usize>();
         assert!(
@@ -455,6 +462,7 @@ fn a_program_without_a_key_is_not_led_to_a_page() {
         "/t/a",
         "/artifacts",
         "/agents",
+        "/playbooks",
         "/activity",
         "/zebra",
         "/api/home",
@@ -526,12 +534,21 @@ fn stored_words_stay_in_their_place() {
         "rests_on": [{"key": "bad/fact", "version": 1}, {"key": "bad/markdown", "version": 1}]}}],
         "expected": [{"key": "bad/rests", "version": null}]});
     server.post(&agent, "/v1/store/commit", &rests).is(200);
+    let learned =
+        json!({"title": EVIL, "when": EVIL, "do": EVIL, "why": EVIL, "not_when": EVIL, "ends_if": EVIL});
+    push(
+        &server,
+        &agent,
+        &[json!({"key": "bad/playbooks/a", "saw": null, "artifact": {"_playbook": learned}})],
+    );
     for (act, key) in [("comment", "bad/markdown"), ("refuse", "bad/html")] {
         let said = json!({"key": key, "saw": 1, "act": act, "text": EVIL, "at": null});
         server.post(&person, "/v1/team/review", &said).is(200);
     }
     let mut pages: Vec<String> =
-        ["/", "/artifacts", "/agents", "/activity", "/artifacts?facts=1"].map(str::to_owned).into();
+        ["/", "/artifacts", "/agents", "/playbooks", "/activity", "/artifacts?facts=1"]
+            .map(str::to_owned)
+            .into();
     pages.extend(tasks.iter().map(|task| page_of(task)));
     pages.extend(bodies.iter().map(|(name, _)| format!("/w/bad/{name}")));
     pages.extend(["fact", "rests"].map(|name| format!("/w/bad/{name}")));
@@ -688,4 +705,81 @@ fn the_board_of_one_scope_has_all_of_it_and_nothing_else() {
     assert!(found.iter().all(|row| row.contains(" | in prices")), "{found:?}");
     read(&server, &person, "/?scope=a//b").refused(400, "invalid");
     assert!(read(&server, &person, "/llms.txt").text().contains("scope"));
+}
+
+/// Scenario: agent-pages: An agent looks up what was learned in a scope
+/// Scenario: agent-pages: An agent reads about a result in doubt
+#[test]
+fn an_agent_reads_what_was_learned_and_what_is_in_doubt() {
+    let folder = Folder::new();
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let reader = folder.key("acme", "agents/reader", "read").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let learn = |key: &str, saw: Option<u64>, what: &str| {
+        let playbook = json!({"title": format!("About {what}"), "when": "Two bills differ", "do": what,
+            "why": "It was wrong", "not_when": "Never else", "ends_if": "One bill"});
+        push(&server, &writer, &[json!({"key": key, "saw": saw, "artifact": {"_playbook": playbook}})]);
+    };
+    let judge = |key: &str, saw: u32, act: &str| {
+        let judge = json!({"key": key, "saw": saw, "act": act, "text": "So"});
+        server.post(&person, "/v1/team/review", &judge).is(200);
+    };
+    learn("prices/playbooks/ask", None, "Ask first");
+    judge("prices/playbooks/ask", 1, "approve");
+    learn("prices/playbooks/ask", Some(1), "Ask twice");
+    learn("prices/playbooks/round", None, "Round down");
+    learn("prices-old/playbooks/no", None, "Elsewhere");
+    let task = json!([{"name": "may", "title": "May", "goal": "x", "scope": "prices"}]);
+    assign(&server, &person, &task);
+    let held = server.post(&writer, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    let results =
+        ["prices/may", "prices/june"].map(|key| made(key, None, key, &json!({"markdown": "Words"})));
+    let done = json!({"held": held, "done": true, "note": "x", "used": [{"key": "prices/playbooks/ask", "version": 1}],
+        "artifacts": results});
+    server.post(&writer, "/v1/team/push", &done).is(200);
+    judge("prices/may", 1, "approve");
+    push(&server, &writer, &[made("prices/other", None, "Other", &json!({"markdown": "Words"}))]);
+
+    let text = read(&server, &reader, "/playbooks?scope=prices").is(200).text();
+    let (outside, inside) = apart(&text);
+    let inside = inside.concat();
+    let line = |words: &[&str]| inside.lines().any(|line| words.iter().all(|word| line.contains(word)));
+    let ask = "/w/prices/playbooks/ask?v=";
+    assert!(line(&[&format!("{ask}1"), "Every agent gets it", "helped in 1 of 1 judged tasks"]), "{text}");
+    assert!(line(&[&format!("{ask}2"), "waits for a person", "agents/writer"]), "{text}");
+    assert!(line(&["/w/prices/playbooks/round?v=1", "Only its writer gets it", "nobody judged"]), "{text}");
+    assert!(line(&["agents/writer", "1 task"]), "{text}");
+    for words in ["Ask first", "Ask twice", "Round down", "Two bills differ", "Never else", "One bill"] {
+        assert!(inside.contains(words) && !outside.contains(words), "{words}: {text}");
+    }
+    assert!(!text.contains("Elsewhere"), "{text}");
+    assert!(read(&server, &reader, "/playbooks").is(200).text().contains("Elsewhere"));
+    read(&server, &reader, "/playbooks?scope=a//b").refused(400, "invalid");
+    assert!(!read(&server, &reader, "/").text().contains("in doubt"));
+
+    judge("prices/playbooks/ask", 1, "refuse");
+    let text = read(&server, &reader, "/playbooks?scope=prices").is(200).text();
+    assert!(text.contains("Only its writer gets it") && !text.contains("Every agent gets it"), "{text}");
+    let doubt = "/w/prices/playbooks/ask?v=1";
+    let board = apart(&read(&server, &reader, "/").text()).1.concat();
+    let row = board
+        .lines()
+        .find(|line| line.contains("in doubt") && line.contains("may"))
+        .expect("the board names it");
+    assert!(row.starts_with("/w/prices/may?v=1 |") && row.contains(doubt), "{row}");
+    let waits = board.split("## Tasks").next().unwrap();
+    assert_eq!(
+        waits.matches("/w/prices/june").count(),
+        1,
+        "nobody decided on it, and it is there once: {board}"
+    );
+    assert!(!read(&server, &reader, "/w/prices/other").text().contains("in doubt"), "it used none");
+    let result = read(&server, &reader, "/w/prices/may").text();
+    assert!(result.lines().any(|line| line.starts_with("in doubt:") && line.contains(doubt)), "{result}");
+    judge("prices/may", 1, "approve");
+    judge("prices/june", 1, "refuse");
+    for path in ["/", "/w/prices/may"] {
+        assert!(!read(&server, &reader, path).text().contains("in doubt"), "{path}");
+    }
 }

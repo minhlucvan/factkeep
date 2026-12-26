@@ -3,7 +3,7 @@
 
 use factkeep_contract::{Applied, Author, CommitId, Dependency, Input, Key, State, Task};
 use factkeep_review::{Asked, Desk, field};
-use factkeep_team::shapes::{BoardAsk, BoardLine, Line, Role, Stage, Story};
+use factkeep_team::shapes::{BoardAsk, BoardLine, Doubt, Line, Role, Stage, Story};
 use pollster::block_on;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -69,6 +69,7 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          and of all below it\n\
          - /artifacts : everything that agents made\n\
          - /agents : each agent, its approved version and what it works on\n\
+         - /playbooks : what agents learned, who gets it and how often it helped. `?scope=prices` works here too\n\
          - /activity : what changed last\n\n\
          Each address gives you Markdown, and a person the same page in a browser. So you can give links to each other. \
          `factkeep get ADDRESS` reads one, with the address of this server in front. \
@@ -93,6 +94,7 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/" => page.board(),
         "/artifacts" => page.artifacts(),
         "/agents" => page.agents(),
+        "/playbooks" => page.playbooks(),
         "/activity" => page.activity(),
         _ => Err(Refused::not_found(
             "this page is a form for people and has no text: ask for tasks with `factkeep assign` or the tool `assign`",
@@ -185,14 +187,28 @@ impl Page<'_> {
         unread(&mut sheet, &home);
         let questions = BoardAsk { stage: Some(Stage::Waiting), ..BoardAsk::default() };
         self.tasks(&mut sheet, "questions", "Tasks that wait for a person", &questions)?;
+        let doubted: Vec<Doubt> = typed(app::doubts(self.caller)?["doubted"].take())?;
+        // What is in doubt stands in its own list, and once is enough.
+        let in_doubt = |one: &Value| {
+            doubted.iter().any(|doubt| {
+                one["key"] == doubt.result.key.as_str() && one["version"] == doubt.result.version.0
+            })
+        };
         let mut waiting: Vec<&Value> = list(&home["artifacts"])
             .iter()
             .filter(|one| {
                 one["aside"].is_null() && one["standing"] == "waiting" && list(&one["moved"]).is_empty()
             })
+            .filter(|one| !in_doubt(one))
             .collect();
         waiting.sort_by_key(|one| word(&one["key"]));
         let waiting: Vec<Entry> = waiting.into_iter().map(artifact_line).collect();
+        let line = |doubt: &Doubt| {
+            let result = exact(&doubt.result);
+            Entry::new(&result, format!("{result} | in doubt | {}", used_refused(&doubt.because)))
+        };
+        let doubted: Vec<Entry> = doubted.iter().map(line).collect();
+        sheet.list("doubted", "Results that a person should look at again", &doubted);
         sheet.list("artifacts", "Artifacts that wait for a person", &waiting);
         let (facts, total) = (list(&home["waiting"]), home["waiting_total"].as_u64().unwrap_or(0));
         let facts = if total > facts.len() as u64 {
@@ -337,6 +353,10 @@ impl Page<'_> {
                 "made in the task: {task} | {title} | by {by}, copy {}",
                 quoted(word(&made["instance"]))
             ));
+        }
+        let doubted: Vec<Doubt> = typed(made["doubted"].clone())?;
+        if let Some(doubt) = doubted.iter().find(|doubt| view["version"] == doubt.result.version.0) {
+            lines.push(format!("in doubt: {}", used_refused(&doubt.because)));
         }
         let decision = &view["decision"];
         if !decision.is_null() {
@@ -568,6 +588,24 @@ impl Page<'_> {
         sheet.finish()
     }
 
+    fn playbooks(&self) -> Result<String, Refused> {
+        let chosen = self.chosen(&["scope"]);
+        let query = chosen.iter().map(|(name, value)| format!("{name}={}", encoded(value)));
+        let found = app::playbooks(self.server, self.caller, &query.collect::<Vec<_>>().join("&"))?;
+        let mut sheet = self.sheet("What agents learned", "/playbooks", &chosen)?;
+        let playbooks = list(&found["playbooks"]);
+        if sheet.is_first() {
+            sheet.say(&format!("Playbooks: {}.", playbooks.len()));
+            sheet.say(
+                "Those that fit your task come with it when you claim it. To write one, use the folder `playbooks` \
+                 of your task.",
+            );
+        }
+        let playbooks: Vec<Entry> = playbooks.iter().map(playbook_lines).collect();
+        sheet.list("playbooks", "Each by its key, with who gets it", &playbooks);
+        sheet.finish()
+    }
+
     fn activity(&self) -> Result<String, Refused> {
         let since = field(self.query, "since").map(|text| text.parse().map(CommitId));
         let since = since.transpose().map_err(|_| Refused::invalid("`since` is the number of a commit"))?;
@@ -781,6 +819,62 @@ fn agent_line(agent: &Value) -> Entry {
         key,
         format!("/w/{key} | {} | {state}{whose} | {works}", short(agent["title"].as_str().unwrap_or(key))),
     )
+}
+
+/// Why a result is in doubt.
+fn used_refused(because: &Dependency) -> String {
+    format!("the task that made it used {}, and a person refused that", exact(because))
+}
+
+/// All that the page says about one playbook. Its words are in quotes, so none of them can begin a line.
+fn playbook_lines(line: &Value) -> Entry {
+    let key = word(&line["key"]);
+    let by = |one: &Value| one["by"].as_str().map_or("someone".into(), name);
+    let words = |playbook: &Value| -> String {
+        let parts = [
+            ("when", "when"),
+            ("do", "do"),
+            ("why", "why"),
+            ("not_when", "not when"),
+            ("ends_if", "it ends if"),
+        ];
+        let said = parts.iter().filter_map(|(part, name)| Some((name, playbook[*part].as_str()?)));
+        said.map(|(name, said)| format!("\n  {name}: {}", quoted(said))).collect()
+    };
+    let title = |playbook: &Value| short(word(&playbook["title"]));
+    let reach = match word(&line["reach"]) {
+        "proven" => "Every agent gets it".to_owned(),
+        "shadow" => "Only its writer gets it, until a person approves it".to_owned(),
+        _ => format!("Nobody gets it: {}", word(&line["why"])),
+    };
+    let helped = match line["judged"].as_u64().unwrap_or(0) {
+        0 => "nobody judged a result yet".to_owned(),
+        judged => format!("it helped in {} of {judged} judged tasks", line["helped"]),
+    };
+    let playbook = &line["playbook"];
+    let mut text = format!(
+        "/w/{key}?v={} | {} | {reach} | {helped} | written by {}{}",
+        line["version"],
+        title(playbook),
+        by(line),
+        words(playbook)
+    );
+    for one in list(&line["used_by"]) {
+        let owner = one["owner"].as_str().map(|owner| format!(", whose owner is {}", name(owner)));
+        let tasks = many_of(one["tasks"].as_u64().unwrap_or(0), "task");
+        text += &format!("\n  used by: {} in {tasks}{}", name(word(&one["name"])), owner.unwrap_or_default());
+    }
+    let newer = &line["newer"];
+    if !newer.is_null() {
+        text += &format!(
+            "\n/w/{key}?v={} | {} | a newer version, which waits for a person | written by {}{}",
+            newer["version"],
+            title(&newer["playbook"]),
+            by(newer),
+            words(&newer["playbook"])
+        );
+    }
+    Entry::new(key, text)
 }
 
 fn change_line(one: &Value) -> Entry {
