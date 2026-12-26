@@ -1,0 +1,261 @@
+//! What a bundle must be before anyone may ask it, and what an answer must be before it is kept.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use factkeep_contract::{Bundle, Key, Tool, ToolAnswer};
+
+use crate::circle;
+
+/// So many seconds may a script take at most.
+pub const LONGEST_RUN: u32 = 900;
+/// So many facts may one answer have.
+pub const MOST_FOUND: usize = 500;
+/// So long may the key of a bundle be, so that its answers have room below it.
+const LONGEST_KEY: usize = 300;
+const LONGEST_NAME: usize = 40;
+const LONGEST_ABOUT: usize = 300;
+const MOST_TOOLS: usize = 50;
+const MOST_WORDS: usize = 100;
+const MOST_READS: usize = 20;
+/// The settings of the computer and those of ours. A bundle cannot ask for them.
+const OWN: [&str; 2] = ["PATH", "HOME"];
+const OURS: &str = "FACTKEEP";
+
+/// Says what is wrong with a bundle at this key, or `None` if it can be asked.
+pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
+    let name = key.as_str().rsplit('/').next().unwrap_or_default();
+    if key.as_str().len() > LONGEST_KEY {
+        return Some(format!("the key has more than {LONGEST_KEY} characters: use a shorter one"));
+    }
+    if bundle.name != name {
+        return Some(format!("`name` is `{}`, and the key ends with `{name}`: make them equal", bundle.name));
+    }
+    if bundle.version.trim().is_empty() {
+        return Some("`version` is empty: give one, such as 0.1.0".into());
+    }
+    if bundle.protocol != Bundle::PROTOCOL {
+        let (is, knows) = (bundle.protocol, Bundle::PROTOCOL);
+        return Some(format!("`protocol` is {is}, and this version of Factkeep knows only {knows}"));
+    }
+    if bundle.tools.is_empty() || bundle.tools.len() > MOST_TOOLS {
+        let has = bundle.tools.len();
+        return Some(format!("it has {has} tools, and needs 1 to {MOST_TOOLS}: add one as `[tools.NAME]`"));
+    }
+    let scope = Bundle::scope(key);
+    let wrong = |(name, tool): (&String, &Tool)| {
+        tool_problem(name, tool, scope.as_ref()).map(|problem| format!("`tools.{name}`: {problem}"))
+    };
+    let not_yet = |what: String| Some(format!("{what} cannot be used yet: leave it out"));
+    bundle.tools.iter().find_map(wrong).or_else(|| order_problem(&bundle.tools)).or_else(|| {
+        let (name, tool) = bundle.tools.iter().find(|(_, tool)| !is_ready(tool)).unzip();
+        match (name, tool) {
+            (Some(name), Some(tool)) => {
+                let fields = [("agent", tool.agent.is_some()), ("instructions", tool.instructions.is_some())];
+                let field =
+                    fields.into_iter().find(|(_, is_there)| *is_there).map_or("first", |(name, _)| name);
+                not_yet(format!("`tools.{name}.{field}`"))
+            }
+            _ => bundle.triggers.keys().next().and_then(|name| not_yet(format!("`triggers.{name}`"))),
+        }
+    })
+}
+
+fn is_ready(tool: &Tool) -> bool {
+    tool.agent.is_none() && tool.instructions.is_none() && tool.first.is_empty()
+}
+
+fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> {
+    if !is_name(name, LONGEST_NAME) {
+        return Some(format!("a name has 1 to {LONGEST_NAME} of a-z, 0-9 and `-`"));
+    }
+    let about = tool.about.trim();
+    if about.is_empty() || about.chars().count() > LONGEST_ABOUT || about.chars().any(char::is_control) {
+        return Some(format!(
+            "`about` must say what it answers, in one line of 1 to {LONGEST_ABOUT} characters"
+        ));
+    }
+    match (tool.run.is_empty(), &tool.agent) {
+        (true, None) => return Some("it has neither `run` nor `agent`: give one".into()),
+        (false, Some(_)) => return Some("it has both `run` and `agent`: keep one".into()),
+        _ => {}
+    }
+    if tool.run.first().is_some_and(String::is_empty)
+        || tool.run.len() > MOST_WORDS
+        || tool.run.iter().any(|word| word.contains('\0'))
+    {
+        return Some(format!(
+            "`run` must be a program and its words, at most {MOST_WORDS}, such as [\"python3\", \"lines.py\"]"
+        ));
+    }
+    if tool.reads.len() > MOST_READS {
+        return Some(format!("`reads` has more than {MOST_READS} scopes: name one above"));
+    }
+    for read in &tool.reads {
+        if read.as_str().split('/').next() == Some("sys") {
+            return Some(format!("`reads` names `{read}`, and what is below `sys/` belongs to Factkeep"));
+        }
+        if let Some(scope) = scope.filter(|scope| !read.is_within(scope)) {
+            return Some(format!(
+                "`reads` names `{read}`, which is outside `{scope}`, where the bundle lies: move the bundle up, or \
+                 leave this out"
+            ));
+        }
+    }
+    if let Some(bad) = tool.env.iter().find(|name| !is_setting(name)) {
+        return Some(format!(
+            "`env` names `{bad}`: use a name of A-Z, 0-9 and `_` that is not one of the computer or of Factkeep"
+        ));
+    }
+    if tool.time_limit.is_some_and(|seconds| !(1..=LONGEST_RUN).contains(&seconds)) {
+        return Some(format!("`time_limit` must be 1 to {LONGEST_RUN} seconds"));
+    }
+    None
+}
+
+/// What is wrong with the order in which the tools run.
+fn order_problem(tools: &BTreeMap<String, Tool>) -> Option<String> {
+    let first = |tool: &Tool| tool.first.iter().find(|name| !tools.contains_key(*name)).cloned();
+    if let Some((name, missing)) = tools.iter().find_map(|(name, tool)| Some((name, first(tool)?))) {
+        return Some(format!("`tools.{name}.first` names `{missing}`, which is no tool of this bundle"));
+    }
+    let after = tools
+        .iter()
+        .map(|(name, tool)| (name.as_str(), tool.first.iter().map(String::as_str).collect()))
+        .collect();
+    let names: Vec<_> = circle(&after)?.into_iter().map(|name| format!("`{name}`")).collect();
+    Some(format!("the tools {} wait for each other in a circle, so none could ever start", names.join(", ")))
+}
+
+fn is_name(name: &str, longest: usize) -> bool {
+    let letters = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+    name.starts_with(letters) && name.len() <= longest && name.chars().all(|c| letters(c) || c == '-')
+}
+
+fn is_setting(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_uppercase() || c == '_')
+        && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        && !OWN.contains(&name)
+        && !name.starts_with(OURS)
+}
+
+/// Says why an answer cannot be kept, given the facts that the tool got, or `None` if it can.
+pub fn answer_problem(answer: &ToolAnswer, given: &BTreeSet<&Key>) -> Option<String> {
+    if answer.protocol != Bundle::PROTOCOL {
+        return Some(format!("`protocol` must be {}", Bundle::PROTOCOL));
+    }
+    if answer.report.trim().is_empty() {
+        return Some("`report` is empty: say the answer in words".into());
+    }
+    if answer.facts.len() > MOST_FOUND {
+        return Some(format!("it has {} facts, and at most {MOST_FOUND} are kept", answer.facts.len()));
+    }
+    let mut names = BTreeSet::new();
+    answer.facts.iter().find_map(|fact| {
+        let name: String = fact.name.chars().take(80).collect();
+        if !is_name(&fact.name, 2 * LONGEST_NAME) {
+            return Some(format!("a fact has the name `{name}`: use 1 to 80 of a-z, 0-9 and `-`"));
+        }
+        if !names.insert(&fact.name) {
+            return Some(format!("the fact `{name}` is there twice"));
+        }
+        let other = fact.rests_on.iter().find(|key| !given.contains(key))?;
+        Some(format!("the fact `{name}` rests on `{other}`, which the tool was not given"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn bundle(change: impl Fn(&mut serde_json::Value)) -> Option<String> {
+        let mut value = json!({"name": "sales", "version": "0.1.0", "protocol": 1, "tools": {
+            "lines": {"about": "The sales of a month", "run": ["python3", "lines.py"], "reads": ["shop/orders"],
+                "env": ["SHOP_DB"]},
+            "stock": {"about": "What is left", "run": ["python3", "stock.py"]},
+        }});
+        change(&mut value);
+        let key = Key::parse("shop/plugins/sales").unwrap();
+        bundle_problem(&key, &serde_json::from_value(value).unwrap())
+    }
+
+    #[test]
+    fn a_whole_bundle_is_good() {
+        assert_eq!(bundle(|_| ()), None);
+    }
+
+    #[test]
+    fn each_wrong_part_is_named() {
+        for (path, value, named) in [
+            ("/name", json!("other"), "`name`"),
+            ("/version", json!(" "), "`version`"),
+            ("/protocol", json!(2), "`protocol`"),
+            ("/tools", json!({}), "0 tools"),
+            ("/tools/lines/about", json!(" "), "`about`"),
+            ("/tools/lines/about", json!("a\nb"), "`about`"),
+            ("/tools/lines/run", json!([]), "neither `run`"),
+            ("/tools/lines/run", json!([""]), "`run`"),
+            ("/tools/lines/reads", json!(["shops"]), "outside `shop`"),
+            ("/tools/lines/reads", json!(["sys/tasks"]), "`sys/`"),
+            ("/tools/lines/env", json!(["PATH"]), "`PATH`"),
+            ("/tools/lines/env", json!(["FACTKEEP_KEY"]), "`FACTKEEP_KEY`"),
+            ("/tools/lines/env", json!(["a b"]), "`a b`"),
+        ] {
+            let found = bundle(|bundle| *bundle.pointer_mut(path).unwrap() = value.clone());
+            let found = found.unwrap_or_else(|| panic!("{path} {value} is taken"));
+            assert!(found.contains(named), "{path}: {found}");
+        }
+        for seconds in [0, 901] {
+            let found = bundle(|bundle| bundle["tools"]["lines"]["time_limit"] = json!(seconds)).unwrap();
+            assert!(found.contains("`time_limit`"), "{found}");
+        }
+        let found = bundle(|bundle| bundle["tools"]["Bad Name"] = bundle["tools"]["lines"].clone()).unwrap();
+        assert!(found.contains("`tools.Bad Name`"), "{found}");
+    }
+
+    #[test]
+    fn what_comes_later_is_refused_by_name() {
+        let both = bundle(|bundle| bundle["tools"]["lines"]["agent"] = json!("agents/analyst")).unwrap();
+        assert!(both.contains("both `run` and `agent`"), "{both}");
+        for (change, named) in [
+            (json!({"about": "x", "agent": "agents/analyst"}), "`tools.report.agent`"),
+            (json!({"about": "x", "run": ["a"], "instructions": "report.md"}), "`tools.report.instructions`"),
+            (json!({"about": "x", "run": ["a"], "first": ["lines"]}), "`tools.report.first`"),
+        ] {
+            let found = bundle(|bundle| bundle["tools"]["report"] = change.clone()).unwrap();
+            assert!(found.contains(named) && found.contains("yet"), "{found}");
+        }
+        let trigger =
+            json!({"morning": {"on": "time", "at": "07:00", "ask": "lines", "question": "What is new?"}});
+        let found = bundle(|bundle| bundle["triggers"] = trigger.clone()).unwrap();
+        assert!(found.contains("`triggers.morning`") && found.contains("yet"), "{found}");
+        let found = bundle(|bundle| bundle["tools"]["lines"]["first"] = json!(["gone"])).unwrap();
+        assert!(found.contains("`gone`"), "{found}");
+    }
+
+    #[test]
+    fn an_answer_rests_only_on_what_was_given() {
+        let key = Key::parse("shop/orders/may").unwrap();
+        let given = BTreeSet::from([&key]);
+        let problem = |change: serde_json::Value| {
+            let mut answer = json!({"protocol": 1, "report": "Green", "facts": []});
+            for (name, value) in change.as_object().unwrap() {
+                answer[name] = value.clone();
+            }
+            answer_problem(&serde_json::from_value(answer).unwrap(), &given)
+        };
+        let fact = |name: &str, on: &str| json!({"name": name, "value": 1, "rests_on": [on]});
+        assert_eq!(problem(json!({"facts": [fact("may-green", "shop/orders/may")]})), None);
+        for (change, named) in [
+            (json!({"protocol": 2}), "`protocol`"),
+            (json!({"report": " "}), "`report`"),
+            (json!({"facts": [fact("a/../b", "shop/orders/may")]}), "`a/../b`"),
+            (json!({"facts": [fact("a", "shop/orders/may"), fact("a", "shop/orders/may")]}), "twice"),
+            (json!({"facts": [fact("a", "shop/orders/june")]}), "`shop/orders/june`"),
+        ] {
+            let found = problem(change).unwrap();
+            assert!(found.contains(named), "{found}");
+        }
+    }
+}

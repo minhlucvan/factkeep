@@ -105,13 +105,22 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A lock is for one exact key,** not for the keys below it. The team, the command line and the MCP server respect it. A program that uses a store directly, or a person who edits a note by hand, does not.
 - **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions. In a vault, a commit that names no agent belongs to the Git user, so a decision written that way counts as a person's. Let only the server commit there.
 - A claim lasts at most 240 minutes. The clocks of two computers may differ by up to 5 minutes. If they differ more, a claim can end too early.
-- A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for. A push has at most 1,000 facts and artifacts. A key has at most 500 characters.
+- A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for. A push has at most 1,000 facts and artifacts. A key has at most 500 characters, and at most 240 between two slashes, so that it can be the name of a file. A longer one that is there already can be read, but not changed.
 - **An agent may choose the name of its instance.** An agent that asks for a task without naming its claim is counted by that name. If it invents a new one each time, the limit of 10 tasks that ask for each other does not stop it. Then only the limit of 1,000 unfinished tasks does. The same happens on the command line without a server if your own settings folder cannot be written.
 - **Without a chosen name, all instances of an agent count as one.** So one of them can reach the limit of 10 because of what another one did in the last 24 hours. Give each run a name of its own to avoid that.
 - **A playbook does not show that it helps.** Its record counts what people decided about the results of tasks that used it. If a task used three, each gets the same outcome. An agent can also name one that it did not use, or leave out one that it did.
 - **Playbooks are found by words, not by meaning.** A claim gives at most five: first those a person approved, then those that share the most words with the task. One that says the same in other words can be missed.
 - **A claim gets slower with each use of the playbooks that fit it,** because the uses are counted again each time. With 20 playbooks, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no playbook fits took 6 ms.
 - A program keeps a list of all tasks in memory, and reads all of them when it starts.
+
+## Scripts of a team
+
+- **A script has your rights on the computer of the runner.** It starts with a clean environment and an empty folder, but it can read your files, use the network, and also find your key in the settings folder. Read a version before you allow it. For more than that, run the runner in a container or as a user of its own.
+- **What stands in `runner.toml` is no wall against an agent that has a shell as you.** It can change the file. Let no such agent work under the user of the runner.
+- **A setting is taken out of an answer only as it is,** as JSON writes it, or line by line. If a script changes it first, for example into base64, it is kept.
+- **A program that a script leaves behind** is ended if it stayed in the group of the script. One that made a group of its own is ended only at the time limit or when the runner stops, and not if the script had ended before. On Windows, nothing is found that was left by a script which had ended.
+- If a runner stops, its question waits until its time limit and 2 minutes have passed. Then another runner answers it. So a script can run twice.
+- `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`.
 
 ## Dates
 

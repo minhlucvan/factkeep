@@ -441,3 +441,13 @@ fn a_note_that_cannot_be_read_is_named() {
     repo.commit_all();
     factkeep_conformance::block_on(factkeep_conformance::names_what_cannot_be_read(repo.open()));
 }
+
+/// Scenario: store: A long part is there already
+#[test]
+fn a_note_with_a_long_name_stays_readable() {
+    let repo = Repo::new();
+    let long = format!("old/{}", "a".repeat(250));
+    repo.put(&format!("{long}.md"), "---\nstatus: supported\nvalue: 1\n---\n");
+    repo.commit_all();
+    block_on(factkeep_conformance::keeps_a_long_part_readable(repo.open(), &long));
+}

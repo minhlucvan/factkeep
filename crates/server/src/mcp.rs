@@ -118,8 +118,7 @@ impl ServerHandler for Handler {
         all.extend(facts(self.server.clock(), &caller).list().into_iter().map(|mut tool| {
             if tool.name == "write" && caller.who.role >= Role::Work {
                 let own = tool.description.as_deref().unwrap_or_default();
-                tool.description =
-                    Some(format!("{own} If you hold a task, give its facts to `push` instead.").into());
+                tool.description = Some(format!("{own} For a task you hold, use `push`.").into());
             }
             tool
         }));

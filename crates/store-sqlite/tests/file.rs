@@ -539,11 +539,29 @@ fn a_damaged_row_is_named() {
     put(&store, "bad", 1, None);
     put(&store, "good", 1, None);
     let tool = Connection::open(&path).unwrap();
+    without_triggers(&tool);
+    tool.execute("UPDATE versions SET fact = '{bad' WHERE key = 'bad'", []).unwrap();
+    block_on(factkeep_conformance::names_what_cannot_be_read(store));
+}
+
+/// Scenario: store: A long part is there already
+#[test]
+fn a_long_part_from_before_the_limit_stays_readable() {
+    let (_folder, path) = folder();
+    let store = open(&path);
+    put(&store, "old", 1, None);
+    let long = format!("old/{}", "a".repeat(300));
+    let tool = Connection::open(&path).unwrap();
+    without_triggers(&tool);
+    tool.execute("UPDATE versions SET key = ?1", [&long]).unwrap();
+    block_on(factkeep_conformance::keeps_a_long_part_readable(store, &long));
+}
+
+/// Takes away what keeps old versions from being changed.
+fn without_triggers(tool: &Connection) {
     let mut names = tool.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").unwrap();
     let triggers: Vec<String> = names.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
     for name in triggers {
         tool.execute_batch(&format!("DROP TRIGGER {name}")).unwrap();
     }
-    tool.execute("UPDATE versions SET fact = '{bad' WHERE key = 'bad'", []).unwrap();
-    block_on(factkeep_conformance::names_what_cannot_be_read(store));
 }

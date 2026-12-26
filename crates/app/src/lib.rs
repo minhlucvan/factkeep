@@ -28,7 +28,7 @@ pub use error::{Error, Report};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::Problem;
 pub use locks::unlocked;
-pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
+pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system_clock};
 pub use scopes::{Grip, in_scope, worker};
 pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,

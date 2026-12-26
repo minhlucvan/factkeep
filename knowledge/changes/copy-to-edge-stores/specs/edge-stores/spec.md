@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: An edge holds the same history
-An edge SHALL hold every version of each fact in its scope with the number, content, writer and sources that the ledger has, and the decisions about them. Its recorded date SHALL be that of the ledger, or the next one that the store can keep, and never an earlier one. This SHALL hold for every store that passes the shared suite.
+An edge SHALL hold every version of each fact in its scope with the number, content, writer and sources that the ledger has, and the decisions about them. The ledger is that of a server, which names a writer on every commit. Its recorded date SHALL be that of the ledger, or the next one that the store can keep, and never an earlier one. This SHALL hold for every store that passes the shared suite.
 
 #### Scenario: A scope is copied to Git
 - **GIVEN** a server with facts in `shop` that changed several times, and an empty vault

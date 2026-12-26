@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::reserved::{LOCK, TASK};
-use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
+use crate::{Dependency, Fact, Key, Kind, Question, Status, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +45,9 @@ pub struct Task {
     /// What it has to do with what agents learned.
     #[serde(default, skip_serializing_if = "Playbooks::is_empty")]
     pub playbooks: Playbooks,
+    /// The tool that it asks, if it is a question to one. Only a runner takes such a task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<Question>,
     /// Why it is needed, if whoever asked said so. One reason makes one task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,

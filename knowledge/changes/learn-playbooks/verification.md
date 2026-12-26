@@ -1,6 +1,6 @@
 # Verification of tasks 1.1 to 1.7
 
-The page of task 1.6 has a part of its own at the end. For 1.8 there is only a draft of the rules, in `evals/playbooks/RULES.md`.
+The page of task 1.6 has a part of its own at the end. For 1.8 the rules and the harness exist, in `evals/playbooks`. No agent with a model has run it.
 
 ## Red
 
@@ -138,6 +138,26 @@ Broken on purpose, 27 changes. The walk runs only where Chrome is, and not in `c
 | Who may only read gets buttons; the page does not say why nobody gets a playbook | the walk |
 
 Two of them were missed at first: the newest holder, and every version in doubt. Their tests are stricter now.
+
+## The harness for 1.8
+
+`evals/playbooks/roundtest.py` proves it without a model: right numbers worked out by hand, made-up results for each line of the verdict, and a stand-in agent with seven planted faults. The first run had two failures, both in how a number is read from a text. One was a fault, and it is repaired. The other was a case that asked for a guess, and it was replaced by another case.
+
+Broken on purpose, in `second_round.py`:
+
+| Change | Noticed by |
+| --- | --- |
+| Harm starts at 7 lost tasks and not at 6 | Nothing at first. Now "the words for 6 of 120 are harm" |
+| 15% more tokens are allowed | "11% more are not" |
+| Noise is added to each drawn mean | "the arms of a seed stay together" |
+| A store room counts whole | "the numbers of `rent`". After that the search for a task never ended, and I stopped it by hand |
+| The words "notes did better" are never said | "a gain, and notes are better" |
+| `none` works with the agent that wrote the playbooks | "a clerk who learns" |
+| No correction is asked for | the same |
+| The newcomer gets no notes | the same |
+| The second round is not judged | the same |
+
+The stand-in ignores the options of `claude`, so the sandbox, the limits and the count of real tokens are not proved here.
 
 ## Not run
 

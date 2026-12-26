@@ -330,7 +330,7 @@ claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Aut
 FACTKEEP_KEY=$WRITER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 ```
 
-The agent has the [tools for facts](for-agents.md#mcp-server) and six for the team:
+The agent has the [tools for facts](for-agents.md#mcp-server) and seven for the team:
 
 | Tool | What it does |
 | --- | --- |
@@ -340,6 +340,7 @@ The agent has the [tools for facts](for-agents.md#mcp-server) and six for the te
 | `push` | Gives back documents, facts and what was learned, and ends the task |
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, or gives a task up |
+| `query` | Asks a tool that the team added, and gives its answer |
 
 Several copies can work with one key at once. Each claim belongs to the copy that made it.
 
