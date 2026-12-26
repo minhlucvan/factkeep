@@ -76,17 +76,8 @@ fn a_stranger_sees_nothing() {
     let frame = ana.post("/api/frame", &open);
     assert_eq!(frame.status, 400, "a document needs no frame: {}", frame.text());
 
-    let pages = [
-        "/",
-        "/t/a",
-        "/w/reports/secret",
-        "/artifacts",
-        "/agents",
-        "/playbooks",
-        "/activity",
-        "/new",
-        "/start",
-    ];
+    let pages =
+        ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/tips", "/activity", "/new", "/start"];
     for path in pages {
         let page = ana.get(path).is(200);
         assert!(page.text().contains("/team.js"), "{path}");
@@ -98,7 +89,7 @@ fn a_stranger_sees_nothing() {
     }
     for path in [
         "/api/home",
-        "/api/playbooks",
+        "/api/tips",
         "/api/doubts",
         "/api/agents",
         "/api/activity",
@@ -128,7 +119,7 @@ fn one_workspace_never_shows_in_another() {
     let view = bo.artifact("reports/hidden");
 
     let ana = Browser::new(&server, &person);
-    for path in ["/api/home", "/api/playbooks", "/api/doubts", "/api/agents", "/api/activity", "/api/keys"] {
+    for path in ["/api/home", "/api/tips", "/api/doubts", "/api/agents", "/api/activity", "/api/keys"] {
         let seen = ana.get(path).is(200).text();
         assert!(
             !seen.contains("hidden") && !seen.contains(&boss.0) && !seen.contains("people/bo"),

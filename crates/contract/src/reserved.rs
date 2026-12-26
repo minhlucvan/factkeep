@@ -5,13 +5,13 @@
 
 use serde_json::Value;
 
-use crate::{Key, Lock, Marks, Playbook, StoreError, Task};
+use crate::{Key, Lock, Marks, StoreError, Task, Tip};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
 pub(crate) const TASK: &str = "_task";
 pub(crate) const LOCK: &str = "_lock";
-pub(crate) const PLAYBOOK: &str = "_playbook";
+pub(crate) const TIP: &str = "_tip";
 pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const EDGE: &str = "_edge";
 /// The place of every review.
@@ -19,28 +19,37 @@ pub(crate) const REVIEWS: &str = "sys/reviews";
 /// The one key that says what an edge is a copy of. There is no place below it.
 pub(crate) const EDGE_KEY: &str = "sys/edge";
 
+/// What a tip was called before 26 December 2026. A text that someone kept could still say it.
+const OLD_TIP: &str = "_playbook";
+
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, PLAYBOOK, EDGE, TRIGGERS];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[REVIEWS, Task::SCOPE, Lock::SCOPE, Marks::SCOPE];
 
-/// Refuses a name of ours that this version does not know, and a playbook that is not whole or in no place for one.
+/// Refuses a name of ours that this version does not know, and a tip that is not whole or in no place for one.
 pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     if is_ours(key) && !is_kept(key) {
         return Err(StoreError::ReservedKey(key.clone()));
     }
-    let problem = match Playbook::read_value(value) {
+    let problem = match Tip::read_value(value) {
         Some(Err(problem)) => Some(problem.to_string()),
-        Some(Ok(_)) if !Playbook::is_place(key) => {
-            Some("a playbook lies in its scope, such as `prices/playbooks/round-down`: use such a key".into())
+        Some(Ok(_)) if !Tip::is_place(key) => {
+            Some("a tip lies in its scope, such as `prices/tips/round-down`: use such a key".into())
         }
         _ => None,
     };
     if let Some(problem) = problem {
-        return Err(StoreError::WrongPlaybook { key: key.clone(), problem });
+        return Err(StoreError::WrongTip { key: key.clone(), problem });
     }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
     match fields.and_then(|fields| fields.keys().next()) {
+        Some(name) if name == OLD_TIP => Err(StoreError::WrongTip {
+            key: key.clone(),
+            problem: format!(
+                "`{OLD_TIP}` is a tip now: write `{TIP}`, at a key such as `prices/tips/round-down`"
+            ),
+        }),
         Some(name) if name.starts_with('_') && !VALUES.contains(&name.as_str()) => {
             Err(StoreError::ReservedValue { key: key.clone(), name: name.clone() })
         }

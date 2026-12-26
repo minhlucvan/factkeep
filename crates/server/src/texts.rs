@@ -71,7 +71,7 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          and of all below it\n\
          - /artifacts : everything that agents made\n\
          - /agents : each agent, its approved version and what it works on\n\
-         - /playbooks : what agents learned, who gets it and how often it helped. `?scope=prices` works here too\n\
+         - /tips : what agents learned, who gets it and how often it helped. `?scope=prices` works here too\n\
          - /plugins : the tools that the team added, what they were asked, and why a trigger stopped\n\
          - /activity : what changed last\n\n\
          Each address gives you Markdown, and a person the same page in a browser. So you can give links to each other. \
@@ -97,7 +97,7 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/" => page.board(),
         "/artifacts" => page.artifacts(),
         "/agents" => page.agents(),
-        "/playbooks" => page.playbooks(),
+        "/tips" => page.tips(),
         "/plugins" => page.plugins(),
         "/activity" => page.activity(),
         "/start" => Ok(start::text()),
@@ -593,21 +593,21 @@ impl Page<'_> {
         sheet.finish()
     }
 
-    fn playbooks(&self) -> Result<String, Refused> {
+    fn tips(&self) -> Result<String, Refused> {
         let chosen = self.chosen(&["scope"]);
         let query = chosen.iter().map(|(name, value)| format!("{name}={}", encoded(value)));
-        let found = app::playbooks(self.server, self.caller, &query.collect::<Vec<_>>().join("&"))?;
-        let mut sheet = self.sheet("What agents learned", "/playbooks", &chosen)?;
-        let playbooks = list(&found["playbooks"]);
+        let found = app::tips(self.server, self.caller, &query.collect::<Vec<_>>().join("&"))?;
+        let mut sheet = self.sheet("What agents learned", "/tips", &chosen)?;
+        let tips = list(&found["tips"]);
         if sheet.is_first() {
-            sheet.say(&format!("Playbooks: {}.", playbooks.len()));
+            sheet.say(&format!("Tips: {}.", tips.len()));
             sheet.say(
-                "Those that fit your task come with it when you claim it. To write one, use the folder `playbooks` \
+                "Those that fit your task come with it when you claim it. To write one, use the folder `tips` \
                  of your task.",
             );
         }
-        let playbooks: Vec<Entry> = playbooks.iter().map(playbook_lines).collect();
-        sheet.list("playbooks", "Each by its key, with who gets it", &playbooks);
+        let tips: Vec<Entry> = tips.iter().map(tip_lines).collect();
+        sheet.list("tips", "Each by its key, with who gets it", &tips);
         sheet.finish()
     }
 
@@ -847,11 +847,11 @@ fn used_refused(because: &Dependency) -> String {
     format!("the task that made it used {}, and a person refused that", exact(because))
 }
 
-/// All that the page says about one playbook. Its words are in quotes, so none of them can begin a line.
-fn playbook_lines(line: &Value) -> Entry {
+/// All that the page says about one tip. Its words are in quotes, so none of them can begin a line.
+fn tip_lines(line: &Value) -> Entry {
     let key = word(&line["key"]);
     let by = |one: &Value| one["by"].as_str().map_or("someone".into(), name);
-    let words = |playbook: &Value| -> String {
+    let words = |tip: &Value| -> String {
         let parts = [
             ("when", "when"),
             ("do", "do"),
@@ -859,10 +859,10 @@ fn playbook_lines(line: &Value) -> Entry {
             ("not_when", "not when"),
             ("ends_if", "it ends if"),
         ];
-        let said = parts.iter().filter_map(|(part, name)| Some((name, playbook[*part].as_str()?)));
+        let said = parts.iter().filter_map(|(part, name)| Some((name, tip[*part].as_str()?)));
         said.map(|(name, said)| format!("\n  {name}: {}", quoted(said))).collect()
     };
-    let title = |playbook: &Value| short(word(&playbook["title"]));
+    let title = |tip: &Value| short(word(&tip["title"]));
     let reach = match word(&line["reach"]) {
         "proven" => "Every agent gets it".to_owned(),
         "shadow" => "Only its writer gets it, until a person approves it".to_owned(),
@@ -872,13 +872,13 @@ fn playbook_lines(line: &Value) -> Entry {
         0 => "nobody judged a result yet".to_owned(),
         judged => format!("it helped in {} of {judged} judged tasks", line["helped"]),
     };
-    let playbook = &line["playbook"];
+    let tip = &line["tip"];
     let mut text = format!(
         "/w/{key}?v={} | {} | {reach} | {helped} | written by {}{}",
         line["version"],
-        title(playbook),
+        title(tip),
         by(line),
-        words(playbook)
+        words(tip)
     );
     for one in list(&line["used_by"]) {
         let owner = one["owner"].as_str().map(|owner| format!(", whose owner is {}", name(owner)));
@@ -890,9 +890,9 @@ fn playbook_lines(line: &Value) -> Entry {
         text += &format!(
             "\n/w/{key}?v={} | {} | a newer version, which waits for a person | written by {}{}",
             newer["version"],
-            title(&newer["playbook"]),
+            title(&newer["tip"]),
             by(newer),
-            words(&newer["playbook"])
+            words(&newer["tip"])
         );
     }
     Entry::new(key, text)

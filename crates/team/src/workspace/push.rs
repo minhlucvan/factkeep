@@ -42,8 +42,8 @@ pub struct Changes {
     pub facts: usize,
     /// How many tasks in `next.json` were not sent.
     pub next: usize,
-    /// How many entries of `playbooks.json` were not sent.
-    pub playbooks: usize,
+    /// How many entries of `tips.json` were not sent.
+    pub tips: usize,
     /// Files that a push does not send. As long as there is one, a push is refused.
     pub not_sent: Vec<Stray>,
     /// Versions of others that someone must look at first.
@@ -70,7 +70,7 @@ pub(super) struct Found {
     pub files: Vec<OnDisk>,
 }
 
-/// One entry of `playbooks.json`: a playbook that was used, or one that is new or changed.
+/// One entry of `tips.json`: a tip that was used, or one that is new or changed.
 enum Learned {
     Used(Dependency),
     Wrote(Made),
@@ -86,15 +86,14 @@ impl Learned {
             let both = used.rsplit_once('@').and_then(|(key, version)| {
                 Some(Dependency { key: Key::parse(key).ok()?, version: Version(version.parse().ok()?) })
             });
-            let help =
-                || format!("`{used}` needs its version, as `playbooks.md` shows it, such as `{used}@1`");
+            let help = || format!("`{used}` needs its version, as `tips.md` shows it, such as `{used}@1`");
             return both.map(Self::Used).ok_or_else(help);
         }
         let key = entry.remove("key").unwrap_or_default();
         let key = Key::parse(key.as_str().unwrap_or_default()).map_err(|error| error.to_string())?;
         let saw = entry.remove("saw").map(serde_json::from_value).transpose();
         let saw = saw.map_err(|error| format!("`saw` of `{key}` is no version: {error}"))?;
-        let artifact = json!({"_playbook": entry});
+        let artifact = json!({"_tip": entry});
         let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
         Write { key: key.clone(), fact }.check().map_err(|error| error.to_string())?;
         Ok(Self::Wrote(Made { key, saw, artifact }))
@@ -134,7 +133,7 @@ impl Workspace {
             changed: paths(&look.changed),
             facts: look.facts.len(),
             next: look.next.len(),
-            playbooks: look.learned.len(),
+            tips: look.learned.len(),
             not_sent: look.not_sent,
             asides: self.asides()?.0,
         })
@@ -175,9 +174,8 @@ impl Workspace {
             self.disk.save(&self.list)?;
             return Ok(sent);
         }
-        let has_result = task.is_some_and(|task| {
-            !task.outputs.is_empty() || task.asked > 0 || !task.playbooks.learned.is_empty()
-        });
+        let has_result = task
+            .is_some_and(|task| !task.outputs.is_empty() || task.asked > 0 || !task.tips.learned.is_empty());
         if look.is_empty() && !has_result && note.trim().is_empty() {
             return Err(Stopped::Folder(
                 "the task has no result yet: write one into `outputs/`, or say with --note why there is none"
@@ -248,8 +246,8 @@ impl Workspace {
             self.disk.save(&self.list)?;
             return Ok(None);
         };
-        let all = new.outputs.into_iter().chain(new.playbooks.learned);
-        let known = |one: &Dependency| old.outputs.contains(one) || old.playbooks.learned.contains(one);
+        let all = new.outputs.into_iter().chain(new.tips.learned);
+        let known = |one: &Dependency| old.outputs.contains(one) || old.tips.learned.contains(one);
         let written: Vec<_> = all.filter(|one| !known(one)).collect();
         let held = matches!(new.state, State::Claimed(_)).then_some(Held { task, claim: next });
         self.settle(sending, &written, held)?;
@@ -348,7 +346,7 @@ impl Workspace {
         }
         look.facts = self.untold("facts.json", "fact")?;
         look.next = self.untold("next.json", "task")?;
-        for (hash, entry) in self.untold(LEARNED, "playbook")? {
+        for (hash, entry) in self.untold(LEARNED, "tip")? {
             let entry = Learned::read(entry)
                 .map_err(|problem| Stopped::Folder(format!("`{LEARNED}` cannot be sent: {problem}")))?;
             look.learned.push((hash, entry));
@@ -639,8 +637,8 @@ fn arrived(old: &Task, new: &Task) -> bool {
         State::Done => true,
         State::Claimed(claim) => {
             (&claim.by, &claim.instance, new.tries) == (&ours.by, &ours.instance, old.tries)
-                && (&new.outputs, &new.note, new.asked, &new.playbooks)
-                    != (&old.outputs, &old.note, old.asked, &old.playbooks)
+                && (&new.outputs, &new.note, new.asked, &new.tips)
+                    != (&old.outputs, &old.note, old.asked, &old.tips)
         }
         _ => false,
     }

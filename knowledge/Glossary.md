@@ -49,8 +49,10 @@ One word for each thing, in code, specs and talk.
 | Refresh | To repeat every step that needs no judgement | sync, run |
 | Task | Something to do about some facts, that one agent claims | job, ticket |
 | Page of a scope | The artifact `how-we-work` in a scope, which says how work is done there | rulebook, guideline |
-| Playbook | What an agent learned: when it applies, what to do, why, and what would show that it is wrong | lesson, tip, note |
-| Record of a playbook | How many judged tasks used it, and how many of them it helped. It is counted, never written. Say "record" alone only for a version of a fact | score, rating |
+| Tip | What an agent learned: when it applies, what to do, why, and what would show that it is wrong | lesson, playbook, note |
+| Playbook | How a kind of work is done: its steps, who does each, and where a person must say yes. It owns no outcome. **Not built yet:** it comes with the change `run-playbooks` | workflow, team play, routine |
+| Run | One use of a playbook in one scope. **Not built yet:** it comes with the change `run-playbooks` | instance, process |
+| Record of a tip | How many judged tasks used it, and how many of them it helped. It is counted, never written. Say "record" alone only for a version of a fact | score, rating |
 | Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |
 | Instance | One running copy of an agent | worker, process |
 | Claim | The right of one instance to work on a task until a time | lease |

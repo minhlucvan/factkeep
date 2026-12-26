@@ -998,27 +998,27 @@ fn a_damaged_row_stops_nobody() {
     assert_eq!(news.unreadable[0].key, key("notes/unrelated"));
 }
 
-/// A playbook helps, but no task needs it. So a damaged one, or one whose approval nobody can read, is left out.
+/// A tip helps, but no task needs it. So a damaged one, or one whose approval nobody can read, is left out.
 #[test]
-fn a_damaged_playbook_stops_nobody() {
+fn a_damaged_tip_stops_nobody() {
     let folder = tempfile::tempdir().unwrap();
     let world = common::in_a_file(&folder);
-    let books = ["playbooks/a", "playbooks/b", "playbooks/c"];
+    let books = ["tips/a", "tips/b", "tips/c"];
     for name in books {
         let parts = json!({"title": name, "when": "Always", "do": "It", "why": "So", "ends_if": "Never"});
-        let book = Made { key: key(name), saw: None, artifact: json!({"_playbook": parts}) };
+        let book = Made { key: key(name), saw: None, artifact: json!({"_tip": parts}) };
         world.push(&agent("writer"), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
         world.judge(name, 1, Act::Approve);
     }
     world.assign(["t1", "t2"].map(new).to_vec());
     let given = |team: &Team<_>| -> Vec<String> {
         let claimed = block_on(team.claim(&agent("reader"), &ClaimAsk::default())).unwrap().unwrap();
-        claimed.playbooks.iter().map(|one| one.key.to_string()).collect()
+        claimed.tips.iter().map(|one| one.key.to_string()).collect()
     };
     block_on(world.team.inbox(&ana())).unwrap();
     let file = folder.path().join("facts.db");
     damage(&file, books[0]);
-    damage(&file, "sys/reviews/playbooks/b/decision");
+    damage(&file, "sys/reviews/tips/b/decision");
     assert_eq!(given(&world.team), [books[2]], "for a program that ran before the damage");
     let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
     assert_eq!(given(&fresh), [books[2]], "for one that starts after it");

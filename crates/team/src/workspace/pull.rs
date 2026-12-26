@@ -7,8 +7,7 @@ use factkeep_contract::{Artifact, Dependency, Record, State};
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
 use super::words::{
-    GIVEN, INSTRUCTIONS, PAGES, QUESTION, all_pages, all_playbooks, in_words, page_in_words,
-    question_in_words,
+    GIVEN, INSTRUCTIONS, PAGES, QUESTION, all_pages, all_tips, in_words, page_in_words, question_in_words,
 };
 use super::{Desk, From, LARGEST, List, Stopped, Workspace};
 use crate::artifact::{Laid, Source, lay};
@@ -120,9 +119,8 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let pages = pages.into_iter().zip(&task.applies).map(|(record, page)| page_in_words(record, page));
     let pages = pages.collect::<Result<Vec<_>, _>>()?;
     let pages = (!pages.is_empty()).then(|| file(PAGES, all_pages(&pages)));
-    let more = task.playbooks.more;
-    let playbooks =
-        (!claimed.playbooks.is_empty()).then(|| file(GIVEN, all_playbooks(&claimed.playbooks, more)));
+    let more = task.tips.more;
+    let tips = (!claimed.tips.is_empty()).then(|| file(GIVEN, all_tips(&claimed.tips, more)));
     let instructions = claimed.instructions.as_ref().map(|text| file(INSTRUCTIONS, text.clone()));
     let event = task.question.as_ref().and_then(|question| question.event.as_ref());
     let question = instructions.is_some().then(|| file(QUESTION, question_in_words(&task.goal, event)));
@@ -134,7 +132,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
         finished: false,
         task: file,
         pages,
-        playbooks,
+        tips,
         instructions,
         question,
         inputs,
@@ -275,7 +273,7 @@ fn join(disk: &Disk, before: List, mut now: List, left: &mut BTreeSet<String>) -
     now.task.was = kept(&before.task)?;
     for both in [
         (before.pages, &mut now.pages),
-        (before.playbooks, &mut now.playbooks),
+        (before.tips, &mut now.tips),
         (before.instructions, &mut now.instructions),
         (before.question, &mut now.question),
     ] {
@@ -383,7 +381,7 @@ fn bring(
     disk.folder("outputs")?;
     list.going.clear();
     list.task.was = None;
-    let beside = [&mut list.pages, &mut list.playbooks, &mut list.instructions, &mut list.question];
+    let beside = [&mut list.pages, &mut list.tips, &mut list.instructions, &mut list.question];
     beside.into_iter().flatten().for_each(|file| file.was = None);
     for entry in list.inputs.iter_mut().chain(&mut list.agent) {
         entry.files.iter_mut().for_each(|file| file.was = None);

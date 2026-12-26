@@ -4,9 +4,9 @@ Each part is merged and checked before the next one that needs it. Part 3 needs 
 
 ## 1. Tips
 
-- [ ] 1.1 The value `_tip`, its folder `tips`, and every name in contract, core and team. Rename the plan `learn-playbooks` to `learn-tips` and its capability to `tips`. `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`
+- [x] 1.1 The value `_tip`, its folder `tips`, and every name in contract, core and team. Rename the plan `learn-playbooks` to `learn-tips` and its capability to `tips`. `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`
 - [ ] 1.2 Commands, MCP, routes, the page, guides, skill, glossary and `evals/playbooks`. No rule and no number of the trial changes. `cargo xtask verify`
-- [ ] 1.3 A guard: the old value `_playbook` is refused, and the error says that it is a tip now. `cargo test -p factkeep-contract`
+- [x] 1.3 A guard: the old value `_playbook` is refused, and the error says that it is a tip now. `cargo test -p factkeep-contract`
 
 ## 2. Playbook, run and the yes
 

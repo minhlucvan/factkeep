@@ -1,43 +1,41 @@
-//! What agents learned: which playbooks come with a task, what they did so far, and which results they put in doubt.
+//! What agents learned: which tips come with a task, what they did so far, and which results they put in doubt.
 
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Applied, At, Dependency, Expected, Key, Playbook, Playbooks, Review, Store, StoreError, Task,
+    Act, Applied, At, Dependency, Expected, Key, Review, Store, StoreError, Task, Tip, Tips,
 };
-use factkeep_core::{
-    FADES_AFTER, Fitting, MOST_PLAYBOOKS, Outcome, fades, playbook_places, version_for, words,
-};
+use factkeep_core::{FADES_AFTER, Fitting, MOST_TIPS, Outcome, fades, tip_places, version_for, words};
 
 use crate::Error;
 use crate::asking::count;
 use crate::index::{Index, Known, Seen};
-use crate::shapes::{Count, Doubt, Given, PlaybookLine, PlaybookList, PlaybooksAsk, Reach, Role, Who};
+use crate::shapes::{Count, Doubt, Given, Reach, Role, TipLine, TipList, TipsAsk, Who};
 use crate::team::Team;
 
 /// How many facts are read at once, each with its decisions.
 const PART: usize = 500;
-/// How many playbooks one push names.
+/// How many tips one push names.
 const MOST_USED: usize = 100;
 
 impl<S: Store> Team<S> {
-    /// Every playbook, or those of a scope and of all below it: who gets it, why, and how it did. Needs `read`.
-    pub async fn playbooks(&self, who: &Who, ask: &PlaybooksAsk) -> Result<PlaybookList, Error> {
-        self.may(who, Role::Read, "looking at playbooks")?;
+    /// Every tip, or those of a scope and of all below it: who gets it, why, and how it did. Needs `read`.
+    pub async fn tips(&self, who: &Who, ask: &TipsAsk) -> Result<TipList, Error> {
+        self.may(who, Role::Read, "looking at tips")?;
         self.refresh().await?;
         let keys = self.index().all_books(ask.scope.as_ref());
         let keys = self.read_books(keys).await?;
         let index = self.index();
-        Ok(PlaybookList { playbooks: keys.into_iter().filter_map(|key| line(&index, key)).collect() })
+        Ok(TipList { tips: keys.into_iter().filter_map(|key| line(&index, key)).collect() })
     }
 
-    /// The playbooks that come with a task, and what must not have moved so that they still do.
+    /// The tips that come with a task, and what must not have moved so that they still do.
     pub(crate) async fn fitting(
         &self,
         who: &Who,
         task: &Task,
     ) -> Result<(Vec<Given>, u32, Vec<Expected>), Error> {
-        let keys = self.index().books_in(&playbook_places(task.scope.as_ref()));
+        let keys = self.index().books_in(&tip_places(task.scope.as_ref()));
         let keys = self.read_books(keys).await?;
         let index = self.index();
         let wanted = words(&format!("{} {}", task.title, task.goal));
@@ -52,42 +50,42 @@ impl<S: Store> Team<S> {
             if fades(&outcomes, &known.said) {
                 continue;
             }
-            let Some((.., playbook)) = known.books.iter().find(|book| book.0 == version) else { continue };
-            let about = words(&format!("{} {}", playbook.title, playbook.when));
+            let Some((.., tip)) = known.books.iter().find(|book| book.0 == version) else { continue };
+            let about = words(&format!("{} {}", tip.title, tip.when));
             let count = counted(&outcomes);
             let Count { helped, judged } = count;
             let shared = wanted.intersection(&about).count();
             let place = Fitting { key: key.clone(), approved, shared, helped, judged }.place();
-            fitting.push((place, *seen, Given { key, version, approved, count, playbook: playbook.clone() }));
+            fitting.push((place, *seen, Given { key, version, approved, count, tip: tip.clone() }));
         }
         fitting.sort_by(|one, other| one.0.cmp(&other.0));
-        let more = count(fitting.len().saturating_sub(MOST_PLAYBOOKS));
-        fitting.truncate(MOST_PLAYBOOKS);
+        let more = count(fitting.len().saturating_sub(MOST_TIPS));
+        fitting.truncate(MOST_TIPS);
         let unmoved = fitting.iter().flat_map(|(_, seen, given)| unmoved(&given.key, *seen)).collect();
         Ok((fitting.into_iter().map(|(.., given)| given).collect(), more, unmoved))
     }
 
-    /// The playbooks that a task was given, for who holds it and asks again.
-    pub(crate) async fn given(&self, task: &Playbooks) -> Result<Vec<Given>, Error> {
+    /// The tips that a task was given, for who holds it and asks again.
+    pub(crate) async fn given(&self, task: &Tips) -> Result<Vec<Given>, Error> {
         self.read_books(task.given.iter().map(|one| one.key.clone()).collect()).await?;
         let index = self.index();
         let given = |Applied { key, version, approved }: &Applied| {
             let (_, known) = index.known(key)?;
-            let (.., playbook) = known.books.iter().find(|book| book.0 == *version)?;
+            let (.., tip) = known.books.iter().find(|book| book.0 == *version)?;
             let (key, count) = (key.clone(), counted(&index.outcomes(key)));
-            Some(Given { key, version: *version, approved: *approved, count, playbook: playbook.clone() })
+            Some(Given { key, version: *version, approved: *approved, count, tip: tip.clone() })
         };
         Ok(task.given.iter().filter_map(given).collect())
     }
 
-    /// Every result that a person should look at again, because a playbook behind it was refused. Needs `read`.
+    /// Every result that a person should look at again, because a tip behind it was refused. Needs `read`.
     pub async fn doubted(&self, who: &Who) -> Result<Vec<Doubt>, Error> {
         self.may(who, Role::Read, "looking at results in doubt")?;
         self.refresh().await?;
         self.doubts().await
     }
 
-    /// The results that a person should look at again, because a playbook behind them was refused.
+    /// The results that a person should look at again, because a tip behind them was refused.
     pub(crate) async fn doubts(&self) -> Result<Vec<Doubt>, Error> {
         let books = self.index().judged_books();
         let books = self.read_books(books).await?;
@@ -95,11 +93,11 @@ impl<S: Store> Team<S> {
         Ok(doubts.into_iter().map(|(result, because)| Doubt { result, because }).collect())
     }
 
-    /// Refuses a playbook or a version that does not exist. Gives each of the others once.
+    /// Refuses a tip or a version that does not exist. Gives each of the others once.
     pub(crate) async fn used(&self, used: &[Dependency]) -> Result<Vec<Dependency>, Error> {
         if used.len() > MOST_USED {
             return Err(Error::Invalid(format!(
-                "one push names at most {MOST_USED} playbooks: name those that made a difference"
+                "one push names at most {MOST_USED} tips: name those that made a difference"
             )));
         }
         let used: Vec<_> = used.iter().collect::<BTreeSet<_>>().into_iter().cloned().collect();
@@ -107,9 +105,9 @@ impl<S: Store> Team<S> {
         let histories = self.store().history(&keys, At::Latest).await?;
         for (one, versions) in used.iter().zip(histories) {
             let record = versions.iter().find(|record| record.version == one.version);
-            if !record.is_some_and(|record| matches!(Playbook::read(&record.fact), Some(Ok(_)))) {
+            if !record.is_some_and(|record| matches!(Tip::read(&record.fact), Some(Ok(_)))) {
                 return Err(Error::Invalid(format!(
-                    "there is no playbook `{}@{}`, so it was not used: name those that came with the task, with \
+                    "there is no tip `{}@{}`, so it was not used: name those that came with the task, with \
                      their versions",
                     one.key, one.version.0
                 )));
@@ -118,7 +116,7 @@ impl<S: Store> Team<S> {
         Ok(used)
     }
 
-    /// Reads what changed about these playbooks and about the results of tasks that used them. Gives those that can be
+    /// Reads what changed about these tips and about the results of tasks that used them. Gives those that can be
     /// read. One that cannot helps nobody, and it holds no limit, so it stops no task either.
     async fn read_books(&self, keys: Vec<Key>) -> Result<Vec<Key>, Error> {
         let lost = self.read_all(keys.clone()).await?;
@@ -167,7 +165,7 @@ impl<S: Store> Team<S> {
     }
 }
 
-/// The playbook and the decision about it, as they were read.
+/// The tip and the decision about it, as they were read.
 fn unmoved(key: &Key, (version, decision): Seen) -> [Expected; 2] {
     [Expected { key: key.clone(), version }, Expected { key: Review::decision_key(key), version: decision }]
 }
@@ -176,12 +174,12 @@ fn counted(outcomes: &[Outcome]) -> Count {
     Count { helped: outcomes.iter().filter(|one| one.helped).count(), judged: outcomes.len() }
 }
 
-fn line(index: &Index, key: Key) -> Option<PlaybookLine> {
+fn line(index: &Index, key: Key) -> Option<TipLine> {
     let (_, known) = index.known(&key)?;
     let newest = known.books.last()?;
     let last = |act| known.said.iter().rev().find(|(_, said)| said.0 == act).map(|(version, _)| *version);
     let (approved, refused) = (last(Act::Approve), last(Act::Refuse));
-    let (version, by, playbook) = known.books.iter().find(|book| Some(book.0) == approved).unwrap_or(newest);
+    let (version, by, tip) = known.books.iter().find(|book| Some(book.0) == approved).unwrap_or(newest);
     let waits = (Some(newest.0) > approved.max(refused)).then_some(newest.0);
     let outcomes = index.outcomes(&key);
     let (reach, why) = if fades(&outcomes, &known.said) {
@@ -193,7 +191,7 @@ fn line(index: &Index, key: Key) -> Option<PlaybookLine> {
     } else {
         (Reach::Retired, refused.map(|version| format!("a person refused version {}", version.0)))
     };
-    Some(PlaybookLine {
+    Some(TipLine {
         version: *version,
         reach,
         why,
@@ -201,7 +199,7 @@ fn line(index: &Index, key: Key) -> Option<PlaybookLine> {
         by: by.clone(),
         count: counted(&outcomes),
         used_by: index.used_by(&key),
-        playbook: playbook.clone(),
+        tip: tip.clone(),
         key,
     })
 }

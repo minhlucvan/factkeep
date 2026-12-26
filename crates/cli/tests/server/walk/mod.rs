@@ -107,16 +107,16 @@ fn a_person_looks_at_the_plugins() {
     walk("plugins");
 }
 
-/// Scenario: team-app: A person looks at the playbooks of one scope
-/// Scenario: team-app: A person sees who used a playbook
-/// Scenario: team-app: A better playbook waits
-/// Scenario: team-app: A person ends a playbook
+/// Scenario: team-app: A person looks at the tips of one scope
+/// Scenario: team-app: A person sees who used a tip
+/// Scenario: team-app: A better tip waits
+/// Scenario: team-app: A person ends a tip
 /// Scenario: team-app: A result in doubt still holds
 /// Scenario: team-app: An older result is in doubt
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_decides_what_agents_learned() {
-    walk("playbooks");
+    walk("tips");
 }
 
 /// Scenario: agent-pages: One link for both

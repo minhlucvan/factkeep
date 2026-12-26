@@ -43,8 +43,8 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applies: Vec<Applied>,
     /// What it has to do with what agents learned.
-    #[serde(default, skip_serializing_if = "Playbooks::is_empty")]
-    pub playbooks: Playbooks,
+    #[serde(default, skip_serializing_if = "Tips::is_empty")]
+    pub tips: Tips,
     /// The tool that it asks, if it is a question to one. Only a runner takes such a task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
@@ -146,11 +146,11 @@ pub struct Input {
     pub newest: bool,
 }
 
-/// A page or a playbook that came with a task when it was claimed.
+/// A page or a tip that came with a task when it was claimed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Applied {
-    /// Such as `prices/how-we-work` or `prices/playbooks/round-down`.
+    /// Such as `prices/how-we-work` or `prices/tips/round-down`.
     pub key: Key,
     /// The version that came.
     pub version: Version,
@@ -158,10 +158,10 @@ pub struct Applied {
     pub approved: bool,
 }
 
-/// The playbooks of a task. A push says which were used, and a claim which were given.
+/// The tips of a task. A push says which were used, and a claim which were given.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct Playbooks {
+pub struct Tips {
     /// Whether the task must not end without one that was used or newly written.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub needed: bool,
@@ -180,7 +180,7 @@ pub struct Playbooks {
     pub learned: Vec<Dependency>,
 }
 
-impl Playbooks {
+impl Tips {
     fn is_empty(&self) -> bool {
         *self == Self::default()
     }

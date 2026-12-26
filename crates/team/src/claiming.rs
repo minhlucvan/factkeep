@@ -155,7 +155,7 @@ impl<S: Store> Team<S> {
         {
             (Turn::Ready, _) => {}
             (Turn::Held, State::Claimed(claim)) if is_mine(claim, who) => {
-                let playbooks = self.given(&task.playbooks).await?;
+                let tips = self.given(&task.tips).await?;
                 let instructions = match task.question.as_ref().filter(|_| task.agent.is_some()) {
                     Some(question) => self.instructions(question).await?,
                     None => None,
@@ -163,7 +163,7 @@ impl<S: Store> Team<S> {
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
                     task,
-                    playbooks,
+                    tips,
                     instructions,
                 }));
             }
@@ -192,19 +192,18 @@ impl<S: Store> Team<S> {
                  Finish that one first, or leave this one to others"
             )));
         }
-        // A script reads neither pages nor playbooks. An agent does.
+        // A script reads neither pages nor tips. An agent does.
         let is_read = task.question.is_none() || task.agent.is_some();
         let (applies, unmoved) = match &task.scope {
             Some(scope) if is_read => self.applying(key, scope).await?,
             _ => Default::default(),
         };
         task.applies = applies;
-        let (playbooks, more, same) =
-            if is_read { self.fitting(who, &task).await? } else { Default::default() };
+        let (tips, more, same) = if is_read { self.fitting(who, &task).await? } else { Default::default() };
         let applied =
             |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
-        task.playbooks.given = playbooks.iter().map(applied).collect();
-        task.playbooks.more = more;
+        task.tips.given = tips.iter().map(applied).collect();
+        task.tips.more = more;
         let given: Vec<Dependency> = task
             .after
             .iter()
@@ -240,7 +239,7 @@ impl<S: Store> Team<S> {
         Ok(done.map(|done| Claimed {
             held: Held { task: key.clone(), claim: done.versions[0] },
             task,
-            playbooks,
+            tips,
             instructions,
         }))
     }
@@ -303,7 +302,7 @@ impl<S: Store> Team<S> {
             remember(&mut holding.task, self.now());
             if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
                 let held = Held { task: holding.key, claim: version };
-                return Ok(Claimed { held, task: holding.task, playbooks: Vec::new(), instructions: None });
+                return Ok(Claimed { held, task: holding.task, tips: Vec::new(), instructions: None });
             }
         }
         Err(Error::Busy)

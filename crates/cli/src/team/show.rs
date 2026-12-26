@@ -4,7 +4,7 @@ use std::path::Path;
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, State};
 use factkeep_team::shapes::{
-    Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, PlaybookLine, Queried, Reach,
+    Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, Queried, Reach, TipLine,
     ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
@@ -123,7 +123,7 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
         text += &more(*total, all.len());
     }
     if !doubted.is_empty() {
-        text += "\nLook at these again, because you or someone else refused a playbook that they used:\n";
+        text += "\nLook at these again, because you or someone else refused a tip that they used:\n";
         for Doubt { result: Dependency { key, version }, because } in doubted {
             text += &format!("{key}  version {}\n  used {}@{}\n", version.0, because.key, because.version.0);
             text += &match app {
@@ -173,16 +173,16 @@ pub fn claimed(claimed: &Claimed) -> String {
         let approved = if *approved { "" } else { ", not approved" };
         text += &format!("  factkeep artifact get {key}@{}{approved}\n", version.0);
     }
-    if !claimed.playbooks.is_empty() {
+    if !claimed.tips.is_empty() {
         text += "What was learned before:\n";
     }
-    for Given { key, version, approved, count, playbook } in &claimed.playbooks {
+    for Given { key, version, approved, count, tip } in &claimed.tips {
         let approved = if *approved { "" } else { ", not approved" };
-        let title = visible(&playbook.title);
+        let title = visible(&tip.title);
         text += &format!("  {key}@{}  {title}, {}{approved}\n", version.0, helped(*count));
     }
-    if task.playbooks.needed {
-        text += "It must not end without a playbook that you used or wrote.\n";
+    if task.tips.needed {
+        text += "It must not end without a tip that you used or wrote.\n";
     }
     text + &format!("To work on it in a folder: factkeep pull {}\n", held.task)
 }
@@ -191,11 +191,11 @@ fn helped(count: Count) -> String {
     format!("helped {} of {}", count.helped, count.judged)
 }
 
-pub fn playbooks(all: &[PlaybookLine]) -> String {
+pub fn tips(all: &[TipLine]) -> String {
     if all.is_empty() {
-        return "There are no playbooks here.\n".into();
+        return "There are no tips here.\n".into();
     }
-    let one = |line: &PlaybookLine| {
+    let one = |line: &TipLine| {
         let reach = match line.reach {
             Reach::Proven => "approved, so every agent gets it".into(),
             Reach::Shadow => {
@@ -211,7 +211,7 @@ pub fn playbooks(all: &[PlaybookLine]) -> String {
             line.key,
             line.version.0,
             helped(line.count),
-            visible(&line.playbook.title)
+            visible(&line.tip.title)
         );
         if let Some(waits) = line.waits {
             text += &format!("  version {} waits for approval\n", waits.0);
@@ -244,7 +244,7 @@ fn paths(all: &[String]) -> String {
 }
 
 pub fn changes(changes: &Changes) -> String {
-    let Changes { new, changed, facts, next, playbooks, not_sent, asides } = changes;
+    let Changes { new, changed, facts, next, tips, not_sent, asides } = changes;
     let mut text = String::new();
     if !not_sent.is_empty() {
         text += "A push is refused until you move these, or put them into scratch/:\n";
@@ -262,8 +262,8 @@ pub fn changes(changes: &Changes) -> String {
     if *next > 0 {
         text += &format!("next.json: {next} not sent yet\n");
     }
-    if *playbooks > 0 {
-        text += &format!("playbooks.json: {playbooks} not sent yet\n");
+    if *tips > 0 {
+        text += &format!("tips.json: {tips} not sent yet\n");
     }
     for aside in asides {
         text += &format!("Look at {} first: it is the version of someone else\n", visible(&aside.path));
@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn a_result_in_doubt_is_shown_where_it_can_be_decided() {
         let one = |key: &str| Dependency { key: Key::parse(key).unwrap(), version: Version(2) };
-        let doubt = Doubt { result: one("reports/may"), because: one("playbooks/round-down") };
+        let doubt = Doubt { result: one("reports/may"), because: one("tips/round-down") };
         let person = ForPerson { doubted: vec![doubt], doubted_total: 1, ..ForPerson::default() };
         let own = waiting(&person, None);
         assert!(own.contains("factkeep refuse reports/may WHY --saw 2"), "{own}");

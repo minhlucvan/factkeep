@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Act, Artifact, At, CommitId, Key, Playbook, Record, Review, State, Store, Task};
+use factkeep_contract::{Act, Artifact, At, CommitId, Key, Record, Review, State, Store, Task, Tip};
 use factkeep_review::{Answer, Asked, Checked, Desk, field};
 use factkeep_team::shapes::{
-    BoardAsk, ChangedFact, Judge, Judged, Line, Origin, PlaybookLine, PlaybooksAsk, PluginLine, Reach, Role,
-    Stage, Story,
+    BoardAsk, ChangedFact, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story, TipLine,
+    TipsAsk,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -149,14 +149,14 @@ pub(crate) fn agents(server: &Server, caller: &Caller, desk: &Desk<Guarded>) -> 
     Ok(json!({"agents": agents, "more": ask.after.is_some()}))
 }
 
-/// What agents learned in one scope or anywhere: each playbook with the words of a newer version that waits, and with
+/// What agents learned in one scope or anywhere: each tip with the words of a newer version that waits, and with
 /// the owners of the agents that used it.
-pub(crate) fn playbooks(server: &Server, caller: &Caller, query: &str) -> Result<Value, Refused> {
+pub(crate) fn tips(server: &Server, caller: &Caller, query: &str) -> Result<Value, Refused> {
     let scope = field(query, "scope").filter(|scope| !scope.is_empty()).map(|scope| Key::parse(&scope));
     let scope = scope
         .transpose()
         .map_err(|error| Refused::invalid(format!("`scope` names a place such as prices: {error}")))?;
-    let mut all = block_on(caller.workspace.team.playbooks(&caller.who, &PlaybooksAsk::default()))?.playbooks;
+    let mut all = block_on(caller.workspace.team.tips(&caller.who, &TipsAsk::default()))?.tips;
     // The choice names every scope that has some, whichever is chosen.
     let mut scopes: BTreeMap<&str, usize> = BTreeMap::new();
     for line in &all {
@@ -173,12 +173,12 @@ pub(crate) fn playbooks(server: &Server, caller: &Caller, query: &str) -> Result
     let histories = block_on(caller.store().history(&waiting, At::Latest))?;
     let histories: BTreeMap<Key, Vec<Record>> = waiting.into_iter().zip(histories).collect();
     let owners = server.folder.keys().owners(&caller.key.workspace)?;
-    let shown = |line: &PlaybookLine| {
+    let shown = |line: &TipLine| {
         let versions = histories.get(&line.key).into_iter().flatten();
         let newer = versions.filter(|record| Some(record.version) == line.waits).find_map(|record| {
             let by = record.by.agent.as_ref().or(record.by.person.as_ref());
-            let playbook = Playbook::read(&record.fact)?.ok()?;
-            Some(json!({"version": record.version, "by": by, "playbook": playbook}))
+            let tip = Tip::read(&record.fact)?.ok()?;
+            Some(json!({"version": record.version, "by": by, "tip": tip}))
         });
         let used_by = line.used_by.iter();
         let used_by: Vec<Value> = used_by
@@ -189,13 +189,13 @@ pub(crate) fn playbooks(server: &Server, caller: &Caller, query: &str) -> Result
         shown["used_by"] = json!(used_by);
         shown
     };
-    Ok(json!({"playbooks": all.iter().map(shown).collect::<Vec<_>>(), "scopes": scopes}))
+    Ok(json!({"tips": all.iter().map(shown).collect::<Vec<_>>(), "scopes": scopes}))
 }
 
-/// The scope that a playbook lies in. `None` if it is for the whole workspace.
+/// The scope that a tip lies in. `None` if it is for the whole workspace.
 fn scope_of(book: &Key) -> Option<&str> {
     let (folder, _) = book.as_str().rsplit_once('/')?;
-    folder.strip_suffix(Playbook::FOLDER)?.strip_suffix('/')
+    folder.strip_suffix(Tip::FOLDER)?.strip_suffix('/')
 }
 
 /// The bundles of tools, with what waits for a decision first.
@@ -207,7 +207,7 @@ pub(crate) fn plugins(caller: &Caller) -> Result<Value, Refused> {
     Ok(json!(all))
 }
 
-/// Every result that a person should look at again, with the playbook that a person refused.
+/// Every result that a person should look at again, with the tip that a person refused.
 pub(crate) fn doubts(caller: &Caller) -> Result<Value, Refused> {
     Ok(json!({"doubted": block_on(caller.workspace.team.doubted(&caller.who))?}))
 }

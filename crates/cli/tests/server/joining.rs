@@ -355,7 +355,7 @@ fn an_order_is_that_of_the_program() {
     let orders =
         || ["new-project", "this-project", "workflow"].map(|name| text(&someone.run(&["start", name])));
     let before = orders();
-    for key in ["how-we-work", "goal", "playbooks/zebra"] {
+    for key in ["how-we-work", "goal", "tips/zebra"] {
         let page = json!({"artifacts": [{"key": key, "artifact": {"_artifact": {"title": "Zebra", "body": {"markdown": EVIL}}}}]});
         server.post(&agent, "/v1/team/push", &page).is(200);
     }

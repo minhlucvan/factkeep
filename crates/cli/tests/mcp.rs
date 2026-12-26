@@ -23,6 +23,9 @@ fn factkeep(folder: &Path, args: &[&str]) -> Command {
     }
     // What the program that runs the tests may set.
     command.env_remove("AI_AGENT").env_remove("CLAUDE_CODE_SESSION_ID");
+    // Whoever runs the tests may be logged in to a server, and no test may ask there.
+    let nobody = Path::new(env!("CARGO_TARGET_TMPDIR")).join("nobody");
+    command.env("XDG_CONFIG_HOME", &nobody).env("APPDATA", &nobody);
     command
 }
 

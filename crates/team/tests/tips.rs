@@ -1,4 +1,4 @@
-//! What agents learn: who gets a playbook, what it did, and what ends it.
+//! What agents learn: who gets a tip, what it did, and what ends it.
 #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
 mod common;
@@ -8,8 +8,7 @@ use std::sync::Arc;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{Act, Key, Kind, State, Status, Store, Version};
 use factkeep_team::shapes::{
-    Claimed, Count, Doubt, GiveUp, Given, Held, Made, NewTask, PlaybookLine, PlaybooksAsk, Push, Reach, Role,
-    Who,
+    Claimed, Count, Doubt, GiveUp, Given, Held, Made, NewTask, Push, Reach, Role, TipLine, TipsAsk, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -21,28 +20,28 @@ over_both! {
     another_agent_works_in_the_same_scope
     a_better_version_waits
     a_refused_version_does_not_end_an_approved_one
-    many_playbooks_fit
-    a_playbook_belongs_elsewhere
-    a_task_demands_a_playbook
+    many_tips_fit
+    a_tip_belongs_elsewhere
+    a_task_demands_a_tip
     an_agent_names_what_it_never_had
     a_result_is_approved
     nobody_decided_yet
     a_person_changes_their_mind
     five_in_a_row
-    a_playbook_was_wrong
+    a_tip_was_wrong
     a_shadow_goes_to_nobody_by_the_next_task
-    a_plain_fact_hides_no_playbook
+    a_plain_fact_hides_no_tip
     one_that_cannot_help_stops_nobody
     the_list_says_who_used_it
 }
 
 fn learned(name: &str, saw: Option<u64>, when: &str) -> Made {
-    let playbook = json!({"title": name, "when": when, "do": "Look twice", "why": "It was wrong once",
+    let tip = json!({"title": name, "when": when, "do": "Look twice", "why": "It was wrong once",
         "ends_if": "It is right ten times"});
-    Made { key: key(name), saw: saw.map(Version), artifact: json!({"_playbook": playbook}) }
+    Made { key: key(name), saw: saw.map(Version), artifact: json!({"_tip": tip}) }
 }
 
-/// Writes playbooks without a task.
+/// Writes tips without a task.
 fn learn<S: Store>(world: &World<S>, who: &Who, all: Vec<Made>) {
     world.push(who, &Push { artifacts: all, ..nothing(None) }).unwrap();
 }
@@ -54,22 +53,22 @@ fn claim<S: Store>(world: &World<S>, who: &Who, name: &str) -> Claimed {
     world.claim_named(who, &task).unwrap()
 }
 
-/// Which playbooks came, at which version, and whether they are approved.
+/// Which tips came, at which version, and whether they are approved.
 fn came(claimed: &Claimed) -> Vec<(&str, u64, bool)> {
-    let kept = &claimed.task.playbooks.given;
+    let kept = &claimed.task.tips.given;
     let same = |(given, kept): (&Given, &factkeep_contract::Applied)| {
         (&given.key, given.version, given.approved) == (&kept.key, kept.version, kept.approved)
     };
-    assert!(kept.len() == claimed.playbooks.len() && claimed.playbooks.iter().zip(kept).all(same));
-    claimed.playbooks.iter().map(|one| (one.key.as_str(), one.version.0, one.approved)).collect()
+    assert!(kept.len() == claimed.tips.len() && claimed.tips.iter().zip(kept).all(same));
+    claimed.tips.iter().map(|one| (one.key.as_str(), one.version.0, one.approved)).collect()
 }
 
-/// Finishes a new task in `prices` that used this playbook and made `prices/NAME`.
-fn use_it<S: Store>(world: &World<S>, who: &Who, name: &str, playbook: (&str, u64)) -> Key {
+/// Finishes a new task in `prices` that used this tip and made `prices/NAME`.
+fn use_it<S: Store>(world: &World<S>, who: &Who, name: &str, tip: (&str, u64)) -> Key {
     let claimed = claim(world, who, name);
     let result = format!("prices/{name}");
     let push = Push {
-        used: vec![at(playbook.0, playbook.1)],
+        used: vec![at(tip.0, tip.1)],
         artifacts: vec![made(&result, None, "words")],
         ..done(&claimed.held)
     };
@@ -77,8 +76,8 @@ fn use_it<S: Store>(world: &World<S>, who: &Who, name: &str, playbook: (&str, u6
     key(&result)
 }
 
-fn list<S: Store>(team: &Team<S>, who: &Who) -> Vec<PlaybookLine> {
-    block_on(team.playbooks(who, &PlaybooksAsk::default())).unwrap().playbooks
+fn list<S: Store>(team: &Team<S>, who: &Who) -> Vec<TipLine> {
+    block_on(team.tips(who, &TipsAsk::default())).unwrap().tips
 }
 
 fn count<S: Store>(world: &World<S>, helped: usize, judged: usize) {
@@ -88,9 +87,9 @@ fn count<S: Store>(world: &World<S>, helped: usize, judged: usize) {
     }
 }
 
-const HERE: &str = "prices/playbooks/a";
+const HERE: &str = "prices/tips/a";
 
-/// Scenario: playbooks: An agent writes down what it learned
+/// Scenario: tips: An agent writes down what it learned
 fn an_agent_writes_down_what_it_learned<S: Store>(world: World<S>) {
     let me = agent("writer");
     world.push(&ana(), &Push { artifacts: vec![made("prices/list", None, "x")], ..nothing(None) }).unwrap();
@@ -105,20 +104,20 @@ fn an_agent_writes_down_what_it_learned<S: Store>(world: World<S>) {
     assert_eq!(fact.evidence[0].source, held.task.to_string());
     assert!(fact.rests_on.is_empty(), "a new input does not make it stale");
     let task = world.task(&held.task);
-    assert_eq!((task.playbooks.learned, task.outputs), (vec![at(HERE, 1)], vec![]));
+    assert_eq!((task.tips.learned, task.outputs), (vec![at(HERE, 1)], vec![]));
     // It is something to show for the work, also without a note.
     let push = Push { note: String::new(), ..done(&pushed.held.unwrap()) };
     world.push(&me, &push).unwrap();
 }
 
-/// Scenario: playbooks: A part has no words
+/// Scenario: tips: A part has no words
 fn a_part_has_no_words<S: Store>(world: World<S>) {
     let before = world.last();
     let mut empty = learned(HERE, None, "Always");
-    empty.artifact["_playbook"]["ends_if"] = json!("");
+    empty.artifact["_tip"]["ends_if"] = json!("");
     let mut elsewhere = learned("prices/a", None, "Always");
-    elsewhere.artifact["_playbook"]["title"] = json!("Good");
-    for (bad, part) in [(empty, "`ends_if`"), (elsewhere, "/playbooks/")] {
+    elsewhere.artifact["_tip"]["title"] = json!("Good");
+    for (bad, part) in [(empty, "`ends_if`"), (elsewhere, "/tips/")] {
         let good = made("prices/may", None, "words");
         let push = Push { artifacts: vec![good, bad.clone()], ..nothing(None) };
         let refused = world.push(&agent("writer"), &push).unwrap_err();
@@ -132,7 +131,7 @@ fn a_part_has_no_words<S: Store>(world: World<S>) {
     assert_eq!(world.last(), before);
 }
 
-/// Scenario: playbooks: An agent comes back
+/// Scenario: tips: An agent comes back
 fn an_agent_comes_back<S: Store>(world: World<S>) {
     let claimed = claim(&world, &agent("writer"), "first");
     let push = Push { artifacts: vec![learned(HERE, None, "Always")], ..done(&claimed.held) };
@@ -140,14 +139,14 @@ fn an_agent_comes_back<S: Store>(world: World<S>) {
     let back = who("agents/writer", Role::Work, "two");
     let claimed = claim(&world, &back, "second");
     assert_eq!(came(&claimed), [(HERE, 1, false)]);
-    assert_eq!(claimed.playbooks[0].playbook.when, "Always");
+    assert_eq!(claimed.tips[0].tip.when, "Always");
     // Whoever claims what it holds already, such as after a crash, gets the same again.
     assert_eq!(world.claim_named(&back, &claimed.held.task).unwrap(), claimed);
     let renewed = block_on(world.team.renew(&back, &claimed.held, None)).unwrap();
-    assert_eq!(renewed.task.playbooks, claimed.task.playbooks);
+    assert_eq!(renewed.task.tips, claimed.task.tips);
 }
 
-/// Scenario: playbooks: Another agent works in the same scope
+/// Scenario: tips: Another agent works in the same scope
 fn another_agent_works_in_the_same_scope<S: Store>(world: World<S>) {
     learn(&world, &agent("writer"), vec![learned(HERE, None, "Always")]);
     assert_eq!(came(&claim(&world, &agent("reader"), "a")), []);
@@ -160,14 +159,14 @@ fn another_agent_works_in_the_same_scope<S: Store>(world: World<S>) {
     assert_eq!(list(&world.team, &ana())[0].reach, Reach::Proven);
 }
 
-/// Scenario: playbooks: A better version waits
+/// Scenario: tips: A better version waits
 fn a_better_version_waits<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "Always")]);
     world.judge(HERE, 1, Act::Approve);
     learn(&world, &me, vec![learned(HERE, Some(1), "In May")]);
     let mine = claim(&world, &me, "a");
-    assert_eq!((came(&mine), mine.playbooks[0].playbook.when.as_str()), (vec![(HERE, 2, false)], "In May"));
+    assert_eq!((came(&mine), mine.tips[0].tip.when.as_str()), (vec![(HERE, 2, false)], "In May"));
     assert_eq!(came(&claim(&world, &agent("reader"), "b")), [(HERE, 1, true)]);
     let line = list(&world.team, &ana()).remove(0);
     assert_eq!((line.version, line.waits, line.reach), (Version(1), Some(Version(2)), Reach::Proven));
@@ -195,20 +194,20 @@ fn a_refused_version_does_not_end_an_approved_one<S: Store>(world: World<S>) {
     assert_eq!(came(&claim(&world, &agent("reader"), "e")), []);
 }
 
-/// Scenario: playbooks: Many playbooks fit
-fn many_playbooks_fit<S: Store>(world: World<S>) {
+/// Scenario: tips: Many tips fit
+fn many_tips_fit<S: Store>(world: World<S>) {
     let me = agent("writer");
-    let place = |name: &str| format!("prices/playbooks/{name}");
+    let place = |name: &str| format!("prices/tips/{name}");
     let all = ["a", "b", "c", "d", "e", "f"].map(|name| {
         let when = if name == "e" { "Someone wants thursday" } else { "Never" };
         learned(&place(name), None, when)
     });
-    learn(&world, &me, all.into_iter().chain([learned("playbooks/g", None, "Never")]).collect());
-    world.judge("prices/playbooks/f", 1, Act::Approve);
-    world.judge("playbooks/g", 1, Act::Approve);
-    use_it(&world, &me, "good", ("prices/playbooks/c", 1));
+    learn(&world, &me, all.into_iter().chain([learned("tips/g", None, "Never")]).collect());
+    world.judge("prices/tips/f", 1, Act::Approve);
+    world.judge("tips/g", 1, Act::Approve);
+    use_it(&world, &me, "good", ("prices/tips/c", 1));
     world.judge("prices/good", 1, Act::Approve);
-    use_it(&world, &me, "bad", ("prices/playbooks/a", 1));
+    use_it(&world, &me, "bad", ("prices/tips/a", 1));
     world.judge("prices/bad", 1, Act::Refuse);
     let task = NewTask { goal: "Do it by THURSDAY.".into(), scope: Some(key("prices")), ..new("t") };
     let task = world.assign(vec![task]).remove(0);
@@ -216,32 +215,32 @@ fn many_playbooks_fit<S: Store>(world: World<S>) {
     // The approved ones, then the one with a word of the task, then the one that helped, then by key.
     let names: Vec<_> =
         came(&claimed).iter().map(|one| one.0.rsplit('/').next().unwrap().to_owned()).collect();
-    assert_eq!((names.join(""), claimed.task.playbooks.more), ("gfecb".into(), 2));
-    assert_eq!(claimed.playbooks[3].count, Count { helped: 1, judged: 1 });
-    assert_eq!(claimed.playbooks[4].count, Count::default());
+    assert_eq!((names.join(""), claimed.task.tips.more), ("fgecb".into(), 2));
+    assert_eq!(claimed.tips[3].count, Count { helped: 1, judged: 1 });
+    assert_eq!(claimed.tips[4].count, Count::default());
 }
 
-/// Scenario: playbooks: A playbook belongs elsewhere
-fn a_playbook_belongs_elsewhere<S: Store>(world: World<S>) {
+/// Scenario: tips: A tip belongs elsewhere
+fn a_tip_belongs_elsewhere<S: Store>(world: World<S>) {
     let me = agent("writer");
     let places = ["reports", "prices-old", "prices/energy"];
-    learn(&world, &me, places.map(|place| learned(&format!("{place}/playbooks/a"), None, "x")).into());
+    learn(&world, &me, places.map(|place| learned(&format!("{place}/tips/a"), None, "x")).into());
     assert_eq!(came(&claim(&world, &me, "a")), []);
-    learn(&world, &who("agents/writer", Role::Work, "two"), vec![learned("playbooks/all", None, "x")]);
-    assert_eq!(came(&claim(&world, &me, "b")), [("playbooks/all", 1, false)]);
+    learn(&world, &who("agents/writer", Role::Work, "two"), vec![learned("tips/all", None, "x")]);
+    assert_eq!(came(&claim(&world, &me, "b")), [("tips/all", 1, false)]);
     // Those of the workspace come with a task without a scope too.
     let task = world.assign(vec![new("c")]).remove(0);
-    assert_eq!(came(&world.claim_named(&me, &task).unwrap()), [("playbooks/all", 1, false)]);
-    let ask = PlaybooksAsk { scope: Some(key("prices")) };
-    let here = block_on(world.team.playbooks(&me, &ask)).unwrap().playbooks;
-    assert_eq!(here.iter().map(|one| one.key.as_str()).collect::<Vec<_>>(), ["prices/energy/playbooks/a"]);
+    assert_eq!(came(&world.claim_named(&me, &task).unwrap()), [("tips/all", 1, false)]);
+    let ask = TipsAsk { scope: Some(key("prices")) };
+    let here = block_on(world.team.tips(&me, &ask)).unwrap().tips;
+    assert_eq!(here.iter().map(|one| one.key.as_str()).collect::<Vec<_>>(), ["prices/energy/tips/a"]);
 }
 
-/// Scenario: playbooks: A task demands a playbook
-fn a_task_demands_a_playbook<S: Store>(world: World<S>) {
+/// Scenario: tips: A task demands a tip
+fn a_task_demands_a_tip<S: Store>(world: World<S>) {
     let me = agent("writer");
     let hold = |name: &str| -> Held {
-        let task = NewTask { needs_playbook: true, ..new(name) };
+        let task = NewTask { needs_tip: true, ..new(name) };
         world.claim_named(&me, &world.assign(vec![task])[0]).unwrap().held
     };
     let held = hold("a");
@@ -252,23 +251,23 @@ fn a_task_demands_a_playbook<S: Store>(world: World<S>) {
     assert!(why.contains("name one") && why.contains("write one"), "{why}");
     assert_eq!(world.last(), before);
     // To write one in an earlier push of the task is enough.
-    let first = Push { artifacts: vec![learned("playbooks/a", None, "x")], ..nothing(Some(&held)) };
+    let first = Push { artifacts: vec![learned("tips/a", None, "x")], ..nothing(Some(&held)) };
     let held = world.push(&me, &first).unwrap().held.unwrap();
     world.push(&me, &done(&held)).unwrap();
     let held = hold("b");
-    let used = vec![at("playbooks/a", 1)];
+    let used = vec![at("tips/a", 1)];
     world.push(&me, &Push { used, ..done(&held) }).unwrap();
     assert_eq!(world.state(&held.task), State::Done);
 }
 
-/// Scenario: playbooks: An agent names what it never had
+/// Scenario: tips: An agent names what it never had
 fn an_agent_names_what_it_never_had<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "x")]);
     let held = claim(&world, &me, "t").held;
     world.push(&me, &Push { artifacts: vec![made("prices/list", None, "x")], ..nothing(None) }).unwrap();
     let before = world.last();
-    for bad in [at("prices/playbooks/b", 1), at(HERE, 2), at(HERE, 0), at("prices/list", 1)] {
+    for bad in [at("prices/tips/b", 1), at(HERE, 2), at(HERE, 0), at("prices/list", 1)] {
         let used = vec![at(HERE, 1), bad.clone()];
         let push = Push { used, artifacts: vec![made("prices/may", None, "x")], ..done(&held) };
         let refused = world.push(&me, &push).unwrap_err();
@@ -282,10 +281,10 @@ fn an_agent_names_what_it_never_had<S: Store>(world: World<S>) {
     let push = Push { used: vec![at(HERE, 1), at(HERE, 1)], ..nothing(Some(&held)) };
     let held = world.push(&me, &push).unwrap().held.unwrap();
     world.push(&me, &Push { used: vec![at(HERE, 1)], ..done(&held) }).unwrap();
-    assert_eq!(world.task(&held.task).playbooks.used, [at(HERE, 1)]);
+    assert_eq!(world.task(&held.task).tips.used, [at(HERE, 1)]);
 }
 
-/// Scenario: playbooks: A result is approved
+/// Scenario: tips: A result is approved
 fn a_result_is_approved<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "x")]);
@@ -296,28 +295,28 @@ fn a_result_is_approved<S: Store>(world: World<S>) {
     count(&world, 1, 1);
     world.judge("prices/june", 1, Act::Refuse);
     count(&world, 1, 2);
-    assert_eq!(claim(&world, &me, "t").playbooks[0].count, Count { helped: 1, judged: 2 });
+    assert_eq!(claim(&world, &me, "t").tips[0].count, Count { helped: 1, judged: 2 });
     // A newer version of the result is other work.
     let again = Push { artifacts: vec![made("prices/june", Some(1), "better")], ..nothing(None) };
     world.push(&me, &again).unwrap();
     world.judge("prices/june", 2, Act::Approve);
     count(&world, 1, 2);
-    // A person approves the playbook itself. That is no result of the task that wrote it.
+    // A person approves the tip itself. That is no result of the task that wrote it.
     let claimed = claim(&world, &me, "both");
     let used = vec![at(HERE, 1)];
-    let artifacts = vec![learned("prices/playbooks/b", None, "x")];
+    let artifacts = vec![learned("prices/tips/b", None, "x")];
     world.push(&me, &Push { used, artifacts, ..done(&claimed.held) }).unwrap();
-    world.judge("prices/playbooks/b", 1, Act::Approve);
+    world.judge("prices/tips/b", 1, Act::Approve);
     count(&world, 1, 2);
 }
 
-/// Scenario: playbooks: Nobody decided yet
+/// Scenario: tips: Nobody decided yet
 fn nobody_decided_yet<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "x")]);
     let claimed = claim(&world, &me, "t");
     let artifacts = vec![made("prices/may", None, "x")];
-    let note = "The playbook helped".into();
+    let note = "The tip helped".into();
     world.push(&me, &Push { used: vec![at(HERE, 1)], artifacts, note, ..done(&claimed.held) }).unwrap();
     count(&world, 0, 0);
     // An agent that writes a decision past the team is no person, and a comment is no decision.
@@ -333,7 +332,7 @@ fn nobody_decided_yet<S: Store>(world: World<S>) {
     count(&world, 0, 0);
 }
 
-/// Scenario: playbooks: A person changes their mind
+/// Scenario: tips: A person changes their mind
 fn a_person_changes_their_mind<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "x")]);
@@ -352,7 +351,7 @@ fn a_person_changes_their_mind<S: Store>(world: World<S>) {
     count(&world, 0, 1);
 }
 
-/// Scenario: playbooks: Five in a row
+/// Scenario: tips: Five in a row
 fn five_in_a_row<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "x")]);
@@ -389,7 +388,7 @@ fn five_in_a_row<S: Store>(world: World<S>) {
 /// Each task counts once for everyone who worked on it.
 fn the_list_says_who_used_it<S: Store>(world: World<S>) {
     let (writer, reader) = (agent("writer"), agent("reader"));
-    learn(&world, &writer, vec![learned(HERE, None, "x"), learned("prices/playbooks/b", None, "x")]);
+    learn(&world, &writer, vec![learned(HERE, None, "x"), learned("prices/tips/b", None, "x")]);
     use_it(&world, &writer, "one", (HERE, 1));
     use_it(&world, &reader, "two", (HERE, 1));
     // Two copies of one agent and then another agent work on the same task, one after the other.
@@ -409,8 +408,8 @@ fn the_list_says_who_used_it<S: Store>(world: World<S>) {
     }
 }
 
-/// Scenario: playbooks: A playbook was wrong
-fn a_playbook_was_wrong<S: Store>(world: World<S>) {
+/// Scenario: tips: A tip was wrong
+fn a_tip_was_wrong<S: Store>(world: World<S>) {
     let me = agent("writer");
     learn(&world, &me, vec![learned(HERE, None, "x")]);
     for name in ["r1", "r2", "r3"] {
@@ -441,21 +440,21 @@ fn a_playbook_was_wrong<S: Store>(world: World<S>) {
     assert!(block_on(world.team.inbox(&me)).unwrap().person.is_none());
 }
 
-/// The results of a task go to the next one. A playbook that no person has seen must not.
+/// The results of a task go to the next one. A tip that no person has seen must not.
 fn a_shadow_goes_to_nobody_by_the_next_task<S: Store>(world: World<S>) {
     let tasks = world.assign(vec![new("one"), common::after("two", &["one"])]);
     let held = world.claim_named(&agent("writer"), &tasks[0]).unwrap().held;
-    let artifacts = vec![made("may", None, "x"), learned("playbooks/a", None, "x")];
+    let artifacts = vec![made("may", None, "x"), learned("tips/a", None, "x")];
     world.push(&agent("writer"), &Push { artifacts, ..done(&held) }).unwrap();
     let next = world.claim_named(&agent("reader"), &tasks[1]).unwrap();
     assert_eq!((next.task.inputs.len(), came(&next)), (1, vec![]));
 }
 
 /// Another agent writes something else at the same key. That is only its proposal.
-fn a_plain_fact_hides_no_playbook<S: Store>(world: World<S>) {
+fn a_plain_fact_hides_no_tip<S: Store>(world: World<S>) {
     learn(&world, &agent("writer"), vec![learned(HERE, None, "x")]);
     world.judge(HERE, 1, Act::Approve);
-    let push = Push { artifacts: vec![made(HERE, Some(1), "no playbook")], ..nothing(None) };
+    let push = Push { artifacts: vec![made(HERE, Some(1), "no tip")], ..nothing(None) };
     world.push(&agent("other"), &push).unwrap();
     assert_eq!(came(&claim(&world, &agent("reader"), "a")), [(HERE, 1, true)]);
     // Neither can it give anyone else its own words.
@@ -464,7 +463,7 @@ fn a_plain_fact_hides_no_playbook<S: Store>(world: World<S>) {
     assert_eq!(came(&claim(&world, &agent("other"), "c")), [(HERE, 3, false)]);
 }
 
-/// The place of a playbook can hold anything, and the list holds only playbooks.
+/// The place of a tip can hold anything, and the list holds only tips.
 fn one_that_cannot_help_stops_nobody<S: Store>(world: World<S>) {
     world.put(HERE, factkeep_contract::Fact::new(5, Kind::Observed, Status::Supported));
     assert_eq!(came(&claim(&world, &agent("writer"), "a")), []);

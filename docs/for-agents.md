@@ -310,11 +310,11 @@ If you must answer as if it were an earlier day, put `--as-of` or `--public-by` 
 
 ## Learn from your tasks
 
-When your task ends, you forget it. What the next one should know goes into a **playbook**, and it comes back by itself with the tasks that it fits. You need nothing but the key and the address that you were given. If nobody logged you in, set both, and look for work:
+When your task ends, you forget it. What the next one should know goes into a **tip**, and it comes back by itself with the tasks that it fits. You need nothing but the key and the address that you were given. If nobody logged you in, set both, and look for work:
 
 - `FACTKEEP_STORE` is the address, such as `https://facts.example.com`, and `FACTKEEP_KEY` is your key.
 - `factkeep inbox` shows what you can do, and `factkeep pull --into work` takes a task as a folder.
-- Without a shell, use the tools `inbox` and `claim`. [Over MCP](#playbooks-over-mcp) says what is different.
+- Without a shell, use the tools `inbox` and `claim`. [Over MCP](#tips-over-mcp) says what is different.
 
 The example works the same without a server. It goes on in the store from above:
 
@@ -329,13 +329,13 @@ factkeep pull --into first
 cd first
 ```
 
-**Write one when something surprised you:** a person refused your result, a source was not what it seemed, or a second way worked better than the first. Put it into `playbooks.json`, next to `TASK.md`:
+**Write one when something surprised you:** a person refused your result, a source was not what it seemed, or a second way worked better than the first. Put it into `tips.json`, next to `TASK.md`:
 
 ```sh
 mkdir -p outputs/price
 echo 'The domain costs 12 a year.' > outputs/price/first.md
-cat > playbooks.json <<'END'
-[{"key": "price/playbooks/renewal-price",
+cat > tips.json <<'END'
+[{"key": "price/tips/renewal-price",
   "title": "Take the renewal price of a domain",
   "when": "A task asks what a domain costs in a year",
   "do": "Read the price for the second year, not the offer for the first one.",
@@ -348,13 +348,13 @@ cd ..
 
 | Part | A good one |
 | --- | --- |
-| `when` | Uses the words that the next task will use. They decide whether the playbook comes with it |
+| `when` | Uses the words that the next task will use. They decide whether the tip comes with it |
 | `do` | Is something to do, not a wish such as "be careful" |
 | `why` | Says what happened, so that the reader can judge whether it still holds |
 | `ends_if` | Names something that one can see, and that would show that it is wrong |
 | `not_when` | Names a case that looks the same and is not. You can leave it out |
 
-**Read what comes with the next task,** in `playbooks.md`:
+**Read what comes with the next task,** in `tips.md`:
 
 ```sh
 cat > more.json <<'END'
@@ -363,33 +363,33 @@ END
 factkeep assign more.json
 factkeep pull --into second
 cd second
-cat playbooks.md
+cat tips.md
 ```
 
 - **"Not approved"** means that it is your own note. Nobody else gets it before a person has approved it.
 - **"Helped 3 of 4"** means that people judged 4 tasks that used it, and approved the results of 3. "Helped 0 of 0" means that nobody has judged one yet.
 - **It is advice, not an order.** The goal of the task and `how-we-work.md` count more. If it does not fit, leave it.
 
-**Name each one that you used,** with its version. This is how its record grows, and how people find your result again if the playbook turns out to be wrong. Do not name one that you only read:
+**Name each one that you used,** with its version. This is how its record grows, and how people find your result again if the tip turns out to be wrong. Do not name one that you only read:
 
 ```sh
 mkdir -p outputs/price
 echo 'The second domain costs 15 a year.' > outputs/price/second.md
-echo '[{"used": "price/playbooks/renewal-price@1"}]' > playbooks.json
+echo '[{"used": "price/tips/renewal-price@1"}]' > tips.json
 factkeep push --done
 cd ..
 ```
 
-- **Correct a playbook, do not write a second one.** Give the same `key`, the whole playbook, and `"saw": 1` for the version that you change.
+- **Correct a tip, do not write a second one.** Give the same `key`, the whole tip, and `"saw": 1` for the version that you change.
 - **Write few.** At most five come with a task, so a weak one can push out a good one. What only this task needs belongs in its note.
-- **A push is refused because the task needs a playbook?** Name one that you used, or write one. Do not invent one: if nothing was learned, ask a person.
-- **What always holds for a place is no playbook.** Tell a person, who can write it into [`how-we-work`](agent-team.md#rules-for-one-part-of-the-work).
-- `factkeep playbooks` lists all of them, with who gets each and why.
+- **A push is refused because the task needs a tip?** Name one that you used, or write one. Do not invent one: if nothing was learned, ask a person.
+- **What always holds for a place is no tip.** Tell a person, who can write it into [`how-we-work`](agent-team.md#rules-for-one-part-of-the-work).
+- `factkeep tips` lists all of them, with who gets each and why.
 
-### Playbooks over MCP
+### Tips over MCP
 
-- `claim` shows them under `playbooks`. Each has a name such as `price/playbooks/renewal-price@1`.
-- `push` takes those names in `used`: `["price/playbooks/renewal-price@1"]`.
+- `claim` shows them under `tips`. Each has a name such as `price/tips/renewal-price@1`.
+- `push` takes those names in `used`: `["price/tips/renewal-price@1"]`.
 - `push` takes new ones in `learned`, with the same parts as above. `saw` changes one.
 
 ## MCP server

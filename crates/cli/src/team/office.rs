@@ -12,8 +12,8 @@ use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, GiveUp, Held,
-    Inbox, Judge, Line, Outbox, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Role, Stage,
-    ToolList, TriggerAsk, Triggered, Who,
+    Inbox, Judge, Line, Outbox, Push, Pushed, Queried, Query, Role, Stage, TipList, TipsAsk, ToolList,
+    TriggerAsk, Triggered, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version};
@@ -210,12 +210,10 @@ impl Office {
         }
     }
 
-    pub fn playbooks(&self, ask: &PlaybooksAsk) -> Answered<PlaybookList> {
+    pub fn tips(&self, ask: &TipsAsk) -> Answered<TipList> {
         match &self.side {
-            Side::Here { team, who, .. } => {
-                block_on(team.playbooks(who, ask)).map_err(|error| refused(&error))
-            }
-            Side::There(client) => client.ask("/v1/team/playbooks", &json!(ask)),
+            Side::Here { team, who, .. } => block_on(team.tips(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => client.ask("/v1/team/tips", &json!(ask)),
         }
     }
 

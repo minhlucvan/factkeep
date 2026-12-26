@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use common::{agent, ana, block_on, done, in_a_file, key, made, new, nothing};
 use factkeep_app::Fields;
-use factkeep_contract::{Act, Author, Expected, Kind, Playbooks, State, Store, Task, Write};
+use factkeep_contract::{Act, Author, Expected, Kind, State, Store, Task, Tips, Write};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
 use factkeep_team::shapes::{BoardAsk, ClaimAsk, Made, NewTask, Push, Role};
@@ -54,10 +54,10 @@ fn speed() {
                 inputs: Vec::new(),
                 scope: None,
                 applies: Vec::new(),
-                // Every finished task used one of 20 playbooks.
-                playbooks: Playbooks {
-                    used: vec![common::at(&format!("books/playbooks/p{}", n % 20), 1)],
-                    ..Playbooks::default()
+                // Every finished task used one of 20 tips.
+                tips: Tips {
+                    used: vec![common::at(&format!("books/tips/p{}", n % 20), 1)],
+                    ..Tips::default()
                 },
                 question: None,
                 reason: None,
@@ -136,11 +136,11 @@ fn speed() {
     measure("board, a page in the middle", RUNS, || drop(block_on(world.team.board(&ana(), &far)).unwrap()));
 
     for n in 0..20 {
-        let text = json!({"_playbook": {"title": format!("Book {n}"), "when": "Always", "do": "It", "why": "So",
+        let text = json!({"_tip": {"title": format!("Book {n}"), "when": "Always", "do": "It", "why": "So",
             "ends_if": "Never"}});
-        let book = Made { key: key(&format!("books/playbooks/p{n}")), saw: None, artifact: text };
+        let book = Made { key: key(&format!("books/tips/p{n}")), saw: None, artifact: text };
         world.push(&ana(), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
-        world.judge(&format!("books/playbooks/p{n}"), 1, Act::Approve);
+        world.judge(&format!("books/tips/p{n}"), 1, Act::Approve);
     }
     for part in 0..2 {
         let results =
@@ -152,15 +152,11 @@ fn speed() {
     let mut tasks = world.assign((0..RUNS).map(scoped).collect()).into_iter();
     let mut learned = || {
         let claimed = world.claim_named(&me, &tasks.next().unwrap()).unwrap();
-        assert_eq!((claimed.playbooks.len(), claimed.playbooks[0].count.judged), (5, 100));
+        assert_eq!((claimed.tips.len(), claimed.tips[0].count.judged), (5, 100));
     };
-    measure(
-        "the first claim with 20 playbooks, each used by 5,000 tasks and judged 100 times",
-        1,
-        &mut learned,
-    );
+    measure("the first claim with 20 tips, each used by 5,000 tasks and judged 100 times", 1, &mut learned);
     measure("the next ones", RUNS - 1, &mut learned);
-    measure("inbox of a person, with these playbooks", RUNS, || {
+    measure("inbox of a person, with these tips", RUNS, || {
         drop(block_on(world.team.inbox(&ana())).unwrap());
     });
 

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A document needs no task
-`push` SHALL take documents and facts without a claim from every key that may work. They SHALL be proposed and wait for a person. The end of a task and the playbooks that were used SHALL need the claim. The limit on the size of the tools MUST stay as it is.
+`push` SHALL take documents and facts without a claim from every key that may work. They SHALL be proposed and wait for a person. The end of a task and the tips that were used SHALL need the claim. The limit on the size of the tools MUST stay as it is.
 
 #### Scenario: The tasks are in another program
 - **GIVEN** an agent whose tasks come from elsewhere, and that has never claimed one here

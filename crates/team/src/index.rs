@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Playbook,
-    Question, Record, Review, State, Status, Task, Timestamp, Unreadable, Version,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Question, Record,
+    Review, State, Status, Task, Timestamp, Tip, Unreadable, Version,
 };
 use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
 
@@ -51,7 +51,7 @@ pub(crate) struct Entry {
     state: State,
     changed_at: Timestamp,
     pub held_by: Vec<Holder>,
-    /// The playbooks that its work used, and what it gave. Both are empty if it used none.
+    /// The tips that its work used, and what it gave. Both are empty if it used none.
     used: Vec<Dependency>,
     outputs: Vec<Dependency>,
 }
@@ -98,13 +98,13 @@ pub(crate) struct Index {
     looked_up: HashMap<Key, (Version, Version, bool)>,
     /// The newest version of each fact, without those below `sys`.
     versions: HashMap<Key, Version>,
-    /// What lies where playbooks are, whatever it holds.
+    /// What lies where tips are, whatever it holds.
     books: BTreeSet<Key>,
     /// The same for bundles of tools.
     bundles: BTreeSet<Key>,
-    /// The tasks that used a playbook, in any version.
+    /// The tasks that used a tip, in any version.
     uses: HashMap<Key, BTreeSet<Key>>,
-    /// What was read about a playbook, or about a result of a task that used one, when it and its newest decision had
+    /// What was read about a tip, or about a result of a task that used one, when it and its newest decision had
     /// these versions.
     read: HashMap<Key, (Seen, Known)>,
     /// What was found out about an agent when it and its newest decision had these versions.
@@ -115,19 +115,19 @@ pub(crate) struct Index {
 /// The newest version of a fact, and of the decision about it.
 pub(crate) type Seen = (Option<Version>, Option<Version>);
 
-/// What a person said about each version of a fact, and which of its versions are playbooks, the oldest first, with who
+/// What a person said about each version of a fact, and which of its versions are tips, the oldest first, with who
 /// wrote each.
 #[derive(Clone, Default)]
 pub(crate) struct Known {
     pub said: Verdicts,
-    pub books: Arc<Vec<(Version, Option<String>, Playbook)>>,
+    pub books: Arc<Vec<(Version, Option<String>, Tip)>>,
 }
 
 impl Known {
     pub fn new(versions: &[Record], decisions: &[Record]) -> Self {
         let book = |record: &Record| {
-            let playbook = Playbook::read(&record.fact)?.ok()?;
-            Some((record.version, name(record.by.clone()), playbook))
+            let tip = Tip::read(&record.fact)?.ok()?;
+            Some((record.version, name(record.by.clone()), tip))
         };
         let books = Arc::new(versions.iter().filter_map(book).collect());
         Self { said: verdicts(versions, decisions, by_a_person), books }
@@ -225,18 +225,18 @@ impl Index {
             let worked = self.worked.entry(by.clone()).or_default();
             worked.insert((*at, key.clone(), instance.clone()));
         }
-        for used in &task.playbooks.used {
+        for used in &task.tips.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
         }
-        for output in task.outputs.iter().chain(&task.playbooks.learned) {
+        for output in task.outputs.iter().chain(&task.tips.learned) {
             let made = self.made.entry(output.key.clone()).or_insert((output.version, key.clone()));
             if made.0 < output.version {
                 *made = (output.version, key.clone());
             }
         }
         let entry = Entry {
-            outputs: if task.playbooks.used.is_empty() { Vec::new() } else { task.outputs },
-            used: task.playbooks.used,
+            outputs: if task.tips.used.is_empty() { Vec::new() } else { task.outputs },
+            used: task.tips.used,
             version,
             title: task.title,
             agent: task.agent,
@@ -271,7 +271,7 @@ impl Index {
     fn take_fact(&mut self, record: Record) {
         let Record { key, version, commit, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
-        if Playbook::is_place(&key) {
+        if Tip::is_place(&key) {
             self.books.insert(key.clone());
         }
         if Bundle::is_place(&key) {
@@ -554,7 +554,7 @@ impl Index {
         (self.versions.get(key).copied(), self.decided.get(key).map(|decision| decision.version))
     }
 
-    /// What lies in these places for playbooks.
+    /// What lies in these places for tips.
     pub fn books_in(&self, places: &[Key]) -> Vec<Key> {
         let place = |place: &Key| {
             let first = below(place.as_str(), "0");
@@ -566,7 +566,7 @@ impl Index {
         places.iter().flat_map(place).collect()
     }
 
-    /// Everything that lies where playbooks are, in this scope or anywhere.
+    /// Everything that lies where tips are, in this scope or anywhere.
     pub fn all_books(&self, scope: Option<&Key>) -> Vec<Key> {
         self.books.iter().filter(|key| scope.is_none_or(|scope| key.is_within(scope))).cloned().collect()
     }
@@ -607,7 +607,7 @@ impl Index {
         found
     }
 
-    /// The playbooks that some task used and that a person decided about.
+    /// The tips that some task used and that a person decided about.
     pub fn judged_books(&self) -> Vec<Key> {
         self.uses.keys().filter(|key| self.decided.contains_key(*key)).cloned().collect()
     }
@@ -635,7 +635,7 @@ impl Index {
         self.uses.get(book).into_iter().flatten().filter_map(|task| self.tasks.get(task))
     }
 
-    /// Who worked on tasks that used a playbook, in any version, each with how many tasks.
+    /// Who worked on tasks that used a tip, in any version, each with how many tasks.
     pub fn used_by(&self, book: &Key) -> BTreeMap<String, usize> {
         let mut used_by = BTreeMap::new();
         for entry in self.tasks_with(book) {
@@ -647,7 +647,7 @@ impl Index {
         used_by
     }
 
-    /// The results that a person may have decided about, of all tasks that used one of these playbooks.
+    /// The results that a person may have decided about, of all tasks that used one of these tips.
     pub fn judged_results(&self, books: &[Key]) -> Vec<Key> {
         let results = books.iter().flat_map(|book| self.tasks_with(book)).flat_map(|entry| &entry.outputs);
         let results: BTreeSet<_> = results.map(|one| &one.key).collect();
@@ -658,13 +658,13 @@ impl Index {
         self.read.get(&result.key)?.1.said.get(&result.version).copied()
     }
 
-    /// How each task that used a playbook ended, as far as a person decided.
+    /// How each task that used a tip ended, as far as a person decided.
     pub fn outcomes(&self, book: &Key) -> Vec<Outcome> {
         let ended = |entry: &Entry| outcome(entry.outputs.iter().filter_map(|result| self.said_of(result)));
         self.tasks_with(book).filter_map(ended).collect()
     }
 
-    /// The results of tasks that used a version of a playbook that a person refused, if no person has decided about the
+    /// The results of tasks that used a version of a tip that a person refused, if no person has decided about the
     /// result since. Each is there once.
     pub fn doubts(&self, books: &[Key]) -> BTreeMap<Dependency, Dependency> {
         let mut doubts = BTreeMap::new();

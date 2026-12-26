@@ -60,7 +60,7 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .chain svg { display: block; margin: 0 auto; }
 .arrow { fill: none; stroke: var(--soft); stroke-width: 1.5; }
 .arrow.asked { stroke-dasharray: 4 4; }
-.tip { fill: var(--soft); }
+.arrow-head { fill: var(--soft); }
 .node rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
 .node:hover rect { fill: var(--rise); }
 .node.own rect { stroke: var(--act); stroke-width: 2.5; fill: var(--act-soft); }
@@ -111,13 +111,13 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .origin { margin: .1rem 0 .6rem; }
 .team > .soft + .cards { margin-top: 1rem; }
 .opened .block, .opened .block > *, .opened .was { margin-block: 0; }
-.playbook h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
-.playbook h3 { margin: .9rem 0 .2rem; font-size: 14px; }
-.playbook > * + * { margin-top: .5rem; }
-.playbook .facts-of { margin-top: .8rem; }
-.playbook dd { margin: 0; }
-.playbook .newer { margin-top: 1.2rem; padding-top: .4rem; border-top: 1px solid var(--line); }
-.playbook .changed { margin-left: .5rem; color: var(--act); font-size: 12px; }
+.tip h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.tip h3 { margin: .9rem 0 .2rem; font-size: 14px; }
+.tip > * + * { margin-top: .5rem; }
+.tip .facts-of { margin-top: .8rem; }
+.tip dd { margin: 0; }
+.tip .newer { margin-top: 1.2rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.tip .changed { margin-left: .5rem; color: var(--act); font-size: 12px; }
 .origin + .alert { margin-bottom: .6rem; }
 
 /* Start */

@@ -25,9 +25,9 @@ pub struct List {
     /// The pages that apply to its scope, in one file, if there are any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pages: Option<OnDisk>,
-    /// The playbooks that came with it, in one file, if there are any.
+    /// The tips that came with it, in one file, if there are any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub playbooks: Option<OnDisk>,
+    pub tips: Option<OnDisk>,
     /// What the agent does, if the task is a question to a tool.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<OnDisk>,
@@ -62,7 +62,7 @@ pub struct List {
 impl List {
     /// The files that lie beside the task, for the agent to read.
     pub(super) fn beside(&self) -> impl Iterator<Item = &OnDisk> {
-        [&self.pages, &self.playbooks, &self.instructions, &self.question].into_iter().flatten()
+        [&self.pages, &self.tips, &self.instructions, &self.question].into_iter().flatten()
     }
 }
 

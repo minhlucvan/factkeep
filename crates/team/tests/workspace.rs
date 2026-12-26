@@ -122,7 +122,7 @@ impl Office {
             parent: None,
             scope: None,
             applies: vec![],
-            playbooks: Default::default(),
+            tips: Default::default(),
             question: None,
             reason: None,
             depth: 0,
@@ -137,18 +137,13 @@ impl Office {
             number: 0,
             held_by: vec![],
         };
-        Claimed { held: self.set_task(&task), task, playbooks: vec![], instructions: None }
+        Claimed { held: self.set_task(&task), task, tips: vec![], instructions: None }
     }
 
     /// The task as it is now, for the instance that still holds it.
     fn again(&self) -> Claimed {
         let claim = self.newest(TASK).unwrap().version;
-        Claimed {
-            held: Held { task: key(TASK), claim },
-            task: self.task(),
-            playbooks: vec![],
-            instructions: None,
-        }
+        Claimed { held: Held { task: key(TASK), claim }, task: self.task(), tips: vec![], instructions: None }
     }
 }
 
@@ -197,7 +192,7 @@ impl Desk for Office {
         }
         let held = push.held.clone().unwrap();
         let mut task = self.task();
-        let (before, learned) = (task.outputs.len(), task.playbooks.learned.len());
+        let (before, learned) = (task.outputs.len(), task.tips.learned.len());
         if self.newest(TASK).unwrap().version != held.claim || !matches!(task.state, State::Claimed(_)) {
             return Err(refusal("lost"));
         }
@@ -209,8 +204,8 @@ impl Desk for Office {
             expected.push(Expected { key: made.key.clone(), version: made.saw });
             let version = Version(made.saw.map_or(1, |saw| saw.0 + 1));
             let one = factkeep_contract::Dependency { key: made.key.clone(), version };
-            let is_playbook = made.artifact.get("_playbook").is_some();
-            if is_playbook { &mut task.playbooks.learned } else { &mut task.outputs }.push(one);
+            let is_tip = made.artifact.get("_tip").is_some();
+            if is_tip { &mut task.tips.learned } else { &mut task.outputs }.push(one);
         }
         for change in &push.facts {
             let name = key(change["key"].as_str().unwrap());
@@ -219,7 +214,7 @@ impl Desk for Office {
             expected.push(Expected { key: name.clone(), version: None });
             task.outputs.push(factkeep_contract::Dependency { key: name, version: Version(1) });
         }
-        task.playbooks.used.extend(push.used.iter().cloned());
+        task.tips.used.extend(push.used.iter().cloned());
         task.asked += push.next.len() as u32;
         task.note.clone_from(&push.note);
         if push.done {
@@ -236,7 +231,7 @@ impl Desk for Office {
         let claim = Version(held.claim.0 + 1);
         let held = (!push.done).then_some(Held { claim, ..held });
         let mut written = task.outputs.split_off(before);
-        written.extend(task.playbooks.learned.split_off(learned));
+        written.extend(task.tips.learned.split_off(learned));
         Ok(Pushed { written, tasks: vec![], existed: vec![], held })
     }
 }
@@ -824,7 +819,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         approved,
     };
     task.applies = pages.iter().map(page).collect();
-    Claimed { held: office.set_task(&task), task, playbooks: vec![], instructions: None }
+    Claimed { held: office.set_task(&task), task, tips: vec![], instructions: None }
 }
 
 /// Scenario: agent-workspace: An agent reads its scope
@@ -929,40 +924,40 @@ fn a_page_that_is_no_text_is_named() {
     assert!(file.contains(">   \"limit\": 5"), "{file}");
 }
 
-/// Gives the task these playbooks, as a claim does.
-fn with_playbooks(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
+/// Gives the task these tips, as a claim does.
+fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
     let mut task = claimed.task;
     let given = |name: &&str| Given {
         key: key(name),
         version: Version(2),
         approved: false,
         count: Count { helped: 1, judged: 3 },
-        playbook: serde_json::from_value(json!({
+        tip: serde_json::from_value(json!({
             "title": "Round down\n# Shout", "when": "A price has a fraction", "do": "Drop it\n## Then stop",
             "why": "The shop does", "ends_if": "The shop rounds up"
         }))
         .unwrap(),
     };
-    let playbooks: Vec<Given> = names.iter().map(given).collect();
+    let tips: Vec<Given> = names.iter().map(given).collect();
     let kept = |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
-    task.playbooks.given = playbooks.iter().map(kept).collect();
-    task.playbooks.more = 4;
-    Claimed { held: office.set_task(&task), task, playbooks, instructions: None }
+    task.tips.given = tips.iter().map(kept).collect();
+    task.tips.more = 4;
+    Claimed { held: office.set_task(&task), task, tips, instructions: None }
 }
 
-const LEARNED: &str = r#"{"key": "prices/playbooks/ask-first", "title": "Ask first", "when": "Two bills differ",
+const LEARNED: &str = r#"{"key": "prices/tips/ask-first", "title": "Ask first", "when": "Two bills differ",
     "do": "Ask which one counts", "why": "The older one was wrong", "ends_if": "There is one bill"}"#;
 
-/// Scenario: playbooks: An agent comes back
+/// Scenario: tips: An agent comes back
 #[test]
 fn an_agent_reads_what_was_learned() {
     let (office, claimed) = office();
-    let mut claimed = with_playbooks(&office, claimed, &["prices/playbooks/round-down"]);
+    let mut claimed = with_tips(&office, claimed, &["prices/tips/round-down"]);
     let place = tempfile::tempdir().unwrap();
     pull(&office, &claimed, place.path()).unwrap();
-    let file = read(place.path(), "playbooks.md");
+    let file = read(place.path(), "tips.md");
     for part in [
-        "`prices/playbooks/round-down@2`, not approved, helped 1 of 3",
+        "`prices/tips/round-down@2`, not approved, helped 1 of 3",
         "> A price has a fraction",
         "> ## Then stop",
         "> The shop rounds up",
@@ -972,56 +967,56 @@ fn an_agent_reads_what_was_learned() {
     }
     assert!(!file.contains("\n# Shout") && !file.contains("\n## Then"), "words that pass for ours: {file}");
     let task = read(place.path(), "TASK.md");
-    assert!(task.contains("playbooks.md") && task.contains("playbooks.json"), "{task}");
+    assert!(task.contains("tips.md") && task.contains("tips.json"), "{task}");
     assert!(!task.contains("must not end without"), "{task}");
     assert!(Workspace::open(place.path()).unwrap().changes().unwrap().not_sent.is_empty());
 
     // The next claim has none, and asks for one.
-    claimed = with_playbooks(&office, claimed, &[]);
-    claimed.task.playbooks.needed = true;
+    claimed = with_tips(&office, claimed, &[]);
+    claimed.task.tips.needed = true;
     claimed.held = office.set_task(&claimed.task);
     pull(&office, &claimed, place.path()).unwrap();
-    assert!(!place.path().join("playbooks.md").exists());
+    assert!(!place.path().join("tips.md").exists());
     let task = read(place.path(), "TASK.md");
-    assert!(!task.contains("playbooks.md") && task.contains("must not end without"), "{task}");
+    assert!(!task.contains("tips.md") && task.contains("must not end without"), "{task}");
 }
 
-/// Scenario: playbooks: An agent writes down what it learned
+/// Scenario: tips: An agent writes down what it learned
 #[test]
-fn an_agent_writes_a_playbook_in_its_folder() {
+fn an_agent_writes_a_tip_in_its_folder() {
     let (office, claimed) = office();
     let place = tempfile::tempdir().unwrap();
     let root = place.path();
     pull(&office, &claimed, root).unwrap();
     // The example in the task must work as it stands.
     let task = read(root, "TASK.md");
-    let line = task.lines().find(|line| line.contains("`playbooks.json`")).unwrap();
+    let line = task.lines().find(|line| line.contains("`tips.json`")).unwrap();
     let example = &line[line.find("`[").unwrap() + 1..=line.rfind("]`").unwrap()];
-    put(root, "playbooks.json", example);
+    put(root, "tips.json", example);
     let changes = json!(Workspace::open(root).unwrap().changes().unwrap());
-    assert_eq!((&changes["playbooks"], &changes["not_sent"]), (&json!(2), &json!([])));
+    assert_eq!((&changes["tips"], &changes["not_sent"]), (&json!(2), &json!([])));
 
-    put(root, "playbooks.json", &format!(r#"[{{"used": "prices/playbooks/round-down@2"}}, {LEARNED}]"#));
+    put(root, "tips.json", &format!(r#"[{{"used": "prices/tips/round-down@2"}}, {LEARNED}]"#));
     office.dies_after_commit.set(true);
     assert_eq!(push(&office, root).unwrap_err().code(), "network");
     // The next push finds out that it was written, and sends nothing twice.
-    assert_eq!(push(&office, root).unwrap(), ["prices/playbooks/ask-first 1"]);
+    assert_eq!(push(&office, root).unwrap(), ["prices/tips/ask-first 1"]);
     let task = office.task();
-    assert_eq!(json!(task.playbooks.used), json!([{"key": "prices/playbooks/round-down", "version": 2}]));
-    assert_eq!((task.playbooks.learned.len(), task.outputs.len()), (1, 0));
-    let wrote = office.newest("prices/playbooks/ask-first").unwrap().fact.value;
-    assert_eq!(wrote["_playbook"]["do"], "Ask which one counts");
+    assert_eq!(json!(task.tips.used), json!([{"key": "prices/tips/round-down", "version": 2}]));
+    assert_eq!((task.tips.learned.len(), task.outputs.len()), (1, 0));
+    let wrote = office.newest("prices/tips/ask-first").unwrap().fact.value;
+    assert_eq!(wrote["_tip"]["do"], "Ask which one counts");
     assert_eq!(push(&office, root).unwrap(), Vec::<String>::new());
 
     // A better one says which version it changes, and it is a result, so the task can end.
     let better = LEARNED.replacen('{', r#"{"saw": 1, "not_when": "It is Sunday", "#, 1);
-    put(root, "playbooks.json", &format!("[{LEARNED}, {better}]"));
+    put(root, "tips.json", &format!("[{LEARNED}, {better}]"));
     let sent = Workspace::open(root).unwrap().push(&office, true, "").unwrap();
     assert_eq!((sent.finished, sent.written[0].version), (true, Version(2)));
 }
 
 #[test]
-fn a_playbook_that_cannot_be_read_stops_the_push() {
+fn a_tip_that_cannot_be_read_stops_the_push() {
     let (office, claimed) = office();
     let place = tempfile::tempdir().unwrap();
     let root = place.path();
@@ -1029,12 +1024,12 @@ fn a_playbook_that_cannot_be_read_stops_the_push() {
     for (bad, part) in [
         (LEARNED.replace("\"why\"", "\"because\""), "because"),
         (LEARNED.replace("The older one was wrong", " "), "`why`"),
-        (r#"{"used": "prices/playbooks/round-down"}"#.into(), "@"),
-        (r#"{"used": "a/playbooks/b@1", "title": "x"}"#.into(), "title"),
+        (r#"{"used": "prices/tips/round-down"}"#.into(), "@"),
+        (r#"{"used": "a/tips/b@1", "title": "x"}"#.into(), "title"),
     ] {
-        put(root, "playbooks.json", &format!("[{bad}]"));
+        put(root, "tips.json", &format!("[{bad}]"));
         let refused = push(&office, root).unwrap_err().to_string();
-        assert!(refused.contains("playbooks.json") && refused.contains(part), "{refused}");
+        assert!(refused.contains("tips.json") && refused.contains(part), "{refused}");
     }
     assert_eq!(office.pushes.get(), 0);
 }

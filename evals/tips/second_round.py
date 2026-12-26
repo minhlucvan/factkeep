@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Do playbooks help on a second round of like tasks? The rules are in RULES.md. FACTKEEP_BIN names the program to test.
+"""Do tips help on a second round of like tasks? The rules are in RULES.md. FACTKEEP_BIN names the program to test.
 
   second_round.py run --seed 2000 --model claude-haiku-5-5 --out DIR     all three arms of a seed
   second_round.py report DIR...
@@ -27,14 +27,14 @@ import agents  # noqa: E402
 import api  # noqa: E402
 import check  # noqa: E402
 
-ARMS = ("playbooks", "none", "notes")
+ARMS = ("tips", "none", "notes")
 PROMPT = "Read TASK.md and do the task."
 SCHEMA = {"type": "object", "properties": {"handed_in": {"type": "boolean"}, "note": {"type": "string"}}, "required": ["handed_in", "note"]}
 CROWD, AGAIN = 8, 3
 SHOPS = "oak elm ash fir yew lime rowan alder birch cedar hazel maple aspen larch beech holly".split()
 NOBODY = " Nobody can answer questions today. If something is unclear, decide yourself and say so in the note."
-KEEP = " Read shop/notes first: it says what was learned in earlier tasks. Add to it what the next one should know. Write no playbook."
-READ = " Read shop/notes first: it says what was learned in earlier tasks. Write no playbook."
+KEEP = " Read shop/notes first: it says what was learned in earlier tasks. Add to it what the next one should know. Write no tip."
+READ = " Read shop/notes first: it says what was learned in earlier tasks. Write no tip."
 
 
 # ---------- the work, and its right answers
@@ -132,6 +132,7 @@ ALIKE, PLAIN = {"fair": "takings", "glasses": "stock"}, ("orders", "bills")
 
 def world(seed):
     """The tasks of both rounds: {name: {kind, title, goal, columns, rows, right, slip}}."""
+    # The old word stays here: another one would draw other tasks than those that the rules were written for.
     rng, rounds = random.Random(f"playbooks {seed}"), []
     for wording, times in ((3, 1), (4, AGAIN)):
         made = {}
@@ -205,12 +206,12 @@ class Shop:
         return answer.body
 
     def ask(self, agent, tasks, more="", reads=()):
-        """Writes the lists and asks for the tasks. `tasks`: name -> (title, goal, list or None, demands a playbook)."""
+        """Writes the lists and asks for the tasks. `tasks`: name -> (title, goal, list or None, demands a tip)."""
         lists = [{"key": f"shop/lists/{n}", "artifact": {"title": f"List for {title}", "body": {"table": {"columns": t["columns"], "rows": t["rows"]}}}} for n, (title, _, t, _) in tasks.items() if n.count("again") == 0]
         if lists:
             self.must(self.boss.push(artifacts=lists))
         base = lambda n: n.removesuffix("-again")
-        made = self.must(self.boss.assign([{"name": n, "title": title, "for": f"agents/{agent}", "scope": "shop", "needs_playbook": demand, "inputs": [{"key": f"shop/lists/{base(n)}"}, *({"key": k} for k in reads)],
+        made = self.must(self.boss.assign([{"name": n, "title": title, "for": f"agents/{agent}", "scope": "shop", "needs_tip": demand, "inputs": [{"key": f"shop/lists/{base(n)}"}, *({"key": k} for k in reads)],
                                             "goal": f"{goal} Write only the number into the document shop/results/{n}.{NOBODY}{more}"} for n, (title, goal, _, demand) in tasks.items()]))
         return dict(zip(tasks, made["tasks"]))
 
@@ -238,10 +239,10 @@ class Shop:
         return check.Check(self.server.store("team"), self.server.files("team"))
 
     def books(self):
-        """The newest version of each playbook: its text, and which habits it holds."""
+        """The newest version of each tip: its text, and which habits it holds."""
         found = {}
         for key, rows in self.read().history.items():
-            book = check.value(rows[-1], "_playbook")
+            book = check.value(rows[-1], "_tip")
             if book:
                 text = "\n".join(str(v) for v in book.values())
                 found[key] = {"text": text, "holds": [k for k in HABITS if holds(text, k)]}
@@ -257,7 +258,7 @@ def text_of(looked, key, version):
     return text if isinstance(text, str) else json.dumps(held.get("_artifact", {}).get("body", held) if isinstance(held, dict) else held)
 
 
-LOOKS = re.compile(r"\bfactkeep\b[^\n|;&]*\s(playbooks|find|get|history|explain|check)\b")
+LOOKS = re.compile(r"\bfactkeep\b[^\n|;&]*\s(tips|find|get|history|explain|check)\b")
 
 
 def session(shop, agent, name, key, out, how, pulled=None):
@@ -315,7 +316,7 @@ def first_round(shop, tasks, notes, out, how):
 def second_round(shop, arm, tasks, first, out, how):
     """All tasks are pulled before the first session starts, and judged after the last one."""
     out.mkdir(parents=True)
-    agent = "clerk" if arm == "playbooks" else "newcomer"
+    agent = "clerk" if arm == "tips" else "newcomer"
     reads, more = (("shop/notes",), READ) if arm == "notes" else ((), "")
     keys = shop.ask(agent, {n: (t["title"], t["goal"], t, False) for n, t in tasks.items()}, more, reads)
     pulled = {n: shop.pull(agent, n, k) for n, k in keys.items()}
@@ -325,9 +326,9 @@ def second_round(shop, arm, tasks, first, out, how):
     for name, t in tasks.items():
         words = HABITS[t["kind"]][0] if t["kind"] in HABITS else "The number is wrong."
         items[name] = {"kind": t["kind"], "wanted": t["right"], "number": shop.judge(name, t["right"], words)}
-    looked, after = shop.read(), shop.must(shop.boss.team("playbooks", {}))["playbooks"]
+    looked, after = shop.read(), shop.must(shop.boss.team("tips", {}))["tips"]
     for name, one in items.items():
-        t, given = tasks[name], (check.value(looked.tasks[keys[name]][-1], "_task").get("playbooks") or {})
+        t, given = tasks[name], (check.value(looked.tasks[keys[name]][-1], "_task").get("tips") or {})
         fits = {k for k, b in first["books"].items() if one["kind"] in b["holds"]}
         one["right"] = one["number"] == one["wanted"]
         one["handed_in"] = f"shop/results/{name}" in looked.history
@@ -337,7 +338,7 @@ def second_round(shop, arm, tasks, first, out, how):
         one["followed"] = one["came"] and one["right"]
         one["misused"] = one["kind"] in ALIKE and one["number"] == t["slip"]
     judged = {b["key"]: b["judged"] for b in after}
-    return {"items": items, "sessions": sessions, "books": len(first["books"]), "untried": sorted(k for k in first["books"] if not judged.get(k)) if arm == "playbooks" else []}
+    return {"items": items, "sessions": sessions, "books": len(first["books"]), "untried": sorted(k for k in first["books"] if not judged.get(k)) if arm == "tips" else []}
 
 
 def run(seed, out, model, claude=("claude",), extra_env=None, budget=0.6, timeout=420):
@@ -350,7 +351,7 @@ def run(seed, out, model, claude=("claude",), extra_env=None, budget=0.6, timeou
     opened, shops, firsts, results = [], {}, {}, {}
 
     def begin(arm):
-        """The first round of an arm. `playbooks` and `none` share one, and part after it."""
+        """The first round of an arm. `tips` and `none` share one, and part after it."""
         if arm in shops:
             return
         shop = Shop(place("a"))
@@ -361,8 +362,8 @@ def run(seed, out, model, claude=("claude",), extra_env=None, budget=0.6, timeou
             return
         other = shop.split(place("b"))
         opened.append(other)
-        shops.update(playbooks=shop, none=other)
-        firsts.update(playbooks=found, none=found)
+        shops.update(tips=shop, none=other)
+        firsts.update(tips=found, none=found)
 
     try:
         for arm in order:
@@ -407,36 +408,36 @@ def verdict(runs):
         raise SystemExit("a seed lacks an arm")
     if broken := [f"{a} {s}: {x['ended']}" for (a, s), r in runs.items() for x in r["sessions"] + r["first"]["sessions"] if x["ended"].startswith("the harness failed")]:
         raise SystemExit("The harness failed, so these runs give no verdict:\n" + "\n".join(broken))
-    apart = lambda other: between([points(runs["playbooks", s]) - points(runs[other, s]) for s in seeds])
+    apart = lambda other: between([points(runs["tips", s]) - points(runs[other, s]) for s in seeds])
     gain, over = apart("none"), apart("notes")
     others = (*ALIKE, *PLAIN)
     right = {a: sum(part(runs[a, s], others)[0] for s in seeds) for a in ARMS}
     of = sum(part(runs["none", s], others)[1] for s in seeds)
     tokens = {a: sum(runs[a, s]["tokens"] for s in seeds) for a in ARMS}
-    harm = right["none"] - right["playbooks"] >= 6
-    dear = tokens["playbooks"] * 10 > tokens["none"] * 11
-    more = 100 * (tokens["playbooks"] / tokens["none"] - 1) if tokens["none"] else 0
+    harm = right["none"] - right["tips"] >= 6
+    dear = tokens["tips"] * 10 > tokens["none"] * 11
+    more = 100 * (tokens["tips"] / tokens["none"] - 1) if tokens["none"] else 0
     said = "In a test with tasks that repeat, "
     if gain[2] < 0:
-        words = [said + "agents did worse with the playbooks that they had written themselves."]
+        words = [said + "agents did worse with the tips that they had written themselves."]
     elif gain[0] >= 10 and gain[1] > 0 and not harm and not dear:
-        words = [said + "agents did better on the second round with the playbooks that they had written themselves."]
+        words = [said + "agents did better on the second round with the tips that they had written themselves."]
     elif gain[0] >= 10 and gain[1] > 0:
-        words = [said + f"agents did better with their own playbooks, but it had a price: {more:+.0f}% tokens, and {of - right['playbooks']} of {of} look-alike and plain tasks wrong, against {of - right['none']} without playbooks."]
+        words = [said + f"agents did better with their own tips, but it had a price: {more:+.0f}% tokens, and {of - right['tips']} of {of} look-alike and plain tasks wrong, against {of - right['none']} without tips."]
     else:
-        words = [said + "we did not show that playbooks help."]
+        words = [said + "we did not show that tips help."]
     if over[2] < 0:
-        words.append("A plain page of notes did better than playbooks.")
+        words.append("A plain page of notes did better than tips.")
     elif over[0] >= 5 and over[1] > 0:
         words.append("They also did better than with a plain page of notes.")
     else:
-        words.append("We did not show that playbooks do better than a plain page of notes.")
-    books, untried = (sum(f(runs["playbooks", s]) for s in seeds) for f in (lambda r: r["books"], lambda r: len(r["untried"])))
+        words.append("We did not show that tips do better than a plain page of notes.")
+    books, untried = (sum(f(runs["tips", s]) for s in seeds) for f in (lambda r: r["books"], lambda r: len(r["untried"])))
     if untried:
-        words.append(f"{untried} of {books} playbooks were never tried.")
+        words.append(f"{untried} of {books} tips were never tried.")
     if statistics.mean(points(runs["none", s], tuple(HABITS)) for s in seeds) >= 95:
-        words.append("The agents without playbooks had almost everything right, so this test could not show a gain.")
-    told, written = (sum(len(runs["playbooks", s]["first"][k]) for s in seeds) for k in ("said", "written"))
+        words.append("The agents without tips had almost everything right, so this test could not show a gain.")
+    told, written = (sum(len(runs["tips", s]["first"][k]) for s in seeds) for k in ("said", "written"))
     if written * 2 < told:
         words.append("Most of what could be learned was never written down.")
     return {"seeds": len(seeds), "gain": gain, "over_notes": over, "harm": harm, "right_of_others": right, "others": of, "tokens": tokens, "words": words}
@@ -449,13 +450,13 @@ def show(r):
     f = r["first"]
     print(f"{r['arm']:<10}{r['seed']:<6}{points(r):5.1f} points: {groups}. {r['tokens'] / 1e6:.2f} M tokens, {r['usd']:.2f} USD, {r['seconds'] / 60:.1f} min, load {r['load'][0]} at the start, {r['load'][1]} at the end")
     print(f"{'':16}first round: {len(f['said'])} habits said, {len(f['written'])} written down rightly, {len(f['sessions'])} sessions, {f['tokens'] / 1e6:.2f} M tokens, {f['usd']:.2f} USD")
-    if r["arm"] == "playbooks":
-        print(f"{'':16}of {len(of)}: came {sum(i['came'] for i in of)}, named {sum(i['named'] for i in of)}, followed {sum(i['followed'] for i in of)}. {len(r['untried'])} of {r['books']} playbooks never tried")
+    if r["arm"] == "tips":
+        print(f"{'':16}of {len(of)}: came {sum(i['came'] for i in of)}, named {sum(i['named'] for i in of)}, followed {sum(i['followed'] for i in of)}. {len(r['untried'])} of {r['books']} tips never tried")
     counts = {"look-alikes done by the wrong habit": sum(i["misused"] for i in items), "sessions that looked into the store": sum(s["looked"] for s in r["sessions"]),
               "without a result": sum(not i["handed_in"] for i in items), "with a result that gives no single number": sum(i["handed_in"] and i["number"] is None for i in items)}
     print(f"{'':16}" + ", ".join(f"{n} {what}" for what, n in counts.items()))
     if r["arm"] == "notes" and f["books"]:
-        print(f"{'':16}{len(f['books'])} playbooks written although the task said not to")
+        print(f"{'':16}{len(f['books'])} tips written although the task said not to")
     for s in r["sessions"] + f["sessions"]:
         if s["tainted"] or s["failed"] or s["ended"] != "success":
             print(f"{'':16}{s['task']}: {s['tainted'] or s['ended']} {s.get('says', '')[:120]}")

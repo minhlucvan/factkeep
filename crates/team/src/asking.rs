@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Expected, Input, Key, MAX_KEY, Playbooks, State, Store, Task, Timestamp, Write};
+use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, Store, Task, Timestamp, Tips, Write};
 use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -224,7 +224,7 @@ impl<S: Store> Team<S> {
                 inputs: task.inputs.iter().map(input).collect(),
                 scope: scope.cloned(),
                 applies: Vec::new(),
-                playbooks: Playbooks { needed: task.needs_playbook, ..Playbooks::default() },
+                tips: Tips { needed: task.needs_tip, ..Tips::default() },
                 question: None,
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),

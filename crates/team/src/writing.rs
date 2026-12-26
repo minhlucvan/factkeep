@@ -2,8 +2,8 @@
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Artifact, Author, Committed, Edge, Expected, Key, Lock, Playbook, Review, Status, Store, StoreError,
-    Write, belongs_to_tasks, mark,
+    Artifact, Author, Committed, Edge, Expected, Key, Lock, Review, Status, Store, StoreError, Tip, Write,
+    belongs_to_tasks, mark,
 };
 
 use crate::Error;
@@ -81,7 +81,7 @@ impl<S: Store> Team<S> {
                 return self.may(who, Role::Approve, "writing anything that is not proposed");
             }
         }
-        if Playbook::read(fact).is_some() {
+        if Tip::read(fact).is_some() {
             // Every store refuses one that is not whole.
             return Ok(());
         }

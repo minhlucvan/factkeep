@@ -100,7 +100,7 @@ async function together(step) {
   await step("the header says who and where", async () => {
     await load("/");
     is("name", text("#top").includes("people/ana in acme"));
-    is("pages", ["Board", "Artifacts", "Agents", "Playbooks", "Plugins", "Activity"].every(named));
+    is("pages", ["Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every(named));
     is("this page", named("Board").getAttribute("aria-current") === "page");
   });
 
@@ -616,9 +616,9 @@ async function plugins(step) {
   });
 }
 
-async function playbooks(step) {
-  const ask = "prices/playbooks/ask-first";
-  const learn = (key, saw, what) => push("agents/writer", [{ key, saw, artifact: { _playbook: { title: `About ${key}`, when: "Two bills differ", do: what, why: EVIL, not_when: "There is one bill", ends_if: "They agree" } } }]);
+async function tips(step) {
+  const ask = "prices/tips/ask-first";
+  const learn = (key, saw, what) => push("agents/writer", [{ key, saw, artifact: { _tip: { title: `About ${key}`, when: "Two bills differ", do: what, why: EVIL, not_when: "There is one bill", ends_if: "They agree" } } }]);
   const card = (key) => one(`article[aria-label="${key}"]`);
   const says = (key, words) => card(key)?.textContent.includes(words);
   const press_ = async (name) => (await until(name, () => one(`[data-name="${name}"]`))).click();
@@ -630,15 +630,15 @@ async function playbooks(step) {
   };
   const judge = (key, saw, act) => as("people/cy", "/v1/team/review", { key, saw, act, text: "So" });
 
-  await step("the page shows the playbooks of one scope", async () => {
+  await step("the page shows the tips of one scope", async () => {
     await learn(ask, null, "Ask which one counts");
-    await learn("prices-old/playbooks/no", null, "Elsewhere");
-    await learn("playbooks/all", null, "Everywhere");
+    await learn("prices-old/tips/no", null, "Elsewhere");
+    await learn("tips/all", null, "Everywhere");
     await load(`/w/${ask}`);
-    is("the way to the readable words", named("Read it as a playbook").getAttribute("href") === "/playbooks?scope=prices");
+    is("the way to the readable words", named("Read it as a tip").getAttribute("href") === "/tips?scope=prices");
     await load("/");
-    is("a new one waits, and not as code", waits().includes(ask) && waits().includes("A playbook") && !waits().includes("_playbook"));
-    await click("Playbooks");
+    is("a new one waits, and not as code", waits().includes(ask) && waits().includes("A tip") && !waits().includes("_tip"));
+    await click("Tips");
     await until("three", () => all("article").length === 3);
     is("all its words", ["Two bills differ", "Ask which one counts", "onerror", "There is one bill", "They agree"].every((words) => says(ask, words)));
     is("who gets it", says(ask, "Only its writer gets it") && says(ask, "agents/writer"));
@@ -648,7 +648,7 @@ async function playbooks(step) {
     await until("one", () => all("article").length === 1 && card(ask));
     is("the address", page.location.search === "?scope=prices");
     is("the choices stay", [...field("scope").options].map((it) => it.textContent).join() === "Anywhere,prices (1),prices-old (1)");
-    await load("/playbooks?scope=prices");
+    await load("/tips?scope=prices");
     is("a shared address", all("article").length === 1 && field("scope").value === "prices");
     is("nothing ran", !ran);
   });
@@ -674,21 +674,21 @@ async function playbooks(step) {
     await until("it needs words", () => news().includes("Say what is wrong"));
     type(field(`why ${ask} 2`), "Once is enough");
     // Someone else changes something meanwhile. The words stay.
-    await learn("prices/playbooks/other", null, "Something else");
-    await until("the news", () => card("prices/playbooks/other"));
+    await learn("prices/tips/other", null, "Something else");
+    await until("the news", () => card("prices/tips/other"));
     is("the words stay", field(`why ${ask} 2`).value === "Once is enough");
     await press_(`refuse ${ask} 2`);
     await until("gone", () => !says(ask, "Ask twice"));
     is("what waits comes first", all("article").at(-1) === card(ask));
     is("the first stays", says(ask, "Every agent gets it") && says(ask, "Ask which one counts"));
   });
-  await step("a person ends a playbook, and the page says why", async () => {
+  await step("a person ends a tip, and the page says why", async () => {
     await push("agents/writer", [document_("prices/june", 1, "Better words", "June")]);
     await click(`Refuse version 1 of ${ask}`);
     type(field(`why ${ask} 1`), "The older bill was right");
     await press_(`refuse ${ask} 1`);
     await until("nobody", () => says(ask, "Nobody gets it") && says(ask, "a person refused version"));
-    const other = "prices/playbooks/other";
+    const other = "prices/tips/other";
     await press_(`approve ${other} 1`);
     await until("approved", () => says(other, "Every agent gets it"));
     await click(`Refuse version 1 of ${other}`);
@@ -749,13 +749,13 @@ async function playbooks(step) {
   await step("who may not approve reads all of it and decides nothing", async () => {
     await learn(ask, 2, "Ask three times");
     await set({ who: "people/bo" });
-    await load("/playbooks");
+    await load("/tips");
     is("the words", says(ask, "Ask three times") && says(ask, "Only its writer gets it"));
     is("no buttons", !all("article button").length);
   });
   await step("the text says the same", async () => {
-    await load("/playbooks");
-    const answer = await (await fetch("/playbooks?as=text")).text();
+    await load("/tips");
+    const answer = await (await fetch("/tips?as=text")).text();
     for (const it of all("article")) {
       const name = it.getAttribute("aria-label");
       is(name, answer.split("\n").some((line) => line.startsWith(`/w/${name}?v=`) && line.includes(it.querySelector(".state").textContent)));
@@ -1140,7 +1140,7 @@ async function narrow(step) {
   await as("agents/writer", "/v1/team/query", { tool: `${sales}/lines`, question: long });
   await hand(1, `print('${long}!')`, asks);
 
-  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/playbooks", "/plugins", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
+  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -1266,7 +1266,7 @@ async function beginning(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, playbooks, plugins, away, restarted, many, narrow };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

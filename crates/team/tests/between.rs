@@ -307,15 +307,15 @@ fn a_person_refuses_while_the_agent_claims() {
     );
 }
 
-/// Scenario: playbooks: Another agent works in the same scope
+/// Scenario: tips: Another agent works in the same scope
 #[test]
-fn a_person_refuses_a_playbook_while_the_agent_claims() {
-    const HERE: &str = "playbooks/look-twice";
+fn a_person_refuses_a_tip_while_the_agent_claims() {
+    const HERE: &str = "tips/look-twice";
     at_every_call(
         |world| {
             let parts =
                 json!({"title": "Look", "when": "Always", "do": "Twice", "why": "So", "ends_if": "Never"});
-            let book = Made { key: key(HERE), saw: None, artifact: json!({"_playbook": parts}) };
+            let book = Made { key: key(HERE), saw: None, artifact: json!({"_tip": parts}) };
             world.push(&two(), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
             world.judge(HERE, 1, factkeep_contract::Act::Approve);
             world.assign(vec![new("only")]).remove(0)
@@ -325,7 +325,7 @@ fn a_person_refuses_a_playbook_while_the_agent_claims() {
         |world, task| {
             let claimed = world.get(task.as_str()).unwrap().commit;
             let refused = world.get(&format!("sys/reviews/{HERE}/decision")).unwrap().commit;
-            let given = world.task(task).playbooks.given.len();
+            let given = world.task(task).tips.given.len();
             assert_eq!(given, usize::from(claimed < refused), "it was refused before the claim");
         },
     );

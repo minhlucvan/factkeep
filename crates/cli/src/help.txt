@@ -43,7 +43,7 @@ For a team. Each --help has an example:
   assign   Give out tasks
   outbox   What you asked for
   claim    Claim without a folder
-  playbooks  What was learned
+  tips     What was learned
   query    TOOL 'QUESTION': ask a tool
   runner   Answer for tools
   plugin   test FOLDER: try tools

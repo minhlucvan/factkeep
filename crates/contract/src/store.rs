@@ -173,9 +173,9 @@ pub enum StoreError {
         /// The name in its value.
         name: String,
     },
-    /// The value is a playbook that is not whole, or it is in no place for one.
+    /// The value is a tip that is not whole, or it is in no place for one.
     #[error("`{key}`: {problem}")]
-    WrongPlaybook {
+    WrongTip {
         /// The fact.
         key: Key,
         /// What is wrong, and what to do.

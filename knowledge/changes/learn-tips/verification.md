@@ -1,5 +1,7 @@
 # Verification of tasks 1.1 to 1.7
 
+**A tip was called a playbook when this was written,** and this plan was called `learn-playbooks`. The text and the outputs below stay as they were. The end tells of the change of the name.
+
 The page of task 1.6 has a part of its own at the end. For 1.8 the rules and the harness exist, in `evals/playbooks`. No agent with a model has run it.
 
 ## Red
@@ -164,3 +166,21 @@ The stand-in ignores the options of `claude`, so the sandbox, the limits and the
 - Linux and Windows. The page of playbooks only in Chrome.
 - The page of playbooks and the results in doubt with very many tasks. They read what the inbox reads, but nobody measured them.
 - Real agents. Whether playbooks help at all is not known: that is task 1.8.
+
+## The change of the name
+
+26 December 2026, part 1 of the plan `run-playbooks`. What this plan built is now called a tip, everywhere. No alias stays.
+
+**Red first.** The test for the old name came before the change, and failed because `_tip` was not known: `ReservedValue { key: Key("prices/tips/a"), name: "_tip" }`.
+
+**Breaks on purpose,** each noticed by `the_old_name_is_refused_and_says_the_new_one`:
+
+- the old name gets only the general refusal
+- the old name is taken as before
+- it is refused only in a folder `playbooks`
+
+**The trial has the same tasks.** The tasks of the seeds 2000 to 2010 were made with the harness before and after, and are the same. For that the text that starts the random numbers keeps the old word. Beside that and its comment, `second_round.py` differs only in the word. `roundtest.py`, with invented clerks and no model, passed: 90 checks.
+
+**One order changed, and no rule.** The last thing that orders the tips of a claim is their key. `playbooks/g` came before `prices/...`, and `tips/g` comes after it. So where all else is equal, a tip for the whole workspace now comes after one of the area `prices`. The test `many_tips_fit` expects that now. The trial has all its tips in one scope, so it is not touched.
+
+**Not run:** the trial, and any agent with a model.

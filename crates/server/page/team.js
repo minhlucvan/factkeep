@@ -53,7 +53,7 @@ function nav() {
   const here = location.pathname;
   const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
   return [
-    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/playbooks", "Playbooks"), to("/plugins", "Plugins"), to("/activity", "Activity")),
+    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/tips", "Tips"), to("/plugins", "Plugins"), to("/activity", "Activity")),
     h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
@@ -77,7 +77,7 @@ function place(path, query) {
   }
   if (path === "/new") return { ask: () => askNew(query), draw: drawNew };
   if (path === "/agents") return { ask: askAgents, draw: drawAgents, fresh: () => again() };
-  if (path === "/playbooks") return { ask: () => ask(`/api/playbooks?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawPlaybooks, fresh: () => again() };
+  if (path === "/tips") return { ask: () => ask(`/api/tips?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawTips, fresh: () => again() };
   if (path === "/plugins") return { ask: () => ask("/api/plugins"), draw: drawPlugins, fresh: () => again() };
   if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
   return null;
@@ -258,15 +258,15 @@ function waitingPart(view) {
       h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`), when(line.changed_at))))),
     ...doubted.map(({ because, ...result }) => () => h("li", {}, h("a", { href: address(result.key, result.version), onclick: follow },
       h("bdi", { class: "name" }, view.home.artifacts.find((artifact) => artifact.key === result.key)?.title || result.key), stage("waiting", "In doubt"),
-      h("span", { class: "why" }, "It used a playbook that a person refused: ", key(because.key), ` version ${because.version}`),
+      h("span", { class: "why" }, "It used a tip that a person refused: ", key(because.key), ` version ${because.version}`),
       h("span", { class: "about" }, key(result.key), h("span", {}, `version ${result.version}`))))),
     ...artifacts.map((artifact) => () => artifactRow(artifact)),
     ...(many_ > facts.length ? [() => h("li", {}, h("a", { href: "/artifacts?facts=1", onclick: follow },
       h("span", { class: "name" }, `${many_.toLocaleString("en-GB")} facts wait for ${decides ? "you" : "a person"}`), stage("ready", "New")))]
-      : facts.map((fact) => () => isPlaybook(fact.value) ? h("li", {}, h("a", { href: amongPlaybooks(fact.key), onclick: follow },
+      : facts.map((fact) => () => isTip(fact.value) ? h("li", {}, h("a", { href: amongTips(fact.key), onclick: follow },
         h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
         h("span", { class: "why" }, "An agent wrote down what it learned."),
-        h("span", { class: "about" }, "A playbook", when(fact.recorded_at)))) : h("li", {}, h("a", { href: address(fact.key), onclick: follow },
+        h("span", { class: "about" }, "A tip", when(fact.recorded_at)))) : h("li", {}, h("a", { href: address(fact.key), onclick: follow },
         h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
         h("span", { class: "why" }, h("bdi", {}, start(fact.value, 200))),
         h("span", { class: "about" }, "A fact", when(fact.recorded_at)))))),
@@ -479,7 +479,7 @@ function chainPicture(view) {
     const [one, two] = [at.get(from), at.get(to)];
     const [x1, y1, x2, y2] = [one.x + wide, one.y + tall / 2, two.x - 5, two.y + tall / 2];
     const half = (x1 + x2) / 2;
-    return svg("path", { class: `arrow${asked ? " asked" : ""}`, d: `M${x1},${y1} C${half},${y1} ${half},${y2} ${x2},${y2}`, "marker-end": "url(#tip)" });
+    return svg("path", { class: `arrow${asked ? " asked" : ""}`, d: `M${x1},${y1} C${half},${y1} ${half},${y2} ${x2},${y2}`, "marker-end": "url(#arrow-head)" });
   });
   const boxes = lines.map((line) => {
     const { x, y } = at.get(line.key);
@@ -493,7 +493,7 @@ function chainPicture(view) {
   });
   const picture = h("div", { class: "chain", tabindex: width > 600 ? "0" : null, role: "group", "aria-label": "The tasks before and after this one" },
     svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height },
-      svg("defs", {}, svg("marker", { id: "tip", viewBox: "0 0 8 8", refX: 6, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, svg("path", { d: "M0,0 L8,4 L0,8 z", class: "tip" }))),
+      svg("defs", {}, svg("marker", { id: "arrow-head", viewBox: "0 0 8 8", refX: 6, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, svg("path", { d: "M0,0 L8,4 L0,8 z", class: "arrow-head" }))),
       arrows, boxes));
   const asked = view.arrows.some((arrow) => arrow.asked) && h("p", { class: "soft small" }, "A dashed arrow means that the work of a task asked for the other.");
   requestAnimationFrame(() => { picture.scrollLeft = at.get(here).x + wide / 2 - picture.clientWidth / 2; });
@@ -772,19 +772,19 @@ function secretCard() {
 
 // ---- What agents learned ----
 
-/** Whether the shown beginning of a value is that of a playbook. */
-const isPlaybook = (value) => value?.startsWith('{"_playbook":');
+/** Whether the shown beginning of a value is that of a tip. */
+const isTip = (value) => value?.startsWith('{"_tip":');
 
-/** The page with a playbook and its neighbours. */
-const amongPlaybooks = (name) => {
+/** The page with a tip and its neighbours. */
+const amongTips = (name) => {
   const scope = name.split("/").slice(0, -2).join("/");
-  return scope ? `/playbooks?${new URLSearchParams({ scope })}` : "/playbooks";
+  return scope ? `/tips?${new URLSearchParams({ scope })}` : "/tips";
 };
 
 /** The version that a person is about to refuse. */
 let refusing = null;
 
-function drawPlaybooks(view) {
+function drawTips(view) {
   header();
   state.view = view;
   const chosen = new URLSearchParams(location.search).get("scope") ?? "";
@@ -792,42 +792,42 @@ function drawPlaybooks(view) {
   if (chosen && !Object.hasOwn(view.scopes, chosen)) known.unshift([chosen, 0]);
   const choice = h("select", { "data-name": "scope", onchange: (event) => {
     const scope = event.target.value;
-    history.pushState(null, "", scope ? `/playbooks?${new URLSearchParams({ scope })}` : "/playbooks");
+    history.pushState(null, "", scope ? `/tips?${new URLSearchParams({ scope })}` : "/tips");
     open(false, () => document.querySelector("select[data-name='scope']"));
   } }, h("option", { value: "" }, "Anywhere"), known.map(([scope, count]) => h("option", { value: scope, selected: scope === chosen }, `${scope} (${count})`)));
   const cards = h("div", { class: "cards" });
-  grow(cards, view.playbooks, playbookCard, 40);
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Playbooks"),
+  grow(cards, view.tips, tipCard, 40);
+  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Tips"),
     h("p", { class: "soft" }, "What agents learned while they worked. When an agent claims a task, it gets those that fit."),
     h("div", { class: "choices" }, field("In the scope", choice)),
-    view.playbooks.length ? cards : h("p", { class: "empty" }, chosen ? "Nobody has learned anything here yet." : "No agent has written a playbook yet.")));
+    view.tips.length ? cards : h("p", { class: "empty" }, chosen ? "Nobody has learned anything here yet." : "No agent has written a tip yet.")));
 }
 
-function playbookCard(line) {
-  const { key: name, version, reach, why, by, helped, judged, playbook, used_by: users, newer } = line;
+function tipCard(line) {
+  const { key: name, version, reach, why, by, helped, judged, tip, used_by: users, newer } = line;
   const [look, gets] = { proven: ["approved", "Every agent gets it"], shadow: ["waiting", "Only its writer gets it"], retired: ["refused", "Nobody gets it"] }[reach];
   const wrote = (one) => h("bdi", {}, one ?? "someone");
-  return h("article", { class: "card playbook", "aria-label": name, tabindex: "-1" },
-    h("h2", {}, h("bdi", {}, playbook.title)),
+  return h("article", { class: "card tip", "aria-label": name, tabindex: "-1" },
+    h("h2", {}, h("bdi", {}, tip.title)),
     h("p", { class: "soft small" }, exact({ key: name, version }), ", written by ", wrote(by)),
     h("p", {}, h("span", { class: `state ${look}` }, gets), reach === "retired" ? `, because ${why}.` : reach === "shadow" && [" (", wrote(by), "), until a person approves it."]),
     h("p", {}, judged ? `Helped in ${helped} of ${judged} judged tasks.` : "Nobody judged a result yet."),
-    partsOf(playbook),
+    partsOf(tip),
     users.length > 0 && [h("h3", {}, "Used by"), h("ul", { class: "plain-list small" }, users.map((one) => h("li", {}, h("bdi", {}, one.name), ` in ${many(one.tasks, "task")}`, one.owner && [", whose owner is ", h("bdi", {}, one.owner), one.owner === me.name && " (you)"])))],
     decides && judgeRow(name, version, { approve: reach !== "proven", refuse: reach !== "retired" }),
     newer && h("section", { class: "newer", "aria-label": `Version ${newer.version}` },
       h("h3", {}, `Version ${newer.version} waits for ${decides ? "you" : "a person"}`),
       h("p", { class: "soft small" }, exact({ key: name, version: newer.version }), ", written by ", wrote(newer.by)),
-      newer.playbook.title !== playbook.title && h("p", {}, h("strong", {}, h("bdi", {}, newer.playbook.title))),
-      partsOf(newer.playbook, playbook),
+      newer.tip.title !== tip.title && h("p", {}, h("strong", {}, h("bdi", {}, newer.tip.title))),
+      partsOf(newer.tip, tip),
       decides && judgeRow(name, newer.version, { approve: true, refuse: true })));
 }
 
 const PARTS = { when: "When", do: "Do", why: "Why", not_when: "Not when", ends_if: "It ends if" };
 
-/** The parts of a playbook. Next to an older one, those that are the same say so by their look. */
-const partsOf = (playbook, older) => h("dl", { class: "facts-of" }, Object.entries(PARTS).filter(([part]) => playbook[part] || older?.[part]).map(([part, name]) =>
-  h("div", {}, h("dt", {}, name), h("dd", { class: older && older[part] === playbook[part] ? "words soft" : "words" }, playbook[part] ?? "(taken out)", older && older[part] !== playbook[part] && h("span", { class: "changed" }, "changed")))));
+/** The parts of a tip. Next to an older one, those that are the same say so by their look. */
+const partsOf = (tip, older) => h("dl", { class: "facts-of" }, Object.entries(PARTS).filter(([part]) => tip[part] || older?.[part]).map(([part, name]) =>
+  h("div", {}, h("dt", {}, name), h("dd", { class: older && older[part] === tip[part] ? "words soft" : "words" }, tip[part] ?? "(taken out)", older && older[part] !== tip[part] && h("span", { class: "changed" }, "changed")))));
 
 /** The decision about the version whose words stand above it. */
 function judgeRow(name, version, { approve, refuse, words = `Approve version ${version}` }) {
@@ -878,7 +878,7 @@ function pluginCard(line) {
   const { key: name, versions, problem, answered, failed, open: open_, last, triggers, seen } = line;
   const approved = versions.find((one) => one.state === "approved");
   const part = (one) => versionPart(name, one, one === approved ? null : approved?.version ?? null);
-  return h("article", { class: "card playbook", "aria-label": name, tabindex: "-1" },
+  return h("article", { class: "card tip", "aria-label": name, tabindex: "-1" },
     h("h2", {}, h("bdi", {}, name)),
     problem && h("p", { class: "alert bad" }, sentence(problem)),
     h("p", {}, `${many(answered, "question")} answered, ${failed} failed, ${open_} open.`),
@@ -1007,15 +1007,15 @@ const maker = (view) => state.also?.made.find((one) => one.version === view.vers
 function fromTask(view) {
   const [found, doubt] = [maker(view), inDoubt(view)];
   return h("div", {}, found && h("p", { class: "origin" }, "Made in the task ", taskLink(found.task, found.title)),
-    isPlaybook(view.value) && h("p", { class: "origin" }, link(amongPlaybooks(view.key), "Read it as a playbook")),
+    isTip(view.value) && h("p", { class: "origin" }, link(amongTips(view.key), "Read it as a tip")),
     /^(.+\/)?plugins\/[^/]+$/.test(view.key) && h("p", { class: "origin" }, link("/plugins", "See what its tools did")),
-    doubt && h("p", { class: "alert" }, "This version is in doubt: a person refused a playbook that was used for it."));
+    doubt && h("p", { class: "alert" }, "This version is in doubt: a person refused a tip that was used for it."));
 }
 
 /** Why the shown version is in doubt, if it is. */
 const inDoubt = (view) => state.also?.doubted.find((one) => one.version === view.version);
 
-/** A result whose playbook was refused, for a person to look at again. */
+/** A result whose tip was refused, for a person to look at again. */
 function doubtCard(view) {
   const doubt = inDoubt(view);
   if (!doubt) return null;
@@ -1027,7 +1027,7 @@ function doubtCard(view) {
     await open(false, () => document.querySelector(".decide"));
   };
   const card = h("section", { class: "card", "aria-label": "In doubt" }, h("h2", {}, "In doubt"),
-    h("p", {}, "The task that made this version used ", exact(doubt.because), ", and a person refused that playbook."));
+    h("p", {}, "The task that made this version used ", exact(doubt.because), ", and a person refused that tip."));
   if (!decides) return card;
   if (refusing === slot) {
     const box = draft(slot, { "aria-label": "What is wrong?", placeholder: "What is wrong?", maxlength: 10000 });

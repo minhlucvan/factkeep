@@ -1,28 +1,28 @@
-//! Who gets a playbook with a task, in which order, and how it did so far.
+//! Who gets a tip with a task, in which order, and how it did so far.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Act, CommitId, Key, Playbook, Version};
+use factkeep_contract::{Act, CommitId, Key, Tip, Version};
 
-/// How many playbooks come with one task.
-pub const MOST_PLAYBOOKS: usize = 5;
-/// After so many judged uses in a row that did not help, a playbook is given to nobody.
+/// How many tips come with one task.
+pub const MOST_TIPS: usize = 5;
+/// After so many judged uses in a row that did not help, a tip is given to nobody.
 pub const FADES_AFTER: usize = 5;
 
 /// What a person said last about each version, and in which commit. [`verdicts`](crate::verdicts) works it out.
 pub type Verdicts = BTreeMap<Version, (Act, CommitId)>;
 
-/// The folders whose playbooks come with a task: that of the workspace, that of each scope above, and its own.
-pub fn playbook_places(scope: Option<&Key>) -> Vec<Key> {
+/// The folders whose tips come with a task: that of the workspace, that of each scope above, and its own.
+pub fn tip_places(scope: Option<&Key>) -> Vec<Key> {
     let scope = scope.map(Key::as_str).unwrap_or_default();
     let ends = scope.match_indices('/').map(|(end, _)| end);
     let ends = ends.chain((!scope.is_empty()).then_some(scope.len()));
     let above = ends.filter_map(|end| Key::parse(&scope[..end]).ok());
-    std::iter::once(Playbook::place(None)).chain(above.map(|scope| Playbook::place(Some(&scope)))).collect()
+    std::iter::once(Tip::place(None)).chain(above.map(|scope| Tip::place(Some(&scope)))).collect()
 }
 
-/// Which version of a playbook a reader gets, and whether a person approved it. The versions come oldest first, each
+/// Which version of a tip a reader gets, and whether a person approved it. The versions come oldest first, each
 /// with whether the reader wrote it.
 ///
 /// Every reader gets the newest approved version. Who wrote a newer one that no person decided about gets that. But a
@@ -36,7 +36,7 @@ pub fn version_for(versions: &[(Version, bool)], verdicts: &Verdicts) -> Option<
     own.map(|(version, _)| (*version, false)).or(approved.map(|version| (version, true)))
 }
 
-/// How one task that used a playbook ended.
+/// How one task that used a tip ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Outcome {
     /// Whether a person approved a result and refused none.
@@ -56,7 +56,7 @@ pub fn outcome(said: impl IntoIterator<Item = (Act, CommitId)>) -> Option<Outcom
     last.into_iter().next().map(|(helped, at)| Outcome { helped, at })
 }
 
-/// Whether a playbook no longer helps: its last uses, judged since a person last approved it, all did not help.
+/// Whether a tip no longer helps: its last uses, judged since a person last approved it, all did not help.
 pub fn fades(uses: &[Outcome], verdicts: &Verdicts) -> bool {
     let approved = verdicts.values().filter(|said| said.0 == Act::Approve).map(|said| said.1).max();
     let mut since: Vec<_> = uses.iter().filter(|one| Some(one.at) > approved).collect();
@@ -64,7 +64,7 @@ pub fn fades(uses: &[Outcome], verdicts: &Verdicts) -> bool {
     since.len() >= FADES_AFTER && since[..FADES_AFTER].iter().all(|one| !one.helped)
 }
 
-/// A playbook that fits a task.
+/// A tip that fits a task.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fitting {
     /// Where it is.
@@ -108,16 +108,13 @@ mod tests {
     #[test]
     fn places_go_from_the_workspace_down() {
         let names = |scope: Option<&str>| -> Vec<String> {
-            playbook_places(scope.map(key).as_ref()).iter().map(Key::to_string).collect()
+            tip_places(scope.map(key).as_ref()).iter().map(Key::to_string).collect()
         };
-        assert_eq!(names(None), ["playbooks"]);
-        assert_eq!(
-            names(Some("prices/energy")),
-            ["playbooks", "prices/playbooks", "prices/energy/playbooks"]
-        );
+        assert_eq!(names(None), ["tips"]);
+        assert_eq!(names(Some("prices/energy")), ["tips", "prices/tips", "prices/energy/tips"]);
     }
 
-    /// Scenario: playbooks: A better version waits
+    /// Scenario: tips: A better version waits
     #[test]
     fn a_reader_gets_one_version() {
         use Act::{Approve, Refuse};
@@ -154,7 +151,7 @@ mod tests {
         assert_eq!(mixed, Some(Outcome { helped: false, at: CommitId(5) }));
     }
 
-    /// Scenario: playbooks: Five in a row
+    /// Scenario: tips: Five in a row
     #[test]
     fn five_in_a_row_end_it_until_it_is_approved_again() {
         // Not in the order in which they were judged.
@@ -172,7 +169,7 @@ mod tests {
         ));
     }
 
-    /// Scenario: playbooks: Many playbooks fit
+    /// Scenario: tips: Many tips fit
     #[test]
     fn the_better_ones_come_first() {
         let one = |name: &str, approved, shared, helped, judged| Fitting {

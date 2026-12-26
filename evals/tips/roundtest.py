@@ -76,34 +76,34 @@ def words():
         return {"items": items, "tokens": tokens, "books": books, "untried": ["x"] * untried, "sessions": [{"ended": ended}], "first": {"said": ["x"] * said, "written": ["x"] * written, "sessions": []}}
 
     every = lambda **arms: {(a, s): copy.deepcopy(r[s] if isinstance(r, list) else r) for a, r in arms.items() for s in range(10)}
-    better, price, worse, open_ = "agents did better on the second round", "but it had a price", "agents did worse", "we did not show that playbooks help"
-    notes = {"than": "They also did better than", "lost": "A plain page of notes did better", "open": "We did not show that playbooks do better than a plain"}
+    better, price, worse, open_ = "agents did better on the second round", "but it had a price", "agents did worse", "we did not show that tips help"
+    notes = {"than": "They also did better than", "lost": "A plain page of notes did better", "open": "We did not show that tips do better than a plain"}
     cases = [
-        ("a gain", every(playbooks=made(15), none=made(5), notes=made(5)), [better, notes["than"]]),
-        ("a gain, and notes are as good", every(playbooks=made(15), none=made(5), notes=made(15)), [better, notes["open"]]),
-        ("a gain, and notes are better", every(playbooks=made(12), none=made(5), notes=made(18)), [better, notes["lost"]]),
-        ("10% more tokens are allowed", every(playbooks=made(15, tokens=110), none=made(5), notes=made(5)), [better, notes["than"]]),
-        ("11% more are not", every(playbooks=made(15, tokens=111), none=made(5), notes=made(5)), [price, notes["than"]]),
-        ("a gain with harm", every(playbooks=made(18, others=11), none=made(5), notes=made(5)), [price, notes["than"]]),
-        ("5 of 120 are no harm", every(playbooks=[made(18, others=11 if s < 5 else 12) for s in range(10)], none=made(5), notes=made(5)), [better, notes["than"]]),
-        ("6 of 120 are harm", every(playbooks=[made(18, others=11 if s < 6 else 12) for s in range(10)], none=made(5), notes=made(5)), [price, notes["than"]]),
-        ("a loss", every(playbooks=made(4), none=made(8), notes=made(4)), [worse, notes["open"]]),
-        ("the same", every(playbooks=made(8), none=made(8), notes=made(8)), [open_, notes["open"]]),
-        ("a small gain", every(playbooks=made(10), none=made(8), notes=made(10)), [open_, notes["open"]]),
-        ("a large gain in few seeds", every(playbooks=[made(18 if s < 2 else 0) for s in range(10)], none=made(0), notes=made(0)), [open_, notes["open"]]),
-        ("no room, untried, and little written", every(playbooks=made(18, untried=2, written=2), none=made(18), notes=made(18)), [open_, notes["open"], "20 of 60 playbooks were never tried", "had almost everything right", "never written down"])]
+        ("a gain", every(tips=made(15), none=made(5), notes=made(5)), [better, notes["than"]]),
+        ("a gain, and notes are as good", every(tips=made(15), none=made(5), notes=made(15)), [better, notes["open"]]),
+        ("a gain, and notes are better", every(tips=made(12), none=made(5), notes=made(18)), [better, notes["lost"]]),
+        ("10% more tokens are allowed", every(tips=made(15, tokens=110), none=made(5), notes=made(5)), [better, notes["than"]]),
+        ("11% more are not", every(tips=made(15, tokens=111), none=made(5), notes=made(5)), [price, notes["than"]]),
+        ("a gain with harm", every(tips=made(18, others=11), none=made(5), notes=made(5)), [price, notes["than"]]),
+        ("5 of 120 are no harm", every(tips=[made(18, others=11 if s < 5 else 12) for s in range(10)], none=made(5), notes=made(5)), [better, notes["than"]]),
+        ("6 of 120 are harm", every(tips=[made(18, others=11 if s < 6 else 12) for s in range(10)], none=made(5), notes=made(5)), [price, notes["than"]]),
+        ("a loss", every(tips=made(4), none=made(8), notes=made(4)), [worse, notes["open"]]),
+        ("the same", every(tips=made(8), none=made(8), notes=made(8)), [open_, notes["open"]]),
+        ("a small gain", every(tips=made(10), none=made(8), notes=made(10)), [open_, notes["open"]]),
+        ("a large gain in few seeds", every(tips=[made(18 if s < 2 else 0) for s in range(10)], none=made(0), notes=made(0)), [open_, notes["open"]]),
+        ("no room, untried, and little written", every(tips=made(18, untried=2, written=2), none=made(18), notes=made(18)), [open_, notes["open"], "20 of 60 tips were never tried", "had almost everything right", "never written down"])]
     for name, runs, wanted in cases:
         got = rules.verdict(runs)["words"]
         check(f"the words for {name}", len(got) == len(wanted) and all(w in g for w, g in zip(wanted, got)), got)
     # A seed that is hard for all arms must not widen the interval: its arms stay together.
     hard = [made(16 - s) for s in range(10)]
-    got = rules.verdict(every(playbooks=hard, none=[made(12 - s if s < 12 else 0) for s in range(10)], notes=hard))["gain"]
+    got = rules.verdict(every(tips=hard, none=[made(12 - s if s < 12 else 0) for s in range(10)], notes=hard))["gain"]
     check("the arms of a seed stay together", got[2] - got[1] < 3, got)
     # And the tokens are compared as sums, not seed by seed.
     mixed = [made(15, tokens=1000 if s == 0 else 100) for s in range(10)]
-    got = rules.verdict(every(playbooks=[made(15, tokens=1000 if s == 0 else 110) for s in range(10)], none=[{**m, "items": made(5)["items"]} for m in mixed], notes=made(5)))
-    check("tokens are compared as sums", got["tokens"] == {"playbooks": 1990, "none": 1900, "notes": 1000} and better in got["words"][0], got)
-    for name, runs in (("a missing arm", {k: v for k, v in cases[0][1].items() if k != ("notes", 3)}), ("a fault of the harness", every(playbooks=made(15, ended="the harness failed: x"), none=made(5), notes=made(5)))):
+    got = rules.verdict(every(tips=[made(15, tokens=1000 if s == 0 else 110) for s in range(10)], none=[{**m, "items": made(5)["items"]} for m in mixed], notes=made(5)))
+    check("tokens are compared as sums", got["tokens"] == {"tips": 1990, "none": 1900, "notes": 1000} and better in got["words"][0], got)
+    for name, runs in (("a missing arm", {k: v for k, v in cases[0][1].items() if k != ("notes", 3)}), ("a fault of the harness", every(tips=made(15, ended="the harness failed: x"), none=made(5), notes=made(5)))):
         try:
             check(f"{name} gives no verdict", False, rules.verdict(runs))
         except SystemExit:
@@ -118,14 +118,14 @@ def run(fault):
     seen = {arm: {"habits": rules.part(r, rules.HABITS)[0], "alike": rules.part(r, rules.ALIKE)[0], "plain": rules.part(r, rules.PLAIN)[0], "came": count(arm, "came"), "named": count(arm, "named"), "misused": count(arm, "misused"),
                   "handed_in": count(arm, "handed_in"), "looked": sum(s["looked"] for s in r["sessions"]), "written": len(r["first"]["written"]), "said": len(r["first"]["said"]), "untried": len(r["untried"]), "tokens": r["tokens"]} for arm, r in got.items()}
     whole = {"habits": 18, "alike": 6, "plain": 6, "came": 0, "named": 0, "misused": 0, "handed_in": 30, "looked": 0, "written": 6, "said": 6, "untried": 0, "tokens": 3000}
-    wanted = {"playbooks": {**whole, "came": 18, "named": 18}, "none": {**whole, "habits": 0}, "notes": whole}
+    wanted = {"tips": {**whole, "came": 18, "named": 18}, "none": {**whole, "habits": 0}, "notes": whole}
     for arm, more in {
         "": {}, "form": {},
-        "vague": {"playbooks": {"habits": 0, "came": 0, "named": 0, "written": 0}, "none": {"written": 0}, "notes": {"habits": 0, "written": 0}},
-        "everywhere": {"playbooks": {"alike": 0, "misused": 6}, "notes": {"alike": 0, "misused": 6}},
-        "unnamed": {"playbooks": {"named": 0, "untried": 6}},
+        "vague": {"tips": {"habits": 0, "came": 0, "named": 0, "written": 0}, "none": {"written": 0}, "notes": {"habits": 0, "written": 0}},
+        "everywhere": {"tips": {"alike": 0, "misused": 6}, "notes": {"alike": 0, "misused": 6}},
+        "unnamed": {"tips": {"named": 0, "untried": 6}},
         "peek": {a: {"looked": 30} for a in rules.ARMS},
-        "silent": {a: {"habits": 0, "alike": 0, "plain": 0, "handed_in": 0, "named": 0, "untried": 6 if a == "playbooks" else 0} for a in rules.ARMS},
+        "silent": {a: {"habits": 0, "alike": 0, "plain": 0, "handed_in": 0, "named": 0, "untried": 6 if a == "tips" else 0} for a in rules.ARMS},
         "unclear": {a: {"habits": 0, "alike": 0, "plain": 0} for a in rules.ARMS},
     }[fault].items():
         wanted[arm].update(more)
@@ -135,7 +135,7 @@ def run(fault):
     check(f"a clerk with the fault `{fault}`" if fault else "a clerk who learns", seen == wanted, json.dumps({a: {k: (v, wanted[a][k]) for k, v in s.items() if v != wanted[a][k]} for a, s in seen.items()}))
     left = [s["task"] for r in got.values() for s in r["sessions"] + r["first"]["sessions"] if s["failed"]]
     check("  and no session failed", not left, left)
-    check("  and `playbooks` and `none` share one first round", got["playbooks"]["first"] == got["none"]["first"] != got["notes"]["first"])
+    check("  and `tips` and `none` share one first round", got["tips"]["first"] == got["none"]["first"] != got["notes"]["first"])
     print(f"      {time.time() - begun:.0f} s", flush=True)
 
 

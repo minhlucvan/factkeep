@@ -11,12 +11,12 @@ mod edge;
 mod fact;
 mod key;
 mod path;
-mod playbook;
 mod reserved;
 mod shared;
 mod store;
 mod task;
 mod time;
+mod tip;
 pub mod wire;
 
 pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
@@ -29,7 +29,6 @@ pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use key::{InvalidKey, Key};
 pub use path::problem as path_problem;
-pub use playbook::Playbook;
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
@@ -37,5 +36,6 @@ pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
     Unreadable, Write,
 };
-pub use task::{Applied, Claim, Holder, Input, Lock, Playbooks, State, Task};
+pub use task::{Applied, Claim, Holder, Input, Lock, State, Task, Tips};
 pub use time::{Clock, InvalidTime, Timestamp};
+pub use tip::Tip;

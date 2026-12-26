@@ -184,7 +184,7 @@ impl Error {
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
                 | StoreError::ReservedValue { .. }
-                | StoreError::WrongPlaybook { .. }
+                | StoreError::WrongTip { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongName(_)

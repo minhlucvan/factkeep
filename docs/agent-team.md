@@ -222,7 +222,7 @@ factkeep assign paper.json
 
 ### What an agent learned
 
-Rules come from you. A **playbook** comes from an agent: what to do when something comes up again. Here the agent takes the task about paper, and writes one beside its result:
+Rules come from you. A **tip** comes from an agent: what to do when something comes up again. Here the agent takes the task about paper, and writes one beside its result:
 
 ```sh
 factkeep login --as agents/buyer
@@ -232,8 +232,8 @@ cat > facts.json <<'END'
 [{"key": "price/paper", "set": {"value": 14, "text": "EUR a month.", "kind": "extracted",
   "source": "bills/paper-may.pdf", "quote": "14 EUR"}}]
 END
-cat > playbooks.json <<'END'
-[{"key": "price/playbooks/take-off-tax", "title": "Take off the tax", "when": "A bill shows only one price",
+cat > tips.json <<'END'
+[{"key": "price/tips/take-off-tax", "title": "Take off the tax", "when": "A bill shows only one price",
   "do": "Look for the tax at the end of the bill, and take it off.",
   "why": "The one price on the bill for paper was with tax.", "ends_if": "The shop shows both prices"}]
 END
@@ -244,17 +244,17 @@ cd ..
 It comes back with the next task in `price` or below, but only to `agents/buyer`. Read it, and approve it if every agent should get it:
 
 ```sh
-factkeep playbooks price
-FACTKEEP_KEY=$ANA_KEY factkeep approve price/playbooks/take-off-tax --saw 1
+factkeep tips price
+FACTKEEP_KEY=$ANA_KEY factkeep approve price/tips/take-off-tax --saw 1
 ```
 
-In the browser, the page "Playbooks" shows the same, with all the words of each and buttons to approve or refuse it.
+In the browser, the page "Tips" shows the same, with all the words of each and buttons to approve or refuse it.
 
-- **You judge it by judging the results.** Each task names the playbooks that it used. If you approve its result, that counts as a help. The list shows how often.
+- **You judge it by judging the results.** Each task names the tips that it used. If you approve its result, that counts as a help. The list shows how often.
 - **Five judged uses in a row that did not help** end it. Nobody gets it until you approve it again.
-- **If you refuse a playbook,** your inbox lists the results of the tasks that used it, so that you can look at them again.
-- **A task can demand one.** With `"needs_playbook": true` it cannot end before the agent used or wrote one. This fits a task that corrects a mistake.
-- **Nobody has yet measured how much playbooks help.** [Limits](limits.md#teams-of-agents) says what the numbers do not show.
+- **If you refuse a tip,** your inbox lists the results of the tasks that used it, so that you can look at them again.
+- **A task can demand one.** With `"needs_tip": true` it cannot end before the agent used or wrote one. This fits a task that corrects a mistake.
+- **Nobody has yet measured how much tips help.** [Limits](limits.md#teams-of-agents) says what the numbers do not show.
 
 [Learn from your tasks](for-agents.md#learn-from-your-tasks) explains the same to the agent.
 

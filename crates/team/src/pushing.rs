@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Playbook, Record, State, Status, Store,
+    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Tip,
     Version, Write, mark,
 };
 use serde_json::Value;
@@ -54,7 +54,7 @@ impl<S: Store> Team<S> {
             return wrong("nothing can be done without a task: name the claim, or leave out `done`".into());
         }
         if !push.used.is_empty() && push.held.is_none() {
-            return wrong("a playbook is used for a task: name the claim, or leave out `used`".into());
+            return wrong("a tip is used for a task: name the claim, or leave out `used`".into());
         }
         let facts = if push.facts.is_empty() {
             Vec::new()
@@ -75,7 +75,7 @@ impl<S: Store> Team<S> {
         }
         for Made { key, artifact, .. } in &push.artifacts {
             let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
-            if Playbook::read(&fact).is_some() {
+            if Tip::read(&fact).is_some() {
                 // This is what every store refuses. Here it is refused before anything else is looked at.
                 Write { key: key.clone(), fact }.check()?;
                 continue;
@@ -86,7 +86,7 @@ impl<S: Store> Team<S> {
                 None => {
                     return wrong(format!(
                         "`{key}` is not an artifact: its value must be {{\"_artifact\": {{…}}}}, or \
-                         {{\"_playbook\": {{…}}}} for what was learned"
+                         {{\"_tip\": {{…}}}} for what was learned"
                     ));
                 }
             }
@@ -176,23 +176,22 @@ impl<S: Store> Team<S> {
         if let Some(holding) = &mut holding {
             let task = &mut holding.task;
             task.asked += count(new_tasks);
-            let books =
-                push.artifacts.iter().filter(|made| is_playbook(&made.artifact)).map(|made| &made.key);
+            let books = push.artifacts.iter().filter(|made| is_tip(&made.artifact)).map(|made| &made.key);
             let books: BTreeSet<&Key> = books.collect();
             let (learned, results): (Vec<_>, Vec<_>) =
                 written.iter().cloned().partition(|new| books.contains(&new.key));
-            for old in [&mut task.outputs, &mut task.playbooks.learned] {
+            for old in [&mut task.outputs, &mut task.tips.learned] {
                 old.retain(|old| !written.iter().any(|new| new.key == old.key));
             }
             task.outputs.extend(results);
-            let playbooks = &mut task.playbooks;
-            playbooks.learned.extend(learned);
-            playbooks.used.extend(used);
-            playbooks.used.sort();
-            playbooks.used.dedup();
-            if push.done && playbooks.needed && playbooks.used.is_empty() && playbooks.learned.is_empty() {
+            let tips = &mut task.tips;
+            tips.learned.extend(learned);
+            tips.used.extend(used);
+            tips.used.sort();
+            tips.used.dedup();
+            if push.done && tips.needed && tips.used.is_empty() && tips.learned.is_empty() {
                 return Err(Error::Invalid(
-                    "this task needs a playbook before it ends: name one that you used, with its version, or write \
+                    "this task needs a tip before it ends: name one that you used, with its version, or write \
                      one with what you learned"
                         .into(),
                 ));
@@ -202,7 +201,7 @@ impl<S: Store> Team<S> {
             }
             if push.done
                 && task.outputs.is_empty()
-                && task.playbooks.learned.is_empty()
+                && task.tips.learned.is_empty()
                 && task.asked == 0
                 && push.note.trim().is_empty()
             {
@@ -254,7 +253,7 @@ fn change(
 ) -> Change {
     let rests_on = match holding {
         // What was learned is not worked out from the inputs, so a newer one does not make it stale.
-        _ if is_playbook(&made.artifact) => Vec::new(),
+        _ if is_tip(&made.artifact) => Vec::new(),
         Some(holding) => {
             let own = |key: &Key| pushed(key) || holding.task.outputs.iter().any(|output| output.key == *key);
             sources(&holding.task.inputs, own)
@@ -280,8 +279,8 @@ fn is_text(value: &Value) -> bool {
     matches!(Artifact::read(&fact), Some(Ok(Artifact { body: Body::Markdown(_), .. })))
 }
 
-fn is_playbook(value: &Value) -> bool {
-    mark(value) == Some("_playbook")
+fn is_tip(value: &Value) -> bool {
+    mark(value) == Some("_tip")
 }
 
 /// Whether the store already holds this, so that an accepted artifact stays accepted.

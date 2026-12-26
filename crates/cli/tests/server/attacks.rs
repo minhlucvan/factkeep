@@ -43,7 +43,7 @@ fn no_way_leads_to_another_workspace() {
         ("/v1/team/answer", json!({"task": task, "saw": 2, "text": "x", "drop": true})),
         ("/v1/team/give_up", json!({"held": held, "note": "x"})),
         ("/v1/team/outbox", json!({})),
-        ("/v1/team/playbooks", json!({})),
+        ("/v1/team/tips", json!({})),
         ("/v1/team/task", json!({"task": task})),
         ("/v1/team/board", json!({})),
         ("/v1/team/changed", json!({"since": 0})),

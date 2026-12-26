@@ -158,7 +158,7 @@ pub enum Act {
     Refuse,
 }
 
-/// Why a value marked as an artifact, a review or a playbook is not one.
+/// Why a value marked as an artifact, a review or a tip is not one.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("this value has the mark `{mark}` but cannot be read: {problem}")]
 pub struct InvalidShape {
