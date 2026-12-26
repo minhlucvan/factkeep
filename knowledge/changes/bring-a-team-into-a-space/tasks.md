@@ -20,6 +20,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [x] 2.2 A task that needs a yes, by the rule that steps have. `cargo test -p factkeep-team`
 - [x] 2.3 The place of an agent, held over every way in, and the trial. `cargo test -p factkeep-team -p factkeep --test server`
 - [x] 2.4 Last heard from, Today, what was seen, the journal, with 10,000 tasks and 5,000 pages. `cargo test -p factkeep-team -p factkeep-server`
+- [ ] 2.5 A result finds its place in the space with the yes. It comes last in this part, because the video does not need it. `cargo test -p factkeep-team -p factkeep-server`
 
 ## 3. The app
 
@@ -34,13 +35,15 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 ## 4. The beginning and the agents
 
 - [ ] 4.1 `server new`, the link, the first space, and a browser with two spaces. `cargo test -p factkeep-server -p factkeep`
-- [ ] 4.2 admin with its handbook, `start admin` and `start agent NAME`, and waiting without a model. `cargo test -p factkeep`
+- [ ] 4.2 admin with its handbook, `start admin` and `start agent NAME`. `cargo test -p factkeep`
+- [ ] 4.2a A trial in real Claude Code windows, with a settings folder of its own: does a waiting hook wake an idle window, for how long can it wait, can the person type meanwhile, and does a refusal hold in every mode. The answers go into `verification.md`, also if they are bad
+- [ ] 4.2b The plugin with its hooks, laid out by our program, silent in every window without an agent. `cargo test -p factkeep`
 - [ ] 4.3 No login before a yes, and an agent beside admin. `cargo test -p factkeep --test server`
-- [ ] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
+- [x] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
 
 ## 5. The whole journey
 
-- [ ] 5.1 A walk in a browser that plays the journey from the first command to the journal, with stand-ins for the agents
+- [ ] 5.1 A walk in a browser that plays the journey from the first command to the journal, with stand-ins for the agents that use only the command line
 - [ ] 5.2 The same with real agents on the invented company. What went wrong, how long it took and what it cost goes into `verification.md`
 - [ ] 5.3 On a copy of a real folder of the owner, outside this repository. Only numbers without names come back
 - [ ] 5.4 Guides, limits, glossary, and the start page of the documents. `cargo xtask verify`

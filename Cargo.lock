@@ -433,6 +433,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "factkeep-example"
+version = "0.0.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "factkeep-mcp"
 version = "0.0.0"
 dependencies = [

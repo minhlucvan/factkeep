@@ -18,6 +18,7 @@ factkeep-app = { path = "crates/app" }
 factkeep-conformance = { path = "crates/conformance" }
 factkeep-contract = { path = "crates/contract" }
 factkeep-core = { path = "crates/core" }
+factkeep-example = { path = "crates/example" }
 factkeep-mcp = { path = "crates/mcp" }
 factkeep-server = { path = "crates/server" }
 factkeep-review = { path = "crates/review" }
