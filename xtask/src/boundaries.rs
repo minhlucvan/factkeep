@@ -54,6 +54,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
     // `tokio-util` sends files without reading them whole. `sha2` and `getrandom` are for keys and files, and
     // `rusqlite` keeps the keys, which are no facts. `rustix` asks the system for enough open files.
+    // `unicode-normalization` makes `zoe` from "Zoë": see D-names-in-every-alphabet-we-can.
     (
         "factkeep-server",
         &[
@@ -76,6 +77,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "sha2",
             "tokio",
             "tokio-util",
+            "unicode-normalization",
         ],
     ),
     (

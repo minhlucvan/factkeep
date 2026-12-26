@@ -14,6 +14,8 @@ The server already keeps workspaces apart, and hundreds of attacks on that found
 So rights per space need no new check in each query. The alternative was rights on parts of one workspace. It was rejected: every read, search, list, file, page and count would need the check, and one forgotten place shows a private page. See [[D-a-space-is-a-workspace]].
 
 - The browser can be signed in to several spaces. The menu shows those, and each request names one of them. The server looks up the right for that one.
+- A request names the space at the start of its path: `/s/ADDRESS/w/reports/may`, `/s/ADDRESS/v1/me`, `/s/ADDRESS/mcp`. It is cut off before any route sees it, so no route can forget it. A header was rejected: links, pictures and frames cannot send one. Without a name, a request is about the only space of its login. With several, it is refused and never guessed.
+- A computer logs in to `https://HOST/s/ADDRESS`, so one computer can have a login for each space.
 - A new space gets a name for people and an address that nobody can guess from it. So making a space tells nobody which others there are.
 - The handbook of the company is `handbook/` in the space. With several spaces it is in each. A shared one waits for a real need.
 

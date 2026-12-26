@@ -122,7 +122,7 @@ impl Server {
         Self::run(small)
     }
 
-    fn run(mut command: Command) -> Self {
+    pub fn run(mut command: Command) -> Self {
         // A group of its own, so that a stop reaches this server and not the tests.
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x200);
