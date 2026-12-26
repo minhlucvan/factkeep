@@ -73,6 +73,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 24 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
+- [[specs/edge-stores/spec|edge-stores]]: 16 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
 - [[specs/mcp-over-http/spec|mcp-over-http]]: 14 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 51 scenarios
@@ -86,13 +87,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/store/spec|store]]: 41 scenarios
 - [[specs/team-app/spec|team-app]]: 47 scenarios
 - [[specs/team-commands/spec|team-commands]]: 26 scenarios
-- [[specs/vault-store/spec|vault-store]]: 45 scenarios
+- [[specs/vault-store/spec|vault-store]]: 47 scenarios
 
 ## Open changes
 
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
-- [[changes/copy-to-edge-stores/proposal|copy-to-edge-stores]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]

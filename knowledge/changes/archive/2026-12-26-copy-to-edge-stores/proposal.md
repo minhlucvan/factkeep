@@ -36,6 +36,6 @@ The owner accepted this plan on the same day: Git and SQLite are built after the
 ## Not in this change
 
 - **The way back from Git.** A person edits notes on a branch of their own, and a command proposes the difference to the server. It is the next change, because approval and conflicts need their own scenarios
-- **S3 and Postgres.** S3 is the next store, as the [roadmap](../../Roadmap.md) describes it. Its suite runs against a local server that speaks S3, and one run needs a bucket from the owner. Postgres follows when a team names its database
+- **S3 and Postgres.** S3 is the next store, as the roadmap describes it. Its suite runs against a local server that speaks S3, and one run needs a bucket from the owner. Postgres follows when a team names its database
 - **Another ledger under the server.** It stays SQLite until its limit is measured: [[D-agent-teams-on-one-server]]
 - **Large files.** The edge has their hash and size, not their content. S3 is the right home for them
