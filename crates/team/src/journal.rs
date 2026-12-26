@@ -1,0 +1,337 @@
+//! Who did what, worked out from the versions of tasks, pages and decisions.
+//!
+//! What is remembered is only a list of places in the store, so it can be lost and made again, and nobody can write it.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use factkeep_contract::{
+    Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, State, Store, StoreError, Task,
+    Timestamp, Tip,
+};
+
+use crate::Error;
+use crate::index::is_below;
+use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, Who};
+use crate::team::{Team, is_ours};
+
+/// How many entries one answer has, if nobody says, and the most.
+const SHOWN: usize = 50;
+const MOST: usize = 200;
+/// How many facts are read at once with all their versions.
+const PART: usize = 500;
+/// How many characters of a long text an entry has. The rest stands where it was written.
+const LONGEST: usize = 2_000;
+/// Who did it, if the store does not know.
+const NOBODY: &str = "unknown";
+
+/// What everyone did, up to a commit.
+#[derive(Default)]
+pub(crate) struct Log {
+    upto: CommitId,
+    /// The oldest first.
+    done: Vec<Entry>,
+    /// When each task last ended with a result. What it wrote until then stands in the entry of the task.
+    ended: HashMap<Key, CommitId>,
+}
+
+/// One act of one commit.
+struct Entry {
+    commit: CommitId,
+    /// Which one of its commit. It is the same whoever works it out, so a page of the journal can name it.
+    place: usize,
+    at: Timestamp,
+    by: String,
+    what: What,
+}
+
+enum What {
+    /// A task that ended with a result or an answer.
+    Ended(Dependency),
+    /// A question to a person.
+    Asked(Dependency),
+    Learned(Dependency),
+    /// The pages and facts of one commit, each with the task that it was made for.
+    Changed(Vec<(Dependency, Option<Key>)>),
+    /// A decision or a comment, and what it is about.
+    Said {
+        about: Dependency,
+        act: Act,
+        /// The comment with the words.
+        words: Option<Dependency>,
+    },
+}
+
+/// What one commit did, sorted by what it is.
+struct Commit {
+    at: Timestamp,
+    by: String,
+    tasks: Vec<What>,
+    learned: Vec<What>,
+    changed: Vec<(Dependency, Option<Key>)>,
+    said: BTreeMap<Dependency, (Option<Act>, Option<Dependency>)>,
+}
+
+impl<S: Store> Team<S> {
+    /// Who did what, the newest first. Needs `read`.
+    pub async fn journal(&self, who: &Who, ask: &JournalAsk) -> Result<Journal, Error> {
+        self.may(who, Role::Read, "looking at the journal")?;
+        let limit = ask.limit.unwrap_or(SHOWN);
+        if !(1..=MOST).contains(&limit) {
+            return Err(Error::Invalid(format!("a limit of {limit} cannot be used: give 1 to {MOST}")));
+        }
+        let before = ask.before.as_deref().map(place).transpose()?;
+        let mut log = self.log.lock().await;
+        self.go_on(&mut log).await?;
+        let is_wanted = |entry: &&Entry| {
+            before.is_none_or(|before| (entry.commit, entry.place) < before)
+                && ask.by.as_ref().is_none_or(|by| *by == entry.by)
+                && log.is_shown(entry)
+        };
+        let mut shown: Vec<&Entry> = log.done.iter().rev().filter(is_wanted).take(limit + 1).collect();
+        let has_more = shown.len() > limit;
+        shown.truncate(limit);
+        let next = shown.last().filter(|_| has_more).map(|last| format!("{}-{}", last.commit.0, last.place));
+        let named: BTreeSet<Key> =
+            shown.iter().flat_map(|entry| log.reads(entry)).map(|at| at.key.clone()).collect();
+        let versions = self.versions_of(named).await?;
+        let entries = shown.into_iter().filter_map(|entry| log.in_words(entry, &versions)).collect();
+        Ok(Journal { entries, next })
+    }
+
+    /// Adds what was written since the last time.
+    async fn go_on(&self, log: &mut Log) -> Result<(), Error> {
+        let (news, upto) = self.news(log.upto, |record| counts(&record.key)).await?;
+        let keys = news.into_iter().map(|record| record.key).collect();
+        let mut commits: BTreeMap<CommitId, Commit> = BTreeMap::new();
+        for versions in self.versions_of(keys).await?.values() {
+            let mut before = None;
+            for record in versions {
+                // What came after this reading is for the next one.
+                if record.commit > log.upto && record.commit <= upto {
+                    commits.entry(record.commit).or_insert_with(|| Commit::of(record)).take(
+                        record,
+                        before,
+                        &mut log.ended,
+                    );
+                }
+                before = Some(record);
+            }
+        }
+        for (commit, did) in commits {
+            let (at, by) = (did.at, did.by.clone());
+            let entry = |(place, what)| Entry { commit, place, at, by: by.clone(), what };
+            log.done.extend(did.all().enumerate().map(entry));
+        }
+        log.upto = upto;
+        Ok(())
+    }
+
+    /// Every version of these facts, without those that nobody can read.
+    async fn versions_of(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Vec<Record>>, Error> {
+        let mut found = BTreeMap::new();
+        let keys: Vec<Key> = keys.into_iter().collect();
+        for part in keys.chunks(PART) {
+            let mut part = part.to_vec();
+            let histories = loop {
+                match self.store().history(&part, At::Latest).await {
+                    Err(StoreError::Unreadable(bad)) if bad.iter().any(|one| part.contains(&one.key)) => {
+                        part.retain(|key| !bad.iter().any(|one| one.key == *key));
+                    }
+                    histories => break histories?,
+                }
+            };
+            found.extend(part.into_iter().zip(histories));
+        }
+        Ok(found)
+    }
+}
+
+/// Whether the journal tells about this fact.
+fn counts(key: &Key) -> bool {
+    !is_ours(key) || is_below(key, Task::SCOPE) || Review::is_review_key(key) || Folder::is_place(key)
+}
+
+fn at(record: &Record) -> Dependency {
+    Dependency { key: record.key.clone(), version: record.version }
+}
+
+impl Commit {
+    /// Nothing yet, by the one who wrote this record. All of a commit has one author and one time.
+    fn of(record: &Record) -> Self {
+        let by = record.by.agent.as_ref().or(record.by.person.as_ref());
+        Self {
+            at: record.recorded_at,
+            by: by.map_or(NOBODY, String::as_str).to_owned(),
+            tasks: Vec::new(),
+            learned: Vec::new(),
+            changed: Vec::new(),
+            said: BTreeMap::new(),
+        }
+    }
+
+    fn take(&mut self, record: &Record, before: Option<&Record>, ended: &mut HashMap<Key, CommitId>) {
+        if is_below(&record.key, Task::SCOPE) {
+            let Some(task) = Task::read(&record.fact) else { return };
+            let state = before.and_then(|before| Task::read(&before.fact)).map(|task| task.state);
+            match task.state {
+                State::Done if state != Some(State::Done) => {
+                    ended.insert(record.key.clone(), record.commit);
+                    self.tasks.push(What::Ended(at(record)));
+                }
+                State::Waiting(_) if !matches!(state, Some(State::Waiting(_))) => {
+                    self.tasks.push(What::Asked(at(record)));
+                }
+                _ => {}
+            }
+        } else if Review::is_review_key(&record.key) {
+            let Some(Ok(said)) = Review::read(&record.fact) else { return };
+            let Some(about) = record.fact.rests_on.first() else { return };
+            let known = self.said.entry(about.clone()).or_default();
+            match said.act {
+                // A comment that someone settled has a new version, and says nothing new.
+                Act::Comment if before.is_some() => {}
+                Act::Comment => known.1 = Some(at(record)),
+                act => known.0 = Some(act),
+            }
+        } else if Tip::read(&record.fact).is_some() {
+            self.learned.push(What::Learned(at(record)));
+        } else {
+            let task =
+                record.fact.evidence.iter().find_map(|from| {
+                    Key::parse(&from.source).ok().filter(|task| is_below(task, Task::SCOPE))
+                });
+            self.changed.push((at(record), task));
+        }
+    }
+
+    fn all(self) -> impl Iterator<Item = What> {
+        let changed = (!self.changed.is_empty()).then_some(What::Changed(self.changed));
+        let said = self.said.into_iter().filter_map(|(about, (act, words))| {
+            // Settling a comment is neither.
+            let act = act.or_else(|| words.as_ref().map(|_| Act::Comment))?;
+            Some(What::Said { about, act, words })
+        });
+        self.tasks.into_iter().chain(self.learned).chain(changed).chain(said)
+    }
+}
+
+impl Log {
+    /// What must be read to say this in words. Of many pages, only the first gives its title.
+    fn reads<'a>(&self, entry: &'a Entry) -> Vec<&'a Dependency> {
+        match &entry.what {
+            What::Ended(at) | What::Asked(at) | What::Learned(at) => vec![at],
+            What::Changed(all) => self.left(entry.commit, all).take(1).collect(),
+            What::Said { about, words, .. } => std::iter::once(about).chain(words).collect(),
+        }
+    }
+
+    /// What no task tells about.
+    fn left<'a>(
+        &self,
+        commit: CommitId,
+        all: &'a [(Dependency, Option<Key>)],
+    ) -> impl Iterator<Item = &'a Dependency> {
+        all.iter().filter(move |(_, task)| !self.is_told(commit, task.as_ref())).map(|(at, _)| at)
+    }
+
+    /// What this version was made for is told by the task, once that ended.
+    fn is_told(&self, commit: CommitId, task: Option<&Key>) -> bool {
+        task.and_then(|task| self.ended.get(task)).is_some_and(|ended| commit <= *ended)
+    }
+
+    fn is_shown(&self, entry: &Entry) -> bool {
+        match &entry.what {
+            What::Changed(all) => self.left(entry.commit, all).next().is_some(),
+            _ => true,
+        }
+    }
+
+    fn in_words(&self, entry: &Entry, versions: &BTreeMap<Key, Vec<Record>>) -> Option<JournalEntry> {
+        let read =
+            |at: &Dependency| versions.get(&at.key)?.iter().find(|record| record.version == at.version);
+        let new = |act, title| JournalEntry {
+            at: entry.at,
+            by: entry.by.clone(),
+            act,
+            title,
+            words: String::new(),
+            pages: Vec::new(),
+            task: None,
+            judged: None,
+        };
+        Some(match &entry.what {
+            What::Ended(at) => {
+                let record = read(at)?;
+                let task = Task::read(&record.fact)?;
+                let answered = task.under.and_then(|under| Some((under.page, under.answer?)));
+                let (words, pages) = match answered {
+                    Some((page, answer)) => {
+                        let others = answer.rests_on.into_iter().filter(|other| other.key != page.key);
+                        (answer.text, std::iter::once(page.clone()).chain(others).collect())
+                    }
+                    None => (task.note, task.outputs),
+                };
+                let task_key = Some(at.key.clone());
+                JournalEntry { words: cut(words), pages, task: task_key, ..new(Did::Did, task.title) }
+            }
+            What::Asked(at) => {
+                let record = read(at)?;
+                let task = Task::read(&record.fact)?;
+                let State::Waiting(question) = task.state else { return None };
+                let pages = task.outputs;
+                let task_key = Some(at.key.clone());
+                JournalEntry { words: cut(question), pages, task: task_key, ..new(Did::NotSure, task.title) }
+            }
+            What::Learned(at) => {
+                let record = read(at)?;
+                let words = Tip::read(&record.fact)?.map(|tip| tip.what).unwrap_or_default();
+                JournalEntry { words, pages: vec![at.clone()], ..new(Did::Learned, title(record)) }
+            }
+            What::Changed(all) => {
+                let pages: Vec<Dependency> = self.left(entry.commit, all).cloned().collect();
+                let record = read(pages.first()?)?;
+                let title = title(record);
+                JournalEntry { pages, ..new(Did::Did, title) }
+            }
+            What::Said { about, act, words } => {
+                let (record, comment) = (read(about)?, words.as_ref().and_then(read));
+                let judged = match act {
+                    Act::Approve => Some(Judged::Approved),
+                    Act::Refuse => Some(Judged::Refused),
+                    Act::Comment => None,
+                };
+                let words = comment.map(|comment| comment.fact.text.clone()).unwrap_or_default();
+                let pages = vec![about.clone()];
+                JournalEntry { words: cut(words), pages, judged, ..new(Did::Did, title(record)) }
+            }
+        })
+    }
+}
+
+/// What a person calls a fact, in this version.
+fn title(record: &Record) -> String {
+    let named = Artifact::read(&record.fact).and_then(Result::ok).map(|page| page.title);
+    let named = named.or_else(|| Tip::read(&record.fact).and_then(Result::ok).map(|tip| tip.title));
+    let named = named.or_else(|| Some(record.fact.text.clone()).filter(|text| !text.trim().is_empty()));
+    named.map_or_else(|| record.key.to_string(), cut)
+}
+
+fn cut(text: String) -> String {
+    match text.char_indices().nth(LONGEST) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text,
+    }
+}
+
+/// Reads `before`.
+fn place(text: &str) -> Result<(CommitId, usize), Error> {
+    let read = || {
+        let (commit, place) = text.split_once('-')?;
+        Some((CommitId(commit.parse().ok()?), place.parse().ok()?))
+    };
+    read().ok_or_else(|| {
+        Error::Invalid(
+            "`before` is not from here: give what `next` said, or leave it out for the newest".into(),
+        )
+    })
+}

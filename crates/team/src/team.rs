@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
+use crate::journal::Log;
 use crate::shapes::{
     Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
 };
@@ -47,6 +48,8 @@ pub struct Team<S> {
     /// How many asked for the news, and up to which of them were answered. Whoever reads holds the lock.
     wanted: AtomicU64,
     reading: tokio::sync::Mutex<u64>,
+    /// What everyone did, as far as someone asked for it.
+    pub(crate) log: tokio::sync::Mutex<Log>,
     /// Counts the requests, so that two in one moment get different keys.
     requests: AtomicU64,
 }
@@ -63,6 +66,7 @@ impl<S: Store> Team<S> {
             index: Mutex::default(),
             wanted: AtomicU64::new(0),
             reading: tokio::sync::Mutex::new(0),
+            log: tokio::sync::Mutex::default(),
             requests: AtomicU64::new(0),
         }
     }
@@ -409,7 +413,7 @@ impl<S: Store> Team<S> {
 
     /// Finds out about the drafts whose newest decision is about another version. That is rare, and each is looked up
     /// once.
-    async fn look_up_decisions(&self) -> Result<(), Error> {
+    pub(crate) async fn look_up_decisions(&self) -> Result<(), Error> {
         let unsure = self.index().unsure();
         for (key, draft, decision) in unsure {
             let keys = [key.clone(), Review::decision_key(&key)];

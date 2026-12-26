@@ -23,8 +23,8 @@ pub use playbooks::{
 
 pub use spaces::{
     AgentLine, AgentList, AskPage, AskedPage, CloseQuestion, Did, Journal, JournalAsk, JournalEntry, Keep,
-    MakeWork, NeedsYes, News, Reply, SeenAsk, SetMember, Today, TrialCount, Under, UnderAsk, UnderPage,
-    Wants,
+    MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember, Today, TrialCount, Under, UnderAsk,
+    UnderPage, Wants,
 };
 
 /// What a key allows. Each role may do what the ones before it may.

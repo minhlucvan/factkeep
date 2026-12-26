@@ -6,9 +6,11 @@
 mod artifact;
 mod asking;
 mod claiming;
+mod day;
 mod error;
 pub mod files;
 mod index;
+mod journal;
 mod members;
 mod names;
 mod playbooks;

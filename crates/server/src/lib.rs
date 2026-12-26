@@ -6,6 +6,7 @@
 mod app;
 mod body;
 mod caller;
+mod day;
 mod door;
 mod files;
 mod folder;

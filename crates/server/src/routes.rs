@@ -35,7 +35,7 @@ use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, body, join, log, login, mcp, members, page, web};
+use crate::{Server, body, day, join, log, login, mcp, members, page, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -102,6 +102,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/board", post(board))
         .route("/v1/team/changed", post(changed))
         .merge(members::router())
+        .merge(day::router())
         .merge(login::router())
         .route("/v1/{*rest}", any(nothing))
         .route("/mcp", any(mcp::handle))
@@ -177,7 +178,7 @@ async fn store_scan(
 }
 
 /// Refuses a commit that is newer than all of ours. After a restore, whoever follows would wait for it in silence.
-fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
+pub(crate) fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
     if commit.0 > 0 {
         block_on(caller.store().scan(None, Page { after: None, limit: 1 }, At::Commit(commit)))?;
     }

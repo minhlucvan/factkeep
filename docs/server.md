@@ -330,6 +330,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `tips`, `playbooks`, `playbook`, `runs`, `run`, `start`, `skip`, `stop`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
 | `POST /v1/team/agents`, `member` | [The place of an agent](#the-place-of-an-agent). The shapes are in the same file |
+| `POST /v1/team/today`, `seen`, `journal` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
@@ -396,15 +397,26 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 - **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.
 - **`heard_at`** comes from its requests, to the minute, and stands beside the keys. `quiet` means that this is more than 26 hours ago, or never. A question under a page says both of the agent that shall answer.
 
+### Today and the journal
+
+Both are worked out from versions, tasks and decisions. There are no messages, so nobody can write one, and there is no route that changes the journal.
+
+| Route | Needs | Takes | Gives |
+| --- | --- | --- | --- |
+| `today` | `read`, and a person | Nothing | `yes`, what needs their approval, and nothing if they may not approve. `questions`, what agents ask. `news`, what others changed since this person looked. Each has a `_total`, because a list ends after 50, or 100 for the news. And `upto` |
+| `seen` | `read`, and a person | `upto`, as `today` gave it, and `page` for only one | Nothing. It is kept beside the keys for this person, and is no fact |
+| `journal` | `read` | `by`, such as `agents/writer`, `before` and `limit`, 1 to 200 | `entries`, the newest first: who, when, and `did`, `learned` or `not_sure`, with the words and the pages. `next` is the `before` of the next part |
+
+- **What needs a yes:** results of tasks that ask for one, the folders of agents, the rules of folders outside, playbooks, and pages that changed after a person approved them. **Any other proposal waits for nobody** and stands under `news`.
+- **Pages from a folder outside** need no yes. Under `news`, all of one folder are one line with their number. A page that someone changed here is one of those above again.
+- **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
+
 ### Routes that are not built yet
 
 These come with the change `bring-a-team-into-a-space`. **None of them answers yet.** They stand here so that the pages, the commands and the server are built for the same ones. Each leaves this list when it works. All take `POST` with JSON and need a key, unless the line says otherwise.
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |
-| `/v1/team/seen` | `read`, a person | `upto`, and `page` for only one | Nothing |
-| `/v1/team/journal` | `read` | `by`, `before`, `limit` | Who did what, the newest first, and `next` |
 | `/v1/begin` | No key | `code` from the link, `person`, `space` | The key, once, and the space. It also signs the browser in. The code stands behind `#` in the link, so it is in no log |
 | `GET /v1/spaces` | A browser that is signed in | Nothing | Each space that this browser has a login for: `address`, `name`, `you`, `role` |
 | `/v1/spaces` | `manage` | `name` | The new space, and your key for it, once |

@@ -194,7 +194,7 @@ pub struct TrialCount {
 }
 
 /// What a person has to look at. All of it is worked out, and nothing here is a message that is stored.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Today {
     /// What needs the yes of this person, the oldest first, at most 50. Empty for someone who may not say yes.
     pub yes: Vec<NeedsYes>,
@@ -283,6 +283,15 @@ pub enum News {
         /// When.
         at: Timestamp,
     },
+}
+
+/// What a person has seen. A server keeps it for each person, and it is no fact.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeenBy {
+    /// Everything up to here.
+    pub upto: factkeep_contract::CommitId,
+    /// Single pages, up to a later commit.
+    pub pages: std::collections::BTreeMap<Key, factkeep_contract::CommitId>,
 }
 
 /// Says that a person has looked. It is kept for this person alone, and is no fact.

@@ -9,6 +9,7 @@ mod client;
 mod commands;
 mod computers;
 mod databases;
+mod day;
 mod edges;
 mod files;
 mod joining;

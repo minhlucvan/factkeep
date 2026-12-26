@@ -68,3 +68,25 @@ The two that passed show that an agent which only sees can answer. Nothing kept 
 
 - `an_agent_that_only_sees_writes_nowhere` makes eleven requests to the team, and tries the store, a file, six calls of tools and three commands, and then compares all that is stored.
 - Every test of the workspace: 1578 passed, and 3 failed. Two were mistakes of this change, and are mended. The third is `a_kill_at_any_moment_leaves_whole_commits` of the vault, which this change does not touch: alone it passed once and failed once, with "the writers were killed before they wrote", while other work kept the computer busy.
+
+## 2.4: Today, what was seen, and the journal
+
+**Red.** With functions that give nothing:
+
+```text
+cargo test -p factkeep-team --test day
+test result: FAILED. 4 passed; 20 failed; 12 ignored
+```
+
+The four that passed expect nothing: a refused result, and an agent that only looked for work. A later test failed because a decision had the time of the page it was about, and not its own. The tests over the server were written after the routes, so nobody saw them fail.
+
+**Green.** `24 passed`, and over the server the two of `day::` with the list of every route and the attacks on another workspace: `21 passed`. The same twelve tests over a vault, which are ignored by default: `12 passed`.
+
+**10,000 tasks and 5,000 pages**, with 1,000 results, in a build that is not optimized: `cargo test -p factkeep-team --test speed -- day --ignored --nocapture`
+
+| What | Median | 99% under |
+| --- | --- | --- |
+| Today | 15 ms | 23 ms |
+| The journal, the first time after a start | 484 ms | once |
+| The journal after that | 2.4 ms | 4.2 ms |
+| A write, and then the journal | 14 ms | 31 ms |
