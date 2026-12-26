@@ -183,6 +183,8 @@ impl World<'_> {
             ("POST", "/api/settle", json!({"key": comment}), 403),
             ("GET", "/api/agents", Value::Null, 200),
             ("GET", "/api/activity", Value::Null, 200),
+            ("GET", "/api/playbooks", Value::Null, 200),
+            ("GET", "/api/doubts", Value::Null, 200),
             ("GET", "/api/start", Value::Null, 200),
             ("POST", "/api/join", json!({"code": "BBBB-BBBB"}), 403),
             ("POST", "/api/join/allow", json!({"code": "BBBB-BBBB"}), 403),

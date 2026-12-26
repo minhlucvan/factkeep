@@ -102,6 +102,12 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
   .facts-of > div { grid-template-columns: 5.5rem minmax(0, 1fr); }
   .activity .top { flex-direction: column; gap: 0; }
 }
+/* The menu needs two rows on a phone, and what stands below the header moves down with it. */
+@media (max-width: 480px) {
+  header nav { flex-wrap: wrap; justify-content: flex-start; }
+  #news { top: 7.4rem; }
+  html { scroll-padding-top: 9.2rem; }
+}
 .origin { margin: .1rem 0 .6rem; }
 .playbook h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .playbook h3 { margin: .9rem 0 .2rem; font-size: 14px; }
