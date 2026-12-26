@@ -10,8 +10,9 @@ use factkeep_contract::{
     Act, Artifact, Author, Changed, CommitId, Dependency, Holder, Key, Lock, Record, Review, State, Status,
     Task, Timestamp, Unreadable, Version,
 };
-use factkeep_core::{Approval, Turn, holds, pages, turn};
+use factkeep_core::{Approval, MOST_DEPTH, Turn, holds, pages, turn};
 
+use crate::asking::is_agent;
 use crate::shapes::{BoardLine, Line, Stage, Who};
 
 /// How many tasks a chain shows in each direction.
@@ -287,11 +288,13 @@ impl Index {
         self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
 
-    /// The tasks that this name can claim now, the oldest first.
-    pub fn ready<'a>(&'a self, name: &'a Key, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+    /// The tasks that this caller can claim now, the oldest first.
+    pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+        let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
-            entry.agent.as_ref().is_none_or(|agent| agent == name)
+            entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
+                && self.way_out(who, &grips, entry).is_none()
         };
         self.live().filter(fits).map(|(key, _)| key)
     }
@@ -332,6 +335,28 @@ impl Index {
             scope: entry.scope.clone(),
         })
         .collect()
+    }
+
+    /// The task that keeps this caller from claiming another one: it is held, it has a scope, and the caller asked from
+    /// it for the other one, outside that scope. So nobody leaves a scope by a task of their own.
+    pub fn kept_by(&self, who: &Who, task: &Key, now: Timestamp) -> Option<Key> {
+        self.way_out(who, &self.grips(who, now), self.tasks.get(task)?).cloned()
+    }
+
+    fn way_out<'a>(&'a self, who: &Who, grips: &[Grip], entry: &'a Entry) -> Option<&'a Key> {
+        if entry.asked_by != who.name.as_str()
+            || !is_agent(who)
+            || grips.iter().any(|grip| grip.scope.is_none())
+        {
+            return None;
+        }
+        let holds = |scope: &Key| entry.scope.as_ref().is_some_and(|own| own.is_within(scope));
+        if grips.iter().filter_map(|grip| grip.scope.as_ref()).any(holds) {
+            return None;
+        }
+        let above = std::iter::successors(entry.parent.as_ref(), |key| self.tasks.get(key)?.parent.as_ref());
+        // Each parent is older than its child, but a store can be changed by hand.
+        above.take(MOST_DEPTH as usize + 1).find(|key| grips.iter().any(|grip| grip.task == **key))
     }
 
     /// The tasks that this name asked for, the newest first.

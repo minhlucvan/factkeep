@@ -90,6 +90,9 @@ impl<S: Store> Team<S> {
             return Err(too_many(asked, new.len()));
         }
         check(new)?;
+        if parent.is_none() && !who.chosen {
+            self.has_a_place(who, new).await?;
+        }
         let origin = match parent {
             Some((key, task)) => Some(Origin { key: Some(key.clone()), depth: task.depth, asked }),
             None => self.origin(who).await?,
@@ -240,6 +243,24 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         Ok(known.iter().filter_map(|key| index.line(key, now)).collect())
+    }
+
+    /// Refuses a task without a scope from a program that may be working in one. A program that chose a name must name
+    /// its claim anyway.
+    async fn has_a_place(&self, who: &Who, new: &[NewTask]) -> Result<(), Error> {
+        let Some(task) = new.iter().find(|task| task.scope.is_none()).filter(|_| is_agent(who)) else {
+            return Ok(());
+        };
+        self.refresh().await?;
+        let grips = self.index().grips(who, self.now());
+        match grips.iter().find(|grip| grip.scope.is_some()) {
+            None => Ok(()),
+            Some(grip) => Err(Error::Invalid(format!(
+                "`{}` has no scope, and `{}` holds `{}`, which has one: name that claim if it is yours, or say with \
+                 \"scope\" where the new task belongs",
+                task.name, who.name, grip.task
+            ))),
+        }
     }
 
     /// How deep the tasks of an agent are if it names no claim. Without this, it could always start again at depth 0.

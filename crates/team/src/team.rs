@@ -89,7 +89,7 @@ impl<S: Store> Team<S> {
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
         let (mut ready, mut ready_total) = (Vec::new(), 0);
         if role(who) >= Role::Work {
-            for key in index.ready(&who.name, now) {
+            for key in index.ready(who, now) {
                 ready_total += 1;
                 if ready.len() < SHOWN {
                     ready.extend(line(key));

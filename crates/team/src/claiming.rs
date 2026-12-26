@@ -71,7 +71,7 @@ impl<S: Store> Team<S> {
             let now = self.now();
             let oldest: Vec<Key> = {
                 let index = self.index();
-                let ready = index.ready(&who.name, now).filter(|key| !refused.contains(*key));
+                let ready = index.ready(who, now).filter(|key| !refused.contains(*key));
                 ready.take(CHOICES).cloned().collect()
             };
             if oldest.is_empty() {
@@ -140,6 +140,12 @@ impl<S: Store> Team<S> {
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
+        if let Some(first) = self.index().kept_by(who, key, now) {
+            return Err(not_ready(format!(
+                "you asked for it from `{first}`, which you still hold, and it is outside the scope of that task. \
+                 Finish that one first, or leave this one to others"
+            )));
+        }
         let (applies, unmoved) = match &task.scope {
             Some(scope) => self.applying(key, scope).await?,
             None => Default::default(),
