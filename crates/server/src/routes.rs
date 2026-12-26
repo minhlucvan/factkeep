@@ -103,6 +103,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/changed", post(changed))
         .merge(members::router())
         .merge(day::router())
+        .route("/v1/start", post(start_text))
         .route("/v1/members", post(members))
         .route("/v1/members/role", post(set_role))
         .merge(login::router())
@@ -138,6 +139,17 @@ async fn me(State(server): State<Arc<Server>>, Extension(caller): Extension<Call
         "parent": key.parent, "owner": key.owner,
         "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
     })))
+}
+
+async fn start_text(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Value> {
+    let address = space::address(&server, request.headers(), &caller.key.workspace);
+    let ask = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| app::start_text(&own, caller, &ask, &address)).await?))
 }
 
 async fn members(State(server): State<Arc<Server>>, Extension(caller): Extension<Caller>) -> Answered<Value> {

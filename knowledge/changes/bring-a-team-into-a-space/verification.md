@@ -105,6 +105,14 @@ A walk by hand in a browser then found what these tests had missed: in a browser
 
 `cargo test -p factkeep --test server members`: `0 passed; 4 failed`. The routes were not there.
 
+### admin and agents by the command line, 4.2 and 4.3
+
+`cargo test -p factkeep --test server starting`: `0 passed; 5 failed`. There was no `start admin`. A sixth test came later, because nothing told admin that an agent without a window has work: "nobody told admin".
+
+### The plugin for Claude Code, 4.2b
+
+`cargo test -p factkeep --test server hooks`: `1 passed; 6 failed`. The one that passed took the error of an unknown command for a wake, and now looks at the words too. An eighth test came after the trial below: after `/clear` nobody types, so nothing waited.
+
 ### A question under a page, 2.1
 
 The team first, with the functions empty, then the ways in, without a route:
@@ -375,6 +383,33 @@ The first, second and seventh survived at first. Their tests were written becaus
 | Everyone sees the choice of a right | the walk: who may not change it only reads it |
 | A right changes when it is chosen, without a second press | the walk: a person gets more rights, after a check was added |
 
+### admin and agents by the command line, 4.2 and 4.3
+
+| Broken | Noticed by |
+| --- | --- |
+| An agent gets a login without a yes | `no_agent_comes_in_before_a_yes` |
+| A handbook that changed after the yes asks for no new one | the same |
+| A key made by hand goes round the yes | the same |
+| The order holds the newest handbook, not the approved one | `nobody_else_writes_into_the_order` |
+| A helper takes over the window of admin | `each_window_is_its_own_agent` |
+| admin is woken for an agent that has a window | Nothing at first. The test now has such an agent, and notices it |
+| No limit for one day | `the_command_line_is_enough` |
+| A new space is empty | all six |
+
+### The plugin for Claude Code, 4.2b
+
+| Broken | Noticed by |
+| --- | --- |
+| Two programs wait for one window | `new_work_wakes_a_window`. It hung at first, and now fails after a minute |
+| The same task wakes a window for ever | the same |
+| An agent that holds a task is woken | the same |
+| The old conversation goes on waiting after `/clear` | `a_cleared_conversation_waits_no_more` |
+| A handbook that is too long is sent whole | `an_agent_has_its_handbook_again` |
+| A tool set to no is allowed | `a_tool_that_is_set_to_no_is_refused` |
+| Only the whole name of a tool counts | the same |
+| The tools of a version without a yes count | the same |
+| Damaged settings are shown in every window | Nothing at first. `a_window_without_an_agent_notices_nothing` now tries that |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -454,6 +489,26 @@ verify passed
 
 `cargo xtask verify`, 26 December 2026: 1542 passed, 0 failed, 234 ignored.
 
+### admin and agents by the command line, 4.2 and 4.3
+
+`cargo xtask verify`, 26 December 2026: 1591 passed, 0 failed, 253 ignored.
+
+### The orders, tried with a small model
+
+Haiku 5.5 in Claude Code got only the text to paste, in a copy of the invented company. It had no plugin and no hook. All tries together cost less than 0.20 USD.
+
+- **admin** found the three agents of the folder, left `.env` alone, asked two short questions, and wrote three handbooks with their open questions. While it waited, a question to `stock` woke it, and a helper answered under the name `stock`, in three lines and with the right number.
+- **reporter** read its handbook, waited, did a task that came, handed it in and waited again.
+
+What went wrong first, and is mended:
+
+| It did | Now |
+| --- | --- |
+| It made up the link to a new handbook, because `artifact put` printed none | The command prints the page |
+| The helper looked only in Factkeep, found nothing, gave up, and took the same task again | The order says to look in the project too, and never to take a task twice |
+| admin did not start a helper, and thought that nobody had approved `stock`, because a list said `proposed` | The order says that the program checked the yes, and names the tool for helpers |
+| It named its folder `NAME` | The order says to choose a name |
+
 ### Hooks in real windows, 4.2a
 
 Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plugin-dir` for one window at a time, and nothing was installed.
@@ -463,9 +518,23 @@ Claude Code 2.1.318 with Haiku 5.5, on macOS. The plugin was loaded with `--plug
 | Does a hook with `asyncRewake` wake a window that is idle? | **Yes.** After 60 seconds without a word it went on by itself. A `Stop` hook of this kind did so three times in a row |
 | Can the person type meanwhile? | **Yes.** They are answered at once, and the hook goes on waiting |
 | Does a refusal hold? | **Yes** in the modes `dontAsk`, `acceptEdits` and `auto`, also for a tool that was allowed by name. The mode that asks nothing at all, `bypassPermissions`, was not tried |
-| What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on beside the new one.** So we must allow only one for each window |
+| What happens at `/clear`? | The window gets a new session, and **the old waiting program goes on, and later wakes the new session.** So we must allow only one for each window |
+| For how long can a hook wait? | **At least 25 minutes,** with `timeout` set to a day. Without that it ends after 10 minutes, as the documents say. They name no longest time, and nobody tried more |
 | What happens when the window closes? | The waiting program gets a signal and ends |
 | What does a wake look like? | It also runs the `UserPromptSubmit` hooks. The person sees "Stop hook feedback" and the text |
+
+### The plugin for Claude Code, 4.2b
+
+`cargo xtask verify` with all of part 4, 26 December 2026: 1599 passed, 0 failed, 253 ignored.
+
+In a real window of Claude Code 2.1.318 with Haiku 5.5, loaded with `--plugin-dir`:
+
+- The agent did a task that came while it waited, and waited again.
+- After `/clear`, and before anybody typed, new work woke the window. The agent had its handbook and handed the task in.
+- `WebSearch`, which its handbook sets to `no`, was refused, also after the person allowed it in the chat.
+- Closing the window ended every program that waited.
+
+The two commands that `factkeep init --plugin` prints were run in a settings folder of their own. They wrote only into the project.
 
 ### A question under a page, 2.1
 
@@ -558,7 +627,10 @@ The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_dra
 
 ## Not run
 
-- **The shapes of the requests, 0.1,** are only written down for `/v1/start` and `/v1/login/agent`. Nothing answers those yet.
+- **A plugin on Windows, and a hook that waits longer than 25 minutes.** The limit in its settings is seven days.
+- **A refusal in the mode `bypassPermissions`.**
+- **"Pause" on the page of an agent.** There is no such button yet. An agent that is taken out of the team gets no work.
+- **An agent program other than Claude Code,** such as Codex. The test for the command line alone goes through the same steps without a session.
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.

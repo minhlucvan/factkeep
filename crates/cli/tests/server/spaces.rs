@@ -15,6 +15,26 @@ struct New {
     link: String,
 }
 
+/// A space that a person just made in the browser.
+pub struct Space {
+    pub server: Server,
+    /// What stands before each path in it.
+    pub place: String,
+    /// The key of the person, which may manage.
+    pub key: String,
+    _temp: tempfile::TempDir,
+}
+
+impl Space {
+    pub fn start() -> Self {
+        let new = New::start();
+        let key = key(&new.send(new.code(), "Ana", "Seeds").is(200).text());
+        let me = new.server.with(&key, "GET", "/v1/me", b"").is(200).json();
+        let place = format!("/s/{}", me["workspace"].as_str().unwrap());
+        Self { server: new.server, place, key, _temp: new.temp }
+    }
+}
+
 impl New {
     fn start() -> Self {
         let temp = tempfile::tempdir().unwrap();
@@ -330,7 +350,7 @@ fn a_second_space_says_nothing_about_others() {
     let secret = other["secret"].as_str().unwrap();
     let computer = new.server.post(secret, "/v1/login/computer", &json!({})).is(200).json();
     assert_eq!(computer["key"]["title"], "Private");
-    let agent = new.server.post(secret, "/v1/login/agent", &json!({"as": "agents/a"})).is(200).json();
+    let agent = new.server.post(secret, "/v1/login/agent", &json!({"as": "agents/admin"})).is(200).json();
     assert_eq!(agent["key"]["title"], "Private");
     let keys = said(&["server", "key", "list", "--dir", &new.folder()]);
     assert!(keys.contains("(Private)") && keys.contains("(Seeds)"), "{keys}");

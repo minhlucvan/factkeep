@@ -1,13 +1,13 @@
 //! What belongs to one person on this computer: their keys, and the name of their running copy.
 
 use std::collections::BTreeMap;
-use std::fs::File;
+use std::fs::{File, TryLockError};
 use std::hash::{BuildHasher, Hasher, RandomState};
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use factkeep_app::Error;
-use factkeep_contract::Key;
+use factkeep_contract::{Clock, Key, Leave, Timestamp};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +18,11 @@ const AGENTS: &str = "agents.json";
 const LOCK: &str = "logins.lock";
 const INSTANCE: &str = "instance";
 const STARTS: &str = "starts.json";
+const CLEARED: &str = "cleared.json";
+/// The folder with one file for each window of an agent.
+const WINDOWS: &str = "windows";
+/// So many milliseconds after its old conversation begins the new one of a window.
+const A_MOMENT: i64 = 60_000;
 /// How many sessions of agents are remembered for one server.
 const MOST_SESSIONS: usize = 1_000;
 
@@ -69,11 +74,18 @@ pub struct Place {
     pub keys: BTreeMap<Key, String>,
     /// Which agent a session is, with the newest last.
     sessions: Vec<(String, Key)>,
+    /// What the approved folder of an agent says about tools. It is kept here because a hook looks before each use.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tools: BTreeMap<Key, BTreeMap<String, Leave>>,
 }
 
 impl Place {
     pub fn agent_of(&self, session: &str) -> Option<&Key> {
         self.sessions.iter().find(|(known, _)| known == session).map(|(_, agent)| agent)
+    }
+
+    pub fn forget(&mut self, session: &str) {
+        self.sessions.retain(|(known, _)| known != session);
     }
 
     pub fn remember(&mut self, session: &str, agent: Key) {
@@ -88,6 +100,14 @@ impl Agents {
     /// Those that logged in to this server.
     pub fn at(address: &str) -> Result<Place, Error> {
         Ok(read::<Self>(AGENTS)?.0.remove(address).unwrap_or_default())
+    }
+
+    /// Which agent this session is, and on which server.
+    pub fn of_session(session: &str) -> Result<Option<(String, Key)>, Error> {
+        let agents = read::<Self>(AGENTS)?.0.into_iter();
+        Ok(agents
+            .filter_map(|(address, place)| place.agent_of(session).cloned().map(|agent| (address, agent)))
+            .next())
     }
 
     /// Changes who is logged in to this server. Everyone else on this computer waits meanwhile, or two agents that
@@ -105,6 +125,111 @@ impl Agents {
         drop(lock);
         Ok(done)
     }
+}
+
+/// The one program that waits for a window. Another one is kept out as long as this one runs, however it ends.
+pub struct Waiter {
+    file: File,
+}
+
+impl Waiter {
+    /// `None` if another program waits for this session already.
+    pub fn only(session: &str) -> Result<Option<Self>, Error> {
+        let Some(place) = Self::place(session)? else { return Ok(None) };
+        let kept = |error: &dyn std::fmt::Display| {
+            Error::Invalid(format!("nobody can wait with {}: {error}", place.display()))
+        };
+        if let Some(folder) = place.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| kept(&error))?;
+        }
+        let file = File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&place)
+            .map_err(|error| kept(&error))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(Self { file })),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(error)) => Err(kept(&error)),
+        }
+    }
+
+    /// Which tasks this window was told of.
+    pub fn told(&mut self) -> Vec<String> {
+        let mut text = String::new();
+        let read = self.file.rewind().and_then(|()| self.file.read_to_string(&mut text));
+        read.map(|_| text.lines().map(str::to_owned).collect()).unwrap_or_default()
+    }
+
+    /// It was told of these now. Older ones are done, or can be told again.
+    pub fn tell(&mut self, tasks: &[String]) -> Result<(), Error> {
+        let text = tasks.join("\n");
+        let mut write = || {
+            self.file.set_len(0)?;
+            self.file.rewind()?;
+            self.file.write_all(text.as_bytes())
+        };
+        write().map_err(|error: std::io::Error| Error::Invalid(format!("the task cannot be noted: {error}")))
+    }
+
+    /// The window is closed. A later one begins without it.
+    pub fn remove(session: &str) {
+        if let Ok(Some(place)) = Self::place(session) {
+            std::fs::remove_file(place).ok();
+        }
+    }
+
+    /// The name of a session comes from another program, so it must not lead out of the folder.
+    fn place(session: &str) -> Result<Option<PathBuf>, Error> {
+        let fits = (1..=100).contains(&session.len())
+            && session.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+        fits.then(|| folder().map(|folder| folder.join(WINDOWS).join(session))).transpose()
+    }
+}
+
+/// The program around this one, which is the window. A window that begins a new conversation is the same one.
+#[cfg(unix)]
+fn window() -> Option<String> {
+    Some(std::os::unix::process::parent_id().to_string())
+}
+
+/// Windows does not say it without more tools, so an agent is started again there after `/clear`.
+#[cfg(not(unix))]
+fn window() -> Option<String> {
+    None
+}
+
+/// The windows whose conversation was cleared: who each was, and when.
+type Cleared = BTreeMap<String, (String, Key, Timestamp)>;
+
+/// Keeps who this window is until its new conversation begins.
+pub fn keep_cleared(address: &str, agent: &Key, clock: &Clock) -> Result<(), Error> {
+    let Some(window) = window() else { return Ok(()) };
+    change_cleared(clock, |cleared, now| {
+        cleared.insert(window, (address.to_owned(), agent.clone(), now));
+    })
+}
+
+/// Who this window was a moment ago.
+pub fn take_cleared(clock: &Clock) -> Result<Option<(String, Key)>, Error> {
+    let Some(window) = window() else { return Ok(None) };
+    let found = change_cleared(clock, |cleared, _| cleared.remove(&window))?;
+    Ok(found.map(|(address, agent, _)| (address, agent)))
+}
+
+fn change_cleared<T>(clock: &Clock, change: impl FnOnce(&mut Cleared, Timestamp) -> T) -> Result<T, Error> {
+    let lock =
+        lock().map_err(|(folder, error)| Error::Invalid(format!("{folder} cannot be used: {error}")))?;
+    let mut cleared: Cleared = read(CLEARED)?;
+    let now = clock();
+    // The system gives the number of a program to another one later.
+    cleared.retain(|_, (_, _, at)| (0..A_MOMENT).contains(&(now.as_millis() - at.as_millis())));
+    let done = change(&mut cleared, now);
+    save(CLEARED, &cleared)?;
+    drop(lock);
+    Ok(done)
 }
 
 /// Counts one more start of an agent on this day, or one less if it did not start after all. It gives `false`, and

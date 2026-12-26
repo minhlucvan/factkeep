@@ -25,6 +25,7 @@ mod own;
 mod page;
 mod refused;
 mod routes;
+mod seed;
 mod serve;
 mod sheet;
 mod space;

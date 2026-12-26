@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::args::{Cli, Command, Order, Wanted, input};
 use crate::edge::edge;
 use crate::folder::folder;
+use crate::hook::{hook, lay_out};
 use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::page::page;
@@ -59,7 +60,13 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     if is_past && is_about_now {
         return Err(Error::PastView.into());
     }
-    if let Command::Init { dry, skills: true, allow_commands } = &cli.command {
+    if let Command::Hook { event } = cli.command {
+        return Ok((hook(event, Desktop { here, typed: None, author, clock }), None));
+    }
+    if let Command::Init { dry, plugin: true, .. } = &cli.command {
+        return Ok((lay_out(dry.run)?, None));
+    }
+    if let Command::Init { dry, skills: true, allow_commands, .. } = &cli.command {
         return Ok((setup(&here, named, clock, *allow_commands, dry.run)?, None));
     }
     if let Command::Init { dry, .. } = &cli.command {
@@ -156,6 +163,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
 pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&str>) -> Result<Said, Error> {
     Ok(match command {
         Command::Init { .. }
+        | Command::Hook { .. }
         | Command::Login { .. }
         | Command::Start { .. }
         | Command::Edge(_)

@@ -185,8 +185,18 @@ pub enum Command {
         /// Let Claude Code run the commands for the work here without asking. Only after a person said yes
         #[arg(long, requires = "skills")]
         allow_commands: bool,
+        /// Write the plugin that keeps an agent at work in its window of Claude Code, and say how to install it. Nothing
+        /// else is made
+        #[arg(long, conflicts_with_all = ["skills", "allow_commands"])]
+        plugin: bool,
         #[command(flatten)]
         dry: Dry,
+    },
+    /// What the plugin for Claude Code calls, with JSON on standard input. In a window that is no agent it says nothing
+    #[command(after_help = "Example: factkeep hook stop < event.json")]
+    Hook {
+        /// The moment in the window
+        event: HookEvent,
     },
     /// Show facts, with why any of them needs attention
     #[command(
@@ -401,7 +411,25 @@ pub enum Order {
         words: Vec<String>,
     },
     /// Do the task that waits longest. If nothing waits, it says so and ends with 1
-    Next,
+    Next {
+        /// Wait until there is one. It uses no model meanwhile
+        #[arg(long)]
+        wait: bool,
+        /// With --wait: how many tasks this agent begins on one day
+        #[arg(long, value_name = "NUMBER", default_value_t = 50, requires = "wait")]
+        most: u32,
+    },
+    /// Become admin, the first agent of a space: it brings others in, and approves nothing
+    Admin,
+    /// Become an agent whose handbook a person approved, in this window
+    #[command(after_help = "Example: factkeep start agent writer")]
+    Agent {
+        /// Its name, such as writer
+        name: String,
+        /// Do the work that waits, and stop: for a helper beside another agent
+        #[arg(long)]
+        once: bool,
+    },
 }
 
 /// What to copy, and where to.
@@ -425,6 +453,15 @@ pub struct EdgeAsk {
     /// Yes to the first copy: whoever can open the place reads everything in it
     #[arg(long)]
     pub yes: bool,
+}
+
+/// The moments in a window of Claude Code at which the plugin calls.
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum HookEvent {
+    SessionStart,
+    Stop,
+    PreToolUse,
+    SessionEnd,
 }
 
 /// Who logs in, and where.
