@@ -73,13 +73,34 @@ Both are tasks, so claims, limits and history stay as they are.
 - **The page of an agent is its folder** `agents/NAME`: the handbook in `AGENTS.md` with five headings (role, how it works, what it decides alone, what it asks first, what it must never do), its skills, and a small file with its place, its tools and whether it needs a window.
 - **Nothing starts without a yes.** In a space, an agent gets a login only if a person approved a version of its folder. If the folder changes before that, the yes is asked again.
 - **The place is held by the server.** An agent that only sees can read, answer questions, and nothing else. That is checked where the team writes.
-- **Tools are words.** The page says so: "The agent is told this. Nobody can enforce it from here."
+- **Tools are words,** and in Claude Code a hook reminds the agent of them. The page says how far that goes: "The agent is told this. It is no lock."
 - **First results.** A person takes the agent into the team at once, or reads five results first. Until then each result of it waits for a yes.
 - **What it learned** counts at once and is a tip, as before. It never counts more than a handbook.
 - **When it was last heard from** comes from its requests. After 26 hours it is called quiet.
 - **admin** is part of the program: its handbook comes with a new space, already approved, because the person makes the space. It writes, and it can approve nothing and let nobody in.
 
-**The window.** `factkeep start admin` and `factkeep start agent NAME` print the order. Each says: wait for work in the background, which costs nothing, do it, wait again. An agent without a window of its own is answered by admin, as a helper with that agent's own login and handbook.
+**The window.** `factkeep start admin` and `factkeep start agent NAME` print the order. An agent without a window of its own is answered by admin, as a helper with that agent's own login and handbook.
+
+### Claude Code: a plugin with hooks
+
+The owner decided on 26 December 2026: in Claude Code this goes through our plugin and its hooks. A hook runs each time, while a model can forget an order. Other programs, such as Codex, get the order alone.
+
+| Hook | What it does |
+| --- | --- |
+| `SessionStart`, also after `resume`, `clear` and `compact` | Loads the approved handbook, and says what the agent holds and what waits |
+| `Stop` | Gives the next task. If there is none, a program waits, and no model |
+| `PreToolUse` | Refuses a tool that the approved folder sets to no, and has the person asked for one that asks first |
+| `SubagentStart` | Gives the helper for another agent the handbook of that one |
+| `SessionEnd` | Says that the window is closed. It has 1.5 seconds, so silence says the same later |
+
+- **A window without an agent is left alone.** The window becomes one agent when `factkeep start agent NAME` runs in it, and only that window. In every other one each hook ends at once and says nothing.
+- **The plugin comes from our program, never from a server.** `factkeep` writes it into its own settings folder, and Claude Code installs it from there, for this person and this project. A server that could send hooks could run code on every computer.
+- **The person agrees to it once for a project,** and Claude Code needs `/reload-plugins` or a new window after that. The page says so. The text to paste stays short and has no key.
+- **Words of the server stay information.** A hook gives our own fixed words, the handbook that a person approved, and the key of a task. What a task says is read from its folder, as before.
+- **The person comes first.** They can type, interrupt and end it at any time. "Pause" on the page of the agent ends the taking of tasks. A window takes at most 50 tasks a day unless the person says more.
+- **A tool set to no is held only here,** in Claude Code with the plugin. An agent with a shell can find another way, so it is a help and no lock. The page says for each agent whether its window has the plugin.
+
+**What the documents of Claude Code do not say,** looked up on 26 December 2026: whether a hook with `asyncRewake` wakes a window that is idle, how long a hook may wait, and whether a refusal holds when the person turned all questions off. So 4.2 begins with a trial of these three. In this order we take what works: a hook with `asyncRewake` that waits, then a `Stop` hook that waits itself, then the order that waits in the background. Not chosen: monitors of plugins. They are marked as an experiment.
 
 ## Today and the journal
 
