@@ -6,7 +6,7 @@ The owner said on 26 December 2026: a person does nothing but copy one prompt an
 
 ```text
 Use Factkeep for this project. Do everything yourself, and ask me only what you cannot find out.
-1. Run `factkeep login https://facts.example.com` in the background. If it shows a code, show me the code and the page at once, and wait.
+1. Run `factkeep login https://facts.example.com` in the background. If it shows a code, write me the code and the page, and end your turn: I must read them first. Go on by yourself when the command ends.
 2. Run `factkeep start`, and do what it prints.
 If `factkeep` is not installed, show me https://facts.example.com/llms.txt.
 ```
