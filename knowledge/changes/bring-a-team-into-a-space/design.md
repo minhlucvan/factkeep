@@ -65,6 +65,7 @@ Both are tasks, so claims, limits and history stay as they are.
 
 - **A question** has a page with its exact version, and an agent. It ends with an answer: words, and the pages it rests on. It makes no artifact. The answer stands under the page until someone closes it.
 - **Work that needs a yes:** a task can say so. Then the result waits in Today. A no opens it again with the words of the person, by the rule that steps of a run have.
+- **A result finds its place.** Until the yes it stands only with the task. The yes writes it to its place in one commit. The place is a new page: a result never replaces one that is there.
 - **From an answer** a person can put the words into the page, as their own edit that names the agent, or make work for someone with the answer as an input.
 
 ## Agents

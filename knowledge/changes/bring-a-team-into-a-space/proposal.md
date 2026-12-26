@@ -47,4 +47,4 @@ None is taken away. The board, the pages for agents and every command stay. The 
 - **Holding an agent to its list of tools.** What an agent does on its own computer is outside our reach. The handbook says it, and the page says that nobody enforces it
 - **Work that follows a handbook step by step with a lead,** shapes for new spaces, and GitHub. The design has them, the video does not
 - **Two people typing in one page at the same moment.** Changes to different parts are joined. Changes to the same part are shown beside each other
-- **Results that find their own place.** It is still being designed
+- **A result that goes to another space, changes a page that exists, or lives outside, such as source code.** Inside its space, a new result finds its place after the yes: the owner approved that on 26 December 2026
