@@ -19,7 +19,7 @@ The first user is a large existing Markdown vault. See [[D-wiki-command-line-fir
 
 **Agent teams come first now.** The owner asked for them on 26 December 2026, with the server, the keys and the web app: [[D-agent-teams-on-one-server]]. The row 0.4 below and "sign-in and roles with a server" move there. The rest keeps the order the owner accepted on 25 December 2026: [[Q-smaller-roadmap]].
 
-**How agents learn comes right after the first release.** The owner accepted it on 26 December 2026: first scopes and each agent's own vault, then the shared mind. Each step has a test that can stop it: [[D-agents-learn-in-two-minds]].
+**How agents learn is being built now,** beside the first release, which does not wait for it. The owner accepted it on 26 December 2026: first scopes and each agent's own vault, then the shared mind. Each step has a test that can stop it: [[D-agents-learn-in-two-minds]].
 
 The foundation it follows is in [Foundation](Foundation.md).
 

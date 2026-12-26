@@ -10,7 +10,7 @@ title: Each agent learns its craft in its own vault, and the shared mind holds w
 
 ## Decision
 
-The owner accepted this on 26 December 2026. It was proposed that day, changed the same day after reading the owner's own vaults, and again when the owner said that the shared mind is more than shared playbooks. Work on it starts after the first release, with step 1.
+The owner accepted this on 26 December 2026. It was proposed that day, changed the same day after reading the owner's own vaults, and again when the owner said that the shared mind is more than shared playbooks. The owner said the same day to start at once, with step 1.
 
 **Knowledge must lie on the path of the work.** A note that waits to be read changes nothing. So what an agent learned comes with the task, is named in the result, and is graded by what happened.
 
@@ -162,7 +162,7 @@ These papers are new, few were repeated, and none measured a shared memory for t
 | 3 | Starting apart, and merges of groups | On problems with a hard check, the team gets there sooner than one agent, and we state the cost |
 | 4 | Conditions over facts that give a reminder at a claim, a push or a review | Reminders are used, not ignored |
 
-The step for the first release stays as it is. This comes after it.
+The first release does not wait for any of these steps.
 
 ## Not in it
 
