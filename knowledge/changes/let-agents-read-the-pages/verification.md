@@ -77,7 +77,7 @@ In `get` with an address, 15 changes. All were noticed. One made the test of lon
 
 ## Not run
 
-- The five fresh agents of 1.7.
+- The five fresh agents of 1.7. They are prepared in `evals/links`, with the rules written before the first run. `links.py selftest` passes with written commands in the place of an agent, and no model has been called.
 - `get` with an address over TLS. The tests use servers on this computer, without TLS.
 - How long the text of a very large artifact takes. Each part reads the whole of it again.
 - Safari, Firefox, Linux and Windows.

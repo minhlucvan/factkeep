@@ -8,7 +8,8 @@ use std::sync::Arc;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{Act, Key, Kind, State, Status, Store, Version};
 use factkeep_team::shapes::{
-    Claimed, Count, Doubt, Given, Held, Made, NewTask, PlaybookLine, PlaybooksAsk, Push, Reach, Role, Who,
+    Claimed, Count, Doubt, GiveUp, Given, Held, Made, NewTask, PlaybookLine, PlaybooksAsk, Push, Reach, Role,
+    Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -32,6 +33,7 @@ over_both! {
     a_shadow_goes_to_nobody_by_the_next_task
     a_plain_fact_hides_no_playbook
     one_that_cannot_help_stops_nobody
+    the_list_says_who_used_it
 }
 
 fn learned(name: &str, saw: Option<u64>, when: &str) -> Made {
@@ -384,6 +386,29 @@ fn five_in_a_row<S: Store>(world: World<S>) {
     assert_eq!(came(&claim(&world, &agent("reader"), "twice")), [(HERE, 2, true)]);
 }
 
+/// Each task counts once for everyone who worked on it.
+fn the_list_says_who_used_it<S: Store>(world: World<S>) {
+    let (writer, reader) = (agent("writer"), agent("reader"));
+    learn(&world, &writer, vec![learned(HERE, None, "x"), learned("prices/playbooks/b", None, "x")]);
+    use_it(&world, &writer, "one", (HERE, 1));
+    use_it(&world, &reader, "two", (HERE, 1));
+    // Two copies of one agent and then another agent work on the same task, one after the other.
+    let first = claim(&world, &writer, "three").held;
+    let give_up = |held: &Held| GiveUp { held: held.clone(), note: "No time".into(), drop: false };
+    block_on(world.team.give_up(&writer, &give_up(&first))).unwrap();
+    let copy = who("agents/writer", Role::Work, "another-run");
+    let second = world.claim_named(&copy, &first.task).unwrap().held;
+    block_on(world.team.give_up(&copy, &give_up(&second))).unwrap();
+    let last = world.claim_named(&reader, &first.task).unwrap().held;
+    world.push(&reader, &Push { used: vec![at(HERE, 1)], ..done(&last) }).unwrap();
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    for team in [&world.team, &fresh] {
+        let lines = list(team, &reader);
+        let expected = [("agents/reader".to_owned(), 2), ("agents/writer".to_owned(), 2)];
+        assert_eq!((&lines[0].used_by, &lines[1].used_by), (&expected.into(), &[].into()));
+    }
+}
+
 /// Scenario: playbooks: A playbook was wrong
 fn a_playbook_was_wrong<S: Store>(world: World<S>) {
     let me = agent("writer");
@@ -405,6 +430,7 @@ fn a_playbook_was_wrong<S: Store>(world: World<S>) {
     let all = [doubt("prices/r1"), doubt("prices/r2"), doubt("prices/r3")];
     let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
     assert_eq!((doubted(&world.team), doubted(&fresh)), (all.to_vec(), all.to_vec()));
+    assert_eq!(block_on(world.team.doubted(&me)).unwrap(), all, "whoever reads may know it");
     assert_eq!((world.get("prices/r2"), world.get("prices/r1").unwrap().version), (before, Version(1)));
     // It is off the list when a person has decided about it again.
     world.judge("prices/r1", 1, Act::Approve);

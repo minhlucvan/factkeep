@@ -36,7 +36,7 @@ Object.assign(host, {
   nav,
   // Without it the artifact can still be read, so a failure here is no failure of the page.
   also: (name) => ask(`/api/made?${new URLSearchParams({ key: name })}`).catch(() => null),
-  cards: (view) => [madeCard(view)],
+  cards: (view) => [doubtCard(view), madeCard(view)],
   origin: fromTask,
   shows: (item) => item.source === maker(state.view)?.task,
   signedOut,
@@ -53,7 +53,7 @@ function nav() {
   const here = location.pathname;
   const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
   return [
-    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/activity", "Activity")),
+    h("nav", { "aria-label": "Pages" }, to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/playbooks", "Playbooks"), to("/activity", "Activity")),
     h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
@@ -77,6 +77,7 @@ function place(path, query) {
   }
   if (path === "/new") return { ask: () => askNew(query), draw: drawNew };
   if (path === "/agents") return { ask: askAgents, draw: drawAgents, fresh: () => again() };
+  if (path === "/playbooks") return { ask: () => ask(`/api/playbooks?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawPlaybooks, fresh: () => again() };
   if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
   return null;
 }
@@ -219,15 +220,18 @@ function askOf(query, after, limit = PART) {
 }
 
 async function askBoard(query) {
-  const [tasks, waiting, home] = await Promise.all([
+  const [tasks, waiting, home, { doubted }] = await Promise.all([
     post("/v1/team/board", { ...askOf(query), names: true }),
     post("/v1/team/board", { stage: "waiting", limit: 100 }),
     ask("/api/home"),
+    ask("/api/doubts"),
   ]);
-  return { tasks, waiting, home };
+  return { tasks, waiting, home, doubted };
 }
 
-const waits = ({ home }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
+/** What is in doubt stands in rows of its own, and once is enough. */
+const waits = ({ home, doubted }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
+  .filter((artifact) => !doubted.some((one) => one.key === artifact.key && one.version === artifact.version))
   .sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
 
 function drawBoard(view) {
@@ -242,7 +246,8 @@ function drawBoard(view) {
 function waitingPart(view) {
   const [tasks, artifacts] = [view.waiting.lines, waits(view)];
   const { waiting: facts, waiting_total: many_ } = view.home;
-  const total = view.waiting.total + artifacts.length + many_;
+  const { doubted } = view;
+  const total = view.waiting.total + doubted.length + artifacts.length + many_;
   const rows = h("ul", { class: "rows" });
   const why = ({ state: { waiting } }) => waiting;
   const items = [
@@ -250,10 +255,17 @@ function waitingPart(view) {
       h("bdi", { class: "name" }, line.title), stage("waiting", "Needs an answer"),
       h("span", { class: "why" }, h("bdi", {}, start(why(line) ?? "", 400))),
       h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`), when(line.changed_at))))),
+    ...doubted.map(({ because, ...result }) => () => h("li", {}, h("a", { href: address(result.key, result.version), onclick: follow },
+      h("bdi", { class: "name" }, view.home.artifacts.find((artifact) => artifact.key === result.key)?.title || result.key), stage("waiting", "In doubt"),
+      h("span", { class: "why" }, "It used a playbook that a person refused: ", key(because.key), ` version ${because.version}`),
+      h("span", { class: "about" }, key(result.key), h("span", {}, `version ${result.version}`))))),
     ...artifacts.map((artifact) => () => artifactRow(artifact)),
     ...(many_ > facts.length ? [() => h("li", {}, h("a", { href: "/artifacts?facts=1", onclick: follow },
       h("span", { class: "name" }, `${many_.toLocaleString("en-GB")} facts wait for ${decides ? "you" : "a person"}`), stage("ready", "New")))]
-      : facts.map((fact) => () => h("li", {}, h("a", { href: address(fact.key), onclick: follow },
+      : facts.map((fact) => () => isPlaybook(fact.value) ? h("li", {}, h("a", { href: amongPlaybooks(fact.key), onclick: follow },
+        h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
+        h("span", { class: "why" }, "An agent wrote down what it learned."),
+        h("span", { class: "about" }, "A playbook", when(fact.recorded_at)))) : h("li", {}, h("a", { href: address(fact.key), onclick: follow },
         h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
         h("span", { class: "why" }, h("bdi", {}, start(fact.value, 200))),
         h("span", { class: "about" }, "A fact", when(fact.recorded_at)))))),
@@ -757,6 +769,92 @@ function secretCard() {
     }, { class: "button main" }), button("I have it", () => { secret = null; drawAgents(state.view); $("main").focus(); })));
 }
 
+// ---- What agents learned ----
+
+/** Whether the shown beginning of a value is that of a playbook. */
+const isPlaybook = (value) => value?.startsWith('{"_playbook":');
+
+/** The page with a playbook and its neighbours. */
+const amongPlaybooks = (name) => {
+  const scope = name.split("/").slice(0, -2).join("/");
+  return scope ? `/playbooks?${new URLSearchParams({ scope })}` : "/playbooks";
+};
+
+/** The version that a person is about to refuse. */
+let refusing = null;
+
+function drawPlaybooks(view) {
+  header();
+  state.view = view;
+  const chosen = new URLSearchParams(location.search).get("scope") ?? "";
+  const known = Object.entries(view.scopes);
+  if (chosen && !Object.hasOwn(view.scopes, chosen)) known.unshift([chosen, 0]);
+  const choice = h("select", { "data-name": "scope", onchange: (event) => {
+    const scope = event.target.value;
+    history.pushState(null, "", scope ? `/playbooks?${new URLSearchParams({ scope })}` : "/playbooks");
+    open(false, () => document.querySelector("select[data-name='scope']"));
+  } }, h("option", { value: "" }, "Anywhere"), known.map(([scope, count]) => h("option", { value: scope, selected: scope === chosen }, `${scope} (${count})`)));
+  const cards = h("div", { class: "cards" });
+  grow(cards, view.playbooks, playbookCard, 40);
+  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Playbooks"),
+    h("p", { class: "soft" }, "What agents learned while they worked. When an agent claims a task, it gets those that fit."),
+    h("div", { class: "choices" }, field("In the scope", choice)),
+    view.playbooks.length ? cards : h("p", { class: "empty" }, chosen ? "Nobody has learned anything here yet." : "No agent has written a playbook yet.")));
+}
+
+function playbookCard(line) {
+  const { key: name, version, reach, why, by, helped, judged, playbook, used_by: users, newer } = line;
+  const [look, gets] = { proven: ["approved", "Every agent gets it"], shadow: ["waiting", "Only its writer gets it"], retired: ["refused", "Nobody gets it"] }[reach];
+  const wrote = (one) => h("bdi", {}, one ?? "someone");
+  return h("article", { class: "card playbook", "aria-label": name, tabindex: "-1" },
+    h("h2", {}, h("bdi", {}, playbook.title)),
+    h("p", { class: "soft small" }, exact({ key: name, version }), ", written by ", wrote(by)),
+    h("p", {}, h("span", { class: `state ${look}` }, gets), reach === "retired" ? `, because ${why}.` : reach === "shadow" && [" (", wrote(by), "), until a person approves it."]),
+    h("p", {}, judged ? `Helped in ${helped} of ${judged} judged tasks.` : "Nobody judged a result yet."),
+    partsOf(playbook),
+    users.length > 0 && [h("h3", {}, "Used by"), h("ul", { class: "plain-list small" }, users.map((one) => h("li", {}, h("bdi", {}, one.name), ` in ${many(one.tasks, "task")}`, one.owner && [", whose owner is ", h("bdi", {}, one.owner), one.owner === me.name && " (you)"])))],
+    decides && judgeRow(name, version, { approve: reach !== "proven", refuse: reach !== "retired" }),
+    newer && h("section", { class: "newer", "aria-label": `Version ${newer.version}` },
+      h("h3", {}, `Version ${newer.version} waits for ${decides ? "you" : "a person"}`),
+      h("p", { class: "soft small" }, exact({ key: name, version: newer.version }), ", written by ", wrote(newer.by)),
+      newer.playbook.title !== playbook.title && h("p", {}, h("strong", {}, h("bdi", {}, newer.playbook.title))),
+      partsOf(newer.playbook, playbook),
+      decides && judgeRow(name, newer.version, { approve: true, refuse: true })));
+}
+
+const PARTS = { when: "When", do: "Do", why: "Why", not_when: "Not when", ends_if: "It ends if" };
+
+/** The parts of a playbook. Next to an older one, those that are the same say so by their look. */
+const partsOf = (playbook, older) => h("dl", { class: "facts-of" }, Object.entries(PARTS).filter(([part]) => playbook[part] || older?.[part]).map(([part, name]) =>
+  h("div", {}, h("dt", {}, name), h("dd", { class: older && older[part] === playbook[part] ? "words soft" : "words" }, playbook[part] ?? "(taken out)", older && older[part] !== playbook[part] && h("span", { class: "changed" }, "changed")))));
+
+/** The decision about the version whose words stand above it. */
+function judgeRow(name, version, { approve, refuse }) {
+  const mark = `${name} ${version}`;
+  const decide_ = (act_, text) => async (event) => {
+    const words = text?.() ?? "";
+    if (act_ === "refuse" && !words.trim()) {
+      news("Say what is wrong, so that its writer can do better.");
+      return document.querySelector(`[data-name="why ${mark}"]`)?.focus();
+    }
+    if (!await send(event, "/v1/team/review", { key: name, saw: version, act: act_, text: words })) return;
+    drafts.delete(`why ${mark}`);
+    if (refusing === mark) refusing = null;
+    say(`Version ${version} is ${act_ === "approve" ? "approved" : "refused"}.`);
+    await open(false, () => document.querySelector(`article[aria-label="${name}"]`));
+  };
+  if (refuse && refusing === mark) {
+    const box = draft(`why ${mark}`, { "aria-label": "What is wrong?", placeholder: "What is wrong?", maxlength: 10000 });
+    return h("div", { class: "refusal" }, box, h("div", { class: "row" },
+      button(`Refuse version ${version}`, decide_("refuse", () => box.value), { class: "button main", "data-name": `refuse ${mark}` }),
+      button("Keep it", () => { refusing = null; drawPlaybooks(state.view); document.querySelector(`article[aria-label="${name}"]`)?.focus(); })));
+  }
+  const open_ = () => { refusing = mark; drawPlaybooks(state.view); document.querySelector(`[data-name="why ${mark}"]`)?.focus(); };
+  return h("div", { class: "row" },
+    approve && button(`Approve version ${version}`, decide_("approve"), { class: "button main", "data-name": `approve ${mark}` }),
+    refuse && button(`Refuse version ${version}`, open_, { "aria-label": `Refuse version ${version} of ${name}` }));
+}
+
 // ---- Activity ----
 
 function drawActivity(view) {
@@ -805,8 +903,42 @@ async function freshActivity() {
 const maker = (view) => state.also?.made.find((one) => one.version === view.version);
 
 function fromTask(view) {
-  const found = maker(view);
-  return found && h("p", { class: "origin" }, "Made in the task ", taskLink(found.task, found.title));
+  const [found, doubt] = [maker(view), inDoubt(view)];
+  return h("div", {}, found && h("p", { class: "origin" }, "Made in the task ", taskLink(found.task, found.title)),
+    isPlaybook(view.value) && h("p", { class: "origin" }, link(amongPlaybooks(view.key), "Read it as a playbook")),
+    doubt && h("p", { class: "alert" }, "This version is in doubt: a person refused a playbook that was used for it."));
+}
+
+/** Why the shown version is in doubt, if it is. */
+const inDoubt = (view) => state.also?.doubted.find((one) => one.version === view.version);
+
+/** A result whose playbook was refused, for a person to look at again. */
+function doubtCard(view) {
+  const doubt = inDoubt(view);
+  if (!doubt) return null;
+  const slot = `doubt ${view.key} ${view.version}`;
+  const again_ = async (act_, text = "") => {
+    if (!await act("/v1/team/review", { key: view.key, saw: view.version, act: act_, text }, act_ === "approve" ? `Version ${view.version} still holds.` : `Version ${view.version} is refused.`)) return;
+    drafts.delete(slot);
+    refusing = null;
+    await open(false, () => document.querySelector(".decide"));
+  };
+  const card = h("section", { class: "card", "aria-label": "In doubt" }, h("h2", {}, "In doubt"),
+    h("p", {}, "The task that made this version used ", exact(doubt.because), ", and a person refused that playbook."));
+  if (!decides) return card;
+  if (refusing === slot) {
+    const box = draft(slot, { "aria-label": "What is wrong?", placeholder: "What is wrong?", maxlength: 10000 });
+    add(card, [box, h("div", { class: "row" }, button(`Refuse version ${view.version}`, () => {
+      if (box.value.trim()) return again_("refuse", box.value);
+      news("Say what is wrong, so that an agent can fix it.");
+      return box.focus();
+    }, { class: "button main", "data-name": "refuse in doubt" }), button("Cancel", () => { refusing = null; drawSide(); }))]);
+    return card;
+  }
+  add(card, [h("div", { class: "row" }, button(`Version ${view.version} still holds`, () => again_("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
+    button(`Refuse version ${view.version}`, () => { refusing = slot; drawSide(); document.querySelector(`[data-name="${slot}"]`)?.focus(); })),
+  (view.unchecked || view.moved.length > 0) && h("p", { class: "soft small" }, "What it rests on moved or cannot be checked, so it can only be refused.")]);
+  return card;
 }
 
 function madeCard(view) {

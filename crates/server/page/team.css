@@ -103,3 +103,11 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
   .activity .top { flex-direction: column; gap: 0; }
 }
 .origin { margin: .1rem 0 .6rem; }
+.playbook h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.playbook h3 { margin: .9rem 0 .2rem; font-size: 14px; }
+.playbook > * + * { margin-top: .5rem; }
+.playbook .facts-of { margin-top: .8rem; }
+.playbook dd { margin: 0; }
+.playbook .newer { margin-top: 1.2rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.playbook .changed { margin-left: .5rem; color: var(--act); font-size: 12px; }
+.origin + .alert { margin-bottom: .6rem; }

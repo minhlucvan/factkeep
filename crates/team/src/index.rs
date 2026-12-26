@@ -543,6 +543,18 @@ impl Index {
         self.uses.get(book).into_iter().flatten().filter_map(|task| self.tasks.get(task))
     }
 
+    /// Who worked on tasks that used a playbook, in any version, each with how many tasks.
+    pub fn used_by(&self, book: &Key) -> BTreeMap<String, usize> {
+        let mut used_by = BTreeMap::new();
+        for entry in self.tasks_with(book) {
+            // Several copies of one agent worked on one task, not on several.
+            for name in entry.held_by.iter().map(|holder| &holder.by).collect::<BTreeSet<_>>() {
+                *used_by.entry(name.clone()).or_default() += 1;
+            }
+        }
+        used_by
+    }
+
     /// The results that a person may have decided about, of all tasks that used one of these playbooks.
     pub fn judged_results(&self, books: &[Key]) -> Vec<Key> {
         let results = books.iter().flat_map(|book| self.tasks_with(book)).flat_map(|entry| &entry.outputs);

@@ -248,6 +248,8 @@ factkeep playbooks price
 FACTKEEP_KEY=$ANA_KEY factkeep approve price/playbooks/take-off-tax --saw 1
 ```
 
+In the browser, the page "Playbooks" shows the same, with all the words of each and buttons to approve or refuse it.
+
 - **You judge it by judging the results.** Each task names the playbooks that it used. If you approve its result, that counts as a help. The list shows how often.
 - **Five judged uses in a row that did not help** end it. Nobody gets it until you approve it again.
 - **If you refuse a playbook,** your inbox lists the results of the tasks that used it, so that you can look at them again.

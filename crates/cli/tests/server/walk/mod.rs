@@ -92,6 +92,18 @@ fn a_task_shows_where_it_belongs() {
     walk("scopes");
 }
 
+/// Scenario: team-app: A person looks at the playbooks of one scope
+/// Scenario: team-app: A person sees who used a playbook
+/// Scenario: team-app: A better playbook waits
+/// Scenario: team-app: A person ends a playbook
+/// Scenario: team-app: A result in doubt still holds
+/// Scenario: team-app: An older result is in doubt
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_decides_what_agents_learned() {
+    walk("playbooks");
+}
+
 /// Scenario: agent-pages: One link for both
 #[test]
 #[ignore = "it needs a browser"]

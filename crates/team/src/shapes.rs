@@ -282,6 +282,9 @@ pub struct PlaybookLine {
     /// How it did so far.
     #[serde(flatten)]
     pub count: Count,
+    /// Who worked on tasks that used it, in any version, and on how many.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub used_by: BTreeMap<String, usize>,
     /// What it says.
     pub playbook: Playbook,
 }

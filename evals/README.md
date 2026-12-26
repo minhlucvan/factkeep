@@ -44,6 +44,7 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `KIT.md` | The plan for testing the skill, the package and the wiki kit. Not run yet |
 | `standin/` | A small package that is not Factkeep. `evals.py loads` uses it to prove that a skill counts as read |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
+| `links/` | Five fresh agents with only an address and a login must find one report. Not run yet |
 | `DESIGN-2.md` | The second evaluation: harder cases, rules first, on hold until the next build |
 
 Agents work in a temporary folder. Their shell has no network and cannot read this repository; `wall` tests that. A run that still names the repository or the home folder is thrown away.

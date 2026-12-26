@@ -134,7 +134,7 @@ impl Room {
                 self.pass(
                     method,
                     &format!("/{path}"),
-                    &format!("Authorization: Bearer {key}\r\n"),
+                    &format!("Authorization: Bearer {key}\r\nX-Factkeep-Instance: walk\r\n"),
                     &kind,
                     &body,
                 )?

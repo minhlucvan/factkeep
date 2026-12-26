@@ -76,7 +76,8 @@ fn a_stranger_sees_nothing() {
     let frame = ana.post("/api/frame", &open);
     assert_eq!(frame.status, 400, "a document needs no frame: {}", frame.text());
 
-    for path in ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/activity", "/new"] {
+    for path in ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/playbooks", "/activity", "/new"]
+    {
         let page = ana.get(path).is(200);
         assert!(page.text().contains("/team.js"), "{path}");
         let policy = page.header("content-security-policy").unwrap();
@@ -85,9 +86,15 @@ fn a_stranger_sees_nothing() {
         let stranger = server.ask("GET", path, &[HTML], b"");
         assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
     }
-    for path in
-        ["/api/home", "/api/agents", "/api/activity", "/api/keys", "/api/artifact?key=reports%2Fsecret"]
-    {
+    for path in [
+        "/api/home",
+        "/api/playbooks",
+        "/api/doubts",
+        "/api/agents",
+        "/api/activity",
+        "/api/keys",
+        "/api/artifact?key=reports%2Fsecret",
+    ] {
         // A script must hear why, and not be led to a page.
         server.ask("GET", path, &[], b"").refused(401, "no_key");
     }
@@ -111,7 +118,7 @@ fn one_workspace_never_shows_in_another() {
     let view = bo.artifact("reports/hidden");
 
     let ana = Browser::new(&server, &person);
-    for path in ["/api/home", "/api/agents", "/api/activity", "/api/keys"] {
+    for path in ["/api/home", "/api/playbooks", "/api/doubts", "/api/agents", "/api/activity", "/api/keys"] {
         let seen = ana.get(path).is(200).text();
         assert!(
             !seen.contains("hidden") && !seen.contains(&boss.0) && !seen.contains("people/bo"),
