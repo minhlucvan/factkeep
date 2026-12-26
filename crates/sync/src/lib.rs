@@ -9,7 +9,10 @@ mod ignored;
 mod index;
 mod page;
 mod round;
+mod rule;
+mod send;
 
 pub use error::Error;
 pub use page::Files;
-pub use round::{Place, Round, Waits, round};
+pub use round::{How, Look, Place, Round, Waits, look, round};
+pub use rule::{Approved, approved, rule_key};

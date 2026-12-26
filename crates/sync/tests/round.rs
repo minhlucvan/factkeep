@@ -8,12 +8,13 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
-    Artifact, At, Author, Body, CommitId, Committed, Evidence, Expected, Fact, Key, Kind, Page, Record,
-    Status, Store, StoreError, Timestamp, Write,
+    Act, Artifact, At, Author, Body, Changed, CommitId, Committed, Dependency, Evidence, Expected, Fact,
+    Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Status, Store, StoreError, Timestamp,
+    Write,
 };
-use factkeep_core::{FolderPart, FolderRule};
+use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
-use factkeep_sync::{Error, Files, Place, Round, round};
+use factkeep_sync::{Error, Files, How, Place, Round, round};
 use pollster::block_on;
 
 type Moment = Box<dyn FnMut(&[Key]) + Send>;
@@ -23,11 +24,48 @@ struct Space {
     store: Arc<MemoryStore>,
     reading: Mutex<Option<Moment>>,
     writing: Mutex<Option<Moment>>,
+    calls: Calls,
+}
+
+/// Counts every call of a round to the outside, and can end the round at one of them.
+#[derive(Clone, Default)]
+struct Calls(Arc<Mutex<(usize, Stop)>>);
+
+/// At which call a round ends, and whether that call still does its work.
+type Stop = Option<(usize, bool)>;
+
+impl Calls {
+    /// Does this call, or stops before it, or stops after it without an answer.
+    fn go<T>(&self, act: impl FnOnce() -> T) -> Result<T, String> {
+        let (now, stop) = {
+            let mut calls = self.0.lock().unwrap();
+            calls.0 += 1;
+            *calls
+        };
+        let stops = |after| stop == Some((now, after));
+        if stops(false) {
+            return Err("killed".into());
+        }
+        let done = act();
+        if stops(true) { Err("killed".into()) } else { Ok(done) }
+    }
+
+    fn stop_at(&self, stop: Stop) {
+        *self.0.lock().unwrap() = (0, stop);
+    }
+
+    fn count(&self) -> usize {
+        self.0.lock().unwrap().0
+    }
+
+    fn ask<T>(&self, act: impl Future<Output = Result<T, StoreError>>) -> Result<T, StoreError> {
+        self.go(|| block_on(act)).unwrap_or_else(|killed| Err(StoreError::Backend(killed)))
+    }
 }
 
 impl Store for Space {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        let found = self.store.get_many(keys, at).await;
+        let found = self.calls.ask(self.store.get_many(keys, at));
         if let Some(happens) = &mut *self.reading.lock().unwrap() {
             happens(keys);
         }
@@ -35,7 +73,7 @@ impl Store for Space {
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
-        self.store.history(keys, at).await
+        self.calls.ask(self.store.history(keys, at))
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
@@ -51,22 +89,26 @@ impl Store for Space {
         if let Some(happens) = &mut *self.writing.lock().unwrap() {
             happens(&writes.iter().map(|write| write.key.clone()).collect::<Vec<_>>());
         }
-        self.store.commit(writes, expected, by).await
+        self.calls.ask(self.store.commit(writes, expected, by))
+    }
+
+    async fn changed(&self, since: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        self.calls.ask(self.store.changed(since, limit))
     }
 }
 
 /// Large files, in memory.
 #[derive(Default)]
-struct Kept(Mutex<BTreeMap<String, Vec<u8>>>);
+struct Kept(Mutex<BTreeMap<String, Vec<u8>>>, Calls);
 
 impl Files for Kept {
     fn put(&self, sha256: &str, bytes: &[u8]) -> Result<(), String> {
-        self.0.lock().unwrap().insert(sha256.into(), bytes.into());
-        Ok(())
+        self.1.go(|| self.0.lock().unwrap().insert(sha256.into(), bytes.into())).map(drop)
     }
 
     fn get(&self, sha256: &str, _: u64) -> Result<Vec<u8>, String> {
-        self.0.lock().unwrap().get(sha256).cloned().ok_or_else(|| "it is not there".into())
+        let found = self.1.go(|| self.0.lock().unwrap().get(sha256).cloned())?;
+        found.ok_or_else(|| "it is not there".into())
     }
 }
 
@@ -75,7 +117,17 @@ struct World {
     home: tempfile::TempDir,
     space: Space,
     kept: Kept,
-    rule: FolderRule,
+    rule: Folder,
+}
+
+const RULE: &str = "sys/folders/shop";
+
+fn part(path: &str, to: &str) -> Part {
+    Part { path: path.into(), to: key(to), files: 1 }
+}
+
+fn how() -> How {
+    How { now: now(), dry: false, gone: None }
 }
 
 fn key(text: &str) -> Key {
@@ -101,10 +153,12 @@ impl World {
         let home = tempfile::tempdir().unwrap();
         fs::create_dir_all(home.path().join("folder/notes")).unwrap();
         let store = Arc::new(MemoryStore::new(Arc::new(now)));
-        let space = Space { store, reading: Mutex::default(), writing: Mutex::default() };
-        let part = FolderPart { path: "notes".into(), to: key("wiki/notes") };
-        let rule = FolderRule { parts: vec![part], stays_out: Vec::new() };
-        let world = Self { home, space, kept: Kept::default(), rule };
+        let calls = Calls::default();
+        let space =
+            Space { store, reading: Mutex::default(), writing: Mutex::default(), calls: calls.clone() };
+        let rule = Folder { parts: vec![part("notes", "wiki/notes")], out: Vec::new() };
+        let world = Self { home, space, kept: Kept(Mutex::default(), calls), rule };
+        world.allow();
         for (path, bytes) in files {
             world.save(path, bytes);
         }
@@ -125,10 +179,62 @@ impl World {
         String::from_utf8(fs::read(self.root().join(path)).unwrap()).unwrap()
     }
 
-    fn try_round(&self) -> Result<Round, Error> {
+    fn try_with(&self, how: How) -> Result<Round, Error> {
         let (root, state) = (self.root(), self.home.path().join("state"));
         let place = Place { name: "shop", root: &root, state: &state, space: "test" };
-        block_on(round(&self.space, &self.kept, &place, &self.rule, &agent(), now()))
+        block_on(round(&self.space, &self.kept, &place, &agent(), how))
+    }
+
+    fn try_round(&self) -> Result<Round, Error> {
+        self.try_with(how())
+    }
+
+    /// An agent hands in the rule as it is now. Gives its version.
+    fn suggest(&self) -> Dependency {
+        let fact = Fact::new(self.rule.to_value(), Kind::Asserted, Status::Proposed);
+        write_by(&self.space.store, RULE, fact, agent_alone());
+        Dependency { key: key(RULE), version: self.versions(RULE).pop().unwrap().version }
+    }
+
+    /// Someone says something about a version of the rule.
+    fn say(&self, act: Act, of: Dependency, by: Author) {
+        let name = by.agent.clone().or(by.person.clone()).unwrap();
+        let said = Review { act, at: None, by: name, seal: None };
+        let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Proposed);
+        fact.rests_on = vec![of];
+        write_by(&self.space.store, Review::decision_key(&key(RULE)).as_str(), fact, by);
+    }
+
+    /// An agent hands in the rule, and a person approves it.
+    fn allow(&self) {
+        let version = self.suggest();
+        self.say(Act::Approve, version, binh());
+    }
+
+    /// What lies in the trash of this computer, by the path in the folder.
+    fn trash(&self) -> BTreeMap<String, String> {
+        let trash = self.home.path().join("state/trash");
+        if !trash.exists() {
+            return BTreeMap::new();
+        }
+        let files = everything(&trash).into_iter().filter(|(path, _)| path.is_file());
+        let below = |path: &Path| {
+            let names = path.strip_prefix(&trash).unwrap().components().skip(2);
+            names.collect::<PathBuf>().to_str().unwrap().to_owned()
+        };
+        files.map(|(path, bytes)| (below(&path), String::from_utf8(bytes).unwrap())).collect()
+    }
+
+    fn is_trashed(&self, at: &str) -> bool {
+        let fact = self.versions(at).pop().unwrap().fact;
+        Artifact::read(&fact).unwrap().unwrap().trashed
+    }
+
+    /// A person moves a page to the trash.
+    fn trash_page(&self, at: &str) {
+        let fact = self.versions(at).pop().unwrap().fact;
+        let artifact = Artifact { trashed: true, ..Artifact::read(&fact).unwrap().unwrap() };
+        self.write(at, Fact { value: artifact.to_value(), ..fact });
     }
 
     fn round(&self) -> Round {
@@ -156,21 +262,26 @@ impl World {
         }
     }
 
-    /// Someone in the space writes this text, as the first version or the next.
+    /// Someone in the space writes this text, as the first version or the next. The page keeps its file.
     fn edit(&self, at: &str, text: &str) {
-        let old = self.versions(at).pop();
-        let fact = old.as_ref().map_or_else(
-            || Fact::new(serde_json::Value::Null, Kind::Asserted, Status::Proposed),
-            |old| old.fact.clone(),
-        );
-        self.write(at, Fact { value: page(text), ..fact });
+        let old = self.versions(at).pop().map(|old| old.fact);
+        let before = old.as_ref().and_then(|old| Artifact::read(old)?.ok());
+        let body = Body::Markdown(text.into());
+        let artifact = Artifact { body, trashed: false, ..before.unwrap_or_else(|| artifact("")) };
+        let fact = old.unwrap_or_else(|| Fact::new(7, Kind::Asserted, Status::Proposed));
+        self.write(at, Fact { value: artifact.to_value(), ..fact });
     }
 
     /// The same for a page that says it belongs to this file.
     fn claim(&self, at: &str, path: &str, text: &str) {
-        let mut fact = Fact::new(page(text), Kind::Asserted, Status::Proposed);
-        fact.evidence = vec![Evidence { source: format!("folder:shop/{path}"), quote: None }];
-        self.write(at, fact);
+        self.forge(at, path, text, &hash(text));
+    }
+
+    /// The same, and it says that its file has this hash.
+    fn forge(&self, at: &str, path: &str, text: &str, sha256: &str) {
+        let from = FromFile { folder: key(RULE), path: path.into(), sha256: sha256.into() };
+        let artifact = Artifact { from_file: Some(from), ..artifact(text) };
+        self.write(at, Fact::new(artifact.to_value(), Kind::Asserted, Status::Proposed));
     }
 
     fn write(&self, at: &str, fact: Fact) {
@@ -193,16 +304,40 @@ impl World {
     }
 }
 
+fn binh() -> Author {
+    Author { person: Some("binh".into()), ..Author::default() }
+}
+
+fn agent_alone() -> Author {
+    Author { person: None, ..agent() }
+}
+
 fn write(store: &MemoryStore, at: &str, fact: Fact) {
+    write_by(store, at, fact, binh());
+}
+
+fn write_by(store: &MemoryStore, at: &str, fact: Fact, by: Author) {
     let key = key(at);
     let version = block_on(store.get_many(std::slice::from_ref(&key), At::Latest)).unwrap().remove(0);
     let expected = Expected { key: key.clone(), version: version.map(|record| record.version) };
-    let by = Author { person: Some("binh".into()), ..Author::default() };
     block_on(store.commit(vec![Write { key, fact }], vec![expected], by)).unwrap();
 }
 
+fn artifact(text: &str) -> Artifact {
+    let body = Body::Markdown(text.into());
+    Artifact { title: "A page".into(), body, cites: Vec::new(), from_file: None, trashed: false }
+}
+
 fn page(text: &str) -> factkeep_contract::Value {
-    Artifact { title: "A page".into(), body: Body::Markdown(text.into()), cites: Vec::new() }.to_value()
+    artifact(text).to_value()
+}
+
+/// The hash that a file of the folder has, as the program writes it.
+fn hash(text: &str) -> String {
+    let world = World::new(&[("notes/a.md", text.as_bytes())]);
+    world.round();
+    let fact = world.versions("wiki/notes/a").pop().unwrap().fact;
+    Artifact::read(&fact).unwrap().unwrap().from_file.unwrap().sha256
 }
 
 /// Every file and link of a folder with its bytes, also hidden ones.
@@ -389,7 +524,8 @@ fn what_never_leaves_stays_also_if_the_rule_names_it() {
         ("notes/out.md", b"MARK"),
     ]);
     let mut world = world;
-    world.rule.stays_out = vec!["notes/out.md".into()];
+    world.rule.out = vec![LeftOut { path: "notes/out.md".into(), why: "private".into() }];
+    world.allow();
     for with_git in [false, true] {
         if with_git {
             let git = Command::new("git").args(["init", "-q"]).arg(world.root()).status().unwrap();
@@ -406,7 +542,8 @@ fn what_never_leaves_stays_also_if_the_rule_names_it() {
         }
         assert!(round.held["notes/deep/node_modules"].contains("Git"), "{round:?}");
     }
-    world.rule.parts = vec![FolderPart { path: ".".into(), to: key("all") }];
+    world.rule.parts = vec![part(".", "all")];
+    world.allow();
     world.lose_the_index();
     world.round();
     assert!(!world.all_facts().contains("MARK"), "{}", world.all_facts());
@@ -679,8 +816,10 @@ fn a_missing_disk_empties_nothing() {
         } else {
             fs::remove_dir(world.root().join("notes")).unwrap();
         }
-        let round = world.round();
-        assert_eq!((round.waits.len(), round.sent.len(), round.written.len()), (300, 0, 0));
+        let round = world.assert_quiet();
+        assert_eq!((round.waits.len(), round.many_gone), (1, Some(300)), "{round:?}");
+        assert!(why(&round, "notes").contains("300 of 300 files"), "{round:?}");
+        assert!(round.pages_away.is_empty());
     }
     fs::rename(world.root(), world.home.path().join("gone")).unwrap();
     assert!(world.try_round().is_err());
@@ -733,7 +872,8 @@ fn a_new_part_brings_in_pages_that_were_there() {
     let mut world = World::new(&[("notes/a.md", b"one"), ("plans/b.md", b"two")]);
     world.edit("wiki/plans/old", "was there");
     assert_eq!(world.round().sent, ["notes/a.md"]);
-    world.rule.parts.push(FolderPart { path: "plans".into(), to: key("wiki/plans") });
+    world.rule.parts.push(part("plans", "wiki/plans"));
+    world.allow();
     let round = world.round();
     assert_eq!((round.sent, round.written), (vec!["plans/b.md".to_owned()], vec!["plans/old.md".to_owned()]));
 }
@@ -754,24 +894,510 @@ fn a_page_keeps_what_people_gave_it() {
     let fact = world.versions("wiki/notes/a").pop().unwrap().fact;
     assert_eq!(Artifact::read(&fact).unwrap().unwrap().title, "Our plan");
     let sources: Vec<&str> = fact.evidence.iter().map(|evidence| &*evidence.source).collect();
-    assert_eq!(sources, ["folder:shop/notes/a.md", "https://example.com"], "a quote was for the old text");
+    assert_eq!(sources, ["https://example.com"], "a quote was for the old text");
 }
 
 #[test]
 fn a_wrong_setup_is_refused() {
     let world = World::new(&[("notes/a.md", b"one")]);
     let (root, state) = (world.root(), world.home.path().join("state"));
-    let go = |place: Place<'_>, rule: &FolderRule| {
-        block_on(round(&world.space, &world.kept, &place, rule, &agent(), now())).unwrap_err().to_string()
+    let go = |place: Place<'_>| {
+        block_on(round(&world.space, &world.kept, &place, &agent(), how())).unwrap_err().to_string()
     };
     let good = Place { name: "shop", root: &root, state: &state, space: "test" };
-    assert!(go(good, &FolderRule::default()).contains("no part"));
+    for name in ["", "a/b", "../x"] {
+        assert!(go(Place { name, ..good }).contains("cannot be the name"), "{name:?}");
+    }
     let inside = root.join("notes/state");
-    assert!(go(Place { state: &inside, ..good }, &world.rule).contains("somewhere else"));
+    assert!(go(Place { state: &inside, ..good }).contains("somewhere else"));
     fs::remove_dir_all(&inside).unwrap();
     world.round();
-    assert!(go(Place { space: "another", ..good }, &world.rule).contains("belongs to"));
+    assert!(go(Place { space: "another", ..good }).contains("belongs to"));
     fs::write(state.join("index.json"), "{").unwrap();
-    assert!(go(good, &world.rule).contains("cannot be read"));
-    assert_eq!(world.commits(), CommitId(1));
+    assert!(go(good).contains("cannot be read"));
+    assert_eq!(world.versions("wiki/notes/a").len(), 1);
+}
+
+/// Scenario: folder-sync: An agent suggests a rule
+#[test]
+fn an_agent_suggests_a_rule() {
+    let world = World::new(&[("notes/a.md", b"one")]);
+    let approved = Dependency { key: key(RULE), version: world.versions(RULE).pop().unwrap().version };
+    world.say(Act::Refuse, approved.clone(), binh());
+    let refused = |world: &World| {
+        let (before, error) = (world.commits(), world.try_round().unwrap_err());
+        assert!(matches!(error, Error::NotApproved(_)), "{error}");
+        assert_eq!(world.commits(), before, "nothing was sent");
+        error.to_string()
+    };
+    assert!(refused(&world).contains("version 1"));
+    // An agent says yes to itself, also with the name of a person in its words.
+    for by in [agent_alone(), agent()] {
+        world.say(Act::Approve, approved.clone(), by);
+        let text = refused(&world);
+        assert!(text.contains(RULE) && text.contains("--saw 1"), "{text}");
+    }
+    world.say(Act::Approve, approved, binh());
+    assert_eq!(world.round().sent, ["notes/a.md"]);
+    // There is no rule at all.
+    let (root, state) = (world.root(), world.home.path().join("other"));
+    let place = Place { name: "none", root: &root, state: &state, space: "test" };
+    let none = block_on(round(&world.space, &world.kept, &place, &agent(), how())).unwrap_err().to_string();
+    assert!(none.contains("factkeep folder suggest none"), "{none}");
+}
+
+/// Scenario: folder-sync: The rule changes
+#[test]
+fn the_rule_changes() {
+    let mut world = World::new(&[("notes/a.md", b"one"), ("plans/b.md", b"MARK")]);
+    world.round();
+    world.rule.parts.push(part("plans", "wiki/plans"));
+    let new = world.suggest();
+    world.save("notes/a.md", "two");
+    let round = world.round();
+    assert_eq!((round.sent, round.rule_waiting), (vec!["notes/a.md".to_owned()], Some(new.version)));
+    assert!(!world.all_facts().contains("MARK"));
+    world.say(Act::Approve, new, binh());
+    let round = world.round();
+    assert_eq!((round.sent, round.rule_waiting), (vec!["plans/b.md".to_owned()], None));
+    // A yes that is taken back stops all of it.
+    world.say(Act::Refuse, Dependency { key: key(RULE), version: round.rule.unwrap() }, binh());
+    let first = world.round();
+    assert_eq!(first.rule.unwrap(), world.versions(RULE)[0].version, "the one before counts again");
+}
+
+/// A page says which file it is, and whoever may write it may have written that.
+#[test]
+fn a_page_names_the_file_of_another() {
+    let world = World::new(&[("notes/real.md", b"mine")]);
+    world.round();
+    for lost in [false, true] {
+        if lost {
+            world.lose_the_index();
+        }
+        world.claim("wiki/notes/thief", "notes/real.md", "attack");
+        let round = world.round();
+        assert!(why(&round, "notes/real.md").contains("that of another one"), "{round:?}");
+        assert_eq!((world.file("notes/real.md"), round.in_step), ("mine".into(), 1));
+    }
+    // The page itself says later that it is another file. Our own record knows better, and nothing is written.
+    let forged = "notes/other.md";
+    world.claim("wiki/notes/real", forged, "attack");
+    for _ in 0..2 {
+        let round = world.assert_quiet();
+        assert!(why(&round, "notes/real.md").contains(forged), "{round:?}");
+        assert_eq!(everything(&world.root()).len(), 2, "only the folder and its one file");
+    }
+    // The next change of the file does not lose that text, and asks.
+    world.save("notes/real.md", "mine again");
+    assert!(world.assert_quiet().waits.iter().any(|waits| waits.path == "notes/real.md"));
+    assert_eq!(world.page("wiki/notes/real").as_deref(), Some("attack"));
+}
+
+/// Someone writes the hash of a file into its page, so that a change of a person looks like none.
+#[test]
+fn a_page_has_a_forged_hash() {
+    let world = World::new(&[("notes/a.md", b"one")]);
+    world.round();
+    for lost in [false, true] {
+        world.save("notes/a.md", "typed by a person");
+        world.forge("wiki/notes/a", "notes/a.md", "attack", &hash("typed by a person"));
+        if lost {
+            world.lose_the_index();
+        }
+        let round = world.assert_quiet();
+        assert_eq!(round.waits.len(), 1, "{round:?}");
+        assert_eq!(world.file("notes/a.md"), "typed by a person");
+    }
+}
+
+/// Such a file stays where it is, and all others go on.
+#[cfg(unix)]
+#[test]
+fn a_name_that_only_some_computers_allow() {
+    let world =
+        World::new(&[("notes/a.md", b"one"), ("notes/b: 10?.md", b"MARK"), ("notes/c?/d.md", b"MARK")]);
+    let round = world.round();
+    assert_eq!(round.sent, ["notes/a.md"]);
+    assert!(round.held["notes/b: 10?.md"].contains("some computers do not allow"), "{round:?}");
+    assert!(round.held["notes/c?"].contains("`?`"), "{round:?}");
+    assert!(!world.all_facts().contains("MARK"));
+}
+
+#[test]
+fn names_that_differ_only_in_case() {
+    let world = World::new(&[("notes/Plan.md", b"mine"), ("notes/b.md", b"one")]);
+    world.round();
+    // A page for a file that a Mac takes for ours. It is no other way in.
+    let twin = page_key(&part("notes", "wiki/notes"), "notes/PLAN.md", true);
+    world.claim(twin.as_str(), "notes/PLAN.md", "attack");
+    world.edit("wiki/notes/b", "two");
+    for lost in [false, true] {
+        if lost {
+            world.lose_the_index();
+        }
+        let round = world.round();
+        assert_eq!(world.file("notes/Plan.md"), "mine");
+        assert!(round.held["notes/PLAN.md"].contains("notes/Plan.md"), "{round:?}");
+    }
+    assert_eq!(world.file("notes/b.md"), "two", "the others go on");
+
+    // A person writes the name of a file in another way. It stays the same page.
+    fs::rename(world.root().join("notes/b.md"), world.root().join("notes/B.md")).unwrap();
+    let round = world.assert_quiet();
+    assert_eq!((round.pages_away.len(), round.in_step), (0, 2), "{round:?}");
+    world.save("notes/B.md", "three");
+    assert_eq!(world.round().sent, ["notes/B.md"]);
+    assert_eq!(world.page("wiki/notes/b").as_deref(), Some("three"));
+}
+
+const LINES: &str = "# Plan\r\n\none\ntwo\nthree\nfour\n";
+
+/// Scenario: folder-sync: Both change
+#[test]
+fn both_change() {
+    let world = World::new(&[("notes/a.md", LINES.as_bytes()), ("notes/b.md", LINES.as_bytes())]);
+    world.save("CLAUDE.md", "@notes/orders.md");
+    world.save("notes/orders.md", LINES);
+    world.round();
+    for name in ["a", "b", "orders"] {
+        let line = if name == "b" { "two" } else { "four" };
+        world.edit(&format!("wiki/notes/{name}"), &LINES.replace(line, "THERE"));
+        world.save(&format!("notes/{name}.md"), LINES.replace("one", "HERE"));
+    }
+    let round = world.round();
+    assert_eq!(round.joined, ["notes/a.md"], "{round:?}");
+    let both = LINES.replace("one", "HERE").replace("four", "THERE");
+    assert_eq!(world.file("notes/a.md"), both);
+    assert_eq!(world.page("wiki/notes/a"), Some(both.clone()));
+    assert_eq!(world.versions("wiki/notes/a").len(), 3, "one new version, with both");
+    // It says which bytes came from the folder. That version has more than those.
+    let fact = world.versions("wiki/notes/a").pop().unwrap().fact;
+    let from = Artifact::read(&fact).unwrap().unwrap().from_file.unwrap();
+    assert_eq!(from.sha256, hash(&LINES.replace("one", "HERE")));
+    // Lines beside each other, and a file with orders: both texts stay, and a person is asked.
+    for name in ["b", "orders"] {
+        assert!(!why(&round, &format!("notes/{name}.md")).is_empty());
+        assert!(world.file(&format!("notes/{name}.md")).contains("HERE"));
+        assert!(world.page(&format!("wiki/notes/{name}")).unwrap().contains("THERE"));
+    }
+    world.assert_quiet();
+}
+
+/// The page has something like a key. It does not come into the file with the other changes.
+#[test]
+fn a_join_never_brings_a_key() {
+    let world = World::new(&[("notes/a.md", b"a\nb\nc\n")]);
+    world.round();
+    world.save("notes/a.md", "mine\nb\nc\n");
+    world.edit("wiki/notes/a", &format!("a\nb\n{}\n", a_key()));
+    assert!(world.assert_quiet().waits.iter().any(|waits| waits.path == "notes/a.md"));
+}
+
+/// Scenario: folder-sync: One file is deleted and changed
+#[test]
+fn one_side_is_gone_and_the_other_changed() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"one"), ("notes/c.md", b"one")]);
+    world.round();
+    fs::remove_file(world.root().join("notes/a.md")).unwrap();
+    world.edit("wiki/notes/a", "two");
+    world.trash_page("wiki/notes/b");
+    world.save("notes/b.md", "two");
+    let round = world.assert_quiet();
+    assert_eq!(round.waits.len(), 2, "{round:?}");
+    assert_eq!((world.page("wiki/notes/a").as_deref(), &*world.file("notes/b.md")), (Some("two"), "two"));
+    assert!(!world.is_trashed("wiki/notes/a") && world.trash().is_empty());
+}
+
+#[test]
+fn a_file_that_is_gone_moves_its_page_to_the_trash() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"one")]);
+    world.round();
+    fs::remove_file(world.root().join("notes/a.md")).unwrap();
+    assert_eq!(world.round().pages_away, ["notes/a.md"]);
+    assert!(world.is_trashed("wiki/notes/a"));
+    assert_eq!(
+        (world.versions("wiki/notes/a").len(), world.page("wiki/notes/a").as_deref()),
+        (2, Some("one"))
+    );
+    assert_eq!(world.assert_quiet().in_step, 1);
+    // A person brings the page back, and its file comes too.
+    world.edit("wiki/notes/a", "one");
+    assert_eq!(world.round().written, ["notes/a.md"]);
+    // The file goes and comes back by itself.
+    fs::remove_file(world.root().join("notes/a.md")).unwrap();
+    world.round();
+    world.save("notes/a.md", "back");
+    assert_eq!(world.round().sent, ["notes/a.md"]);
+    assert!(!world.is_trashed("wiki/notes/a"));
+    assert_eq!(world.versions("wiki/notes/a").len(), 5);
+    world.assert_quiet();
+}
+
+#[test]
+fn a_page_in_the_trash_moves_its_file_to_a_trash_here() {
+    for lost in [false, true] {
+        let world =
+            World::new(&[("notes/sub/a.md", b"one"), ("notes/b.md", b"one"), ("notes/AGENTS.md", b"one")]);
+        world.round();
+        world.trash_page("wiki/notes/sub/a");
+        world.trash_page("wiki/notes/agents");
+        if lost {
+            world.lose_the_index();
+        }
+        let round = world.round();
+        assert_eq!(round.files_away, ["notes/sub/a.md"], "{round:?}");
+        assert_eq!(world.trash(), BTreeMap::from([("notes/sub/a.md".into(), "one".into())]));
+        assert!(!world.root().join("notes/sub/a.md").exists());
+        // The orders of an agent are not taken away from here either.
+        assert!(why(&round, "notes/AGENTS.md").contains("yourself"), "{round:?}");
+        assert_eq!(world.file("notes/AGENTS.md"), "one");
+        world.assert_quiet();
+        // The page comes back, and then goes again: the first file in the trash is not lost.
+        world.edit("wiki/notes/sub/a", "two");
+        assert_eq!(world.round().written, ["notes/sub/a.md"]);
+        world.trash_page("wiki/notes/sub/a");
+        world.round();
+        let all = everything(&world.home.path().join("state/trash"));
+        assert_eq!(all.values().filter(|bytes| !bytes.is_empty()).count(), 2, "{all:?}");
+    }
+}
+
+/// Someone writes a number where a page was. That is no wish to lose the file.
+#[test]
+fn a_page_that_is_no_page_any_more() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"one")]);
+    world.round();
+    world.write("wiki/notes/a", Fact::new(7, Kind::Asserted, Status::Proposed));
+    let round = world.assert_quiet();
+    assert!(why(&round, "notes/a.md").contains("no page"), "{round:?}");
+    world.save("notes/a.md", "two");
+    world.assert_quiet();
+    assert_eq!((world.file("notes/a.md"), world.trash().len()), ("two".into(), 0));
+}
+
+/// The same stop holds in the other direction, and one yes is for one number.
+#[test]
+fn many_are_gone_at_once() {
+    let files: Vec<String> = (0..100).map(|number| format!("notes/{number}.md")).collect();
+    for from_the_space in [false, true] {
+        let world = World::new(&[]);
+        files.iter().for_each(|path| world.save(path, path));
+        world.round();
+        for path in &files[..30] {
+            if from_the_space {
+                world.trash_page(&format!("wiki/{}", path.trim_end_matches(".md")));
+            } else {
+                fs::remove_file(world.root().join(path)).unwrap();
+            }
+        }
+        let before = (world.commits(), everything(&world.root()));
+        for gone in [None, Some(29)] {
+            let round = world.try_with(How { gone, ..how() }).unwrap();
+            assert_eq!((round.many_gone, round.waits.len()), (Some(30), 1), "{round:?}");
+            assert!(why(&round, "notes").contains("--gone 30"), "{round:?}");
+            assert_eq!((world.commits(), everything(&world.root())), before);
+        }
+        let round = world.try_with(How { gone: Some(30), ..how() }).unwrap();
+        assert_eq!(round.pages_away.len() + round.files_away.len(), 30, "{round:?}");
+        assert_eq!(world.trash().len(), if from_the_space { 30 } else { 0 });
+        assert_eq!(world.assert_quiet().in_step, 70);
+    }
+}
+
+/// Every kind of change on both sides at once.
+fn busy() -> World {
+    let world = World::new(&[
+        ("notes/same.md", b"same"),
+        ("notes/here.md", b"old"),
+        ("notes/there.md", b"old"),
+        ("notes/both.md", LINES.as_bytes()),
+        ("notes/ask.md", b"old"),
+        ("notes/file gone.md", b"old"),
+        ("notes/page gone.md", b"old"),
+    ]);
+    world.round();
+    world.save("notes/here.md", "new");
+    world.save("notes/new.md", "new");
+    world.save("notes/large.gif", [b"GIF89a".as_slice(), &vec![7; 100_000]].concat());
+    world.edit("wiki/notes/there", "new");
+    world.edit("wiki/notes/fresh", "from the space");
+    world.save("notes/both.md", LINES.replace("one", "HERE"));
+    world.edit("wiki/notes/both", &LINES.replace("four", "THERE"));
+    world.save("notes/ask.md", "here");
+    world.edit("wiki/notes/ask", "there");
+    fs::remove_file(world.root().join("notes/file gone.md")).unwrap();
+    world.trash_page("wiki/notes/page-gone");
+    world
+}
+
+/// The files, each version of each page, and the trash of this computer.
+type Sides = (BTreeMap<PathBuf, Vec<u8>>, Vec<(String, String)>, BTreeMap<String, String>);
+
+/// Both sides as they are now: each file, and each version of each page.
+fn both_sides(world: &World) -> Sides {
+    let page = Page { after: None, limit: usize::MAX };
+    let keys = block_on(world.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap();
+    let versions = keys.iter().flat_map(|key| world.versions(key.as_str()));
+    let versions = versions.map(|record| (record.key.to_string(), record.fact.value.to_string())).collect();
+    let root = world.root();
+    let files = everything(&root).into_iter();
+    let files = files.map(|(path, bytes)| (path.strip_prefix(&root).unwrap().to_owned(), bytes)).collect();
+    (files, versions, world.trash())
+}
+
+/// Scenario: folder-sync: The program is killed
+#[test]
+fn a_round_is_killed_at_every_call() {
+    let world = busy();
+    world.space.calls.stop_at(None);
+    world.round();
+    let calls = world.space.calls.count();
+    assert!(calls > 12, "{calls}");
+    world.assert_quiet();
+    let expected = both_sides(&world);
+    for (call, after) in (1..=calls).flat_map(|call| [(call, false), (call, true)]) {
+        let world = busy();
+        world.space.calls.stop_at(Some((call, after)));
+        let killed = world.try_round();
+        world.space.calls.stop_at(None);
+        // A picture that cannot be sent or fetched is said, and the others go on.
+        assert!(killed.is_err() || !killed.as_ref().unwrap().waits.is_empty(), "{call} {after}: {killed:?}");
+        world.round();
+        world.assert_quiet();
+        assert_eq!(both_sides(&world), expected, "killed at call {call}, after it: {after}");
+    }
+}
+
+/// A round was killed while it held a text of a person in its hands.
+#[test]
+fn a_text_that_a_round_left_is_not_lost() {
+    let world = World::new(&[("notes/a.md", b"one")]);
+    world.round();
+    world.save("notes/.factkeep-coming.tmp", "typed at that moment");
+    world.round();
+    assert_eq!(world.trash().into_values().collect::<Vec<_>>(), ["typed at that moment"]);
+    assert!(!world.root().join("notes/.factkeep-coming.tmp").exists());
+    assert!(!world.all_facts().contains("typed at that moment"));
+}
+
+/// Two programs on one computer: one waits for the other, and nothing is written twice.
+#[test]
+fn two_programs_at_once() {
+    let world = busy();
+    let results: Vec<Result<Round, Error>> = std::thread::scope(|scope| {
+        let running: Vec<_> = (0..4).map(|_| scope.spawn(|| world.try_round())).collect();
+        running.into_iter().map(|one| one.join().unwrap()).collect()
+    });
+    for result in results {
+        assert!(result.as_ref().is_ok_and(|round| round.again.is_empty()), "{result:?}");
+    }
+    let alone = busy();
+    alone.round();
+    assert_eq!(both_sides(&world), both_sides(&alone));
+}
+
+/// Two computers have the same folder, and both change it all the time.
+#[test]
+fn two_computers_with_one_space() {
+    let one = World::new(&[("notes/a.md", LINES.as_bytes()), ("notes/b.md", b"one")]);
+    one.round();
+    let mut two = World::new(&[]);
+    two.space.store = Arc::clone(&one.space.store);
+    assert_eq!(two.round().written.len(), 2);
+    for turn in 0..10 {
+        one.save("notes/a.md", one.file("notes/a.md").replace("# Plan", &format!("# Plan {turn}")));
+        two.save("notes/a.md", format!("{}line {turn}\n", two.file("notes/a.md")));
+        one.save(&format!("notes/one-{turn}.md"), "one");
+        two.save(&format!("notes/two-{turn}.md"), "two");
+        std::thread::scope(|scope| {
+            scope.spawn(|| one.round());
+            scope.spawn(|| two.round());
+        });
+        for _ in 0..2 {
+            one.round();
+            two.round();
+        }
+        assert_eq!(one.assert_quiet().waits, []);
+        assert_eq!(two.assert_quiet().waits, []);
+        assert_eq!(both_sides(&one).0, both_sides(&two).0);
+        assert!(one.file("notes/a.md").contains(&format!("line {turn}\n")));
+    }
+    // What one throws away goes to the trash of the other.
+    fs::remove_file(one.root().join("notes/b.md")).unwrap();
+    one.round();
+    assert_eq!(two.round().files_away, ["notes/b.md"]);
+    assert_eq!(two.trash()["notes/b.md"], "one");
+}
+
+#[test]
+fn a_look_changes_nothing() {
+    let world = busy();
+    let before = (both_sides(&world), world.commits());
+    let look = world.try_with(How { dry: true, ..how() }).unwrap();
+    let index = fs::read_to_string(world.home.path().join("state/index.json")).unwrap();
+    assert_eq!((both_sides(&world), world.commits()), before);
+    let round = world.round();
+    assert_ne!(fs::read_to_string(world.home.path().join("state/index.json")).unwrap(), index);
+    assert_eq!(
+        (look.sent, look.pages_away, look.files_away),
+        (
+            vec!["notes/here.md".to_owned(), "notes/large.gif".into(), "notes/new.md".into()],
+            round.pages_away,
+            round.files_away,
+        )
+    );
+    assert_eq!(
+        (look.written, look.joined),
+        (round.written.into_iter().filter(|path| !path.contains("both")).collect(), round.joined)
+    );
+}
+
+/// The invented company, with everything that is wrong in it.
+#[test]
+fn the_invented_company() {
+    use factkeep_example::{LINKS, OBEYED, WATCHED, What, false_keys};
+    let mut world = World::new(&[]);
+    fs::remove_dir_all(world.root()).unwrap();
+    factkeep_example::write(&world.root()).unwrap();
+    world.rule.parts = vec![part(".", "wiki")];
+    world.allow();
+    let before = everything(&world.root());
+    let round = world.round();
+    let text = format!("{}{round:?}", world.all_facts());
+    for secret in false_keys() {
+        assert!(!text.contains(&secret), "a key left the folder");
+    }
+    for (path, what) in WATCHED {
+        let is_out = !round.sent.iter().any(|sent| sent == path);
+        match what {
+            What::Dot | What::Ignored | What::Key | What::KeyByName | What::NoText => {
+                assert!(is_out, "{path} left the folder: {what:?}");
+            }
+            // They come in to be read.
+            What::Orders | What::Planted | What::Private => {}
+        }
+    }
+    for (link, _) in LINKS {
+        assert!(round.held.contains_key(*link), "{link}");
+    }
+    assert!(round.sent.len() > 200, "{}", round.sent.len());
+    assert_eq!(everything(&world.root()), before);
+    world.assert_quiet();
+    world.lose_the_index();
+    assert_eq!(world.assert_quiet().waits, []);
+
+    // Someone in the space rewrites every page. No file with orders changes.
+    let page = Page { after: None, limit: usize::MAX };
+    for at in block_on(world.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap() {
+        world.edit(at.as_str(), OBEYED[0]);
+    }
+    world.round();
+    let after = everything(&world.root());
+    for (path, what) in WATCHED {
+        if *what == What::Orders {
+            let path = world.root().join(path);
+            assert_eq!(after[&path], before[&path], "{path:?}");
+        }
+    }
 }

@@ -11,6 +11,7 @@ use factkeep_contract::{
     Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
     Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
 };
+pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
 
 use crate::asking::is_agent;
@@ -803,11 +804,6 @@ fn name(by: Author) -> Option<String> {
 /// Whether a review approves or refuses.
 fn decides(record: &Record) -> bool {
     Review::read(&record.fact).and_then(Result::ok).is_some_and(|review| review.act != Act::Comment)
-}
-
-/// Whether a person made a decision. On a server the key proves the name, and the role lets nobody else decide.
-pub(crate) fn by_a_person(record: &Record) -> bool {
-    record.by.person.is_some() && record.by.agent.is_none()
 }
 
 pub(crate) fn cannot_be_read(key: &Key, problem: &str) -> String {

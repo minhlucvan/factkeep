@@ -20,12 +20,12 @@ mod triggers;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
-    blocks, find, left_out, number, problems, standing, verdicts, weight,
+    blocks, by_a_person, find, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use folder::{
-    FolderPart, FolderRule, Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name,
-    imports, looks_like_a_key, loose, page_key, page_path, step, too_many_gone,
+    Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
+    joined, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
 };
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};

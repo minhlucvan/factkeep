@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use factkeep_contract::{CommitId, Key, Version};
 use serde::{Deserialize, Serialize};
@@ -17,6 +19,8 @@ const NAME: &str = "index.json";
 const LOCK: &str = "lock";
 /// Count it up when an older version of Factkeep could misread a newer index.
 const FORMAT: u64 = 1;
+/// How long to wait for another round to end. Most take less.
+const PATIENCE: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Index {
@@ -24,8 +28,8 @@ pub(crate) struct Index {
     /// The folder and the space that this is about.
     pub root: String,
     pub space: String,
-    /// The parts of the rule when the space was last read. With others it must be read again from the start.
-    pub parts: Vec<(String, Key)>,
+    /// The version of the rule when the space was last read. With another it must be read again from the start.
+    pub rule: Option<Version>,
     /// The last commit of the space that was looked at.
     pub upto: CommitId,
     /// Each file or page, by its path in the folder.
@@ -35,10 +39,24 @@ pub(crate) struct Index {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Known {
     pub key: Key,
-    /// What the page has now. `None` if there is none any more.
+    /// The newest version, also if the page is in the trash.
+    pub version: Option<Version>,
+    /// What the page has now. `None` if it is in the trash.
     pub page: Option<Seen>,
-    /// What both had last.
+    /// What both had last. Only this program writes it, so nobody in the space can make a file look unchanged.
     pub both: Option<Seen>,
+    /// Two texts were joined and are about to become a new version: its SHA-256, and that of the file that is in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joining: Option<(String, String)>,
+    /// Why nothing of this page may touch the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trouble: Option<String>,
+}
+
+impl Known {
+    pub fn new(key: Key, version: Option<Version>) -> Self {
+        Self { key, version, page: None, both: None, joining: None, trouble: None }
+    }
 }
 
 /// One version of a page and the SHA-256 of the file that it is.
@@ -63,14 +81,18 @@ impl Kept {
         // Windows locks no file that is open only to append.
         let lock = File::options().read(true).create(true).append(true).open(state.join(LOCK));
         let lock = lock.map_err(failed(&shown))?;
-        match lock.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
-                return Err(Error::Wrong(
-                    "another program keeps this folder in step now: wait until it has ended".into(),
-                ));
+        let begun = Instant::now();
+        loop {
+            match lock.try_lock() {
+                Ok(()) => break,
+                Err(TryLockError::WouldBlock) if begun.elapsed() < PATIENCE => sleep(PATIENCE / 50),
+                Err(TryLockError::WouldBlock) => {
+                    return Err(Error::Wrong(
+                        "another program keeps this folder in step now: wait until it has ended".into(),
+                    ));
+                }
+                Err(TryLockError::Error(error)) => return Err(failed(&shown)(error)),
             }
-            Err(TryLockError::Error(error)) => return Err(failed(&shown)(error)),
         }
         let new = Index { format: FORMAT, root: root.into(), space: space.into(), ..Index::default() };
         let (index, saved) = match fs::read_to_string(state.join(NAME)) {

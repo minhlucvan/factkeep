@@ -1,20 +1,24 @@
 //! What comes in from a folder of a person, what never leaves it, and what never goes back.
 
-use factkeep_contract::Key;
+use factkeep_contract::{Folder, Key, LeftOut, Part};
 use factkeep_core::{
-    FolderPart, FolderRule, Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name,
-    imports, looks_like_a_key, loose, page_key, page_path, step, too_many_gone,
+    Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
+    joined, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
 };
 
 fn key(text: &str) -> Key {
     Key::parse(text).expect("a key")
 }
 
-fn rule(parts: &[(&str, &str)], stays_out: &[&str]) -> FolderRule {
-    let part = |(path, to): &(&str, &str)| FolderPart { path: (*path).into(), to: key(to) };
-    FolderRule {
-        parts: parts.iter().map(part).collect(),
-        stays_out: stays_out.iter().map(|path| (*path).into()).collect(),
+fn part(path: &str, to: &str) -> Part {
+    Part { path: path.into(), to: key(to), files: 1 }
+}
+
+fn rule(parts: &[(&str, &str)], stays_out: &[&str]) -> Folder {
+    let out = |path: &&str| LeftOut { path: (*path).into(), why: "private".into() };
+    Folder {
+        parts: parts.iter().map(|(path, to)| part(path, to)).collect(),
+        out: stays_out.iter().map(out).collect(),
     }
 }
 
@@ -30,7 +34,7 @@ fn only_what_the_rule_names_comes_in() {
     for (path, to) in
         [("notes/a.md", "wiki/notes"), ("notes/b/c.md", "wiki/notes"), ("README.md", "wiki/readme")]
     {
-        assert_eq!(rule.part_of(path).unwrap().to, key(to), "{path}");
+        assert_eq!(part_of(&rule, path).unwrap().to, key(to), "{path}");
     }
     for path in [
         "notes-2/a.md",
@@ -41,7 +45,7 @@ fn only_what_the_rule_names_comes_in() {
         "x/notes/a.md",
         "Notes/a.md",
     ] {
-        assert_eq!(rule.part_of(path), None, "{path}");
+        assert_eq!(part_of(&rule, path), None, "{path}");
     }
 }
 
@@ -49,8 +53,8 @@ fn only_what_the_rule_names_comes_in() {
 fn the_whole_folder_can_be_the_part() {
     let rule = rule(&[(".", "wiki")], &["old"]);
     assert_eq!(folder_problem(&rule), None);
-    assert!(rule.part_of("a.md").is_some() && rule.part_of("b/c.md").is_some());
-    assert!(rule.part_of("old/c.md").is_none());
+    assert!(part_of(&rule, "a.md").is_some() && part_of(&rule, "b/c.md").is_some());
+    assert!(part_of(&rule, "old/c.md").is_none());
 }
 
 #[test]
@@ -325,7 +329,7 @@ fn a_file_that_orders_take_in_is_named() {
 
 #[test]
 fn a_page_has_a_key_that_says_its_place() {
-    let part = FolderPart { path: "Ghi chú".into(), to: key("wiki/notes") };
+    let notes = part("Ghi chú", "wiki/notes");
     for (path, at) in [
         ("Ghi chú/Plan.md", "wiki/notes/plan"),
         ("Ghi chú/Kế hoạch/Tháng 7.md", "wiki/notes/ke-hoach/thang-7"),
@@ -336,30 +340,33 @@ fn a_page_has_a_key_that_says_its_place() {
         ("Ghi chú/v1.2 plan.md", "wiki/notes/v1.2-plan"),
         ("Ghi chú/Straße.png", "wiki/notes/strasse.png"),
     ] {
-        assert_eq!(page_key(&part, path, false).as_str(), at, "{path}");
+        assert_eq!(page_key(&notes, path, false).as_str(), at, "{path}");
     }
     // What has no such letters keeps a name that no other file has.
-    let [one, two] = ["Ghi chú/計画.md", "Ghi chú/報告.md"].map(|path| page_key(&part, path, false));
+    let [one, two] = ["Ghi chú/計画.md", "Ghi chú/報告.md"].map(|path| page_key(&notes, path, false));
     assert_ne!(one, two);
-    let plain = page_key(&part, "Ghi chú/Plan.md", true);
+    let plain = page_key(&notes, "Ghi chú/Plan.md", true);
     assert!(
-        plain.as_str().starts_with("wiki/notes/plan-") && plain != page_key(&part, "Ghi chú/plan.md", true)
+        plain.as_str().starts_with("wiki/notes/plan-") && plain != page_key(&notes, "Ghi chú/plan.md", true)
     );
     let long =
-        page_key(&part, &format!("Ghi chú/{}", format!("{}/", "a".repeat(250)).repeat(3) + "b.md"), false);
+        page_key(&notes, &format!("Ghi chú/{}", format!("{}/", "a".repeat(250)).repeat(3) + "b.md"), false);
     assert!(long.as_str().len() <= 500 && long.as_str().split('/').all(|part| part.len() <= 240), "{long}");
-    let file = FolderPart { path: "README.md".into(), to: key("wiki/start") };
-    assert_eq!(page_key(&file, "README.md", false).as_str(), "wiki/start");
+    let readme = part("README.md", "wiki/start");
+    assert_eq!(page_key(&readme, "README.md", false).as_str(), "wiki/start");
 }
 
 #[test]
 fn a_page_that_began_in_the_space_gets_a_path() {
-    let part = FolderPart { path: "Notes".into(), to: key("wiki/notes") };
-    assert_eq!(page_path(&part, &key("wiki/notes/a/new-idea"), true).as_deref(), Some("Notes/a/new-idea.md"));
-    assert_eq!(page_path(&part, &key("wiki/notes/cat.png"), false).as_deref(), Some("Notes/cat.png"));
-    assert_eq!(page_path(&part, &key("wiki/notes"), true), None);
-    assert_eq!(page_path(&part, &key("wiki/other/a"), true), None);
-    let all = FolderPart { path: ".".into(), to: key("wiki") };
+    let notes = part("Notes", "wiki/notes");
+    assert_eq!(
+        page_path(&notes, &key("wiki/notes/a/new-idea"), true).as_deref(),
+        Some("Notes/a/new-idea.md")
+    );
+    assert_eq!(page_path(&notes, &key("wiki/notes/cat.png"), false).as_deref(), Some("Notes/cat.png"));
+    assert_eq!(page_path(&notes, &key("wiki/notes"), true), None);
+    assert_eq!(page_path(&notes, &key("wiki/other/a"), true), None);
+    let all = part(".", "wiki");
     assert_eq!(page_path(&all, &key("wiki/a"), true).as_deref(), Some("a.md"));
 }
 
@@ -406,4 +413,81 @@ fn many_files_that_are_gone_at_once_are_asked_about() {
     ] {
         assert_eq!(too_many_gone(all, gone), asked, "{gone} of {all}");
     }
+}
+
+/// Whoever may write a page can write any path into it.
+#[test]
+fn a_page_cannot_choose_its_file() {
+    let notes = part("Notes", "wiki/notes");
+    let again = page_key(&notes, "Notes/Plan A.md", true);
+    for (at, path) in [
+        (key("wiki/notes/plan-a"), "Notes/Plan A.md"),
+        (again.clone(), "Notes/Plan A.md"),
+        (key("wiki/notes/cat.png"), "Notes/Cat.png"),
+    ] {
+        assert!(is_page_of(&notes, &at, path), "{at} {path}");
+    }
+    for (at, path) in [
+        (key("wiki/notes/x"), "Notes/Plan A.md"),
+        (key("wiki/notes/x"), "../x"),
+        (key("wiki/notes/x"), "other/x.md"),
+        (key("wiki/notes/x"), ".claude/settings.json"),
+        (key("wiki/notes/plan-a"), "Notes/sub/Plan A.md"),
+        (again, "Notes/plan a.md"),
+    ] {
+        assert!(!is_page_of(&notes, &at, path), "{at} {path}");
+    }
+}
+
+#[test]
+fn two_names_that_differ_only_in_case_are_found() {
+    let found = twins(["a/Plan.md", "a/plan.md", "b/plan.md", "A/PLAN.md", "Straße", "STRASSE", "a"]);
+    let found: Vec<(&str, &str)> = found.iter().map(|(path, first)| (&**path, &**first)).collect();
+    assert_eq!(found, [("A/PLAN.md", "a/Plan.md"), ("STRASSE", "Straße"), ("a/plan.md", "a/Plan.md")]);
+    assert_eq!(Held::Twin("a/Plan.md".into()).to_string().matches("a/Plan.md").count(), 1);
+}
+
+#[test]
+fn changes_that_do_not_touch_are_joined() {
+    let base = "one\r\ntwo\nthree\nfour\nfive";
+    for (one, other, both) in [
+        // Only one side changed, or both did the same.
+        (base, "x", Some("x")),
+        ("x", base, Some("x")),
+        ("x", "x", Some("x")),
+        (
+            "ONE\r\ntwo\nthree\nfour\nfive",
+            "one\r\ntwo\nthree\nfour\nFIVE\n",
+            Some("ONE\r\ntwo\nthree\nfour\nFIVE\n"),
+        ),
+        // New lines at the start and one gone at the end.
+        (
+            "zero\none\r\ntwo\nthree\nfour\nfive",
+            "one\r\ntwo\nthree\nfive",
+            Some("zero\none\r\ntwo\nthree\nfive"),
+        ),
+        // The other side has this change already, and one more.
+        ("ONE\ntwo\nthree\nfour\nfive", "ONE\ntwo\nthree\nfour\n5", Some("ONE\ntwo\nthree\nfour\n5")),
+        // The same line, lines beside each other, and new lines at one place.
+        ("one\r\nTWO\nthree\nfour\nfive", "one\r\n2\nthree\nfour\nfive", None),
+        ("one\r\nTWO\nthree\nfour\nfive", "one\r\ntwo\nTHREE\nfour\nfive", None),
+        ("one\r\ntwo\nA\nthree\nfour\nfive", "one\r\ntwo\nB\nthree\nfour\nfive", None),
+        ("", "one\r\ntwo\nthree\nfour\nfive\nsix", None),
+    ] {
+        assert_eq!(joined(base, one, other).as_deref(), both, "{one:?} {other:?}");
+        assert_eq!(joined(base, other, one).as_deref(), both, "{other:?} {one:?}");
+    }
+    assert_eq!(joined("", "a", "b"), None);
+    assert_eq!(joined("a\n", "", ""), Some(String::new()));
+}
+
+/// It ends in any case, also with two large texts that have nothing in common.
+#[test]
+fn a_long_text_is_joined_quickly() {
+    let text = |word: &str| (0..150_000).map(|number| format!("{word}{number}\n")).collect::<String>();
+    let begun = std::time::Instant::now();
+    assert_eq!(joined(&text("a"), &text("b"), &text("c")), None);
+    let (one, other) = (format!("first\n{}", text("a")), format!("{}last\n", text("a")));
+    assert_eq!(joined(&text("a"), &one, &other), Some(format!("first\n{}last\n", text("a"))));
+    assert!(begun.elapsed().as_secs() < 20, "{:?}", begun.elapsed());
 }

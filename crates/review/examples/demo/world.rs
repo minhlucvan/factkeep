@@ -43,7 +43,7 @@ pub fn quoted(value: impl Into<Value>, source: &str, quote: &str, public: &str) 
 }
 
 pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
-    let value = Artifact { title: title.into(), body, cites, from_file: None }.to_value();
+    let value = Artifact { title: title.into(), body, cites, from_file: None, trashed: false }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
     fact.rests_on = under(rests_on);
     fact

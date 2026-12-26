@@ -22,6 +22,10 @@ pub struct Artifact {
     /// The file of a folder outside that it is, if it came from one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_file: Option<FromFile>,
+    /// Whether it is in the trash. A version with this mark still holds what was there, so a new version without it
+    /// brings all back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
 }
 
 /// What an artifact holds.
@@ -332,8 +336,13 @@ mod tests {
             )])),
             Body::Folder(BTreeMap::new()),
         ] {
-            let artifact =
-                Artifact { title: "Chi tiêu".into(), body, cites: cites.clone(), from_file: from.clone() };
+            let artifact = Artifact {
+                title: "Chi tiêu".into(),
+                body,
+                cites: cites.clone(),
+                from_file: from.clone(),
+                trashed: from.is_some(),
+            };
             let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();
             assert_eq!(Artifact::read(&stored).unwrap().unwrap(), artifact);

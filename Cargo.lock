@@ -430,6 +430,7 @@ dependencies = [
  "factkeep-contract",
  "pulldown-cmark",
  "serde_json",
+ "similar",
 ]
 
 [[package]]
@@ -551,6 +552,7 @@ dependencies = [
  "factkeep-app",
  "factkeep-contract",
  "factkeep-core",
+ "factkeep-example",
  "factkeep-store-memory",
  "pollster",
  "rustix",

@@ -546,7 +546,13 @@ impl Workspace {
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
             let title = named.or_else(|| heading(&body)).unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
-            let artifact = Artifact { title: title.clone(), body, cites: cites.clone(), from_file: None };
+            let artifact = Artifact {
+                title: title.clone(),
+                body,
+                cites: cites.clone(),
+                from_file: None,
+                trashed: false,
+            };
             send(desk, &self.disk, found, &artifact)?;
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });
             let version = Version(saw.map_or(1, |saw| saw.0 + 1));

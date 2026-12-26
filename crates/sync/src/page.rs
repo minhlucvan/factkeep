@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Artifact, Body, Bytes, Evidence, Fact, File, Kind, Status};
+use factkeep_contract::{Artifact, Body, Bytes, Fact, File, FromFile, Key, Kind, Status};
 use factkeep_core::{blocks, find};
 
 use crate::Error;
@@ -85,14 +85,15 @@ fn media(path: &str) -> &'static str {
     }
 }
 
-/// The new version of a page, with exactly these bytes. A large file is kept outside before.
+/// The new version of a page, with exactly these bytes. A large file is kept outside before. `from` says which file it
+/// is, and which bytes of it are in here.
 pub(crate) fn from_file(
-    folder: &str,
-    path: &str,
     bytes: &[u8],
+    from: FromFile,
     old: Option<&Fact>,
     files: &impl Files,
 ) -> Result<Fact, Error> {
+    let path = &*from.path;
     let name = path.rsplit('/').next().unwrap_or(path);
     let text = std::str::from_utf8(bytes).ok().filter(|_| is_markdown(path));
     let body = match text {
@@ -115,7 +116,9 @@ pub(crate) fn from_file(
             .map_or_else(|| name.rsplit_once('.').map_or(name, |(stem, _)| stem), |heading| heading)
             .to_owned()
     };
-    let mut artifact = Artifact { title: title(text), body, cites: Vec::new() };
+    let title_now = title(text);
+    let mut artifact =
+        Artifact { title: title_now, body, cites: Vec::new(), from_file: None, trashed: false };
     let mut fact = Fact::new(serde_json::Value::Null, Kind::Observed, Status::Proposed);
     if let Some(old) = old {
         if let Some(Ok(before)) = Artifact::read(old) {
@@ -136,27 +139,30 @@ pub(crate) fn from_file(
         // Nobody has said when this text became public.
         fact.public_at = None;
         // A quote proves the text it was written with.
-        fact.evidence.retain(|evidence| evidence.quote.is_none() && !is_ours(evidence));
+        fact.evidence.retain(|evidence| evidence.quote.is_none());
     }
-    fact.value = artifact.to_value();
+    let folder = from.folder.as_str().rsplit('/').next().unwrap_or_default();
     fact.text = format!("From the folder {folder}.\n");
-    fact.evidence.insert(0, Evidence { source: format!("{SOURCE}{folder}/{path}"), quote: None });
+    artifact.from_file = Some(from);
+    fact.value = artifact.to_value();
     Ok(fact)
 }
 
-/// How the source of a page from a folder begins.
-// Not a precedent: `crates/contract` gets a shape for where a page comes from with task 0.1, and it goes here.
-const SOURCE: &str = "folder:";
+/// The same page in the trash. `None` if it is no page.
+pub(crate) fn to_trash(old: &Fact) -> Option<Fact> {
+    let artifact = Artifact::read(old)?.ok()?;
+    let value = Artifact { trashed: true, ..artifact }.to_value();
+    Some(Fact { value, status: Status::Proposed, ..old.clone() })
+}
 
-fn is_ours(evidence: &Evidence) -> bool {
-    evidence.source.starts_with(SOURCE)
+/// Whether a page is in the trash. A person can also have marked it as `wrong` or `superseded`.
+pub(crate) fn is_gone(fact: &Fact) -> bool {
+    matches!(fact.status, Status::Wrong | Status::Superseded)
+        || matches!(Artifact::read(fact), Some(Ok(Artifact { trashed: true, .. })))
 }
 
 /// The path that a page says it has in this folder. Anyone can write that, so it is a wish and no more.
-pub(crate) fn path_of(folder: &str, fact: &Fact) -> Option<String> {
-    let path = |evidence: &Evidence| {
-        let path = evidence.source.strip_prefix(SOURCE)?.strip_prefix(folder)?.strip_prefix('/')?;
-        Some(path.to_owned())
-    };
-    fact.evidence.iter().find_map(path)
+pub(crate) fn path_of(rule: &Key, fact: &Fact) -> Option<String> {
+    let from = Artifact::read(fact)?.ok()?.from_file?;
+    (from.folder == *rule).then_some(from.path)
 }

@@ -14,7 +14,7 @@ use crate::{Fact, Key, path};
 pub struct Folder {
     /// The parts that come in. Whatever is in none of them stays out.
     pub parts: Vec<Part>,
-    /// What stays out, for the person who reads the rule. It changes nothing, because only the parts come in.
+    /// What stays out, and why, for the person who reads the rule. It holds inside a part too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out: Vec<LeftOut>,
 }

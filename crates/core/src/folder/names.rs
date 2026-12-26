@@ -1,6 +1,8 @@
-use factkeep_contract::{Key, path_problem};
+use std::collections::BTreeMap;
 
-use super::{FolderPart, Held, looks_like_a_key};
+use factkeep_contract::{Key, Part, path_problem};
+
+use super::{Held, looks_like_a_key};
 
 const MOST_TEXT: usize = 2 * 1024 * 1024;
 const MOST_PICTURE: usize = 20 * 1024 * 1024;
@@ -299,7 +301,7 @@ fn from_there(from: &str, path: &str) -> Option<String> {
 }
 
 /// The key for the page of a file. With `again` it is one that no other file gets, for when the first is taken.
-pub fn page_key(part: &FolderPart, path: &str, again: bool) -> Key {
+pub fn page_key(part: &Part, path: &str, again: bool) -> Key {
     let Some(below) = below(&part.path, path) else { return part.to.clone() };
     let mut names = Vec::new();
     for (at, name) in below.split('/').enumerate() {
@@ -326,10 +328,31 @@ pub fn page_key(part: &FolderPart, path: &str, again: bool) -> Key {
 }
 
 /// The path for a page that began in the space. `None` if it is not below the part.
-pub fn page_path(part: &FolderPart, key: &Key, markdown: bool) -> Option<String> {
+pub fn page_path(part: &Part, key: &Key, markdown: bool) -> Option<String> {
     let below = key.as_str().strip_prefix(part.to.as_str())?.strip_prefix('/')?;
     let above = if part.path == "." { String::new() } else { format!("{}/", part.path) };
     Some(format!("{above}{below}{}", if markdown { ".md" } else { "" }))
+}
+
+/// Whether a page at this key can be the page of this file. Anyone who may write a page can write any path into it, so
+/// the path counts only if the file would get this key.
+pub fn is_page_of(part: &Part, key: &Key, path: &str) -> bool {
+    let is_inside = path == part.path || below(&part.path, path).is_some();
+    is_inside && [false, true].iter().any(|again| page_key(part, path, *again) == *key)
+}
+
+/// Of paths that some computers take for the same one, all but the first, each with that first one.
+pub fn twins<'a>(paths: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, String> {
+    let mut first: BTreeMap<String, &str> = BTreeMap::new();
+    let mut found = BTreeMap::new();
+    for path in paths {
+        let folded = path.chars().flat_map(char::to_uppercase).flat_map(char::to_lowercase).collect();
+        let first = *first.entry(folded).or_insert(path);
+        if first != path {
+            found.insert(path.to_owned(), first.to_owned());
+        }
+    }
+    found
 }
 
 /// What of a path stands below another one. `None` if it is that one, or somewhere else.

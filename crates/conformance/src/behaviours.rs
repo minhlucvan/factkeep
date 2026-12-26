@@ -431,6 +431,7 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         body: Body::Markdown("We spent 20.".into()),
         cites: vec![],
         from_file: None,
+        trashed: false,
     };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));

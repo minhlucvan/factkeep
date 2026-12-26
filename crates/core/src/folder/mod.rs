@@ -2,33 +2,19 @@
 //!
 //! A person approves the rule, but these limits hold whatever the rule says.
 
+mod join;
 mod keys;
 mod names;
 
+pub use join::joined;
 pub use keys::looks_like_a_key;
-pub use names::{gives_orders, goes_back, held_content, held_name, imports, loose, page_key, page_path};
+pub use names::{
+    gives_orders, goes_back, held_content, held_name, imports, is_page_of, loose, page_key, page_path, twins,
+};
 
 use std::fmt;
 
-use factkeep_contract::{Key, path_problem};
-
-/// One part of a folder, and where its pages go.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FolderPart {
-    /// A folder or one file, by its path from the top. `.` is all of it.
-    pub path: String,
-    /// The key that its pages are below. For one file it is the key of the page.
-    pub to: Key,
-}
-
-/// What of a folder comes in.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FolderRule {
-    /// What comes in. Nothing else does.
-    pub parts: Vec<FolderPart>,
-    /// Paths inside the parts that stay out.
-    pub stays_out: Vec<String>,
-}
+use factkeep_contract::{Folder, Part, path_problem};
 
 /// Why a file stays where it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,10 +35,15 @@ pub enum Held {
     Link,
     /// Git ignores it.
     Ignored,
+    /// Some computers take its name for that of this other file.
+    Twin(String),
 }
 
 impl fmt::Display for Held {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::Twin(other) = self {
+            return write!(f, "some computers take it and {other:?} for the same file: rename one");
+        }
         f.write_str(match self {
             Self::Hidden => "its name begins with a dot",
             Self::KeyFile => "its name is one for keys or logins",
@@ -63,7 +54,7 @@ impl fmt::Display for Held {
             Self::TooLarge => "it is larger than a page can be: 2 MB of text, or 20 MB for a picture",
             Self::BadName(why) => why,
             Self::Link => "it is a link, and links are never followed",
-            Self::Ignored => "Git ignores it",
+            Self::Ignored | Self::Twin(_) => "Git ignores it",
         })
     }
 }
@@ -87,26 +78,25 @@ pub enum Step {
     Ask,
 }
 
-impl FolderRule {
-    /// The part that a path belongs to. `None` if it does not come in.
-    pub fn part_of(&self, path: &str) -> Option<&FolderPart> {
-        let inside = |above: &str| above == path || names::below(above, path).is_some();
-        if self.stays_out.iter().any(|out| inside(out)) {
-            return None;
-        }
-        self.parts.iter().find(|part| inside(&part.path))
+/// The part that a path belongs to. `None` if it does not come in. What the rule leaves out stays out inside a part too,
+/// because a person who approved the rule has read it so.
+pub fn part_of<'a>(rule: &'a Folder, path: &str) -> Option<&'a Part> {
+    let inside = |above: &str| above == path || names::below(above, path).is_some();
+    if rule.out.iter().any(|out| inside(&out.path)) {
+        return None;
     }
+    rule.parts.iter().find(|part| inside(&part.path))
 }
 
 /// Says what is wrong with a rule and what to do, or `None` if it can be used.
-pub fn folder_problem(rule: &FolderRule) -> Option<String> {
+pub fn folder_problem(rule: &Folder) -> Option<String> {
     if rule.parts.is_empty() {
         return Some(
             "the rule names no part of the folder: name at least one, with the place of its pages".into(),
         );
     }
     let paths = || rule.parts.iter().map(|part| &*part.path);
-    for path in paths().chain(rule.stays_out.iter().map(|path| &**path)).filter(|path| *path != ".") {
+    for path in paths().chain(rule.out.iter().map(|out| &*out.path)).filter(|path| *path != ".") {
         if let Some(problem) = path_problem([path]) {
             return Some(problem);
         }

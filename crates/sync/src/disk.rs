@@ -5,7 +5,8 @@ use std::fs::{self, File, Metadata};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 
-use factkeep_core::{FolderRule, Held, held_name, looks_like_a_key};
+use factkeep_contract::Folder;
+use factkeep_core::{Held, held_name, looks_like_a_key, part_of};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
@@ -19,6 +20,8 @@ const MOST: u64 = 20 * 1024 * 1024;
 
 pub(crate) struct Disk {
     root: PathBuf,
+    /// Where files go that are taken out of the folder. It is outside of it, and nothing there is ever deleted.
+    trash: PathBuf,
 }
 
 /// What stands in the parts of a rule.
@@ -27,6 +30,8 @@ pub(crate) struct Walk {
     pub files: BTreeSet<String>,
     /// What stays, and why. A folder stands for all below it.
     pub held: BTreeMap<String, String>,
+    /// Texts that a round left beside their file when it was stopped.
+    pub left: Vec<String>,
 }
 
 /// How a write ended.
@@ -74,13 +79,13 @@ impl Walk {
 }
 
 impl Disk {
-    pub fn open(root: &Path) -> Result<Self, Error> {
+    pub fn open(root: &Path, trash: PathBuf) -> Result<Self, Error> {
         let shown = root.display().to_string();
         let root = root.canonicalize().map_err(failed(&shown))?;
         if !root.is_dir() {
             return Err(Error::Wrong(format!("`{shown}` is no folder: name the folder")));
         }
-        Ok(Self { root })
+        Ok(Self { root, trash })
     }
 
     pub fn root(&self) -> &Path {
@@ -108,7 +113,7 @@ impl Disk {
     }
 
     /// Finds the files in the parts of the rule. What cannot be read is held back, so it never counts as gone.
-    pub fn walk(&self, rule: &FolderRule, ignored: &Ignored) -> Result<Walk, Error> {
+    pub fn walk(&self, rule: &Folder, ignored: &Ignored) -> Result<Walk, Error> {
         let mut walk = Walk::default();
         let mut has_rules = self.has(".gitignore");
         // Each with the repository inside the folder that it is in.
@@ -180,7 +185,7 @@ impl Disk {
         &self,
         folder: &str,
         repository: &str,
-        rule: &FolderRule,
+        rule: &Folder,
         into: &mut Vec<(String, String)>,
         walk: &mut Walk,
     ) {
@@ -198,13 +203,10 @@ impl Disk {
         for entry in entries {
             let above = if folder.is_empty() { String::new() } else { format!("{folder}/") };
             match entry.file_name().into_string() {
-                Ok(name) if name == COMING => {
-                    // A program that was stopped left it. The file beside it is whole.
-                    fs::remove_file(entry.path()).ok();
-                }
+                Ok(name) if name == COMING => walk.left.push(above + &name),
                 Ok(name) => {
                     let path = above + &name;
-                    if rule.part_of(&path).is_some() {
+                    if part_of(rule, &path).is_some() {
                         into.push((repository.to_owned(), path));
                     }
                 }
@@ -266,14 +268,78 @@ impl Disk {
             At::Nothing if before.is_none() => {}
             _ => return Ok(Wrote::Moved),
         }
-        if let Err(error) = fs::remove_file(&coming)
-            && !missing(&error)
-        {
-            return Err(error);
-        }
+        self.rescue(&coming, path)?;
         let done = self.put(path, &place, &coming, before, bytes);
-        fs::remove_file(&coming).ok();
+        if done.is_ok() {
+            fs::remove_file(&coming).ok();
+        } else {
+            // Nobody knows whose text this is.
+            self.rescue(&coming, path)?;
+        }
         done
+    }
+
+    /// Takes a file out of the folder and into the trash, if it still has the hash `before`.
+    pub fn take_away(&self, path: &str, before: &str) -> Result<Wrote, Error> {
+        self.try_take_away(path, before).map_err(failed(path))
+    }
+
+    fn try_take_away(&self, path: &str, before: &str) -> io::Result<Wrote> {
+        match self.at(path)? {
+            At::Behind(why) => return Ok(Wrote::Refused(why)),
+            At::Something(is) if !is.is_file() => return Ok(Wrote::Refused("it is no file".into())),
+            At::Something(is) if runs(&is) => {
+                return Ok(Wrote::Refused("the file has the right to run as a program".into()));
+            }
+            At::Something(_) => {}
+            At::Nothing => return Ok(Wrote::Moved),
+        }
+        if self.read(path)?.is_none_or(|now| hash(&now) != before) {
+            return Ok(Wrote::Moved);
+        }
+        let place = self.root.join(path);
+        let coming = place.with_file_name(COMING);
+        self.rescue(&coming, path)?;
+        match fs::rename(&place, &coming) {
+            Err(error) if missing(&error) => return Ok(Wrote::Moved),
+            done => done?,
+        }
+        // Someone may have saved it at the last moment. Then theirs goes back, unless they saved once more.
+        let is_old = hash(&fs::read(&coming)?) == before;
+        if !is_old && name_if_free(&coming, &place)? == Wrote::Done {
+            fs::remove_file(&coming).ok();
+            return Ok(Wrote::Moved);
+        }
+        self.rescue(&coming, path)?;
+        Ok(if is_old { Wrote::Done } else { Wrote::Moved })
+    }
+
+    /// Moves a text that a round left beside a file into the trash, under the path of that file.
+    pub fn rescue_left(&self, left: &str) -> Result<(), Error> {
+        self.rescue(&self.root.join(left), left).map_err(failed(left))
+    }
+
+    fn rescue(&self, from: &Path, path: &str) -> io::Result<()> {
+        if let Err(error) = from.symlink_metadata() {
+            return if missing(&error) { Ok(()) } else { Err(error) };
+        }
+        let mut number = 1;
+        let to = loop {
+            let to = self.trash.join(number.to_string()).join(path);
+            if to.symlink_metadata().is_err_and(|error| missing(&error)) {
+                break to;
+            }
+            number += 1;
+        };
+        fs::create_dir_all(to.parent().unwrap_or(&self.trash))?;
+        match fs::rename(from, &to) {
+            Err(error) if error.kind() == ErrorKind::CrossesDevices => {
+                let bytes = fs::read(from)?;
+                fill(File::create_new(&to)?, &bytes)?;
+                fs::remove_file(from)
+            }
+            done => done,
+        }
     }
 
     fn put(
