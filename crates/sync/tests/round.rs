@@ -1163,6 +1163,20 @@ fn a_page_in_the_trash_moves_its_file_to_a_trash_here() {
     }
 }
 
+/// A page is in the trash, and a person saves its file after the round has looked and before it takes it away.
+#[test]
+fn someone_types_before_a_file_goes_to_the_trash() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"one")]);
+    world.round();
+    world.trash_page("wiki/notes/a");
+    world.save("notes/b.md", "two");
+    let path = world.root().join("notes/a.md");
+    *world.space.writing.lock().unwrap() = Some(Box::new(move |_| fs::write(&path, "typed").unwrap()));
+    let round = world.round();
+    assert_eq!((round.again, round.files_away), (vec!["notes/a.md".to_owned()], vec![]));
+    assert_eq!((world.file("notes/a.md"), world.trash().len()), ("typed".into(), 0));
+}
+
 /// Someone writes a number where a page was. That is no wish to lose the file.
 #[test]
 fn a_page_that_is_no_page_any_more() {
