@@ -36,7 +36,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [ ] 4.1 `server new`, the link, the first space, and a browser with two spaces. `cargo test -p factkeep-server -p factkeep`
 - [ ] 4.2 admin with its handbook, `start admin` and `start agent NAME`, and waiting without a model. `cargo test -p factkeep`
 - [ ] 4.3 No login before a yes, and an agent beside admin. `cargo test -p factkeep --test server`
-- [ ] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
+- [x] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
 
 ## 5. The whole journey
 
