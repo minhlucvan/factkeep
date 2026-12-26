@@ -122,6 +122,9 @@ pub struct NewTask {
     /// Whether it must not end without a tip that was used or newly written.
     #[serde(default)]
     pub needs_tip: bool,
+    /// Whether a person must approve what it gives before it has passed. A no opens it again.
+    #[serde(default)]
+    pub needs_yes: bool,
     /// Why it is needed, such as an issue number. The same reason never makes a second task.
     #[serde(default)]
     pub reason: Option<String>,

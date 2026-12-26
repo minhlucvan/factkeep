@@ -185,6 +185,7 @@ fn an_answer_becomes_work<S: Store>(world: World<S>) {
         agent: Some(key("agents/writer")),
         title: "Say why sales fell".into(),
         goal: "Write it into the weekly page".into(),
+        needs_yes: true,
     };
     assert!(matches!(block_on(world.team.make_work(&agent("reader"), &work)), Err(Error::Invalid(_))));
     let task = block_on(world.team.make_work(&ana(), &work)).unwrap().key;

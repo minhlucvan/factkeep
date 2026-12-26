@@ -101,6 +101,10 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
              one is right as it is, write why into `{STAYS}`, such as `{{\"{first}\": \"Each price still holds\"}}`.\n"
         );
     }
+    if task.needs_yes {
+        text += "\n## Who says that it is good\n\nA person must approve what you hand in, so this task cannot end without a \
+                 result. If they refuse it, the task is open again with their words.\n";
+    }
     let books = scope.as_ref().map_or("tips".into(), |scope| format!("{scope}/tips"));
     let needed = if tips.needed { ". This task must not end without a tip, used or new" } else { "" };
     text + "\n## How to give it back\n\n"

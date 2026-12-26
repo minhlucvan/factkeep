@@ -391,6 +391,7 @@ impl<S: Store> Team<S> {
             scope: None,
             locks: Vec::new(),
             needs_tip: false,
+            needs_yes: false,
             reason: Some(note(key, name, kind, &of)),
         };
         let mut making = self.make_from(who, &[new], None, None).await?;

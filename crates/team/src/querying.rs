@@ -304,6 +304,7 @@ impl<S: Store> Team<S> {
             scope: Some(Question::answers(bundle)),
             locks: Vec::new(),
             needs_tip: false,
+            needs_yes: false,
             reason: None,
         };
         let mut new: Vec<NewTask> = parts.iter().map(new).collect();

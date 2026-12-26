@@ -12,7 +12,7 @@ struct Asked {
     ana: String,
     reader: String,
     question: Value,
-    _folder: Folder,
+    folder: Folder,
 }
 
 fn page(server: &Server, key: &str, name: &str, words: &str) {
@@ -30,7 +30,7 @@ fn asked() -> Asked {
     let ask = json!({"page": {"key": PAGE, "version": 1}, "for": "agents/reader", "question": "Why did sales fall?"});
     server.post(&reader, "/v1/team/ask_page", &ask).refused(400, "invalid");
     let question = server.post(&ana, "/v1/team/ask_page", &ask).is(200).json()["question"].clone();
-    Asked { server, ana, reader, question, _folder: folder }
+    Asked { server, ana, reader, question, folder }
 }
 
 impl Asked {
@@ -115,4 +115,36 @@ fn whoever_gets_the_work_reads_the_answer() {
     let close = json!({"question": all.question, "saw": saw});
     all.server.post(&all.ana, "/v1/team/close", &close).is(200);
     assert_eq!(all.under(), Value::Null);
+}
+
+/// Scenario: page-questions: A person says no
+#[test]
+fn a_result_waits_for_a_yes_over_every_way_in() {
+    let all = asked();
+    let task = json!({"name": "write", "title": "Write", "goal": "Do it", "for": "agents/writer", "needs_yes": true});
+    all.server.tool(&all.ana, "assign", &json!({"tasks": [task]})).unwrap();
+    let writer = all.folder.key("acme", "agents/writer", "work").1;
+    let claimed = all.server.tool(&writer, "claim", &json!({})).unwrap();
+    assert!(claimed["hand_in"].as_str().unwrap().contains("approve"), "{claimed}");
+    let push = |more: Value| {
+        let mut push = json!({"held": claimed["held"], "note": "x", "done": true});
+        push.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        all.server.tool(&writer, "push", &push)
+    };
+    assert_eq!(push(json!({})).unwrap_err()["code"], "invalid");
+    push(json!({"documents": [{"key": "notes/plan", "title": "Plan", "markdown": "Short"}]})).unwrap();
+    let board = all.server.post(&all.ana, "/v1/team/board", &json!({"for": "agents/writer"})).json();
+    assert_eq!(board["lines"][0]["decide"], json!([{"key": "notes/plan", "version": 1}]), "{board}");
+
+    let judge = |act: &str| json!({"key": "notes/plan", "saw": 1, "act": act, "text": "Too short"});
+    all.server.post(&writer, "/v1/team/review", &judge("approve")).refused(403, "forbidden");
+    let said = all.server.post(&all.ana, "/v1/team/review", &judge("refuse")).is(200).json();
+    assert_eq!(said["opened_tasks"], json!([claimed["held"]["task"]]), "{said}");
+
+    let someone = Someone::logged_in(&all.server, &writer);
+    let folder = someone.json(&["pull"])["folder"].as_str().unwrap().to_owned();
+    let task = std::fs::read_to_string(std::path::Path::new(&folder).join("TASK.md")).unwrap();
+    for part in ["Too short", "A person must approve", "inputs/notes/plan.md"] {
+        assert!(task.contains(part), "{part} is not in {task}");
+    }
 }

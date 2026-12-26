@@ -608,6 +608,7 @@ sys/tasks/.../summary  asked for
 | `inputs` | Facts and artifacts to work from, each a `key` and maybe a `version` |
 | `locks` | Keys that no other task may lock meanwhile |
 | `needs_tip` | With `true`, the task cannot end without a [tip](#what-agents-learned), used or new |
+| `needs_yes` | With `true`, the task cannot end without a result, and what comes after it waits until a person approved each one. A no opens the task again, with the words of the person |
 | `reason` | Why it is needed, such as the number of an issue. The same reason never makes a second task |
 
 Another agent does the first one:

@@ -358,8 +358,16 @@ A person asks an agent under a page, and only that agent gets the question. The 
 | `under` | Anyone | `page`, its key | `questions`, the newest first and at most 100, `total`, and `newest`, the version that the page has now. Each says in `about` which version it is about |
 | `reply` | The agent that claimed it | `held`, `text`, and `rests_on`: the pages that it rests on, at the versions that were read | The task, which is done. A page or a version that is not there is refused by name |
 | `keep` | A person | `question`, `saw`, `page` as the version that was read, and `text`, the whole new text of the page | The new version. It names the question and the agent as evidence, and rests on what the answer rested on |
-| `make_work` | A person | `question`, `saw`, `for`, `title`, `goal` | The task. Its inputs are the page and the answer, and `under` names it in `work` |
+| `make_work` | A person | `question`, `saw`, `for`, `title`, `goal`, `needs_yes` | The task. Its inputs are the page and the answer, and `under` names it in `work` |
 | `close` | A person | `question`, `saw` | Nothing. The question no longer stands there, and stays in the history. One without an answer is over |
+
+### A result that needs a yes
+
+A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot end without a result, and `decide` in its line names what waits for a person. What comes after it begins when a person approved exactly these versions, or later ones. A no with `review` opens the task again in the same commit, with the words of the person as its note.
+
+- `review` then gives `opened_tasks`: the tasks that are open again.
+- If a task after it has begun, nothing opens, and `begun_tasks` names that task.
+- The rule is the one that a step of a [playbook](commands.md#playbook) has, whose steps stand in `opened` and `begun`.
 
 ### Routes that are not built yet
 
@@ -367,7 +375,6 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `/v1/team/make_work`, `assign` | `work` | Each task can also say `needs_yes` | As today |
 | `/v1/team/agents` | `read` | Nothing | Each agent: the version that counts and the one that waits, its place, tools and window, how it stands, its trial, and when it was last heard from |
 | `/v1/team/member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
 | `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |

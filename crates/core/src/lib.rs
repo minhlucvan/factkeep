@@ -27,8 +27,8 @@ pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::playbook_problem;
 pub use review::{Finding, Reason, review};
 pub use runs::{
-    RunStage, StepRecord, StepStage, barred, counts_as, has_begun, is_stuck, passed_on, run_stage, stands_by,
-    step_stage,
+    RunStage, StepRecord, StepStage, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on,
+    run_stage, stands_by, step_stage,
 };
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use staleness::stale;

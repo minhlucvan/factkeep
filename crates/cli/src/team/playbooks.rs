@@ -63,9 +63,15 @@ fn is_run(key: &Key) -> bool {
     key.as_str().strip_prefix(Run::SCOPE).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// What a no did to the steps of runs.
-pub fn after_a_no(Decided { opened, begun, .. }: &Decided) -> String {
+/// What a no did to the steps of runs and to other tasks.
+pub fn after_a_no(Decided { opened, begun, opened_tasks, begun_tasks, .. }: &Decided) -> String {
     let mut text = String::new();
+    for task in opened_tasks {
+        text += &format!("The task {task} is open again, with what you said\n");
+    }
+    for task in begun_tasks {
+        text += &format!("Nothing is open again, because {task} comes after it and has begun\n");
+    }
     for StepAt { run, step } in opened {
         text += &format!("The step `{step}` of {run} is open again, with what you said\n");
     }

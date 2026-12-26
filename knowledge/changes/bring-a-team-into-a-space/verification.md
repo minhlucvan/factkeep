@@ -33,3 +33,20 @@ test result: FAILED. 0 passed; 3 failed
 
 - Two checks of length failed on the way, and the text was made shorter, not the check: the help has 3,000 characters and the tools have 10,000.
 - What was taken out of the tools stands elsewhere in the same list: what a key looks like, that `text` holds the unit, and what `get` gives.
+
+## 2.2: a task that needs a yes
+
+**Red.** With the field in the request and nothing behind it, and then for the ways in:
+
+```text
+cargo test -p factkeep-team --test yes
+test result: FAILED. 0 passed; 18 failed; 9 ignored
+cargo test -p factkeep --test server questions::
+test result: FAILED. 3 passed; 1 failed
+```
+
+**Green.** `18 passed` and `4 passed`. There is one rule for a yes: `needs_a_yes` in `crates/core/src/runs.rs` says for a step and for any other task what waits, and the same code asks, opens again and refuses.
+
+- `a_no_to_a_plain_task_never_crosses` puts a no, a claim and an end between each call of the others. It was green at once, so it has not yet shown that it can fail.
+- The tools passed 10,000 characters again. Six short descriptions lost words that said nothing new, and the check stayed as it is.
+- Every test of the workspace: 1557 passed, and 2 failed: that length, and a wrong field in a new test. Both are mended, and only the tests of the server were run again: `30 passed`.

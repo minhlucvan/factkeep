@@ -105,6 +105,7 @@ pub fn new(name: &str) -> NewTask {
         scope: None,
         locks: Vec::new(),
         needs_tip: false,
+        needs_yes: false,
         reason: None,
     }
 }

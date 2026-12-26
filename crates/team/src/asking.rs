@@ -240,7 +240,7 @@ impl<S: Store> Team<S> {
                 question: None,
                 step: origin.as_ref().and_then(|origin| origin.step.clone()),
                 under: None,
-                needs_yes: false,
+                needs_yes: task.needs_yes,
                 earlier: Vec::new(),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
