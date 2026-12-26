@@ -2,6 +2,7 @@
 
 mod artifact;
 mod bundles;
+mod folder;
 mod past;
 mod plain;
 mod playbooks;
@@ -22,6 +23,10 @@ pub use artifact::{
     blocks, find, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
+pub use folder::{
+    FolderPart, FolderRule, Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name,
+    imports, looks_like_a_key, loose, page_key, page_path, step, too_many_gone,
+};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::playbook_problem;

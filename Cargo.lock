@@ -537,6 +537,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "factkeep-sync"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "factkeep-app",
+ "factkeep-contract",
+ "factkeep-core",
+ "factkeep-store-memory",
+ "pollster",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "factkeep-team"
 version = "0.0.0"
 dependencies = [

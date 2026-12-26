@@ -93,6 +93,21 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "tokio",
         ],
     ),
+    // It touches files of a person. `rustix` swaps two files in one step, so that no edit is lost.
+    (
+        "factkeep-sync",
+        &[
+            "base64",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "rustix",
+            "serde",
+            "serde_json",
+            "sha2",
+            "thiserror",
+        ],
+    ),
     (
         "factkeep-review",
         &[
@@ -126,6 +141,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ),
     ("factkeep-app", &["pollster", "tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
+    ("factkeep-sync", &["factkeep-store-memory", "pollster", "tempfile"]),
     (
         "factkeep-team",
         &[
