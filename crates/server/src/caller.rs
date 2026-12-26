@@ -158,6 +158,17 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         }
     };
     let line = line.ok_or_else(Refused::no_key)?;
+    if server.folder.keys().is_time_to_hear(&line) {
+        let heard = line.clone();
+        let write = move |server: &Server| {
+            // This only tells people who is there, so nobody is refused for it.
+            if let Err(error) = server.folder.keys().hear(&heard) {
+                eprintln!("factkeep: {error}");
+            }
+            Ok(())
+        };
+        server.blocking(write).await?;
+    }
     if let Some(guest) = request.extensions.get::<Guest>() {
         guest.is_known();
     }

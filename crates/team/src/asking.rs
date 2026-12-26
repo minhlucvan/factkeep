@@ -62,7 +62,7 @@ pub(crate) fn event_reason(parts: &Value) -> String {
 impl<S: Store> Team<S> {
     /// Asks for tasks. All are made, or none. Needs `work`.
     pub async fn assign(&self, who: &Who, ask: &Assign) -> Result<Assigned, Error> {
-        self.may_work(who, "asking for a task")?;
+        self.may_work(who, "asking for a task").await?;
         if ask.tasks.is_empty() {
             return Err(Error::Invalid("there is no task in the request: give at least one".into()));
         }

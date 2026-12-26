@@ -75,6 +75,12 @@ pub struct UnderPage {
     /// The agent that answers.
     #[serde(rename = "for")]
     pub agent: Key,
+    /// When that agent last asked the server for anything. Only a server knows this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard_at: Option<Timestamp>,
+    /// Whether that is more than 26 hours ago, so that the question may wait for long.
+    #[serde(default)]
+    pub quiet: bool,
     /// How far it is.
     pub stage: Stage,
     /// The answer.

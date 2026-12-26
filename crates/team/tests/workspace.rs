@@ -141,7 +141,14 @@ impl Office {
             number: 0,
             held_by: vec![],
         };
-        Claimed { held: self.set_task(&task), task, tips: vec![], instructions: None, from_outside: None }
+        Claimed {
+            held: self.set_task(&task),
+            task,
+            tips: vec![],
+            instructions: None,
+            from_outside: None,
+            on_trial: false,
+        }
     }
 
     /// The task as it is now, for the instance that still holds it.
@@ -153,6 +160,7 @@ impl Office {
             tips: vec![],
             instructions: None,
             from_outside: None,
+            on_trial: false,
         }
     }
 }
@@ -830,7 +838,14 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         approved,
     };
     task.applies = pages.iter().map(page).collect();
-    Claimed { held: office.set_task(&task), task, tips: vec![], instructions: None, from_outside: None }
+    Claimed {
+        held: office.set_task(&task),
+        task,
+        tips: vec![],
+        instructions: None,
+        from_outside: None,
+        on_trial: false,
+    }
 }
 
 /// Scenario: agent-workspace: An agent reads its scope
@@ -953,7 +968,14 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
     let kept = |one: &Given| Applied { key: one.key.clone(), version: one.version, approved: one.approved };
     task.tips.given = tips.iter().map(kept).collect();
     task.tips.more = 4;
-    Claimed { held: office.set_task(&task), task, tips, instructions: None, from_outside: None }
+    Claimed {
+        held: office.set_task(&task),
+        task,
+        tips,
+        instructions: None,
+        from_outside: None,
+        on_trial: false,
+    }
 }
 
 const LEARNED: &str = r#"{"key": "prices/tips/ask-first", "title": "Ask first", "when": "Two bills differ",

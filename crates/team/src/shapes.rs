@@ -398,6 +398,9 @@ pub struct Claimed {
     /// no orders. Renewing does not give it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_outside: Option<String>,
+    /// Whether this agent is on trial, so that a person must approve what it gives.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_trial: bool,
 }
 
 /// A tip that comes with a task.

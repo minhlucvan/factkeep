@@ -15,6 +15,7 @@ mod joining;
 mod keys;
 mod links;
 mod logins;
+mod members;
 mod pages;
 mod people;
 mod playbooks;

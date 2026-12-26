@@ -52,6 +52,8 @@ fn no_way_leads_to_another_workspace() {
         ("/v1/team/make_work", json!({"question": task, "saw": 1, "title": "x", "goal": "x"})),
         ("/v1/team/close", json!({"question": task, "saw": 1})),
         ("/v1/team/outbox", json!({})),
+        ("/v1/team/agents", json!({})),
+        ("/v1/team/member", json!({"agent": "agents/x", "stands": "team"})),
         ("/v1/team/tips", json!({})),
         ("/v1/team/task", json!({"task": task})),
         ("/v1/team/board", json!({})),

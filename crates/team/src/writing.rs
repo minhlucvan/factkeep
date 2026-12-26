@@ -37,7 +37,7 @@ impl<S: Store> Team<S> {
         expected: Vec<Expected>,
     ) -> Result<Committed, Error> {
         let by = Author { session: Some(session.to_owned()), ..author(who) };
-        self.may_work(who, "writing a fact")?;
+        self.may_work(who, "writing a fact").await?;
         for write in &writes {
             self.may_write(who, write)?;
         }
@@ -153,7 +153,8 @@ impl<S: Store> Team<S> {
                     Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
                 })?;
                 self.is_bundle(key, &fact.value)?;
-                self.is_playbook(key, &fact.value)
+                self.is_playbook(key, &fact.value)?;
+                self.is_handbook(key, &fact.value)
             }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {

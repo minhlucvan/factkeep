@@ -9,13 +9,14 @@ use std::sync::Arc;
 use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
-    Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
+    Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
 };
 use factkeep_core::{
     Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, needs_a_yes, outcome, pages, turn, verdicts,
 };
 
 use crate::asking::is_agent;
+use crate::members::{Handbook, agents_in};
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
@@ -147,6 +148,10 @@ pub(crate) struct Index {
     promised: HashMap<Key, BTreeSet<Key>>,
     /// What lies where playbooks are, whatever it holds.
     playbooks: BTreeSet<Key>,
+    /// What a person decided about each agent.
+    members: HashMap<Key, (Version, Member)>,
+    /// What the folder of an agent says, when it and its newest decision had these versions.
+    handbooks: HashMap<Key, (Seen, Handbook)>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -214,7 +219,12 @@ impl Index {
             if let Some(run) = Run::read(&record.fact) {
                 self.runs.insert(record.key, run);
             }
-        } else if !is_below(&record.key, Marks::SCOPE) && !is_below(&record.key, Member::SCOPE) {
+        } else if is_below(&record.key, Member::SCOPE) {
+            let agent = record.key.as_str().strip_prefix("sys/").and_then(|name| Key::parse(name).ok());
+            if let (Some(agent), Some(member)) = (agent, Member::read(&record.fact)) {
+                self.members.insert(agent, (record.version, member));
+            }
+        } else if !is_below(&record.key, Marks::SCOPE) {
             self.take_fact(record);
         }
     }
@@ -432,12 +442,13 @@ impl Index {
         self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
 
-    /// The tasks that this caller can claim now, the oldest first.
-    pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+    /// The tasks that this caller can claim now, the oldest first. One that only sees gets no more than questions.
+    pub fn ready<'a>(&'a self, who: &'a Who, place: Sees, now: Timestamp) -> impl Iterator<Item = &'a Key> {
         let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
             // Only a runner takes a question to a script, and it names the task.
             (entry.question.is_none() || entry.agent.is_some())
+                && (place == Sees::Writes || entry.is_under)
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && !self.barred(entry).contains_key(who.name.as_str())
@@ -644,6 +655,32 @@ impl Index {
             let at = Dependency { key: key.clone(), version: draft.version };
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
+    }
+
+    /// The agents that have a folder, a task or a decision about them.
+    pub fn agents(&self) -> BTreeSet<Key> {
+        let for_them = self.tasks.values().filter_map(|entry| entry.agent.as_ref());
+        let mut all = agents_in(self.versions.keys().chain(self.members.keys()).chain(for_them));
+        all.extend(agents_in(
+            self.worked.keys().filter_map(|name| Key::parse(name).ok()).collect::<Vec<_>>().iter(),
+        ));
+        all
+    }
+
+    /// What a person decided about an agent, and in which version.
+    pub fn member(&self, agent: &Key) -> Option<(Version, &Member)> {
+        self.members.get(agent).map(|(version, member)| (*version, member))
+    }
+
+    /// The newest versions of the folder of an agent and of the decision about it, and what is known about them.
+    pub fn handbook(&self, agent: &Key) -> (Seen, Option<Handbook>) {
+        let seen = self.seen(agent);
+        let known = self.handbooks.get(agent).filter(|(then, _)| *then == seen);
+        (seen, known.map(|(_, book)| book.clone()))
+    }
+
+    pub fn learn_handbook(&mut self, agent: Key, seen: Seen, book: Handbook) {
+        self.handbooks.insert(agent, (seen, book));
     }
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.

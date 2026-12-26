@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Marks, Record, Review, Store, StoreError,
-    Task, Timestamp, Unreadable, Version, Write,
+    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Marks, Record, Review, Sees, Store,
+    StoreError, Task, Timestamp, Unreadable, Version, Write,
 };
 use factkeep_core::{Standing, standing};
 use serde_json::Value;
@@ -115,13 +115,18 @@ impl<S: Store> Team<S> {
             Err(error) => return Err(error),
         };
         self.refresh().await?;
+        // One that is out is offered nothing, and hears why when it claims.
+        let place = match self.place(who).await {
+            Err(Error::Out(_)) => None,
+            place => Some(place?),
+        };
         let person = if role(who) >= Role::Approve { Some(self.waits_for_people().await?) } else { None };
         let (now, index) = (self.now(), self.index());
         let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
         let (mut ready, mut ready_total) = (Vec::new(), 0);
-        if role(who) >= Role::Work {
-            for key in index.ready(who, now) {
+        if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
+            for key in index.ready(who, place, now) {
                 ready_total += 1;
                 if ready.len() < SHOWN {
                     ready.extend(line(key));
@@ -275,8 +280,19 @@ impl<S: Store> Team<S> {
         Ok(Changes { changed: changed.collect(), unreadable: news.unreadable, upto: news.upto, more })
     }
 
-    pub(crate) fn may_work(&self, who: &Who, what: &'static str) -> Result<(), Error> {
-        self.may(who, Role::Work, what)
+    /// Refuses whoever may not write. An agent that only sees is one of them, whatever its key allows.
+    pub(crate) async fn may_work(&self, who: &Who, what: &'static str) -> Result<(), Error> {
+        match self.may_answer(who, what).await? {
+            Sees::Writes => Ok(()),
+            Sees::Sees => Err(Error::OnlySees { agent: who.name.clone(), what }),
+        }
+    }
+
+    /// The same for what an agent that only sees may do with a question. The caller must look with `only_answers` that
+    /// it is one.
+    pub(crate) async fn may_answer(&self, who: &Who, what: &'static str) -> Result<Sees, Error> {
+        self.may(who, Role::Work, what)?;
+        self.place(who).await
     }
 
     pub(crate) fn may(&self, who: &Who, needs: Role, what: &'static str) -> Result<(), Error> {

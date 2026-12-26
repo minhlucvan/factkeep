@@ -642,7 +642,7 @@ fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
 fn claim_shown(
     space: &Workspace,
     who: &Who,
-    Claimed { held: at, task, tips, instructions, from_outside }: Claimed,
+    Claimed { held: at, task, tips, instructions, from_outside, on_trial }: Claimed,
     held: Value,
 ) -> ClaimShown {
     let mut left = INPUTS;
@@ -699,7 +699,7 @@ fn claim_shown(
         hand_in: if task.under.is_some() {
             REPLY.to_owned()
         } else {
-            let yes = if task.needs_yes { YES } else { "" };
+            let yes = if task.needs_yes || on_trial { YES } else { "" };
             format!("{HAND_IN}{}{yes}", if task.tips.needed { NEEDS } else { "" })
         },
         until,

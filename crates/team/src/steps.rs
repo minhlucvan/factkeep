@@ -209,7 +209,8 @@ impl<S: Store> Team<S> {
                 missing.join(", ")
             ));
         }
-        let judged = self.judged(step.gives.iter().cloned().collect()).await?;
+        let given = task.outputs.iter().map(|one| one.key.clone());
+        let judged = self.judged(step.gives.iter().cloned().chain(given).collect()).await?;
         step.stays.clear();
         for (key, why) in stays {
             let Some(version) = judged.get(key).and_then(|judged| judged.newest) else {

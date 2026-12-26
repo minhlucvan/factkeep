@@ -22,7 +22,7 @@ impl<S: Store> Team<S> {
     /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
-        self.may_work(who, "pushing")?;
+        self.may_work(who, "pushing").await?;
         let facts = self.check(push)?;
         for _ in 0..ROUNDS {
             if let Some(pushed) = self.try_push(who, push, &facts).await? {
@@ -101,6 +101,7 @@ impl<S: Store> Team<S> {
             })?;
             self.is_bundle(key, artifact)?;
             self.is_playbook(key, artifact)?;
+            self.is_handbook(key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {
@@ -246,6 +247,10 @@ impl<S: Store> Team<S> {
                 }
             }
             if push.done {
+                // Of an agent on trial, a person reads each result. One that gives none has nothing to read.
+                let (is_on_trial, unmoved) = self.trial_of(who);
+                task.needs_yes |= is_on_trial && !task.outputs.is_empty();
+                expected.extend(unmoved);
                 expected.extend(self.ends(task, &push.stays).await?);
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));

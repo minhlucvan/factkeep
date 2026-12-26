@@ -25,7 +25,7 @@ impl<S: Store> Team<S> {
     pub async fn review(&self, who: &Who, judge: &Judge) -> Result<Decided, Error> {
         let Judge { key, saw, act, text, at, unmoved } = judge;
         match act {
-            Act::Comment => self.may_work(who, "saying something about a version")?,
+            Act::Comment => self.may_work(who, "saying something about a version").await?,
             Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
         }
         too_long(text, "the text")?;

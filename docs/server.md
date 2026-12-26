@@ -329,6 +329,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `PUT`, `GET`, `HEAD /v1/files/<sha256>` | A file, named by the SHA-256 of its bytes |
 | `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `tips`, `playbooks`, `playbook`, `runs`, `run`, `start`, `skip`, `stop`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
+| `POST /v1/team/agents`, `member` | [The place of an agent](#the-place-of-an-agent). The shapes are in the same file |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
@@ -338,6 +339,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
 | 403 | `forbidden` | Your key may not do this. One with `work` may only write what is `proposed`. Or a task holds the fact that you want to change, and the message names it |
+| 403 | `only_sees`, `out` | [The place of an agent](#the-place-of-an-agent) does not allow it, and the message says so. A plain fact gets `forbidden` with the same message |
 | 403 | `outside_scope` | You hold a task with a `scope`, and what you push is outside. Leave it out, or ask for a task there, as the message shows. A plain fact gets `forbidden` with the same message |
 | 403 | `withdrawn` | A person refused every version of this agent that they had approved. Ask them to approve one |
 | 408 | `slow` | Send the request again, over a better line |
@@ -369,14 +371,37 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - If a task after it has begun, nothing opens, and `begun_tasks` names that task.
 - The rule is the one that a step of a [playbook](commands.md#playbook) has, whose steps stand in `opened` and `begun`.
 
+### The place of an agent
+
+The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` beside its `AGENTS.md`. Each line can be left out:
+
+| Line | Says |
+| --- | --- |
+| `place = "sees"` | It reads and answers questions, and nothing else. `"writes"`, or no such line, means that it also does tasks |
+| `window = false` | It is answered beside another agent. Without this line it has a window of its own |
+| `tools = { email = "no" }` | What it may do with a tool on its own computer: `"no"`, `"asks"` or `"alone"` |
+
+- **Only the version that a person approved counts.** An agent that changes its own folder goes on as before, until a person approves that.
+- **The server holds the place.** An agent that only sees reads everything, and may `claim`, `renew`, `reply` to and `give_up` a question under a page. All else is refused, over HTTP, MCP and the command line, and nothing is stored.
+- **If a person takes back every approval,** the last place stays, so nobody gains by it.
+- **Nobody can enforce the tools from here.** The agent is told them.
+- **A file that nobody can read** is refused when it is handed in. If one gets in another way and is approved, that agent writes nothing until a better one is approved.
+
+| Route | Needs | Takes | Gives |
+| --- | --- | --- | --- |
+| `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `trial`, `heard_at` and `quiet` |
+| `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
+
+- **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too.
+- **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.
+- **`heard_at`** comes from its requests, to the minute, and stands beside the keys. `quiet` means that this is more than 26 hours ago, or never. A question under a page says both of the agent that shall answer.
+
 ### Routes that are not built yet
 
 These come with the change `bring-a-team-into-a-space`. **None of them answers yet.** They stand here so that the pages, the commands and the server are built for the same ones. Each leaves this list when it works. All take `POST` with JSON and need a key, unless the line says otherwise.
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `/v1/team/agents` | `read` | Nothing | Each agent: the version that counts and the one that waits, its place, tools and window, how it stands, its trial, and when it was last heard from |
-| `/v1/team/member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
 | `/v1/team/today` | `read`, a person | Nothing | What needs your yes, what agents ask, what is new, and `upto` |
 | `/v1/team/seen` | `read`, a person | `upto`, and `page` for only one | Nothing |
 | `/v1/team/journal` | `read` | `by`, `before`, `limit` | Who did what, the newest first, and `next` |
@@ -389,7 +414,6 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 
 - **Several spaces in one browser:** a page of a space is at `/s/ADDRESS/…`, and its scripts name the space in the header `X-Factkeep-Space`. A space without a login and one that does not exist both get 404 `not_found`, with the same words.
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
-- **An agent whose place is `sees`** gets 403 `only_sees` for whatever it writes, except `claim`, `renew`, `reply` and `give_up` of a question under a page.
 - The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else.
 
 ## Limits

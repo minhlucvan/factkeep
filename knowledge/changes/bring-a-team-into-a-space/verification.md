@@ -50,3 +50,21 @@ test result: FAILED. 3 passed; 1 failed
 - `a_no_to_a_plain_task_never_crosses` puts a no, a claim and an end between each call of the others. It was green at once, so it has not yet shown that it can fail.
 - The tools passed 10,000 characters again. Six short descriptions lost words that said nothing new, and the check stayed as it is.
 - Every test of the workspace: 1557 passed, and 2 failed: that length, and a wrong field in a new test. Both are mended, and only the tests of the server were run again: `30 passed`.
+
+## 2.3: the place of an agent, and its trial
+
+**Red.** With empty functions, and then with the routes:
+
+```text
+cargo test -p factkeep-team --test members
+test result: FAILED. 2 passed; 16 failed; 9 ignored
+cargo test -p factkeep --test server -- members::
+test result: FAILED. 2 passed; 1 failed
+```
+
+The two that passed show that an agent which only sees can answer. Nothing kept it from that before either. The one that failed over the server was wrong itself: the refusals held, and the test sent a wrong shape. So no test over the server was seen to fail for the lack of the place.
+
+**Green.** `18 passed` and `3 passed`. The place is looked at in one function, `may_work`, and each thing that writes calls it. A new one cannot forget it by accident: only `may_answer` gives an agent that only sees more, and it hands back the place, which the caller must look at.
+
+- `an_agent_that_only_sees_writes_nowhere` makes eleven requests to the team, and tries the store, a file, six calls of tools and three commands, and then compares all that is stored.
+- Every test of the workspace: 1578 passed, and 3 failed. Two were mistakes of this change, and are mended. The third is `a_kill_at_any_moment_leaves_whole_commits` of the vault, which this change does not touch: alone it passed once and failed once, with "the writers were killed before they wrote", while other work kept the computer busy.
