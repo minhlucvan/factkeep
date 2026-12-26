@@ -1,7 +1,7 @@
 //! The pages of the web app as Markdown, for programs that open the same addresses. Each text is made from what the
 //! page itself asks for, so that both show the same.
 
-use factkeep_contract::{Author, CommitId, Dependency, Input, Key, State, Task};
+use factkeep_contract::{Applied, Author, CommitId, Dependency, Input, Key, State, Task};
 use factkeep_review::{Asked, Desk, field};
 use factkeep_team::shapes::{BoardAsk, BoardLine, Line, Role, Stage, Story};
 use pollster::block_on;
@@ -65,7 +65,8 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          ## Where things are\n\n\
          - /?for={name} : the tasks for you\n\
          - /?state=ready : every task that can be claimed now\n\
-         - / : the board, with what waits for a person first\n\
+         - / : the board, with what waits for a person first. With `?scope=prices` it shows the tasks of that scope \
+         and of all below it\n\
          - /artifacts : everything that agents made\n\
          - /agents : each agent, its approved version and what it works on\n\
          - /activity : what changed last\n\n\
@@ -141,7 +142,7 @@ impl Page<'_> {
     }
 
     fn board(&self) -> Result<String, Refused> {
-        let chosen = self.chosen(&["state", "for", "by"]);
+        let chosen = self.chosen(&["state", "for", "by", "scope"]);
         let wanted = |name| chosen.iter().find(|(one, _)| *one == name).map(|(_, value)| value.clone());
         let stage = wanted("state").filter(|stage| !stage.is_empty()).map(|stage| {
             serde_json::from_value(json!(stage)).map_err(|_| {
@@ -151,13 +152,18 @@ impl Page<'_> {
         let agent = wanted("for").filter(|name| !name.is_empty()).map(|name| {
             Key::parse(&name).map_err(|error| Refused::invalid(format!("`for` names an agent: {error}")))
         });
+        let scope = wanted("scope").filter(|scope| !scope.is_empty());
+        let scope: BoardAsk = serde_json::from_value(json!({"scope": scope}))
+            .map_err(|error| Refused::invalid(format!("`scope` names a place such as prices: {error}")))?;
         let ask = BoardAsk {
+            scope: scope.scope,
             stage: stage.transpose()?,
             agent: agent.transpose()?,
             asked_by: wanted("by").filter(|name| !name.is_empty()),
             ..BoardAsk::default()
         };
-        let narrow = ask.stage.is_some() || ask.agent.is_some() || ask.asked_by.is_some();
+        let narrow =
+            ask.scope.is_some() || ask.stage.is_some() || ask.agent.is_some() || ask.asked_by.is_some();
         let mut sheet = self.sheet("The board", "/", &chosen)?;
         let home = self.json("/api/home", "")?;
         if sheet.is_first() {
@@ -433,6 +439,14 @@ impl Page<'_> {
         if sheet.is_first() && self.caller.who.role >= Role::Work && stage == Stage::Ready {
             sheet.say(&format!("To work on it, run `factkeep pull {key}`, or call the tool `claim`."));
         }
+        if sheet.is_first() && task.scope.is_some() && task.applies.is_empty() {
+            let was_claimed = steps.iter().any(|step| matches!(step.state, State::Claimed(_)));
+            sheet.say(if was_claimed {
+                "The task has a scope. No page said how work is done there."
+            } else {
+                "The task has a scope. The claim fixes the pages that say how work is done there."
+            });
+        }
         if sheet.is_first() && more > 0 {
             let more = many(more, "task");
             sheet.say(&format!("Of the tasks that those after this one also wait for, {more} are left out."));
@@ -459,6 +473,7 @@ impl Page<'_> {
         if task.tries > 0 {
             about.push(format!("claimed since a person last looked: {}", many(task.tries as usize, "time")));
         }
+        about.extend(task.scope.iter().map(|scope| format!("scope: {scope}")));
         about.extend(task.locks.iter().map(|lock| format!("locks: {lock}")));
         about.extend(line.blocked_by.iter().map(|one| format!("waits for: {}", page_of(one.as_str()))));
         let about: Vec<_> = about.into_iter().enumerate().map(|(at, line)| Entry::new(at, line)).collect();
@@ -482,6 +497,13 @@ impl Page<'_> {
                 Entry::new(at, format!("/w/{}?v={}{newest}", input.key, version.0))
             }
         };
+        let page = |(at, page): (usize, &Applied)| {
+            // How it stood then. Its own page says how it stands today.
+            let how = if page.approved { "approved" } else { "not approved" };
+            Entry::new(at, format!("/w/{}?v={} | {how} at the claim", page.key, page.version.0))
+        };
+        let pages: Vec<_> = task.applies.iter().enumerate().map(page).collect();
+        sheet.list("pages", "Pages that applied, from the workspace down", &pages);
         sheet.list("inputs", "Works from", &task.inputs.iter().enumerate().map(input).collect::<Vec<_>>());
         let outputs: Vec<_> =
             task.outputs.iter().enumerate().map(|(at, one)| Entry::new(at, exact(one))).collect();
@@ -611,6 +633,9 @@ fn task_line(BoardLine { stage, line }: &BoardLine) -> String {
         format!("{} | {} | {}", page_of(line.key.as_str()), stage_name(*stage), short(&line.title));
     if let Some(agent) = &line.agent {
         text += &format!(" | for {agent}");
+    }
+    if let Some(scope) = &line.scope {
+        text += &format!(" | in {scope}");
     }
     text += &format!(" | asked by {}", name(&line.asked_by));
     match &line.state {

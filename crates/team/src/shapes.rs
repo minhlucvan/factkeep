@@ -360,6 +360,10 @@ pub struct Board {
     /// Everyone who asked for tasks, with how many of theirs are not over. Only if the names were asked for.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub askers: BTreeMap<String, usize>,
+    /// Every scope that a task names, with how many tasks in it or below it are not over. Only if the names were asked
+    /// for.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub scopes: BTreeMap<String, usize>,
 }
 
 /// A task on the board.

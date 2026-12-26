@@ -345,17 +345,27 @@ impl Index {
         self.live().filter(|(_, entry)| entry.asked_by == name).count()
     }
 
-    /// Everyone that tasks are for, and everyone who asked for some, with how many of theirs are not over.
-    pub fn names(&self) -> (BTreeMap<String, usize>, BTreeMap<String, usize>) {
+    /// Everyone that tasks are for, everyone who asked for some, and every scope, with how many of theirs are not over.
+    pub fn names(&self) -> [BTreeMap<String, usize>; 3] {
         let (mut agents, mut askers) = (BTreeMap::new(), BTreeMap::new());
+        let named = self.tasks.values().filter_map(|entry| Some((entry.scope.as_ref()?.to_string(), 0)));
+        let mut scopes: BTreeMap<String, usize> = named.collect();
         for entry in self.tasks.values() {
             let open = usize::from(!matches!(entry.state, State::Done | State::Dropped(_)));
             *askers.entry(entry.asked_by.clone()).or_default() += open;
             if let Some(agent) = &entry.agent {
                 *agents.entry(agent.to_string()).or_default() += open;
             }
+            // A task counts for its own scope and for each one above it that some task names.
+            let mut place = entry.scope.as_ref().map(Key::as_str);
+            while let Some(scope) = place {
+                if let Some(count) = scopes.get_mut(scope) {
+                    *count += open;
+                }
+                place = scope.rsplit_once('/').map(|(above, _)| above);
+            }
         }
-        (agents, askers)
+        [agents, askers, scopes]
     }
 
     /// The depth of the deepest task that this instance worked on lately, however that ended. Without a chosen name it
