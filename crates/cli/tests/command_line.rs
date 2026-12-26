@@ -216,7 +216,10 @@ fn a_closed_pipe_is_no_crash() {
     for args in ["--store memory:// find", "--help", "find --help"] {
         // The reader is gone before the program starts to write.
         let line = format!("{{ sleep 0.2; '{program}' {args}; echo \"ended $?\" >&2; }} | true");
-        let output = Command::new("sh").args(["-c", &line]).current_dir(folder.path()).output().unwrap();
+        let mut shell = Command::new("sh");
+        shell.args(["-c", &line]).current_dir(folder.path());
+        shell.env("XDG_CONFIG_HOME", folder.path()).env("APPDATA", folder.path());
+        let output = shell.output().unwrap();
         assert_eq!(err(&output), "ended 0\n", "{args}");
     }
 }
