@@ -59,7 +59,7 @@ impl Work {
 }
 
 /// The agent that comes with a space, and looks after the ones without a window.
-const ADMIN: &str = "agents/admin";
+pub const ADMIN: &str = "agents/admin";
 
 /// What waits for this agent. With `waits` it can take a while, and still find nothing.
 fn work(office: &Office, is_admin: bool, waits: bool) -> Answered<Work> {
@@ -193,9 +193,63 @@ impl Desktop {
         if found.ready == 0 && found.beside.is_empty() {
             return Ok(Some(found));
         }
+        Ok(self.count_one(&me, most)?.then_some(found))
+    }
+
+    /// Waits for a task that this window was not told of, and gives all that are ready then, each with its version.
+    /// `None` means that it waits no more: it holds one, it is another agent now, or it began `most` today.
+    pub fn wait_for_news(
+        &self,
+        most: u32,
+        told: &[String],
+        is_still: impl Fn() -> bool,
+    ) -> Result<Option<Vec<String>>, Problem> {
+        let office = self.office()?.0;
+        let me = office.me()?;
+        let is_admin = me.name == ADMIN;
+        let look = || -> Answered<Option<Vec<String>>> {
+            // First up to where it is known, so that nothing is missed between the two.
+            let board = office.ready(if is_admin { 200 } else { 1 })?;
+            let inbox = office.inbox(None)?;
+            if !inbox.holds.is_empty() {
+                return Ok(None);
+            }
+            let beside = if is_admin { office.beside()?.0 } else { Vec::new() };
+            let others = board.lines.into_iter().map(|asked| asked.line);
+            let others =
+                others.filter(|line| line.agent.as_ref().is_some_and(|agent| beside.contains(agent)));
+            let ready = inbox.ready.into_iter().chain(others);
+            let ready: Vec<_> = ready.map(|line| format!("{}@{}", line.key, line.version.0)).collect();
+            if ready.iter().all(|task| told.contains(task)) {
+                office.changed(board.upto)?;
+                return Ok(Some(Vec::new()));
+            }
+            Ok(Some(ready))
+        };
+        let mut pause = 1;
+        while is_still() {
+            match look() {
+                Ok(None) => return Ok(None),
+                Ok(Some(ready)) if ready.is_empty() => pause = 1,
+                Ok(Some(ready)) if is_still() => {
+                    return Ok(self.count_one(&office.me()?, most)?.then_some(ready));
+                }
+                Ok(Some(_)) => {}
+                Err(refusal) if refusal.code == "network" => {
+                    std::thread::sleep(Duration::from_secs(pause));
+                    pause = (pause * 2).min(60);
+                }
+                Err(refusal) => return Err(refusal.into()),
+            }
+        }
+        Ok(None)
+    }
+
+    /// Counts that this agent begins once more today, unless it did so `most` times.
+    fn count_one(&self, me: &Me, most: u32) -> Result<bool, Problem> {
         let counted = ["waits", &me.store, me.workspace.as_deref().unwrap_or_default(), &me.name].join(" ");
         let day: String = (self.clock)().to_string().chars().take_while(|letter| *letter != 'T').collect();
-        Ok(settings::count(&counted, &day, most, true)?.then_some(found))
+        Ok(settings::count(&counted, &day, most, true)?)
     }
 
     /// The same for a write that names no claim.

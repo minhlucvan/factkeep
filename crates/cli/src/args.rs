@@ -184,9 +184,16 @@ pub enum Command {
         /// Let Claude Code run the commands for the work here without asking. Only after a person said yes
         #[arg(long, requires = "skills")]
         allow_commands: bool,
+        /// Write the plugin that keeps an agent at work in its window of Claude Code, and say how to install it. Nothing
+        /// else is made
+        #[arg(long, conflicts_with_all = ["skills", "allow_commands"])]
+        plugin: bool,
         #[command(flatten)]
         dry: Dry,
     },
+    /// What the plugin for Claude Code calls
+    #[command(hide = true)]
+    Hook { event: HookEvent },
     /// Show facts, with why any of them needs attention
     #[command(
         after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/w/reports/may"
@@ -437,6 +444,15 @@ pub struct EdgeAsk {
 }
 
 /// Who logs in, and where.
+/// The moments in a window of Claude Code at which the plugin calls.
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum HookEvent {
+    SessionStart,
+    Stop,
+    PreToolUse,
+    SessionEnd,
+}
+
 #[derive(Debug, clap::Args)]
 pub struct Login {
     /// The address that you got with the key. With --as, the server that this folder or the last login means

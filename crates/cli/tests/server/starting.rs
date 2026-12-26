@@ -10,7 +10,7 @@ use crate::commands::{Someone, err, text};
 use crate::spaces::Space;
 
 /// A command in one window of Claude Code. Each window is a session.
-fn window(someone: &Someone, session: &str, args: &[&str]) -> Output {
+pub fn window(someone: &Someone, session: &str, args: &[&str]) -> Output {
     someone.command(&someone.work, args).env("CLAUDE_CODE_SESSION_ID", session).output().unwrap()
 }
 
@@ -22,18 +22,18 @@ fn refused(output: &Output, code: &str) -> String {
 }
 
 /// A new space, and the computer of its person with a login.
-fn begun() -> (Space, Someone) {
+pub fn begun() -> (Space, Someone) {
     let space = Space::start();
     let someone = Someone::logged_in_at(&format!("{}{}", space.server.address, space.place), &space.key);
     (space, someone)
 }
 
-fn approve(space: &Space, key: &str, version: u64) -> Answer {
+pub fn approve(space: &Space, key: &str, version: u64) -> Answer {
     space.server.post(&space.key, "/v1/team/review", &json!({"key": key, "saw": version, "act": "approve"}))
 }
 
 /// admin writes the folder of an agent, and hands it in on top of the version `saw`, or as a new one with 0.
-fn prepare(someone: &Someone, name: &str, saw: u64, words: &str) {
+pub fn prepare(someone: &Someone, name: &str, saw: u64, words: &str) {
     let folder = someone.work.join(name);
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("AGENTS.md"), format!("# {name}\n\n{words}\n")).unwrap();
@@ -50,7 +50,7 @@ fn put(someone: &Someone, session: &str, key: &str, saw: u64, from: &str) -> Str
     text(&window(someone, session, &args))
 }
 
-fn give(server: &Server, key: &str, name: &str, to: &str) {
+pub fn give(server: &Server, key: &str, name: &str, to: &str) {
     let task = json!({"tasks": [{"name": name, "title": name, "goal": "Sum up.", "for": to}]});
     server.post(key, "/v1/team/assign", &task).is(200);
 }

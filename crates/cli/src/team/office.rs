@@ -375,16 +375,19 @@ impl Office {
         }
     }
 
+    /// The tasks that anyone could claim, the newest first, and up to which commit that is known.
+    pub fn ready(&self, limit: usize) -> Answered<Board> {
+        let ask = BoardAsk { stage: Some(Stage::Ready), limit: Some(limit), ..BoardAsk::default() };
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.board(who, &ask)).map_err(|error| refused(&error)),
+            Side::There(client) => client.ask("/v1/team/board", &ask),
+        }
+    }
+
     /// The agents without a window of their own that have work, and up to which commit that is known.
     /// Only a version of their folder that a person approved says so.
     pub fn beside(&self) -> Answered<(Vec<Key>, CommitId)> {
-        let ask = BoardAsk { stage: Some(Stage::Ready), limit: Some(200), ..BoardAsk::default() };
-        let board: Board = match &self.side {
-            Side::Here { team, who, .. } => {
-                block_on(team.board(who, &ask)).map_err(|error| refused(&error))?
-            }
-            Side::There(client) => client.ask("/v1/team/board", &ask)?,
-        };
+        let board = self.ready(200)?;
         let mut found: Vec<Key> = board.lines.into_iter().filter_map(|asked| asked.line.agent).collect();
         found.sort();
         found.dedup();
@@ -393,8 +396,20 @@ impl Office {
     }
 
     fn has_no_window(&self, agent: &Key) -> bool {
-        let words = self.agent(agent.as_str()).and_then(|record| self.file(&record, Seat::FILE));
-        words.ok().and_then(|words| from_toml::<Seat>(&words).ok()).is_some_and(|seat| !seat.window)
+        self.agent(agent.as_str()).is_ok_and(|record| !self.seat(&record).window)
+    }
+
+    /// What this version of the folder of an agent says beside its handbook.
+    pub fn seat(&self, record: &Record) -> Seat {
+        self.file(record, Seat::FILE).ok().and_then(|words| from_toml(&words).ok()).unwrap_or_default()
+    }
+
+    /// Where this store is, as it was named.
+    pub fn address(&self) -> &str {
+        match &self.side {
+            Side::Here { named, .. } => named,
+            Side::There(client) => client.address(),
+        }
     }
 
     /// Ends when something was written after this commit, or when it is time to look again: a claim can end alone.

@@ -3,6 +3,7 @@
 mod allow;
 mod args;
 mod edge;
+mod hook;
 mod locate;
 mod login;
 mod page;

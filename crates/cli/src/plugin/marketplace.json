@@ -1,0 +1,12 @@
+{
+  "name": "factkeep-here",
+  "description": "What the program factkeep on this computer brings for Claude Code",
+  "owner": { "name": "Factkeep contributors" },
+  "plugins": [
+    {
+      "name": "factkeep-agents",
+      "source": "./agents",
+      "description": "Keeps an agent of Factkeep at work in its window"
+    }
+  ]
+}

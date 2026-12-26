@@ -10,8 +10,9 @@ use crate::args::Order;
 use crate::locate;
 use crate::login::agent;
 use crate::problem::Problem;
+use crate::settings::{Agents, Waiter};
 use crate::setup::steps;
-use crate::team::{Desktop, Work};
+use crate::team::{ADMIN, Desktop, Work};
 
 const WORDS: &str = "{words}";
 /// What an agent that waits does after its task.
@@ -58,6 +59,16 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
         Order::Admin => be(order, &locate::agent("admin")?, false, desktop)?,
         Order::Agent { name, once } => be(order, &locate::agent(name)?, *once, desktop)?,
         Order::Next { wait, most } => {
+            let session = author_session(desktop)?;
+            let waiter = session.as_deref().filter(|_| *wait).map(Waiter::only).transpose()?;
+            if let Some(None) = waiter {
+                let text = "Another program waits already for this window. End your turn: it tells you when there is \
+                            work.\n";
+                return Ok(Said {
+                    found_problems: true,
+                    ..Said::new(text.into(), json!({"order": name, "waits": true}))
+                });
+            }
             let found = if *wait { desktop.wait_for_work(*most)? } else { Some(desktop.waiting()?) };
             let Some(Work { ready, holds, beside }) = found else {
                 let text = format!(
@@ -113,6 +124,15 @@ fn help_others(agents: &[Key], waits: bool) -> String {
     text + if waits { AGAIN } else { "" }
 }
 
+/// The order of an agent once more, for a window that is that agent already.
+pub fn again(agent: &Key, desktop: &Desktop) -> Result<String, Problem> {
+    let order = match agent.as_str() {
+        ADMIN => Order::Admin,
+        name => Order::Agent { name: name.to_owned(), once: false },
+    };
+    be(&order, agent, false, desktop)
+}
+
 /// Logs in as an agent and prints its order, with the handbooks that a person approved.
 fn be(order: &Order, name: &Key, once: bool, desktop: &Desktop) -> Result<String, Problem> {
     let Desktop { typed, here, author, .. } = desktop;
@@ -132,6 +152,11 @@ fn be(order: &Order, name: &Key, once: bool, desktop: &Desktop) -> Result<String
         text += &handbook("Of this space", &record, &words);
     }
     let own = office.agent(name.as_str())?;
+    let tools = office.seat(&own).tools;
+    Agents::change(office.address(), |place| {
+        place.tools.insert(name.clone(), tools);
+        Ok(())
+    })?;
     text += &handbook("Your own", &own, &office.words(&own)?);
     Ok(text)
 }
@@ -150,6 +175,12 @@ fn handbook(whose: &str, record: &Record, words: &str) -> String {
         shown += &format!("\nThis is only its beginning. Read all of it: `factkeep artifact get {key}`.\n");
     }
     format!("\n---\n\n**{whose}: `{key}`, version {version}**\n\n{shown}")
+}
+
+/// The session whose window waits. A helper that is named by hand does not wait for the window.
+fn author_session(desktop: &Desktop) -> Result<Option<String>, Error> {
+    let session = desktop.author.session.clone();
+    Ok(if locate::named_agent()?.is_some() { None } else { session })
 }
 
 /// What a person typed, marked in each line as their words.
