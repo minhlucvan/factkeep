@@ -3,6 +3,7 @@
 //! The command that ends a key is another program than the server, so both read and write one SQLite file. A key
 //! itself is never in it, only its SHA-256.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -19,20 +20,24 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 2] = [
+const STEPS: [&str; 3] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
     ) STRICT",
     "ALTER TABLE keys ADD COLUMN parent TEXT; ALTER TABLE keys ADD COLUMN owner TEXT",
+    "ALTER TABLE keys ADD COLUMN computer TEXT",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. There are never more than two above.
 const LINES: &str = "SELECT k.id, k.workspace, k.name, k.role, k.made_at,
         (SELECT min(a.ends_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
         (SELECT min(a.ended_at) FROM keys a WHERE a.id IN (k.id, k.parent, p.parent)),
-        k.parent, k.owner
+        k.parent, k.owner, k.computer
     FROM keys k LEFT JOIN keys p ON p.id = k.parent";
+/// Each name of an agent belongs to whoever logged in as it last.
+const OWNERS: &str = "SELECT name, owner, max(rowid) FROM keys
+    WHERE workspace = ?1 AND name GLOB 'agents/*' AND owner IS NOT NULL GROUP BY name";
 const DAY: i64 = 24 * 60 * 60 * 1000;
 /// The longest that a key with an end may last.
 const MOST_DAYS: u32 = 3650;
@@ -62,11 +67,13 @@ pub struct KeyLine {
     pub parent: Option<String>,
     /// The person who logged in. A key that was made by hand has none.
     pub owner: Option<Key>,
+    /// What the computer calls itself, if this is the login of one and it said so.
+    pub computer: Option<String>,
 }
 
 /// What came of asking for the name of an agent.
 pub(crate) enum Naming {
-    Given(KeyLine, String),
+    Given(Box<KeyLine>, String),
     /// It belongs to someone else, or to nobody who logged in.
     Taken,
     /// The person owns [`MOST_NAMES`] others.
@@ -83,6 +90,15 @@ impl KeyLine {
     /// Whether this is the own key of a person, and not the login of a computer that has their name.
     pub(crate) fn is_own(&self) -> bool {
         !self.is_agent() && self.parent.is_none()
+    }
+
+    /// Whether it was made by hand, for a computer or for an agent.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self.parent {
+            None => "hand",
+            Some(_) if self.is_agent() => "agent",
+            Some(_) => "computer",
+        }
     }
 
     fn is_good(&self, now: Timestamp) -> bool {
@@ -143,15 +159,25 @@ impl Keys {
     }
 
     /// Makes the login of a computer from the own key of a person, or nothing if that key has ended meanwhile.
-    pub(crate) fn add_computer(&self, from: &KeyLine) -> Result<Option<(KeyLine, String)>, Error> {
+    pub(crate) fn add_computer(
+        &self,
+        from: &KeyLine,
+        computer: Option<&str>,
+    ) -> Result<Option<(KeyLine, String)>, Error> {
         let mut connection = self.lock();
         let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
         if !self.is_still_good(&change, from)? {
             return Ok(None);
         }
         let role = from.role.min(Role::Work);
-        let made =
+        let mut made =
             self.insert(&change, &from.workspace, &from.name, role, Some(COMPUTER_DAYS), Some(from))?;
+        if let Some(computer) = computer {
+            change
+                .execute("UPDATE keys SET computer = ?2 WHERE id = ?1", [&made.0.id, computer])
+                .map_err(failed)?;
+            made.0.computer = Some(computer.into());
+        }
         change.commit().map_err(failed)?;
         Ok(Some(made))
     }
@@ -172,13 +198,9 @@ impl Keys {
         if !is_theirs && !(from.is_own() && from.role >= Role::Manage) {
             return Ok(Naming::Taken);
         }
-        // Each name belongs to whoever logged in as it last.
         let others_of_theirs: i64 = change
             .query_row(
-                "SELECT count(*) FROM (
-                    SELECT owner, max(rowid) FROM keys
-                    WHERE workspace = ?1 AND name GLOB 'agents/*' AND name <> ?2 AND owner IS NOT NULL GROUP BY name
-                ) WHERE owner = ?3",
+                &format!("SELECT count(*) FROM ({OWNERS}) WHERE name <> ?2 AND owner = ?3"),
                 [&from.workspace, name.as_str(), from.name.as_str()],
                 |row| row.get(0),
             )
@@ -189,7 +211,23 @@ impl Keys {
         let (line, secret) =
             self.insert(&change, &from.workspace, name, from.role.min(Role::Work), None, Some(from))?;
         change.commit().map_err(failed)?;
-        Ok(Naming::Given(line, secret))
+        Ok(Naming::Given(Box::new(line), secret))
+    }
+
+    /// The keys of a workspace that are good now.
+    pub(crate) fn good_ones(&self, workspace: &str) -> Result<Vec<KeyLine>, Error> {
+        let now = (self.clock)();
+        let mut lines = self.list()?;
+        lines.retain(|line| line.workspace == workspace && line.is_good(now));
+        Ok(lines)
+    }
+
+    /// The owner of each name of an agent that has one.
+    pub(crate) fn owners(&self, workspace: &str) -> Result<HashMap<String, String>, Error> {
+        let connection = self.lock();
+        let mut query = connection.prepare_cached(OWNERS).map_err(failed)?;
+        let pairs = query.query_map([workspace], |row| Ok((row.get(0)?, row.get(1)?))).map_err(failed)?;
+        pairs.collect::<Result<_, _>>().map_err(failed)
     }
 
     /// Whose name this is. `None` if it never had a key, and `Some(None)` if all of its keys were made by hand.
@@ -357,6 +395,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<KeyLine> {
         ended_at: moment(6)?,
         parent: row.get(7)?,
         owner: known_as(row, 8)?,
+        computer: row.get(9)?,
     })
 }
 
@@ -496,9 +535,9 @@ mod tests {
         let keys = open(&folder.0.join("keys.db")).unwrap();
         let person = Key::parse("people/ana").unwrap();
         let (own, _) = keys.add("acme", &person, Role::Work, None).unwrap();
-        let (computer, _) = keys.add_computer(&own).unwrap().unwrap();
+        let (computer, _) = keys.add_computer(&own, None).unwrap().unwrap();
         keys.end(&own.id).unwrap();
-        assert!(keys.add_computer(&own).unwrap().is_none());
+        assert!(keys.add_computer(&own, None).unwrap().is_none());
         let name = Key::parse("agents/late").unwrap();
         for from in [&own, &computer] {
             assert!(matches!(keys.add_agent(from, &name, false).unwrap(), Naming::Ended));

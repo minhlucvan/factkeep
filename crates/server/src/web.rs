@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
-use crate::{Server, app, body};
+use crate::{Server, app, body, login};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
@@ -111,9 +111,11 @@ fn data(
             return whole(answer);
         }
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
-        (false, "/api/agents") => app::agents(caller, &desk),
+        (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/made") => app::made(caller, query),
         (false, "/api/activity") => app::activity(caller, since(query)?),
+        (false, "/api/logins") => login::logins(server, caller),
+        (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
         (false, "/api/keys") => app::keys(server, caller),
         (true, "/api/keys/add") => app::add_key(server, caller, &read(sent)?),
         (true, "/api/keys/end") => app::end_key(server, caller, &read(sent)?),

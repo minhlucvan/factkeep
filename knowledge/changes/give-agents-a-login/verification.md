@@ -1,6 +1,6 @@
 # Verification
 
-So far this covers the keys and the server: tasks 1.1, 1.2 and 1.6.
+So far this covers the keys and the server: tasks 1.1, 1.2 and 1.6, and of 1.5 only the routes that the page of the agents asks.
 
 ## Red
 
@@ -20,6 +20,16 @@ test keys::tests::a_file_of_someone_else_is_left_alone ... ok
 ```
 
 The second one passed because the server refused such files before. The breaks below show that it can fail.
+
+The routes for the page came second. Before they existed, 3 of 14 tests failed:
+
+```text
+test logins::a_person_sees_and_ends_only_their_own_logins ... FAILED
+test logins::a_login_works_and_decides_nothing ... FAILED
+test logins::each_agent_names_its_owner ... FAILED
+```
+
+`a_computer_has_a_name_that_fits_on_a_line` passed, because the field was refused altogether. A break below shows that it can fail.
 
 ## Green
 
@@ -49,7 +59,9 @@ The second one passed because the server refused such files before. The breaks b
 | A long name, and fields nobody may choose (3) | `only_the_name_of_an_agent_can_be_asked_for`, `a_login_lasts_no_longer_than_it_may` |
 | No parent or owner is kept, or the log hides the owner (3) | `an_agent_gets_a_name_of_its_own` |
 
+For the routes of the page, 16 more changes were tried, and all 16 were noticed: who may see and end a login, what ended is named, where an agent stands, the name of a computer, and the owner and `by_hand` of each agent.
+
 ## Not run
 
-- Tasks 1.3 to 1.5 and 1.7 are not built, so nothing here shows the command line, the page of the agents or the guides.
+- Tasks 1.3, 1.4 and 1.7 and the page of 1.5 are not built, so nothing here shows the command line, the page of the agents or the guides.
 - The tests that are ignored by default, such as the ones for size.

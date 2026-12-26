@@ -19,6 +19,13 @@ After `login` with a key, every command that the kept login allows SHALL work in
 
 ## ADDED Requirements
 
+### Requirement: A computer has only the name that a person gives it
+`login` SHALL send a name for the computer only if the person typed one. It MUST NOT send the name of the machine or of its user.
+
+#### Scenario: A person gives no name
+- **WHEN** a person runs `login` without a name for the computer
+- **THEN** nothing about the machine is sent, and the answer says how to give it a name
+
 ### Requirement: An agent logs in by its name
 `login --as NAME` SHALL give an agent a key of its own through the login of its owner on this computer, and keep it apart from that login. It MUST NOT print the key or change who the person is.
 

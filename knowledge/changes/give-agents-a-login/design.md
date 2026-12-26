@@ -10,6 +10,8 @@
 
 `keys` gets two columns: `parent`, the key that it came from, and `owner`, the person. A key is good only if it and each parent are good. There are at most two parents, so this is a short look and not a search.
 
+A third column, `computer`, holds a name that the person may type for a computer, so that they can tell two of them apart when one is lost. It is never filled from the name of the machine, which can say more than the person wants to share. Without it, the page shows the date of the login. The lead of the work added this on 26 December 2026, after the plan was accepted.
+
 An agent's key makes no other key. So a chain of agents cannot make identities out of each other.
 
 ## Whose name it is

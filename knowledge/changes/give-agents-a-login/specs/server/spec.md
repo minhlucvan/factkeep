@@ -13,6 +13,10 @@ The server SHALL swap a person's key for a login of one computer, with the same 
 - **WHEN** the login of a computer or the key of an agent asks for the login of a computer
 - **THEN** it is refused, so nobody makes a login last longer than its 90 days
 
+#### Scenario: Two computers of one person
+- **WHEN** a person logs in on two computers and gives one of them a name
+- **THEN** their list of logins shows that name and the date of each, and nothing about the other computer that they did not type
+
 ### Requirement: An agent gets its own name through its owner
 With the key or the login of a person who may work, the server SHALL make a key for a name below `agents/`, with at most the role `work` and in the same workspace. It SHALL keep who the owner is. The key of an agent MUST NOT make a key.
 

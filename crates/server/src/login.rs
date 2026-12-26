@@ -1,4 +1,5 @@
-//! How a computer and an agent log in. A person's own key makes both, and what is made here never decides anything.
+//! How a computer and an agent log in, and how a person sees and ends what logged in through them. What is made
+//! here never decides anything.
 
 use std::sync::Arc;
 
@@ -7,12 +8,12 @@ use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::routing::post;
-use factkeep_contract::{Artifact, At, Author, Key};
+use factkeep_contract::{Artifact, At, Author, Key, MAX_NAME};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
-use crate::keys::{MOST_NAMES, Naming};
+use crate::keys::{KeyLine, MOST_NAMES, Naming};
 use crate::refused::Refused;
 use crate::routes::{Json, may_write};
 use crate::{Server, body};
@@ -26,7 +27,11 @@ pub(crate) fn router() -> Router<Arc<Server>> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NothingToChoose {}
+struct ComputerAsk {
+    /// What the person knows this computer by.
+    #[serde(default)]
+    computer: Option<String>,
+}
 
 /// Swaps the own key of a person for the login of one computer.
 async fn computer(
@@ -34,13 +39,20 @@ async fn computer(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> Made {
-    let NothingToChoose {} = body::json(request.into_body()).await?;
+    let ComputerAsk { computer } = body::json(request.into_body()).await?;
     if !caller.key.is_own() {
         let help = "only a person's own key gives the login of a computer: log in again with that key";
         return Err(forbidden(help));
     }
+    if computer.as_ref().is_some_and(|name| !Author::fits(name)) {
+        let help =
+            format!("the name of a computer is one line of 1 to {MAX_NAME} characters: choose another");
+        return Err(Refused::invalid(help));
+    }
     let keys = Arc::clone(&server);
-    let made = caller.run(&server, move |caller| Ok(keys.folder.keys().add_computer(&caller.key)?)).await?;
+    let make =
+        move |caller: &Caller| Ok(keys.folder.keys().add_computer(&caller.key, computer.as_deref())?);
+    let made = caller.run(&server, make).await?;
     let (line, secret) = made.ok_or_else(Refused::no_key)?;
     Ok(Json(json!({"key": line, "secret": secret})))
 }
@@ -112,6 +124,56 @@ fn is_instructed_by_others(server: &Server, caller: &Caller, name: &Key) -> Resu
         }
     }
     Ok(false)
+}
+
+/// What logged in through this person and is good, with any of their own keys.
+fn theirs(server: &Server, caller: &Caller) -> Result<Vec<KeyLine>, Refused> {
+    if !caller.key.is_own() {
+        return Err(forbidden(
+            "only a person's own key shows and ends their logins: sign in to the page with it",
+        ));
+    }
+    let mut lines = server.folder.keys().good_ones(&caller.key.workspace)?;
+    lines.retain(|line| line.owner.as_ref() == Some(&caller.key.name));
+    Ok(lines)
+}
+
+/// The computers and agents of whoever asks, with the agents of a computer below it.
+pub(crate) fn logins(server: &Server, caller: &Caller) -> Result<Value, Refused> {
+    let (agents, computers): (Vec<_>, Vec<_>) =
+        theirs(server, caller)?.into_iter().partition(KeyLine::is_agent);
+    let shown = |of: &dyn Fn(&KeyLine) -> bool| -> Vec<Value> {
+        let own = agents.iter().filter(|line| of(line));
+        own.map(|line| json!({"id": line.id, "name": line.name, "made_at": line.made_at})).collect()
+    };
+    let is_below = |line: &KeyLine, computer: &KeyLine| line.parent.as_ref() == Some(&computer.id);
+    let direct = shown(&|line| !computers.iter().any(|computer| is_below(line, computer)));
+    let logins = computers.iter().map(|computer| {
+        json!({
+            "id": computer.id, "kind": computer.kind(), "name": computer.name, "computer": computer.computer,
+            "made_at": computer.made_at, "ends_at": computer.ends_at,
+            "agents": shown(&|line| is_below(line, computer)),
+        })
+    });
+    Ok(json!({"logins": logins.collect::<Vec<_>>(), "agents": direct}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EndLogin {
+    id: String,
+}
+
+/// Ends one of them, and says all that ended with it.
+pub(crate) fn end(server: &Server, caller: &Caller, EndLogin { id }: &EndLogin) -> Result<Value, Refused> {
+    let known = theirs(server, caller)?;
+    if !known.iter().any(|line| line.id == *id) {
+        let help = "you have no such login: it has ended already, or it is not yours. Look at the list again";
+        return Err(Refused::not_found(help));
+    }
+    server.folder.keys().end(id)?;
+    let gone = known.iter().filter(|line| line.id == *id || line.parent.as_ref() == Some(id));
+    Ok(json!({"ended": gone.map(|line| &line.id).collect::<Vec<_>>()}))
 }
 
 fn forbidden(help: &str) -> Refused {

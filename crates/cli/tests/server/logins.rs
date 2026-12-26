@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server, commit, said};
 use crate::keys::origin;
+use crate::people::sign_in;
 
 const COMPUTER: &str = "/v1/login/computer";
 const AGENT: &str = "/v1/login/agent";
@@ -176,6 +177,8 @@ impl World<'_> {
             ("POST", "/api/settle", json!({"key": comment}), 403),
             ("GET", "/api/agents", Value::Null, 200),
             ("GET", "/api/activity", Value::Null, 200),
+            ("GET", "/api/logins", Value::Null, 403),
+            ("POST", "/api/logins/end", json!({"id": ana_id}), 403),
             ("GET", "/api/keys", Value::Null, 403),
             ("POST", "/api/keys/add", json!({"name": "people/eve", "role": "manage"}), 403),
             ("POST", "/api/keys/end", json!({"id": ana_id}), 403),
@@ -623,4 +626,147 @@ fn the_other_computer_goes_on() {
     end(&folder, &stays.id);
     assert!(!is_good(&server, &stays.secret) && is_good(&server, &kept.secret));
     agent(&server, &kept.secret, name);
+}
+
+/// Someone who signed in to the page.
+struct Page<'a> {
+    server: &'a Server,
+    cookie: String,
+}
+
+impl<'a> Page<'a> {
+    fn new(server: &'a Server, key: &str) -> Self {
+        Self { server, cookie: sign_in(server, key) }
+    }
+
+    fn get(&self, path: &str) -> Value {
+        crate::people::get(self.server, &self.cookie, path).is(200).json()
+    }
+
+    fn end(&self, id: &str) -> Answer {
+        let headers = [("Cookie", self.cookie.as_str()), origin(&self.server.address)[0]];
+        self.server.ask("POST", "/api/logins/end", &headers, json!({"id": id}).to_string().as_bytes())
+    }
+}
+
+/// Scenario: team-app: A person looks at the agents
+#[test]
+fn each_agent_names_its_owner() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "work").1;
+    let cy = folder.key("acme", "people/cy", "manage").1;
+    let di = folder.key("acme", "people/di", "read").1;
+    let (gone, _) = folder.key("acme", "agents/gone", "work");
+    let hand = folder.key("acme", "agents/by-hand", "work").1;
+    let elsewhere = folder.key("beta", "people/eve", "work").1;
+    let server = folder.serve();
+    end(&folder, &gone);
+    let laptop = computer(&server, &ana);
+    let mine = agent(&server, &laptop.secret, "agents/mine");
+    agent(&server, &ana, "agents/taken");
+    agent(&server, &cy, "agents/taken");
+    agent(&server, &elsewhere, "agents/elsewhere");
+    for name in ["agents/by-hand", "agents/gone", "agents/nobody"] {
+        instruct(&server, &hand, name);
+    }
+    // Everyone sees whose agent it is, also who may only read.
+    let shown = || {
+        let agents = Page::new(&server, &di).get("/api/agents")["agents"].as_array().unwrap().clone();
+        let mut all: Vec<_> = agents
+            .iter()
+            .map(|agent| {
+                (agent["key"].as_str().unwrap().to_owned(), agent["owner"].clone(), agent["by_hand"].clone())
+            })
+            .collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        all
+    };
+    let line = |name: &str, owner: Value, by_hand: bool| (name.to_owned(), owner, json!(by_hand));
+    let mut wanted = vec![
+        line("agents/by-hand", Value::Null, true),
+        line("agents/gone", Value::Null, false),
+        line("agents/mine", json!("people/ana"), false),
+        line("agents/nobody", Value::Null, false),
+        line("agents/taken", json!("people/cy"), false),
+    ];
+    assert_eq!(shown(), wanted);
+    end(&folder, &mine.id);
+    wanted.remove(2);
+    assert_eq!(shown(), wanted);
+}
+
+/// Scenario: server: Two computers of one person
+/// Scenario: team-app: A person ends their own computer
+/// Scenario: team-app: A person tries to end what is not theirs
+#[test]
+fn a_person_sees_and_ends_only_their_own_logins() {
+    let folder = Folder::new();
+    let (ana_id, ana) = folder.key("acme", "people/ana", "work");
+    let (bo_id, bo) = folder.key("acme", "people/bo", "manage");
+    let elsewhere = folder.key("beta", "people/ana", "work").1;
+    let hand = folder.key("acme", "agents/by-hand", "work").0;
+    let server = folder.serve();
+    let laptop = login(server.post(&ana, COMPUTER, &json!({"computer": "Ana's <laptop>"})));
+    let desk = computer(&server, &ana);
+    let on_laptop = ["agents/a", "agents/b"].map(|name| agent(&server, &laptop.secret, name));
+    let on_desk = agent(&server, &desk.secret, "agents/a");
+    let direct = agent(&server, &ana, "agents/direct");
+    let others = [computer(&server, &bo), agent(&server, &bo, "agents/of-bo"), computer(&server, &elsewhere)];
+    let page = Page::new(&server, &ana);
+
+    let agent_line =
+        |login: &Login| json!({"id": login.id, "name": login.line["name"], "made_at": login.line["made_at"]});
+    let computer_line = |login: &Login, computer: Value, agents: Vec<Value>| {
+        json!({"id": login.id, "kind": "computer", "name": "people/ana", "computer": computer,
+            "made_at": login.line["made_at"], "ends_at": login.line["ends_at"], "agents": agents})
+    };
+    let desk_line = computer_line(&desk, Value::Null, vec![agent_line(&on_desk)]);
+    let laptop_line =
+        computer_line(&laptop, json!("Ana's <laptop>"), on_laptop.iter().map(agent_line).collect());
+    let mut seen = page.get("/api/logins");
+    // Two of the same moment may stand in any order.
+    seen["logins"].as_array_mut().unwrap().sort_by_key(|line| line["computer"].is_null());
+    assert_eq!(seen, json!({"logins": [laptop_line, desk_line], "agents": [agent_line(&direct)]}));
+
+    let unknown = page.end("nothing");
+    unknown.refused(404, "not_found");
+    for id in others.iter().map(|login| &login.id).chain([&ana_id, &bo_id, &hand]) {
+        let refused = page.end(id);
+        assert_eq!((refused.status, refused.text()), (404, unknown.text()));
+    }
+    assert!(others.iter().all(|login| is_good(&server, &login.secret)));
+
+    let mut ended = page.end(&laptop.id).is(200).json()["ended"].as_array().unwrap().clone();
+    let mut wanted = [&laptop, &on_laptop[0], &on_laptop[1]].map(|login| json!(login.id)).to_vec();
+    [&mut ended, &mut wanted].into_iter().for_each(|ids| ids.sort_by_key(Value::to_string));
+    assert_eq!(ended, wanted);
+    let gone = [&laptop, &on_laptop[0], &on_laptop[1]];
+    assert!(gone.iter().all(|login| !is_good(&server, &login.secret)));
+    assert!([&desk, &on_desk, &direct].iter().all(|login| is_good(&server, &login.secret)));
+    // What ended already is not there any more, and one agent ends alone.
+    gone.iter().for_each(|login| page.end(&login.id).refused(404, "not_found"));
+    assert_eq!(page.end(&on_desk.id).is(200).json(), json!({"ended": [on_desk.id]}));
+    assert_eq!(page.get("/api/logins")["logins"], json!([computer_line(&desk, Value::Null, vec![])]));
+
+    // Who may manage sees all of them, and what each is.
+    let all = Page::new(&server, &bo).get("/api/keys");
+    let kind = |id: &str| {
+        let line = all["keys"].as_array().unwrap().iter().find(|line| line["id"] == id).unwrap();
+        (line["kind"].clone(), line["owner"].clone(), line["parent"].clone())
+    };
+    assert_eq!(kind(&ana_id), (json!("hand"), Value::Null, Value::Null));
+    assert_eq!(kind(&desk.id), (json!("computer"), json!("people/ana"), json!(ana_id)));
+    assert_eq!(kind(&on_desk.id), (json!("agent"), json!("people/ana"), json!(desk.id)));
+}
+
+#[test]
+fn a_computer_has_a_name_that_fits_on_a_line() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    for wrong in [json!(""), json!("a\nb"), json!(" a"), json!("x".repeat(201)), json!(7)] {
+        server.post(&ana, COMPUTER, &json!({"computer": wrong})).refused(400, "invalid");
+    }
+    assert_eq!(keys(&folder).len(), 1);
+    assert_eq!(computer(&server, &ana).line["computer"], Value::Null);
 }
