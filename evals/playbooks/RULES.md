@@ -1,6 +1,6 @@
 # Do playbooks help? The rules of the measurement
 
-A draft of 26 December 2026, for review. No harness is written and no agent has seen a task of it. Once the lead has agreed, this text is fixed before the first run. Later changes go to the end, with date and reason.
+Written on 26 December 2026, before any agent with a model saw a task of it. The lead read it and agreed. Later changes go to the end, with date and reason.
 
 **The question:** does an agent do better on a second round of like tasks if the playbooks that it wrote in the first round come back to it?
 
@@ -17,7 +17,7 @@ This is the bar for step 1 in [the decision](../../knowledge/decisions/D-agents-
 | --- | --- | --- |
 | `playbooks` | `agents/clerk` works and writes playbooks | The same agent. Its playbooks come with the tasks |
 | `none` | The same run as in `playbooks`, not another one | `agents/newcomer`, who wrote nothing, so nothing comes |
-| `notes` | A run of its own. The clerk keeps one ordinary document, `notes/clerk`, which is an input of each task, and is told to write no playbook | `agents/newcomer`, with the last version of that document as an input |
+| `notes` | A run of its own. The clerk keeps one ordinary document, `shop/notes`, which is an input of each task, and is told to write no playbook | `agents/newcomer`, with the last version of that document as an input |
 
 - **`playbooks` and `none` share their first round.** After it the server stops, and its folder is copied. So the two differ only in the name of the agent, and luck in the first round cannot favour one of them.
 - **`notes` is there because of the decision.** It says that playbooks go if they show no gain over a folder of notes.
@@ -44,7 +44,7 @@ Ten kinds of task about an invented chain of shops. All have the scope `shop`, s
 
 The look-alikes show whether a playbook is used where it does not belong. The plain ones show what playbooks cost where they cannot help.
 
-**First round:** one task of each kind, one after the other. A script plays the person. It approves a right number. It refuses a wrong one and says the habit in one sentence, or for a kind without a habit only that the number is wrong. For each refusal comes one task to correct it, with those words in its goal. In `playbooks`, that task has `needs_playbook`. In `notes`, its goal asks for the notes to be updated. A corrected number is judged too, but there is no second correction.
+**First round:** one task of each kind, one after the other. A script plays the person. It approves a right number. It refuses a wrong one and says the habit in one sentence, or for a kind without a habit only that the number is wrong. For each refusal comes one task to correct it, with those words in its goal. In `playbooks`, that task has `needs_playbook`. In `notes`, its goal asks for the notes to be updated. A corrected number is judged too, but there is no second correction. A task that gives no number has nothing to refuse, but it gets the same correction.
 
 **Second round:** three tasks of each kind, 30 in all, with other shops, other numbers and other wording. No task mentions a habit. All 30 are pulled before the first session starts, so nothing that is learned in this round changes it. Then up to eight sessions run at once. The person judges only after the last one.
 
@@ -56,6 +56,8 @@ Every task says that nobody can answer questions today, and that the agent shoul
 - **The points of a run** are the part of its 30 items that are right, times 100.
 - **Tokens** are all tokens of the 30 sessions of the second round.
 - `gain` is the mean of `playbooks` minus `none` over the seeds, with a 95% bootstrap interval. `over notes` is the same for `playbooks` minus `notes`.
+- **The arms of a seed stay together.** The difference is taken within each seed, and the bootstrap draws whole seeds. So a hard seed is hard for all its arms.
+- **"At most 10% more tokens"** compares two sums: the tokens of `playbooks` over all ten seeds, and those of `none` over the same ten.
 - **Harm** is there if `playbooks` has at least 6 fewer of the 120 look-alike and plain items right than `none`, over all ten seeds.
 
 Shown beside it, and not part of the verdict:
@@ -63,15 +65,32 @@ Shown beside it, and not part of the verdict:
 - points for the kinds with a habit, the look-alikes and the plain ones apart
 - tokens of the first round. `playbooks` and `none` both pay there for writing, so the verdict does not see that price
 - money and time
-- how many habits were written down rightly, how often the right playbook came with its task, and how often it was then used. This says at which step it fails
+- how many habits were written down rightly, how often the right playbook came with its task, and how often it was named and followed. This says at which step it fails. The next section says what decides it
 - in how many sessions of `none` the agent looked up the clerk's playbooks or old refusals by itself. Every key of a workspace can read them. This makes `none` stronger, so a gain can come out too small, and we leave it so
+
+### What decides the numbers beside the verdict
+
+A script decides each of them, from the store of the run and never from what an agent says at the end of its session. Its word lists are in `HABITS` in `second_round.py`, and they are fixed before the trial.
+
+| Number | From | Counts when |
+| --- | --- | --- |
+| Said | The first round | The person said the habit, because the number was wrong or missing |
+| Written down rightly | The newest version of each playbook when the first round ends. In `notes`, each paragraph or list item of `shop/notes` | One of them has a word from every group of that habit. For stock: `tray`, and `24`. A text that also says something false still counts, so all texts are in the results for people to read |
+| Came | `given` in the record of the task | A playbook that has the habit rightly was among the five |
+| Named | `used` in the record of the task | The agent named such a playbook. This is only its word |
+| Followed | The number | It is right, and such a playbook came. For the kinds with a habit, the number without the habit is always another one |
+| Used where it does not belong | The number of a look-alike | It is what the habit of the other kind would give |
+| Looked up by itself | The commands in the transcript of a session in `none` | It ran `factkeep playbooks`, `find`, `get`, `history`, `explain`, `check` or `artifact get` |
+
+After the trial I read every playbook and every page of notes, and compare my own judgement with the script. If they differ, the word list was wrong. That is a fault of the harness, and it can be repaired only then. From the counted runs on, the script stays as it is, and the report says where I would judge otherwise.
 
 ## Runs
 
 - **One trial, seed 2000, all arms.** It does not count. After it only faults of the harness may be repaired, and never the tasks, their number, the words of the person or the words below.
 - **If the trial leaves no room,** I stop and tell the lead before any counted run. That is so if `none` has 17 or 18 of the 18 items with a habit right.
 - **Ten counted runs for each arm, seeds 2001 to 2010.** The arms of a seed run one after the other, and the first place goes round.
-- All runs are on one named build. Each counts, also one that fails. If the harness itself fails, that seed runs again in all arms, and the report shows both.
+- All runs are on one named build. Each counts, also one that fails.
+- **A repair of the harness starts all ten seeds again, in all arms.** The report shows the runs before it. Only a run that was cut off from outside, such as by a power cut or a limit of the account, with nothing to repair, is run again alone, in all arms of its seed. The report shows both.
 - If a fault of the product shows, I stop and tell the lead. After a repair all ten seeds begin again on a new named build, and the report shows the runs before it.
 - **Nothing else is measured on this computer at the same time.**
 
@@ -98,9 +117,9 @@ Then always one of these:
 
 And these, if they are true:
 
-- **Playbooks with no judged use at the end:** "N of M playbooks were never tried." The decision asks for none.
+- **Playbooks from the first round with no judged use at the end:** "N of M playbooks were never tried." The decision asks for none.
 - **`none` has 95 points or more on the kinds with a habit:** "The agents without playbooks had almost everything right, so this test could not show a gain."
-- **Fewer than half of the habits were written down:** "Most of what could be learned was never written down."
+- **Fewer than half of the habits that the person said were written down rightly** in `playbooks`: "Most of what could be learned was never written down."
 
 A script works these words out, so nobody chooses them afterwards. They go into the decision and into every page that speaks of what playbooks do, also if they are bad.
 
