@@ -153,9 +153,12 @@ pub struct Inbox {
     pub ready: Vec<Line>,
     /// How many are ready in all.
     pub ready_total: usize,
-    /// What waits for a person. Only who may approve is shown this.
+    /// What waits for a person. Only who may approve is shown this, and the login of a computer of theirs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub person: Option<ForPerson>,
+    /// The page of the server where the person decides, if this key may not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decide_at: Option<String>,
 }
 
 /// What only a person can move on: the oldest of each kind, at most 20, and how many there are.

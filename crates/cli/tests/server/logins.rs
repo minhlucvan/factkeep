@@ -770,3 +770,102 @@ fn a_computer_has_a_name_that_fits_on_a_line() {
     assert_eq!(keys(&folder).len(), 1);
     assert_eq!(computer(&server, &ana).line["computer"], Value::Null);
 }
+
+/// Scenario: server: A name is taken while others use it
+#[test]
+fn whoever_takes_a_name_hears_of_the_keys_that_go_on() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "work").1;
+    let cy = folder.key("acme", "people/cy", "manage").1;
+    let elsewhere = folder.key("beta", "people/ana", "work").1;
+    let name = "agents/researcher";
+    let server = folder.serve();
+    let made = |key: &str, name: &str| {
+        let answer = ask_for(&server, key, name).is(200).json();
+        (answer["earlier"].clone(), answer["key"]["id"].as_str().unwrap().to_owned())
+    };
+    let mine: Vec<_> = (0..3).map(|_| agent(&server, &ana, name)).collect();
+    agent(&server, &ana, "agents/other");
+    agent(&server, &elsewhere, name);
+    end(&folder, &mine[0].id);
+    let hand = folder.key("acme", name, "work").1;
+    // The owner took nothing, so there is nothing to say.
+    assert_eq!(made(&ana, name).0, Value::Null);
+    let (earlier, taken) = made(&cy, name);
+    assert_eq!(earlier["keys"], json!([{"owner": null, "keys": 1}, {"owner": "people/ana", "keys": 3}]));
+    let said = earlier["message"].as_str().unwrap();
+    for part in [
+        "4 earlier keys",
+        "still work",
+        "3 of people/ana",
+        "1 made by hand",
+        "/agents",
+        "factkeep server key end",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+    assert!(is_good(&server, &mine[1].secret) && is_good(&server, &hand));
+    // The way it names ends them, and the new key goes on.
+    let old = keys(&folder)
+        .into_iter()
+        .filter(|key| key["workspace"] == "acme" && key["name"] == name && key["id"] != json!(taken));
+    old.for_each(|key| end(&folder, key["id"].as_str().unwrap()));
+    assert!(!is_good(&server, &mine[1].secret) && !is_good(&server, &hand));
+    assert_eq!(made(&cy, name).0, Value::Null);
+
+    // Whoever takes it back hears of the others only, and not of their own two keys.
+    let di = folder.key("acme", "people/di", "manage").1;
+    assert_eq!(made(&di, name).0["keys"], json!([{"owner": "people/cy", "keys": 2}]));
+    let back = made(&cy, name).0;
+    assert_eq!(back["keys"], json!([{"owner": "people/di", "keys": 1}]));
+    assert!(
+        back["message"].as_str().unwrap().starts_with("1 earlier key of this name still works: "),
+        "{back}"
+    );
+
+    // One that has only ended keys has nobody to name.
+    let (ended, _) = folder.key("acme", "agents/ended", "work");
+    end(&folder, &ended);
+    assert_eq!(made(&cy, "agents/ended").0, Value::Null);
+}
+
+/// Scenario: server: A person looks from their computer at what waits
+#[test]
+fn a_computer_shows_what_waits_for_its_person() {
+    let folder = Folder::new();
+    let (ana_id, ana) = folder.key("acme", "people/ana", "approve");
+    let bo = folder.key("acme", "people/bo", "work").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let text = json!({"_artifact": {"title": "A", "body": {"markdown": "A page"}}});
+    server.write(&writer, "reports/a", &text, "proposed").is(200);
+    server.write(&writer, "team/spend", &json!(1), "proposed").is(200);
+    let task = json!({"tasks": [{"name": "a", "title": "x", "goal": "x"}]});
+    server.post(&ana, "/v1/team/assign", &task).is(200);
+    let held = server.post(&writer, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    server.post(&writer, "/v1/team/ask", &json!({"held": held, "question": "Which one?"})).is(200);
+
+    let inbox = |key: &str| server.post(key, "/v1/team/inbox", &json!({})).is(200).json();
+    let own = inbox(&ana);
+    assert_eq!(own["person"]["questions_total"], 1);
+    assert_eq!((&own["person"]["artifacts_total"], &own["person"]["facts_total"]), (&json!(1), &json!(1)));
+    assert_eq!(own["decide_at"], Value::Null, "whoever may decide needs no other place");
+    let laptop = computer(&server, &ana);
+    let seen = inbox(&laptop.secret);
+    assert_eq!((&seen["person"], &seen["decide_at"]), (&own["person"], &json!("/")));
+    assert_eq!(seen["you"]["role"], "work");
+    let waited = server.post(&laptop.secret, "/v1/team/inbox", &json!({"wait": 1})).is(200).json();
+    assert_eq!(waited["person"], own["person"]);
+
+    let agents = [agent(&server, &laptop.secret, "agents/a"), agent(&server, &ana, "agents/b")];
+    let [below, direct] = agents.map(|login| login.secret);
+    let others = [below, direct, computer(&server, &bo).secret, bo, writer];
+    for key in &others {
+        let seen = inbox(key);
+        assert_eq!((&seen["person"], &seen["decide_at"]), (&Value::Null, &Value::Null), "{}", seen["you"]);
+    }
+    let judge = json!({"key": "reports/a", "saw": 1, "act": "approve"});
+    server.post(&laptop.secret, "/v1/team/review", &judge).refused(403, "forbidden");
+    end(&folder, &ana_id);
+    server.post(&laptop.secret, "/v1/team/inbox", &json!({})).refused(401, "no_key");
+}

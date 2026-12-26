@@ -13,6 +13,10 @@ The server SHALL swap a person's key for a login of one computer, with the same 
 - **WHEN** the login of a computer or the key of an agent asks for the login of a computer
 - **THEN** it is refused, so nobody makes a login last longer than its 90 days
 
+#### Scenario: A person looks from their computer at what waits
+- **WHEN** the login of a computer asks for the inbox, and its person may approve
+- **THEN** it also gets what waits for a person and the address of the page where they decide, and still decides nothing. The login of someone who may only work, and every agent, gets neither
+
 #### Scenario: Two computers of one person
 - **WHEN** a person logs in on two computers and gives one of them a name
 - **THEN** their list of logins shows that name and the date of each, and nothing about the other computer that they did not type
@@ -34,6 +38,11 @@ With the key or the login of a person who may work, the server SHALL make a key 
 - **GIVEN** a name with a key that was made with the command of the server, or with instructions that someone else put up
 - **WHEN** a person who may not manage asks for that name
 - **THEN** it is refused, and a person who may manage gets it
+
+#### Scenario: A name is taken while others use it
+- **GIVEN** a name with good keys of its owner or made by hand
+- **WHEN** a person who may manage takes it
+- **THEN** those keys go on, and the answer says whose they are, how many there are and how to end them
 
 #### Scenario: Two ask for one free name
 - **WHEN** two people ask for the same free name at the same time

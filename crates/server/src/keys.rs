@@ -73,7 +73,12 @@ pub struct KeyLine {
 
 /// What came of asking for the name of an agent.
 pub(crate) enum Naming {
-    Given(Box<KeyLine>, String),
+    Given {
+        line: Box<KeyLine>,
+        secret: String,
+        /// The good keys that others have for a name that was just taken.
+        earlier: Vec<KeyLine>,
+    },
     /// It belongs to someone else, or to nobody who logged in.
     Taken,
     /// The person owns [`MOST_NAMES`] others.
@@ -198,6 +203,9 @@ impl Keys {
         if !is_theirs && !(from.is_own() && from.role >= Role::Manage) {
             return Ok(Naming::Taken);
         }
+        let earlier = if is_theirs { Vec::new() } else { self.good_in(&change, &from.workspace)? };
+        let is_earlier = |line: &KeyLine| line.name == *name && line.owner.as_ref() != Some(&from.name);
+        let earlier = earlier.into_iter().filter(is_earlier).collect();
         let others_of_theirs: i64 = change
             .query_row(
                 &format!("SELECT count(*) FROM ({OWNERS}) WHERE name <> ?2 AND owner = ?3"),
@@ -211,13 +219,17 @@ impl Keys {
         let (line, secret) =
             self.insert(&change, &from.workspace, name, from.role.min(Role::Work), None, Some(from))?;
         change.commit().map_err(failed)?;
-        Ok(Naming::Given(Box::new(line), secret))
+        Ok(Naming::Given { line: Box::new(line), secret, earlier })
     }
 
     /// The keys of a workspace that are good now.
     pub(crate) fn good_ones(&self, workspace: &str) -> Result<Vec<KeyLine>, Error> {
+        self.good_in(&self.lock(), workspace)
+    }
+
+    fn good_in(&self, connection: &Connection, workspace: &str) -> Result<Vec<KeyLine>, Error> {
         let now = (self.clock)();
-        let mut lines = self.list()?;
+        let mut lines = list(connection)?;
         lines.retain(|line| line.workspace == workspace && line.is_good(now));
         Ok(lines)
     }
@@ -301,12 +313,7 @@ impl Keys {
 
     /// Every key, also those that ended.
     pub fn list(&self) -> Result<Vec<KeyLine>, Error> {
-        let connection = self.lock();
-        let mut query = connection
-            .prepare_cached(&format!("{LINES} ORDER BY k.workspace, k.name, k.made_at, k.id"))
-            .map_err(failed)?;
-        let lines = query.query_map([], line).map_err(failed)?;
-        lines.collect::<Result<_, _>>().map_err(failed)
+        list(&self.lock())
     }
 
     /// Ends a key now. Ending it twice changes nothing.
@@ -349,6 +356,14 @@ impl Keys {
     fn line(&self, column: &str, value: &str) -> Result<Option<KeyLine>, Error> {
         find(&self.lock(), column, value)
     }
+}
+
+fn list(connection: &Connection) -> Result<Vec<KeyLine>, Error> {
+    let mut query = connection
+        .prepare_cached(&format!("{LINES} ORDER BY k.workspace, k.name, k.made_at, k.id"))
+        .map_err(failed)?;
+    let lines = query.query_map([], line).map_err(failed)?;
+    lines.collect::<Result<_, _>>().map_err(failed)
 }
 
 fn find(connection: &Connection, column: &str, value: &str) -> Result<Option<KeyLine>, Error> {

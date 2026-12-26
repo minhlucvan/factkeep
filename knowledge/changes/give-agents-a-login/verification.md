@@ -91,6 +91,17 @@ For the routes of the page, 16 more changes were tried, and all 16 were noticed:
 
 For the page and its Markdown, 26 more changes were tried, and all 26 were noticed: the owner, "(you)" and a key made by hand, the name of a computer put in as HTML, an agent that logged in while the page was open, ending without a question, where the keyboard stands, a login that ended meanwhile, what ends with a key, and the keys that still work after someone took a name.
 
+## A taken name, and the inbox of a computer
+
+Added after the review of the first part. Before the code, both tests failed:
+
+```text
+test logins::a_computer_shows_what_waits_for_its_person ... FAILED
+test logins::whoever_takes_a_name_hears_of_the_keys_that_go_on ... FAILED
+```
+
+Of 10 changes, 8 were noticed at first. An agent made straight from the key of someone who may approve would have seen what waits for people, and someone who took a name back would have been told of their own keys. Both cases were added to the tests, and now all 10 are noticed.
+
 ## Not run
 
 - Tasks 1.3, 1.4 and 1.7 are not built, so nothing here shows the command line or the guides.
