@@ -1340,6 +1340,18 @@ async function pages(step) {
     await click("Show the newest");
     await until("the newest", () => text(".page").includes("Trees") && !page.location.search);
   });
+  await step("a page in the trash says so, and comes back", async () => {
+    const attic = document_("attic", 1, "Dust", "Attic");
+    attic.artifact._artifact.trashed = true;
+    await load("/pages/garden");
+    await until("it is listed", () => side().includes("Attic"));
+    await push("people/cy", [attic]);
+    await until("it is not", () => !side().includes("Attic"));
+    await load("/pages/attic");
+    await until("where it is", () => text().includes("This page is in the trash") && text(".page").includes("Dust"));
+    await click("Bring it back");
+    await until("it is back", () => side().includes("Attic") && !text().includes("in the trash"));
+  });
   await step("what is not here says so", async () => {
     await load("/pages/nothing/here");
     await until("the reason", () => text().includes("There is no page here"));

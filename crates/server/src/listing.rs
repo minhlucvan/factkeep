@@ -58,6 +58,8 @@ impl Line {
             return None;
         }
         let (title, text) = match Artifact::read(&record.fact)? {
+            // It keeps its versions and its address, and stands in no list.
+            Ok(Artifact { trashed: true, .. }) => return None,
             Ok(Artifact { title, body: Body::Markdown(text), .. }) => (title, Some(text)),
             Ok(artifact) => (artifact.title, None),
             Err(_) => (record.key.to_string(), None),

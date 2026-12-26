@@ -220,6 +220,13 @@ function drawPage(view) {
       h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
       h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment")),
     history,
+    view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
+      view.writes && button("Bring it back", async (event) => {
+        const back = await send(event, "/api/page/back", { key: view.key, saw: view.newest });
+        if (!back) return;
+        window.history.replaceState(null, "", inside(pageAddress(view.key)));
+        open(false, () => $("main"));
+      })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
     h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc)),
     // A table needs more room than a text.

@@ -237,3 +237,52 @@ fn a_page_moves_to_another_group() {
     other["key"] = json!("teas/collection.views");
     ana.post(path, &other).refused(400, "invalid");
 }
+
+/// Scenario: page-editing: A page in the trash
+///
+/// A page in the trash is in no list. Its address still says what became of it, and a person can bring it back.
+#[test]
+fn a_page_in_the_trash_is_in_no_list_and_comes_back() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let bo = folder.key("acme", "people/bo", "read").1;
+    let server = folder.serve();
+    teas(&server, &key);
+    let (ana, bo) = (Person::new(&server, &key), Person::new(&server, &bo));
+    let get = |path: &str| server.ask("GET", path, &[("Cookie", &ana.1)], b"").is(200);
+    let trash = |saw: u64| {
+        let artifact = json!({"title": "Zhu", "body": {"markdown": GREEN}, "trashed": true});
+        let pages = json!([{"key": "teas/zhu", "saw": saw, "artifact": {"_artifact": artifact}}]);
+        server.post(&key, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+    };
+    let lists = ["/api/pages?in=teas", "/api/pages/find?words=mild", "/api/home"];
+    for path in lists {
+        assert!(get(path).text().contains("teas/zhu"), "{path}");
+    }
+    trash(1);
+    for path in lists {
+        assert!(!get(path).text().contains("teas/zhu"), "{path}");
+    }
+    assert_eq!(ana.look(&json!({"in": "teas"}))["total"], 3);
+    let page = get("/api/page?key=teas/zhu").json();
+    assert_eq!((&page["trashed"], &page["version"]), (&json!(true), &json!(2)));
+    assert_eq!(
+        get("/api/page?key=teas/zhu&version=1").json()["trashed"],
+        true,
+        "an old version is no way around it"
+    );
+    // Nobody changes it there without noticing.
+    let end = json!({"key": "teas/zhu", "saw": 2, "left": [{"node": {"type": "horizontalRule"}}]});
+    ana.post("/api/page/save", &end).refused(409, "trashed");
+    let field = json!({"key": "teas/zhu", "name": "kind", "was": "green", "now": "black"});
+    ana.post("/api/page/field", &field).refused(409, "trashed");
+    let back = json!({"key": "teas/zhu", "saw": 2});
+    bo.post("/api/page/back", &back).refused(403, "forbidden");
+    ana.post("/api/page/back", &json!({"key": "teas/zhu", "saw": 1})).refused(409, "conflict");
+    let page = ana.post("/api/page/back", &back).is(200).json();
+    assert_eq!((&page["trashed"], &page["version"]), (&json!(false), &json!(3)));
+    assert_eq!(text(&server, &key, "teas/zhu"), (GREEN.to_owned(), 3), "not one byte differs");
+    assert_eq!(ana.look(&json!({"in": "teas"}))["total"], 4);
+    ana.post("/api/page/back", &json!({"key": "teas/zhu", "saw": 3})).refused(400, "invalid");
+    ana.post("/api/page/back", &json!({"key": "teas/none", "saw": 1})).refused(404, "not_found");
+}

@@ -57,6 +57,13 @@ impl<S: Store> Desk<S> {
             all.iter().partition(|record| Review::is_review_key(&record.key));
         let (artifacts, facts): (Vec<_>, Vec<_>) =
             facts.into_iter().partition(|record| Artifact::read(&record.fact).is_some());
+        // What rests on a page in the trash is still weighed, but nobody is asked about the page itself.
+        let artifacts: Vec<_> = artifacts
+            .into_iter()
+            .filter(|record| {
+                !matches!(Artifact::read(&record.fact), Some(Ok(Artifact { trashed: true, .. })))
+            })
+            .collect();
 
         // Comments are counted as the page of the artifact counts them, whatever an agent wrote on top of one.
         let mut open: HashMap<&Key, usize> = HashMap::new();

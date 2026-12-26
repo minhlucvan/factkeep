@@ -240,6 +240,7 @@ fn data(
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
         (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),
+        (true, "/api/page/back") => editor::back(caller, &read(sent)?),
         (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),

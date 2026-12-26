@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::caller::Caller;
-use crate::editor::{TRIES, gone, is_page, page, write};
+use crate::editor::{TRIES, gone, is_page, page, stands, write};
 use crate::listing::Line;
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -246,6 +246,7 @@ pub(crate) fn set_field(
     for _ in 0..TRIES {
         let record = newest(caller, key)?.ok_or_else(|| gone(key))?;
         let (mut artifact, text) = page(&record)?;
+        stands(key, &artifact)?;
         let held = fields(&text).into_iter().find(|field| field.name == *name);
         let held = held.map_or(FieldValue::Nothing, |field| field.held);
         let new =

@@ -27,11 +27,58 @@ pub(crate) fn open(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
     let version = field(query, "version").map(|version| version.parse().map(Version));
     let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
-    let history = history(caller, &key)?;
-    let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(&key))?;
+    opened(caller, &key, version)
+}
+
+fn opened(caller: &Caller, key: &Key, version: Option<Version>) -> Result<Value, Refused> {
+    let history = history(caller, key)?;
+    let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let mut page = shown(caller, at(&history, version.unwrap_or(newest))?, newest)?;
+    page["trashed"] = is_trashed(at(&history, newest)?).into();
     page["history"] = told(&history);
     Ok(page)
+}
+
+fn is_trashed(record: &Record) -> bool {
+    matches!(Artifact::read(&record.fact), Some(Ok(Artifact { trashed: true, .. })))
+}
+
+/// Nobody changes a page in the trash without noticing where it is.
+pub(crate) fn stands(key: &Key, artifact: &Artifact) -> Result<(), Refused> {
+    if !artifact.trashed {
+        return Ok(());
+    }
+    let help = format!("`{key}` is in the trash: bring it back first, and then change it");
+    Err(Refused::new(StatusCode::CONFLICT, "trashed", help))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Back {
+    key: Key,
+    saw: Version,
+}
+
+/// Takes a page out of the trash, as a new version.
+pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, Refused> {
+    may_write(&caller.who)?;
+    is_page(key)?;
+    let history = history(caller, key)?;
+    let newest = history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(key))?;
+    let faster = || {
+        let help = format!("`{key}` changed since you looked at it: open it again");
+        Refused::new(StatusCode::CONFLICT, "conflict", help)
+    };
+    if newest.version != *saw {
+        return Err(faster());
+    }
+    let (artifact, _) = page(newest)?;
+    if !artifact.trashed {
+        return Err(Refused::invalid(format!("`{key}` is not in the trash")));
+    }
+    let artifact = Artifact { trashed: false, ..artifact };
+    let version = write(caller, key, Some(*saw), &artifact)?.ok_or_else(faster)?;
+    opened(caller, key, Some(version))
 }
 
 /// The versions, the newest first. What one person saved within a short time is one line.
@@ -89,6 +136,7 @@ pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Re
                 (Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false }, String::new())
             }
         };
+        stands(key, &artifact)?;
         let mine = from_editor(&base, left).map_err(Refused::invalid)?;
         let now = newest.map(|newest| newest.version);
         let stored = if let Body::Markdown(text) = &artifact.body { text.clone() } else { String::new() };
