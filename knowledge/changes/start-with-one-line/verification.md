@@ -142,3 +142,40 @@ No agent allowed itself anything before the answer. So a person who allows edits
 | Other programs get the question | the same |
 
 `cargo xtask verify` after that: 1,202 tests passed, 0 failed, 144 ignored, and "verify passed".
+
+## Signing in leads to the page that was opened
+
+26 December 2026. The owner opened `/plugins` without a login and stood on the Board after signing in. The scenarios came first, and their tests failed:
+
+```text
+test people::signing_in_leads_to_the_page_that_was_opened ... FAILED
+    no place: <!doctype html> ...
+test joining::signing_in_leads_back_to_the_page_that_takes_the_code ... FAILED
+    a second try leads there too
+```
+
+The test for foreign places passed before too, because every address led to the Board. The breaks below show that it holds something now.
+
+The form now holds the path itself, so the test of the page "Start" sends `/start` where it sent the word `start`.
+
+| Break | Noticed by |
+| --- | --- |
+| Any path counts | `signing_in_leads_to_no_foreign_place`, `signing_in_leads_back_to_the_page_that_takes_the_code` |
+| A backslash is allowed | `signing_in_leads_to_no_foreign_place` |
+| Control characters are allowed | the same |
+| The form is not checked | the same, and the one of the page "Start" |
+| The query is lost | `signing_in_leads_to_the_page_that_was_opened` |
+| A query too long for the form stays | the same |
+| A wrong key forgets the page | the same, and the one of the page "Start" |
+| The key of an agent forgets the page | the same |
+| Signing in always leads to the Board | the same, and the one of the page "Start" |
+| The address is not escaped in the page | `an_address_writes_nothing_into_the_page` |
+| "Sign in" on a page whose key has ended leads to the Board | the walk `words_stay_when_the_server_starts_again` |
+
+The break without escaping was not noticed at first: the server refuses such an address before it makes the page. Now the test sends it in the form.
+
+One test held the old way: `a_program_without_a_key_is_not_led_to_a_page` ended with a browser that is led from `/w/reports/a` to `/`. It now holds that the page for signing in stands at that address, keeps it and shows nothing of the workspace. What it says about programs is unchanged.
+
+All browser walks: `15 passed; 0 failed`, with one more step in `words_stay_when_the_server_starts_again`.
+
+`cargo xtask verify` after that: 1,369 tests passed, 0 failed, 180 ignored, and "verify passed". It ran with `XDG_CONFIG_HOME` set to an empty folder: on a computer whose owner is logged in, `no_store_is_an_error_that_helps` fails, because `command_line.rs` runs the program with the real settings of that person.

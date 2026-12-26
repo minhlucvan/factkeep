@@ -71,7 +71,7 @@ The server MUST NOT run code of a bundle. A runner SHALL run only the exact vers
 
 #### Scenario: Allowed but not approved
 - **WHEN** a runner allows a version that no person approved, and someone asks it
-- **THEN** nothing runs
+- **THEN** nothing runs, and both hear where a person approves it: on a server the page of the web app, elsewhere the command
 
 #### Scenario: A runner dies
 - **GIVEN** a runner that is killed while a script runs

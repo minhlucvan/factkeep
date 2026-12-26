@@ -41,6 +41,17 @@ The web app SHALL have a page that gives, for each way to begin, one text that w
 - **WHEN** a person chooses "A new project" and copies the text
 - **THEN** the text names this server and the order `new-project`
 
+### Requirement: Signing in leads to the page that was opened
+Whoever opens a page of the app without being signed in SHALL stand on that page, with its query, after signing in. Only a path of this app MUST count: anything else leads to the Board. The key MUST NOT get into an address or a log.
+
+#### Scenario: Someone follows a link before they sign in
+- **WHEN** a browser without a login opens a page of the app with a query, a wrong key comes first, and then a good one
+- **THEN** the person stands on that page with that query, and the key is in no address and no line of the log
+
+#### Scenario: A form names a foreign place
+- **WHEN** the form for signing in names another host, `//host`, a backslash, a control character or a path that is no page of the app
+- **THEN** signing in leads to the Board
+
 ### Requirement: An order comes from the program
 `start` SHALL print an order for an agent from the program itself. Text from a server or a workspace MUST be marked as information in it.
 

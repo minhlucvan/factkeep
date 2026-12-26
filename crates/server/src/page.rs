@@ -9,6 +9,7 @@ use axum::http::header::{CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, LOCATION
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Clock, Timestamp};
+use factkeep_review::field;
 use tokio::sync::Semaphore;
 
 use crate::Server;
@@ -16,6 +17,7 @@ use crate::body;
 use crate::caller::check_origin;
 use crate::keys::{hash, random};
 use crate::refused::Refused;
+use crate::web::{escaped, wanted};
 
 /// How long a person stays signed in.
 const LASTS_SECONDS: i64 = 7 * 24 * 60 * 60;
@@ -26,8 +28,6 @@ const QUIET_SECONDS: i64 = 8 * 60 * 60;
 const MOST_FOR_A_KEY: usize = 20;
 
 const SIGN_IN: &str = include_str!("sign-in.html");
-/// Where the page of a code leads back to. Only this one is known, so a form can send nobody to a foreign place.
-const TO_START: &str = "<input type=\"hidden\" name=\"to\" value=\"start\">";
 const WRONG: &str =
     "<p role=\"alert\">This key is not good. Look for a missing letter, or ask for a new key.</p>";
 
@@ -129,21 +129,19 @@ pub(crate) enum Asking {
     NoPerson,
 }
 
-/// The page that asks for a key, and then leads home or to the page "Start".
-pub(crate) fn ask_for_key(why: Asking, start: bool) -> Response {
+/// The page that asks for a key, and then leads to the page of the app that someone wanted, or home.
+pub(crate) fn ask_for_key(why: Asking, wanted: Option<&str>) -> Response {
     let (status, said) = match why {
         Asking::First => (StatusCode::OK, ""),
         Asking::Wrong => (StatusCode::UNAUTHORIZED, WRONG),
         Asking::NoPerson => (StatusCode::FORBIDDEN, NO_PERSON),
     };
-    let mut response = (
-        status,
-        SIGN_IN.replace("<!--wrong-->", said).replace("<!--to-->", if start { TO_START } else { "" }),
-    )
-        .into_response();
+    let to = wanted.map(|to| format!("<input type=\"hidden\" name=\"to\" value=\"{}\">", escaped(to)));
+    let page = SIGN_IN.replace("<!--wrong-->", said).replace("<!--to-->", &to.unwrap_or_default());
+    let mut response = (status, page).into_response();
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
-    // Nothing on it comes from anyone, so its own style may stand in it. No script runs.
+    // Only the address that was opened stands on it, as text, so its own style may stand in it. No script runs.
     let policy = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; \
                   base-uri 'none'";
     headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy));
@@ -165,16 +163,17 @@ pub(crate) async fn sign_in(
     let form = String::from_utf8_lossy(&form);
     // A key has only letters, digits and `_`, so nothing in it is encoded. Someone may paste spaces around it.
     let given = form.split('&').find_map(|pair| pair.strip_prefix("key="));
-    let start = form.split('&').any(|pair| pair == "to=start");
+    let to = field(&form, "to");
+    let to = to.as_deref().and_then(wanted);
     let secret = given.unwrap_or_default().trim_matches('+').to_owned();
     let Some(line) = server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await? else {
-        return Ok(ask_for_key(Asking::Wrong, start));
+        return Ok(ask_for_key(Asking::Wrong, to));
     };
     if !line.is_own() {
-        return Ok(ask_for_key(Asking::NoPerson, start));
+        return Ok(ask_for_key(Asking::NoPerson, to));
     }
     let token = server.sessions.start(line.id, server.clock())?;
-    lead(if start { "/start" } else { "/" }, server.sessions.header(&token, LASTS_SECONDS)?)
+    lead(to.unwrap_or("/"), server.sessions.header(&token, LASTS_SECONDS)?)
 }
 
 /// Ends the session of this browser.
@@ -187,8 +186,9 @@ pub(crate) async fn sign_out(
     lead("/", server.sessions.header("", 0)?)
 }
 
-fn lead(to: &'static str, cookie: HeaderValue) -> Result<Response, Refused> {
-    let headers = [(LOCATION, HeaderValue::from_static(to)), (SET_COOKIE, cookie)];
+fn lead(to: &str, cookie: HeaderValue) -> Result<Response, Refused> {
+    let to = HeaderValue::from_str(to).map_err(|_| Refused::broken("an address could not be written"))?;
+    let headers = [(LOCATION, to), (SET_COOKIE, cookie)];
     Ok((StatusCode::SEE_OTHER, headers).into_response())
 }
 
