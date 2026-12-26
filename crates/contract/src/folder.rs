@@ -17,6 +17,8 @@ pub struct Folder {
     /// What stays out, and why, for the person who reads the rule. It holds inside a part too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out: Vec<LeftOut>,
+    /// The login that keeps the folder in step, such as `agents/admin`. Nobody else can say which file a page is.
+    pub kept_by: Key,
 }
 
 /// A part of the folder that comes in.
@@ -52,6 +54,19 @@ pub struct FromFile {
     /// The SHA-256 of the bytes that last came from there, as 64 lower case hex digits. A version came from the folder
     /// if it holds these bytes, so nobody takes the change of a person for one of the folder.
     pub sha256: String,
+}
+
+impl FromFile {
+    pub(crate) fn problem(&self) -> Option<String> {
+        if !Folder::is_place(&self.folder) {
+            return Some(format!(
+                "`{}` is no place for the rule of a folder: use one such as `{}/shop`",
+                self.folder,
+                Folder::SCOPE
+            ));
+        }
+        path::problem([self.path.as_str()])
+    }
 }
 
 impl Folder {
@@ -111,7 +126,11 @@ mod tests {
 
     fn rule(path: &str, to: &str) -> Folder {
         let out = LeftOut { path: "raw".into(), why: "raw data".into() };
-        Folder { parts: vec![Part { path: path.into(), to: key(to), files: 41 }], out: vec![out] }
+        Folder {
+            parts: vec![Part { path: path.into(), to: key(to), files: 41 }],
+            out: vec![out],
+            kept_by: key("agents/admin"),
+        }
     }
 
     fn fact(value: Value) -> Fact {
@@ -129,7 +148,7 @@ mod tests {
 
     #[test]
     fn a_rule_that_leads_astray_is_refused() {
-        let none = Folder { parts: Vec::new(), out: Vec::new() };
+        let none = Folder { parts: Vec::new(), out: Vec::new(), kept_by: key("agents/admin") };
         for (wrong, says) in [
             (rule("../other", "notes"), "`..`"),
             (rule("/etc", "notes"), "empty name"),

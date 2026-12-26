@@ -83,6 +83,17 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         #[command(flatten)]
         claim: ClaimArg,
     },
+    /// Answer a question about a page, which ends its task. It changes no page
+    #[command(after_help = "Example: factkeep reply scratch/answer.md --rests-on notes/weekly@3")]
+    Reply {
+        /// The answer in Markdown, or - for standard input
+        file: PathBuf,
+        /// A page that the answer rests on, with the version that you read. Give it once for each
+        #[arg(long, value_name = "KEY@VERSION")]
+        rests_on: Vec<Source>,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
     /// Answer the question of a task, which is then open again. Only for a person who may approve
     #[command(after_help = "Example: factkeep answer sys/tasks/2026-12-26-1f0c/price 'Without tax' --saw 3")]
     Answer {

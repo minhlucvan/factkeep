@@ -6,9 +6,13 @@
 mod artifact;
 mod asking;
 mod claiming;
+mod day;
 mod error;
 pub mod files;
+mod folders;
 mod index;
+mod journal;
+mod members;
 mod names;
 mod playbooks;
 mod plugins;
@@ -20,11 +24,14 @@ mod steps;
 mod team;
 mod tips;
 mod triggering;
+mod under;
 pub mod workspace;
 mod writing;
 
 pub use error::{Error, Moved, Report};
 pub use factkeep_core::{MOST_PER_DAY, answer_problem};
+pub use members::is_quiet;
 pub use querying::{bundle_from, bundle_name, fingerprint, folder_of, read_bundle};
 pub use reviewing::{approved_version, is_approved};
 pub use team::Team;
+pub use under::answer_in_words;

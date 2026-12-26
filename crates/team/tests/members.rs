@@ -1,0 +1,274 @@
+//! What an agent may do here, and its first results.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod common;
+
+use common::{World, agent, ana, at, block_on, done, key, made, new, nothing};
+use factkeep_contract::{Act, Fact, Key, Kind, Stands, State, Status, Store, Version, Write};
+use factkeep_team::shapes::{
+    AgentLine, AskPage, Assign, ClaimAsk, GiveUp, Judge, Made, NewTask, Push, Reply, SetMember, TrialCount,
+    Who,
+};
+use factkeep_team::{Error, Team};
+use serde_json::json;
+
+over_both! {
+    one_that_only_sees_changes_nothing
+    one_that_only_sees_answers
+    the_place_counts_once_a_person_approved_it
+    a_place_that_nobody_can_read_is_refused
+    each_first_result_waits_for_a_yes
+    a_person_reads_five_results
+    a_result_that_was_sent_back_does_not_count
+    one_that_is_out_does_nothing
+    only_a_person_who_may_approve_decides
+}
+
+const PAGE: &str = "notes/weekly";
+
+/// The same world, where a file with a hash of `a` says that an agent only sees, `b` that it writes, and `c` nonsense.
+fn with_seats<S: Store>(world: World<S>) -> World<S> {
+    let read = |sha256: &str| {
+        let text = match &sha256[..1] {
+            "a" => "place = \"sees\"\n",
+            "b" => "place = \"writes\"\nwindow = false\n",
+            _ => "place = \"everywhere\"\n",
+        };
+        Ok(text.as_bytes().to_vec())
+    };
+    let team = Team::new(world.store.clone(), world.clock.clone()).with_reader(read);
+    World { team, ..world }
+}
+
+fn folder(name: &str, saw: Option<u64>, seat: &str) -> Made {
+    let files = json!({
+        "AGENTS.md": {"sha256": "d".repeat(64), "size": 9},
+        "agent.toml": {"sha256": seat.repeat(64), "size": 9},
+    });
+    let artifact = json!({"_artifact": {"title": name, "body": {"folder": files}}});
+    Made { key: key(name), saw: saw.map(Version), artifact }
+}
+
+/// Hands in the folder of an agent, as someone else.
+fn hand_in<S: Store>(world: &World<S>, saw: Option<u64>, seat: &str) -> Result<(), Error> {
+    let push = Push { artifacts: vec![folder("agents/reader", saw, seat)], ..nothing(None) };
+    world.push(&agent("admin"), &push).map(drop)
+}
+
+/// A world with an approved agent that only sees, and a page.
+fn sees<S: Store>(world: World<S>) -> World<S> {
+    let world = with_seats(world);
+    hand_in(&world, None, "a").unwrap();
+    world.judge("agents/reader", 1, Act::Approve);
+    let page = Push { artifacts: vec![made(PAGE, None, "Sales fell.")], ..nothing(None) };
+    world.push(&ana(), &page).unwrap();
+    world
+}
+
+fn code<T: std::fmt::Debug>(done: Result<T, Error>) -> &'static str {
+    done.unwrap_err().report().code
+}
+
+fn line<S: Store>(world: &World<S>, name: &str) -> AgentLine {
+    let all = block_on(world.team.agents(&ana(), &std::collections::BTreeSet::new())).unwrap().agents;
+    all.into_iter().find(|line| line.agent.as_str() == name).unwrap()
+}
+
+fn set<S: Store>(world: &World<S>, name: &str, stands: Stands) {
+    block_on(world.team.set_member(&ana(), &SetMember { agent: key(name), stands })).unwrap();
+}
+
+/// Scenario: agent-onboarding: One that only sees writes
+fn one_that_only_sees_changes_nothing<S: Store>(world: World<S>) {
+    let world = sees(world);
+    let (reader, team) = (agent("reader"), &world.team);
+    let plain = world.assign(vec![new("write")]).remove(0);
+    let before = world.last();
+    let page = Push { artifacts: vec![made("notes/mine", None, "Hello")], ..nothing(None) };
+    let refused = world.push(&reader, &page).unwrap_err();
+    assert_eq!(refused.report().code, "only_sees");
+    assert!(refused.to_string().contains("answer questions"), "{refused}");
+    assert_eq!(code(world.claim_named(&reader, &plain)), "only_sees");
+    assert_eq!(code(world.try_assign(&reader, vec![new("more")], None)), "only_sees");
+    let fact = Fact::new(json!(1), Kind::Asserted, Status::Proposed);
+    let write = Write { key: key("notes/number"), fact };
+    assert_eq!(code(block_on(team.write(&reader, vec![write], Vec::new()))), "only_sees");
+    let says = Judge {
+        key: key(PAGE),
+        saw: Version(1),
+        act: Act::Comment,
+        text: "Hm".into(),
+        at: None,
+        unmoved: Vec::new(),
+    };
+    assert_eq!(code(block_on(team.review(&reader, &says))), "only_sees");
+    assert_eq!(code(block_on(team.may_send(&reader))), "only_sees");
+    assert_eq!(world.last(), before, "something was stored");
+    // It is offered nothing that it may not take, and it still reads.
+    assert!(world.claim(&reader).is_none());
+    assert_eq!(block_on(team.inbox(&reader)).unwrap().ready_total, 0);
+    assert_eq!(block_on(team.inbox(&agent("writer"))).unwrap().ready_total, 1);
+}
+
+/// Scenario: agent-onboarding: One that only sees writes
+fn one_that_only_sees_answers<S: Store>(world: World<S>) {
+    let world = sees(world);
+    let (reader, team) = (agent("reader"), &world.team);
+    let ask = AskPage { page: at(PAGE, 1), agent: key("agents/reader"), question: "Why?".into() };
+    let question = block_on(team.ask_page(&ana(), &ask)).unwrap().question;
+    let claimed = world.claim(&reader).unwrap();
+    let note = "I read it later".into();
+    block_on(team.give_up(&reader, &GiveUp { held: claimed.held, note, drop: false })).unwrap();
+    let claimed = world.claim_named(&reader, &question).unwrap();
+    let held = block_on(team.renew(&reader, &claimed.held, None)).unwrap().held;
+    let reply = Reply { held, text: "The shop was closed.".into(), rests_on: vec![at(PAGE, 1)] };
+    block_on(team.reply(&reader, &reply)).unwrap();
+    assert_eq!(world.state(&question), State::Done);
+}
+
+/// Scenario: agent-onboarding: An agent changes itself
+fn the_place_counts_once_a_person_approved_it<S: Store>(world: World<S>) {
+    let world = with_seats(world);
+    let reader = agent("reader");
+    let write = |name: &str| {
+        world.push(&reader, &Push { artifacts: vec![made(name, None, "Hello")], ..nothing(None) }).map(drop)
+    };
+    hand_in(&world, None, "a").unwrap();
+    write("notes/one").unwrap();
+    assert_eq!(
+        (line(&world, "agents/reader").approved, line(&world, "agents/reader").waits),
+        (None, Some(Version(1)))
+    );
+    world.judge("agents/reader", 1, Act::Approve);
+    assert_eq!(code(write("notes/two")), "only_sees");
+    hand_in(&world, Some(1), "b").unwrap();
+    assert_eq!(code(write("notes/two")), "only_sees", "nobody approved the new place");
+    let shown = line(&world, "agents/reader");
+    assert_eq!((shown.approved, shown.waits), (Some(Version(1)), Some(Version(2))));
+    // Whoever loses every approval does not gain by it.
+    world.judge("agents/reader", 1, Act::Refuse);
+    assert_eq!(code(write("notes/two")), "only_sees");
+    world.judge("agents/reader", 2, Act::Approve);
+    write("notes/two").unwrap();
+    let shown = line(&world, "agents/reader");
+    assert_eq!((shown.approved, shown.waits, shown.seat.window), (Some(Version(2)), None, false));
+}
+
+fn a_place_that_nobody_can_read_is_refused<S: Store>(world: World<S>) {
+    let world = with_seats(world);
+    let refused = hand_in(&world, None, "c").unwrap_err().to_string();
+    assert!(refused.contains("agent.toml") && refused.contains("everywhere"), "{refused}");
+    // Someone wrote it past the team, and a person approved it. Then it is held to the least.
+    let Made { key: name, artifact, .. } = folder("agents/reader", None, "c");
+    world.put(name.as_str(), Fact::new(artifact, Kind::Derived, Status::Proposed));
+    world.judge("agents/reader", 1, Act::Approve);
+    let page = Push { artifacts: vec![made("notes/mine", None, "Hello")], ..nothing(None) };
+    let refused = world.push(&agent("reader"), &page).unwrap_err().to_string();
+    assert!(refused.contains("agent.toml"), "{refused}");
+}
+
+/// The writer does a new task and gives a page. Gives the task.
+fn gives<S: Store>(world: &World<S>, name: &str) -> Key {
+    let task = world.assign(vec![new(name)]).remove(0);
+    let claimed = world.claim_named(&agent("writer"), &task).unwrap();
+    let push = Push { artifacts: vec![made(&format!("notes/{name}"), None, "Hello")], ..done(&claimed.held) };
+    world.push(&agent("writer"), &push).unwrap();
+    task
+}
+
+const ON_TRIAL: Stands = Stands::Trial { results: 5 };
+
+/// Scenario: agent-onboarding: Five results
+fn each_first_result_waits_for_a_yes<S: Store>(world: World<S>) {
+    set(&world, "agents/writer", ON_TRIAL);
+    let tasks = world.assign(vec![new("write"), common::after("send", &["write"])]);
+    let claimed = world.claim_named(&agent("writer"), &tasks[0]).unwrap();
+    assert!(claimed.on_trial);
+    let push = Push { artifacts: vec![made("notes/offer", None, "Buy")], ..done(&claimed.held) };
+    world.push(&agent("writer"), &push).unwrap();
+    assert!(world.claim(&agent("sender")).is_none(), "nobody has read it");
+    let board = block_on(world.team.task(&ana(), &tasks[0])).unwrap();
+    assert_eq!(board.line.line.decide, [at("notes/offer", 1)]);
+    world.judge("notes/offer", 1, Act::Approve);
+    assert!(world.claim(&agent("sender")).is_some());
+    // One that gives nothing ends as before.
+    let told = world.assign(vec![new("tell")]).remove(0);
+    world.finish(&agent("writer"), &told);
+    assert_eq!(world.state(&told), State::Done);
+
+    set(&world, "agents/writer", Stands::Team);
+    let task = gives(&world, "later");
+    assert!(!world.task(&task).needs_yes, "it is in the team now");
+}
+
+/// Scenario: agent-onboarding: Five results
+fn a_person_reads_five_results<S: Store>(world: World<S>) {
+    gives(&world, "before");
+    world.judge("notes/before", 1, Act::Approve);
+    world.later(1);
+    set(&world, "agents/writer", ON_TRIAL);
+    let count = |good, decide| Some(TrialCount { results: 5, good, sent_back: 0, decide });
+    assert_eq!(line(&world, "agents/writer").trial, count(0, false), "what it did before does not count");
+    for number in 0..5 {
+        world.later(1);
+        let name = format!("page-{number}");
+        gives(&world, &name);
+        assert_eq!(line(&world, "agents/writer").trial, count(number, false), "nobody has read this one");
+        world.judge(&format!("notes/{name}"), 1, Act::Approve);
+    }
+    assert_eq!(line(&world, "agents/writer").trial, count(5, true));
+    // Until the person decides, the next one waits too.
+    assert!(world.task(&gives(&world, "sixth")).needs_yes);
+    world.later(1);
+    set(&world, "agents/writer", ON_TRIAL);
+    assert_eq!(line(&world, "agents/writer").trial, count(0, false), "five more");
+    set(&world, "agents/writer", Stands::Team);
+    assert_eq!(line(&world, "agents/writer").trial, None);
+}
+
+/// Scenario: agent-onboarding: It is sent back
+fn a_result_that_was_sent_back_does_not_count<S: Store>(world: World<S>) {
+    set(&world, "agents/writer", ON_TRIAL);
+    let task = gives(&world, "offer");
+    world.judge("notes/offer", 1, Act::Refuse);
+    let trial = |good, sent_back| Some(TrialCount { results: 5, good, sent_back, decide: false });
+    assert_eq!(line(&world, "agents/writer").trial, trial(0, 1));
+    let claimed = world.claim_named(&agent("writer"), &task).unwrap();
+    assert!(claimed.task.note.contains("Not yet"), "{}", claimed.task.note);
+    let push = Push { artifacts: vec![made("notes/offer", Some(1), "Better")], ..done(&claimed.held) };
+    world.push(&agent("writer"), &push).unwrap();
+    assert_eq!(line(&world, "agents/writer").trial, trial(0, 1));
+    world.judge("notes/offer", 2, Act::Approve);
+    assert_eq!(line(&world, "agents/writer").trial, trial(1, 0));
+}
+
+/// Scenario: agent-onboarding: Five results
+fn one_that_is_out_does_nothing<S: Store>(world: World<S>) {
+    let task = world.assign(vec![new("write")]).remove(0);
+    let claimed = world.claim_named(&agent("writer"), &task).unwrap();
+    set(&world, "agents/writer", Stands::Out);
+    let before = world.last();
+    assert_eq!(code(world.push(&agent("writer"), &done(&claimed.held))), "out");
+    let claim = ClaimAsk::default();
+    assert_eq!(code(block_on(world.team.claim(&agent("writer"), &claim))), "out");
+    let more = Assign { tasks: vec![NewTask { needs_yes: true, ..new("more") }], from: None };
+    assert_eq!(code(block_on(world.team.assign(&agent("writer"), &more))), "out");
+    assert_eq!(world.last(), before);
+    set(&world, "agents/writer", Stands::Team);
+    world.push(&agent("writer"), &done(&claimed.held)).unwrap();
+}
+
+fn only_a_person_who_may_approve_decides<S: Store>(world: World<S>) {
+    let set = |who: &Who, name: &str, stands| {
+        let ask = SetMember { agent: key(name), stands };
+        code(block_on(world.team.set_member(who, &ask)))
+    };
+    let bo = common::who("people/bo", factkeep_team::shapes::Role::Work, "page");
+    assert_eq!(set(&agent("writer"), "agents/writer", Stands::Team), "forbidden");
+    assert_eq!(set(&bo, "agents/writer", Stands::Team), "forbidden");
+    assert_eq!(set(&ana(), "people/bo", Stands::Out), "invalid");
+    assert_eq!(set(&ana(), "agents/writer", Stands::Trial { results: 0 }), "invalid");
+    let member =
+        Write { key: key("sys/agents/writer"), fact: Fact::new(json!(1), Kind::Asserted, Status::Supported) };
+    assert!(block_on(world.team.write(&ana(), vec![member], Vec::new())).is_err());
+}

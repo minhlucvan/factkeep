@@ -15,18 +15,27 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavio
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::heard::Heard;
+
 /// Starts every key, so that a tool that looks for secrets can find a lost one.
 const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 3] = [
+const STEPS: [&str; 5] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
     ) STRICT",
     "ALTER TABLE keys ADD COLUMN parent TEXT; ALTER TABLE keys ADD COLUMN owner TEXT",
     "ALTER TABLE keys ADD COLUMN computer TEXT",
+    "CREATE TABLE heard (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (workspace, name)
+    ) STRICT, WITHOUT ROWID",
+    "CREATE TABLE seen (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, page TEXT NOT NULL, upto INTEGER NOT NULL,
+        PRIMARY KEY (workspace, name, page)
+    ) STRICT, WITHOUT ROWID",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. There are never more than two above.
@@ -122,6 +131,7 @@ impl KeyLine {
 pub struct Keys {
     connection: Mutex<Connection>,
     clock: Clock,
+    heard: Mutex<Heard>,
 }
 
 impl Keys {
@@ -152,10 +162,18 @@ impl Keys {
                 .map_err(failed)?;
         }
         update.commit().map_err(failed)?;
-        Ok(Self { connection: Mutex::new(connection), clock })
+        Ok(Self { connection: Mutex::new(connection), clock, heard: Mutex::default() })
     }
 
-    fn lock(&self) -> MutexGuard<'_, Connection> {
+    pub(crate) fn now(&self) -> Timestamp {
+        (self.clock)()
+    }
+
+    pub(crate) fn heard(&self) -> MutexGuard<'_, Heard> {
+        self.heard.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
         self.connection.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -462,7 +480,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn failed(error: rusqlite::Error) -> Error {
+pub(crate) fn failed(error: rusqlite::Error) -> Error {
     let advice = match error.sqlite_error_code() {
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => "restore it from a backup",
         Some(ErrorCode::DatabaseBusy) => "another program is holding it: try again",
@@ -529,6 +547,39 @@ mod tests {
 
     fn open(path: &Path) -> Result<Keys, Error> {
         Keys::open(path, Arc::new(|| Timestamp::from_millis(2_000).unwrap()))
+    }
+
+    #[test]
+    fn a_name_is_heard_to_the_minute_and_stays_known() {
+        use std::sync::atomic::{AtomicI64, Ordering};
+
+        let folder = Place::new();
+        let path = folder.0.join("keys.db");
+        let time = Arc::new(AtomicI64::new(1_000_000));
+        let read = Arc::clone(&time);
+        let clock: Clock = Arc::new(move || Timestamp::from_millis(read.load(Ordering::SeqCst)).unwrap());
+        let keys = Keys::open(&path, Arc::clone(&clock)).unwrap();
+        let (line, _) = keys.add("acme", &Key::parse("agents/reader").unwrap(), Role::Work, None).unwrap();
+        let ask = || {
+            if keys.is_time_to_hear(&line) {
+                keys.hear(&line).unwrap();
+            }
+        };
+        let heard =
+            |keys: &Keys| keys.heard_in("acme").unwrap().get("agents/reader").map(|at| at.as_millis());
+        assert_eq!(heard(&keys), None);
+        ask();
+        time.fetch_add(30_000, Ordering::SeqCst);
+        ask();
+        assert_eq!(heard(&keys), Some(1_000_000), "not each request is written down");
+        time.fetch_add(40_000, Ordering::SeqCst);
+        ask();
+        // The clock was an hour ahead, and is right again.
+        time.fetch_sub(3_600_000, Ordering::SeqCst);
+        assert_eq!(heard(&keys), Some(1_070_000));
+        ask();
+        assert_eq!(heard(&Keys::open(&path, clock).unwrap()), Some(1_070_000 - 3_600_000));
+        assert!(keys.heard_in("beta").unwrap().is_empty());
     }
 
     /// Scenario: server: A server is updated

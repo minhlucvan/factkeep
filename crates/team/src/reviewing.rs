@@ -25,7 +25,7 @@ impl<S: Store> Team<S> {
     pub async fn review(&self, who: &Who, judge: &Judge) -> Result<Decided, Error> {
         let Judge { key, saw, act, text, at, unmoved } = judge;
         match act {
-            Act::Comment => self.may_work(who, "saying something about a version")?,
+            Act::Comment => self.may_work(who, "saying something about a version").await?,
             Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
         }
         too_long(text, "the text")?;
@@ -112,7 +112,8 @@ impl<S: Store> Team<S> {
             expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
                 let at = Dependency { key, version: done.versions[0] };
-                return Ok(Decided { at, opened: no.opened, begun: no.begun });
+                let No { opened, begun, opened_tasks, begun_tasks, .. } = no;
+                return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks });
             }
         }
         Err(Error::Busy)

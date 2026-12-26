@@ -156,7 +156,11 @@ impl World {
         let calls = Calls::default();
         let space =
             Space { store, reading: Mutex::default(), writing: Mutex::default(), calls: calls.clone() };
-        let rule = Folder { parts: vec![part("notes", "wiki/notes")], out: Vec::new() };
+        let rule = Folder {
+            parts: vec![part("notes", "wiki/notes")],
+            out: Vec::new(),
+            kept_by: key("agents/admin"),
+        };
         let world = Self { home, space, kept: Kept(Mutex::default(), calls), rule };
         world.allow();
         for (path, bytes) in files {
@@ -180,9 +184,13 @@ impl World {
     }
 
     fn try_with(&self, how: How) -> Result<Round, Error> {
+        self.try_by(&agent(), how)
+    }
+
+    fn try_by(&self, by: &Author, how: How) -> Result<Round, Error> {
         let (root, state) = (self.root(), self.home.path().join("state"));
         let place = Place { name: "shop", root: &root, state: &state, space: "test" };
-        block_on(round(&self.space, &self.kept, &place, &agent(), how))
+        block_on(round(&self.space, &self.kept, &place, by, how))
     }
 
     fn try_round(&self) -> Result<Round, Error> {
@@ -697,6 +705,11 @@ fn a_name_leads_outside() {
     let round = world.round();
     assert!(round.written.is_empty(), "{round:?}");
     assert_eq!(round.waits.len(), bad.len() + 1, "{round:?}");
+    // The next look still says so, until the page is another one.
+    assert_eq!(world.round().waits, round.waits);
+    let good = world.versions("wiki/notes/real").pop().unwrap().fact;
+    world.write("wiki/notes/thief", Fact { value: "a number".into(), ..good });
+    assert_eq!(world.round().waits.len(), bad.len());
     let after = everything(world.home.path());
     let state = world.home.path().join("state");
     let files = |all: BTreeMap<PathBuf, Vec<u8>>| -> Vec<_> {
@@ -985,7 +998,10 @@ fn a_page_names_the_file_of_another() {
     world.claim("wiki/notes/real", forged, "attack");
     for _ in 0..2 {
         let round = world.assert_quiet();
-        assert!(why(&round, "notes/real.md").contains(forged), "{round:?}");
+        let says = |key: &str, why: &str| {
+            round.waits.iter().any(|one| one.key.as_ref().unwrap().as_str() == key && one.why.contains(why))
+        };
+        assert!(says("wiki/notes/real", forged) && says("wiki/notes/thief", "another one"), "{round:?}");
         assert_eq!(everything(&world.root()).len(), 2, "only the folder and its one file");
     }
     // The next change of the file does not lose that text, and asks.
@@ -1175,6 +1191,25 @@ fn someone_types_before_a_file_goes_to_the_trash() {
     let round = world.round();
     assert_eq!((round.again, round.files_away), (vec!["notes/a.md".to_owned()], vec![]));
     assert_eq!((world.file("notes/a.md"), world.trash().len()), ("typed".into(), 0));
+}
+
+/// A person approved who keeps the folder in step. Nobody else sends or writes anything.
+#[test]
+fn another_login_keeps_nothing() {
+    let world = World::new(&[("notes/a.md", b"one")]);
+    world.round();
+    world.save("notes/a.md", "two");
+    let before = (world.commits(), everything(world.home.path()));
+    let nobody = Author { person: Some("ana".into()), ..Author::default() };
+    for by in [Author { agent: Some("agents/other".into()), ..agent() }, nobody] {
+        for dry in [true, false] {
+            let refused = world.try_by(&by, How { dry, ..how() }).unwrap_err();
+            assert!(matches!(&refused, Error::NotKeeper(_)), "{refused:?}");
+            assert!(refused.to_string().contains("agents/admin"), "{refused}");
+        }
+    }
+    assert!((world.commits(), everything(world.home.path())) == before, "something changed");
+    assert_eq!(world.round().sent, ["notes/a.md"]);
 }
 
 /// Someone writes a number where a page was. That is no wish to lose the file.

@@ -5,7 +5,7 @@ Usage: factkeep [OPTIONS] <COMMAND>
 Commands. A key is like team/spend. team/ is all below:
   get      Show facts by key, all, or a linked page
     factkeep get team/spend
-  find     Find facts by words. Also --scope team/ --status stale --kind derived
+  find     Find by words. Also --scope team/ --status stale --kind derived
     factkeep find spend
   check    What needs attention
     factkeep check team/
@@ -19,7 +19,7 @@ Commands. A key is like team/spend. team/ is all below:
   apply    Write many changes, all or none, from a file or -
     factkeep apply batch.json
   history  KEY: every version
-  link     KEY SOURCE: rest a fact on one more
+  link     KEY SOURCE: add a source
   mv       FROM TO: move a fact, with every link
   due      Facts to look at again
   init     --store vault://./knowledge: start here
@@ -41,12 +41,13 @@ For a team. Each --help has an example:
   approve  KEY --saw N: accept it
   refuse   KEY WHY --saw N
   give-up  Give it back
+  reply    Answer on a page
   assign   Give out tasks
   outbox   What you asked for
   claim    Without a folder
   tips     What was learned
   playbook list, show, start, skip, stop
-  query    TOOL 'QUESTION': ask a tool
+  query    TOOL 'QUESTION'
   runner   Answer for tools
   plugin   test FOLDER: try tools
   agent    pull NAME: get an agent

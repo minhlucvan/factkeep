@@ -35,6 +35,9 @@ pub(crate) struct Index {
     pub upto: CommitId,
     /// Each file or page, by its path in the folder.
     pub files: BTreeMap<String, Known>,
+    /// Each page that gets no file, with the path that it says it has, and why. It is said again until the page changes.
+    #[serde(default)]
+    pub refused: BTreeMap<Key, (String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

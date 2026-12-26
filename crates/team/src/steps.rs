@@ -6,7 +6,7 @@ use factkeep_contract::{
     Act, At, Dependency, Expected, Input, Key, Lock, Record, Review, Run, State, Stays, StepOf, Store, Task,
     Version, Write,
 };
-use factkeep_core::{Verdicts, barred, counts_as, has_begun, is_stuck, passed_on, stands_by, verdicts};
+use factkeep_core::{Verdicts, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on, verdicts};
 
 use crate::Error;
 use crate::asking::too_long;
@@ -38,6 +38,8 @@ pub(crate) struct No {
     pub expected: BTreeMap<Key, Option<Version>>,
     pub opened: Vec<StepAt>,
     pub begun: Vec<StepAt>,
+    pub opened_tasks: Vec<Key>,
+    pub begun_tasks: Vec<Key>,
 }
 
 /// What people said about an artifact, and the newest version of it and of the decision.
@@ -85,9 +87,8 @@ impl<S: Store> Team<S> {
     pub(crate) async fn first(&self, before: &BTreeMap<Key, Task>) -> Result<First, Error> {
         let steps = || before.values().filter_map(whole);
         let runs = self.runs_at(steps().map(|step| step.run.clone()).collect()).await?;
-        let needs = before.values().filter(|task| whole(task).is_some_and(|step| step.needs_yes));
-        let gives = needs.filter_map(whole).flat_map(|step| step.gives.iter().cloned()).collect();
-        let judged = self.judged(gives).await?;
+        let gave = before.values().flat_map(waits_for).map(|one| one.key).collect();
+        let judged = self.judged(gave).await?;
         let mut first = First::default();
         for (key, task) in before {
             let step = whole(task);
@@ -96,8 +97,8 @@ impl<S: Store> Team<S> {
             });
             let mut given = if skipped { Vec::new() } else { task.outputs.clone() };
             let mut open = Vec::new();
-            if let Some(step) = step.filter(|step| step.needs_yes && !skipped && task.state == State::Done) {
-                for one in stands_by(step, &task.outputs) {
+            if !skipped && task.state == State::Done {
+                for one in waits_for(task) {
                     let Some(judged) = judged.get(&one.key) else { continue };
                     first.unmoved.push(judged.decision.clone());
                     given.retain(|output| output.key != one.key);
@@ -161,12 +162,21 @@ impl<S: Store> Team<S> {
     ) -> Result<Vec<Expected>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
         let Some(step) = task.step.as_mut().filter(|step| !step.part) else {
-            return match stays.keys().next() {
-                Some(key) => wrong(format!(
+            if let Some(key) = stays.keys().next() {
+                return wrong(format!(
                     "`stays` names `{key}`, and this task is no step of a run, so it promised nothing: leave that out"
-                )),
-                None => Ok(Vec::new()),
-            };
+                ));
+            }
+            if task.needs_yes && task.outputs.is_empty() {
+                return wrong(
+                    "this task needs the yes of a person, and it gave nothing that a person could approve: push a \
+                     result, or give the task back and say why there is none"
+                        .into(),
+                );
+            }
+            let gave = waits_for(task);
+            let judged = self.judged(gave.iter().map(|one| one.key.clone()).collect()).await?;
+            return not_refused(&gave, &judged);
         };
         let gave = |key: &Key| task.outputs.iter().any(|output| output.key == *key);
         for (key, why) in stays {
@@ -199,7 +209,8 @@ impl<S: Store> Team<S> {
                 missing.join(", ")
             ));
         }
-        let judged = self.judged(step.gives.iter().cloned().collect()).await?;
+        let given = task.outputs.iter().map(|one| one.key.clone());
+        let judged = self.judged(step.gives.iter().cloned().chain(given).collect()).await?;
         step.stays.clear();
         for (key, why) in stays {
             let Some(version) = judged.get(key).and_then(|judged| judged.newest) else {
@@ -214,24 +225,12 @@ impl<S: Store> Team<S> {
             .iter()
             .map(|one| Expected { key: one.key.clone(), version: Some(one.version) })
             .collect();
-        if step.needs_yes {
-            for one in stands_by(step, &task.outputs) {
-                let Some(judged) = judged.get(&one.key) else { continue };
-                if judged.said.get(&one.version).is_some_and(|(act, _)| *act == Act::Refuse) {
-                    return wrong(format!(
-                        "a person refused `{}@{}`, so the step cannot end with it: read what they said, and push a \
-                         better version",
-                        one.key, one.version.0
-                    ));
-                }
-                unmoved.push(judged.decision.clone());
-            }
-        }
+        unmoved.extend(not_refused(&waits_for(task), &judged)?);
         Ok(unmoved)
     }
 
-    /// Works out what a no does: it opens each step again that needs a yes and stands by this version, unless a task
-    /// after it has begun.
+    /// Works out what a no does: it opens each task again that needs a yes and gave this version, or as a step stands by
+    /// it, unless a task after it has begun.
     pub(crate) async fn no(&self, who: &Who, about: &Dependency, words: &str) -> Result<No, Error> {
         self.refresh().await?;
         let mut no = No::default();
@@ -239,7 +238,12 @@ impl<S: Store> Team<S> {
         if concerned.is_empty() {
             return Ok(no);
         }
-        let all = self.index().same_runs(&concerned);
+        let all = {
+            let index = self.index();
+            let mut all = index.same_runs(&concerned);
+            all.extend(concerned.iter().flat_map(|key| index.next_of(key)));
+            all
+        };
         let found = self.newest(all.into_iter().chain(concerned.iter().cloned()).collect()).await?;
         let tasks: BTreeMap<&Key, Task> =
             found.iter().filter_map(|(key, record)| Some((key, Task::read(&record.fact)?))).collect();
@@ -248,43 +252,55 @@ impl<S: Store> Team<S> {
         for key in &concerned {
             let Some(task) = tasks.get(key) else { continue };
             no.expected.insert(key.clone(), found.get(key).map(|record| record.version));
-            let Some(step) = whole(task).filter(|step| step.needs_yes && task.state == State::Done) else {
-                continue;
-            };
-            let Some((version, run)) = runs.get(&step.run) else { continue };
-            no.expected.insert(step.run.clone(), Some(*version));
-            if run.stopped.is_some()
-                || run.skipped.contains_key(&step.name)
-                || !stands_by(step, &task.outputs).contains(about)
-            {
+            if task.state != State::Done || !waits_for(task).contains(about) {
                 continue;
             }
-            let (mut begun, mut late) = (BTreeSet::new(), Vec::new());
-            for (next, after) in after(key, step, run, &tasks) {
+            let step = whole(task);
+            let nexts = if let Some(step) = step {
+                let Some((version, run)) = runs.get(&step.run) else { continue };
+                no.expected.insert(step.run.clone(), Some(*version));
+                if run.stopped.is_some() || run.skipped.contains_key(&step.name) {
+                    continue;
+                }
+                after(key, step, run, &tasks)
+            } else {
+                let next = tasks.iter().filter(|(_, next)| next.after.contains(key));
+                next.map(|(next, task)| (*next, task)).collect()
+            };
+            let (mut begun, mut begun_tasks, mut late) = (BTreeSet::new(), Vec::new(), Vec::new());
+            for (next, after) in nexts {
                 no.expected.insert(next.clone(), found.get(next).map(|record| record.version));
-                let Some(other) = &after.step else { continue };
                 // What it split off goes on, so it has given something.
-                let split = tasks.values().any(|task| {
-                    task.question.is_none()
-                        && !matches!(task.state, State::Dropped(_))
-                        && task
-                            .step
-                            .as_ref()
-                            .is_some_and(|part| part.part && part.run == other.run && part.name == other.name)
-                });
+                let split = match whole(after) {
+                    Some(other) => tasks.values().any(|task| {
+                        task.question.is_none()
+                            && !matches!(task.state, State::Dropped(_))
+                            && task.step.as_ref().is_some_and(|part| {
+                                part.part && part.run == other.run && part.name == other.name
+                            })
+                    }),
+                    None => after.asked > 0,
+                };
                 if has_begun(&after.state, split || !after.outputs.is_empty(), self.now()) {
-                    begun.insert(at(other));
+                    match whole(after) {
+                        Some(other) => _ = begun.insert(at(other)),
+                        None => begun_tasks.push(next.clone()),
+                    }
                 } else if matches!(after.state, State::Claimed(_)) {
                     // Its claim ran out. Whoever had it could still end it if nobody took it from them.
                     let free = Task { state: State::Open, ..after.clone() };
                     late.push(Write { key: next.clone(), fact: free.fact() });
                 }
             }
-            if !begun.is_empty() {
+            if !begun.is_empty() || !begun_tasks.is_empty() {
                 no.begun.extend(begun);
+                no.begun_tasks.extend(begun_tasks);
                 continue;
             }
-            no.opened.push(at(step));
+            match step {
+                Some(step) => no.opened.push(at(step)),
+                None => no.opened_tasks.push(key.clone()),
+            }
             no.writes.extend(late);
             no.writes.push(Write { key: key.clone(), fact: opened(task, who, about, words).fact() });
         }
@@ -379,10 +395,15 @@ pub(crate) fn way_out(stuck: &[Dependency], is_free: bool) -> Option<String> {
     ))
 }
 
-/// Says with the reason why a step waits for a person how often its result was refused, because a try that ended
+/// How often a person refused what a task gave.
+pub(crate) fn noes(task: &Task) -> usize {
+    task.earlier.len() + task.step.as_ref().map_or(0, |step| step.earlier.len())
+}
+
+/// Says with the reason why a task waits for a person how often its result was refused, because a try that ended
 /// without a result counts too.
-pub(crate) fn with_noes(why: String, step: Option<&StepOf>) -> String {
-    match step.map_or(0, |step| step.earlier.len()) {
+pub(crate) fn with_noes(why: String, noes: usize) -> String {
+    match noes {
         0 => why,
         1 => format!("{why}, and a person refused what it gave once in all"),
         times => format!("{why}, and a person refused what it gave {times} times in all"),
@@ -393,13 +414,36 @@ fn at(step: &StepOf) -> StepAt {
     StepAt { run: step.run.clone(), step: step.name.clone() }
 }
 
-/// The task of a step after a person refused what it gave.
+/// What this task gave and a person must approve before it has passed.
+fn waits_for(task: &Task) -> Vec<Dependency> {
+    needs_a_yes(task.step.as_ref(), task.needs_yes, &task.outputs)
+}
+
+/// Refuses to end a task with something that a person refused. Else gives what must not have moved.
+fn not_refused(gave: &[Dependency], judged: &BTreeMap<Key, Judged>) -> Result<Vec<Expected>, Error> {
+    let mut unmoved = Vec::new();
+    for one in gave {
+        let Some(judged) = judged.get(&one.key) else { continue };
+        if judged.said.get(&one.version).is_some_and(|(act, _)| *act == Act::Refuse) {
+            return Err(Error::Invalid(format!(
+                "a person refused `{}@{}`, so this cannot end with it: read what they said, and push a better version",
+                one.key, one.version.0
+            )));
+        }
+        unmoved.push(judged.decision.clone());
+    }
+    Ok(unmoved)
+}
+
+/// The task after a person refused what it gave.
 fn opened(task: &Task, who: &Who, about: &Dependency, words: &str) -> Task {
     let mut task = task.clone();
     task.outputs.retain(|output| output != about);
     if let Some(step) = &mut task.step {
         step.stays.retain(|one| one.key != about.key);
         step.earlier.push(about.clone());
+    } else {
+        task.earlier.push(about.clone());
     }
     let said = format!("{} refused `{}@{}`: {words}", who.name, about.key, about.version.0);
     let last = [task.note.as_str(), &said].into_iter().filter(|text| !text.is_empty());

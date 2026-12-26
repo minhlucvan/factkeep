@@ -11,7 +11,7 @@ use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, Decided, GiveUp,
     Held, Inbox, Judge, Line, Outbox, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query,
-    Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk, ToolList,
+    Reply, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk, ToolList,
     TriggerAsk, Triggered, Who,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
@@ -420,6 +420,13 @@ impl Office {
         match &self.side {
             Side::Here { team, who, .. } => block_on(team.ask(who, ask)).map_err(|error| refused(&error)),
             Side::There(client) => Self::ask_there(client, "ask", ask),
+        }
+    }
+
+    pub fn reply(&self, ask: &Reply) -> Answered<Line> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.reply(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => Self::ask_there(client, "reply", ask),
         }
     }
 

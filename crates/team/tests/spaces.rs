@@ -8,7 +8,7 @@ use factkeep_contract::{
     Act, Expected, Fact, Folder, FromFile, Kind, LeftOut, Member, Part, Stands, Status, Store, Version, Write,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{Judge, Push, Who};
+use factkeep_team::shapes::{Judge, Made, Push, Who};
 
 use serde_json::json;
 
@@ -18,6 +18,8 @@ over_both! {
     a_person_approves_the_rule_of_a_folder
     nobody_writes_who_is_in_the_team
     a_page_stays_the_file_that_it_was
+    only_the_keeper_says_which_file_a_page_is
+    a_page_goes_to_another_folder_only_through_both_keepers
 }
 
 fn write<S: Store>(
@@ -35,7 +37,7 @@ fn write<S: Store>(
 fn a_person_approves_the_rule_of_a_folder<S: Store>(world: World<S>) {
     let part = Part { path: "Notes/Weekly".into(), to: key("notes"), files: 41 };
     let out = LeftOut { path: "raw".into(), why: "raw data".into() };
-    let rule = Folder { parts: vec![part], out: vec![out] }.to_value();
+    let rule = Folder { parts: vec![part], out: vec![out], kept_by: key("agents/admin") }.to_value();
     let admin = agent("admin");
     let sure = write(&world, &admin, RULE, rule.clone(), Status::Supported);
     assert!(matches!(sure, Err(Error::Forbidden { .. })), "{sure:?}");
@@ -64,12 +66,119 @@ fn nobody_writes_who_is_in_the_team<S: Store>(world: World<S>) {
     }
 }
 
+/// Approves a rule that names who keeps this folder in step.
+fn keep<S: Store>(world: &World<S>, rule: &str, by: &str) {
+    let part = Part { path: "Notes".into(), to: key("notes"), files: 1 };
+    let value = Folder { parts: vec![part], out: Vec::new(), kept_by: key(by) }.to_value();
+    let version = world.put(rule, Fact::new(value, Kind::Derived, Status::Proposed));
+    world.judge(rule, version.0, Act::Approve);
+}
+
+/// A page that says which file it is.
+fn of_file(name: &str, saw: Option<u64>, text: &str, folder: &str, path: &str) -> Made {
+    let mut made = made(name, saw, text);
+    let file = FromFile { folder: key(folder), path: path.into(), sha256: "0f".repeat(32) };
+    made.artifact["_artifact"]["from_file"] = json!(file);
+    made
+}
+
+/// Writes it in every way there is. All must agree, and with a refusal nothing was written.
+fn refused_everywhere<S: Store>(world: &World<S>, who: &Who, made: &Made, says: &str) {
+    let before = world.last();
+    let write = Write {
+        key: made.key.clone(),
+        fact: Fact::new(made.artifact.clone(), Kind::Derived, Status::Proposed),
+    };
+    let saw = made.saw;
+    let expected = vec![Expected { key: made.key.clone(), version: saw }];
+    let written = block_on(world.team.write(who, vec![write.clone()], expected)).unwrap_err().to_string();
+    assert!(written.contains(says), "{written}");
+    let blind = block_on(world.team.write(who, vec![write], Vec::new())).unwrap_err().to_string();
+    assert!(blind.contains("no expected version"), "{blind}");
+    if made.artifact["_artifact"]["from_file"].is_object() {
+        let push = Push { artifacts: vec![made.clone()], ..nothing(None) };
+        let pushed = world.push(who, &push).unwrap_err().to_string();
+        assert!(pushed.contains(says), "{pushed}");
+    }
+    assert_eq!(world.last(), before);
+}
+
+fn only_the_keeper_says_which_file_a_page_is<S: Store>(world: World<S>) {
+    let (admin, writer) = (agent("admin"), agent("writer"));
+    let page = |saw, path: &str| of_file("notes/weekly", saw, "Words", RULE, path);
+    let push = |made: &Made| Push { artifacts: vec![made.clone()], ..nothing(None) };
+    let says = "only the login that keeps `sys/folders/shop` in step";
+    // Nobody approved who keeps it, also if the rule is there.
+    refused_everywhere(&world, &admin, &page(None, "a.md"), says);
+    let rule = Folder {
+        parts: vec![Part { path: "Notes".into(), to: key("notes"), files: 1 }],
+        out: Vec::new(),
+        kept_by: key("agents/writer"),
+    };
+    write(&world, &writer, RULE, rule.to_value(), Status::Proposed).unwrap();
+    refused_everywhere(&world, &writer, &page(None, "a.md"), says);
+
+    keep(&world, "sys/folders/shop", "agents/admin");
+    for who in [&writer, &ana()] {
+        refused_everywhere(&world, who, &page(None, "a.md"), says);
+    }
+    world.push(&admin, &push(&page(None, "a.md"))).unwrap();
+    // Another path, another hash, and none at all.
+    refused_everywhere(&world, &writer, &page(Some(1), "b.md"), says);
+    let mut other = page(Some(1), "a.md");
+    other.artifact["_artifact"]["from_file"]["sha256"] = json!("1e".repeat(32));
+    refused_everywhere(&world, &writer, &other, says);
+    refused_everywhere(&world, &writer, &made("notes/weekly", Some(1), "Words"), says);
+    let number = write_over(&world, &writer, 1, json!(1));
+    assert!(number.unwrap_err().to_string().contains(says));
+    let fact = json!({"key": "notes/weekly", "saw": 1, "set": {"value": 1, "kind": "observed"}});
+    let plain = Push { facts: vec![fact], ..nothing(None) };
+    let plain = world.push(&writer, &plain).unwrap_err().to_string();
+    assert!(plain.contains(says), "{plain}");
+
+    // Whoever leaves it as it is may change the words.
+    let mut same = page(Some(1), "a.md");
+    same.artifact["_artifact"]["body"]["markdown"] = json!("Other words");
+    world.push(&writer, &push(&same)).unwrap();
+    write_over(&world, &writer, 2, page(None, "a.md").artifact).unwrap();
+    // The keeper follows a file to its new name, and a person who may approve lets it go.
+    world.push(&admin, &push(&page(Some(3), "b.md"))).unwrap();
+    write_over(&world, &ana(), 4, made("notes/weekly", None, "Words").artifact).unwrap();
+    assert_eq!(world.get("notes/weekly").unwrap().version, Version(5));
+}
+
+fn write_over<S: Store>(
+    world: &World<S>,
+    who: &Who,
+    saw: u64,
+    value: serde_json::Value,
+) -> Result<(), Error> {
+    let at = key("notes/weekly");
+    let write = Write { key: at.clone(), fact: Fact::new(value, Kind::Derived, Status::Proposed) };
+    let expected = Expected { key: at, version: Some(Version(saw)) };
+    block_on(world.team.write(who, vec![write], vec![expected])).map(|_| ())
+}
+
+fn a_page_goes_to_another_folder_only_through_both_keepers<S: Store>(world: World<S>) {
+    keep(&world, RULE, "agents/admin");
+    keep(&world, "sys/folders/home", "agents/writer");
+    let push = |made: Made| Push { artifacts: vec![made], ..nothing(None) };
+    world.push(&agent("admin"), &push(of_file("notes/weekly", None, "Words", RULE, "a.md"))).unwrap();
+    let stolen = of_file("notes/weekly", Some(1), "Words", "sys/folders/home", "a.md");
+    refused_everywhere(&world, &agent("writer"), &stolen, "keeps `sys/folders/shop` in step");
+    refused_everywhere(&world, &agent("admin"), &stolen, "keeps `sys/folders/home` in step");
+    // Another keeper takes over with the yes of a person.
+    keep(&world, RULE, "agents/writer");
+    world.push(&agent("writer"), &push(stolen)).unwrap();
+}
+
 /// Else a folder outside would lose its page as soon as an agent changes it.
 fn a_page_stays_the_file_that_it_was<S: Store>(world: World<S>) {
     let file = FromFile { folder: key(RULE), path: "Notes/Weekly plan.md".into(), sha256: "0f".repeat(32) };
     let mut first = made("notes/weekly", None, "Before");
     first.artifact["_artifact"]["from_file"] = json!(file);
     let push = |made| Push { artifacts: vec![made], ..nothing(None) };
+    keep(&world, RULE, "agents/admin");
     world.push(&agent("admin"), &push(first)).unwrap();
     world.push(&agent("writer"), &push(made("notes/weekly", Some(1), "After"))).unwrap();
     let page = world.get("notes/weekly").unwrap().fact;

@@ -13,6 +13,17 @@ pub fn stands_by(step: &StepOf, outputs: &[Dependency]) -> Vec<Dependency> {
     gave.chain(stays).collect()
 }
 
+/// What of a task a person must approve before it has passed: what a step stands by, or all that a task gave which needs
+/// a yes itself. Nothing if none is needed.
+pub fn needs_a_yes(step: Option<&StepOf>, needs_yes: bool, outputs: &[Dependency]) -> Vec<Dependency> {
+    let mut all = step.filter(|step| step.needs_yes).map_or_else(Vec::new, |step| stands_by(step, outputs));
+    if needs_yes {
+        let more: Vec<_> = outputs.iter().filter(|one| !all.contains(one)).cloned().collect();
+        all.extend(more);
+    }
+    all
+}
+
 /// Who must not do a step, each with the step that they worked on. It goes by the name, so another instance is the
 /// same, and whoever gave a task back did a part of it. `tasks` are those of the same run.
 pub fn barred<'a>(

@@ -8,7 +8,7 @@ use factkeep_core::{
 };
 
 use super::{Entry, Index};
-use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine};
+use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine, TrialCount};
 use crate::steps::way_out;
 
 impl Index {
@@ -19,13 +19,12 @@ impl Index {
         })
     }
 
-    /// What this step gave and a person must approve before the next one starts.
+    /// What this task gave and a person must approve before the next one starts.
     fn waits_for_yes(&self, entry: &Entry) -> Vec<Dependency> {
-        let Some(step) = entry.step.as_ref().filter(|step| step.needs_yes) else { return Vec::new() };
         if entry.state != State::Done || self.is_skipped(entry) {
             return Vec::new();
         }
-        let mut open = stands_by(step, &entry.outputs);
+        let mut open = entry.needs_a_yes();
         // What nobody could read is not approved.
         open.retain(|one| {
             self.known(&one.key).is_none_or(|(_, known)| passed_on(one.version, &known.said).is_none())
@@ -99,9 +98,8 @@ impl Index {
     /// The artifacts on which a person's yes decides whether some step is ready.
     pub fn judged(&self) -> Vec<Key> {
         let needs = |key: &Key| {
-            self.tasks.get(key).is_some_and(|entry| {
-                entry.state == State::Done && entry.step.as_ref().is_some_and(|step| step.needs_yes)
-            })
+            let entry = self.tasks.get(key).filter(|entry| entry.state == State::Done);
+            entry.is_some_and(|entry| !entry.needs_a_yes().is_empty())
         };
         self.promised
             .iter()
@@ -110,13 +108,43 @@ impl Index {
             .collect()
     }
 
-    /// The steps that a no to this version can concern: those that stand by it, and those that someone works on, because
+    /// How the results of an agent did that it gave since its trial began. A result is all that one task gave.
+    pub fn trial(&self, agent: &Key, since: Timestamp, results: u32) -> TrialCount {
+        let mut count = TrialCount { results, ..TrialCount::default() };
+        let worked = self.worked.get(agent.as_str()).into_iter().flatten();
+        let tasks: BTreeSet<&Key> = worked.map(|(_, task, _)| task).collect();
+        for entry in tasks.into_iter().filter_map(|key| self.tasks.get(key)) {
+            let is_theirs = entry.held_by.last().is_some_and(|last| last.by == agent.as_str());
+            if !is_theirs || entry.changed_at < since {
+                continue;
+            }
+            let is_read = entry.state == State::Done && !entry.needs_a_yes().is_empty();
+            if is_read && self.waits_for_yes(entry).is_empty() {
+                count.good += 1;
+            } else if entry.noes > 0 {
+                count.sent_back += 1;
+            }
+        }
+        count.decide = count.good >= results;
+        count
+    }
+
+    /// The tasks that come right after this one.
+    pub fn next_of(&self, key: &Key) -> Vec<Key> {
+        let below = self.below.get(key).into_iter().flatten().map(|(.., next)| next);
+        let next = |next: &&Key| self.tasks.get(*next).is_some_and(|entry| entry.after.contains(key));
+        below.filter(next).cloned().collect()
+    }
+
+    /// The tasks that a no to this version can concern: those that stand by it, and those that someone works on, because
     /// they can end with it at any moment.
     pub fn concerned(&self, about: &Dependency) -> Vec<Key> {
         let concerned = |key: &&Key| {
             let Some(entry) = self.tasks.get(*key) else { return false };
-            let Some(step) = &entry.step else { return false };
-            matches!(entry.state, State::Claimed(_)) || stands_by(step, &entry.outputs).contains(about)
+            let stands = |step| stands_by(step, &entry.outputs).contains(about);
+            matches!(entry.state, State::Claimed(_))
+                || entry.needs_a_yes().contains(about)
+                || entry.step.as_ref().is_some_and(stands)
         };
         self.promised.get(&about.key).into_iter().flatten().filter(concerned).cloned().collect()
     }

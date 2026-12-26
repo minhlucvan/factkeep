@@ -19,6 +19,7 @@ fn rule(parts: &[(&str, &str)], stays_out: &[&str]) -> Folder {
     Folder {
         parts: parts.iter().map(|(path, to)| part(path, to)).collect(),
         out: stays_out.iter().map(out).collect(),
+        kept_by: key("agents/admin"),
     }
 }
 

@@ -55,7 +55,7 @@ impl<S: Store> Team<S> {
     /// Only the newest approved version of a bundle has triggers, and only if its files are those that may run where
     /// this is called from.
     pub async fn trigger(&self, who: &Who, ask: &TriggerAsk) -> Result<Triggered, Error> {
-        self.may_work(who, "asking a tool")?;
+        self.may_work(who, "asking a tool").await?;
         let mut done = Triggered::default();
         for (key, sha256) in &ask.bundles {
             let approved = match self.approved(key, None).await {
@@ -391,6 +391,7 @@ impl<S: Store> Team<S> {
             scope: None,
             locks: Vec::new(),
             needs_tip: false,
+            needs_yes: false,
             reason: Some(note(key, name, kind, &of)),
         };
         let mut making = self.make_from(who, &[new], None, None).await?;

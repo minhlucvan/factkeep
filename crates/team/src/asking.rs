@@ -62,7 +62,7 @@ pub(crate) fn event_reason(parts: &Value) -> String {
 impl<S: Store> Team<S> {
     /// Asks for tasks. All are made, or none. Needs `work`.
     pub async fn assign(&self, who: &Who, ask: &Assign) -> Result<Assigned, Error> {
-        self.may_work(who, "asking for a task")?;
+        self.may_work(who, "asking for a task").await?;
         if ask.tasks.is_empty() {
             return Err(Error::Invalid("there is no task in the request: give at least one".into()));
         }
@@ -240,7 +240,7 @@ impl<S: Store> Team<S> {
                 question: None,
                 step: origin.as_ref().and_then(|origin| origin.step.clone()),
                 under: None,
-                needs_yes: false,
+                needs_yes: task.needs_yes,
                 earlier: Vec::new(),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),

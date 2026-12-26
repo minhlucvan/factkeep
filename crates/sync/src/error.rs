@@ -22,6 +22,9 @@ pub enum Error {
     /// No person has said yes to the rule of this folder.
     #[error("{0}")]
     NotApproved(String),
+    /// Another login keeps this folder in step.
+    #[error("{0}")]
+    NotKeeper(String),
     /// Something is not as it must be. The text says what to do.
     #[error("{0}")]
     Wrong(String),

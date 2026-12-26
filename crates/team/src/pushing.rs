@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Tip,
+    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Task, Tip,
     Version, Write, mark,
 };
 use serde_json::Value;
@@ -22,7 +22,7 @@ impl<S: Store> Team<S> {
     /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
-        self.may_work(who, "pushing")?;
+        self.may_work(who, "pushing").await?;
         let facts = self.check(push)?;
         for _ in 0..ROUNDS {
             if let Some(pushed) = self.try_push(who, push, &facts).await? {
@@ -101,6 +101,7 @@ impl<S: Store> Team<S> {
             })?;
             self.is_bundle(key, artifact)?;
             self.is_playbook(key, artifact)?;
+            self.is_handbook(key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {
@@ -119,6 +120,12 @@ impl<S: Store> Team<S> {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
         };
+        if let Some(holding) = holding.as_ref().filter(|holding| holding.task.under.is_some()) {
+            return Err(Error::Invalid(format!(
+                "`{}` is a question under a page, and its answer is words: give it with `reply`, and change no page",
+                holding.key
+            )));
+        }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
@@ -159,6 +166,7 @@ impl<S: Store> Team<S> {
             };
             writes = prepared.writes;
             expected = prepared.expected;
+            expected.extend(self.origins(who, &writes, &expected).await?);
             written = prepared
                 .facts
                 .into_iter()
@@ -240,6 +248,10 @@ impl<S: Store> Team<S> {
                 }
             }
             if push.done {
+                // Of an agent on trial, a person reads each result. One that gives none has nothing to read.
+                let (is_on_trial, unmoved) = self.trial_of(who);
+                task.needs_yes |= is_on_trial && !task.outputs.is_empty();
+                expected.extend(unmoved);
                 expected.extend(self.ends(task, &push.stays).await?);
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
@@ -270,7 +282,9 @@ fn change(
         // What was learned is not worked out from the inputs, so a newer one does not make it stale.
         _ if is_tip(&made.artifact) => Vec::new(),
         Some(holding) => {
-            let own = |key: &Key| pushed(key) || holding.task.outputs.iter().any(|output| output.key == *key);
+            let Task { outputs, earlier, .. } = &holding.task;
+            // It has what a person refused only to change it.
+            let own = |key: &Key| pushed(key) || outputs.iter().chain(earlier).any(|one| one.key == *key);
             sources(&holding.task.inputs, own)
         }
         None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),

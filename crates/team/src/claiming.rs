@@ -10,9 +10,10 @@ use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, holds, inp
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
+use crate::members::only_answers;
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
-use crate::steps::{First, wanted as wanted_by, way_out, with_noes};
-use crate::team::{ROUNDS, Team};
+use crate::steps::{First, noes, wanted as wanted_by, way_out, with_noes};
+use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
 const MINUTES: u32 = 30;
@@ -57,7 +58,7 @@ impl<S: Store> Team<S> {
     ///
     /// An instance that names a task it already holds gets the same claim again.
     pub async fn claim(&self, who: &Who, ask: &ClaimAsk) -> Result<Option<Claimed>, Error> {
-        self.may_work(who, "claiming a task")?;
+        let place = self.may_answer(who, "claiming a task").await?;
         let minutes = minutes(ask.minutes)?;
         if ask.runner && ask.task.is_none() {
             return Err(Error::Invalid("a runner names the question that it takes: give its task".into()));
@@ -67,6 +68,7 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             let agent = self.working_as(who).await?;
             if let Some(task) = &ask.task {
+                only_answers(who, place, &self.read_task(task).await?.1)?;
                 match self.claim_one(who, task, minutes, &agent, ask.runner).await? {
                     Some(claimed) => return Ok(Some(claimed)),
                     None => continue,
@@ -75,7 +77,7 @@ impl<S: Store> Team<S> {
             let now = self.now();
             let oldest: Vec<Key> = {
                 let index = self.index();
-                let ready = index.ready(who, now).filter(|key| !refused.contains(*key));
+                let ready = index.ready(who, place, now).filter(|key| !refused.contains(*key));
                 ready.take(CHOICES).cloned().collect()
             };
             if oldest.is_empty() {
@@ -143,6 +145,12 @@ impl<S: Store> Team<S> {
         if let Some(step) = task.step.as_ref().filter(|step| !step.part && self.is_free(&task)) {
             task.inputs = wanted_by(step);
         }
+        // Whoever takes it after a no changes what was refused, so they must have it.
+        for refused in task.earlier.iter().map(|one| &one.key) {
+            if self.is_free(&task) && !task.inputs.iter().any(|input| input.key == *refused) {
+                task.inputs.push(Input { key: refused.clone(), version: None, newest: false });
+            }
+        }
         let from_outside = self.said_at_start(&task).await?;
         let lock_keys: Vec<Key> = task.locks.iter().map(Lock::key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
@@ -176,6 +184,7 @@ impl<S: Store> Team<S> {
                     tips,
                     instructions,
                     from_outside,
+                    on_trial: self.trial_of(who).0,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -199,7 +208,7 @@ impl<S: Store> Team<S> {
                 return Err(not_ready(format!("it waits for {}: claim another one", first.join(", "))));
             }
             (Turn::Person(why), _) => {
-                let why = with_noes(why, task.step.as_ref());
+                let why = with_noes(why, noes(&task));
                 return Err(not_ready(format!("{why}. A person must answer first")));
             }
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
@@ -269,6 +278,7 @@ impl<S: Store> Team<S> {
             tips,
             instructions,
             from_outside,
+            on_trial: self.trial_of(who).0,
         }))
     }
 
@@ -319,10 +329,11 @@ impl<S: Store> Team<S> {
 
     /// Holds a task for longer, counted from now: 1 to 240 minutes, and 30 if none are given. Needs `work`.
     pub async fn renew(&self, who: &Who, held: &Held, minutes_more: Option<u32>) -> Result<Claimed, Error> {
-        self.may_work(who, "renewing a claim")?;
+        let place = self.may_answer(who, "renewing a claim").await?;
         let minutes = minutes(minutes_more)?;
         for _ in 0..ROUNDS {
             let mut holding = self.held(who, held).await?;
+            only_answers(who, place, &holding.task)?;
             let until = later(self.now(), minutes)?;
             if let State::Claimed(claim) = &mut holding.task.state {
                 claim.until = until;
@@ -336,6 +347,7 @@ impl<S: Store> Team<S> {
                     tips: Vec::new(),
                     instructions: None,
                     from_outside: None,
+                    on_trial: self.trial_of(who).0,
                 });
             }
         }
@@ -344,14 +356,14 @@ impl<S: Store> Team<S> {
 
     /// Ends a claim with a question for a person. Needs `work`.
     pub async fn ask(&self, who: &Who, ask: &Ask) -> Result<Line, Error> {
-        self.may_work(who, "asking about a task")?;
+        self.may_work(who, "asking about a task").await?;
         let question = needed(&ask.question, "the question")?;
         self.end(who, &ask.held, |task| task.state = State::Waiting(question.clone())).await
     }
 
     /// Ends a claim without a result. A question to a tool is then over. Needs `work`.
     pub async fn give_up(&self, who: &Who, give_up: &GiveUp) -> Result<Line, Error> {
-        self.may_work(who, "giving a task back")?;
+        let place = self.may_answer(who, "giving a task back").await?;
         let note = needed(&give_up.note, "the note")?;
         let change = |task: &mut Task| {
             // A tool that cannot answer would be asked again at once, and could cost money each time.
@@ -359,6 +371,7 @@ impl<S: Store> Team<S> {
             task.state = if is_over { State::Dropped(note.clone()) } else { State::Open };
             task.note.clone_from(&note);
         };
+        only_answers(who, place, &self.read_task(&give_up.held.task).await?.1)?;
         self.end(who, &give_up.held, change).await
     }
 
@@ -412,7 +425,7 @@ impl<S: Store> Team<S> {
                     )));
                 }
                 _ if answer.drop => String::new(),
-                Turn::Person(why) => with_noes(why, task.step.as_ref()),
+                Turn::Person(why) => with_noes(why, noes(&task)),
                 _ if !first.stuck.is_empty() => {
                     let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));
@@ -503,7 +516,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Writes a task and its locks. Without `until`, the locks are free again. `None` means that something moved.
-    async fn write_held(
+    pub(crate) async fn write_held(
         &self,
         who: &Who,
         holding: &Holding,
@@ -589,7 +602,7 @@ fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
         .map_err(|error| Error::Invalid(error.to_string()))
 }
 
-fn needed(text: &str, what: &str) -> Result<String, Error> {
+pub(crate) fn needed(text: &str, what: &str) -> Result<String, Error> {
     match text.trim() {
         "" => Err(Error::Invalid(format!("{what} is empty: say what the next one must know"))),
         text => too_long(text, what).map(|()| text.to_owned()),
@@ -605,6 +618,7 @@ pub(crate) fn the_end(note: String) -> String {
 
 /// The versions that an output rests on: what the claim fixed, but not what the same task changes.
 pub(crate) fn sources(inputs: &[Input], changed: impl Fn(&Key) -> bool) -> Vec<Dependency> {
-    let used = inputs.iter().filter(|input| !changed(&input.key));
+    // A task among them, such as one with an answer, says where the work came from. It is nothing to rest on.
+    let used = inputs.iter().filter(|input| !changed(&input.key) && !is_ours(&input.key));
     used.filter_map(|input| Some(Dependency { key: input.key.clone(), version: input.version? })).collect()
 }

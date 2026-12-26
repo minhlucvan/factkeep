@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use clap::{Args, Subcommand};
 use factkeep_app::{Address, AnyStore, Error, visible};
-use factkeep_contract::{Key, LeftOut};
+use factkeep_contract::{Author, Key, LeftOut};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_sync::{How, Place, Round, look, root_of, round, rule_key, state_of, suggest};
 use factkeep_team::files::{Files, Hash};
@@ -114,8 +114,8 @@ struct Space {
     shelf: Shelf,
     /// A text that no other space has.
     space: String,
-    /// What a person calls the login, if there is one.
-    login: Option<String>,
+    /// Who writes there. On a server the login says it.
+    by: Author,
 }
 
 /// Where files are that are too large for a store.
@@ -191,18 +191,33 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
             Error::Address("`memory://` forgets every page when the command ends: use another store".into())
         })?;
         let store = AnyStore::open(&address, clock.clone())?;
-        return Ok(Space { store, shelf: Shelf::Here(shelf), space: address.to_string(), login: None });
+        return Ok(Space {
+            store,
+            shelf: Shelf::Here(shelf),
+            space: address.to_string(),
+            by: author.clone(),
+        });
     };
     // A copy of its own, so that a task that the agent works on elsewhere does not hold the folder to its scope.
     let client = || locate::client(server, typed.as_deref(), here, author, &format!("folder-{name}"));
     let (client, shelf) = (client()?.0, client()?.0);
     let me: Value = client.get("/v1/me")?;
     let word = |name: &str| me[name].as_str().unwrap_or_default().to_owned();
+    let login = word("name");
+    if !login.starts_with("agents/") {
+        return Err(Problem::new(
+            "no_agent",
+            format!(
+                "a version from a folder never names a person as its writer, and this is the login of {login}: \
+                 run `factkeep login --as agents/folder`, and then this again with FACTKEEP_AGENT=agents/folder"
+            ),
+        ));
+    }
     Ok(Space {
         store: AnyStore::Remote(RemoteStore::new(client)),
         shelf: Shelf::There(shelf),
         space: format!("{server} {}", word("workspace")),
-        login: Some(word("name")),
+        by: Author { agent: Some(login), person: None, ..author.clone() },
     })
 }
 
@@ -211,6 +226,7 @@ fn problem(error: factkeep_sync::Error) -> Problem {
     match error {
         E::Store(error) => Error::Store(error).into(),
         E::NotApproved(message) => Problem::new("not_approved", message),
+        E::NotKeeper(message) => Problem::new("no_agent", message),
         E::Disk { .. } => Problem::new("disk", error.to_string()),
         E::Files(_) | E::Wrong(_) => Problem::new("folder", error.to_string()),
     }
@@ -267,7 +283,7 @@ fn hand_in(
     let side = space(name, desktop)?;
     let state = state_of(&settings::folder()?, &side.space, name).map_err(problem)?;
     let place = Place { name, root: folder, state: &state, space: &side.space };
-    let suggested = suggest(&side.store, &place, parts.to_vec(), out.to_vec(), desktop.author.clone());
+    let suggested = suggest(&side.store, &place, parts.to_vec(), out.to_vec(), side.by.clone());
     let (version, rule, look) = block_on(suggested).map_err(problem)?;
     let key = rule_key(name).map_err(problem)?;
     let mut text = format!("{key} version {} names {}:\n", version.0, files(look.files.len()));
@@ -277,6 +293,7 @@ fn hand_in(
     for out in &rule.out {
         text += &format!("  {} stays here: {}\n", quoted(&out.path), visible(&out.why));
     }
+    text += &format!("  {} keeps it in step, and nobody else may\n", rule.kept_by);
     let held = look.held.iter().map(|(path, why)| format!("{}: {}", visible(path), visible(why)));
     text += &list("These stay here too", held);
     text += &format!(
@@ -301,15 +318,6 @@ impl<'a> Job<'a> {
     fn new(which: &'a Which, desktop: &'a Desktop) -> Result<Self, Problem> {
         let name = &*which.name;
         let side = space(name, desktop)?;
-        if let Some(person) = side.login.as_ref().filter(|login| !login.starts_with("agents/")) {
-            return Err(Problem::new(
-                "no_agent",
-                format!(
-                    "a version from a folder never names a person as its writer, and this is the login of {person}: \
-                     run `factkeep login --as agents/folder`, and then this again with FACTKEEP_AGENT=agents/folder"
-                ),
-            ));
-        }
         let state = state_of(&settings::folder()?, &side.space, name).map_err(problem)?;
         let root = match &which.folder {
             Some(folder) => desktop.here.join(folder),
@@ -326,8 +334,7 @@ impl<'a> Job<'a> {
     fn round(&self, dry: bool, gone: Option<usize>) -> Result<Round, Problem> {
         let place = Place { name: self.name, root: &self.root, state: &self.state, space: &self.side.space };
         let how = How { now: (self.desktop.clock)(), dry, gone };
-        block_on(round(&self.side.store, &self.side.shelf, &place, &self.desktop.author, how))
-            .map_err(problem)
+        block_on(round(&self.side.store, &self.side.shelf, &place, &self.side.by, how)).map_err(problem)
     }
 
     /// Goes on until it is stopped. Whatever is wrong is said once, and the next round tries again.
@@ -393,7 +400,12 @@ impl<'a> Job<'a> {
         if !round.saved.is_empty() {
             text += &format!("A round was stopped before. A text that it had in its hands is in {trash}\n");
         }
-        let waits = round.waits.iter().map(|one| format!("{}: {}", visible(&one.path), visible(&one.why)));
+        let waits = round.waits.iter().map(|one| match &one.key {
+            Some(key) if key.as_str() != one.path => {
+                format!("{} (page {key}): {}", visible(&one.path), visible(&one.why))
+            }
+            _ => format!("{}: {}", visible(&one.path), visible(&one.why)),
+        });
         text += &list("Look at these", waits);
         let suggested =
             round.suggested.iter().map(|(path, key)| format!("{}: factkeep get {key}", visible(path)));

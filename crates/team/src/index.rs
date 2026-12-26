@@ -9,15 +9,20 @@ use std::sync::Arc;
 use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
-    Question, Record, Review, Run, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
+    Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
 };
 pub(crate) use factkeep_core::by_a_person;
-use factkeep_core::{Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, outcome, pages, turn, verdicts};
+use factkeep_core::{
+    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, needs_a_yes, outcome, pages, turn, verdicts,
+};
 
 use crate::asking::is_agent;
+use crate::day::came_from;
+use crate::members::{Handbook, agents_in};
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
-use crate::steps::with_noes;
+use crate::steps::{noes, with_noes};
 
+mod day;
 mod runs;
 
 /// How many tasks a chain shows in each direction.
@@ -44,6 +49,10 @@ pub(crate) struct Entry {
     pub scope: Option<Key>,
     pub question: Option<Question>,
     pub step: Option<StepOf>,
+    /// The page that it is a question about, until someone closes it.
+    under: Option<Key>,
+    /// Whether it is such a question, also after that.
+    is_under: bool,
     pub asked_by: String,
     pub asked_at: Timestamp,
     number: u32,
@@ -58,8 +67,38 @@ pub(crate) struct Entry {
     pub held_by: Vec<Holder>,
     /// The tips that its work used.
     used: Vec<Dependency>,
-    /// What it gave, if it used a tip or is a step of a run.
+    /// What it gave, if it used a tip, is a step of a run or needs a yes.
     outputs: Vec<Dependency>,
+    /// Whether a person must approve all that it gave. A step says so itself.
+    needs_yes: bool,
+    /// How often a person refused what it gave.
+    noes: usize,
+    /// If it is a question under a page that was answered and stands there: the page, who answered, when, and in which
+    /// commit.
+    answered: Option<(Dependency, String, Timestamp, CommitId)>,
+}
+
+/// An artifact without what it holds. Tips are none.
+struct Page {
+    version: Version,
+    commit: CommitId,
+    at: Timestamp,
+    by: Option<String>,
+    title: String,
+    /// The folder outside whose file this version holds.
+    folder: Option<Key>,
+}
+
+impl Entry {
+    fn needs_a_yes(&self) -> Vec<Dependency> {
+        needs_a_yes(self.step.as_ref(), self.needs_yes, &self.outputs)
+    }
+
+    /// What a decision about it can concern this task for.
+    fn promised(&self) -> impl Iterator<Item = &Key> {
+        let gave = self.outputs.iter().filter(|_| self.needs_yes).map(|output| &output.key);
+        self.step.iter().flat_map(|step| &step.gives).chain(gave)
+    }
 }
 
 /// The newest decision about a fact.
@@ -68,12 +107,15 @@ struct Decision {
     commit: CommitId,
     /// The version it is about, if a person made it.
     about: Option<Version>,
+    /// Whether that person approved it.
+    approves: bool,
 }
 
 /// The newest version of a fact or an artifact that a person has yet to accept.
 struct Draft {
     version: Version,
     commit: CommitId,
+    at: Timestamp,
     by: Option<String>,
     artifact: bool,
 }
@@ -89,6 +131,8 @@ pub(crate) struct Index {
     /// The tasks that come after a task, or that its work asked for.
     below: HashMap<Key, BTreeSet<Age>>,
     asked_by: HashMap<String, BTreeSet<Newest>>,
+    /// The questions that stand under a page.
+    under: HashMap<Key, BTreeSet<Newest>>,
     /// The tasks that each name has claimed, the oldest first, also if the time of the claim is over.
     claimed_by: HashMap<String, BTreeSet<Age>>,
     /// What each name worked on, when, and in which instance.
@@ -96,6 +140,8 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     /// The task that gave the newest version of a fact, for those that a task gave.
     made: HashMap<Key, (Version, Key)>,
+    pages: HashMap<Key, Page>,
+    pages_by_age: BTreeSet<(CommitId, Key)>,
     drafts: HashMap<Key, Draft>,
     drafts_by_age: BTreeSet<(CommitId, Key)>,
     /// The newest decision about each fact. An older one can be about another version.
@@ -120,10 +166,16 @@ pub(crate) struct Index {
     runs: BTreeMap<Key, Run>,
     /// The tasks of each run, the oldest first.
     steps: HashMap<Key, BTreeSet<Age>>,
-    /// The steps that promise each artifact.
+    /// The steps that promise each artifact, and the tasks that gave it and need a yes.
     promised: HashMap<Key, BTreeSet<Key>>,
     /// What lies where playbooks are, whatever it holds.
     playbooks: BTreeSet<Key>,
+    /// What a person decided about each agent.
+    members: HashMap<Key, (Version, Member)>,
+    /// What the folder of an agent says, when it and its newest decision had these versions.
+    handbooks: HashMap<Key, (Seen, Handbook)>,
+    /// Who keeps a folder outside in step, or did, when its rule and its newest decision had these versions.
+    keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -191,7 +243,12 @@ impl Index {
             if let Some(run) = Run::read(&record.fact) {
                 self.runs.insert(record.key, run);
             }
-        } else if !is_below(&record.key, Marks::SCOPE) && !is_below(&record.key, Member::SCOPE) {
+        } else if is_below(&record.key, Member::SCOPE) {
+            let agent = record.key.as_str().strip_prefix("sys/").and_then(|name| Key::parse(name).ok());
+            if let (Some(agent), Some(member)) = (agent, Member::read(&record.fact)) {
+                self.members.insert(agent, (record.version, member));
+            }
+        } else if !is_below(&record.key, Marks::SCOPE) {
             self.take_fact(record);
         }
     }
@@ -201,6 +258,9 @@ impl Index {
         self.unreadable.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
+        if let Some(page) = self.pages.remove(key) {
+            self.pages_by_age.remove(&(page.commit, key.clone()));
+        }
         if let Some(draft) = self.drafts.remove(key) {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
@@ -222,14 +282,15 @@ impl Index {
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
             asked.remove(&newest);
         }
-        if let Some(step) = &entry.step {
-            if let Some(steps) = self.steps.get_mut(&step.run) {
-                steps.remove(&age);
-            }
-            for artifact in &step.gives {
-                if let Some(promised) = self.promised.get_mut(artifact) {
-                    promised.remove(key);
-                }
+        if let Some(under) = entry.under.as_ref().and_then(|page| self.under.get_mut(page)) {
+            under.remove(&newest);
+        }
+        if let Some(steps) = entry.step.as_ref().and_then(|step| self.steps.get_mut(&step.run)) {
+            steps.remove(&age);
+        }
+        for artifact in entry.promised() {
+            if let Some(promised) = self.promised.get_mut(artifact) {
+                promised.remove(key);
             }
         }
         for used in &entry.used {
@@ -245,7 +306,7 @@ impl Index {
     }
 
     fn take_task(&mut self, record: Record, task: Task) {
-        let Record { key, version, recorded_at, .. } = record;
+        let Record { key, version, recorded_at, commit, .. } = record;
         let age = (task.asked_at, task.number, key.clone());
         let newest = (Reverse(task.asked_at), task.number, key.clone());
         let over = matches!(task.state, State::Done | State::Dropped(_));
@@ -259,6 +320,16 @@ impl Index {
             self.below.entry(above.clone()).or_default().insert(age.clone());
         }
         self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
+        let (is_under, noes) = (task.under.is_some(), noes(&task));
+        let under = task.under.filter(|under| under.closed.is_none());
+        let answered = under.as_ref().and_then(|under| {
+            let answer = under.answer.as_ref()?;
+            Some((under.page.clone(), answer.by.clone(), answer.at, commit))
+        });
+        let under = under.map(|under| under.page.key);
+        if let Some(page) = &under {
+            self.under.entry(page.clone()).or_default().insert(newest.clone());
+        }
         self.all.insert(newest);
         for Holder { by, instance, at } in &task.held_by {
             let worked = self.worked.entry(by.clone()).or_default();
@@ -266,9 +337,6 @@ impl Index {
         }
         if let Some(step) = &task.step {
             self.steps.entry(step.run.clone()).or_default().insert(age.clone());
-            for artifact in &step.gives {
-                self.promised.entry(artifact.clone()).or_default().insert(key.clone());
-            }
         }
         for used in &task.tips.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
@@ -279,8 +347,12 @@ impl Index {
                 *made = (output.version, key.clone());
             }
         }
+        let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
         let entry = Entry {
-            outputs: if task.tips.used.is_empty() && task.step.is_none() { Vec::new() } else { task.outputs },
+            noes,
+            answered,
+            needs_yes: task.needs_yes,
+            outputs: if is_asked_for { task.outputs } else { Vec::new() },
             used: task.tips.used,
             version,
             title: task.title,
@@ -288,6 +360,8 @@ impl Index {
             scope: task.scope,
             question: task.question,
             step: task.step,
+            under,
+            is_under,
             asked_by: task.asked_by,
             asked_at: task.asked_at,
             number: task.number,
@@ -302,6 +376,9 @@ impl Index {
             changed_at: recorded_at,
             held_by: task.held_by,
         };
+        for artifact in entry.promised() {
+            self.promised.entry(artifact.clone()).or_default().insert(key.clone());
+        }
         self.tasks.insert(key, entry);
     }
 
@@ -310,11 +387,13 @@ impl Index {
         let Some(of) = of.and_then(|of| Key::parse(of).ok()) else { return };
         let counts = by_a_person(record) && decides(record);
         let about = Review::version_of(record, &of).filter(|_| counts);
-        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about });
+        let said = Review::read(&record.fact).and_then(Result::ok);
+        let approves = counts && said.is_some_and(|said| said.act == Act::Approve);
+        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about, approves });
     }
 
     fn take_fact(&mut self, record: Record) {
-        let Record { key, version, commit, fact, by, .. } = record;
+        let Record { key, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
         if Tip::is_place(&key) {
             self.books.insert(key.clone());
@@ -325,11 +404,19 @@ impl Index {
         if Playbook::is_place(&key) {
             self.playbooks.insert(key.clone());
         }
-        let artifact = Artifact::read(&fact).is_some();
+        let read = Artifact::read(&fact);
+        let artifact = read.is_some();
+        let by = name(by);
+        if let Some(Ok(read)) = read {
+            let folder = came_from(&read);
+            let page = Page { version, commit, at, by: by.clone(), title: read.title, folder };
+            self.pages_by_age.insert((commit, key.clone()));
+            self.pages.insert(key.clone(), page);
+        }
         // The status `supported` is no approval of an artifact, but it is all that a fact needs.
         if fact.status == Status::Proposed || (artifact && fact.status == Status::Supported) {
             self.drafts_by_age.insert((commit, key.clone()));
-            self.drafts.insert(key, Draft { version, commit, by: name(by), artifact });
+            self.drafts.insert(key, Draft { version, commit, at, by, artifact });
         }
     }
 
@@ -361,7 +448,7 @@ impl Index {
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
-            Turn::Person(why) => Turn::Person(with_noes(why, entry.step.as_ref())),
+            Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             turn => turn,
         }
     }
@@ -398,12 +485,13 @@ impl Index {
         self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
 
-    /// The tasks that this caller can claim now, the oldest first.
-    pub fn ready<'a>(&'a self, who: &'a Who, now: Timestamp) -> impl Iterator<Item = &'a Key> {
+    /// The tasks that this caller can claim now, the oldest first. One that only sees gets no more than questions.
+    pub fn ready<'a>(&'a self, who: &'a Who, place: Sees, now: Timestamp) -> impl Iterator<Item = &'a Key> {
         let grips = self.grips(who, now);
         let fits = move |(key, entry): &(&Key, &Entry)| {
             // Only a runner takes a question to a script, and it names the task.
             (entry.question.is_none() || entry.agent.is_some())
+                && (place == Sees::Writes || entry.is_under)
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && !self.barred(entry).contains_key(who.name.as_str())
@@ -442,12 +530,14 @@ impl Index {
     /// with the same name count.
     pub fn grips(&self, who: &Who, now: Timestamp) -> Vec<Grip> {
         let own = self.claimed(&who.name, now).filter(|(.., held)| !who.chosen || *held == who.instance);
-        own.map(|(key, entry, _)| Grip {
-            task: key.clone(),
-            version: entry.version,
-            scope: entry.scope.clone(),
-        })
-        .collect()
+        // A question gives no right to write, so it takes no limit away.
+        own.filter(|(_, entry, _)| !entry.is_under)
+            .map(|(key, entry, _)| Grip {
+                task: key.clone(),
+                version: entry.version,
+                scope: entry.scope.clone(),
+            })
+            .collect()
     }
 
     /// The task that keeps this caller from claiming another one: it is held, it has a scope, and the caller asked from
@@ -476,6 +566,24 @@ impl Index {
     pub fn asked(&self, name: &str) -> (usize, impl Iterator<Item = &Key>) {
         let asked = self.asked_by.get(name);
         (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The questions that stand under a page, the newest first.
+    pub fn under(&self, page: &Key) -> (usize, impl Iterator<Item = &Key>) {
+        let under = self.under.get(page);
+        (under.map_or(0, BTreeSet::len), under.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The tasks that a person made of an answer, the oldest first.
+    pub fn asked_from(&self, question: &Key) -> Vec<Key> {
+        let from = |key: &&Key| {
+            let entry = self.tasks.get(*key);
+            entry.is_some_and(|entry| {
+                entry.parent.as_ref() == Some(question) && !entry.asked_by.starts_with("agents/")
+            })
+        };
+        let below = self.below.get(question).into_iter().flatten().map(|(.., key)| key);
+        below.filter(from).cloned().collect()
     }
 
     /// How many tasks that this name asked for are not over.
@@ -590,6 +698,50 @@ impl Index {
             let at = Dependency { key: key.clone(), version: draft.version };
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
+    }
+
+    /// The agents that have a folder, a task or a decision about them.
+    pub fn agents(&self) -> BTreeSet<Key> {
+        let for_them = self.tasks.values().filter_map(|entry| entry.agent.as_ref());
+        let mut all = agents_in(self.versions.keys().chain(self.members.keys()).chain(for_them));
+        all.extend(agents_in(
+            self.worked.keys().filter_map(|name| Key::parse(name).ok()).collect::<Vec<_>>().iter(),
+        ));
+        all
+    }
+
+    /// What a person decided about an agent, and in which version.
+    pub fn member(&self, agent: &Key) -> Option<(Version, &Member)> {
+        self.members.get(agent).map(|(version, member)| (*version, member))
+    }
+
+    /// The newest versions of the folder of an agent and of the decision about it, and what is known about them.
+    pub fn handbook(&self, agent: &Key) -> (Seen, Option<Handbook>) {
+        let seen = self.seen(agent);
+        let known = self.handbooks.get(agent).filter(|(then, _)| *then == seen);
+        (seen, known.map(|(_, book)| book.clone()))
+    }
+
+    pub fn learn_handbook(&mut self, agent: Key, seen: Seen, book: Handbook) {
+        self.handbooks.insert(agent, (seen, book));
+    }
+
+    /// The folders of which pages hold a file, and about which something changed since they were read.
+    pub fn folders_to_read(&self) -> Vec<(Key, Seen)> {
+        let folders: BTreeSet<&Key> = self.pages.values().filter_map(|page| page.folder.as_ref()).collect();
+        let all = folders.into_iter().map(|folder| (folder.clone(), self.seen(folder)));
+        all.filter(|(folder, seen)| self.keepers.get(folder).is_none_or(|(then, _)| then != seen)).collect()
+    }
+
+    pub fn learn_folder(&mut self, folder: Key, seen: Seen, keepers: BTreeSet<String>) {
+        self.keepers.insert(folder, (seen, keepers));
+    }
+
+    /// The folder outside that this version came from.
+    fn came_from<'a>(&self, page: &'a Page) -> Option<&'a Key> {
+        let folder = page.folder.as_ref()?;
+        let (_, keepers) = self.keepers.get(folder)?;
+        page.by.as_ref().is_some_and(|by| keepers.contains(by)).then_some(folder)
     }
 
     /// The newest versions of an agent and of the decision about it, and what is known about them.

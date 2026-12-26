@@ -232,7 +232,7 @@ impl<S: Store> Team<S> {
     ///
     /// Whoever works on a task may ask without naming the claim: the question then counts as asked from that task.
     pub async fn query(&self, who: &Who, ask: &Query) -> Result<Queried, Error> {
-        self.may_work(who, "asking a tool")?;
+        self.may_work(who, "asking a tool").await?;
         let question = ask.question.trim();
         if question.is_empty() {
             return Err(Error::Invalid("the question is empty: say what you want to know".into()));
@@ -304,6 +304,7 @@ impl<S: Store> Team<S> {
             scope: Some(Question::answers(bundle)),
             locks: Vec::new(),
             needs_tip: false,
+            needs_yes: false,
             reason: None,
         };
         let mut new: Vec<NewTask> = parts.iter().map(new).collect();

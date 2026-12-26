@@ -140,10 +140,10 @@ fn a_folder_comes_into_a_space() {
 #[test]
 fn the_rule_is_no_door_to_the_rest() {
     let world = World::new(&[]);
-    let rule = json!({"_folder": {"parts": [{"path": "notes", "to": "notes", "files": 1}]}});
+    let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": [{"path": "notes", "to": "notes", "files": 1}]}});
     world.write(&world.admin, RULE, &rule, "proposed").is(200);
     let reader = world.folder.key("acme", "agents/reader", "read").1;
-    let into_ours = json!({"_folder": {"parts": [{"path": "notes", "to": "sys/tasks", "files": 1}]}});
+    let into_ours = json!({"_folder": {"kept_by": "agents/admin", "parts": [{"path": "notes", "to": "sys/tasks", "files": 1}]}});
     for (who, key, value, status) in [
         (&world.admin, RULE, &rule, "supported"),
         (&world.admin, RULE, &json!(1), "proposed"),
@@ -174,6 +174,32 @@ fn a_new_part_waits_for_a_yes() {
     assert_eq!(world.sync()["sent"], json!(["plans/b.md"]));
 }
 
+/// Only the login that a person approved with the rule keeps the folder in step, and only it says which file a page is.
+#[test]
+fn another_agent_keeps_nothing() {
+    let world = World::new(&[("notes/a.md", "one")]);
+    assert_eq!(world.suggest(&["notes=notes"])["rule"]["kept_by"], "agents/admin");
+    world.decide("approve", 1);
+    world.sync();
+    world.save("notes/a.md", "two");
+    let writer = world.folder.key("acme", "agents/writer", "work").1;
+    let other = Someone::logged_in(&world.server, &writer);
+    let company = world.company.to_str().unwrap();
+    for act in ["sync", "status"] {
+        let refused = other.refused_in(&other.work, &["folder", act, "shop", company]);
+        assert_eq!(refused["code"], "no_agent", "{refused}");
+        assert!(refused["message"].as_str().unwrap().contains("--as agents/admin"), "{refused}");
+    }
+    assert_eq!(world.text_of("notes/a"), "one");
+
+    // It can change the text by hand, but not the file that the page belongs to.
+    let mut value = world.page("notes/a")["fact"]["value"].clone();
+    value["_artifact"]["from_file"]["path"] = json!("notes/b.md");
+    let refused = world.write(&writer, "notes/a", &value, "proposed");
+    assert!(refused.text().contains("kept_by"), "{}", refused.text());
+    assert_eq!(world.sync()["sent"], json!(["notes/a.md"]));
+}
+
 /// A version from the folder never names a person, because nobody knows who typed there.
 #[test]
 fn the_login_of_a_person_keeps_no_folder() {
@@ -185,6 +211,10 @@ fn the_login_of_a_person_keeps_no_folder() {
     assert_eq!(refused["code"], "no_agent", "{refused}");
     assert!(refused["message"].as_str().unwrap().contains("login --as"), "{refused}");
     assert_eq!(world.page("notes/a"), Value::Null);
+    // It cannot hand in a rule either, because nobody could keep it.
+    let args = ["--store", &store, "folder", "suggest", "other", company, "--part", "notes=notes"];
+    let refused = person.refused_in(&person.work, &args);
+    assert_eq!(refused["code"], "no_agent", "{refused}");
 }
 
 #[test]

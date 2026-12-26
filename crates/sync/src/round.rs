@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use factkeep_contract::{At, Author, CommitId, Folder, Key, Record, Store, Timestamp, Version};
+use factkeep_contract::{Artifact, At, Author, CommitId, Folder, Key, Record, Store, Timestamp, Version};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
@@ -126,6 +126,13 @@ pub async fn round<S: Store, F: Files>(
     if let Some(problem) = folder_problem(&rule) {
         return Err(Error::Wrong(problem));
     }
+    if by.agent.as_deref() != Some(rule.kept_by.as_str()) {
+        return Err(Error::NotKeeper(format!(
+            "`{0}` keeps this folder in step, and nobody else may, so nothing was done: run `factkeep login --as {0}`, \
+             and then this again with FACTKEEP_AGENT={0}. For another login, hand in the rule again under its name",
+            rule.kept_by
+        )));
+    }
     let trash = place.state.join("trash").join(how.now.as_millis().to_string());
     let disk = Disk::open(place.root, trash)?;
     let mut kept = Kept::open(place.state, &disk, place.space)?;
@@ -134,9 +141,10 @@ pub async fn round<S: Store, F: Files>(
         // A page of a new part can be older than the last look.
         kept.index.rule = Some(version);
         kept.index.upto = CommitId(0);
+        kept.index.refused.clear();
     }
     // Nobody knows who typed in the folder, so no version says that it was a person.
-    let by = Author { person: None, agent: by.agent.clone().or(Some("folder-sync".into())), ..by.clone() };
+    let by = Author { person: None, ..by.clone() };
     let round = Round { rule: Some(version), rule_waiting: waiting, ..Round::default() };
     let rule_key = rule_key(place.name)?;
     let ignored = Ignored::new(disk.root(), &state);
@@ -269,7 +277,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             let part = self.store.changed(upto, PAGES).await?;
             for bad in part.unreadable {
                 if let Some(path) = by_key.get(&bad.key).filter(|path| unreadable.insert((*path).clone())) {
-                    self.wait(path, &format!("its page cannot be read: {}", bad.problem));
+                    let why = format!("its page cannot be read: {}", bad.problem);
+                    self.kept.index.refused.insert(bad.key.clone(), (path.clone(), why));
                 }
             }
             for record in part.records {
@@ -283,11 +292,15 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             }
         }
         self.kept.index.upto = upto;
+        for (key, (path, why)) in &self.kept.index.refused {
+            self.round.waits.push(Waits { path: path.clone(), key: Some(key.clone()), why: why.clone() });
+        }
         Ok(unreadable)
     }
 
     /// Takes in the newest version of one page.
     fn hear(&mut self, record: &Record, by_key: &mut BTreeMap<Key, String>) {
+        self.kept.index.refused.remove(&record.key);
         let (content, gone) = (Content::of(&record.fact), is_gone(&record.fact));
         let is_page = content.is_some();
         let seen = content.map(|content| Seen { version: record.version, sha256: content.sha256() });
@@ -310,7 +323,14 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             }
             return;
         }
-        let Some(seen) = seen else { return };
+        let Some(seen) = seen else {
+            // Such as one that names a file with `..`. It has no path that could be shown.
+            if let Some(Err(problem)) = Artifact::read(&record.fact) {
+                let why = format!("nothing was written: its page cannot be read: {problem}");
+                self.refuse(record.key.clone(), record.key.as_str(), &why);
+            }
+            return;
+        };
         let mut known = Known::new(record.key.clone(), Some(record.version));
         // If the file here is what the page had before the trash, it goes there too.
         *(if gone { &mut known.both } else { &mut known.page }) = Some(seen);
@@ -320,7 +340,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             let is_ours = is_in_step || !is_first;
             let loser = if is_ours { record.key.clone() } else { other.clone() };
             if !gone {
-                self.wait_for(&path, Some(loser), "another page has this file already, so this one has none");
+                self.refuse(loser, &path, "another page has this file already, so this one has none");
             }
             if is_ours {
                 return;
@@ -329,6 +349,10 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
         by_key.insert(record.key.clone(), path.clone());
         self.kept.index.files.insert(path, known);
+    }
+
+    fn refuse(&mut self, key: Key, path: &str, why: &str) {
+        self.kept.index.refused.insert(key, (path.to_owned(), why.to_owned()));
     }
 
     /// Where the file of a page would be, and whether a file with this path would choose this key first. The rule and the
@@ -357,7 +381,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             return Some((path, is_first));
         };
         if !is_gone {
-            self.wait_for(&path, Some(record.key.clone()), &format!("nothing was written: {why}"));
+            self.refuse(record.key.clone(), &path, &format!("nothing was written: {why}"));
         }
         None
     }

@@ -63,6 +63,7 @@ factkeep folder suggest shop shop --part notes=notes --part CLAUDE.md=orders
 sys/folders/shop version 1 names 2 files:
   `notes` to notes: 1 file
   `CLAUDE.md` to orders: 1 file
+  agents/folder keeps it in step, and nobody else may
 These stay here too:
   notes/door.md: something in it looks like a key or a password: take that out, or leave it here
 Nothing was sent. Ask a person to approve it, in the app or with `factkeep approve sys/folders/shop --saw 1`. Then: factkeep folder sync shop
@@ -132,4 +133,6 @@ Else whoever may write a page could give orders to every agent in your folder. I
 
 ## Who wrote it
 
-A version from the folder names the agent that sent it, and the words "From the folder shop." Nobody knows who typed there, so it never names a person. For the same reason, `sync` refuses the login of a person.
+A version from the folder names the agent that sent it, and the words "From the folder shop." Nobody knows who typed there, so it never names a person. For the same reason, `suggest` and `sync` refuse the login of a person.
+
+The agent that handed in the rule keeps the folder in step, and the person approves that too. Under any other name `sync` does nothing. On a server, nobody else can say which file a page belongs to.

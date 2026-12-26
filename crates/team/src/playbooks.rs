@@ -230,7 +230,7 @@ impl<S: Store> Team<S> {
     /// Starts a playbook: makes the run and the task of every step in one commit, from the newest approved version.
     /// Needs `work`.
     pub async fn start(&self, who: &Who, ask: &Start) -> Result<Started, Error> {
-        self.may_work(who, "starting a playbook")?;
+        self.may_work(who, "starting a playbook").await?;
         too_long(&ask.why, "the reason")?;
         for _ in 0..ROUNDS {
             let Approved { at, playbook, details, unmoved } = self.nearest(&ask.scope, &ask.playbook).await?;
@@ -483,6 +483,7 @@ fn new_task(step: &PlaybookStep, ask: &Start) -> NewTask {
         scope: Some(ask.scope.clone()),
         locks: keys_of(&step.gives, &ask.works_on),
         needs_tip: false,
+        needs_yes: false,
         reason: None,
     }
 }

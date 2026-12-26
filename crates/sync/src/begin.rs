@@ -53,7 +53,8 @@ fn whole() -> Result<Part, Error> {
 
 /// Looks at a whole folder and changes nothing in it. `state` is a folder for ourselves outside of it.
 pub fn look(root: &Path, state: &Path) -> Result<Look, Error> {
-    let rule = Folder { parts: vec![whole()?], out: Vec::new() };
+    let nobody = Key::parse("agents/nobody").map_err(|error| Error::Wrong(error.to_string()))?;
+    let rule = Folder { parts: vec![whole()?], out: Vec::new(), kept_by: nobody };
     look_at(&Disk::open(root, state.join("trash"))?, state, &rule)
 }
 
@@ -69,7 +70,7 @@ fn look_at(disk: &Disk, state: &Path, rule: &Folder) -> Result<Look, Error> {
     Ok(look)
 }
 
-/// Hands in a rule. Nothing comes in before a person approved the version that this gives.
+/// Hands in a rule. Whoever hands it in keeps the folder in step. Nothing comes in before a person approved the version that this gives.
 pub async fn suggest<S: Store>(
     store: &S,
     place: &Place<'_>,
@@ -79,7 +80,14 @@ pub async fn suggest<S: Store>(
 ) -> Result<(Version, Folder, Look), Error> {
     let key = rule_key(place.name)?;
     let part = |(path, to)| Part { path, to, files: 0 };
-    let mut rule = Folder { parts: parts.into_iter().map(part).collect(), out };
+    let kept_by = by.agent.as_deref().and_then(|name| Key::parse(name).ok()).ok_or_else(|| {
+        Error::NotKeeper(
+            "an agent keeps a folder in step, and this has no name of one: run it again with \
+             FACTKEEP_AGENT=agents/folder"
+                .into(),
+        )
+    })?;
+    let mut rule = Folder { parts: parts.into_iter().map(part).collect(), out, kept_by };
     if let Some(problem) = folder_problem(&rule) {
         return Err(Error::Wrong(problem));
     }
