@@ -14,10 +14,17 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod playbooks;
+mod spaces;
 
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
     Skip, Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,
+};
+
+pub use spaces::{
+    AgentLine, AgentList, AskPage, AskedPage, CloseQuestion, Did, Journal, JournalAsk, JournalEntry, Keep,
+    MakeWork, NeedsYes, News, Reply, SeenAsk, SetMember, Today, TrialCount, Under, UnderAsk, UnderPage,
+    Wants,
 };
 
 /// What a key allows. Each role may do what the ones before it may.
@@ -845,7 +852,7 @@ pub struct PluginVersion {
 }
 
 /// What a person said about a version.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Judged {
     /// It may answer.
