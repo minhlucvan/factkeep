@@ -95,5 +95,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
 - [[changes/show-approvals-to-agents/proposal|show-approvals-to-agents]]
+- [[changes/show-scopes-in-the-app/proposal|show-scopes-in-the-app]]
 
 <!-- auto:end -->
