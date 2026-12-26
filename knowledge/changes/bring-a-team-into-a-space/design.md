@@ -38,7 +38,7 @@ Two changes are joined only in a file that may be written from a page. For all o
 
 **The trash of the space** is a mark on the page, `trashed`. A status could not say it: an agent may only write `proposed` on a server.
 
-**The rule of the folder** is a value of ours, `_folder` at `sys/folders/NAME`: which parts come in, where each goes, and what stays out and why. An agent suggests it. Only a version that a person approved counts, and each change needs a new yes.
+**The rule of the folder** is a value of ours, `_folder` at `sys/folders/NAME`: which parts come in, where each goes, and what stays out and why. An agent suggests it, and the rule names that login in `kept_by`. No other one may keep the folder in step, or say on a server which file a page is. Only a version that a person approved counts, and each change needs a new yes.
 
 **What never leaves,** also if the rule names it. The program checks this, not the agent:
 

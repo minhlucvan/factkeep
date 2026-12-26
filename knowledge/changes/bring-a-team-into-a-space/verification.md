@@ -75,6 +75,19 @@ test result: FAILED. 0 passed; 8 failed; 1 ignored
 
 Seven failed for this reason. The eighth, with a store on the same computer, failed because the test had no Git repository. So it never had a red run of its own.
 
+Then `kept_by` came, first without a check of it:
+
+```text
+$ cargo test -p factkeep-sync --test round
+test another_login_keeps_nothing ... FAILED
+test a_name_leads_outside ... FAILED
+test result: FAILED. 42 passed; 2 failed
+$ cargo test -p factkeep --test server folders::
+test result: FAILED. 2 passed; 7 failed; 1 ignored
+```
+
+The second name was a surprise: a page with a path such as `../x` is no longer read as a page, so `status` did not list it any more. Looking at that showed one more fault, with a red run of its own: a page that gets no file was named only once, and never again.
+
 ### A question under a page, 2.1
 
 The team first, with the functions empty, then the ways in, without a route:
@@ -173,7 +186,30 @@ Each was made in the code, and the tests were run again. All 21 were noticed.
 
 The table joins two of them in one line. The other three: a person is named as the writer, a new part does not read older pages, and two files take one key.
 
-BREAKS
+### The folder, 1.3 and 1.4
+
+The 21 breaks above were made again in the new code, with 24 more. 44 of the 45 were noticed at once.
+
+| What must never happen | Break | Noticed by |
+| --- | --- | --- |
+| Something comes in without a yes | The newest rule counts, or an agent can say yes | `an_agent_suggests_a_rule` |
+| | What the rule keeps out comes in | `only_what_the_rule_names_comes_in` |
+| | Any login keeps the folder | `another_login_keeps_nothing` |
+| A page chooses its file | Its path is believed, at once or later | `a_page_names_the_file_of_another` |
+| | Its hash is believed | `a_page_has_a_forged_hash` |
+| | A claimed name comes before a real file, or two names that differ in capitals are two files | `names_that_differ_only_in_case` |
+| | A page with a bad path is not listed, or only once | `a_name_leads_outside` |
+| A change is lost | Lines beside each other are joined | `changes_that_do_not_touch_are_joined` |
+| | What was joined is forgotten when killed | `a_round_is_killed_at_every_call` |
+| | A file is taken away without a last look | `someone_types_before_a_file_goes_to_the_trash` |
+| | The trash has one place for each name | `a_page_in_the_trash_moves_its_file_to_a_trash_here` |
+| | A text that a killed round left is deleted | `a_text_that_a_round_left_is_not_lost` |
+| | Two rounds run at once | `two_programs_at_once` |
+| A joined text brings a key | It is not looked at again | `a_join_never_brings_a_key` |
+| Orders are written or moved | A file with orders is joined, or goes to the trash | `both_change`, `a_page_in_the_trash_moves_its_file_to_a_trash_here` |
+| A missing disk empties the space | Many gone are not noticed, or any number is a yes | `many_are_gone_at_once` |
+| | A page that is no page takes its file away | `a_page_that_is_no_page_any_more` |
+| `status` changes something | It saves our own record | Nobody. `a_look_changes_nothing` read the record too late. It is stricter now and notices it |
 ## Green
 
 ### Shared shapes, 0.1
@@ -217,7 +253,7 @@ verify passed
 
 ### The folder, 1.3 and 1.4
 
-17 tests of the rules, 43 of the round and 8 with the real program and a real server pass.
+17 tests of the rules, 44 of the round and 9 with the real program and a real server pass.
 
 - **Killed at any moment.** In `round.rs` a round stops at each call to the store and to the files, one after the other. In `it_is_killed_at_any_moment` the system kills the real program 12 times at different moments, with changes on both sides of 30 files. After two more rounds both sides are the same, with every change once
 - **5,000 files** of 2 KB, a build without optimisation, a server on the same computer: `cargo test -p factkeep --test server -- --ignored folders::`

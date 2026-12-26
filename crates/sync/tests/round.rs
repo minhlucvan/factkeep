@@ -1383,8 +1383,10 @@ fn two_computers_with_one_space() {
 fn a_look_changes_nothing() {
     let world = busy();
     let before = (both_sides(&world), world.commits());
-    let look = world.try_with(How { dry: true, ..how() }).unwrap();
     let index = fs::read_to_string(world.home.path().join("state/index.json")).unwrap();
+    let look = world.try_with(How { dry: true, ..how() }).unwrap();
+    // Our own record too: else the next round would take what this one only looked at for done.
+    assert_eq!(fs::read_to_string(world.home.path().join("state/index.json")).unwrap(), index);
     assert_eq!((both_sides(&world), world.commits()), before);
     let round = world.round();
     assert_ne!(fs::read_to_string(world.home.path().join("state/index.json")).unwrap(), index);
