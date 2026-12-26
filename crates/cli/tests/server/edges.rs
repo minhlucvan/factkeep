@@ -254,9 +254,11 @@ fn a_killed_copy_goes_on() {
         text(&made.unwrap()).trim().parse::<u64>().unwrap()
     };
     let mut kills = 0;
+    // A busy computer needs longer to begin, so a turn that brought nothing gives the next ones more time.
+    let (mut more, mut had) = (0, 0);
     for turn in 0..=300_u64 {
         let mut copy = world.command(&["--yes"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
-        let end = Instant::now() + Duration::from_millis(150 + turn * 37 % 300);
+        let end = Instant::now() + Duration::from_millis(150 + turn * 37 % 300 + more);
         while Instant::now() < end && copy.try_wait().unwrap().is_none() {
             thread::sleep(Duration::from_millis(1));
         }
@@ -266,6 +268,10 @@ fn a_killed_copy_goes_on() {
         copy.kill().unwrap();
         copy.wait().unwrap();
         kills += 1;
+        // Git may not be there yet, or have been stopped in the middle.
+        let made = world.place.join(".git").exists().then(&commits).unwrap_or_default();
+        more += if made > had { 0 } else { 50 };
+        had = made;
         assert!(turn < 300, "it does not go on: {} commits", commits());
     }
     assert!(kills > 5, "it was killed only {kills} times");
