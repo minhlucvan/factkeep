@@ -90,6 +90,7 @@ shop/orders/2026-05  version 1  written
 shop/stock/milk      version 1  written
 shop/stock/tea       version 1  written
 shop/plugins/sales  version 1  written
+A person reads it, and says yes or no, at http://127.0.0.1:4600/w/shop/plugins/sales
 ```
 
 The place of a bundle ends with `plugins/` and its name. Its tools read and answer only below what stands before that, here `shop`.

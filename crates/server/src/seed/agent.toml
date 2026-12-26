@@ -1,0 +1,3 @@
+# What this agent may do here. The server holds it to `place`.
+place = "writes"
+window = true

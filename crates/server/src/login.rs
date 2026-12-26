@@ -9,7 +9,8 @@ use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::routing::post;
-use factkeep_contract::{Artifact, At, Author, Key, MAX_NAME};
+use factkeep_contract::{Artifact, At, Author, Key, MAX_NAME, Review};
+use factkeep_team::approved_version;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -92,7 +93,10 @@ async fn agent(
 fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> {
     let (keys, workspace) = (server.folder.keys(), &caller.key.workspace);
     // Once a name had a key, only the keys say whose it is.
-    let others = keys.owner(workspace, name)?.is_none() && is_instructed_by_others(server, caller, name)?;
+    // In a space a person read the handbook, so it does not matter who wrote it.
+    let others = !has_a_yes(server, caller, name)?
+        && keys.owner(workspace, name)?.is_none()
+        && is_instructed_by_others(server, caller, name)?;
     match keys.add_agent(&caller.key, name, others)? {
         Naming::Given { line, secret, earlier } => {
             let mut made = json!({"key": keys.shown(&line)?, "secret": secret});
@@ -135,6 +139,35 @@ fn still_working(earlier: &[KeyLine]) -> Value {
     );
     let keys: Vec<_> = owners.iter().map(|(owner, keys)| json!({"owner": owner, "keys": keys})).collect();
     json!({"keys": keys, "message": message})
+}
+
+/// Whether this is a space, where an agent comes in only after a person said yes to its handbook. Without the yes this
+/// is a refusal. For an agent that was never in, the yes must be to the newest version: what it reads first is then
+/// what the person read last.
+pub(crate) fn has_a_yes(server: &Server, caller: &Caller, name: &Key) -> Result<bool, Refused> {
+    let (keys, workspace) = (server.folder.keys(), &caller.key.workspace);
+    if !keys.is_space(workspace)? {
+        return Ok(false);
+    }
+    let both = [name.clone(), Review::decision_key(name)];
+    let mut histories = caller.store().read_history(&both, At::Latest)?;
+    let decisions = histories.pop().unwrap_or_default();
+    let versions = histories.pop().unwrap_or_default();
+    let approved = approved_version(&versions, &decisions);
+    let newest = versions.last().map(|record| record.version);
+    let was_in = keys.owner(workspace, name)?.is_some();
+    if approved.is_some() && (was_in || approved == newest) {
+        return Ok(true);
+    }
+    let first = match (newest, approved) {
+        (None, _) => {
+            format!("`{name}` has no handbook yet: ask admin to write one, and a person reads it at")
+        }
+        (_, None) => format!("nobody said yes to the handbook of `{name}` yet: a person reads it at"),
+        _ => format!("the handbook of `{name}` changed after the yes: a person reads it again at"),
+    };
+    let help = format!("{first} `/w/{name}`. No agent comes in before that");
+    Err(Refused::new(StatusCode::FORBIDDEN, "needs_yes", help))
 }
 
 /// Whether anyone but this person and their own agents wrote a version of the instructions under this name.

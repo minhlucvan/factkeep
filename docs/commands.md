@@ -64,6 +64,7 @@ END
 | `factkeep serve` | Gives the facts to AI agents as an MCP server | the agent can |
 | `factkeep login` | [Logs this computer in](#login) to a server, or an agent | no |
 | `factkeep start` | Prints an [order for an agent](#start), such as to set up a project | no |
+| `factkeep hook` | Called by [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code). Nobody types it | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
 | `factkeep folder` | Keeps a folder of notes and the pages of a server in step. See [folder](#folder) | after a person approved it |
 | `factkeep inbox` and [16 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
@@ -568,7 +569,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 
 ### start
 
-`factkeep start` prints an order for an agent, as Markdown. It changes nothing itself. [The page "Start"](start.md#begin-with-one-text) of a server gives you the text that makes your agent run it.
+`factkeep start` prints an order for an agent, as Markdown. Only `admin` and `agent` change something: this window is that agent from then on. [The page "Start"](start.md#begin-with-one-text) of a server gives you the text that makes your agent run it.
 
 | Command | What the agent then does |
 | --- | --- |
@@ -578,14 +579,36 @@ With a store of your own nothing is allowed this way, because no server would ch
 | `factkeep start workflow` | Asks what comes again and who decides, makes tasks of it, and tries them once with invented data |
 | `factkeep start task` | Makes one task from the words that you give, does it, and hands it in |
 | `factkeep start next` | Does the task that has waited longest |
+| `factkeep start admin` | Becomes admin, the first agent of a space. It looks at the folder, prepares a handbook for each agent that you want, and answers for those without a window. It approves nothing |
+| `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent |
 
 **The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
+
+**An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. In a program that does not tell its windows apart, the order says how the agent names itself.
+
+`factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
 
 If nothing waits, `factkeep start next` says so and ends with 1. So a timer can ask it first, and starts an agent only if there is work. This is one line for `cron` or a CI job, with an agent that has logged in as `agents/helper`:
 
 ```sh
 order=$(FACTKEEP_AGENT=agents/helper factkeep start next) && FACTKEEP_AGENT=agents/helper claude -p "$order" --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
 ```
+
+### Keep an agent at work in Claude Code
+
+An agent does all its work with the commands above, in any program that can run them. In Claude Code, a plugin takes over what an agent can forget:
+
+- **It has its handbook again** at each start, after `/clear`, and after the conversation was shortened.
+- **New work wakes the window.** While nothing waits for it, a program waits and no model. It wakes the window once for each task, and at most 50 times a day.
+- **A tool that the handbook sets to `no` is refused,** and one that `asks` first asks you. The names in `agent.toml` are those of Claude Code, such as `WebFetch`, or a part between `__`, such as `gmail` for `mcp__gmail__send`. An agent with a shell can find another way, so this is a help and no lock.
+
+A window in which nobody ran `factkeep start agent` does not notice the plugin.
+
+`factkeep init --plugin` writes it into your own settings folder and prints two commands for Claude Code. They install it for you and this project alone, and one more command takes it back. It comes from the program on your computer, never from a server. Write it again after you moved `factkeep` to another folder.
+
+- **How long it waits:** up to seven days without a word, by its settings. In a real window only 25 minutes were tried. After that, or if it does not wake, write anything in the window.
+- **On Windows** the agent is not known any more after `/clear`: run `factkeep start agent NAME` again.
+- **In the mode that asks nothing at all,** `bypassPermissions`, nobody tried whether a refusal holds.
 
 ### Who a command is
 
