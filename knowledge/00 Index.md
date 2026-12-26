@@ -17,6 +17,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
+- [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
@@ -33,6 +34,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
+- [[D-paste-first-manager-if-wanted]]: One pasted text is enough to start, and a manager is a choice (active)
 - [[D-plugin-standard]]: One plugin standard, with three shapes of answer (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
@@ -91,8 +93,11 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/copy-to-edge-stores/proposal|copy-to-edge-stores]]
+- [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
+- [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
+- [[changes/start-with-one-line/proposal|start-with-one-line]]
 
 <!-- auto:end -->

@@ -434,7 +434,7 @@ Many agents can work on one computer. On a server, the first of these that is th
 4. The agent that logged in during this session. Claude Code names each session by itself
 5. The login of this computer
 
-An agent that has not logged in is refused, and nothing is done in the name of its owner. The message gives the line to type. Helpers that share a session set `FACTKEEP_AGENT` to be different agents. `factkeep serve --mcp` finds its login in the same way.
+An agent that has not logged in is refused, and nothing is done in the name of its owner. The message gives the line to type. An agent program that lets its agent write only in its own folder, such as Claude Code with its sandbox on, also stops this login. Then log the agent in yourself in your own terminal, and start its program with `FACTKEEP_AGENT` set. Helpers that share a session set `FACTKEEP_AGENT` to be different agents. `factkeep serve --mcp` finds its login in the same way.
 
 You can also set `FACTKEEP_STORE` and `FACTKEEP_KEY` and never log in. A key goes only to a server that you named yourself. If a project or the folder of a task names another one, the command stops and asks you to log in there.
 

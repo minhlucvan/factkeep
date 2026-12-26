@@ -173,6 +173,15 @@ fn agent(
             place.remember(session, name.clone());
         }
         Ok(me)
+    })
+    .map_err(|mut problem| {
+        if problem.code == "storage" {
+            problem.message += &format!(
+                ". If you may write only in your own folder, ask your person to run `factkeep login --as {name}` in \
+                 their own terminal, and set FACTKEEP_AGENT={name} for each of your commands"
+            );
+        }
+        problem
     })?;
     let word = |name: &str| visible(me[name].as_str().unwrap_or("?"));
     let mut text = format!(
