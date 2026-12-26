@@ -91,5 +91,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/give-agents-a-login/proposal|give-agents-a-login]]
 - [[changes/give-tasks-a-scope/proposal|give-tasks-a-scope]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
+- [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
 
 <!-- auto:end -->
