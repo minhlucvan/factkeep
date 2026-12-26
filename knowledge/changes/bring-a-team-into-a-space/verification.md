@@ -302,17 +302,28 @@ verify passed
 - **Killed at any moment.** In `round.rs` a round stops at each call to the store and to the files, one after the other. In `it_is_killed_at_any_moment` the system kills the real program 12 times at different moments, with changes on both sides of 30 files. After two more rounds both sides are the same, with every change once
 - **5,000 files** of 2 KB, a build without optimisation, a server on the same computer: `cargo test -p factkeep --test server -- --ignored folders::`
 
-| Round | Time |
-| --- | --- |
-| The first, all are sent | 5.4 s |
-| Nothing changed | 1.2 s |
-| One file changed | 1.3 s |
+| Round | Before the merge of the spaces | After it |
+| --- | --- | --- |
+| The first, all are sent | 5.4 s | 4.1 s |
+| Nothing changed | 1.2 s | 1.4 s | 1.4 s |
+| One file changed | 1.3 s | 1.3 s |
 | One page changed | 1.4 s |
-| All into an empty folder on another computer | 54.8 s |
+| All into an empty folder on another computer | 54.8 s | 67.7 s |
 
-At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
+Each is one run on a computer that did other work too. At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
 
-VERIFY
+The full check from an empty build folder, on the merged code, 26 December 2026: 1,712 tests passed, none failed, 279 were ignored. Two runs before it failed on one test: the help was 65 characters too long. It is shorter now, and the limit is the same.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
 
 ### How a space begins, 4.1
 
