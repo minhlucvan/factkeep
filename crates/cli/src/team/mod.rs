@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push, Query, Stage, TipsAsk,
+    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push, Query, Reply, Stage, TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -324,6 +324,19 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::GiveUp { note, drop, claim } => {
             let (office, grip) = desktop.grip(claim)?;
             let line = office.give_up(&GiveUp { held: grip.held(), note, drop })?;
+            Said::new(show::line(&line), json!(line))
+        }
+        TeamCommand::Reply { file, rests_on, claim } => {
+            let text = input(&file)?;
+            let rests_on = rests_on.into_iter().map(|Source { key, version }| {
+                let version = version.ok_or_else(|| {
+                    Error::Invalid(format!("`--rests-on {key}` has no version: write it as {key}@3"))
+                });
+                version.map(|version| Dependency { key, version })
+            });
+            let rests_on = rests_on.collect::<Result<_, _>>()?;
+            let (office, grip) = desktop.grip(claim)?;
+            let line = office.reply(&Reply { held: grip.held(), text, rests_on })?;
             Said::new(show::line(&line), json!(line))
         }
         TeamCommand::Answer { task, text, saw, drop } => {

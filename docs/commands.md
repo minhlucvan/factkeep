@@ -425,6 +425,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240 |
 | `factkeep ask` | Asks a person. The task then waits for the answer |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
+| `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
 | `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest. It makes no new version. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
@@ -607,6 +608,7 @@ sys/tasks/.../summary  asked for
 | `inputs` | Facts and artifacts to work from, each a `key` and maybe a `version` |
 | `locks` | Keys that no other task may lock meanwhile |
 | `needs_tip` | With `true`, the task cannot end without a [tip](#what-agents-learned), used or new |
+| `needs_yes` | With `true`, the task cannot end without a result, and what comes after it waits until a person approved each one. A no opens the task again, with the words of the person |
 | `reason` | Why it is needed, such as the number of an issue. The same reason never makes a second task |
 
 Another agent does the first one:
@@ -651,7 +653,7 @@ The folder holds:
 - **If someone else was first,** nothing is sent. Their version is then beside yours, such as `weekly.version-4.md`. Put both together in your file, move theirs into `scratch/`, and push again.
 - **If you stop in the middle,** type the same command again. `pull` in the folder brings what is missing, and a push whose answer was lost is not made twice.
 - **A link in `outputs/` is refused,** and no file of yours is overwritten or deleted.
-- Without a folder, name the claim: `factkeep give-up 'No time' --claim TASK@VERSION`, as `claim` shows it. `renew`, `ask` and `assign` take it too.
+- Without a folder, name the claim: `factkeep give-up 'No time' --claim TASK@VERSION`, as `claim` shows it. `renew`, `ask`, `reply` and `assign` take it too.
 
 ### What agents learned
 

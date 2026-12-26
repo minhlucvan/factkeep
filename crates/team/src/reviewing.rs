@@ -112,7 +112,8 @@ impl<S: Store> Team<S> {
             expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
                 let at = Dependency { key, version: done.versions[0] };
-                return Ok(Decided { at, opened: no.opened, begun: no.begun });
+                let No { opened, begun, opened_tasks, begun_tasks, .. } = no;
+                return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks });
             }
         }
         Err(Error::Busy)

@@ -18,8 +18,9 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, 
 use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, Changes, ClaimAsk, Claimed, ForPerson, GiveUp, Held, Inbox, Judge,
-    PlaybooksAsk, Push, Queried, Query, Role, RunsAsk, Skip, Start, Stop, TipsAsk, TriggerAsk, Who,
+    Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, Claimed, CloseQuestion, ForPerson, GiveUp,
+    Held, Inbox, Judge, Keep, MakeWork, PlaybooksAsk, Push, Queried, Query, Reply, Role, RunsAsk, Skip,
+    Start, Stop, TipsAsk, TriggerAsk, UnderAsk, Who,
 };
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,12 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/team/ask", post(ask))
         .route("/v1/team/answer", post(answer))
         .route("/v1/team/give_up", post(give_up))
+        .route("/v1/team/ask_page", post(ask_page))
+        .route("/v1/team/reply", post(reply))
+        .route("/v1/team/under", post(under))
+        .route("/v1/team/keep", post(keep))
+        .route("/v1/team/make_work", post(make_work))
+        .route("/v1/team/close", post(close))
         .route("/v1/team/review", post(review))
         .route("/v1/team/outbox", post(outbox))
         .route("/v1/team/tips", post(tips))
@@ -559,6 +566,55 @@ async fn give_up(
     request: Request,
 ) -> impl IntoResponse {
     team(server, caller, request, |space, who, ask: GiveUp| block_on(space.team.give_up(who, &ask))).await
+}
+
+async fn ask_page(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: AskPage| block_on(space.team.ask_page(who, &ask))).await
+}
+
+async fn reply(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Reply| block_on(space.team.reply(who, &ask))).await
+}
+
+async fn under(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: UnderAsk| block_on(space.team.under(who, &ask))).await
+}
+
+async fn keep(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: Keep| block_on(space.team.keep(who, &ask))).await
+}
+
+async fn make_work(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: MakeWork| block_on(space.team.make_work(who, &ask))).await
+}
+
+async fn close(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> impl IntoResponse {
+    team(server, caller, request, |space, who, ask: CloseQuestion| block_on(space.team.close(who, &ask)))
+        .await
 }
 
 #[derive(Deserialize)]

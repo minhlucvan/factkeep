@@ -44,10 +44,7 @@ impl Name {
                 "Search the facts. Start here. Gives key, version, status and value of each. \
                  Without words it lists them all."
             }
-            Self::Get => {
-                "Read facts in full by key, several at once: value, text, evidence, what each rests on, why any \
-                 needs attention."
-            }
+            Self::Get => "Read facts in full by key, several at once, with why any needs attention.",
             Self::Explain => {
                 "Show where a fact comes from: every source below it with its evidence, the version it used and the one now, and what rests on it."
             }
@@ -63,7 +60,7 @@ impl Name {
     }
 
     fn input(self) -> Value {
-        let key = json!({"type": "string", "description": "Such as team/price"});
+        let key = json!({"type": "string"});
         let scope = json!({"type": "string", "description": "Only this and all below, such as team"});
         let after = json!({"type": "string", "description": "The `next` it gave"});
         match self {
@@ -83,7 +80,7 @@ impl Name {
                 json!({
                     "keys": {"type": "array", "items": {"type": "string"}},
                     "from": {"type": "integer", "description":
-                        "For a long text: the `next_from` it gave"},
+                        "The `next_from` it gave"},
                 }),
                 &["keys"],
             ),
