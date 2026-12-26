@@ -60,7 +60,16 @@ pub fn give(server: &Server, key: &str, name: &str, to: &str) {
 fn a_new_space_has_admin_and_a_handbook() {
     let (space, someone) = begun();
     let order = text(&window(&someone, "one", &["start", "admin"]));
-    for part in ["Order: be admin", "How we work here", "I approve nothing", "factkeep start next --wait"] {
+    for part in [
+        "Order: be admin",
+        "How we work here",
+        "I approve nothing",
+        "factkeep start next --wait",
+        // Its handbook says that it brings the folder in, so the order says how.
+        "factkeep folder look",
+        "factkeep folder suggest",
+        "factkeep folder sync",
+    ] {
         assert!(order.contains(part), "no `{part}`: {order}");
     }
     assert!(!order.contains("fk_") && !order.contains('{'), "{order}");

@@ -657,11 +657,51 @@ The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_dra
 
 The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and one more step in the walk `pages`. In the walk with 5,000 pages the first pages, a search and a board must each come within one second, and they do in a debug build too. `any_words_can_stand_in_any_field` writes 1,056 values in eight fields and reads each back.
 
+### The whole journey, 5.1
+
+The walk `the_whole_journey` in a real browser, 13 steps in about 28 seconds, with the invented company as the folder and a server that begins with `factkeep server new`. The person is the script in the browser. The agents are stand-ins without a model. A stand-in can run only a command that stands word for word in a text it was given, with its own words where the text names a place for them. So an order that is not enough stops the walk.
+
+It found these faults. Each had a failing test first, or stopped the walk:
+
+| Fault | Now |
+| --- | --- |
+| The order of admin never said how to bring the folder in, though its handbook says that it does | Steps 3 and 6 of `start admin` |
+| `factkeep folder suggest` gave no link for the person, and named a command that their login may not run | It names the page |
+| The order for the next task ended a question with `push --done`, which is refused after the answer | It says to leave that out |
+| A helper was told to use `factkeep ask`, which an agent that only sees may not | It asks as `TASK.md` says, or says in the answer what is missing |
+| admin told the person that the page of an agent has the text to start it. No page has it | admin gives the text itself |
+| After "Ask for it", and after a choice on the board, the address lost its `/s/ADDRESS`, and the page did not find itself | Both stay in their space |
+| Small files that are no Markdown were each a line of their own in the news, beside the line of their folder | They count to the folder |
+
+Breaks on purpose, each noticed by the walk: the step that keeps the folder in step taken out of the order of admin, small files not counted to their folder, and the sentence about a question taken out of the order for the next task.
+
+**Where the app has no page yet.** The walk calls the route there, as `noPage` in `walk.js`:
+
+| What a person does | Route |
+| --- | --- |
+| Reads Today | `/v1/team/today` |
+| Reads the journal | `/v1/team/journal` |
+| Asks under a page, and reads the answer there | `/v1/team/ask_page`, `/v1/team/under` |
+| Copies the text that starts an agent on any computer | `/v1/start` |
+| Sets an agent on trial, sees how it goes, and takes it into the team | `/v1/team/member`, `/v1/team/agents` |
+| Says for a new task that its result needs a yes | `needs_yes` in `/v1/team/assign` |
+
+**Where the app has a page that is not enough:**
+
+- The rule of a folder is shown as it is stored, as JSON. No list leads to it, only the link that admin gives.
+- A handbook shows the hashes of its files. The person must open `AGENTS.md` before they see a word of it.
+- The page of a draft does not say where it will stand, and a person cannot choose another place.
+- The board said that 152 things wait for the person, when Today said that none does. It counts each page of the folder, and the spec says that those wait for no yes.
+
 ## Not run
 
 ### Collections and the trash, 3.4
 
 No list on a page says who checked it: that comes with 3.5. A page is moved to the trash by the folder sync, and not yet in the app.
+
+- **The whole journey with a model.** That is 5.2. The stand-ins show that the orders name each command. They do not show that a real agent understands them, or that it does not obey a text that was planted in the folder.
+- **Changing a page in the browser, in the whole journey.** The editor is not there yet. The way from the space into the folder is walked with results that found their place.
+- **The plugin for Claude Code, in the whole journey.** The stand-ins use the command line alone.
 
 - **A plugin on Windows, and a hook that waits longer than 25 minutes.** The limit in its settings is seven days.
 - **A refusal in the mode `bypassPermissions`.**

@@ -298,7 +298,7 @@ function tasksPart(view, query) {
     const known = Object.entries(names);
     if (chosen && !Object.hasOwn(names, chosen)) known.unshift([chosen, 0]);
     return field(words, h("select", { "data-name": name, onchange: (event) => {
-      history.pushState(null, "", boardAddress(query, name, event.target.value));
+      history.pushState(null, "", inside(boardAddress(query, name, event.target.value)));
       open(false, () => document.querySelector(`select[data-name="${name}"]`));
     } }, h("option", { value: "" }, any), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
   };
@@ -591,7 +591,7 @@ async function make(event, items) {
   if (!made) return;
   Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", like: null });
   say("The tasks are made.");
-  history.pushState(null, "", taskAddress(made.tasks[0]));
+  history.pushState(null, "", inside(taskAddress(made.tasks[0])));
   open(true);
 }
 

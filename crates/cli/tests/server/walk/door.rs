@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -13,6 +14,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::browser::Browser;
+use super::journey::Journey;
 use crate::client::{Answer, Folder, Server, WAIT};
 use crate::people::sign_in;
 
@@ -37,7 +39,9 @@ pub struct Door {
 }
 
 struct Room {
-    folder: Folder,
+    /// A journey makes its own server, which is never started again.
+    folder: Option<Folder>,
+    journey: Option<Mutex<Journey>>,
     keys: BTreeMap<String, String>,
     server: Mutex<Option<Server>>,
     /// Where the server listens. A request waits up to a minute, so it must not hold the server itself.
@@ -60,8 +64,27 @@ impl Door {
         let folder = Folder::new();
         let keys = KEYS.map(|(name, role)| (name.to_owned(), folder.key("acme", name, role).1)).into();
         let server = folder.serve();
+        let door = Self::before(say, server, Some(folder), keys, None);
+        door.room.sign_in("people/ana");
+        door
+    }
+
+    /// The door to a server on which nobody has a space yet.
+    pub fn journey(say: Sender<Value>) -> Self {
+        let (journey, server) = Journey::begin();
+        Self::before(say, server, None, BTreeMap::new(), Some(Mutex::new(journey)))
+    }
+
+    fn before(
+        say: Sender<Value>,
+        server: Server,
+        folder: Option<Folder>,
+        keys: BTreeMap<String, String>,
+        journey: Option<Mutex<Journey>>,
+    ) -> Self {
         let room = Arc::new(Room {
             folder,
+            journey,
             keys,
             upstream: Mutex::new(server.address.clone()),
             server: Mutex::new(Some(server)),
@@ -70,7 +93,6 @@ impl Door {
             browser: Mutex::default(),
             say: Mutex::new(say),
         });
-        room.sign_in("people/ana");
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let own = Arc::clone(&room);
@@ -139,6 +161,16 @@ impl Room {
                     &body,
                 )?
             }
+            Some(rest) if rest.starts_with("/journey/") => {
+                let given = serde_json::from_slice(&body).ok()?;
+                let mut journey = self.journey.as_ref()?.lock().ok()?;
+                let part = || journey.go(&rest["/journey/".len()..], &given);
+                let said = catch_unwind(AssertUnwindSafe(part)).unwrap_or_else(|why| {
+                    let why = why.downcast_ref::<String>().cloned();
+                    json!({"failed": why.unwrap_or_else(|| "it stopped without a word".into())})
+                });
+                page("application/json", &said.to_string())
+            }
             Some(rest) if method == "POST" => {
                 self.act(rest, &serde_json::from_slice(&body).ok()?);
                 page("application/json", "{}")
@@ -178,7 +210,7 @@ impl Room {
                 let mut server = self.server.lock().unwrap();
                 // Two servers never run on one folder.
                 server.take();
-                let again = self.folder.serve();
+                let again = self.folder.as_ref().unwrap().serve();
                 again.address.clone_into(&mut self.upstream.lock().unwrap());
                 *server = Some(again);
             }

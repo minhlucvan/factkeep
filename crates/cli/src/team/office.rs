@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Drafted, Key, Page, Question, Record, Review, Seat, Store,
-    Version,
+    Artifact, At, Author, Body, Clock, CommitId, Drafted, Folder, Key, Page, Question, Record, Review, Seat,
+    Store, Version,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
@@ -97,11 +97,12 @@ pub fn page(app: &str, key: &Key) -> String {
     }
 }
 
-/// The page of any key. Of what the program keeps for itself, only tasks and their drafts have one.
+/// The page of any key. Of what the program keeps for itself, only tasks, their drafts and the rules of folders have one.
 pub fn page_of(app: &str, key: &Key) -> Option<String> {
     let has_page = !key.as_str().starts_with("sys/")
         || key.as_str().starts_with("sys/tasks/")
-        || Drafted::task(key).is_some();
+        || Drafted::task(key).is_some()
+        || Folder::is_place(key);
     has_page.then(|| page(app, key))
 }
 

@@ -66,7 +66,8 @@ sys/folders/shop version 1 names 2 files:
   agents/folder keeps it in step, and nobody else may
 These stay here too:
   notes/door.md: something in it looks like a key or a password: take that out, or leave it here
-Nothing was sent. Ask a person to approve it, in the app or with `factkeep approve sys/folders/shop --saw 1`. Then: factkeep folder sync shop
+Nothing was sent. A person reads it, and says yes or no, at http://127.0.0.1:4600/w/sys/folders/shop
+After the yes: factkeep folder sync shop
 ```
 
 `--part` names a folder or a file, and the key that its pages go below. `--out 'notes/raw=raw data'` leaves something out inside a part, and says why. Anything that no part names stays here, such as `private` above.

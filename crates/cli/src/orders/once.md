@@ -10,5 +10,5 @@ Below are the handbook of this space and your own. A person approved these versi
 
 - **Where to look:** what your handbook names can be a page in Factkeep, or a file in the folder of this project. Look in both. The files of the project are the ones around you now, not those in the folder of a task.
 - Put every file that you need on the way into the folder `factkeep-work` of this project, with your file tool. If it is new, its first file is `factkeep-work/.gitignore` with `*` in it.
-- A tool that your handbook sets to no: do not use it. One that asks first: leave the work, and ask with `factkeep ask`.
+- A tool that your handbook sets to no: do not use it. One that asks first: do not use it either, because no person sits here. Ask as `TASK.md` says, or say in your answer what is missing.
 - Never use the login of another agent.

@@ -4,6 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use factkeep_contract::{Artifact, Body, Bytes, CommitId, Key, Store, Timestamp};
 
 use crate::Error;
@@ -74,7 +76,9 @@ pub(crate) fn came_from(artifact: &Artifact) -> Option<Key> {
         Body::Markdown(text) | Body::Html(text) => Hash::of(text.as_bytes()).to_string() == file.sha256,
         Body::File(held) => match &held.bytes {
             Bytes::Outside { sha256, .. } => *sha256 == file.sha256,
-            Bytes::Base64(_) => false,
+            Bytes::Base64(text) => {
+                BASE64_STANDARD.decode(text).is_ok_and(|bytes| Hash::of(&bytes).to_string() == file.sha256)
+            }
         },
         _ => false,
     };

@@ -107,6 +107,8 @@ fn a_folder_comes_into_a_space() {
     assert!(look["held"]["notes/.env"].as_str().unwrap().contains("dot"), "{look}");
     let suggested = world.suggest(&["notes/=notes"]);
     assert_eq!((&suggested["key"], &suggested["version"]), (&json!(RULE), &json!(1)));
+    // A person decides in the browser, so whoever suggests can give them the page.
+    assert!(suggested["page"].as_str().unwrap().ends_with(&format!("/w/{RULE}")), "{suggested}");
 
     // Nothing leaves before the yes, and the message says what is needed.
     let refused = world.keeper.refused_in(&world.keeper.work, &["folder", "sync", "shop"]);
