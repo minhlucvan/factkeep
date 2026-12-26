@@ -1,0 +1,62 @@
+# Spec Delta
+
+## Purpose
+
+How a person begins with one text to paste into an agent program, without a key in it, and gets from there to a first result.
+
+## ADDED Requirements
+
+### Requirement: A computer joins with one click and no key in the text
+`login` with only the address of a server SHALL ask to join, and SHALL wait until a person who is signed in types the code that it shows. A code MUST work once, for 10 minutes. The computer gets no more than a computer that logged in with a key.
+
+#### Scenario: A person lets a computer in
+- **GIVEN** a person who is signed in, and a computer that asks to join
+- **WHEN** the person types the code
+- **THEN** the computer is logged in for that person, may do at most `work`, and decides nothing
+
+#### Scenario: Nobody lets it in
+- **WHEN** 10 minutes pass, or the person refuses
+- **THEN** the command ends with what to do next, and the code works no more
+
+#### Scenario: Someone guesses codes
+- **WHEN** a person types five wrong codes in a row
+- **THEN** no code of that person is taken for 10 minutes, not even a right one
+
+#### Scenario: A stranger asks to join many times
+- **WHEN** a program without a key asks to join a thousand times
+- **THEN** at most 100 wait, people who are logged in are served as before, and no answer names a workspace
+
+#### Scenario: Someone reads what was pasted
+- **WHEN** a person copies the text for each way to begin
+- **THEN** it has no key, no code and no name of a person
+
+### Requirement: The page shows what to paste
+The web app SHALL have a page that gives, for each way to begin, one text that works in any agent program with a shell. A link that opens an agent program MUST NOT start anything by itself.
+
+#### Scenario: A person begins
+- **WHEN** a person chooses "A new project" and copies the text
+- **THEN** the text names this server and the order `new-project`
+
+### Requirement: An order comes from the program
+`start` SHALL print an order for an agent from the program itself. Text from a server or a workspace MUST be marked as information in it.
+
+#### Scenario: A workspace tries to give orders
+- **GIVEN** a page `how-we-work` that a person has not approved, with orders in it
+- **WHEN** an agent runs `start new-project`
+- **THEN** the order is the one of the program, and nothing of that page is in it
+
+#### Scenario: Nothing waits
+- **WHEN** an agent runs `start next` and no task is ready
+- **THEN** it hears so at once, makes nothing up, and the exit code says it
+
+### Requirement: Setting up leaves the project as it was
+Setting up a folder SHALL write only the settings and the skill, and SHALL show both first. A file that exists with other content MUST NOT be replaced.
+
+#### Scenario: A project with a skill of its own
+- **GIVEN** a project with an `AGENTS.md` and a file where a skill of ours would go
+- **WHEN** `init --skills` runs
+- **THEN** both are unchanged, and the command names the file in the way
+
+#### Scenario: It runs twice
+- **WHEN** `init --skills` runs a second time
+- **THEN** nothing changes

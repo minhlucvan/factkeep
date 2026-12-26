@@ -99,5 +99,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/refuse-long-key-parts/proposal|refuse-long-key-parts]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
+- [[changes/start-with-one-line/proposal|start-with-one-line]]
 
 <!-- auto:end -->
