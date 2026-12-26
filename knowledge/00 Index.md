@@ -91,6 +91,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/copy-to-edge-stores/proposal|copy-to-edge-stores]]
+- [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
