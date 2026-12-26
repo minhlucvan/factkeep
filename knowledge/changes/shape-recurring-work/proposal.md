@@ -6,6 +6,8 @@ A software team has work that comes again and again: watch a change (PR), fix it
 
 The owner named this gap on 26 December 2026: agents, their workplace, skills and scripts need someone who manages them, and the team shapes the kinds of task for its own project.
 
+The owner accepted this plan on the same day. Building waits for the two changes named under Impact, and for the owner's word.
+
 Others see the same need. In one study of recurring agent tasks on GitHub, [78% of those watched for at least 120 days were still being changed in month 4](https://arxiv.org/abs/2609.27263). That shows upkeep. It does not show that the tasks help, and we found no measurement of that.
 
 ## What Changes

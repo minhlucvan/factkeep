@@ -17,7 +17,15 @@ You can also give your agents a shared folder of Markdown files. Factkeep adds r
 
 **Use a plain folder** if one agent does small tasks and you read all it makes. In [our first test](evals/counted/2026-12-25/README.md), one agent with plain files and a short guide was already right almost everywhere. Factkeep did not help at that size, and the agent did not read less with it. That test had no team and no server.
 
-TODO(lead): numbers of the counted runs
+**For teams of agents we have not beaten a shared folder either.** In [our second test](evals/swarm/RESULTS.md), teams of agents had 40 tasks at once, ten times with a shared Git folder and ten times with a Factkeep server over MCP:
+
+| | Shared Git folder | Factkeep server |
+| --- | --- | --- |
+| Right answers, of 400 | 399 | 389 |
+| Cost of the models | 3.13 USD | 1.64 USD |
+| Minutes for a run, median | 9.2 | 6.8 |
+
+The server was cheaper and faster, but its agents made more mistakes, mostly in counting long lists without a script. The server itself lost no work in 24,279 tasks while programs were killed on purpose, and 604 attacks on the rights of keys found no hole.
 
 ## Get the program
 

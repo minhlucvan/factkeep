@@ -21,6 +21,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
+- [[D-beside-the-teams-tools]]: Knowstrata stands beside the tools of a team and replaces none (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
