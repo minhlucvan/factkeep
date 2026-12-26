@@ -11,7 +11,7 @@ use factkeep_contract::Clock;
 
 pub use behaviours::*;
 pub use clock::TestClock;
-pub use damage::names_what_cannot_be_read;
+pub use damage::{keeps_a_long_part_readable, names_what_cannot_be_read};
 pub use pollster::block_on;
 
 /// Makes one test per behaviour.
@@ -44,6 +44,7 @@ macro_rules! store_tests {
             returns_everything_an_author_wrote
             returns_numbers_exactly
             refuses_a_key_that_is_too_long
+            refuses_a_part_of_a_key_that_is_too_long
             refuses_a_value_that_is_too_deep
             accepts_a_value_as_deep_as_allowed
             refuses_a_value_with_an_unknown_name_of_ours

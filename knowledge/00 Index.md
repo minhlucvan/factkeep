@@ -95,6 +95,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
+- [[changes/read-only-new-commits/proposal|read-only-new-commits]]
+- [[changes/refuse-long-key-parts/proposal|refuse-long-key-parts]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
 

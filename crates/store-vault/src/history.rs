@@ -86,16 +86,29 @@ impl History {
         }
         let config = Config::parse(&settings)
             .map_err(|reason| failed(format!("{} has a mistake: {reason}", crate::config::FILE)))?;
-        let commits = head.as_deref().map(|head| git.log(head)).transpose()?.unwrap_or_default();
+        // What was read stays right as long as the main line only goes on.
+        let mut known = None;
+        if let Some(before) = same_settings
+            && let (Some(earlier), Some(head)) = (&before.head, &head)
+            && git.continues(earlier, head)?
+        {
+            known = Some((before, format!("{earlier}..{head}")));
+        }
+        let line = known.as_ref().map(|(_, line)| line).or(head.as_ref());
+        let commits = line.map(|line| git.log(line)).transpose()?.unwrap_or_default();
+        let known = known.map(|(before, _)| before);
 
         let used: BTreeSet<&String> = commits
             .iter()
             .flat_map(|commit| &commit.changes)
             .filter_map(|(_, object)| object.as_ref())
             .collect();
-        let mut notes: HashMap<String, Arc<Note>> = HashMap::with_capacity(used.len());
+        let mut notes = known.map(|known| known.notes.clone()).unwrap_or_default();
         let mut missing = Vec::new();
         for object in used {
+            if notes.contains_key(object) {
+                continue;
+            }
             match same_settings.and_then(|before| before.notes.get(object)) {
                 Some(note) => {
                     notes.insert(object.clone(), Arc::clone(note));
@@ -111,8 +124,8 @@ impl History {
             head,
             settings,
             config,
-            commits: Vec::with_capacity(commits.len()),
-            state: State::default(),
+            commits: known.map(|known| known.commits.clone()).unwrap_or_default(),
+            state: known.map(|known| known.state.clone()).unwrap_or_default(),
             notes,
         };
         for commit in commits {

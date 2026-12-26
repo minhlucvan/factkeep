@@ -45,6 +45,10 @@ So 10,000 commits would take from about half an hour, by the second table, to ab
 - **A date before 1970 is refused.** Git cannot record it. A server cannot make one unless its clock is wrong.
 - **A commit without a writer gets one:** the name in the settings of Git. A server always names a writer, but a ledger on a computer need not.
 
+### After the vault reads only new commits
+
+With [the change](../read-only-new-commits/verification.md), the vault took all 10,000 commits in 27 minutes, and no commit got slower. All 15,747 versions and 123 past views agree. The first two points below are built, in that change and in [the one for keys](../refuse-long-key-parts/verification.md).
+
 ### What this asks of the design
 
 1. **Git, before 1.4:** the vault store must read only the commits that are new since its last look. This needs no change of the contract. The rest of a commit, about 65 ms, stays.
@@ -54,7 +58,6 @@ So 10,000 commits would take from about half an hour, by the second table, to ab
 
 ### Not run
 
-- A whole copy of 10,000 commits into a vault.
 - A ledger behind a server, a copy that is killed and goes on, and one that goes on in a program started later.
 - Views by public date. They follow from the versions and dates that were compared.
 - Linux and Windows. Windows also refuses some names, such as `con.md`.
