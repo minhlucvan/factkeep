@@ -10,8 +10,8 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 
 - [x] 1.1 The rule, what never leaves, what never comes back, as pure rules. `cargo test -p factkeep-core`
 - [x] 1.2 `crates/sync`: one round in both directions, over an invented folder. `cargo test -p factkeep-sync`
-- [ ] 1.3 Both changed, gone, many gone, killed at every call, two programs at once. `cargo test -p factkeep-sync`
-- [ ] 1.4 Commands, `--watch`, and a round of 5,000 files with its time. `cargo test -p factkeep`
+- [x] 1.3 Both changed, gone, many gone, killed at every call, two programs at once. `cargo test -p factkeep-sync`
+- [x] 1.4 Commands, `--watch`, and a round of 5,000 files with its time. `cargo test -p factkeep`
 - [ ] 1.5 Attacks: names, links, orders for agents, keys in text. The runs go into `verification.md`
 
 ## 2. Questions, the yes, places and the day

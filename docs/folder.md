@@ -1,0 +1,135 @@
+# A folder in step with a space
+
+Many people already work with their agents in a folder of notes, as in Obsidian. `factkeep folder` keeps such a folder and the pages of a [server](server.md) in step, in both directions. The folder stays where it is, and every program that you use with it goes on working.
+
+An agent can do all of this. A person does one thing: they say what may come in.
+
+This page is an example with an invented shop.
+
+## 1. A space and a folder
+
+If you have a server, go on with [step 2](#2-look).
+
+```sh
+factkeep server init team
+factkeep server workspace add acme --dir team
+```
+
+<!-- keeps running -->
+```sh
+factkeep server run team
+```
+
+The agent works in a second terminal with a key of its own. On your own computer, `factkeep login --as agents/folder` does the same.
+
+```sh
+export FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/folder --role work --dir team)
+export FACTKEEP_STORE=http://127.0.0.1:4600
+mkdir -p shop/notes shop/private
+echo 'We sell seed.' > shop/notes/Plan.md
+echo 'Read the notes first.' > shop/CLAUDE.md
+echo 'password: hunter2-and-more' > shop/notes/door.md
+echo 'Birthdays.' > shop/private/family.md
+```
+
+## 2. Look
+
+This sends nothing:
+
+```sh
+factkeep folder look shop
+```
+
+```text
+3 files could come in:
+  `CLAUDE.md` to wiki/claude: 1 file
+  `notes` to wiki/notes: 1 file
+  `private` to wiki/private: 1 file
+These are never written from a page, because they give orders to agents, run or set something:
+  CLAUDE.md
+These stay here:
+  notes/door.md: something in it looks like a key or a password: take that out, or leave it here
+A program cannot know what is private: leave out what is about private people, or ask the person.
+Then hand in what may come in with `factkeep folder suggest`. A person must approve it.
+```
+
+## 3. Suggest what may come in
+
+```sh
+factkeep folder suggest shop shop --part notes=notes --part CLAUDE.md=orders
+```
+
+```text
+sys/folders/shop version 1 names 2 files:
+  `notes` to notes: 1 file
+  `CLAUDE.md` to orders: 1 file
+These stay here too:
+  notes/door.md: something in it looks like a key or a password: take that out, or leave it here
+Nothing was sent. Ask a person to approve it, in the app or with `factkeep approve sys/folders/shop --saw 1`. Then: factkeep folder sync shop
+```
+
+`--part` names a folder or a file, and the key that its pages go below. `--out 'notes/raw=raw data'` leaves something out inside a part, and says why. Anything that no part names stays here, such as `private` above.
+
+## 4. A person says yes
+
+A person reads the rule in the browser and approves it. In a terminal it needs their own key:
+
+```sh
+ANA=$(factkeep server key add --workspace acme --name people/ana --role approve --dir team)
+FACTKEEP_KEY=$ANA factkeep approve sys/folders/shop --saw 1
+```
+
+Each later change of the rule needs a new yes. Until then the old one goes on.
+
+## 5. Keep both in step
+
+```sh
+factkeep folder sync shop
+```
+
+```text
+Sent 2 files:
+  CLAUDE.md
+  notes/Plan.md
+2 files in step
+These stay here:
+  notes/door.md: something in it looks like a key or a password: take that out, or leave it here
+```
+
+The page has the text of the file, byte for byte. `factkeep folder sync shop --watch` goes on until Ctrl-C and looks at both sides every few seconds. `factkeep folder status shop` only says what is not in step.
+
+| In the folder | In the space | What happens |
+| --- | --- | --- |
+| changed | same | The page gets a new version |
+| same | changed | The file is written |
+| changed | changed | Lines that do not touch are joined. Else both stay as they are, and a person is asked |
+| gone | same | The page goes to the trash. Its versions stay |
+| same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
+| gone | changed | Nothing happens, and a person is asked |
+
+If many files are gone at once, a disk may be missing. Then no page moves, and the command ends with 1. If a person says that this is right, `--gone 300` agrees to exactly 300.
+
+## What never leaves the folder
+
+Also if the rule names it:
+
+- names that begin with a dot, what Git ignores, and links
+- files for keys and logins, and any text with something that looks like a key or a password
+- what is neither text nor a picture, and files that are too large
+- names that some computer cannot have, such as `a:b.md`, and two names that differ only in capitals
+
+`look`, `sync` and `status` name each of them with the reason, and never show what is in it.
+
+**It cannot know what is private.** It finds the keys of some well-known services and lines such as `password: ...`. It does not find a password in the middle of a sentence, or notes about a private person. So read the rule before you say yes.
+
+## What is never written from a page
+
+- Orders for agents, such as `CLAUDE.md`, `AGENTS.md` and `SKILL.md`, and what `CLAUDE.md` takes in with `@name`
+- Scripts, settings, and any file with the right to run
+- Anything outside the parts of the rule
+
+Else whoever may write a page could give orders to every agent in your folder. If such a page changes, you see it with the line that shows the new text, and copy it if it is right.
+
+## Who wrote it
+
+A version from the folder names the agent that sent it, and the words "From the folder shop." Nobody knows who typed there, so it never names a person. For the same reason, `sync` refuses the login of a person.

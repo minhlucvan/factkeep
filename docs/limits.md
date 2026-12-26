@@ -67,6 +67,19 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - Keep the file on a disk of the computer itself. A network drive was not tested.
 - A newer version of Factkeep can upgrade the file. An older one then refuses it.
 
+## A folder in step
+
+What [`factkeep folder`](folder.md) cannot do, or was not tested for:
+
+- **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, or in a picture, leaves the folder if the rule names that file.
+- **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
+- **No link comes in,** also not one that stays inside the folder.
+- **A renamed file is a new page.** The old page goes to the trash with its history.
+- An editor that writes into an open file at the moment in which a file is replaced can lose that one save. Editors that write a new file and rename it do not.
+- A stopped program can leave a file that begins with `.factkeep-`. The next round moves its text to the trash of the computer.
+- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs about a minute, and nothing is shown until then.
+- Tried on macOS only, not on Linux or Windows, and only with invented folders.
+
 ## The review app
 
 - It has been used only in Chromium, on macOS. Safari, Firefox, a real phone and a screen reader were not tested.

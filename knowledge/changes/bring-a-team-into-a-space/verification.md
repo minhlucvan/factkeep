@@ -50,6 +50,31 @@ test result: FAILED. 2 passed; 21 failed
 
 `a_key_that_comes_at_the_last_moment_stays` and `no_saved_text_is_lost_in_a_race` passed, since doing nothing loses nothing. The breaks below stand in for their red run.
 
+### The folder, 1.3
+
+With the shapes of 0.1, and without the new behaviour:
+
+```text
+$ cargo test -p factkeep-core --test folder
+test result: FAILED. 13 passed; 4 failed
+$ cargo test -p factkeep-sync --test round
+test result: FAILED. 30 passed; 12 failed
+```
+
+This run found a hole in 1.2: a page that changed the file name in itself got its text written into the file of another page.
+
+### The folder, 1.4
+
+The commands were there, and the server did not take the rule of a folder, although `docs/server.md` said so:
+
+```text
+$ cargo test -p factkeep --test server folders::
+test result: FAILED. 0 passed; 8 failed; 1 ignored
+{"code":"forbidden","message":"this is not allowed: `sys/folders/shop` belongs to Factkeep: ..."}
+```
+
+Seven failed for this reason. The eighth, with a store on the same computer, failed because the test had no Git repository. So it never had a red run of its own.
+
 ## Broken on purpose
 
 ### The invented company, 4.4
@@ -88,6 +113,7 @@ Each was made in the code, and the tests were run again. All 21 were noticed.
 
 The table joins two of them in one line. The other three: a person is named as the writer, a new part does not read older pages, and two files take one key.
 
+BREAKS
 ## Green
 
 ### Shared shapes, 0.1
@@ -129,15 +155,33 @@ verify passed
 - An editor that writes into an open file, and does so between our swap and our look, can lose that one save. Editors that write a new file and rename it do not
 - Once in about 2,000 tries macOS refused the save of the other program at the moment of our swap. That program gets an error, and the text is still there
 
+### The folder, 1.3 and 1.4
+
+17 tests of the rules, 43 of the round and 8 with the real program and a real server pass.
+
+- **Killed at any moment.** In `round.rs` a round stops at each call to the store and to the files, one after the other. In `it_is_killed_at_any_moment` the system kills the real program 12 times at different moments, with changes on both sides of 30 files. After two more rounds both sides are the same, with every change once
+- **5,000 files** of 2 KB, a build without optimisation, a server on the same computer: `cargo test -p factkeep --test server -- --ignored folders::`
+
+| Round | Time |
+| --- | --- |
+| The first, all are sent | 5.4 s |
+| Nothing changed | 1.2 s |
+| One file changed | 1.3 s |
+| One page changed | 1.4 s |
+| All into an empty folder on another computer | 54.8 s |
+
+At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
+
+VERIFY
+
 ## Not run
 
 - **The shapes of the requests, 0.1,** are only written down. Nothing answers them yet.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
 
-### The folder, 1.1 and 1.2
+### The folder, 1.1 to 1.4
 
-- **The yes of a person is not checked yet.** `_folder` has no shape until task 0.1. Until then `round` takes the rule from its caller, and no command calls it
-- Both changed is asked and not joined, and nothing goes to the trash. That is task 1.3, with a kill at every call
-- A server, 5,000 files, and any command: task 1.4
+- **"Nobody runs the program any more"** in `folder-sync` has no test. The page can say it only with task 2.4 and the app
+- A real agent that does all of this by itself
 - Linux and Windows. Only macOS was tried
 - A real folder of a person. It was never read

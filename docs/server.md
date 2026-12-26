@@ -375,7 +375,7 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 - **Several spaces in one browser:** a page of a space is at `/s/ADDRESS/…`, and its scripts name the space in the header `X-Factkeep-Space`. A space without a login and one that does not exist both get 404 `not_found`, with the same words.
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
 - **An agent whose place is `sees`** gets 403 `only_sees` for whatever it writes, except `claim`, `renew`, `reply` and `give_up` of a question under a page.
-- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else.
+- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, which is the only key below `sys` that this takes, and approved with `/v1/team/review` like anything else.
 
 ## Limits
 
