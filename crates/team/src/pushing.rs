@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Version, Write,
-    mark,
+    Artifact, Dependency, Evidence, Expected, Fact, Key, Kind, Playbook, Record, State, Status, Store,
+    Version, Write, mark,
 };
 use serde_json::Value;
 
@@ -35,7 +35,10 @@ impl<S: Store> Team<S> {
     /// Checks what can be checked without the store, and reads the facts.
     fn check(&self, push: &Push) -> Result<Vec<Change>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
-        let empty = push.artifacts.is_empty() && push.facts.is_empty() && push.next.is_empty();
+        let empty = push.artifacts.is_empty()
+            && push.facts.is_empty()
+            && push.next.is_empty()
+            && push.used.is_empty();
         if empty && !push.done {
             return wrong(
                 "the push is empty: give artifacts, facts or tasks, or say that the task is done".into(),
@@ -49,6 +52,9 @@ impl<S: Store> Team<S> {
         }
         if push.done && push.held.is_none() {
             return wrong("nothing can be done without a task: name the claim, or leave out `done`".into());
+        }
+        if !push.used.is_empty() && push.held.is_none() {
+            return wrong("a playbook is used for a task: name the claim, or leave out `used`".into());
         }
         let facts = if push.facts.is_empty() {
             Vec::new()
@@ -69,12 +75,18 @@ impl<S: Store> Team<S> {
         }
         for Made { key, artifact, .. } in &push.artifacts {
             let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
+            if Playbook::read(&fact).is_some() {
+                // This is what every store refuses. Here it is refused before anything else is looked at.
+                Write { key: key.clone(), fact }.check()?;
+                continue;
+            }
             match Artifact::read(&fact) {
                 Some(Ok(_)) => {}
                 Some(Err(problem)) => return wrong(format!("`{key}`: {problem}")),
                 None => {
                     return wrong(format!(
-                        "`{key}` is not an artifact: its value must be {{\"_artifact\": {{…}}}}"
+                        "`{key}` is not an artifact: its value must be {{\"_artifact\": {{…}}}}, or \
+                         {{\"_playbook\": {{…}}}} for what was learned"
                     ));
                 }
             }
@@ -99,6 +111,7 @@ impl<S: Store> Team<S> {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
         };
+        let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
@@ -162,12 +175,36 @@ impl<S: Store> Team<S> {
         if let Some(holding) = &mut holding {
             let task = &mut holding.task;
             task.asked += count(new_tasks);
-            task.outputs.retain(|old| !written.iter().any(|new| new.key == old.key));
-            task.outputs.extend(written.iter().cloned());
+            let books =
+                push.artifacts.iter().filter(|made| is_playbook(&made.artifact)).map(|made| &made.key);
+            let books: BTreeSet<&Key> = books.collect();
+            let (learned, results): (Vec<_>, Vec<_>) =
+                written.iter().cloned().partition(|new| books.contains(&new.key));
+            for old in [&mut task.outputs, &mut task.playbooks.learned] {
+                old.retain(|old| !written.iter().any(|new| new.key == old.key));
+            }
+            task.outputs.extend(results);
+            let playbooks = &mut task.playbooks;
+            playbooks.learned.extend(learned);
+            playbooks.used.extend(used);
+            playbooks.used.sort();
+            playbooks.used.dedup();
+            if push.done && playbooks.needed && playbooks.used.is_empty() && playbooks.learned.is_empty() {
+                return Err(Error::Invalid(
+                    "this task needs a playbook before it ends: name one that you used, with its version, or write \
+                     one with what you learned"
+                        .into(),
+                ));
+            }
             if !push.note.trim().is_empty() {
                 push.note.trim().clone_into(&mut task.note);
             }
-            if push.done && task.outputs.is_empty() && task.asked == 0 && push.note.trim().is_empty() {
+            if push.done
+                && task.outputs.is_empty()
+                && task.playbooks.learned.is_empty()
+                && task.asked == 0
+                && push.note.trim().is_empty()
+            {
                 return Err(Error::Invalid(
                     "the task would end with nothing: give a result, or say in the note why there is none"
                         .into(),
@@ -200,6 +237,8 @@ fn change(
     pushed: impl Fn(&Key) -> bool,
 ) -> Change {
     let rests_on = match holding {
+        // What was learned is not worked out from the inputs, so a newer one does not make it stale.
+        _ if is_playbook(&made.artifact) => Vec::new(),
         Some(holding) => {
             let own = |key: &Key| pushed(key) || holding.task.outputs.iter().any(|output| output.key == *key);
             sources(&holding.task.inputs, own)
@@ -218,6 +257,10 @@ fn change(
         ..Fields::default()
     };
     Change { key: made.key.clone(), saw: made.saw, set }
+}
+
+fn is_playbook(value: &Value) -> bool {
+    mark(value) == Some("_playbook")
 }
 
 /// Whether the store already holds this, so that an accepted artifact stays accepted.

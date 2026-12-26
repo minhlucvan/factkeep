@@ -2,7 +2,7 @@
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Artifact, Author, Committed, Expected, Key, Lock, Review, Status, Store, StoreError, Write,
+    Artifact, Author, Committed, Expected, Key, Lock, Playbook, Review, Status, Store, StoreError, Write,
     belongs_to_tasks, mark,
 };
 
@@ -77,6 +77,10 @@ impl<S: Store> Team<S> {
             if fact.status != Status::Proposed {
                 return self.may(who, Role::Approve, "writing anything that is not proposed");
             }
+        }
+        if Playbook::read(fact).is_some() {
+            // Every store refuses one that is not whole.
+            return Ok(());
         }
         match Artifact::read(fact) {
             Some(Ok(_)) => self.files(key, &fact.value).map_err(|problem| {

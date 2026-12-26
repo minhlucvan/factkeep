@@ -42,6 +42,9 @@ pub struct Task {
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applies: Vec<Applied>,
+    /// What it has to do with what agents learned.
+    #[serde(default, skip_serializing_if = "Playbooks::is_empty")]
+    pub playbooks: Playbooks,
     /// Why it is needed, if whoever asked said so. One reason makes one task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -140,16 +143,44 @@ pub struct Input {
     pub newest: bool,
 }
 
-/// A page that applied to a task when it was claimed.
+/// A page or a playbook that came with a task when it was claimed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Applied {
-    /// The page, such as `prices/how-we-work`.
+    /// Such as `prices/how-we-work` or `prices/playbooks/round-down`.
     pub key: Key,
-    /// The version that applied.
+    /// The version that came.
     pub version: Version,
     /// Whether a person had approved that version.
     pub approved: bool,
+}
+
+/// The playbooks of a task. A push says which were used, and a claim which were given.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Playbooks {
+    /// Whether the task must not end without one that was used or newly written.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub needed: bool,
+    /// Those that the last claim gave.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<Applied>,
+    /// How many more would have fitted.
+    #[serde(skip_serializing_if = "is_first")]
+    pub more: u32,
+    /// Those that its work used.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub used: Vec<Dependency>,
+    /// Those that its work wrote. They are no outputs, so the next task does not get them, and nobody takes a decision
+    /// about one for a decision about the work.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub learned: Vec<Dependency>,
+}
+
+impl Playbooks {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// Where a task stands.

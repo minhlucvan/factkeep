@@ -14,7 +14,7 @@ use factkeep_contract::{
     StoreError, Write,
 };
 use factkeep_store_memory::MemoryStore;
-use factkeep_team::shapes::{Assign, ClaimAsk, NewTask, Push, Role, Who};
+use factkeep_team::shapes::{Assign, ClaimAsk, Made, NewTask, Push, Role, Who};
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
@@ -303,6 +303,30 @@ fn a_person_refuses_while_the_agent_claims() {
             let refused = world.get("sys/reviews/agents/writer/decision").unwrap().commit;
             let expected = if refused < claimed { 1 } else { 2 };
             assert_eq!(claim.agent.unwrap().version.0, expected);
+        },
+    );
+}
+
+/// Scenario: playbooks: Another agent works in the same scope
+#[test]
+fn a_person_refuses_a_playbook_while_the_agent_claims() {
+    const HERE: &str = "playbooks/look-twice";
+    at_every_call(
+        |world| {
+            let parts =
+                json!({"title": "Look", "when": "Always", "do": "Twice", "why": "So", "ends_if": "Never"});
+            let book = Made { key: key(HERE), saw: None, artifact: json!({"_playbook": parts}) };
+            world.push(&two(), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
+            world.judge(HERE, 1, factkeep_contract::Act::Approve);
+            world.assign(vec![new("only")]).remove(0)
+        },
+        |team, _| drop(block_on(team.claim(&agent("reader"), &ClaimAsk::default())).unwrap().unwrap()),
+        |world, _| world.judge(HERE, 1, factkeep_contract::Act::Refuse),
+        |world, task| {
+            let claimed = world.get(task.as_str()).unwrap().commit;
+            let refused = world.get(&format!("sys/reviews/{HERE}/decision")).unwrap().commit;
+            let given = world.task(task).playbooks.given.len();
+            assert_eq!(given, usize::from(claimed < refused), "it was refused before the claim");
         },
     );
 }

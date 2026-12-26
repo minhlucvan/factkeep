@@ -10,6 +10,7 @@ mod keys;
 mod logins;
 mod pages;
 mod people;
+mod playbooks;
 mod running;
 mod scopes;
 mod team;

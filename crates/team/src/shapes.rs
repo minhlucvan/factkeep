@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, CommitId, Dependency, Input, Key, Place, State, Status, Task, Timestamp, Unreadable, Version,
+    Act, Author, CommitId, Dependency, Input, Key, Place, Playbook, State, Status, Task, Timestamp,
+    Unreadable, Version,
 };
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -96,6 +97,9 @@ pub struct NewTask {
     /// What nobody else may hold meanwhile.
     #[serde(default)]
     pub locks: Vec<Key>,
+    /// Whether it must not end without a playbook that was used or newly written.
+    #[serde(default)]
+    pub needs_playbook: bool,
     /// Why it is needed, such as an issue number. The same reason never makes a second task.
     #[serde(default)]
     pub reason: Option<String>,
@@ -176,6 +180,17 @@ pub struct ForPerson {
     pub facts: Vec<Dependency>,
     /// How many there are.
     pub facts_total: usize,
+    /// Results that rest on a playbook that turned out to be wrong, and that nobody has looked at since.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub doubted: Vec<Doubt>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_none")]
+    pub doubted_total: usize,
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_none(number: &usize) -> bool {
+    *number == 0
 }
 
 /// Asks for a claim.
@@ -195,9 +210,100 @@ pub struct Claimed {
     pub held: Held,
     /// The task, with the exact version of every input, also of those that came from the tasks before it.
     pub task: Task,
+    /// The playbooks that came with it, as `task.playbooks.given` has them. Renewing gives none again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub playbooks: Vec<Given>,
 }
 
-/// An artifact to push.
+/// A playbook that comes with a task.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Given {
+    /// Where it is.
+    pub key: Key,
+    /// Its version. A push names it with this one.
+    pub version: Version,
+    /// Whether a person approved this version. If not, the one who claims wrote it.
+    pub approved: bool,
+    /// How it did so far.
+    #[serde(flatten)]
+    pub count: Count,
+    /// What it says.
+    pub playbook: Playbook,
+}
+
+/// How a playbook did, from what people decided about the results of tasks that used it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Count {
+    /// Tasks with an approved result and no refused one.
+    pub helped: usize,
+    /// Tasks with a result that a person approved or refused. One that waits is not counted.
+    pub judged: usize,
+}
+
+/// Asks for the list of playbooks.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlaybooksAsk {
+    /// Only those of this scope, and of all below it.
+    #[serde(deserialize_with = "place")]
+    pub scope: Option<Key>,
+}
+
+/// Who gets a playbook with a task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reach {
+    /// Every agent: a person approved it.
+    Proven,
+    /// Only who wrote it, until a person decides.
+    Shadow,
+    /// Nobody.
+    Retired,
+}
+
+/// One playbook in the list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaybookLine {
+    /// Where it is.
+    pub key: Key,
+    /// The approved version, or else the newest.
+    pub version: Version,
+    /// Who gets it.
+    pub reach: Reach,
+    /// Why nobody gets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// A newer version that waits for a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits: Option<Version>,
+    /// Who wrote this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// How it did so far.
+    #[serde(flatten)]
+    pub count: Count,
+    /// What it says.
+    pub playbook: Playbook,
+}
+
+/// What agents learned, by key.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaybookList {
+    /// Each playbook once.
+    pub playbooks: Vec<PlaybookLine>,
+}
+
+/// A result that a person should look at again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Doubt {
+    /// The result.
+    #[serde(flatten)]
+    pub result: Dependency,
+    /// The playbook that its task used, at the version that a person refused.
+    pub because: Dependency,
+}
+
+/// An artifact or a playbook to push.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Made {
@@ -206,7 +312,7 @@ pub struct Made {
     /// The version that was pulled, or nothing for a new one.
     #[serde(default)]
     pub saw: Option<Version>,
-    /// The artifact, as the contract has it. Files in it were sent before.
+    /// The value: `{"_artifact": …}`, or `{"_playbook": …}` for what was learned. Files in it were sent before.
     pub artifact: Value,
 }
 
@@ -217,7 +323,10 @@ pub struct Push {
     /// The claim, if it is the work of a task.
     #[serde(default)]
     pub held: Option<Held>,
-    /// Artifacts, new or changed.
+    /// The playbooks that were used, at the versions that the agent had.
+    #[serde(default)]
+    pub used: Vec<Dependency>,
+    /// Artifacts and playbooks, new or changed.
     #[serde(default)]
     pub artifacts: Vec<Made>,
     /// Facts, each like a change in a batch.

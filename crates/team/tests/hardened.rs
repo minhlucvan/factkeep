@@ -15,7 +15,8 @@ use factkeep_contract::{
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Held, Judge, NewTask, Push, Role, Stage, Who,
+    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Held, Judge, Made, NewTask, Push, Role,
+    Stage, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -816,7 +817,8 @@ fn a_person_looks<S: Store>(world: World<S>) {
     world.push(&me, &Push { facts: vec![price], ..one("report", None, "draft") }).unwrap();
     world.put("known", fact(json!(1), Status::Supported));
     let shown = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap();
-    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total } = shown();
+    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total, .. } =
+        shown();
     assert_eq!((&questions[0].key, questions_total), (&task, 1));
     assert_eq!((artifacts, artifacts_total), (vec![at("report", 1)], 1));
     assert_eq!((facts, facts_total), (vec![at("price", 1)], 1));
@@ -964,6 +966,32 @@ fn a_damaged_row_stops_nobody() {
     assert_eq!(world.claim(&me).unwrap().held.task, task);
     let news = block_on(world.team.changed(&me, factkeep_contract::CommitId(0), 10)).unwrap();
     assert_eq!(news.unreadable[0].key, key("notes/unrelated"));
+}
+
+/// A playbook helps, but no task needs it. So a damaged one, or one whose approval nobody can read, is left out.
+#[test]
+fn a_damaged_playbook_stops_nobody() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = common::in_a_file(&folder);
+    let books = ["playbooks/a", "playbooks/b", "playbooks/c"];
+    for name in books {
+        let parts = json!({"title": name, "when": "Always", "do": "It", "why": "So", "ends_if": "Never"});
+        let book = Made { key: key(name), saw: None, artifact: json!({"_playbook": parts}) };
+        world.push(&agent("writer"), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
+        world.judge(name, 1, Act::Approve);
+    }
+    world.assign(["t1", "t2"].map(new).to_vec());
+    let given = |team: &Team<_>| -> Vec<String> {
+        let claimed = block_on(team.claim(&agent("reader"), &ClaimAsk::default())).unwrap().unwrap();
+        claimed.playbooks.iter().map(|one| one.key.to_string()).collect()
+    };
+    block_on(world.team.inbox(&ana())).unwrap();
+    let file = folder.path().join("facts.db");
+    damage(&file, books[0]);
+    damage(&file, "sys/reviews/playbooks/b/decision");
+    assert_eq!(given(&world.team), [books[2]], "for a program that ran before the damage");
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    assert_eq!(given(&fresh), [books[2]], "for one that starts after it");
 }
 
 /// Scenario: agent-tasks: A task before it cannot be read

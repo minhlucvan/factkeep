@@ -10,10 +10,11 @@ use std::time::{Duration, Instant};
 
 use common::{agent, ana, block_on, done, in_a_file, key, made, new, nothing};
 use factkeep_app::Fields;
-use factkeep_contract::{Act, Author, Expected, Kind, State, Store, Task, Write};
+use factkeep_contract::{Act, Author, Expected, Kind, Playbooks, State, Store, Task, Write};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, NewTask, Push, Role};
+use factkeep_team::shapes::{BoardAsk, ClaimAsk, Made, NewTask, Push, Role};
+use serde_json::json;
 
 const FINISHED: usize = 100_000;
 const RUNS: usize = 200;
@@ -53,6 +54,11 @@ fn speed() {
                 inputs: Vec::new(),
                 scope: None,
                 applies: Vec::new(),
+                // Every finished task used one of 20 playbooks.
+                playbooks: Playbooks {
+                    used: vec![common::at(&format!("books/playbooks/p{}", n % 20), 1)],
+                    ..Playbooks::default()
+                },
                 reason: None,
                 locks: Vec::new(),
                 tries: 1,
@@ -127,6 +133,35 @@ fn speed() {
     });
     let far = BoardAsk { after: Some(key("sys/tasks/old-50/t5")), ..BoardAsk::default() };
     measure("board, a page in the middle", RUNS, || drop(block_on(world.team.board(&ana(), &far)).unwrap()));
+
+    for n in 0..20 {
+        let text = json!({"_playbook": {"title": format!("Book {n}"), "when": "Always", "do": "It", "why": "So",
+            "ends_if": "Never"}});
+        let book = Made { key: key(&format!("books/playbooks/p{n}")), saw: None, artifact: text };
+        world.push(&ana(), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
+        world.judge(&format!("books/playbooks/p{n}"), 1, Act::Approve);
+    }
+    for part in 0..2 {
+        let results =
+            (0..1_000).map(|n| made(&format!("reports/{part}/{n}"), None, "A short text")).collect();
+        world.push(&ana(), &Push { artifacts: results, ..nothing(None) }).unwrap();
+        (0..1_000).for_each(|n| world.judge(&format!("reports/{part}/{n}"), 1, Act::Approve));
+    }
+    let scoped = |n| NewTask { scope: Some(key("books")), ..new(&format!("b{n}")) };
+    let mut tasks = world.assign((0..RUNS).map(scoped).collect()).into_iter();
+    let mut learned = || {
+        let claimed = world.claim_named(&me, &tasks.next().unwrap()).unwrap();
+        assert_eq!((claimed.playbooks.len(), claimed.playbooks[0].count.judged), (5, 100));
+    };
+    measure(
+        "the first claim with 20 playbooks, each used by 5,000 tasks and judged 100 times",
+        1,
+        &mut learned,
+    );
+    measure("the next ones", RUNS - 1, &mut learned);
+    measure("inbox of a person, with these playbooks", RUNS, || {
+        drop(block_on(world.team.inbox(&ana())).unwrap());
+    });
 
     let other =
         Arc::new(SqliteStore::open(&folder.path().join("facts.db"), Arc::clone(&world.clock)).unwrap());

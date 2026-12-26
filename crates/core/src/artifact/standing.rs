@@ -93,23 +93,35 @@ pub enum Approval {
 /// those of [`standing`].
 pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Record) -> bool) -> Approval {
     let Some(key) = versions.first().map(|record| &record.key) else { return Approval::Never };
-    let mut last: BTreeMap<Version, (Act, CommitId)> = BTreeMap::new();
-    let mut ever = false;
-    for decision in decisions.iter().filter(|decision| trusted(decision)) {
-        if let Some((act, version)) = decided(decision, key) {
-            ever |= act == Act::Approve;
-            last.insert(version, (act, decision.commit));
-        }
-    }
-    let approved = |record: &&Record| {
-        last.get(&record.version)
-            .is_some_and(|(act, since)| *act == Act::Approve && holds(record, versions, *since))
+    let said = verdicts(versions, decisions, &trusted);
+    let ever = |decision: &Record| {
+        trusted(decision) && decided(decision, key).is_some_and(|(act, _)| act == Act::Approve)
     };
-    match versions.iter().rev().find(approved) {
-        Some(record) => Approval::Version(record.version),
-        None if ever => Approval::TakenBack,
+    match said.iter().rev().find(|(_, said)| said.0 == Act::Approve) {
+        Some((version, _)) => Approval::Version(*version),
+        None if decisions.iter().any(ever) => Approval::TakenBack,
         None => Approval::Never,
     }
+}
+
+/// What a person said last about each version, and in which commit. A version that nobody decided about, or whose
+/// approval no longer counts, is left out. The rule and `trusted` are those of [`standing`].
+pub fn verdicts(
+    versions: &[Record],
+    decisions: &[Record],
+    trusted: impl Fn(&Record) -> bool,
+) -> BTreeMap<Version, (Act, CommitId)> {
+    let Some(key) = versions.first().map(|record| &record.key) else { return BTreeMap::new() };
+    let said = decisions.iter().filter(|decision| trusted(decision));
+    let mut last: BTreeMap<Version, (Act, CommitId)> = said
+        .filter_map(|decision| decided(decision, key).map(|(act, of)| (of, (act, decision.commit))))
+        .collect();
+    let counts = |version: &Version, said: (Act, CommitId)| {
+        let record = versions.iter().find(|record| record.version == *version);
+        record.is_some_and(|record| said.0 != Act::Approve || holds(record, versions, said.1))
+    };
+    last.retain(|version, said| counts(version, *said));
+    last
 }
 
 #[cfg(test)]

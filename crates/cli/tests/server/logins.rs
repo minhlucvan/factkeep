@@ -162,6 +162,7 @@ impl World<'_> {
             ("POST", "/v1/team/review", judge("approve"), 403),
             ("POST", "/v1/team/review", judge("refuse"), 403),
             ("POST", "/v1/team/outbox", json!({}), 200),
+            ("POST", "/v1/team/playbooks", json!({}), 200),
             ("POST", "/v1/team/task", json!({"task": task}), 200),
             ("POST", "/v1/team/board", json!({}), 200),
             ("POST", "/v1/team/changed", json!({"since": 0}), 200),

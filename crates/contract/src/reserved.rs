@@ -5,24 +5,35 @@
 
 use serde_json::Value;
 
-use crate::{Key, Lock, StoreError, Task};
+use crate::{Key, Lock, Playbook, StoreError, Task};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
 pub(crate) const TASK: &str = "_task";
 pub(crate) const LOCK: &str = "_lock";
+pub(crate) const PLAYBOOK: &str = "_playbook";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, PLAYBOOK];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[REVIEWS, Task::SCOPE, Lock::SCOPE];
 
-/// Refuses a name of ours that this version does not know.
+/// Refuses a name of ours that this version does not know, and a playbook that is not whole or in no place for one.
 pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     if is_ours(key) && !is_kept(key) {
         return Err(StoreError::ReservedKey(key.clone()));
+    }
+    let problem = match Playbook::read_value(value) {
+        Some(Err(problem)) => Some(problem.to_string()),
+        Some(Ok(_)) if !Playbook::is_place(key) => {
+            Some("a playbook lies in its scope, such as `prices/playbooks/round-down`: use such a key".into())
+        }
+        _ => None,
+    };
+    if let Some(problem) = problem {
+        return Err(StoreError::WrongPlaybook { key: key.clone(), problem });
     }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
     match fields.and_then(|fields| fields.keys().next()) {

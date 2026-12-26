@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use clap::Subcommand;
-use factkeep_app::Source;
+use factkeep_app::{Place, Source};
 use factkeep_contract::{Key, Version};
 
 use crate::args::version;
@@ -133,6 +133,14 @@ Example: factkeep assign tasks.json")]
     /// Show the tasks that you asked for, and what of your work waits for approval
     #[command(after_help = "Example: factkeep outbox")]
     Outbox,
+    /// Show what agents learned: who gets each playbook with a task, and how often it helped
+    #[command(after_help = "\
+Example: factkeep playbooks prices
+A person approves one with `approve`, and then every agent gets it. Until then only its writer does.")]
+    Playbooks {
+        /// Only those of this scope, and of all below it
+        scope: Option<Place>,
+    },
     /// Bring an agent, which is a folder of files
     Agent {
         #[command(subcommand)]
