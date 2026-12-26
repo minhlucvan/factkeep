@@ -60,6 +60,7 @@ fn speed() {
                     ..Tips::default()
                 },
                 question: None,
+                step: None,
                 reason: None,
                 locks: Vec::new(),
                 tries: 1,

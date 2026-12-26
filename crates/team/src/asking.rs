@@ -226,6 +226,7 @@ impl<S: Store> Team<S> {
                 applies: Vec::new(),
                 tips: Tips { needed: task.needs_tip, ..Tips::default() },
                 question: None,
+                step: None,
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,

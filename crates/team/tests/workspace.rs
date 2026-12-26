@@ -124,6 +124,7 @@ impl Office {
             applies: vec![],
             tips: Default::default(),
             question: None,
+            step: None,
             reason: None,
             depth: 0,
             after: vec![],
