@@ -242,6 +242,7 @@ impl<S: Store> Team<S> {
                 under: None,
                 needs_yes: task.needs_yes,
                 earlier: Vec::new(),
+                drafts: Vec::new(),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,

@@ -282,6 +282,8 @@ impl<S: Store> Office<S> {
             text: words.into(),
             at: None,
             unmoved: Vec::new(),
+            place: None,
+            leave: false,
         };
         block_on(self.world.team.review(&ana(), &judge)).unwrap()
     }
@@ -990,7 +992,7 @@ fn a_part_of_a_step_comes_back_with_what_was_refused<S: Store>(world: World<S>) 
     let price = &*format!("{SCOPE}/price");
     let claimed = office.world.claim_named(&writer(), &part).unwrap();
     office.world.push(&writer(), &office.end(&claimed, price, "3 a cup")).unwrap();
-    assert_eq!(office.judge(price, 1, Act::Refuse, "Too dear").opened_tasks, [part.clone()]);
+    assert_eq!(office.judge(price, 1, Act::Refuse, "Too dear").opened_tasks, std::slice::from_ref(&part));
     let claimed = office.world.claim_named(&writer(), &part).unwrap();
     let refused = claimed.task.inputs.iter().find(|input| input.key.as_str() == price);
     assert_eq!(refused.unwrap().version, Some(Version(1)));
@@ -1033,6 +1035,8 @@ fn nobody_writes_a_run<S: Store>(world: World<S>) {
         text: String::new(),
         at: None,
         unmoved: Vec::new(),
+        place: None,
+        leave: false,
     };
     assert!(block_on(office.world.team.review(&ana(), &judge)).is_err());
 }

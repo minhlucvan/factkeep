@@ -370,7 +370,7 @@ pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) ->
 
 /// The same for the team, with all that must not have moved.
 fn judge(Checked { key, version, act, words, at, unmoved }: Checked) -> Judge {
-    Judge { key, saw: version, act, text: words, at, unmoved }
+    Judge { key, saw: version, act, text: words, at, unmoved, place: None, leave: false }
 }
 
 fn may_review(caller: &Caller) -> Result<(), Refused> {

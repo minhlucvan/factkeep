@@ -44,6 +44,7 @@ impl Index {
                 by: draft.by.clone(),
                 at: draft.at,
                 task: self.maker(key, draft.version).cloned(),
+                place: None,
             };
             all.insert(key.clone(), one);
         }
@@ -69,6 +70,7 @@ impl Index {
             },
             at: page.map_or(entry.changed_at, |page| page.at),
             task: Some(task.clone()),
+            place: entry.drafts.iter().find(|draft| draft.key == gave.key).map(|draft| draft.place.clone()),
         })
     }
 

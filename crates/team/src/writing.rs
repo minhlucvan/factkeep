@@ -94,7 +94,9 @@ impl<S: Store> Team<S> {
         all.extend(self.origins(who, writes, expected).await?);
         let (opened, unmoved) = self.noes(who, writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
-        let both = writes.iter().cloned().chain(opened).collect();
+        let placed = self.placed_by(who, writes).await?;
+        all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
+        let both = writes.iter().cloned().chain(opened).chain(placed.writes).collect();
         match self.store().commit(both, all, by.clone()).await {
             // Someone locked or freed one of them at the same moment, or a claim or a page changed.
             Err(StoreError::Conflict { key, .. }) if !known(&key) => Ok(None),

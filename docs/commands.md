@@ -427,7 +427,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
-| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest. It makes no new version. Only for a person |
+| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
@@ -608,7 +608,7 @@ sys/tasks/.../summary  asked for
 | `inputs` | Facts and artifacts to work from, each a `key` and maybe a `version` |
 | `locks` | Keys that no other task may lock meanwhile |
 | `needs_tip` | With `true`, the task cannot end without a [tip](#what-agents-learned), used or new |
-| `needs_yes` | With `true`, the task cannot end without a result, and what comes after it waits until a person approved each one. A no opens the task again, with the words of the person |
+| `needs_yes` | With `true`, the task cannot end without a result, and what comes after it waits until a person approved each one. A no opens the task again, with the words of the person. A new page is a draft until the yes puts it at its key |
 | `reason` | Why it is needed, such as the number of an issue. The same reason never makes a second task |
 
 Another agent does the first one:

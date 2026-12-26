@@ -197,6 +197,8 @@ impl<S: Store> Caller<'_, S> {
                     text: "Because".into(),
                     at: None,
                     unmoved: Vec::new(),
+                    place: None,
+                    leave: false,
                 };
                 block_on(team.review(&ana(), &judge)).map(drop)
             }

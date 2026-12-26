@@ -104,6 +104,10 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
     if task.needs_yes {
         text += "\n## Who says that it is good\n\nA person must approve what you hand in, so this task cannot end without a \
                  result. If they refuse it, the task is open again with their words.\n";
+        if task.step.is_none() {
+            text += "\nA new page is a draft until then. Give it the name of the place where it should stand, and the yes \
+                     puts it there.\n";
+        }
     }
     let books = scope.as_ref().map_or("tips".into(), |scope| format!("{scope}/tips"));
     let needed = if tips.needed { ". This task must not end without a tip, used or new" } else { "" };

@@ -51,6 +51,8 @@ fn a_person_approves_the_rule_of_a_folder<S: Store>(world: World<S>) {
         text: String::new(),
         at: None,
         unmoved: Vec::new(),
+        place: None,
+        leave: false,
     };
     let own = block_on(world.team.review(&admin, &judge(Act::Approve)));
     assert!(matches!(own, Err(Error::Forbidden { .. })), "{own:?}");

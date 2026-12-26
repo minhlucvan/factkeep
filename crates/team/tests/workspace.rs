@@ -128,6 +128,7 @@ impl Office {
             under: None,
             needs_yes: false,
             earlier: vec![],
+            drafts: vec![],
             reason: None,
             depth: 0,
             after: vec![],
@@ -250,7 +251,7 @@ impl Desk for Office {
         let held = (!push.done).then_some(Held { claim, ..held });
         let mut written = task.outputs.split_off(before);
         written.extend(task.tips.learned.split_off(learned));
-        Ok(Pushed { written, tasks: vec![], existed: vec![], held })
+        Ok(Pushed { written, drafts: vec![], tasks: vec![], existed: vec![], held })
     }
 }
 

@@ -100,6 +100,8 @@ fn one_that_only_sees_changes_nothing<S: Store>(world: World<S>) {
         text: "Hm".into(),
         at: None,
         unmoved: Vec::new(),
+        place: None,
+        leave: false,
     };
     assert_eq!(code(block_on(team.review(&reader, &says))), "only_sees");
     assert_eq!(code(block_on(team.may_send(&reader))), "only_sees");

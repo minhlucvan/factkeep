@@ -11,6 +11,7 @@ use factkeep_contract::{
 
 use crate::Error;
 use crate::index::is_below;
+use crate::placing::is_draft;
 use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, Who};
 use crate::team::{Team, is_ours};
 
@@ -204,7 +205,16 @@ impl Commit {
         }
     }
 
-    fn all(self) -> impl Iterator<Item = What> {
+    fn all(mut self) -> impl Iterator<Item = What> {
+        let said_yes = |(_, (act, _)): &(&Dependency, &(Option<Act>, _))| *act == Some(Act::Approve);
+        let approved: BTreeSet<Dependency> =
+            self.said.iter().filter(said_yes).map(|(about, _)| about.clone()).collect();
+        // A yes that puts a draft at its place is one act, and the page says it.
+        let placed = self.changed.len();
+        self.changed.retain(|(at, _)| !approved.contains(at));
+        if self.changed.len() < placed {
+            self.said.retain(|about, _| !(is_draft(&about.key) && approved.contains(about)));
+        }
         let changed = (!self.changed.is_empty()).then_some(What::Changed(self.changed));
         let said = self.said.into_iter().filter_map(|(about, (act, words))| {
             // Settling a comment is neither.

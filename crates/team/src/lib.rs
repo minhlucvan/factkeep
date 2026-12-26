@@ -14,6 +14,7 @@ mod index;
 mod journal;
 mod members;
 mod names;
+mod placing;
 mod playbooks;
 mod plugins;
 mod pushing;

@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store, Tip,
-    Version, Write, mark,
+    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, State, Status, Store,
+    Tip, Version, Write, mark,
 };
 use serde_json::Value;
 
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::placing::is_draft;
 use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
 use crate::team::{ROUNDS, Team, is_ours};
@@ -71,7 +72,7 @@ impl<S: Store> Team<S> {
         too_long(&push.note, "the note")?;
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
-            if is_ours(key) {
+            if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
                 return wrong(format!(
                     "`{key}` is below `sys/`, which changes only through tasks: use another key"
                 ));
@@ -127,11 +128,21 @@ impl<S: Store> Team<S> {
                 holding.key
             )));
         }
+        let asked = push;
+        let push = &self.as_drafts(asked, holding.as_mut()).await?;
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
-        let named: Vec<Key> = seen.keys().map(|&key| key.clone()).collect();
+        // A draft is held to the place where it should stand.
+        let named: Vec<Key> = asked
+            .artifacts
+            .iter()
+            .map(|made| &made.key)
+            .filter(|key| !is_draft(key))
+            .chain(facts.iter().map(|change| &change.key))
+            .cloned()
+            .collect();
         let in_scope = self.in_scope(who, &named, holding.as_ref()).await?;
         let known = self.newest(seen.keys().map(|&key| key.clone()).collect()).await?;
         let mut moved = Vec::new();
@@ -262,12 +273,15 @@ impl<S: Store> Team<S> {
             writes.push(Write { key: holding.key.clone(), fact: holding.task.fact() });
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
+        let drafts = holding.iter().flat_map(|holding| &holding.task.drafts);
+        let drafts: Vec<Drafted> =
+            drafts.filter(|draft| written.iter().any(|one| one.key == draft.key)).cloned().collect();
         let held = holding.filter(|_| !push.done).map(|holding| Held {
             task: holding.key,
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, tasks: making.keys, existed, held }))
+        Ok(Some(Pushed { written, drafts, tasks: making.keys, existed, held }))
     }
 }
 

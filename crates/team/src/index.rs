@@ -8,8 +8,9 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Holder, Key, Lock, Marks, Member, Playbook,
-    Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable, Version,
+    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, Holder, Key, Lock, Marks, Member,
+    Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable,
+    Version,
 };
 use factkeep_core::{
     Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, needs_a_yes, outcome, pages, turn, verdicts,
@@ -18,6 +19,7 @@ use factkeep_core::{
 use crate::asking::is_agent;
 use crate::day::came_from;
 use crate::members::{Handbook, agents_in};
+use crate::placing::is_draft;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
@@ -75,6 +77,8 @@ pub(crate) struct Entry {
     /// If it is a question under a page that was answered and stands there: the page, who answered, when, and in which
     /// commit.
     answered: Option<(Dependency, String, Timestamp, CommitId)>,
+    /// The drafts that no person has put anywhere.
+    drafts: Vec<Drafted>,
 }
 
 /// An artifact without what it holds. Tips are none.
@@ -147,7 +151,7 @@ pub(crate) struct Index {
     decided: HashMap<Key, Decision>,
     /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
     looked_up: HashMap<Key, (Version, Version, bool)>,
-    /// The newest version of each fact, without those below `sys`.
+    /// The newest version of each fact, and below `sys` only of the rules of folders and of drafts.
     versions: HashMap<Key, Version>,
     /// What lies where tips are, whatever it holds.
     books: BTreeSet<Key>,
@@ -350,6 +354,7 @@ impl Index {
         let entry = Entry {
             noes,
             answered,
+            drafts: task.drafts.into_iter().filter(|draft| draft.stands.is_none()).collect(),
             needs_yes: task.needs_yes,
             outputs: if is_asked_for { task.outputs } else { Vec::new() },
             used: task.tips.used,
@@ -409,7 +414,10 @@ impl Index {
         if let Some(Ok(read)) = read {
             let folder = came_from(&read);
             let page = Page { version, commit, at, by: by.clone(), title: read.title, folder };
-            self.pages_by_age.insert((commit, key.clone()));
+            // A draft stands only with its task, so it is no news.
+            if !is_draft(&key) {
+                self.pages_by_age.insert((commit, key.clone()));
+            }
             self.pages.insert(key.clone(), page);
         }
         // The status `supported` is no approval of an artifact, but it is all that a fact needs.

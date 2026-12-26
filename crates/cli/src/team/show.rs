@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Applied, Dependency, State};
+use factkeep_contract::{Applied, Dependency, Drafted, State};
 use factkeep_team::shapes::{
     Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, Queried, Reach, TipLine,
     ToolLine, ToolList,
@@ -276,8 +276,11 @@ pub fn written(all: &[Dependency]) -> String {
 }
 
 pub fn sent(sent: &Sent) -> String {
-    let Sent { written: all, tasks, finished } = sent;
+    let Sent { written: all, drafts, tasks, finished } = sent;
     let mut text = written(all);
+    for Drafted { key, place, .. } in drafts {
+        text += &format!("{key} is a draft. It goes to {place} when a person approves it\n");
+    }
     for task in tasks {
         text += &format!("{task}  asked for\n");
     }

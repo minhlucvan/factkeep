@@ -65,6 +65,7 @@ fn speed() {
                 under: None,
                 needs_yes: false,
                 earlier: Vec::new(),
+                drafts: Vec::new(),
                 reason: None,
                 locks: Vec::new(),
                 tries: 1,

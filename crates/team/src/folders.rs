@@ -12,6 +12,7 @@ use factkeep_core::{Approval, approval, verdicts};
 
 use crate::Error;
 use crate::index::by_a_person;
+use crate::placing::is_draft;
 use crate::shapes::{Role, Who};
 use crate::team::{Team, is_ours, role};
 
@@ -60,7 +61,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Vec<Expected>, Error> {
         let writes: BTreeMap<&Key, &Fact> = writes
             .iter()
-            .filter(|write| !is_ours(&write.key))
+            .filter(|write| !is_ours(&write.key) || is_draft(&write.key))
             .map(|write| (&write.key, &write.fact))
             .collect();
         let (known, unreadable) = self.readable(writes.keys().map(|key| (*key).clone()).collect()).await?;

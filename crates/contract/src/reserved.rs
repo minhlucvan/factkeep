@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::{Folder, Key, Lock, Marks, Member, Run, StoreError, Task, Tip};
+use crate::{Drafted, Folder, Key, Lock, Marks, Member, Run, StoreError, Task, Tip};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
@@ -28,8 +28,16 @@ const OLD_TIP: &str = "_playbook";
 /// The names a value may have. A new one is one more line here.
 const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
-const PLACES: &[&str] =
-    &[REVIEWS, Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Folder::SCOPE, Member::SCOPE];
+const PLACES: &[&str] = &[
+    REVIEWS,
+    Task::SCOPE,
+    Lock::SCOPE,
+    Marks::SCOPE,
+    Run::SCOPE,
+    Folder::SCOPE,
+    Member::SCOPE,
+    Drafted::SCOPE,
+];
 
 /// Refuses a name of ours that this version does not know, and a tip or a rule of a folder that is not whole or in no place for one.
 pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
@@ -76,9 +84,9 @@ pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, a member or the triggers of a bundle. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, a member, a draft or the triggers of a bundle. Only a team changes those, because each change has rules of its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
-    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE]
+    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE, Drafted::SCOPE]
         .iter()
         .any(|place| key.is_within(&Key::known((*place).into())))
 }

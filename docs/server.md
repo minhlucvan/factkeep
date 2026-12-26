@@ -347,6 +347,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |
 | 409 | `locked` | Another task holds what you push to. Wait until it is done, and push again |
 | 409 | `taken`, `not_ready` | Claim another task |
+| 409 | `place_taken` | Something stands where a yes would put a draft. Read it, then name another `place`, or use `leave` |
 | 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
 | 429, 503 | `busy` | Wait as long as `Retry-After` says, then try again |
@@ -371,6 +372,14 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - `review` then gives `opened_tasks`: the tasks that are open again.
 - If a task after it has begun, nothing opens, and `begun_tasks` names that task.
 - The rule is the one that a step of a [playbook](commands.md#playbook) has, whose steps stand in `opened` and `begun`.
+
+**A new page of such a task is a draft first.** It is in no list and no search, and only its task shows it. This is for plain tasks. A step of a playbook writes where its playbook says, and so does a result on trial.
+
+- The agent hands it in at the key where it should stand. `push` answers with the key of the draft in `written`, and with both keys in `drafts`. Handed in again, under either key, it is the next version of the same draft. No other write can change it.
+- `review` with `approve` writes the page there in the same commit, with the same words, and approves its first version. The page names the agent, the task and the version of the draft as evidence. `stands` in the answer says where it is, and the task names the page from then on.
+- `place` in `review` names another key, and `leave: true` lets the draft stay with its task. Both also let the next task begin.
+- **A yes replaces nothing.** If something stands at the place, nothing is written: 409 `place_taken`. A draft of a task that is not finished cannot get a yes.
+- A page that stood there before the task gets a new version instead, as `proposed`. A yes to that is about this version.
 
 ### The place of an agent
 
@@ -426,7 +435,7 @@ These come with the change `bring-a-team-into-a-space`. **None of them answers y
 
 - **Several spaces in one browser:** a page of a space is at `/s/ADDRESS/…`, and its scripts name the space in the header `X-Factkeep-Space`. A space without a login and one that does not exist both get 404 `not_found`, with the same words.
 - **`/v1/login/agent`** then refuses an agent that nobody approved: 403 `needs_yes`, and the message names the page to read.
-- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else.
+- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
 
 ## Limits
 

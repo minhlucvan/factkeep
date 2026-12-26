@@ -230,6 +230,9 @@ pub struct NeedsYes {
     /// The task that waits for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<Key>,
+    /// Where a yes puts it, if it is a draft and the person chooses no other place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
 }
 
 /// Why something needs a yes.

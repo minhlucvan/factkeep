@@ -19,6 +19,7 @@ mod logins;
 mod members;
 mod pages;
 mod people;
+mod placing;
 mod playbooks;
 mod plugins;
 mod questions;

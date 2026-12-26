@@ -77,6 +77,12 @@ The four that passed expect nothing: a refused result, and an agent that only lo
 - **Which file a page is.** Anyone who may work could set `from_file`. `cargo test -p factkeep-contract`: `34 passed; 1 failed`, and `cargo test -p factkeep-team --test day`: `22 passed; 4 failed`. The two new tests of `spaces` failed too, but with "no expected version": the test called for a write that every store refuses. So they were not seen to fail for the claim itself. That mistake was in the first code as well, which gave such a write its version, and is gone.
 - **A part of a step that a person refused** came back without what was refused: `0 passed; 2 failed`.
 
+### A result finds its place, 2.5
+
+With the shapes and no behaviour, all but one of the first twelve tests of `cargo test -p factkeep-team --test placing` failed, because no push gave a draft. The one that passed, `a_draft_claims_no_file_of_a_folder`, holds a rule that was there before. Two tests about a no were written after the code, and nobody saw them fail. Over the server, `cargo test -p factkeep --test server -- placing::` had `1 passed; 3 failed`, because the tool did not say which drafts it made. The test in the browser came after that.
+
+Tests of 2.2 and 2.4 looked for the page before the yes. Those of 2.2 now run over a page that was there before, and those of 2.4 over the draft. The draft has its own tests for the same scenarios.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -98,6 +104,20 @@ Each alone, and then taken back:
 | The line of a folder counts one page | `a_folder_is_one_line` |
 | A refused result still waits | Nobody at first. `what_is_refused_waits_no_more` has the missing case now, and notices |
 | A question is told in every version of a task that waits | Nobody. No code writes a waiting task again while it waits, so no test can reach it |
+
+### A result finds its place, 2.5
+
+Each alone, and then taken back:
+
+| Broken | Noticed by |
+| --- | --- |
+| The yes does not expect the version of the task | `a_draft_goes_to_one_place_and_replaces_nothing` and ten others |
+| The task still names the draft after the yes | `a_yes_puts_the_page_at_its_place` and three others |
+| The place that a person chose is not used | `a_person_chooses_another_place`, `nothing_that_stands_there_is_changed` |
+| A draft is not known by its place when it comes again | `a_result_that_was_sent_back_is_one_result` |
+| A draft is news in Today | `a_draft_is_no_page` and two others |
+| The journal tells one yes twice | `a_yes_puts_the_page_at_its_place` |
+| A folder forgets which draft has the name | `a_folder_hands_a_draft_in_again` |
 
 ### The invented company, 4.4
 
@@ -153,6 +173,15 @@ Both pass, with every other test of the two crates. `cargo xtask verify` after t
 | The journal, the first time after a start | 484 ms | once |
 | The journal after that | 2.4 ms | 4.2 ms |
 | A write, and then the journal | 14 ms | 31 ms |
+
+### What the lead found while reading, 2.1 and 2.2
+
+- **Which file a page is.** `cargo test -p factkeep-contract`: `35 passed`. Of the team, `spaces`: `10 passed`, and `day`: `26 passed`.
+- **A part of a step that a person refused.** `cargo test -p factkeep-team --test playbooks`: `102 passed`.
+
+### A result finds its place, 2.5
+
+`cargo test -p factkeep-team --test placing`: `28 passed` over memory and SQLite, and over a vault, which is ignored by default, `14 passed`. In `between`, a page, another place or a no comes before each call to the store: `23 passed`. Over the server, a folder, the terminal and the browser: `5 passed`.
 
 ## Not run
 

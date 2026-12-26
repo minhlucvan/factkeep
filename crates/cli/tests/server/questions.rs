@@ -132,11 +132,12 @@ fn a_result_waits_for_a_yes_over_every_way_in() {
         all.server.tool(&writer, "push", &push)
     };
     assert_eq!(push(json!({})).unwrap_err()["code"], "invalid");
-    push(json!({"documents": [{"key": "notes/plan", "title": "Plan", "markdown": "Short"}]})).unwrap();
+    let plan = json!({"documents": [{"key": "notes/plan", "title": "Plan", "markdown": "Short"}]});
+    let draft = push(plan).unwrap()["written"][0].clone();
     let board = all.server.post(&all.ana, "/v1/team/board", &json!({"for": "agents/writer"})).json();
-    assert_eq!(board["lines"][0]["decide"], json!([{"key": "notes/plan", "version": 1}]), "{board}");
+    assert_eq!(board["lines"][0]["decide"], json!([draft]), "{board}");
 
-    let judge = |act: &str| json!({"key": "notes/plan", "saw": 1, "act": act, "text": "Too short"});
+    let judge = |act: &str| json!({"key": draft["key"], "saw": 1, "act": act, "text": "Too short"});
     all.server.post(&writer, "/v1/team/review", &judge("approve")).refused(403, "forbidden");
     let said = all.server.post(&all.ana, "/v1/team/review", &judge("refuse")).is(200).json();
     assert_eq!(said["opened_tasks"], json!([claimed["held"]["task"]]), "{said}");

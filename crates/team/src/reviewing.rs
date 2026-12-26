@@ -11,6 +11,7 @@ use factkeep_core::{Approval, Standing, approval, blocks, find, standing, verdic
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
+use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
 use crate::team::{ROUNDS, Team};
@@ -23,11 +24,12 @@ impl<S: Store> Team<S> {
     /// Approves or refuses one exact version, or says something about it. A decision needs `approve`, and a comment
     /// `work`. Gives the decision, or the comment.
     pub async fn review(&self, who: &Who, judge: &Judge) -> Result<Decided, Error> {
-        let Judge { key, saw, act, text, at, unmoved } = judge;
+        let Judge { key, saw, act, text, at, unmoved, .. } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version").await?,
             Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
         }
+        let to = placing::to(judge)?;
         too_long(text, "the text")?;
         let text = text.trim();
         if text.is_empty() && *act == Act::Comment {
@@ -36,12 +38,15 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) && !Folder::is_place(key) {
+        if is_kept(key) && !Folder::is_place(key) && !is_draft(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
         }
         for _ in 0..ROUNDS {
+            if is_draft(key) {
+                self.is_open(key).await?;
+            }
             let decision = Review::decision_key(key);
             let histories = self.store().history(&[key.clone(), decision.clone()], At::Latest).await?;
             let [versions, decisions] = histories.as_slice() else {
@@ -107,13 +112,19 @@ impl<S: Store> Team<S> {
                 };
                 no = self.no(who, &Dependency { key: key.clone(), version: *saw }, &words).await?;
             }
+            let placed = match to {
+                Some(to) => self.placed(who, &Dependency { key: key.clone(), version: *saw }, to).await?,
+                None => Placed::default(),
+            };
+            writes.extend(placed.writes);
+            expected.extend(placed.expected);
             let first = writes.first().map(|write| write.key.clone());
             writes.extend(no.writes);
             expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
                 let at = Dependency { key, version: done.versions[0] };
                 let No { opened, begun, opened_tasks, begun_tasks, .. } = no;
-                return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks });
+                return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks, stands: placed.stands });
             }
         }
         Err(Error::Busy)
@@ -302,10 +313,20 @@ impl<S: Store> Team<S> {
             let steps = histories.get(&task)?;
             let pushed = steps.iter().position(|step| step.commit == record.commit)?;
             let output = Dependency { key: key.clone(), version: record.version };
-            Task::read(&steps[pushed].fact).filter(|task| task.outputs.contains(&output))?;
+            let made = Task::read(&steps[pushed].fact).filter(|task| task.outputs.contains(&output))?;
             // The version before it holds the claim, also if this push finished the task.
             let before = Task::read(&steps[pushed.checked_sub(1)?].fact)?;
-            let State::Claimed(claim) = before.state else { return None };
+            let claim = match before.state {
+                State::Claimed(claim) => claim,
+                // A person put it here with a yes, so whoever ended the task before that made it.
+                State::Done if made.drafts.iter().any(|draft| draft.stands.as_ref() == Some(&output)) => {
+                    steps[..pushed].iter().rev().find_map(|step| match Task::read(&step.fact)?.state {
+                        State::Claimed(claim) => Some(claim),
+                        _ => None,
+                    })?
+                }
+                _ => return None,
+            };
             let step = before.step.map(|step| StepAt { run: step.run, step: step.name });
             Some(Origin {
                 version: record.version,
