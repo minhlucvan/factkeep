@@ -6,6 +6,8 @@ The owner asked on 26 December 2026 for one ledger on the server and many stores
 
 Today a store is either the ledger or nothing. A server keeps its facts in SQLite only. A vault in Git works, but alone: nothing carries the facts of a server into it. So a team that has its knowledge in a Git repository, a database or a bucket must choose between that place and the server.
 
+The owner accepted this plan on the same day: Git and SQLite are built after the two changes named under Impact.
+
 ## What Changes
 
 - **The server keeps the only ledger.** Tasks, locks, rights and approvals are decided there and nowhere else.
@@ -29,7 +31,7 @@ None. The contract of a store stays as it is.
 
 - **Owner of the change:** `crates/app`, over the calls that every store has. Then `cli`. The place of the copy's progress is a reserved key in `crates/contract`
 - No change to the server, no new crate and no new dependency
-- Better after `give-tasks-a-scope` and `give-agents-a-login`, because all of them change the command line. It needs neither
+- Built after `give-tasks-a-scope` and `give-agents-a-login`, because all of them change the command line. The trial, task 1.1, needs neither and can run before
 
 ## Not in this change
 
