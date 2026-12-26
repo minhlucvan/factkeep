@@ -192,6 +192,20 @@ fn what_is_refused_waits_no_more<S: Store>(world: World<S>) {
     a_morning(&world);
     world.judge("notes/offer", 1, Act::Refuse);
     assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
+
+    // A no that comes after the next task has begun opens nothing, and the person has decided all the same.
+    let tasks =
+        world.assign(vec![NewTask { needs_yes: true, ..new("cook") }, common::after("serve", &["cook"])]);
+    let held = world.claim_named(&agent("cook"), &tasks[0]).unwrap().held;
+    world
+        .push(&agent("cook"), &Push { artifacts: vec![made("notes/soup", None, "Hot")], ..done(&held) })
+        .unwrap();
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 1);
+    world.judge("notes/soup", 1, Act::Approve);
+    world.claim_named(&agent("waiter"), &tasks[1]).unwrap();
+    world.judge("notes/soup", 1, Act::Refuse);
+    assert_eq!(world.state(&tasks[0]), factkeep_contract::State::Done);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
 }
 
 /// Scenario: team-day: A day of three agents

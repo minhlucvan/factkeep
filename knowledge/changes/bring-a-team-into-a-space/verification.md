@@ -90,3 +90,14 @@ The four that passed expect nothing: a refused result, and an agent that only lo
 | The journal, the first time after a start | 484 ms | once |
 | The journal after that | 2.4 ms | 4.2 ms |
 | A write, and then the journal | 14 ms | 31 ms |
+
+**Breaks on purpose**, each alone and then taken back. Five of six were noticed:
+
+| Break | Noticed by |
+| --- | --- |
+| A page that someone changed here still counts as from the folder | `a_page_of_a_folder_that_changed_here_waits` |
+| What was seen may be ahead of the store, as after a backup | `what_one_has_seen_is_new_for_the_other` |
+| A page is told with its task and once more alone | `each_act_is_there_once` |
+| The line of a folder counts one page | `a_folder_is_one_line` |
+| A refused result still waits | Nobody at first. `what_is_refused_waits_no_more` has the missing case now, and notices |
+| A question is told in every version of a task that waits | Nobody. No code writes a waiting task again while it waits, so no test can reach it |
