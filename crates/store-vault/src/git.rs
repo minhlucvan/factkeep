@@ -160,8 +160,21 @@ impl Git {
         Ok(output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned()))
     }
 
-    /// The commits on the main line of `head` that touch the vault, oldest first.
-    pub fn log(&self, head: &str) -> Result<Vec<RawCommit>, StoreError> {
+    /// Whether `head` has this earlier commit on its main line, so that the commits after it are all that is new.
+    ///
+    /// It is not enough that `head` holds it: a merge can hold it as its other side, with another main line before.
+    pub fn continues(&self, earlier: &str, head: &str) -> Result<bool, StoreError> {
+        let range = format!("{earlier}..{head}");
+        let output =
+            self.read(&["rev-list", "--first-parent", "--parents", "--end-of-options", &range], None)?;
+        let lines = String::from_utf8_lossy(&output.stdout).into_owned();
+        // If the earlier commit is gone, Git fails, and that is no.
+        let first = lines.lines().last().filter(|_| output.status.success());
+        Ok(first.and_then(|line| line.split(' ').nth(1)) == Some(earlier))
+    }
+
+    /// The commits on this main line that touch the vault, oldest first. `line` is a commit, or `earlier..later`.
+    pub fn log(&self, line: &str) -> Result<Vec<RawCommit>, StoreError> {
         // A trailer that stands twice gives both, so only the first counts. The Git name comes last, because it
         // may hold anything.
         let trailers = TRAILERS.map(|name| format!("%x1f%(trailers:key={name},valueonly,separator=%x1e)"));
@@ -182,7 +195,7 @@ impl Git {
                 "--encoding=UTF-8",
                 &format,
                 "--end-of-options",
-                head,
+                line,
                 "--",
                 ".",
             ],
