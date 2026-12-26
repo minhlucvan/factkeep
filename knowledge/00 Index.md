@@ -78,12 +78,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/remote-store/spec|remote-store]]: 7 scenarios
 - [[specs/review/spec|review]]: 12 scenarios
 - [[specs/review-app/spec|review-app]]: 60 scenarios
-- [[specs/server/spec|server]]: 32 scenarios
+- [[specs/server/spec|server]]: 51 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 39 scenarios
-- [[specs/team-app/spec|team-app]]: 44 scenarios
-- [[specs/team-commands/spec|team-commands]]: 15 scenarios
+- [[specs/team-app/spec|team-app]]: 47 scenarios
+- [[specs/team-commands/spec|team-commands]]: 26 scenarios
 - [[specs/vault-store/spec|vault-store]]: 43 scenarios
 
 ## Open changes
@@ -91,7 +91,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/copy-to-edge-stores/proposal|copy-to-edge-stores]]
-- [[changes/give-agents-a-login/proposal|give-agents-a-login]]
 - [[changes/learn-playbooks/proposal|learn-playbooks]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
 - [[changes/shape-recurring-work/proposal|shape-recurring-work]]
