@@ -24,7 +24,7 @@ Commands. A key is like team/spend, and team/ is all below it:
   due      Facts to look at again
   init     --store vault://./knowledge: start here
   build    Update files made from facts
-  serve    Offer facts as MCP tools
+  serve    Offer facts over MCP
   review   --by NAME: approve in a browser
   server   Run a team server
   edge     Copy a server to Git
@@ -62,6 +62,6 @@ For every command:
   --json            Print JSON
   --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
   --as-of DATE      What the store held on a day
-  --public-by DATE  What anyone could have known
+  --public-by DATE  What anyone could know
   --help, --version
 Fact writes and push take --dry-run. Exit codes: 0 done, 1 needs attention, 2 not done.
