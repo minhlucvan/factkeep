@@ -33,6 +33,7 @@ mod ties;
 mod tips;
 mod triggers;
 mod types;
+mod walls;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, about, approval,
@@ -89,3 +90,4 @@ pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
 };
+pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
