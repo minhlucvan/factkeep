@@ -67,7 +67,7 @@ END
 | `factkeep hook` | Called by [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code). Nobody types it | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
 | `factkeep folder` | Keeps a folder of notes and the pages of a server in step. See [folder](#folder) | after a person approved it |
-| `factkeep inbox` and [16 more](#work-in-a-team) | Do and give tasks in a team of agents | some do |
+| `factkeep inbox` and [others](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
 These options work with every command:
@@ -402,7 +402,7 @@ factkeep review --by Mai
 
 ### serve
 
-`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [For agents](for-agents.md#mcp-server) explains how to set it up.
+`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [Start](start.md#mcp-server) explains how to set it up.
 
 ### edge
 
@@ -967,7 +967,6 @@ The message can change between releases. The code does not. `current` is there w
 | `exists` | The key already has a fact | Use `set`, or another key |
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
 | `moved` | The fact stands at another key now | Use the key in the message |
-| `locked` | A task of an agent team works on this fact | Wait until the task in the message is finished |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |
 | `busy` | The store kept changing while it was read | Try again |
@@ -988,7 +987,7 @@ The message can change between releases. The code does not. `current` is there w
 | `disk` | A file could not be read or written | Look at its rights and the free space, then type the same command again |
 | `lost` | Your claim is over | Keep your files, and run `factkeep pull` in the folder |
 | `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |
-| `locked` | A task that someone works on has a lock on this key. Nothing was written | Wait until that task is finished |
+| `locked` | A task that someone works on has a lock on this key. Nothing was written | Wait until the task in the message is finished |
 | `outside_scope` | You hold a task with a `scope`, and this fact is outside. Nothing was written. For a plain fact, a server says `forbidden` | Leave it out, or ask for a task there, as the message shows |
 | `withdrawn` | A person took back every approved version of this agent, so it gets no task | Ask a person to approve a better version |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |

@@ -30,11 +30,11 @@ You can also give your agents a shared folder of Markdown files. Factkeep adds r
 
 **Why we lost:** in the first test the agents made mistakes when they counted long lists without a script. In the second they made fewer wrong answers, but many right ones did not count. The word that the task asked for was missing, or a result had another name than the task gave, and the server took it without a warning. Tasks of agents that had stopped also waited up to 30 minutes for the next one. The second test had two faults of its own, and the report names them. We do not know what one of them cost the server. Every kinder count that we tried still puts the folder ahead.
 
-The server itself lost no work in 24,279 tasks while programs were killed on purpose, and 604 attacks on the rights of keys found no hole.
+The server itself lost no work in 24,279 tasks while programs were killed on purpose, and 604 attacks on the rights of keys found no hole. Both ran on 26 December 2026 with [build b32da95](evals/swarm/RESULTS.md), before the new web app was in it.
 
 ## Get the program
 
-You need [Rust](https://rustup.rs). Open a terminal in a copy of this repository and build the program. The first time, it also downloads what it needs, so it can take some minutes.
+You need [Rust](https://rustup.rs) and a C compiler, because two of the libraries are in C. Open a terminal in a copy of this repository and build the program. The first time, it also downloads what it needs, so it can take some minutes.
 
 ```sh
 cargo install --path crates/cli --locked
@@ -82,7 +82,7 @@ cost/hosting-year  stale, because of price/hosting
 
 The yearly cost was built on the old price. Factkeep does not correct it, it tells you. `factkeep explain cost/hosting-year` shows what the cost was built on.
 
-Now let your agent do this work: [For agents](docs/for-agents.md) has a skill for it, a package for Claude Code, and the MCP server. The facts can also be [a folder of Markdown notes](docs/facts.md) in Git, which people read and edit as before.
+Now let your agent do this work: [Teach your agent](docs/start.md#teach-your-agent) has a skill for it, a package for Claude Code, and the MCP server. [For agents](docs/for-agents.md) is what the agent reads. The facts can also be [a folder of Markdown notes](docs/facts.md) in Git, which people read and edit as before.
 
 ## What to read next
 
