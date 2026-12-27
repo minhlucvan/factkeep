@@ -313,6 +313,81 @@ Agreed with the session of `keep-one-tree`. The list has one home, section 9 of 
 - We write the call in the try of a move that says what happens to types and gates, after their 3.4.
 - There a folder is a page with others below it, maybe without words of its own. "Folder" here means the same: the nearest folder that gives a type is the nearest page above that does.
 
+## 14. How a page looks
+
+Added on 27 December 2026, after the lead decided the gaps between the design and the app.
+
+### Sign, colour and cover
+
+```yaml
+icon: cup
+color: yellow
+cover: sea
+```
+
+The names have one home, `crates/contract/src/face.rs`: the signs of the app, the eight colours of the design (`grey`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `pink`) and its five covers (`shelf`, `field`, `stripes`, `sea`, `dots`). A sign can also be one that a font has, such as an emoji, as today.
+
+**These words can be data,** and then hiding them would lose something: the colour of a tulip, the cover of a book. So a field is only for the look if all of this holds:
+
+- nobody described a property with this word, and no view asks for it
+- its value is in the lists above. So nothing hides there, and a word with a slip is seen
+- it stands there once
+- for `color`: the page has a sign too. The app writes both if somebody picks a colour
+
+In a table the column goes only if it is for the look on every page that has it. Whoever picks a sign or a colour never overwrites data: it is refused, with the reason.
+
+**What is left:** a page with `color: red` as data that nobody described, and with a sign. Its tile gets red, and its colour is no property until somebody describes it. The word `icon_color` would have no such case. `color` is what was decided, and the word stands in one place.
+
+- **A yes:** a new sign is a new version, as every edit. No exception: an agent could else turn a red page green under a yes. The line of what changed names it.
+- **A past view** has the look of then, because it is in the text.
+
+### The order of the pages below a page
+
+`collection.views` gets `pages`: a list of ids. The order is about looking, so it is not in the tree, and nothing that agents work by reads it.
+
+- **The list is short:** it ends at the last page that stands somewhere else than by its name. So one move in a folder of 20,000 pages writes few ids. More than 1,000 are refused.
+- **Ids are kept as words.** One that cannot be read would otherwise make all views of the folder unreadable. It does nothing, like one of a page that went away.
+- **A page that went away keeps its place in the list,** so it comes back to where it stood.
+- **The change is "put this page after that one",** and not a whole list. So two people can move two pages at once.
+- **The rows of a view stay as they are,** also without a sort, because old views promise it. The order is for the side and for the list of what is below a page.
+- **An id is no secret,** but the app gets the order as the order of its answer, and not as ids of pages that this reader does not see.
+- **An agent may change it,** where it may write. It changes no meaning.
+
+### Boxes
+
+`> [!note] Words` is a box, `> [!note]- Words` one that is closed, `> [!note]+ Words` one that is open and can be closed. Every other program shows a quotation.
+
+- **It stays a quotation for the reader and writer of pages.** Only the mark `[!note]-` is set apart as something that is kept as it is written. So nothing can take its brackets away, and no kind of part is new. `boxed` in `core` gives the word, the fold, the title and what is inside, and takes them back.
+- **The mark counts only** as the first thing on the first line, with a space or nothing behind it, as in Obsidian. Any word can stand there, also with `|` and more.
+- **Words that a person types** are marked as plain, so `[!note]` in a quotation stays words. A box is made with the menu, or in the Markdown of an agent or a vault.
+- **The word gives the colour,** by one table in `core`. The first of each is what the app writes: `note` blue, `tip` teal, `success` green, `question` yellow, `warning` orange, `danger` red, `example` pink, `quote` grey. A word that we do not know is blue.
+- **A closed part hides words.** So it is open wherever a person is asked for a yes, in what changed, and in a view of the past beside another. Search finds its words and opens it.
+
+## 15. A value of another page in the text
+
+`We buy it for [1.50](../products/milk#price).` The page keeps its words. It is a tie if the link leads to a page, its place is a word of a property there, and its words are a value of that property. Everything else is a link as today. No heading has to be looked up, because the words decide.
+
+**The address is the one of every Markdown link:** from the folder of the page. In `handbook/ordering` the address `products/milk` means `handbook/products/milk`, as today and in every other program. So it is `../products/milk#price` or `/products/milk#price`. The app writes it, and a person only picks the page and the property. The short form without the way up was in the decision of the lead. It would need a second rule for where a link leads, so I advise against it.
+
+**Links in words hold no id.** `keep-one-tree` leaves them as they are. The tree says what an address means, also after a move, and names both pages if two are meant. Then nothing is judged.
+
+| Question | Answer |
+| --- | --- |
+| When is it judged | When the page is read, by the description of the other page. Nothing is stored, so nothing can be old |
+| What is shown | In the app the value of now with a line below it, and "the text says 1.50". Where a person is asked for a yes, the words of the text come first, because the yes is for them. Over MCP and on the command line the text as it is, and one line for each value that differs |
+| What a yes covers | The words and the address, and not the value of the other page. It stays if that one changes. The page says it beside the word "approved", as in section 11, or an agent would trust an approved 1.50 |
+| Who is told | The answer to the save of Milk names the pages that say another value now, at most ten and the number of the rest. Today names an approved page whose value differs, once for each page |
+| Without a right to the other page | Nothing: not the value, not its name, and not that something differs. The answer is the same as for an address where nothing ever was. So the names in a save, the marks in lists and the numbers on Today are counted for each reader, and never stored for all |
+| A guess | A writer could save `[1.70](../pay/ana#salary)` again and again to learn the number. Hints go by the rights of the writer, so they learn nothing |
+| As of a day | The words, the address, the other page and its description, all as of that day. "Public by" takes the version of the other page that was public then, or says nothing if there was none. Rights are those of now |
+| In the trash | "Milk is in the trash", and not judged. Only for who may see it there |
+| Another space | No tie. An address never leads out of the space |
+| Take it from Milk | One new version, with only this number changed, by the rules of section 10. An agent may propose it too. The page waits for a new yes |
+| Two pages that name each other | No circle, because nothing is written by itself |
+| Many ties | At most 200 other pages for one page are looked at. Above that the page says how many were not. The values come from the lines in memory |
+
+**The pure part** gets the words of the link, the property and the value of the other page, and judges as section 10 does. Which page is meant, what the reader may see and which day it is, all comes in from outside. So the pure part cannot tell anything that it was not given.
+
 ## Risks / Trade-offs
 
 - **People think that a type is a form.** → No save ever fails for it, empty properties are folded away, and a page without a type gets no hint.

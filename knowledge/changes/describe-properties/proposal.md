@@ -21,6 +21,9 @@ This is the second half of `keep-identity`. It is a plan of its own, because it 
 - **A few meanings that the program knows,** such as `when`. So "what comes next" finds deliveries and events together.
 - **A number has a unit and limits. A value can be the only one of its kind.** All of it gives hints.
 - **A number in the text is tied to its property** with a normal link: `[1.50](#price)`. One change changes both.
+- **A page has a sign, a colour and a cover,** and people put the pages below a page in order.
+- **A coloured box and a part that opens** are plain Markdown, as other programs write them.
+- **A number in the text can be tied to another page,** which is shown and judged, and never rewritten by itself.
 - **Six types are ready to take:** person, organisation, product, event, decision, measured value.
 - **BREAKING:** the views of a collection get format 2. The ones of today are still read.
 
@@ -33,7 +36,8 @@ This is the second half of `keep-identity`. It is a plan of its own, because it 
 - `relations`: one home for a link between pages, and the other side
 - `schemas`: strict places for facts, and what a yes can wait for
 - `types`: what a page is, wherever it lies
-- `ties`: a value of a page in the words of the same page
+- `ties`: a value of this page or another one in the words of a page
+- `page-look`: sign, colour, cover, the order of pages, boxes
 
 ### Modified Capabilities
 
@@ -51,7 +55,6 @@ None in the archived specs. `page-editing` says how a collection is shown, and s
 
 - Formulas, sums over relations, several currencies in one property, rules across pages
 - Types that several spaces share. Copy the page
-- A tie to a value of another page
 - Import of an ontology, and export to the names of schema.org
 - A relation that is stored on both sides
 - Rewriting old pages when a word changes

@@ -53,3 +53,29 @@ The program MUST NOT make a tie or a value out of words by itself. An agent MAY 
 - **GIVEN** an approved page with "a pack costs 1.50 euro"
 - **WHEN** an agent adds the property and the tie
 - **THEN** the page waits for a new yes, and says that only a property and a tie were added, with the sentence
+
+### Requirement: A value in the text can be tied to another page
+A link in the text to a property of another page, whose words are a value of it, SHALL be a tie to that page. It SHALL be judged like one to the same page, and nothing MUST be rewritten by itself. What a reader gets MUST NOT tell a page that they may not read from one that is not there. A view of the past SHALL compare with what the other page said then.
+
+#### Scenario: The price of another page changes
+- **GIVEN** the approved page `handbook/ordering` with `[1.50](../products/milk#price)`, and Milk with the price 1.50
+- **WHEN** a person sets the price of Milk to 1.60
+- **THEN** the answer names Ordering, which has no new version and keeps its yes. It says in the app, over HTTP, over MCP and with the command line that the text says 1.50 and Milk says 1.60, and Today names it once
+
+#### Scenario: A reader may not see the other page
+- **GIVEN** the same page, and a reader without a right to `products`
+- **WHEN** they read Ordering, its line in a list, Today, and what a save with a guessed value answers
+- **THEN** all of it is the same, byte for byte, as with a link to a page that never was
+
+#### Scenario: The page is read as of a day
+- **GIVEN** a price that changed in May, and became public in June
+- **WHEN** someone reads Ordering as of April, and as public by the end of May
+- **THEN** both compare with the price of before, and nothing tells of the new one
+
+#### Scenario: The other page moves or goes away
+- **WHEN** Milk moves, another page takes its address, it goes into the trash, or its price gets another word
+- **THEN** the tie leads where every link in words leads. It says which page is meant, or that the page is in the trash, and it is never judged by a page that nobody meant
+
+#### Scenario: A person takes the new value
+- **WHEN** a person presses "take it from Milk"
+- **THEN** Ordering gets one new version in which only this number differs, and waits for a new yes
