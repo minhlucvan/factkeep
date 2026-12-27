@@ -71,7 +71,7 @@ The input SHALL hold only facts that whoever asked may read, in the view of the 
 - **THEN** the answer is refused, and the error names that key
 
 ### Requirement: Asking needs no yes, deciding does
-Whoever may work SHALL be able to use a new script in a question that stores nothing. A script that a mandate, a source, a trigger, a playbook or a tool uses MUST be a part of something that a person approved, at that version.
+Whoever may work SHALL be able to use a new script in a question that stores nothing. A script that a mandate, a source, a trigger, a playbook or a tool uses MUST be a part of something that a person approved, at that version. The one exception is an update that `script-upkeep` allows for cleaning and extracting.
 
 #### Scenario: An agent writes a script
 - **WHEN** an agent asks a question with a script that it has just written

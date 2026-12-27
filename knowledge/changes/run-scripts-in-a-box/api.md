@@ -198,6 +198,8 @@ Cases lie beside a script, as data that a person can read:
 ]
 ```
 
+[upkeep.md](upkeep.md) says where they are stored, how a case names a fact, and who may change one.
+
 **A script that decides something needs cases:** for a check, at least one yes and one that is not. The page where a person approves it shows the cases first, and then the code. So someone who reads no JavaScript can still see what they agree to.
 
 ## For the owner

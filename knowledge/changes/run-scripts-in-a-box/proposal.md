@@ -15,6 +15,8 @@ The owner asked on 27 December 2026 for one scripting engine with a safe context
 - **The cheapest step goes first.** A query says what it wants, and Factkeep chooses the order: what is known already, then the index, then the built-in conditions and sums, and a script only for the rest.
 - **The same work is not done twice.** A script gives the same answer for the same input, so the answer is kept and used again.
 - **A small library that we look after:** exact numbers, texts, reading tables and amounts with their quotes, and comparing sources. It runs inside the box, uses the same rules as Factkeep, and is tested as a product of its own. [api.md](api.md) describes it.
+- **Agents write the scripts and look after them.** Each space keeps them in its bundles, with rules in plain words, cases and sample data in one version. Factkeep runs the tests itself. [upkeep.md](upkeep.md) describes it.
+- **A person is asked where it matters.** Scripts that decide always need a yes. Scripts that clean or extract may update by themselves, if a person allowed it and little changes.
 - **Limits that hold:** steps, memory, size and a share for each space. A script that is too expensive ends, and harms nobody.
 
 ## Capabilities
@@ -23,6 +25,7 @@ The owner asked on 27 December 2026 for one scripting engine with a safe context
 
 - `script-box`: what a script can see and do, its limits, and where it is used
 - `script-library`: what a script can use, and what holds for it after an update
+- `script-upkeep`: where scripts and their tests lie, how they change, and when a person is asked
 - `query-order`: how a question over many facts is answered with little work
 
 ### Modified Capabilities
@@ -42,4 +45,6 @@ None. What exists works as before.
 - **Scripts in the browser,** or scripts that draw something.
 - **A script that asks the store for more while it runs.** It gets its input whole, or in parts that Factkeep chooses.
 - **Formulas.** A formula stays data ([D-sources-in-surfaces-out](../../decisions/D-sources-in-surfaces-out.md)). A script is the next step up.
-- **Building it now.** The owner asked for the plan only.
+- **A link to Git.** A bundle can be pulled, committed and pushed by hand. Factkeep does not talk to a repository.
+- **One library of scripts for several spaces.** A copy names its origin.
+- **The order of queries, updates by themselves and the other places** wait for the owner. The box and its library are built first: the owner said so on 28 December 2026.
