@@ -162,6 +162,20 @@ A move needs the right to approve if the item has power before or after it, or i
 
 `types/` at the top of a space is such a place too, because agents work by the words of a type. It is only at the top, like the handbook: a page `types` further down is an ordinary one.
 
+**The files beside a page.** A place can have `collection.views` and, by the plan for types, `collection.rules`. What counts there is decided by the last part of the address, before all else, and is the same in every place:
+
+| Address | Power | What counts |
+| --- | --- | --- |
+| `…/collection.views`, also in `types/`, `handbook/` and `agents/` | No | The newest version |
+| `…/collection.rules`, in every place | Yes, by its own name, as `how-we-work` | Only a version with a yes |
+| `types/product`, and all else below `types/` | Yes | Only a version with a yes. Until then its words are shown as proposed |
+| `types` itself, `shop/types/product` | No | As every page |
+
+- **Today it is the same for views, but only half said.** The program reads the newest version of `handbook/collection.views` and `agents/writer/collection.views`, asks nobody for a yes, and lets an agent write them. Only `has_power` says that they have power, so an agent could not move what it may write. With this rule both say the same.
+- **It is safe as long as views hold no words that agents work by.** Names of properties and choices are shown as data. What a type means in words stands on its page, and that one needs a yes.
+- **Neither file moves by itself.** Each place is a page now, so they go where their page goes, for everybody. The case of today, views of a place without a page that move alone, goes away.
+- A rule of a place keeps its yes when the place or something above it moves, because the rule has power by its own name. So a wall does not fall by a move, and nobody has to say yes again for nothing.
+
 ## 9. Rights
 
 A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, the words of the roles we have. So it has versions, a date and an author, and no store learns anything new. It holds for the item and all below.

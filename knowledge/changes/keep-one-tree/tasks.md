@@ -14,7 +14,7 @@ Each task is one sitting: the failing test first and its red output kept, then g
 - [ ] 1.2 The id from commit, time and first address. Failing test: one more fact in the first commit changes no other id. File: `crates/contract/src/address.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.3 Whose a comment, a decision and a link of an earlier program is, and an old version with `trashed` as an entry. Failing test: `plan` moved, and a new `plan` stands there. File: `crates/contract/src/tree.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.4 The shapes of design 3: `Entry`, `Place`, entries in a commit and in `Changed`, `since` and `trashed` of a record, "nothing moved since", the id of what cannot be read, what `scan` can be asked for, the id in a link, a pointer to an item without a version, ids from outside for a copy. Old forms stay until 3.6. Files: `crates/contract/src/{store,fact,wire,changed,lib}.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.5 When a yes counts in a place with power, from a key, its `since` and the commit of the yes. Failing test: `power.py` in Rust, and each of the two other rules as a break. `types/` at the top is a place with power. Files: `crates/core/src/{power,scopes}.rs`, `crates/core/src/artifact/standing.rs`. `cargo test -p factkeep-core`
+- [ ] 1.5 When a yes counts in a place with power, from a key, its `since` and the commit of the yes. Failing test: `power.py` in Rust, and each of the two other rules as a break. What is below `types/` at the top has power, and `collection.views` has none anywhere. One test with a row for each address of the table in design 8, and each row before and after a move into and out of `types/`, `handbook/` and `agents/`. The row for `collection.rules` comes with the rules, by the author of the types. Files: `crates/core/src/{power,scopes}.rs`, `crates/core/src/artifact/standing.rs`. `cargo test -p factkeep-core`
 
 ## 2. The shared suite and the stores
 
@@ -41,16 +41,16 @@ Each task is one sitting: the failing test first and its red output kept, then g
 By the owner of `save-the-index`, with the forms of 1.4. Details in `one-tree/INDEX.md` of the shared notes.
 
 - [ ] 4.1 Lines by item, with the address as a copy and its words in a table of their own. An entry, the yeses and `upto` in one transaction. The proof holds a record and an entry. Files: `crates/server/src/index`. `cargo test -p factkeep-server`
-- [ ] 4.2 Lists, search, counts and trash follow an entry, pages without words are in the lists, and an old address in a link leads on. Files: `crates/server/src/{listing,trash,holds,editor}.rs`. `cargo test -p factkeep-server`
+- [ ] 4.2 Lists, search, counts and trash follow an entry, pages without words are in the lists, and the search finds them by their address only, and an old address in a link leads on. Files: `crates/server/src/{listing,trash,holds,editor}.rs`. `cargo test -p factkeep-server`
 - [ ] 4.3 One entry is one piece of news with both addresses, for the app and each program that listens. Favourites and what was seen by id. Files: `crates/server/src/{kept,workspace,routes}.rs`, `crates/server/page`, `web/client`. `cargo test -p factkeep --test server`
 
-**Gate A.** Step 8 without 8.8, with 10,000 random worlds. Then the lead merges 1 to 4.
+**Gate A.** Step 8 without 8.8, with 10,000 random worlds. The lead looks first at the two other rules for power as breaks (1.5), a slow save against a move above it (2.1, 3.4), an old SQLite file and an old vault (2.3, 2.5), and the lines of step 3 before and after, counted without tests. Then the lead merges 1 to 4.
 
 ## 5. Rights
 
 - [ ] 5.1 The fact of a right, and what someone may do at an address, asked at `Guarded::commit`. Files: new `crates/contract/src/access.rs`, new `crates/team/src/access.rs`, `crates/team/src/team.rs`, `crates/server/src/{workspace,routes}.rs`. `cargo test -p factkeep-team`
 - [ ] 5.2 A move and rights: it says before who may write after it, and an agent makes none that changes that. Which pages get another type is said there too, but the author of the types writes that call, after 3.4. Attacks over the command line, HTTP, MCP and the calls of a store. Files: `crates/team/src/{writing,moving}.rs`, `crates/cli/tests/server/attacks.rs`. `cargo test -p factkeep --test server`
-- [ ] 5.3 **After a yes of the owner in words, see the open question. It can be left out.** An agent moves a page with a yes in an ordinary place, and a new page says which approved one stood there. Files: `crates/team/src/moving.rs`, `crates/review/src/view.rs`, `crates/cli/tests/server/attacks.rs`. `cargo test -p factkeep-team -p factkeep-review`
+- [ ] 5.3 **The last of this step, in a commit of its own that can be left out. After a yes of the owner in words, see the open question.** Nothing waits for it. An agent moves a page with a yes in an ordinary place, and a new page says which approved one stood there. Files: `crates/team/src/moving.rs`, `crates/review/src/view.rs`, `crates/cli/tests/server/attacks.rs`. `cargo test -p factkeep-team -p factkeep-review`
 
 ## 6. What people and agents use
 

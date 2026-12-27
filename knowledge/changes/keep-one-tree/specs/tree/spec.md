@@ -15,6 +15,11 @@ Each page, file and shortcut SHALL be an item with a permanent id. An entry SHAL
 - **WHEN** someone opens `teas`, then gives a right there and makes a shortcut to it, and then writes the first word
 - **THEN** it opens as a page with its title and what is below it. The first word gives it version 1, and its id, its place, the right and the shortcut stay
 
+#### Scenario: Someone searches for a page without words
+- **GIVEN** `teas/green`, and nobody has written on `teas`
+- **WHEN** someone searches for "teas", and then for a word that stands only on `teas/green`
+- **THEN** the first search has `teas`, found by its address, and `teas/green`. The second has only `teas/green`
+
 #### Scenario: A set of files is one item
 - **GIVEN** an agent with `AGENTS.md` and two more files, and a page `agents/writer/notes`
 - **WHEN** someone lists what stands below the agent

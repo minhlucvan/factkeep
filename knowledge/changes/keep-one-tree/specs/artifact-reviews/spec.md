@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Power needs a yes in its place
-A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest place that gives power. Until then the page MUST have no more effect than one that nobody approved.
+A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. The views of a place give none, wherever they are: their newest version counts. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest place that gives power. Until then the page MUST have no more effect than one that nobody approved.
 
 #### Scenario: A page becomes a place with power
 - **GIVEN** `drafts` with approved pages below it
@@ -33,6 +33,15 @@ A place gives power if agents work by what stands there: the handbook, a page th
 - **GIVEN** an approved page outside `types/`
 - **WHEN** a person moves it to `types/product`
 - **THEN** it waits for a new yes, and until then its words are shown as proposed. A page at `teas/types/green` keeps its yes, because only the top of the space has types
+
+#### Scenario: Views lie in a place with power
+- **GIVEN** `types/product` and `handbook` with a yes, each with views beside it
+- **WHEN** an agent changes the views, and then tries to change the words of both pages
+- **THEN** the new views count at once and nobody is asked. The new words wait for a yes, and the old ones count until then
+
+#### Scenario: Views go with their page
+- **WHEN** a person moves `teas` with its views to `types/tea`, and later out again
+- **THEN** the views count all the time, the page waits for a yes in `types/` only, and nobody can move the views alone
 
 #### Scenario: A page leaves such a place
 - **WHEN** a person moves an approved page out of the handbook
