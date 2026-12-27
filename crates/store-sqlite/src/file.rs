@@ -11,8 +11,11 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior};
 
 /// Marks a file as ours: "Fact" in ASCII.
 const APPLICATION: i64 = 0x4661_6374;
-/// The file format. Raise it with every change to `schema.sql`.
-const FORMAT: i64 = 2;
+/// The file format. A change is a new step from the one before, and never touches `schema.sql`.
+const FORMAT: i64 = 3;
+/// The first format that a released Factkeep wrote, as in `schema.sql`, and the step from it to [`FORMAT`].
+const FIRST: i64 = 2;
+const MOVES: &str = include_str!("moves.sql");
 
 pub(crate) fn open(path: &Path, patience: Duration) -> Result<Connection, StoreError> {
     let usable = |error| {
@@ -46,6 +49,7 @@ pub(crate) fn open(path: &Path, patience: Duration) -> Result<Connection, StoreE
         // Another handle may have set it up while we waited.
         if is_empty(&setup).map_err(explain)? {
             setup.execute_batch(include_str!("schema.sql")).map_err(explain)?;
+            setup.execute_batch(MOVES).map_err(explain)?;
             setup.pragma_update(None, "application_id", APPLICATION).map_err(explain)?;
             setup.pragma_update(None, "user_version", FORMAT).map_err(explain)?;
         }
@@ -53,6 +57,16 @@ pub(crate) fn open(path: &Path, patience: Duration) -> Result<Connection, StoreE
     }
     if number(&connection, "PRAGMA application_id").map_err(explain)? != APPLICATION {
         return Err(foreign(&path));
+    }
+    if number(&connection, "PRAGMA user_version").map_err(explain)? == FIRST {
+        // All of it or nothing, so a program that is stopped here leaves the file as it was.
+        let step = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(explain)?;
+        // Another handle may have done it while we waited.
+        if number(&step, "PRAGMA user_version").map_err(explain)? == FIRST {
+            step.execute_batch(MOVES).map_err(explain)?;
+            step.pragma_update(None, "user_version", FORMAT).map_err(explain)?;
+        }
+        step.commit().map_err(explain)?;
     }
     check_format(&connection)?;
     use_log(&connection, patience)?;
