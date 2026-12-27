@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_contract::{Act, Key, Kind, Record, Review, Ruling, Status, Timestamp};
 
 use crate::artifact::{about, counts};
+use crate::mandates::accepts_at;
 use crate::sources::Sources;
 use crate::stale;
 
@@ -92,7 +93,9 @@ fn is_accepted(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
         Some((Act::Refuse, _)) => false,
         _ => {
             let ruling = current.get(&Ruling::key(&record.key)).filter(is_about);
-            ruling.and_then(|one| Ruling::read(&one.fact)).is_some_and(|ruling| ruling.accepted)
+            ruling
+                .and_then(|one| Ruling::read(&one.fact))
+                .is_some_and(|ruling| accepts_at(&ruling, record.now()))
         }
     }
 }

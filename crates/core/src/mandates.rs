@@ -51,6 +51,8 @@ pub struct Other<'a> {
     pub sources: &'a [Key],
     /// Why nobody should rely on it, such as that it is stale.
     pub doubt: Option<&'a str>,
+    /// Whether a person wrote or approved this version.
+    pub is_from_a_person: bool,
 }
 
 /// Whether a person, or a mandate, has to accept what is written so. The status `supported` is no approval of an
@@ -78,8 +80,15 @@ pub fn in_words(mandate: &Mandate) -> String {
     };
     let over =
         if *over_people { " That includes new versions of what people wrote or approved." } else { "" };
-    let has_steps = |check: &Check| matches!(check, Check::Rule(Rule::MovesAtMost { .. }));
-    let steps = if mandate.checks.iter().any(has_steps) {
+    let has = |is_one: fn(&Rule) -> bool| {
+        mandate.checks.iter().any(|check| matches!(check, Check::Rule(rule) if is_one(rule)))
+    };
+    let quotes = if has(|rule| matches!(rule, Rule::SaidBy { .. })) {
+        " The agent itself gives the quote, and nobody compares it with the source."
+    } else {
+        ""
+    };
+    let steps = if has(|rule| matches!(rule, Rule::MovesAtMost { .. })) {
         " Small steps can add up where no person and no other check ever settled a value."
     } else {
         ""
@@ -87,7 +96,7 @@ pub fn in_words(mandate: &Mandate) -> String {
     let closed = if covers.scope.is_none() { " Closed spaces need a mandate of their own." } else { "" };
     format!(
         "Up to {per_day} {changes} a day from {from} {place} {count} at once{checks}, and nobody looks at {them} \
-         before.{over}{steps}{closed}"
+         before.{over}{quotes}{steps}{closed}"
     )
 }
 
@@ -95,6 +104,15 @@ pub fn in_words(mandate: &Mandate) -> String {
 #[must_use]
 pub fn needs_a_person_always(key: &Key) -> bool {
     key.as_str() == "sys" || key.as_str().starts_with("sys/") || has_power(key)
+}
+
+/// Whether this ruling accepts a fact that stands at `now`. A page can come to a place where agents work by it after a
+/// mandate accepted it. There only a person says yes, as for any other page. If it moves out again, the ruling counts.
+///
+/// Every place that shows or counts what is accepted asks this. What a mandate once did is another question.
+#[must_use]
+pub fn accepts_at(ruling: &Ruling, now: &Key) -> bool {
+    ruling.accepted && !needs_a_person_always(now)
 }
 
 /// Whether a mandate is about this change. It says nothing about the checks.
@@ -122,12 +140,14 @@ pub fn ruling_on<'a>(
     })
 }
 
-/// The ruling by which this version is accepted now. `None` if there is none, if a person refused the version, or if
-/// someone found out that the value is wrong.
+/// The ruling by which this version is accepted now. `None` if there is none, if a person refused the version, if
+/// someone found out that the value is wrong, or if the fact stands where only a person says yes: see [`accepts_at`].
 #[must_use]
 pub fn accepted_by(version: Version, past: Past<'_>) -> Option<(&Record, Ruling)> {
     let Past { versions, decisions, rulings } = past;
-    let (record, ruling) = ruling_on(version, versions, rulings).filter(|(_, ruling)| ruling.accepted)?;
+    let now = versions.last()?.now();
+    let (record, ruling) =
+        ruling_on(version, versions, rulings).filter(|(_, ruling)| accepts_at(ruling, now))?;
     let value = &versions.iter().find(|one| one.version == version)?.fact.value;
     let is_wrong = |later: &Record| {
         later.version >= version && is_retired(later.fact.status) && later.fact.value == *value
@@ -284,14 +304,19 @@ fn ruled(rule: &Rule, offered: &Offered<'_>, other: Option<&Other<'_>>) -> (Says
                 return (Says::Unsure, format!("{named} comes from the same source, so it proves nothing"));
             }
             let ranks = |scope: &Key| first.as_ref().is_some_and(|first| scope.is_within(first));
-            agrees(
+            let (says, why) = agrees(
                 &fact.value,
                 &other.record.fact.value,
                 &percent.to_string(),
                 &named,
                 ranks(scope),
                 ranks(key),
-            )
+            );
+            if other.is_from_a_person {
+                (says, why)
+            } else {
+                (says, format!("{why}. It was compared with a value which nobody approved"))
+            }
         }
         Rule::SaidBy { names } => said_by(fact, names),
         Rule::NewOnly {} => match past.versions.last() {

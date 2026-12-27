@@ -6,7 +6,7 @@ use factkeep_contract::{
     Act, At, CommitId, Dependency, Edge, Fact, FactId, Key, Kind, Meant, Page, Recipe, Record, Review,
     Ruling, Status, Store, StoreError, Unreadable, Value, Version, is_kept,
 };
-use factkeep_core::{Sources, Standing, about, review, standing, versions_public_by};
+use factkeep_core::{Sources, Standing, about, accepts_at, review, standing, versions_public_by};
 
 use crate::{Decision, Error, Facts, Finding, Reason, Seen, UnderMandate, View};
 
@@ -538,7 +538,8 @@ fn ruled<'a>(shown: &[Record], rulings: impl Fn(&Key) -> Option<&'a Vec<Record>>
     let ruled = |record: &Record| {
         let ruling = rulings(&Ruling::key(&record.key))?.last()?;
         let is_about = about(ruling, record) == Some(record.version);
-        Some((record.key.clone(), Ruling::read(&ruling.fact).filter(|_| is_about)?))
+        let ruling = Ruling::read(&ruling.fact).filter(|_| is_about)?;
+        (!ruling.accepted || accepts_at(&ruling, record.now())).then(|| (record.key.clone(), ruling))
     };
     shown.iter().filter(|record| !is_kept(&record.key)).filter_map(ruled).collect()
 }

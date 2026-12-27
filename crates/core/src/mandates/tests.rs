@@ -239,7 +239,12 @@ fn against(
     if let Some(first) = first {
         rule["first"] = first.into();
     }
-    check_of(&rule, Past::default(), own, Some(&Other { record: other, sources: &[], doubt }))
+    check_of(
+        &rule,
+        Past::default(),
+        own,
+        Some(&Other { record: other, sources: &[], doubt, is_from_a_person: true }),
+    )
 }
 
 /// Scenario: mandates: Two sources agree

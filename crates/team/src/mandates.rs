@@ -9,12 +9,12 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Pause, Record, Review, Ruling, Says,
+    Act, At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Pause, Record, Review, Ruling, Says,
     Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Offered, Other, Past, checked, compares_with, covers, day_of, is_corrected, kept_by_a_person,
-    mandate_that_counts, needs_a_person_always, stops, waits_for_a_yes,
+    Offered, Other, Past, by_a_person, checked, compares_with, covers, day_of, is_corrected,
+    kept_by_a_person, mandate_that_counts, needs_a_person_always, stops, waits_for_a_yes,
 };
 
 use crate::Error;
@@ -81,6 +81,25 @@ impl Count {
 pub(crate) struct Accepting {
     pub writes: Vec<Write>,
     pub expected: Vec<Expected>,
+}
+
+/// A fact that a rule compares with, as [`Other`] shows it to the rule.
+pub(crate) struct Compared {
+    record: Record,
+    sources: Vec<Key>,
+    doubt: Option<String>,
+    is_from_a_person: bool,
+}
+
+impl Compared {
+    pub(crate) fn as_other(&self) -> Other<'_> {
+        Other {
+            record: &self.record,
+            sources: &self.sources,
+            doubt: self.doubt.as_deref(),
+            is_from_a_person: self.is_from_a_person,
+        }
+    }
 }
 
 /// One change that somebody has to say yes to, with all that is known about its fact.
@@ -260,12 +279,7 @@ impl<S: Store> Team<S> {
                 Some(key) => self.other(who, &key, batch).await?,
                 None => None,
             };
-            let other = other.as_ref().map(|(record, sources, doubt)| Other {
-                record,
-                sources,
-                doubt: doubt.as_deref(),
-            });
-            let said = checked(check, offered, other.as_ref());
+            let said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
             let is_yes = said.says == Says::Yes;
             if !is_yes {
                 ruling.stopped = stopped(StoppedBy::Check, said.why.clone());
@@ -286,13 +300,8 @@ impl<S: Store> Team<S> {
         Ok(ruling)
     }
 
-    /// The fact that a rule compares with, its sources, and why nobody should rely on it.
-    async fn other(
-        &self,
-        who: &Who,
-        key: &Key,
-        batch: &[Candidate<'_>],
-    ) -> Result<Option<(Record, Vec<Key>, Option<String>)>, Error> {
+    /// The fact that a rule compares with.
+    async fn other(&self, who: &Who, key: &Key, batch: &[Candidate<'_>]) -> Result<Option<Compared>, Error> {
         if let Some(one) = batch.iter().find(|one| one.write.key == *key) {
             let record = Record {
                 id: None,
@@ -306,16 +315,31 @@ impl<S: Store> Team<S> {
                 before: Vec::new(),
                 fact: one.write.fact.clone(),
             };
-            return Ok(Some((record, one.sources.clone(), None)));
+            let is_from_a_person = by_a_person(&record);
+            return Ok(Some(Compared {
+                record,
+                sources: one.sources.clone(),
+                doubt: None,
+                is_from_a_person,
+            }));
         }
         let seen = match self.facts().get(std::slice::from_ref(key)).await {
             Err(factkeep_app::Error::Store(StoreError::Unreadable(_))) => None,
             seen => seen?.pop().flatten(),
         };
         let Some(seen) = seen.filter(|seen| seen.record.key == *key) else { return Ok(None) };
-        let sources = self.sources_of(&seen.record.fact);
-        let doubt = doubt(&seen);
-        Ok(Some((seen.record, sources, doubt)))
+        Ok(Some(self.compared(seen)))
+    }
+
+    /// What a check needs to know about a fact that it compares with.
+    pub(crate) fn compared(&self, seen: SeenFact) -> Compared {
+        let is_approved = seen.decision.as_ref().is_some_and(|decision| decision.act == Act::Approve);
+        Compared {
+            sources: self.sources_of(&seen.record.fact),
+            doubt: doubt(&seen),
+            is_from_a_person: is_approved || by_a_person(&seen.record),
+            record: seen.record,
+        }
     }
 
     /// The sources that this fact comes from. Only what a source really brought is there, so nobody can name one that
@@ -532,7 +556,7 @@ fn counted(count: &mut Count, ruling: &Ruling, about: &Dependency) {
 }
 
 /// Why nobody should rely on this fact, if so.
-pub(crate) fn doubt(seen: &SeenFact) -> Option<String> {
+fn doubt(seen: &SeenFact) -> Option<String> {
     match seen.record.fact.status {
         Status::Wrong => return Some("is marked wrong".into()),
         Status::Superseded => return Some("is superseded".into()),

@@ -528,8 +528,11 @@ A **mandate** says which changes count at once: where, from whom, after which ch
 
 - **One sentence says what a yes means,** for example "Up to 100 changes a day from all agents below shop/market count at once, and nobody looks at them before." It stands in `suggest`, `try` and `list`, and on the page where a person decides.
 - **Small steps do not add up.** `moves-at-most` measures from the last value that counts, and also from the last one that a person approved or wrote, or that a mandate without this rule accepted. So a price that drifts further than the limit waits once, and a yes sets the new start. Where there is no such value, only the step counts, and small steps can add up.
+- **`said-by` trusts the writer.** The agent itself gives the quote, and nobody compares it with the source.
+- **`agrees-with` needs two sources, not a person.** It also takes a value that nobody approved, and its reason then says so. Two agents of one person count as two sources.
 - **A doubt goes to a person.** If a check says no or is not sure, the change waits, with the reason.
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
+- **If an accepted page moves to such a place,** for example into the handbook, it waits for a person there. If it moves out again, it counts as before.
 - **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.
 - **It stops by itself** after its last day, after `per_day` changes on one day, and when people corrected too many of the last ones.
 - **To take back is to add a version** with the value from before, or to mark the fact as wrong if there was none. What someone changed since stays as it is, and the answer names it.

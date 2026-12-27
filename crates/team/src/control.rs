@@ -9,13 +9,13 @@ use factkeep_contract::{
     StoreError, Tally, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Offered, Other, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
+    Offered, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
     kept_by_a_person, needs_a_person_always, ruling_on, verdicts, waits_for_a_yes,
 };
 
 use crate::Error;
 use crate::index::by_a_person;
-use crate::mandates::{Given, doubt};
+use crate::mandates::{Compared, Given};
 use crate::shapes::{
     AcceptedAsk, AcceptedList, KeptBack, MandateLine, MandateList, PauseMandate, ResumeMandate, Role,
     TakenBack, Tried, TryMandate, UndoMandate, Undone, Who, WouldAccept, WouldStop,
@@ -472,19 +472,11 @@ impl<S: Store> Team<S> {
                 Some(key) => {
                     let then = self.facts().at(View::AsOf(at))?;
                     let seen = then.get(std::slice::from_ref(&key)).await?.pop().flatten();
-                    seen.map(|seen| {
-                        let (sources, doubt) = (self.sources_of(&seen.record.fact), doubt(&seen));
-                        (seen.record, sources, doubt)
-                    })
+                    seen.map(|seen| self.compared(seen))
                 }
                 None => None,
             };
-            let other = other.as_ref().map(|(record, sources, doubt)| Other {
-                record,
-                sources,
-                doubt: doubt.as_deref(),
-            });
-            let said = checked(check, offered, other.as_ref());
+            let said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
             if said.says != Says::Yes {
                 return Ok(Some(said.why));
             }

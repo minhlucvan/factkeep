@@ -13,7 +13,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **A [scope](agent-team.md#rules-for-one-part-of-the-work) is no wall either.** It keeps an agent in its part of the work, but not one that wants to get out. An agent is free again when it gives its task up, takes one without a scope, or says that it is another agent or another running copy. Without a server, `factkeep serve --mcp` counts as the copy that claimed only if both have the same `FACTKEEP_AGENT` and `FACTKEEP_INSTANCE`. It also gets past if it changes the files of a vault by hand, if a program without a name in `X-Factkeep-Instance` asks for a task elsewhere without its claim and then takes that task itself, or if one program writes in the same moment in which another of the same copy claims.
 - **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
 - **No encryption.** The rights on your files are the only protection.
-- **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
+- **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it. So the check `said-by` of a [mandate](commands.md#mandate) trusts the writer: an agent can name `people/ana` and make the quote up.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
 - **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
@@ -32,6 +32,8 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
 **Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
+
+**The check `agrees-with` also takes a value that nobody approved.** Then two agents that agree make a value count that no person saw, and the reason says that nobody approved the other one. Two agents of one person count as two sources.
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 

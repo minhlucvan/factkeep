@@ -8,7 +8,7 @@ use factkeep_contract::{
     Ruling, State, Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
 use factkeep_core::{
-    Approval, Standing, about, approval, artifacts, blocks, find, ruling_on, standing, verdicts,
+    Approval, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on, standing, verdicts,
 };
 
 use crate::asking::too_long;
@@ -199,8 +199,8 @@ impl<S: Store> Team<S> {
         Ok(found)
     }
 
-    /// What a mandate said about exactly these versions, in the same order. Whoever shows it shows it apart from what a
-    /// person decided. Needs `read`.
+    /// What a mandate said about exactly these versions, in the same order. `None` also for one that it accepted and that
+    /// stands now where only a person says yes. Whoever shows it shows it apart from what a person decided. Needs `read`.
     pub async fn rulings(&self, who: &Who, about: &[Record]) -> Result<Vec<Option<Ruling>>, Error> {
         self.may(who, Role::Read, "asking what a mandate said")?;
         self.refresh().await?;
@@ -212,7 +212,9 @@ impl<S: Store> Team<S> {
         let histories = self.history(&keys).await?;
         let said = |((_, version), both): (&(Key, Version), &[Vec<Record>])| {
             let [versions, rulings] = both else { return None };
-            ruling_on(*version, versions, rulings).map(|(_, ruling)| ruling)
+            let now = versions.last()?.now();
+            let (_, ruling) = ruling_on(*version, versions, rulings)?;
+            (!ruling.accepted || accepts_at(&ruling, now)).then_some(ruling)
         };
         Ok(about.iter().zip(histories.chunks(2)).map(said).collect())
     }

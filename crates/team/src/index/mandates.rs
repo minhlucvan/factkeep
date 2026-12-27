@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use factkeep_contract::{Dependency, Key, Record, Ruling, State, StoppedBy, Timestamp, Version};
+use factkeep_core::accepts_at;
 
 use super::{Index, Ruled, Seen, chain};
 use crate::mandates::Given;
@@ -20,9 +21,9 @@ impl Index {
         };
     }
 
-    /// Whether a mandate accepted this version. A person can have refused it since.
+    /// Whether a mandate accepted this version and its word counts where it stands. A person can have refused it since.
     pub(super) fn is_accepted(&self, key: &Key, version: Version) -> bool {
-        self.ruling(key, version).is_some_and(|ruling| ruling.accepted)
+        self.ruling(key, version).is_some_and(|ruling| accepts_at(ruling, key))
     }
 
     /// What a mandate said about this version, if nothing newer came after that.
@@ -99,7 +100,7 @@ impl Index {
             let version = ruled.about.filter(|about| self.newest(key) == Some(*about))?;
             let decision = self.decided.get(key).filter(|decision| decision.about == Some(version));
             let is_refused = decision.is_some_and(|decision| !decision.approves);
-            (ruled.ruling.accepted && !is_refused).then_some((key, version, ruled))
+            (accepts_at(&ruled.ruling, key) && !is_refused).then_some((key, version, ruled))
         })
     }
 
@@ -198,7 +199,7 @@ impl Index {
     /// The sample of what was accepted after this moment, each with whether someone looked at it since.
     pub fn sample(&self, after: Timestamp) -> Vec<(Sampled, bool)> {
         let one = |(key, ruled): (&Key, &Ruled)| {
-            let about = ruled.about.filter(|_| ruled.ruling.accepted && ruled.ruling.sample)?;
+            let about = ruled.about.filter(|_| ruled.ruling.sample && accepts_at(&ruled.ruling, key))?;
             let is_decided = self.decided.get(key).is_some_and(|decision| decision.about == Some(about));
             let sampled = Sampled {
                 what: Dependency { key: key.clone(), version: about },
