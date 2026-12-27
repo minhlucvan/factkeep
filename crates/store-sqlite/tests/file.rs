@@ -340,11 +340,12 @@ fn explains_a_path_that_cannot_be_used() {
 }
 
 /// Scenario: sqlite-store: The file is from a newer Factkeep
+/// Scenario: sqlite-store: An earlier program opens the new file
 #[test]
 fn refuses_a_newer_file() {
     let (_folder, path) = folder();
     drop(open(&path));
-    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 3").unwrap();
+    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 4").unwrap();
     let before = fs::read(&path).unwrap();
     let error = refusal(&path);
     assert!(error.contains("newer") && error.contains("update Factkeep"), "{error}");
@@ -357,7 +358,7 @@ fn stops_when_the_file_is_upgraded() {
     let (_folder, path) = folder();
     let store = open(&path);
     put(&store, "spend", 1, None);
-    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 3").unwrap();
+    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 4").unwrap();
     let read = block_on(store.get_many(&[key("spend")], At::Latest)).unwrap_err();
     let write = commit(&store, &[(key("pace"), json!(1))], None).unwrap_err();
     assert!(read.to_string().contains("update Factkeep"), "{read}");

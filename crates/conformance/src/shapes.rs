@@ -1,6 +1,6 @@
 //! Whether a described shape and the code that reads it say the same.
 
-use factkeep_contract::{Key, Timestamp};
+use factkeep_contract::{FactId, Key, Timestamp};
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
 use serde::Serialize;
@@ -246,6 +246,7 @@ fn fits_pattern(pattern: &Value, value: &Value) -> Result<bool, String> {
     let Some(text) = value.as_str() else { return Ok(true) };
     match pattern.as_str() {
         Some(Key::PATTERN) => Ok(Key::parse(text).is_ok()),
+        Some(FactId::PATTERN) => Ok(FactId::parse(text).is_ok()),
         Some(Key::PLACE_PATTERN) => Ok(Key::parse(text.strip_suffix('/').unwrap_or(text)).is_ok()),
         Some("^[0-9a-f]{64}$") => {
             Ok(text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))

@@ -21,6 +21,10 @@ pub fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
         .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
         .collect();
     Record {
+        id: None,
+        made: None,
+        addresses: Vec::new(),
+        before: Vec::new(),
         key: key(name),
         version: Version(version),
         commit: CommitId(1),

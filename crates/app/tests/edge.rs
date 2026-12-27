@@ -199,7 +199,8 @@ fn versions(store: &impl Store) -> Vec<Record> {
         keys.extend(block_on(store.scan(Some(&key(name)), page(), At::Latest)).unwrap());
     }
     let all = block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten();
-    all.map(|record| Record { commit: CommitId(0), ..record }).collect()
+    // A copy is a store of its own, with its own commits. An id is made from the commit, so it differs too.
+    all.map(|record| Record { id: None, commit: CommitId(0), ..record }).collect()
 }
 
 fn whole(date: Timestamp) -> Timestamp {

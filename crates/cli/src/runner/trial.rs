@@ -122,6 +122,10 @@ pub fn run(folder: &Path, now: Timestamp) -> Result<Said, Problem> {
         );
     }
     let record = Record {
+        id: None,
+        made: None,
+        addresses: Vec::new(),
+        before: Vec::new(),
         key,
         version: Version(1),
         commit: CommitId(1),

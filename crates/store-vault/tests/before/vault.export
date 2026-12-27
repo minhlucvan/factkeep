@@ -1,0 +1,283 @@
+blob
+mark :1
+data 74
+---
+value: 7
+kind: observed
+status: supported
+---
+Two lines.
+
+- one — é
+blob
+mark :2
+data 103
+---
+value: {"days":[1,2.5],"title":"May"}
+kind: observed
+status: supported
+---
+Two lines.
+
+- one — é
+blob
+mark :3
+data 74
+---
+value: 1
+kind: observed
+status: supported
+---
+Two lines.
+
+- one — é
+reset refs/heads/main
+commit refs/heads/main
+mark :4
+author Test <test@example.com> 1772355600 +0000
+committer Test <test@example.com> 1772355600 +0000
+data 98
+factkeep: spend, deep/er/key.with-signs_1, plans/may
+
+Factkeep-Agent: writer
+Factkeep-Person: ana
+M 100644 :1 vault/deep/er/key.with-signs_1.md
+M 100644 :2 vault/plans/may.md
+M 100644 :3 vault/spend.md
+
+blob
+mark :5
+data 96
+---
+value: 3
+kind: observed
+status: supported
+rests_on: ["spend@1"]
+---
+Two lines.
+
+- one — é
+commit refs/heads/main
+mark :6
+author Test <test@example.com> 1772452800 +0000
+committer Test <test@example.com> 1772452800 +0000
+data 60
+factkeep: pace
+
+Factkeep-Agent: writer
+Factkeep-Person: ana
+from :4
+M 100644 :5 vault/pace.md
+
+blob
+mark :7
+data 109
+---
+value: 6
+kind: observed
+status: supported
+rests_on: ["plans/may@1","pace@1"]
+---
+Two lines.
+
+- one — é
+blob
+mark :8
+data 74
+---
+value: 2
+kind: observed
+status: supported
+---
+Two lines.
+
+- one — é
+commit refs/heads/main
+mark :9
+author Test <test@example.com> 1772452800 +0000
+committer Test <test@example.com> 1772452800 +0000
+data 74
+factkeep: spend, plans/june
+
+Factkeep-Agent: checker
+Factkeep-Person: ana
+from :6
+M 100644 :7 vault/plans/june.md
+M 100644 :8 vault/spend.md
+
+blob
+mark :10
+data 96
+---
+value: 4
+kind: observed
+status: supported
+rests_on: ["spend@2"]
+---
+Two lines.
+
+- one — é
+commit refs/heads/main
+mark :11
+author Test <test@example.com> 1772524800 +0000
+committer Test <test@example.com> 1772524800 +0000
+data 61
+factkeep: pace
+
+Factkeep-Agent: checker
+Factkeep-Person: ana
+from :9
+M 100644 :10 vault/pace.md
+
+blob
+mark :12
+data 139
+---
+value: {"_review":{"act":"approve","by":"ana"}}
+kind: asserted
+status: supported
+rests_on: ["plans/may@1"]
+---
+Two lines.
+
+- one — é
+commit refs/heads/main
+mark :13
+author Test <test@example.com> 1772697600 +0000
+committer Test <test@example.com> 1772697600 +0000
+data 86
+factkeep: sys/reviews/plans/may/decision
+
+Factkeep-Agent: server
+Factkeep-Person: ana
+from :11
+M 100644 :12 vault/sys/reviews/plans/may/decision.md
+
+blob
+mark :14
+data 74
+---
+value: 9
+kind: observed
+status: supported
+---
+Two lines.
+
+- one — é
+commit refs/heads/main
+mark :15
+author Test <test@example.com> 1772784000 +0000
+committer Test <test@example.com> 1772784000 +0000
+data 72
+factkeep: plans/may, spend
+
+Factkeep-Agent: writer
+Factkeep-Person: ana
+from :13
+M 100644 :14 vault/plans/may.md
+M 100644 :3 vault/spend.md
+
+blob
+mark :16
+data 41
+---
+value: 1
+status: supported
+---
+Here.
+
+blob
+mark :17
+data 73
+---
+value: 5
+status: supported
+rests_on: ["[[spend]]"]
+---
+See [[gone]].
+
+blob
+mark :18
+data 50
+---
+status: supported
+---
+Its title is its value.
+
+blob
+mark :19
+data 8
+no fact
+
+blob
+mark :20
+data 55
+---
+key: named/by-field
+value: 8
+status: supported
+---
+
+commit refs/heads/main
+mark :21
+author Test <test@example.com> 1772870400 +0000
+committer Test <test@example.com> 1772870400 +0000
+data 8
+by hand
+from :15
+M 100644 :16 vault/back.md
+M 100644 :16 vault/gone.md
+M 100644 :17 vault/notes/old-name.md
+M 100644 :18 vault/people/ana.md
+M 100644 :19 vault/plain.md
+M 100644 :20 vault/x/y.md
+
+commit refs/heads/main
+mark :22
+author Test <test@example.com> 1772956800 +0000
+committer Test <test@example.com> 1772956800 +0000
+data 8
+by hand
+from :21
+D vault/back.md
+D vault/gone.md
+D vault/notes/old-name.md
+M 100644 :17 vault/notes/renamed.md
+D vault/x/y.md
+M 100644 :20 vault/x/z.md
+
+blob
+mark :23
+data 34
+---
+value: 1
+status: nonsense
+---
+
+commit refs/heads/main
+mark :24
+author Test <test@example.com> 1773043200 +0000
+committer Test <test@example.com> 1773043200 +0000
+data 8
+by hand
+from :22
+M 100644 :16 vault/back.md
+M 100644 :23 vault/odd.md
+
+blob
+mark :25
+data 35
+---
+value: 2
+status: supported
+---
+
+commit refs/heads/main
+mark :26
+author Test <test@example.com> 1773039600 +0000
+committer Test <test@example.com> 1773039600 +0000
+data 8
+by hand
+from :24
+M 100644 :25 vault/odd.md
+

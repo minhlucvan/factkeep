@@ -1,6 +1,38 @@
 {
   "components": {
     "schemas": {
+      "Address": {
+        "description": "An address that a fact left.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who moved it, as far as they said."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that moved it away."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stood."
+          },
+          "moved_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the store recorded the move."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The last version that it had there."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "commit",
+          "moved_at"
+        ],
+        "type": "object"
+      },
       "At": {
         "description": "Which past to read.",
         "oneOf": [
@@ -70,6 +102,29 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Before": {
+        "description": "Another fact, which stood at an address of this one before.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/FactId",
+            "description": "The other fact."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The address."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The last version that the other fact had there. This one begins above it."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "id"
+        ],
         "type": "object"
       },
       "Changed": {
@@ -387,6 +442,11 @@
           "status"
         ],
         "type": "object"
+      },
+      "FactId": {
+        "description": "What a fact is, wherever it stands, such as `F1042-3-K9F2`. Read nothing out of it.",
+        "pattern": "^F[1-9][0-9]{0,18}-[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4}$",
+        "type": "string"
       },
       "Get": {
         "additionalProperties": false,
@@ -755,9 +815,150 @@
         },
         "type": "object"
       },
+      "Ran": {
+        "description": "What a query saw.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "This store, up to this commit.",
+            "properties": {
+              "commit": {
+                "$ref": "#/components/schemas/CommitId"
+              }
+            },
+            "required": [
+              "commit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A source outside, at this moment.",
+            "properties": {
+              "time": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            },
+            "required": [
+              "time"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Recipe": {
+        "description": "How a version was made. It is what the writer said and proves nothing, and nobody runs it by reading it.\n\nIt stands beside the fact and not in it: the same result, made again, is no new version.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "It was worked out from the facts that it rests on.",
+            "properties": {
+              "how": {
+                "const": "formula",
+                "type": "string"
+              },
+              "words": {
+                "description": "In words, such as `spend / days`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "how",
+              "words"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It is the answer to a query.",
+            "properties": {
+              "how": {
+                "const": "query",
+                "type": "string"
+              },
+              "ran": {
+                "$ref": "#/components/schemas/Ran",
+                "description": "What it saw."
+              },
+              "words": {
+                "description": "The query itself.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "how",
+              "words",
+              "ran"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A program made it.",
+            "properties": {
+              "how": {
+                "const": "script",
+                "type": "string"
+              },
+              "script": {
+                "$ref": "#/components/schemas/Script",
+                "description": "Which one."
+              }
+            },
+            "required": [
+              "how",
+              "script"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It is the result of a step of a playbook.",
+            "properties": {
+              "how": {
+                "const": "step",
+                "type": "string"
+              },
+              "playbook": {
+                "$ref": "#/components/schemas/Dependency",
+                "description": "The playbook, at the version that the run uses."
+              },
+              "run": {
+                "$ref": "#/components/schemas/Key",
+                "description": "The run."
+              },
+              "step": {
+                "description": "The name of the step.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "how",
+              "playbook",
+              "step",
+              "run"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Record": {
         "description": "One stored version of a fact.",
         "properties": {
+          "addresses": {
+            "description": "The addresses that the fact left, the oldest first. Only its newest version names them.",
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "type": "array"
+          },
+          "before": {
+            "description": "Other facts that stood at one of its addresses before, the oldest first. Only its newest version names them.",
+            "items": {
+              "$ref": "#/components/schemas/Before"
+            },
+            "type": "array"
+          },
           "by": {
             "$ref": "#/components/schemas/Author",
             "description": "Who wrote it, as far as they said."
@@ -770,9 +971,31 @@
             "$ref": "#/components/schemas/Fact",
             "description": "What was written."
           },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which fact this is, wherever it stands. A store gives it, and leaves it out only for a change in a vault that is\nnot recorded yet."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
-            "description": "The fact's name."
+            "description": "Where it stands now. In a history it is where this version was written."
+          },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recipe"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it was made, as far as they said."
           },
           "recorded_at": {
             "$ref": "#/components/schemas/Timestamp",
@@ -910,6 +1133,51 @@
           "page"
         ],
         "type": "object"
+      },
+      "Script": {
+        "description": "A program, so exactly that nobody can mistake it for a later one.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A fact that holds it.",
+            "properties": {
+              "fact": {
+                "$ref": "#/components/schemas/Dependency"
+              }
+            },
+            "required": [
+              "fact"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A file.",
+            "properties": {
+              "file": {
+                "properties": {
+                  "path": {
+                    "description": "Where it lies, from the folder that it belongs to.",
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "The SHA-256 of its bytes, as 64 characters of 0-9 and a-f.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "file"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Since": {
         "additionalProperties": false,
@@ -1279,6 +1547,87 @@
           },
           {
             "additionalProperties": false,
+            "description": "The fact stands somewhere else now, so a write to its old address is refused.",
+            "properties": {
+              "moved": {
+                "properties": {
+                  "from": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The address that was named."
+                  },
+                  "to": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Where the fact stands now."
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "moved"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A move that no store may do.",
+            "properties": {
+              "wrong_move": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Where the fact would go."
+                  },
+                  "problem": {
+                    "description": "What is wrong, and what to do.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "problem"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wrong_move"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The recipe of a version is not whole, or too long.",
+            "properties": {
+              "wrong_recipe": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The fact."
+                  },
+                  "problem": {
+                    "description": "What is wrong, and what to do. It never repeats the recipe.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "problem"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wrong_recipe"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "The store holds these facts, but cannot read them. It names every such key among those asked for.",
             "properties": {
               "unreadable": {
@@ -1406,13 +1755,39 @@
         "additionalProperties": false,
         "description": "One fact to add a version of.",
         "properties": {
+          "anew": {
+            "description": "It is a new fact, at an address that another one left. Without this word it is refused.",
+            "type": "boolean"
+          },
           "fact": {
             "$ref": "#/components/schemas/Fact",
             "description": "The new version's content."
           },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fact stands at this address and moves to `key`. If its content stays the same, it gets no new version."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "The fact's name."
+          },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recipe"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the new version was made."
           }
         },
         "required": [

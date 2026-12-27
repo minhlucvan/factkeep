@@ -17,6 +17,7 @@ use crate::claiming::Holding;
 use crate::index::is_below;
 use crate::shapes::{Judge, Made, Push, Who};
 use crate::team::{Team, is_ours};
+use crate::writing::stays;
 
 /// Where a yes puts a draft.
 #[derive(Clone, Copy)]
@@ -194,7 +195,8 @@ impl<S: Store> Team<S> {
     /// What the approvals of drafts among these writes do. Each draft goes where its agent suggested.
     pub(crate) async fn placed_by(&self, who: &Who, writes: &[Write]) -> Result<Placed, Error> {
         let mut all = Placed::default();
-        for Write { key, fact, .. } in writes {
+        for write in writes {
+            let (key, fact) = stays(write)?;
             let said = Review::read(fact).and_then(Result::ok);
             let draft = Review::decides(key).filter(|of| Drafted::task(of).is_some());
             let Some(of) = draft.filter(|_| said.is_some_and(|said| said.act == Act::Approve)) else {

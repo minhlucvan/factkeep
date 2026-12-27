@@ -241,7 +241,7 @@ impl Artifact {
     }
 }
 
-fn bad_hash(sha256: &str) -> Option<String> {
+pub(crate) fn bad_hash(sha256: &str) -> Option<String> {
     let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
     let good = sha256.len() == 64 && sha256.chars().all(hex);
     (!good).then(|| "`sha256` must be 64 lower case hex digits".to_owned())
