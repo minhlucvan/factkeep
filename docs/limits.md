@@ -5,6 +5,11 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 ## Not there yet
 
 - **No release.** There is no download and no package. You build it from this repository.
+- **The text of a page cannot be edited in the browser.** An agent does it, or someone changes the file in [a folder that is in step](folder.md). A table of pages lets you change a property.
+- **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
+- **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
+- **The trash has no list.** The journal and the address of a page lead to what is in it.
+- **The app shows no playbooks yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP.
 - **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
 - **A [scope](agent-team.md#rules-for-one-part-of-the-work) is no wall either.** It keeps an agent in its part of the work, but not one that wants to get out. An agent is free again when it gives its task up, takes one without a scope, or says that it is another agent or another running copy. Without a server, `factkeep serve --mcp` counts as the copy that claimed only if both have the same `FACTKEEP_AGENT` and `FACTKEEP_INSTANCE`. It also gets past if it changes the files of a vault by hand, if a program without a name in `X-Factkeep-Instance` asks for a task elsewhere without its claim and then takes that task itself, or if one program writes in the same moment in which another of the same copy claims.
 - **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
@@ -81,7 +86,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
-- Tried on macOS only, not on Linux or Windows, and only with invented folders.
+- Tried only with invented folders.
 
 ## The review app
 
@@ -104,8 +109,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **An agent program may hide the code.** Some show an agent what a command printed only when it ends, or stop it after two minutes. The text of the page "Start" says so. If you see no code, run `factkeep login` in your own terminal.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
 - **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell. With `factkeep artifact edit`, only what changes can lose its type: a new cell is a number if its whole column holds numbers.
-- **`factkeep artifact edit` changes words, and nothing in an Office file or a PDF.** One call has at most 200 edits. A CSV or HTML file of more than 64 KB that a folder keeps in step is changed in the folder.
-- **An Excel, Word, PowerPoint or PDF file is a download.** Nothing here opens it, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type.
+- **`factkeep artifact edit` changes words.** One call has at most 200 edits. A CSV or HTML file of more than 64 KB that a folder keeps in step is changed in the folder.
 - What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
 - On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
@@ -166,7 +170,9 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 ## Not tested
 
-- **Daily use on Linux and Windows.** All tests that run by default pass there on the machines of GitHub, but we have used Factkeep only on macOS.
+- **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
+- **Linux and Windows.** We have used Factkeep only on macOS. The tests last ran on the other two on 26 December 2026. Spaces, folders in step, questions, Today, the journal and small edits came later and have never run there.
+- **An agent program other than Claude Code** in the whole way, such as Codex.
 - **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
 - Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.

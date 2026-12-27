@@ -1,6 +1,6 @@
 # For agents
 
-How an AI agent uses Factkeep. It is written for the agent and for the person who sets it up. An agent needs a shell in which it can run `factkeep`, or the [MCP server](#mcp-server).
+How an AI agent uses Factkeep, for the agent and for the person who sets it up. In a space on a server you need none of this to begin: [Start](start.md) gives you a text to paste, and the program tells the agent what to do. An agent needs a shell in which it can run `factkeep`, or the [MCP server](#mcp-server).
 
 ## Teach your agent
 
@@ -113,6 +113,7 @@ factkeep add price/domain --value 12 --kind extracted --source https://names.exa
 - Use `factkeep apply` to write several facts at once. Either all of them are written or none.
 - If you do not know whether a change was written, read the fact before you try again. If it was, trying again with the old `--saw` gives a conflict with your own change.
 - Do not correct a fact by adding a second one. Use `set` on the first.
+- To change a few words of a page, do not send all of it: use [`factkeep artifact edit`](commands.md#artifact-edit). Over MCP, send the whole page with `push`.
 
 ## A conflict
 

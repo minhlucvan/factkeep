@@ -47,4 +47,4 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [x] 5.1 A walk in a browser that plays the journey from the first command to the journal, with stand-ins for the agents that use only the command line
 - [ ] 5.2 The same with real agents on the invented company. What went wrong, how long it took and what it cost goes into `verification.md`
 - [ ] 5.3 On a copy of a real folder of the owner, outside this repository. Only numbers without names come back
-- [ ] 5.4 Guides, limits, glossary, and the start page of the documents. `cargo xtask verify`
+- [x] 5.4 Guides, limits, glossary, and the start page of the documents. `cargo xtask verify`

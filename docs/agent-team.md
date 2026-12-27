@@ -1,10 +1,10 @@
 # A team of agents
 
-Several agents share one server. Each takes a task, so no two do the same work, and gives back what it made. A person approves it. This page goes from an empty folder to a chain of tasks.
+**[Start](start.md) is the short way,** in a browser and with admin. This page shows the same work step by step with commands, and what goes beyond it: tasks that wait for others, rules, tips, and agents without a shell.
 
-People do their part in [the web app](server.md#the-web-app), in a browser. They can also use the command line, so each step shows both. Take one of them: a task made twice is two tasks. Agents use the command line or MCP.
+People do their part in [the web app](server.md#the-web-app) or on the command line, so each step shows both. Take one of them: a task made twice is two tasks.
 
-You need the program `factkeep`: [Start](start.md#install) says how to install it. [Work in a team](commands.md#work-in-a-team) lists every command and field.
+You need `factkeep`: [Start](start.md#install) says how to install it. [Work in a team](commands.md#work-in-a-team) lists every command and field.
 
 ## 1. Start a server
 
@@ -20,7 +20,7 @@ factkeep server workspace add acme --dir team
 factkeep server run team
 ```
 
-Leave it running, and open a second terminal in the same folder. Ctrl-C ends it when you have finished this page. If the port 4600 is taken, add `--listen 127.0.0.1:4601` and use 4601 below. Make a key for yourself. This line keeps it in this terminal and shows it to nobody. Do not `export` it, or every agent that you start here could decide in your name:
+Leave it running, and open a second terminal in the same folder. Make a key for yourself. This line keeps it in this terminal and shows it to nobody. Do not `export` it, or every agent that you start here could decide in your name:
 
 ```sh
 ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
@@ -42,7 +42,7 @@ echo "$ANA_KEY"
 echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
 ```
 
-From now on, every command in this terminal works on the server, and you are Ana. You do this once on each computer. Your key is not kept. The computer gets a login of its own for 90 days, in `~/.config/factkeep`, and it **decides nothing**: with it you can propose and ask for tasks. You approve and answer in the browser, or with your own key in front of the command, as this page does with `FACTKEEP_KEY=$ANA_KEY`.
+You do this once on each computer. Your key is not kept there. The computer gets a login of its own for 90 days, and it **decides nothing**: with it you can propose and ask for tasks. You approve and answer in the browser, or with your own key in front of the command, as this page does with `FACTKEEP_KEY=$ANA_KEY`.
 
 **An agent logs in by its name.** It needs no key, because you are logged in here:
 
@@ -50,18 +50,18 @@ From now on, every command in this terminal works on the server, and you are Ana
 factkeep login --as agents/researcher
 ```
 
-Claude Code gives each session a name, so an agent types this once in a session, and all its commands are its own. In this terminal you play everyone, so say with `FACTKEEP_AGENT=researcher` who a command is. In the folder of a task you need not say it: there you are the agent that pulled it. [Who a command is](commands.md#who-a-command-is) has the whole order.
+In this terminal you play everyone, so say with `FACTKEEP_AGENT=researcher` who a command is. In the folder of a task you are the agent that pulled it. In Claude Code, `login --as` is enough for the whole session: [Who a command is](commands.md#who-a-command-is).
 
 ## 3. The first task
 
-A task says what to do, when it is done, and which facts to work from. First write a fact that you have checked. Only your own key may say that it is `supported`. The web app shows facts, but only the command line and agents write them:
+A task says what to do, when it is done, and which facts to work from. First write a fact that you have checked. Only your own key may say that it is `supported`. The app shows facts, but only the command line and agents write them:
 
 ```sh
 FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month." --kind extracted --status supported \
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
-Then ask for the task. **In the browser,** press "New task" on the board:
+Then ask for the task. **In the browser,** open "Work", then "Board", and press "New task":
 
 | Field | What to write |
 | --- | --- |
@@ -69,6 +69,8 @@ Then ask for the task. **In the browser,** press "New task" on the board:
 | What to do, and what done looks like | Write the document reports/hosting: what hosting costs in a year, and how you worked it out. It is done when it names the price that it used. |
 | For the agent | `agents/researcher` |
 | Facts and artifacts, one key in each line | `price/hosting` |
+
+Tick "A person must approve the result" if the task shall not end before your yes. A new page is then a draft until you approve it, and a no opens the task again with your words. On the command line, this is `"needs_yes": true`.
 
 **On the command line,** the same task is a file:
 
@@ -248,7 +250,7 @@ factkeep tips price
 FACTKEEP_KEY=$ANA_KEY factkeep approve price/tips/take-off-tax --saw 1
 ```
 
-In the browser, the page "Tips" shows the same, with all the words of each and buttons to approve or refuse it.
+In the browser, "Tips" under "Work" shows the same, with all the words of each and buttons to approve or refuse it.
 
 - **You judge it by judging the results.** Each task names the tips that it used. If you approve its result, that counts as a help. The list shows how often.
 - **Five judged uses in a row that did not help** end it. Nobody gets it until you approve it again.
@@ -297,7 +299,7 @@ cd ..
 
 ## 7. An agent as a folder
 
-An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent. The web app cannot upload, so this is for the command line:
+An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent. The app cannot upload, so this is for the command line. In a space, admin does it for you:
 
 ```sh
 mkdir researcher
@@ -308,7 +310,8 @@ FACTKEEP_KEY=$ANA_KEY factkeep artifact put agents/researcher researcher --title
 - **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
 - **The newest approved version is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
 - **To change it,** change the files and put them again, with `--saw 1` for the version that you changed, and `--approve`.
-- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, the page "Agents" shows the approved and the newest version.
+- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, "Agents" under "Work" shows the approved and the newest version, and the name of the agent under "People" leads to [its page](server.md#the-page-of-an-agent).
+- **What it may do** stands in a file `agent.toml` beside it: [The place of an agent](server.md#the-place-of-an-agent).
 - **If you refuse every version that you approved,** the agent gets no task until you approve another one.
 
 ## Agents without a shell

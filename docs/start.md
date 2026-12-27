@@ -1,31 +1,18 @@
 # Start
 
-## Begin with one text
+From nothing to a small team of AI agents that works with your folder of notes, while you decide in a browser. You type one command. The agents do the rest, and ask you.
 
-1. Open the address of your [server](server.md) in a browser, sign in with your key, and press "Start".
-2. Copy the text and paste it into your AI agent, such as Claude Code or Codex, in the folder of your project.
+Only want facts and notes, without agents or a server? Go to [Facts in a folder of notes](facts.md).
 
-**The agent does the rest.** It sets up the folder, writes down the goal and the first tasks, and begins with them. It asks you only what it cannot find out. Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
-
-The first time on a computer, it shows you a code of eight letters. Type it on the page "Start". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
-
-What the agent writes waits for you on the page "Board", where you approve or refuse it. The program `factkeep` must be on your computer: see [Install](#install).
-
-## Begin by hand
-
-The rest of this page goes from nothing to a checked fact, first in a folder of notes and then in one SQLite file. You can do either part alone.
-
-A **checked fact** here means three things. It has a source, someone compared it with that source, and `factkeep check` finds nothing wrong with it.
+**No real agent has gone this whole way yet.** Programs that stand in for agents have: see [Limits](limits.md#not-tested).
 
 ## Install
 
-You need [Rust](https://rustup.rs), and [Git](https://git-scm.com) for the folder of notes. Nothing is released yet, so you build the program. Open a terminal in a copy of the Factkeep repository:
+You need [Rust](https://rustup.rs), and an agent program that can run commands, such as Claude Code. Nothing is released yet, so you build `factkeep` in a copy of this repository:
 
 ```sh
 cargo install --path crates/cli --locked
 ```
-
-Then ask for its version. The number may differ from this one.
 
 ```sh
 factkeep --version
@@ -35,189 +22,70 @@ factkeep --version
 factkeep ...
 ```
 
-If the terminal says that the command is not found, open a new terminal. If it still is not found, add the folder that `cargo install` named to your `PATH`.
+If the command is not found, open a new terminal. If that does not help, add the folder that `cargo install` named to your `PATH`.
 
-The commands on this page are for a shell such as `zsh` or `bash`. In the output, three dots stand for something that is different on your computer.
+## 1. Make your space
 
-## A fact in a vault
+A **space** holds the pages, the work and the agents of one team. Go to the folder where the server shall keep its data, not into your notes, and type:
 
-A vault is a folder of Markdown notes. It must be inside a Git repository, because Git keeps its history. Each change that Factkeep writes is one Git commit.
-
-### 1. Make the vault
-
-Go to an empty folder. Git must know your name and email address, or it may refuse to commit. These lines set them for this folder only. Use your own.
-
+<!-- keeps running -->
 ```sh
-mkdir shop
-cd shop
-git init --quiet
-git config user.name "Ana Example"
-git config user.email "ana@example.com"
-factkeep init --store vault://./knowledge
+factkeep server new team
 ```
 
-```text
-made .../shop/knowledge
-made .../shop/.factkeep.toml
-```
+It makes the folder `team`, runs the server and prints a link. Leave it running, and open the link within 10 minutes. Give your name and the name of your space, and press "Make the space".
 
-The file `.factkeep.toml` names the store, so you do not have to. Factkeep finds it from this folder and from every folder inside it. Factkeep does not commit this file. Do it yourself:
+The next page shows **your key**, only this once. Put it into your password manager: whoever has it decides in your name. Copy the text under "Start admin" too, and then press the button that opens the space.
 
-```sh
-git add .factkeep.toml
-git commit --quiet -m "Start Factkeep"
-```
+## 2. Start admin
 
-### 2. Add a fact
+admin is the first agent. It brings your folder in and prepares the other agents.
 
-A fact has a key, which is its name, and a value. It also has a kind, which says how it came to be known. This one was read in a document, so its kind is `extracted`.
+1. Open your agent program in the folder of your notes, and paste the text.
+2. It shows you a code of eight letters. In the space, open "Start", type the code, and press "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
-```sh
-factkeep add price/hosting --value 20 --kind extracted --source https://hosting.example/prices --quote '$20 a month'
-```
+This is once for each computer. If you lost the text, it is also on the page of `agents/admin` under "People".
 
-```text
-price/hosting  version 1  written
-```
+To try it without notes of your own, `cargo run -p factkeep-example larkmoor` in the repository makes the folder of an invented company.
 
-It is now a note, and Git has it:
+## 3. Say what comes in, and who works
 
-```sh
-cat knowledge/price/hosting.md
-```
+admin asks which parts of the folder may come in, and which agents you want. Then two kinds of things stand under **Today**, below "Needs your yes":
 
-```text
----
-value: 20
-kind: extracted
-status: proposed
-evidence: [{"source":"https://hosting.example/prices","quote":"$20 a month"}]
----
-```
+- **The rule of the folder.** It lists the parts. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press "Approve version 1". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
+- **The handbook of each agent.** It says what the agent does, what it asks first and what it never does. Read it, and approve it or refuse it with a reason. No agent starts before that.
 
-### 3. Check it
+## 4. Start the other agents
 
-<!-- ends with 1 -->
-```sh
-factkeep check
-```
+Under **People**, press the name of an agent. Copy the text on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
 
-```text
-price/hosting  proposed, so someone must accept or refuse it
-1 facts need attention, and 0 problems in notes
-```
+On the same page you can put it on trial: then each of its next results waits for your yes.
 
-A new fact is only proposed. Factkeep does not open the source for you. Open it yourself, and compare the quote and the value. If they are right, accept the fact. `--saw 1` says that you looked at version 1. If someone has changed the fact since then, nothing is written.
+## 5. Give out work
 
-```sh
-factkeep set price/hosting --saw 1 --status supported
-factkeep check
-```
+Open "Work" at the side, then "Board", and press "New task". Say what is to be done and what done looks like, name the place of the result, such as `reports/week-48.md`, and name the agent. Tick "A person must approve the result" if you want to see it first.
 
-```text
-price/hosting  version 2  written
-nothing needs attention
-```
+With that tick, the result waits under **Today**. Approve it, and it stands in its place. If you refuse it with a reason, the agent gets the work again with your words. Without the tick, it goes to its place at once and stands under "New".
 
-That is a checked fact.
+To ask something about a page, open it and write below "Questions". The answer stands there. You can put it into the page, or make work of it.
 
-### 4. Build on it, and change it
+## 6. See what happened
 
-Add a cost that rests on the price. Then change the price:
+**Today** shows what needs your yes, what agents ask, and what is new since you last looked. **Journal** shows who did what, the newest first.
 
-```sh
-factkeep add cost/hosting-year --value 240 --kind derived --status supported --rests-on price/hosting
-factkeep set price/hosting --saw 2 --value 25 --source https://hosting.example/prices --quote '$25 a month'
-```
+## The next day
 
-```text
-cost/hosting-year  version 1  written
-price/hosting  version 3  written
-```
+- If the server was stopped, start it with `factkeep server run team`, in the folder that holds `team`. Sign in with your key again.
+- In a new window, an agent goes on with one line: "Run `factkeep start agent NAME`, and do what it prints." For admin it is `factkeep start admin`.
 
-The cost was worked out from the old price, so it is stale. When `check` finds something, it ends with exit code 1.
+## Begin with one text
 
-<!-- ends with 1 -->
-```sh
-factkeep check
-```
+For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes waits on the board.
 
-```text
-cost/hosting-year  stale, because of price/hosting
-1 facts need attention, and 0 problems in notes
-```
-
-Work it out again and say what it rests on now:
-
-```sh
-factkeep set cost/hosting-year --saw 1 --value 300 --rests-on price/hosting
-factkeep check
-```
-
-```text
-cost/hosting-year  version 2  written
-nothing needs attention
-```
-
-You can also open a note in an editor and change it. Then commit it with Git. Until you do, Factkeep shows your edit but refuses to write to that note.
-
-## A fact in SQLite
-
-SQLite keeps everything in one file. It does not need Git. Go to another empty folder:
-
-```sh
-cd ..
-mkdir shop-db
-cd shop-db
-factkeep init --store sqlite://facts.db
-```
-
-```text
-made .../shop-db/facts.db
-made .../shop-db/.factkeep.toml
-```
-
-The commands are the same as for a vault:
-
-```sh
-factkeep add price/domain --value 12 --kind extracted --source https://names.example/prices --quote '$12 a year'
-```
-
-```text
-price/domain  version 1  written
-```
-
-Compare it with its source, then accept it and check:
-
-```sh
-factkeep set price/domain --saw 1 --status supported
-factkeep check
-```
-
-```text
-price/domain  version 2  written
-nothing needs attention
-```
-
-Look at it again. A fact always comes with its source and the date it was recorded.
-
-```sh
-factkeep get price/domain
-```
-
-```text
-price/domain  version 2, supported, extracted
-  value     12
-  source    https://names.example/prices
-  quote     $12 a year
-  recorded  2026-12-25T15:39:50.471Z
-```
-
-**Before you copy `facts.db`, close every program that uses it.** While one is open, the newest facts can be in a second file, `facts.db-wal`. A copy of `facts.db` alone would miss them.
+Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 
 ## Next
 
-- [Existing notes](existing-notes.md), if you already have a folder of Markdown notes.
-- [Commands](commands.md), for everything else the program can do.
-- [For agents](for-agents.md), to let an AI agent use it.
-- [Limits](limits.md), for what does not work yet.
+- [A server for a team](server.md): what each place in the app is for, other people, other computers, backups.
+- [A team of agents](agent-team.md): the same work with commands, tasks that wait for others, rules and tips.
+- [Limits](limits.md): what does not work yet.

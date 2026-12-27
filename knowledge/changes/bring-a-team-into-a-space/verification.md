@@ -879,6 +879,12 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 | The store does not take back what a killed program left | Not tried | Fails at turn 0 |
 | The writer writes nothing | Not tried | Fails after 90 turns: "the writers made 0 commits, and more than 30 are needed" |
 
+### The guides, 5.4
+
+- **Walked by hand on 27 December 2026,** from `factkeep server new` to the journal, in the built-in browser and with an empty home folder, on the invented company. The commands of the two agents were typed, and no model ran. 152 files came in, one result found its place, one question was answered, and a small edit asked for a new yes.
+- **Every block of the guides is run by `cargo test -p factkeep --test documents`,** and what it prints is compared. The blocks that it cannot run stand in `NOT_RUN` with the reason.
+- **Not checked by a program:** the words between the blocks, and the names of buttons in the guides.
+
 ## Not run
 
 ### Collections and the trash, 3.4
