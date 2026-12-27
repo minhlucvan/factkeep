@@ -460,6 +460,17 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - `"dry_run": true` makes every check of a push and gives the same answer, but writes nothing, makes no task and keeps your claim as it is.
 - The tool `push` over MCP takes neither.
 
+### Move a page
+
+A page moves with `factkeep mv` on a project that uses this server. It keeps its versions, and its comments, its decision and the views of a collection go along. A write to `/v1/store/commit` that would leave one of them behind is refused.
+
+- **The task goes on.** A task, a run, a question under the page and a tip all name the page where it stands now. Whoever took the task before the move can still push to the old key. If another page stands there by then, the push is refused and says so.
+- **A move needs the right at both keys.** While a task holds one of them, only that task moves the page. An agent with a scope moves nothing out of it or into it.
+- **Some moves need a person who may approve:** of a page that ever got a yes, and out of or into a place that agents work by, such as `handbook`. An agent hears which command a person should run.
+- **A yes goes along, but not into such a place.** There the page waits for a new one.
+- **A new page at the old key** begins with no yes and no comments, and needs a word for it: `factkeep add KEY --anew`, or `"anew": true` in the write.
+- A draft whose place was taken, by a page that has moved away since, waits until a person names a place.
+
 ### The place of an agent
 
 The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` beside its `AGENTS.md`. Each line can be left out:

@@ -6,10 +6,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, At, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Record,
-    Review, State, Status, Store, StoreError, Task, Tool, Version, Write,
+    Act, Artifact, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Record, Review,
+    State, Status, Store, StoreError, Task, Tool, Version, Write,
 };
-use factkeep_core::bundle_problem;
+use factkeep_core::{about, bundle_problem};
 use serde_json::{Value, json};
 
 use crate::Error;
@@ -169,7 +169,7 @@ impl<S: Store> Team<S> {
     pub(crate) async fn approved(&self, key: &Key, version: Option<Version>) -> Result<Approved, Error> {
         let decision = Review::decision_key(key);
         let both = [key.clone(), decision.clone()];
-        let mut histories = self.store().history(&both, At::Latest).await?;
+        let mut histories = self.history(&both).await?;
         let decisions = histories.pop().unwrap_or_default();
         let versions = histories.pop().unwrap_or_default();
         let newest = versions.last().ok_or_else(|| Error::NotFound(key.clone()))?.version;
@@ -198,7 +198,7 @@ impl<S: Store> Team<S> {
             let review = Review::read(&said.fact).and_then(Result::ok);
             review.is_some_and(|review| review.act == Act::Approve)
                 && by_a_person(said)
-                && Review::version_of(said, key) == Some(at.version)
+                && versions.last().and_then(|newest| about(said, newest)) == Some(at.version)
         };
         let approval = decisions.iter().rev().find(approves).cloned();
         Ok(Approved { at, bundle, files, approval, instructions, unmoved })
@@ -257,6 +257,8 @@ impl<S: Store> Team<S> {
             )));
         };
         for _ in 0..ROUNDS {
+            self.refresh().await?;
+            let bundle = self.index().place_now(&bundle);
             let approved = self.approved(&bundle, None).await?;
             let from = self.works_on(who).await?;
             // If a person drops that task meanwhile, the question must not outlive it.
@@ -346,9 +348,9 @@ impl<S: Store> Team<S> {
 
     /// What a runner takes with a question: the facts that it gives to the tool. The version must still be approved.
     pub(crate) async fn taking(&self, question: &Question) -> Result<Taking, Error> {
-        let Dependency { key, version } = &question.bundle;
-        let approved = self.approved(key, Some(*version)).await?;
         self.refresh().await?;
+        let Dependency { key, version } = &self.index().names.link(&question.bundle);
+        let approved = self.approved(key, Some(*version)).await?;
         let given = self.read_by(key, approved.tool(&question.tool)?)?;
         let input = |key: Key| Input { key, version: None, newest: false };
         Ok(Taking {
@@ -360,7 +362,7 @@ impl<S: Store> Team<S> {
 
     /// What the agent of this question does, for one who holds it already.
     pub(crate) async fn instructions(&self, question: &Question) -> Result<Option<String>, Error> {
-        let Dependency { key, version } = &question.bundle;
+        let Dependency { key, version } = &self.index().names.link(&question.bundle);
         let mut approved = self.approved(key, Some(*version)).await?;
         Ok(approved.instructions.remove(&question.tool))
     }
@@ -381,7 +383,7 @@ impl<S: Store> Team<S> {
         let why = the_end(format!("the tool `{}`, which runs before, gave no answer: {why}", question.tool));
         let (mut writes, mut expected) = (Vec::new(), Vec::new());
         for (key, record) in known {
-            let Some(mut task) = Task::read(&record.fact).filter(|task| task.state == State::Open) else {
+            let Some(mut task) = self.task_in(&record).filter(|task| task.state == State::Open) else {
                 continue;
             };
             task.state = State::Dropped(why.clone());
@@ -406,7 +408,8 @@ impl<S: Store> Team<S> {
             _ => None,
         };
         let answer = if shown.stage == Stage::Done {
-            self.answered(&question.answer(task), &asked.outputs).await?
+            let place = self.index().place_now(&question.answer(task));
+            self.answered(&place, &asked.outputs).await?
         } else {
             None
         };
@@ -426,7 +429,7 @@ impl<S: Store> Team<S> {
     /// The answer, as it was given.
     async fn answered(&self, place: &Key, outputs: &[Dependency]) -> Result<Option<Answered>, Error> {
         let keys: Vec<Key> = outputs.iter().map(|one| one.key.clone()).collect();
-        let histories = self.store().history(&keys, At::Latest).await?;
+        let histories = self.history(&keys).await?;
         let records = outputs.iter().zip(histories).filter_map(|(output, versions)| {
             versions.into_iter().find(|record| record.version == output.version)
         });

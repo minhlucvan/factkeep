@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 pub use factkeep_conformance::block_on;
 use factkeep_contract::{
-    Act, At, Clock, CommitId, Dependency, Fact, Key, Record, State, Store, Task, Timestamp, Version,
+    Act, At, Clock, CommitId, Dependency, Expected, Fact, Key, Page, Record, Review, State, Store, Task,
+    Timestamp, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
@@ -204,8 +205,8 @@ impl<S: Store> World<S> {
 
     pub fn put_as(&self, by: factkeep_contract::Author, name: &str, fact: Fact) -> Version {
         let saw = self.get(name).map(|record| record.version);
-        let write = factkeep_contract::Write::new(key(name), fact);
-        let expected = factkeep_contract::Expected { key: key(name), version: saw };
+        let write = Write::new(key(name), fact);
+        let expected = Expected { key: key(name), version: saw };
         block_on(self.store.commit(vec![write], vec![expected], by)).unwrap().versions[0]
     }
 
@@ -219,6 +220,46 @@ impl<S: Store> World<S> {
     }
 
     /// The number of the last commit, to see whether anything was written.
+    /// What stands beside a page and belongs to it.
+    pub fn beside(&self, page: &str) -> Vec<(Key, String)> {
+        let scope = Review::scope(&key(page));
+        let all = Page { after: None, limit: 1_000 };
+        let keys = block_on(self.store.scan(Some(&scope), all, At::Latest)).unwrap();
+        let own = keys.into_iter().filter_map(|key| {
+            let name = key.as_str().strip_prefix(scope.as_str())?.strip_prefix('/')?.to_owned();
+            (!name.contains('/')).then_some((key, name))
+        });
+        own.collect()
+    }
+
+    /// The writes of a move, as the app makes them.
+    pub fn plan(&self, from: &str, to: &str) -> (Vec<Write>, Vec<Expected>) {
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        let mut go = |from: &Key, to: Key| {
+            let Some(now) = self.get(from.as_str()) else { return };
+            expected.push(Expected { key: from.clone(), version: Some(now.version) });
+            expected.push(Expected { key: to.clone(), version: None });
+            writes.push(Write::new(to, now.fact).moved_from(from.clone()));
+        };
+        go(&key(from), key(to));
+        for (one, name) in self.beside(from) {
+            go(&one, key(&format!("{}/{name}", Review::scope(&key(to)))));
+        }
+        // Those of a page that left this address before are not its own.
+        let views = views_of(Some(&key(from)));
+        if self.get(views.as_str()).is_some_and(|now| now.key == views) {
+            go(&views, views_of(Some(&key(to))));
+        }
+        (writes, expected)
+    }
+
+    /// Moves a page with all that belongs to it, as a person.
+    pub fn move_page(&self, from: &str, to: &str) {
+        let (writes, expected) = self.plan(from, to);
+        block_on(self.team.write(&ana(), writes, expected)).unwrap();
+        assert_eq!(self.get(from).unwrap().key, key(to));
+    }
+
     pub fn last(&self) -> CommitId {
         block_on(self.store.commit(Vec::new(), Vec::new(), factkeep_contract::Author::default()))
             .unwrap()

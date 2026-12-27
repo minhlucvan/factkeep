@@ -28,25 +28,22 @@ const OLD_WAY: &str = "Review::version_of(";
 /// How many such lines each file still has. A number only gets smaller, and a file goes when it has none. The change
 /// `keep-identity` ends with an empty list.
 const LEFT: &[(&str, usize)] = &[
-    ("crates/app/src/ask.rs", 3),
-    ("crates/app/src/change.rs", 8),
-    ("crates/app/src/load.rs", 3),
+    ("crates/app/src/change.rs", 4),
+    ("crates/app/src/load.rs", 1),
     ("crates/review/src/act.rs", 2),
     ("crates/review/src/desk.rs", 3),
     ("crates/review/src/view.rs", 6),
     ("crates/server/src/holds.rs", 1),
-    ("crates/team/src/index.rs", 2),
+];
+
+/// Lines where both sides are the address of now, because `Names` in `crates/team/src/index/names.rs` led them on when
+/// the task or the decision was read. A new line needs a look at where its link comes from before it goes in here.
+const OF_NOW: &[(&str, usize)] = &[
+    ("crates/team/src/index/names.rs", 1),
     ("crates/team/src/index/runs.rs", 1),
     ("crates/team/src/journal.rs", 1),
-    ("crates/team/src/members.rs", 1),
-    ("crates/team/src/placing.rs", 1),
-    ("crates/team/src/plugins.rs", 1),
-    ("crates/team/src/querying.rs", 1),
-    ("crates/team/src/reviewing.rs", 3),
     ("crates/team/src/steps.rs", 1),
-    ("crates/team/src/triggering.rs", 1),
     ("crates/team/src/under.rs", 2),
-    ("crates/team/src/writing.rs", 1),
 ];
 
 pub fn by_the_page(root: &Path) -> io::Result<Vec<Finding>> {
@@ -59,7 +56,7 @@ pub fn by_the_page(root: &Path) -> io::Result<Vec<Finding>> {
             found.push((name, by_key(&std::fs::read_to_string(&file)?)));
         }
     }
-    Ok(judge(&found, LEFT))
+    Ok(judge(&found, &[LEFT, OF_NOW].concat()))
 }
 
 fn judge(found: &[(String, Vec<usize>)], left: &[(&str, usize)]) -> Vec<Finding> {
@@ -85,7 +82,7 @@ fn judge(found: &[(String, Vec<usize>)], left: &[(&str, usize)]) -> Vec<Finding>
             findings.push(Finding::new(
                 *file,
                 format!("the list says {most} lines, and only {now} are left"),
-                "lower the number in LEFT in xtask/src/links.rs, or take the file out if there is none",
+                "lower the number in LEFT or OF_NOW in xtask/src/links.rs, or take the file out if there is none",
             ));
         }
     }

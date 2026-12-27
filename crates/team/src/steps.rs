@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, Dependency, Expected, Input, Key, Lock, Record, Review, Run, State, Stays, StepOf, Store, Task,
+    Act, Dependency, Expected, Input, Key, Lock, Record, Review, Run, State, Stays, StepOf, Store, Task,
     Version, Write,
 };
 use factkeep_core::{Verdicts, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on, verdicts};
@@ -67,7 +67,7 @@ pub(crate) fn wanted(step: &StepOf) -> Vec<Input> {
 impl<S: Store> Team<S> {
     async fn judged(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Judged>, Error> {
         let both: Vec<Key> = keys.iter().flat_map(|key| [key.clone(), Review::decision_key(key)]).collect();
-        let histories = self.store().history(&both, At::Latest).await?;
+        let histories = self.history(&both).await?;
         let judged = |(key, both): (Key, &[Vec<Record>])| {
             let [versions, decisions] = both else { return None };
             let last = |all: &[Record]| all.last().map(|record| record.version);
@@ -246,7 +246,7 @@ impl<S: Store> Team<S> {
         };
         let found = self.newest(all.into_iter().chain(concerned.iter().cloned()).collect()).await?;
         let tasks: BTreeMap<&Key, Task> =
-            found.iter().filter_map(|(key, record)| Some((key, Task::read(&record.fact)?))).collect();
+            found.iter().filter_map(|(key, record)| Some((key, self.task_in(record)?))).collect();
         let runs = tasks.values().filter_map(|task| Some(task.step.as_ref()?.run.clone())).collect();
         let runs = self.runs_at(runs).await?;
         for key in &concerned {
@@ -325,9 +325,7 @@ impl<S: Store> Team<S> {
         }
         let mut open = Vec::new();
         for (key, record) in &found {
-            open.extend(
-                Task::read(&record.fact).filter(|task| !is_over(&task.state)).map(|task| (key, task)),
-            );
+            open.extend(self.task_in(record).filter(|task| !is_over(&task.state)).map(|task| (key, task)));
         }
         let locks = open.iter().flat_map(|(_, task)| &task.locks).map(Lock::key).collect();
         let locks = self.newest(locks).await?;

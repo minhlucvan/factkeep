@@ -73,6 +73,7 @@ over_both! {
     the_reason_says_how_many_tries_were_noes
     a_second_no_opens_the_step
     a_letter_is_apart_from_the_step
+    a_run_goes_on_after_a_move
 }
 
 const WIN: &str = r#"
@@ -1295,4 +1296,53 @@ fn a_letter_is_apart_from_the_step<S: Store>(world: World<S>) {
     assert_eq!(again.from_outside.as_deref(), Some(LETTER), "also when it is claimed again");
     let plain = office.world.assign(vec![new("plain")]);
     assert!(office.world.claim_named(&writer(), &plain[0]).unwrap().from_outside.is_none());
+}
+
+/// Scenario: identity: A result comes back after the move
+fn a_run_goes_on_after_a_move<S: Store>(world: World<S>) {
+    let office = selling(world);
+    let run = office.start("win", SCOPE);
+    office.give(&helper(), &run, "research", NOTES, "They need tea");
+    let held = office.claim(&writer(), &run, "offer").unwrap();
+    office.world.push(&writer(), &office.end(&held, OFFER, "Tea for 40")).unwrap();
+    let (notes, offer) = ("sales/red-cafe/notes", "sales/red-cafe/offer");
+    office.world.move_page(OFFER, offer);
+    office.world.move_page(NOTES, notes);
+    office.world.move_page("sales/playbooks/win", "sales/blue-cafe/playbooks/win");
+    let expected = vec![Expected { key: key(OFFER), version: None }];
+    let other = Write::new(key(OFFER), Fact::new(1, Kind::Asserted, Status::Supported)).anew();
+    block_on(office.world.team.write(&ana(), vec![other], expected)).unwrap();
+    // Whoever starts one may know the pages by their old names.
+    let works_on = [("notes", NOTES), ("offer", "sales/blue-cafe/second")];
+    let works_on = works_on.map(|(kind, page)| (kind.to_owned(), key(page))).into();
+    let start = Start { playbook: key("win"), scope: key(SCOPE), works_on, why: String::new() };
+    let refused = block_on(office.world.team.start(&ana(), &start)).unwrap_err();
+    assert!(refused.to_string().contains("is approved"), "the yes was for another place: {refused}");
+    office.judge("sales/blue-cafe/playbooks/win", 1, Act::Approve, "");
+    let second = block_on(office.world.team.start(&ana(), &start)).unwrap();
+    assert_eq!(office.run(&second).works_on["notes"], key(notes));
+    office.stop(&ana(), &second).unwrap();
+    let office = office.again();
+    assert_eq!(office.step(&run, "offer").decide, [at(offer, 1)]);
+    assert_eq!(office.run(&run).works_on["offer"], key(offer));
+    assert_eq!(office.record("sales/blue-cafe/playbooks/win").runs.going, 1);
+    is_not_ready(office.claim(&writer(), &run, "send"), "sales/red-cafe/offer@1");
+    // A no opens the step, which then changes the page where it stands.
+    assert_eq!(office.judge(offer, 1, Act::Refuse, "Too cheap").opened, [at_step(&run, "offer")]);
+    let held = office.claim(&writer(), &run, "offer").unwrap();
+    let inputs: Vec<_> = held.task.inputs.iter().map(|input| input.key.clone()).collect();
+    assert_eq!(inputs, [key(notes), key(offer)]);
+    let push = Push { artifacts: vec![made(offer, Some(1), "Tea for 50")], ..done(&held.held) };
+    let refused = office.world.push(&writer(), &push).unwrap_err();
+    assert!(refused.to_string().contains(offer), "its scope is still the blue café: {refused}");
+    // The step holds the page, so it stays until the step is given back.
+    let give_up = GiveUp { held: held.held, note: "It is in the wrong place".into(), drop: false };
+    block_on(office.world.team.give_up(&writer(), &give_up)).unwrap();
+    office.world.move_page(offer, "sales/blue-cafe/new-offer");
+    let held = office.claim(&writer(), &run, "offer").unwrap();
+    let push = Push { artifacts: vec![made(offer, Some(1), "Tea for 50")], ..done(&held.held) };
+    assert_eq!(office.world.push(&writer(), &push).unwrap().written, [at("sales/blue-cafe/new-offer", 2)]);
+    office.judge("sales/blue-cafe/new-offer", 2, Act::Approve, "");
+    let held = office.claim(&writer(), &run, "send").unwrap();
+    assert!(held.task.inputs.iter().any(|input| input.key == key("sales/blue-cafe/new-offer")));
 }

@@ -33,7 +33,7 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 
-- Factkeep cannot write a note in that folder, or a note `sys.md`. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename it yourself and commit. The keys of the notes change with it.
+- Factkeep cannot write a note in that folder, or a note `sys.md`. To change that, rename it yourself and commit. The keys of the notes change with it. You can move a fact that such a note rests on: the note stays as it is, and its link still means that fact.
 - The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
 - Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
 
@@ -93,7 +93,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - It has been used only in Chromium, on macOS. Safari, Firefox, a real phone and a screen reader were not tested.
 - An agent that runs as you, without a sandbox, can read your seal key and forge an approval.
 - A page in HTML can hide words with its own styles. The app does not notice.
-- **Decisions and comments do not move with an artifact.** After `factkeep mv` the artifact waits for you under its new key, with no sign that you refused or approved it before. The page of the old key, listed as superseded, still shows what you decided and wrote. An agent that runs `factkeep check` still finds an open comment and a refusal.
+- **An approval does not count in the handbook or another place that agents work by, if the artifact got it elsewhere.** After such a move it waits for you again. If it leaves the place, the approval still counts.
 - **A change that a folder brought names no person.** The server knows only the program that brought it.
 - In a folder of files, a comment is about a whole file, not about a place in it. A page in a folder is shown without the styles and pictures beside it.
 - If the store moves to another folder or another computer, its approvals no longer count.

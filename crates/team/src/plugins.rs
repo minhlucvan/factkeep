@@ -7,10 +7,9 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Artifact, At, Dependency, Event, FileRef, Key, Marks, Question, Record, Review, State, Store,
-    StoreError, Version,
+    Act, Artifact, Event, FileRef, Key, Marks, Record, Review, State, Store, StoreError, Version,
 };
-use factkeep_core::{MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Standing, Stop, day_of, standing, stop};
+use factkeep_core::{MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Standing, Stop, about, day_of, standing, stop};
 
 use crate::Error;
 use crate::asking::key_of_reason;
@@ -50,6 +49,7 @@ impl<S: Store> Team<S> {
         let mut all: BTreeMap<Key, Vec<Told>> = BTreeMap::new();
         for (key, entry) in index.questions_asked() {
             let (Some(question), Some(shown)) = (&entry.question, index.line(key, now)) else { continue };
+            let Some(bundle) = &entry.bundle else { continue };
             let why = match shown.line.state {
                 State::Waiting(why) | State::Dropped(why) => Some(why),
                 _ => None,
@@ -59,12 +59,12 @@ impl<S: Store> Team<S> {
             let took = took.map(|holder| Seen { by: holder.by.clone(), at: holder.at });
             let fired = question.event.as_ref().is_some_and(|event| trigger_of(event).is_some());
             let fired = fired.then(|| Seen { by: entry.asked_by.clone(), at: entry.asked_at });
-            all.entry(question.bundle.key.clone()).or_default().push(Told {
+            all.entry(bundle.key.clone()).or_default().push(Told {
                 after: entry.after.clone(),
                 seen: took.into_iter().chain(fired).max_by_key(|seen| seen.at),
                 asked: Asked {
                     task: key.clone(),
-                    version: question.bundle.version,
+                    version: bundle.version,
                     tool: question.tool.clone(),
                     title: entry.title.clone(),
                     event: question.event.clone(),
@@ -105,7 +105,7 @@ impl<S: Store> Team<S> {
         };
         let marks = Marks::key(&key);
         let both = [key.clone(), Review::decision_key(&key), marks];
-        let mut histories = match self.store().history(&both, At::Latest).await {
+        let mut histories = match self.history(&both).await {
             Ok(histories) => histories,
             Err(error @ StoreError::Unreadable(_)) => {
                 line.problem = Some(error.to_string());
@@ -140,7 +140,7 @@ impl<S: Store> Team<S> {
             let review = Review::read(&said.fact).and_then(Result::ok);
             review.is_some_and(|review| review.act == Act::Approve)
                 && by_a_person(said)
-                && Review::version_of(said, &key) == Some(approved)
+                && versions.last().and_then(|newest| about(said, newest)) == Some(approved)
         };
         let approval = decisions.iter().rev().find(is_it).map(|record| record.version);
         let today = day_of(self.now());
@@ -238,25 +238,19 @@ impl<S: Store> Team<S> {
 
     /// An answer that a person refused is there, and looks good only to who does not know that.
     async fn mark_refused(&self, plugins: &mut [PluginLine]) -> Result<(), Error> {
-        let place = |bundle: &Key, asked: &Asked| {
-            let bundle = Dependency { key: bundle.clone(), version: asked.version };
-            let question = Question { bundle, tool: asked.tool.clone(), event: None };
-            question.answer(&asked.task)
-        };
+        let place = |asked: &Asked| self.index().answer_to(&asked.task);
         let done = |line: &PluginLine| {
             let all = line.last.iter().chain(line.triggers.values().flat_map(|trigger| &trigger.last));
-            all.filter(|asked| asked.stage == Stage::Done)
-                .map(|asked| place(&line.key, asked))
-                .collect::<Vec<_>>()
+            all.filter(|asked| asked.stage == Stage::Done).filter_map(place).collect::<Vec<_>>()
         };
         let places: Vec<Key> = plugins.iter().flat_map(done).collect();
         let refused = self.refused(&places).await?;
         for line in plugins {
-            let key = line.key.clone();
             let all =
                 line.last.iter_mut().chain(line.triggers.values_mut().flat_map(|trigger| &mut trigger.last));
             all.for_each(|asked| {
-                asked.refused = asked.stage == Stage::Done && refused.contains(&place(&key, asked));
+                asked.refused =
+                    asked.stage == Stage::Done && place(asked).is_some_and(|place| refused.contains(&place));
             });
         }
         Ok(())

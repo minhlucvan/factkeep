@@ -385,6 +385,8 @@ pub struct Change {
     pub key: Key,
     /// The version its author saw. Leave it out to add a new fact.
     pub saw: Option<Version>,
+    /// That a new fact is meant, though another one stood at this address before and moved away.
+    pub anew: bool,
     /// What to write.
     pub set: Fields,
 }
@@ -424,6 +426,8 @@ struct TypedChange {
     key: Key,
     #[serde(default)]
     saw: Option<Version>,
+    #[serde(default)]
+    anew: bool,
     set: TypedFields,
 }
 
@@ -543,7 +547,7 @@ impl TypedChange {
             public_at: public_at.map(end).transpose()?,
             due: due.map(end).transpose()?,
         };
-        Ok(Change { key: self.key, saw: self.saw, set })
+        Ok(Change { key: self.key, saw: self.saw, anew: self.anew, set })
     }
 }
 
@@ -580,9 +584,24 @@ pub struct WrittenFact {
 /// The result of a move.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Moved {
-    /// The new key, the old one, and every fact that was pointed to a new version.
+    /// Each fact that moved, at its new key. What belongs to one, such as its comments, is only counted.
     #[serde(flatten)]
     pub written: Written,
-    /// Facts that still rest on an older version of the old key. They were stale before, and still are.
+    /// Where each of them was and where it is now, in the same order.
+    pub went: Vec<Went>,
+    /// How many comments, decisions and views went with them.
+    pub along: usize,
+    /// Facts whose yes does not count at the new key: agents work by what stands there, or the move changed the fact.
+    pub needs_yes: Vec<Key>,
+    /// Facts that rest on an older version of one that moved. They were stale before, and still are.
     pub still_stale: Vec<Key>,
+}
+
+/// One fact that moved.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Went {
+    /// Where it was.
+    pub from: Key,
+    /// Where it is now.
+    pub to: Key,
 }

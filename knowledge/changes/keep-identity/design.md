@@ -76,7 +76,7 @@ A server of an older version refuses a field that it does not know, so it can ne
 
 The app has a page open and wants its past. It takes the key from the history, so it needs no answer at the new address.
 
-**A write to an earlier address is refused** and names the new one. A write that names the page by its id goes through, because then the author means the page and not the place, and the rights are checked at the address of now. Only a move names both, the id or key and the address that was seen, so that two moves cannot both succeed. Rejected: let it lead on like a read. The server decides by the key what a writer may do. A write that lands elsewhere would go around the handbook, the scope of a task or a lock.
+**A write to an earlier address is refused** and names the new one. A write that names the page by its id is refused too: rights, locks and places go by the address, so a write has to say it. Only a move names both, the id or key and the address that was seen, so that two moves cannot both succeed. Rejected: let it lead on like a read. The server decides by the key what a writer may do. A write that lands elsewhere would go around the handbook, the scope of a task or a lock.
 
 ## 5. What a link means when an address was given away
 

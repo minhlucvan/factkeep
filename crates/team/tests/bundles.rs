@@ -49,6 +49,7 @@ over_both! {
     a_tool_gets_only_so_many_facts
     the_page_names_the_runner_and_what_was_refused
     behind_a_server_the_page_is_named
+    a_question_outlives_the_move_of_its_bundle
 }
 
 const SALES: &str = r#"
@@ -936,4 +937,32 @@ fn the_page_names_the_runner_and_what_was_refused<S: Store>(world: World<S>) {
     assert_eq!((page().answered, last.stage, last.refused), (1, Stage::Done, false));
     shop.world.judge(shop.look(&asked.task).answer.unwrap().key.as_str(), 1, Act::Refuse);
     assert!(page().last[0].refused);
+}
+
+/// The place of its answers follows from the address that it was asked at.
+fn a_question_outlives_the_move_of_its_bundle<S: Store>(world: World<S>) {
+    let shop = shop(world);
+    shop.hand_in(None, &SALES.replace("reads = [\"shop/orders\"]", "")).unwrap();
+    shop.world.judge("shop/plugins/sales", 1, Act::Approve);
+    let asked = [shop.ask(&ana()).unwrap().task, shop.ask(&ana()).unwrap().task];
+    shop.answers(&asked[0], "June");
+    shop.world.move_page("shop/plugins/sales", "office/plugins/sales");
+    let line = || block_on(shop.world.team.plugins(&ana())).unwrap().plugins.remove(0);
+    assert_eq!((line().key, line().answered, line().open), (key("office/plugins/sales"), 1, 1));
+    // The yes was for another place.
+    let refused = shop.take(&agent("runner"), &asked[1]).unwrap_err();
+    assert!(refused.to_string().contains("office/plugins/sales"), "{refused}");
+    shop.world.judge("office/plugins/sales", 1, Act::Approve);
+    shop.answers(&asked[1], "May");
+    let answered = shop.look(&asked[1]);
+    assert_eq!(answered.answer.as_ref().unwrap().report, "May");
+    // An answer can move too.
+    let place = answered.answer.unwrap().key;
+    shop.world.move_page(place.as_str(), "shop/what-sold");
+    let answer = shop.look(&asked[1]).answer.unwrap();
+    assert_eq!((answer.key, answer.report.as_str()), (key("shop/what-sold"), "May"));
+    shop.world.judge("shop/what-sold", 1, Act::Refuse);
+    assert_eq!(line().last.iter().filter(|asked| asked.refused).count(), 1);
+    // Whoever knows only the old name asks the same tool.
+    assert_eq!(shop.ask(&ana()).unwrap().bundle, at("office/plugins/sales", 1));
 }

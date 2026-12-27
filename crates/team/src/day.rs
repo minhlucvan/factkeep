@@ -82,7 +82,11 @@ impl<S: Store> Team<S> {
     async fn look_up_new(&self, seen: &SeenBy) -> Result<(), Error> {
         let (upto, unsure) = self.index().maybe_new(seen);
         for keys in unsure.chunks(SHOWN * 10) {
-            let found = match self.store().get_many(keys, At::Commit(upto)).await {
+            let then: Vec<Key> = {
+                let index = self.index();
+                keys.iter().map(|key| index.at_any_time(key)).collect()
+            };
+            let found = match self.store().get_many(&then, At::Commit(upto)).await {
                 // It counts as one that was here, and is told as a change.
                 Err(StoreError::Unreadable(_)) => continue,
                 found => found?,

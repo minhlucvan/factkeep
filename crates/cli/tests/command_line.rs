@@ -155,7 +155,7 @@ fn init_never_replaces_a_project_file() {
 fn init_can_be_tried_and_needs_a_lasting_store() {
     let folder = folder();
     let made = json(folder.path(), &["init", "--store", "vault://./notes", "--dry-run"]);
-    assert_eq!(made["made"].as_array().unwrap().len(), 2);
+    assert_eq!(made["made"].as_array().unwrap().len(), 3);
     for wrong in [
         &["init"][..],
         &["init", "--store", "memory://"],
@@ -164,6 +164,44 @@ fn init_can_be_tried_and_needs_a_lasting_store() {
         assert_eq!(code(&run(folder.path(), wrong)), 2, "{wrong:?}");
     }
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+}
+
+/// Scenario: command-line: A new vault is started
+#[test]
+fn a_new_vault_follows_a_rename_by_hand() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    let made = json(here, &["init", "--store", "vault://./notes"]);
+    assert!(made["made"][1].as_str().unwrap().ends_with("factkeep.toml"), "{made}");
+    json(here, &["add", "spend", "--value", "1", "--kind", "asserted"]);
+    json(here, &["set", "spend", "--saw", "1", "--value", "2"]);
+    fs::rename(here.join("notes/spend.md"), here.join("notes/costs.md")).unwrap();
+    git(here, &["add", "--all"]);
+    git(here, &["commit", "--quiet", "-m", "Rename by hand"]);
+    assert_eq!(json(here, &["get", "spend"])["facts"][0]["key"], "costs");
+    assert_eq!(json(here, &["get", "costs"])["facts"][0]["version"], 2);
+}
+
+/// Scenario: command-line: Notes are there already
+#[test]
+fn init_changes_nothing_in_a_vault_with_notes() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    let notes = here.join("notes");
+    fs::create_dir(&notes).unwrap();
+    fs::write(notes.join("spend.md"), "---\nstatus: supported\nvalue: 1\nkind: asserted\n---\n# Spend\n")
+        .unwrap();
+    git(here, &["add", "--all"]);
+    git(here, &["commit", "--quiet", "-m", "Notes"]);
+    json(here, &["init", "--store", "vault://./notes"]);
+    assert_eq!(fs::read_dir(&notes).unwrap().count(), 1);
+    fs::rename(notes.join("spend.md"), notes.join("costs.md")).unwrap();
+    git(here, &["add", "--all"]);
+    git(here, &["commit", "--quiet", "-m", "Rename by hand"]);
+    assert_eq!(code(&run(here, &["get", "spend"])), 2);
+    assert_eq!(json(here, &["get", "costs"])["facts"][0]["version"], 1);
 }
 
 /// Scenario: command-line: An agent asks for JSON
@@ -245,6 +283,12 @@ fn one_past_view_at_most() {
 }
 
 /// Runs Git. A new vault gets a name of its own, because a build machine has none.
+fn said_by_git(folder: &Path, args: &[&str]) -> String {
+    let output = Command::new("git").args(args).current_dir(folder).output().unwrap();
+    assert!(output.status.success(), "{args:?}: {}", err(&output));
+    out(&output)
+}
+
 fn git(folder: &Path, args: &[&str]) {
     let run = |args: &[&str]| {
         assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
@@ -320,14 +364,17 @@ fn a_bad_note_is_not_a_missing_fact() {
     }
 }
 
-/// Scenario: changing-facts: A move meets a fact that cannot be read
+/// A move writes nothing but the page, so a damaged note elsewhere is no reason to refuse it.
 #[test]
-fn a_move_needs_every_note() {
+fn a_move_needs_only_its_own_note() {
     let folder = vault_with_bad_notes();
-    let output = run(folder.path(), &["mv", "good", "better", "--json"]);
-    let refused: Value = serde_json::from_slice(&output.stderr).unwrap();
-    assert_eq!((code(&output), &refused["code"]), (2, &json!("unreadable")), "{refused}");
-    assert!(!folder.path().join("notes/better.md").exists());
+    let refused = run(folder.path(), &["mv", "bad", "worst", "--json"]);
+    let refused: Value = serde_json::from_slice(&refused.stderr).unwrap();
+    assert_eq!(refused["code"], "unreadable", "{refused}");
+    let bad = fs::read(folder.path().join("notes/bad.md")).unwrap();
+    json(folder.path(), &["mv", "good", "better"]);
+    assert!(folder.path().join("notes/better.md").exists() && !folder.path().join("notes/good.md").exists());
+    assert_eq!(fs::read(folder.path().join("notes/bad.md")).unwrap(), bad);
 }
 
 /// Scenario: asking: A public view meets a fact that cannot be read
@@ -486,7 +533,7 @@ fn a_project_from_start_to_finish(address: &str) {
     json(here, &["link", "team/pace", "team/spend"]);
     json(here, &["mv", "team/spend", "costs/spend"]);
     assert_eq!(code(&run(here, &["check"])), 0, "{}", out(&run(here, &["check"])));
-    assert_eq!(json(here, &["history", "team/spend"])["versions"].as_array().unwrap().len(), 3);
+    assert_eq!(json(here, &["history", "team/spend"])["versions"].as_array().unwrap().len(), 2);
 
     let batch = here.join("batch.json");
     fs::write(&batch, r#"[{"key": "team/days", "set": {"value": 30, "kind": "asserted"}}]"#).unwrap();
@@ -774,13 +821,23 @@ fn a_vault_with_a_folder_sys_can_be_used() {
     assert_eq!(json(here, &["get", "sys/notes/a"])["facts"][0]["fact"]["value"], 2);
     json(here, &["explain", "sys/notes/a"]);
     assert_eq!(code(&run(here, &["check"])), 0);
-    for extra in [&["--dry-run"][..], &[]] {
-        let output = run(here, &[&["mv", "spend", "costs"], extra].concat());
-        assert_eq!(code(&output), 2, "{}", out(&output));
-        assert!(err(&output).contains("`sys/notes/a`") && err(&output).contains("rename it"));
-    }
-    assert!(!here.join("notes/costs.md").exists());
-    json(here, &["set", "spend", "--saw", "1", "--value", "5"]);
+    let file = here.join("notes/sys/notes/a.md");
+    let head = || said_by_git(here, &["rev-parse", "HEAD"]);
+    let before = head();
+    json(here, &["mv", "spend", "costs", "--dry-run"]);
+    assert_eq!(head(), before);
+    json(here, &["mv", "spend", "costs"]);
+    assert_eq!(fs::read(&file).unwrap(), note.as_bytes());
+    // All that Git has since then: the note is in none of it, and nothing waits for a commit.
+    let touched = said_by_git(here, &["diff", "--name-only", "--no-renames", before.trim(), "HEAD"]);
+    assert!(touched.contains("notes/costs.md") && !touched.contains("sys"), "{touched}");
+    let commits =
+        said_by_git(here, &["log", "--format=", "--name-only", &format!("{}..HEAD", before.trim())]);
+    assert!(!commits.contains("sys/notes"), "{commits}");
+    assert_eq!(said_by_git(here, &["status", "--porcelain", "--", "notes"]), "");
+    assert_eq!(code(&run(here, &["check"])), 0, "a move makes nothing stale");
+    json(here, &["set", "costs", "--saw", "1", "--value", "5"]);
+    assert_eq!(fs::read(&file).unwrap(), note.as_bytes());
     let check: Value = serde_json::from_slice(&run(here, &["check", "--json"]).stdout).unwrap();
     assert_eq!(keys(&check["findings"]), ["sys/notes/a"]);
 }

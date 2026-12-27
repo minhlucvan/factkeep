@@ -51,7 +51,7 @@ END
 | `factkeep add` | Adds a new fact | yes |
 | `factkeep set` | Changes the given fields of a fact | yes |
 | `factkeep link` | Makes a fact rest on one more source, or on its newest version | yes |
-| `factkeep mv` | Moves a fact to a new key, with the facts that rest on it | yes |
+| `factkeep mv` | Moves a fact to a new key, with its comments and decisions. With `--all`, also what is below it | yes |
 | `factkeep apply` | Writes a batch of changes from JSON as one commit | yes |
 | `factkeep build` | Brings the [files made from facts](#facts-as-files) up to date, and fills the marked lists in the notes of a vault | yes |
 | `factkeep get` | Shows facts by key, or the text of [a page](#a-link-from-the-browser) | no |
@@ -170,19 +170,22 @@ cost/hosting-year  version 2  written
 
 ### mv
 
-Moves a fact to a key that is free. The old key stays, is `superseded` and names the new one. Facts that rest on the old key get a new version that rests on the new one. Nothing moves into or out of `sys`, which [belongs to Factkeep](limits.md#names-that-belong-to-factkeep).
+Moves a fact to a key that is free. It stays the same fact: it keeps its versions, its comments and its decisions, and no other fact is written. Whoever asks for the old key gets the fact at the new one.
 
 ```sh
 factkeep mv price/tax tax/sales
 ```
 
 ```text
-tax/sales          version 1  written
-price/tax          version 2  written
-cost/hosting-year  version 3  written
+price/tax  tax/sales  version 1  moved
 ```
 
-In a vault, links inside Markdown text are not rewritten.
+- `--all` moves everything below the key too, in the same commit: `factkeep mv costs archive/costs --all`.
+- A write to an old key is refused, and names the new one. To put another fact there, use `factkeep add price/tax --anew`, or `"anew": true` in a batch. Old links still mean the fact that left.
+- An approval goes along, except into a place that agents work by, such as the handbook. There the fact needs a new yes, and `mv` says so. `--dry-run` says it before.
+- An agent cannot move a fact that a person approved, and cannot move one into or out of such a place.
+- Nothing moves into or out of `sys`, which [belongs to Factkeep](limits.md#names-that-belong-to-factkeep).
+- In a vault, links inside Markdown text are not rewritten.
 
 ### apply
 
@@ -195,7 +198,7 @@ cat > changes.json <<'END'
     "value": 25,
     "evidence": [{"source": "https://hosting.example/prices", "quote": "$25 a month"}],
     "public_at": "2026-05-01T23:59:59Z"}},
-  {"key": "cost/hosting-year", "saw": 3, "set": {
+  {"key": "cost/hosting-year", "saw": 2, "set": {
     "value": 300,
     "rests_on": [{"key": "price/hosting"}, {"key": "tax/sales", "version": 1}]}}
 ]
@@ -205,7 +208,7 @@ factkeep apply changes.json
 
 ```text
 price/hosting      version 3  written
-cost/hosting-year  version 4  written
+cost/hosting-year  version 3  written
 ```
 
 `factkeep apply -` reads from standard input. Dates are written as in the options: a day or a full moment. `null` empties `valid`, `public_at` and `due`. An empty text or list empties the other fields.
@@ -285,13 +288,12 @@ factkeep find --limit 2 --after price/hosting
 ```
 
 ```text
-cost/hosting-year  v4  proposed  300  proposed, so someone must accept or refuse it
+cost/hosting-year  v3  proposed  300  proposed, so someone must accept or refuse it
 price/hosting  v3  supported  25  look again by 2026-03-31T21:59:59.999Z
-cost/hosting-year  v4  proposed   300  proposed, so someone must accept or refuse it
+cost/hosting-year  v3  proposed   300  proposed, so someone must accept or refuse it
 price/hosting      v3  supported  25   look again by 2026-03-31T21:59:59.999Z
-2 of 4. For more, add --after price/hosting
-price/tax  v2  superseded  0.2
-tax/sales  v1  proposed    0.2  proposed, so someone must accept or refuse it
+2 of 3. For more, add --after price/hosting
+tax/sales  v1  proposed  0.2  proposed, so someone must accept or refuse it
 ```
 
 - `--status stale` also finds facts whose sources moved, whatever status they have. So `--status supported` can return a stale fact: read the reason next to it.
@@ -307,10 +309,10 @@ factkeep explain cost/hosting-year
 ```
 
 ```text
-cost/hosting-year  version 4, proposed, derived
+cost/hosting-year  version 3, proposed, derived
   value     300
   text      Twelve months.
-  rests on  price/hosting@3, tax/sales@1
+  rests on  price/hosting@3, price/tax@1
   recorded  2026-12-25T15:39:53.197Z
   attention proposed, so someone must accept or refuse it
 
@@ -321,6 +323,8 @@ Rests on:
   tax/sales@1  0.2  (still current)
     attention: proposed, so someone must accept or refuse it
 ```
+
+The fact still names `price/tax`, as it was written. Below it stands the key of today.
 
 ### history
 
@@ -1045,7 +1049,7 @@ changed out/facts/cost.md
 changed out/prices.csv
 <!-- Made by Factkeep. Editing this file changes no fact: use `factkeep set`. -->
 
-- cost/hosting-year: **STALE because of price/hosting; only proposed:** 300 (v4; from price/hosting, tax/sales)
+- cost/hosting-year: **STALE because of price/hosting; only proposed:** 300 (v3; from price/hosting, price/tax)
   > Twelve months.
 ```
 
@@ -1083,7 +1087,6 @@ key,value,unit,status,attention,version,source,rests_on,valid_from,valid_until,d
 price/desk,150,EUR,supported,,1,,,,,,
 price/domain,12,,proposed,proposed,1,,,,,,
 price/hosting,25,,supported,,4,https://hosting.example/prices,,,,,
-price/tax,0.2,,superseded,superseded,2,,,,,,Moved to `tax/sales`.
 ```
 
 - If `attention` is empty, nothing speaks against the value. `status` alone is not enough: a `supported` fact can be stale.

@@ -28,7 +28,7 @@ mod tips;
 mod triggers;
 
 pub use artifact::{
-    Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
+    Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, about, approval,
     artifacts, blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts,
     weight,
 };
@@ -51,7 +51,7 @@ pub use nearest::nearest;
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::has_power;
+pub use power::{came_to_power, has_power};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
 pub use runs::{
@@ -60,6 +60,7 @@ pub use runs::{
 };
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
+pub use sources::Sources;
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

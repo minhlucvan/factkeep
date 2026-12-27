@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, Dependency, Event, Expected, Key, Mark, Marks, On, Record, Review, State, Store, Task, Trigger,
+    Act, Dependency, Event, Expected, Key, Mark, Marks, On, Record, Review, State, Store, Task, Trigger,
     Version, Write,
 };
 use factkeep_core::{
@@ -19,6 +19,7 @@ use serde_json::json;
 
 use crate::Error;
 use crate::asking::{Origin, event_reason};
+use crate::index::names::Names;
 use crate::index::{by_a_person, is_below};
 use crate::querying::{Approved, From, fingerprint};
 use crate::shapes::{NewTask, TriggerAsk, Triggered, Who};
@@ -206,7 +207,7 @@ impl<S: Store> Team<S> {
         let is_own = |task: &Key| index.bundle_of(task) == Some(bundle);
         let one = |record: &Record| {
             if trigger.on == On::Approved {
-                let (key, version) = approves(record)?;
+                let (key, version) = approves(record, &index.names)?;
                 let own = index.maker(&key, version).is_some_and(is_own);
                 let event = Event::Approved { trigger: trigger_name(), key: key.clone(), version };
                 // A person decided it, so no chain goes on by itself.
@@ -286,7 +287,10 @@ impl<S: Store> Team<S> {
         let known = self.newest(mark.last.iter().cloned().collect()).await?;
         let tasks: BTreeMap<&Key, Task> =
             known.iter().filter_map(|(key, record)| Some((key, Task::read(&record.fact)?))).collect();
-        let place = |key: &Key| Some(tasks.get(key)?.question.as_ref()?.answer(key));
+        let place = |key: &Key| {
+            let place = tasks.get(key)?.question.as_ref()?.answer(key);
+            Some(self.index().place_now(&place))
+        };
         let places: Vec<Key> = mark.last.iter().filter_map(place).collect();
         let refused = self.refused(&places).await?;
         let (mut ended, mut why) = (Vec::new(), String::new());
@@ -318,13 +322,12 @@ impl<S: Store> Team<S> {
 
     /// Those of these answers that a person refused, as the newest decision says.
     pub(crate) async fn refused(&self, places: &[Key]) -> Result<BTreeSet<Key>, Error> {
-        let decisions: Vec<Key> = places.iter().map(Review::decision_key).collect();
-        let decisions = self.store().get_many(&decisions, At::Latest).await?;
+        let decisions = self.newest(places.iter().map(Review::decision_key).collect()).await?;
         let refuses = |said: &Record| {
             let review = Review::read(&said.fact).and_then(Result::ok);
             by_a_person(said) && review.is_some_and(|review| review.act == Act::Refuse)
         };
-        let all = decisions.into_iter().flatten().filter(refuses);
+        let all = decisions.into_values().filter(refuses);
         Ok(all.filter_map(|said| decided(&said.key)).collect())
     }
 
@@ -423,9 +426,9 @@ fn decided(key: &Key) -> Option<Key> {
 }
 
 /// What a person approves with this decision.
-fn approves(record: &Record) -> Option<(Key, Version)> {
+fn approves(record: &Record, names: &Names) -> Option<(Key, Version)> {
     let of = decided(&record.key)?;
     let said = Review::read(&record.fact)?.ok()?;
-    let version = Review::version_of(record, &of)?;
+    let version = names.about(&of, &record.fact.rests_on)?.version;
     (by_a_person(record) && said.act == Act::Approve).then_some((of, version))
 }

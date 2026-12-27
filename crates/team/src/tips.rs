@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Applied, At, Dependency, Expected, Key, Review, Store, StoreError, Task, Tip, Tips,
+    Act, Applied, Dependency, Expected, Key, Review, Store, StoreError, Task, Tip, Tips,
 };
 use factkeep_core::{FADES_AFTER, Fitting, MOST_TIPS, Outcome, fades, tip_places, version_for, words};
 
@@ -102,7 +102,7 @@ impl<S: Store> Team<S> {
         }
         let used: Vec<_> = used.iter().collect::<BTreeSet<_>>().into_iter().cloned().collect();
         let keys: Vec<Key> = used.iter().map(|one| one.key.clone()).collect();
-        let histories = self.store().history(&keys, At::Latest).await?;
+        let histories = self.history(&keys).await?;
         for (one, versions) in used.iter().zip(histories) {
             let record = versions.iter().find(|record| record.version == one.version);
             if !record.is_some_and(|record| matches!(Tip::read(&record.fact), Some(Ok(_)))) {
@@ -135,7 +135,7 @@ impl<S: Store> Team<S> {
             while !part.is_empty() {
                 let both: Vec<Key> =
                     part.iter().flat_map(|key| [key.clone(), Review::decision_key(key)]).collect();
-                let histories = match self.store().history(&both, At::Latest).await {
+                let histories = match self.history(&both).await {
                     Err(StoreError::Unreadable(bad)) => {
                         let is_bad = |key: &Key| {
                             bad.iter().any(|one| one.key == *key || one.key == Review::decision_key(key))

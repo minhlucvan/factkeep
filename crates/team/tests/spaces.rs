@@ -125,6 +125,9 @@ fn only_the_keeper_says_which_file_a_page_is<S: Store>(world: World<S>) {
         refused_everywhere(&world, who, &page(None, "a.md"), says);
     }
     world.push(&admin, &push(&page(None, "a.md"))).unwrap();
+    // A page that only moves is still the same file.
+    world.move_page("notes/weekly", "notes/old");
+    world.move_page("notes/old", "notes/weekly");
     // Another path, another hash, and none at all.
     refused_everywhere(&world, &writer, &page(Some(1), "b.md"), says);
     let mut other = page(Some(1), "a.md");

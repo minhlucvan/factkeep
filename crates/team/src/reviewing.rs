@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::Decision;
 use factkeep_contract::{
     Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Page, Record, Review, State,
-    Status, Store, Task, Tip, Version, Write, is_kept,
+    Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, Standing, approval, artifacts, blocks, find, standing, verdicts};
+use factkeep_core::{Approval, Standing, about, approval, artifacts, blocks, find, standing, verdicts};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
@@ -16,6 +16,10 @@ use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
+
+fn at(record: &Record) -> Dependency {
+    Dependency { key: record.key.clone(), version: record.version }
+}
 
 /// How many keys one listing gives.
 const PAGE: usize = 1_000;
@@ -48,17 +52,21 @@ impl<S: Store> Team<S> {
                 self.is_open(key).await?;
             }
             let decision = Review::decision_key(key);
-            let histories = self.store().history(&[key.clone(), decision.clone()], At::Latest).await?;
-            let [versions, decisions] = histories.as_slice() else {
-                return Err(Error::NotFound(key.clone()));
-            };
-            if versions.is_empty() {
-                return Err(Error::NotFound(key.clone()));
+            let versions = self.store().history(std::slice::from_ref(key), At::Latest).await?.pop();
+            let versions = versions.unwrap_or_default();
+            let Some(newest) = versions.last() else { return Err(Error::NotFound(key.clone())) };
+            if newest.now() != key {
+                // Like every other write, so that nobody judges a page at a place where it is not.
+                return Err(StoreError::Moved { from: key.clone(), to: newest.now().clone() }.into());
             }
+            let decisions = self.history(std::slice::from_ref(&decision)).await?.pop().unwrap_or_default();
+            // Another page stood here, and what people said about it went along.
+            let is_later = !newest.before.is_empty();
+            let new = |key: Key, fact| Write { anew: is_later, ..Write::new(key, fact) };
             let record = versions.iter().find(|record| record.version == *saw).ok_or_else(|| {
                 Error::Invalid(format!("`{key}` has no version {}: name the version you read", saw.0))
             })?;
-            let about = |act, at, status, text: &str| {
+            let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
                 fact.rests_on = vec![Dependency { key: key.clone(), version: *saw }];
@@ -86,14 +94,14 @@ impl<S: Store> Team<S> {
                     ),
                     _ => (Status::Supported, String::new()),
                 };
-                let mut fact = about(*act, None, status, &words);
+                let mut fact = say(*act, None, status, &words);
                 // A store keeps no second version of the same words. Here it matters that a person looked again.
-                if self.looks_again(key, *saw, decisions.last(), *act).await? {
+                if self.looks_again(newest, *saw, decisions.last(), *act).await? {
                     fact.text = format!("{words} Decided again at {}.", self.now()).trim_start().to_owned();
                 }
                 let last = decisions.last().map(|record| record.version);
                 expected.push(Expected { key: decision.clone(), version: last });
-                writes.push(Write::new(decision, fact));
+                writes.push(new(decision, fact));
             }
             if !text.is_empty() {
                 if let Some(at) = at {
@@ -101,8 +109,8 @@ impl<S: Store> Team<S> {
                 }
                 let comment = self.free_comment(key).await?;
                 expected.push(Expected { key: comment.clone(), version: None });
-                let fact = about(Act::Comment, at.clone(), Status::Proposed, text);
-                writes.push(Write::new(comment, fact));
+                let fact = say(Act::Comment, at.clone(), Status::Proposed, text);
+                writes.push(new(comment, fact));
             }
             let mut no = No::default();
             if *act == Act::Refuse {
@@ -134,14 +142,15 @@ impl<S: Store> Team<S> {
     /// since, a bundle, whose triggers can have stopped, or a result that a tip put in doubt.
     async fn looks_again(
         &self,
-        key: &Key,
+        newest: &Record,
         saw: Version,
         last: Option<&Record>,
         act: Act,
     ) -> Result<bool, Error> {
+        let key = &newest.key;
         let said = last.and_then(|last| {
             let said = Review::read(&last.fact)?.ok()?;
-            Some((said.act, Review::version_of(last, key)?))
+            Some((said.act, about(last, newest)?))
         });
         if said != Some((act, saw)) {
             return Ok(false);
@@ -155,9 +164,16 @@ impl<S: Store> Team<S> {
     /// count, and neither does a decision that no person made. Needs `read`.
     pub async fn decisions(&self, who: &Who, about: &[Record]) -> Result<Vec<Option<Decision>>, Error> {
         self.may(who, Role::Read, "asking what was decided")?;
+        self.refresh().await?;
+        let about: Vec<Record> = {
+            let index = self.index();
+            // Another page can stand now where this one was read.
+            let now = |record: &Record| index.names.link(&at(record)).key;
+            about.iter().map(|record| Record { key: now(record), ..record.clone() }).collect()
+        };
         let keys: Vec<Key> =
             about.iter().flat_map(|record| [record.key.clone(), Review::decision_key(&record.key)]).collect();
-        let histories = self.store().history(&keys, At::Latest).await?;
+        let histories = self.history(&keys).await?;
         let mut found = Vec::new();
         for (record, both) in about.iter().zip(histories.chunks(2)) {
             let [versions, decisions] = both else { return Err(Error::NotFound(record.key.clone())) };
@@ -184,7 +200,7 @@ impl<S: Store> Team<S> {
         let with = |comment: &&Record| {
             let said = Review::read(&comment.fact).and_then(Result::ok);
             said.is_some_and(|said| said.act == Act::Comment)
-                && Review::version_of(comment, &about.key) == Some(about.version)
+                && self.index().names.about(&about.key, &comment.fact.rests_on) == Some(at(about))
                 && by_a_person(comment)
                 && comment.by.person == decision.by.person
                 && match act {
@@ -211,6 +227,9 @@ impl<S: Store> Team<S> {
             let Some(said) = said.filter(|_| Review::is_review_key(comment)) else {
                 return Err(Error::Invalid(format!("`{comment}` is not a comment: name one that is")));
             };
+            if last.now() != comment {
+                return Err(StoreError::Moved { from: comment.clone(), to: last.now().clone() }.into());
+            }
             let mut fact = first.fact.clone();
             fact.status = Status::Superseded;
             if !by_a_person(first) {
@@ -256,7 +275,8 @@ impl<S: Store> Team<S> {
                 said.is_some_and(|said| said.act == Act::Comment)
                     && first.by.person.as_deref() == Some(who.name.as_str())
                     && by_a_person(first)
-                    && Review::version_of(first, of) == Some(saw)
+                    && self.index().names.about(of, &first.fact.rests_on).map(|about| about.version)
+                        == Some(saw)
             }) && !is_settled(versions)
         };
         // The newest says best what is wrong now.
@@ -276,7 +296,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The decision and the comments about a fact, and about those below it.
-    async fn reviews(&self, of: &Key) -> Result<BTreeSet<Key>, Error> {
+    pub(crate) async fn reviews(&self, of: &Key) -> Result<BTreeSet<Key>, Error> {
         let scope = Review::scope(of);
         let mut found = BTreeSet::new();
         let mut after = None;
@@ -299,6 +319,8 @@ impl<S: Store> Team<S> {
         self.may(who, Role::Read, "asking where an artifact comes from")?;
         let versions = self.store().history(std::slice::from_ref(key), At::Latest).await?.pop();
         let versions = versions.filter(|all| !all.is_empty()).ok_or_else(|| Error::NotFound(key.clone()))?;
+        self.refresh().await?;
+        let key = &versions.last().map_or(key, Record::now).clone();
         let task_of = |record: &Record| {
             let sources =
                 record.fact.evidence.iter().filter_map(|evidence| Key::parse(&evidence.source).ok());
@@ -313,9 +335,9 @@ impl<S: Store> Team<S> {
             let steps = histories.get(&task)?;
             let pushed = steps.iter().position(|step| step.commit == record.commit)?;
             let output = Dependency { key: key.clone(), version: record.version };
-            let made = Task::read(&steps[pushed].fact).filter(|task| task.outputs.contains(&output))?;
+            let made = self.task_in(&steps[pushed]).filter(|task| task.outputs.contains(&output))?;
             // The version before it holds the claim, also if this push finished the task.
-            let before = Task::read(&steps[pushed.checked_sub(1)?].fact)?;
+            let before = self.task_in(&steps[pushed.checked_sub(1)?])?;
             let claim = match before.state {
                 State::Claimed(claim) => claim,
                 // A person put it here with a yes, so whoever ended the task before that made it.

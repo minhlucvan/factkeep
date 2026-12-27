@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
-use factkeep_app::{Facts, Fields, Finding, Reason, Search, Seen, View, Written};
+use factkeep_app::{Facts, Fields, Finding, Moved, Reason, Search, Seen, View, Written};
 use factkeep_contract::{
     At, Author, Clock, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
     Timestamp, Version, Write,
@@ -56,6 +56,23 @@ impl World {
         let writes = all.into_iter().map(|(name, _, fact)| Write::new(key(name), fact)).collect();
         let by = Author { person: Some(person.into()), ..Author::default() };
         block_on(self.store.commit(writes, expected, by)).unwrap();
+    }
+
+    /// Moves one fact, with what belongs to it.
+    pub fn go(&self, from: &str, to: &str) -> Moved {
+        block_on(self.facts.rename(&key(from), &key(to), false, false)).unwrap()
+    }
+
+    /// The same store for this agent.
+    pub fn agent(&self, name: &str) -> Facts<Arc<MemoryStore>> {
+        let time = Arc::clone(&self.time);
+        let clock: Clock = Arc::new(move || Timestamp::from_millis(time.load(Ordering::SeqCst)).unwrap());
+        let by = Author { agent: Some(name.into()), ..Author::default() };
+        Facts::new(Arc::clone(&self.store), clock).by(by)
+    }
+
+    pub fn store(&self) -> &MemoryStore {
+        &self.store
     }
 
     pub fn seen(&self, name: &str) -> Seen {

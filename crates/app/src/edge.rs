@@ -6,12 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_contract::{
-    At, Clock, CommitId, Edge, Expected, Fact, Key, Kind, Page, Record, Review, Status, Store, StoreError,
-    Timestamp, Version, Write,
+    At, Clock, CommitId, Dependency, Edge, Expected, Fact, Key, Kind, Meant, Page, Record, Status, Store,
+    StoreError, Timestamp, Version, Write,
 };
 
 use crate::Error;
 use crate::error::named;
+use crate::replay::{Plan, Step, is_inside, plan};
 
 const PAGE: usize = 1_000;
 /// How much later a store may date a commit than the ledger did. Git keeps whole seconds.
@@ -59,15 +60,17 @@ pub struct Ahead {
     pub upto: CommitId,
     /// How many facts will get a version, without the reviews.
     pub facts: usize,
+    /// How many of them left the scope since.
+    pub left: usize,
     /// The number of commits at the edge.
     made: u64,
-    commits: BTreeMap<CommitId, Vec<Record>>,
+    steps: Vec<Step>,
 }
 
 impl Ahead {
     /// How many commits will be made.
     pub fn commits(&self) -> usize {
-        self.commits.len()
+        self.steps.len()
     }
 }
 
@@ -99,31 +102,35 @@ pub async fn look<L: Store, E: Store>(ledger: &L, edge: &E, origin: &Origin) -> 
             (0, None)
         }
     };
+    // A copy that stopped within a commit of the ledger brings the rest of it first.
+    let rest = reached.as_ref().filter(|reached| reached.left > 0);
     let after = reached.as_ref().map_or(CommitId(0), |reached| reached.commit);
-    let (upto, commits) = missing(ledger, scope, after).await?;
-    let records = || commits.values().flatten();
-    let changed: BTreeSet<&Key> =
-        records().map(|record| &record.key).filter(|key| key.is_within(scope)).collect();
-    if reached.is_none() && changed.is_empty() {
+    let after = if rest.is_some() { CommitId(after.0 - 1) } else { after };
+    let (upto, pages) = missing(ledger, scope, after).await?;
+    let is_empty = !pages.iter().any(|all| all.last().is_some_and(|newest| newest.now().is_within(scope)));
+    if reached.is_none() && is_empty {
         let problem = format!("there is no fact in `{scope}` at {}: check the scope", origin.ledger);
         return Err(Error::Edge(problem));
     }
+    let Plan { mut steps, facts, left } = plan(scope, pages, after)?;
+    if let Some(rest) = rest {
+        steps.retain(|step| step.commit > rest.commit || step.left < rest.left);
+    }
     // A fact from before there was a rule. Stopping in the middle of a copy would be too late.
-    for record in records() {
-        let write = Write::new(record.key.clone(), record.fact.clone());
+    for write in steps.iter().flat_map(|step| &step.writes) {
         if let Err(problem) = write.check() {
             return Err(Error::Edge(format!(
                 "`{}` was written before there was a rule against it, and no store takes it now, so nothing was \
                  copied: {problem}. Its old versions keep this name, also if you move it. Copy a smaller scope \
                  without it",
-                record.key
+                write.key
             )));
         }
     }
-    Ok(Ahead { origin: origin.clone(), facts: changed.len(), reached, upto, made, commits })
+    Ok(Ahead { origin: origin.clone(), facts, left, reached, upto, made, steps })
 }
 
-/// Writes what is missing: each commit of the ledger as one commit, the oldest first, with how far the copy is. So
+/// Writes what is missing: each commit of the ledger as one commit, and more for a page that comes in, the oldest first, with how far the copy is. So
 /// it can stop at any moment. `hand` is the clock that the edge was opened with. `step` hears of each commit.
 pub async fn copy<E: Store>(
     edge: &E,
@@ -131,27 +138,20 @@ pub async fn copy<E: Store>(
     ahead: Ahead,
     step: &mut (dyn FnMut(&Edge) + Send),
 ) -> Result<Copied, Error> {
-    let Ahead { origin: Origin { ledger, workspace, scope }, mut reached, mut made, commits, .. } = ahead;
-    let count = commits.len();
-    for (commit, records) in commits {
-        let Some(Record { recorded_at, by, .. }) = records.first().cloned() else { continue };
+    let Ahead { origin: Origin { ledger, workspace, scope }, mut reached, mut made, steps, .. } = ahead;
+    let count = steps.len();
+    for Step { commit, recorded_at, left, by, mut writes, mut expected, mut versions } in steps {
         let progress = Edge {
             ledger: ledger.clone(),
             workspace: workspace.clone(),
             scope: scope.clone(),
             commit,
             recorded_at,
+            left,
         };
-        let versions = records.iter().map(|record| record.version).chain([Version(made + 1)]);
-        let versions: Vec<Version> = versions.collect();
-        let mut writes: Vec<Write> =
-            records.into_iter().map(|Record { key, fact, .. }| Write::new(key, fact)).collect();
         writes.push(Write::new(Edge::key(), about(&progress)));
-        let before = |(write, version): (&Write, &Version)| Expected {
-            key: write.key.clone(),
-            version: (version.0 > 1).then(|| Version(version.0 - 1)),
-        };
-        let expected = writes.iter().zip(&versions).map(before).collect();
+        expected.push(Expected { key: Edge::key(), version: (made > 0).then_some(Version(made)) });
+        versions.push(Version(made + 1));
         hand.set(recorded_at);
         let stopped = |problem: String| {
             Error::Edge(format!(
@@ -280,18 +280,7 @@ async fn is_only_ours<L: Store, E: Store>(
         // The copy never makes a commit without a fact.
         return Err(is_foreign(edge, made).await?);
     }
-    let keys: Vec<Key> = ours.iter().map(|record| record.key.clone()).collect();
-    let there = match ledger.get_many(&keys, At::Commit(reached.commit)).await {
-        Err(StoreError::UnknownCommit(_)) => Vec::new(),
-        there => there.map_err(away)?,
-    };
-    let same = |(here, there): (&&Record, &Option<Record>)| {
-        there.as_ref().is_some_and(|there| {
-            (there.commit, there.recorded_at) == (reached.commit, reached.recorded_at)
-                && (there.version, &there.fact, &there.by) == (here.version, &here.fact, &here.by)
-        })
-    };
-    if there.len() == ours.len() && ours.iter().zip(&there).all(same) {
+    if are_there(ledger, &ours, reached).await? {
         return Ok(());
     }
     Err(Error::Edge(format!(
@@ -299,6 +288,51 @@ async fn is_only_ours<L: Store, E: Store>(
          copied. Begin a new edge in an empty place",
         reached.commit.0, reached.ledger
     )))
+}
+
+/// Whether the ledger has each of these versions, of a page that changed or moved in the commit that was copied last.
+async fn are_there<L: Store>(ledger: &L, ours: &[&Record], reached: &Edge) -> Result<bool, Error> {
+    let at = At::Commit(reached.commit);
+    let history = async |names: Vec<Key>| match ledger.history(&names, at).await {
+        Err(StoreError::UnknownCommit(_)) => Ok(names.iter().map(|_| Vec::new()).collect()),
+        there => there.map_err(away),
+    };
+    // One that left the scope stands under its id here.
+    let name = |record: &&Record| {
+        Edge::id_outside(&reached.scope, &record.key).map_or_else(|| record.key.clone(), |id| id.address())
+    };
+    let names: Vec<Key> = ours.iter().map(name).collect();
+    let mut there: Vec<Vec<Record>> = history(names.clone()).await?;
+    // While a page comes in, it stands at an old address, and another page can stand there at the ledger.
+    let mut others = Vec::new();
+    for (place, (ours, name)) in ours.iter().zip(names).enumerate() {
+        let link = Dependency { key: name, version: ours.version };
+        if let Some(Meant::Other(id)) =
+            there.get(place).and_then(|all| all.last()).map(|now| now.meant_by(&link))
+        {
+            others.push((place, id.address()));
+        }
+    }
+    if !others.is_empty() {
+        let (places, names): (Vec<usize>, Vec<Key>) = others.into_iter().unzip();
+        for (place, all) in places.into_iter().zip(history(names).await?) {
+            there[place] = all;
+        }
+    }
+    let same = |(here, there): (&&Record, &Vec<Record>)| {
+        let moment = (reached.commit, reached.recorded_at);
+        let has_it = there
+            .iter()
+            .any(|there| (there.version, &there.fact, &there.by) == (here.version, &here.fact, &here.by));
+        let moves = there.iter().flat_map(|there| &there.addresses).map(|left| (left.commit, left.moved_at));
+        has_it
+            && there
+                .iter()
+                .map(|there| (there.commit, there.recorded_at))
+                .chain(moves)
+                .any(|one| one == moment)
+    };
+    Ok(there.len() == ours.len() && ours.iter().zip(&there).all(same))
 }
 
 /// Says that this commit, and what came after it, is not of the copy.
@@ -332,14 +366,14 @@ async fn keys<S: Store>(store: &S, at: At) -> Result<Vec<Key>, StoreError> {
     }
 }
 
-/// Every version of the scope and of its reviews after this commit, up to one moment of the ledger.
+/// Every version of each page that changed or moved after this commit and is or was in the scope, up to one moment of the
+/// ledger. The reviews are among them.
 async fn missing<L: Store>(
     ledger: &L,
     scope: &Key,
     after: CommitId,
-) -> Result<(CommitId, BTreeMap<CommitId, Vec<Record>>), Error> {
-    let reviews = Review::scope(scope);
-    let inside = |key: &Key| key.is_within(scope) || key.is_within(&reviews);
+) -> Result<(CommitId, Vec<Vec<Record>>), Error> {
+    let inside = |key: &Key| is_inside(scope, key);
     let mut keys = BTreeSet::new();
     let mut upto = after;
     // Each part names a fact at its newest commit only. One that changes meanwhile moves to a later part, so the
@@ -350,34 +384,30 @@ async fn missing<L: Store>(
         if !bad.is_empty() {
             return Err(StoreError::Unreadable(bad).into());
         }
-        // A shortcut, not a precedent: `keep-identity` 7.4 takes a move along.
-        let touches =
-            |record: &&Record| record.addresses.iter().any(|left| inside(&left.key) || inside(&left.to));
-        if let Some(moved) = part.records.iter().find(touches)
-            && let Some(last) = moved.addresses.last()
-        {
-            return Err(Error::Edge(format!(
-                "`{}` was moved to `{}`, and a copy cannot take a move along yet, so nothing was copied. What was \
-                 copied before is still right as of its date: read the newest facts on the server",
-                last.key, last.to
-            )));
-        }
-        keys.extend(part.records.into_iter().map(|record| record.key).filter(|key| inside(key)));
+        let is_ours = |record: &Record| {
+            inside(&record.key) || record.addresses.iter().any(|left| inside(&left.key) || inside(&left.to))
+        };
+        keys.extend(part.records.into_iter().filter(is_ours).map(|record| {
+            // By its id it stays the same page, whatever happens at its address meanwhile.
+            record.id.filter(|_| !record.addresses.is_empty()).map_or(record.key, |id| id.address())
+        }));
         upto = part.upto;
         if part.upto >= part.last {
             break;
         }
     }
-    let mut commits: BTreeMap<CommitId, Vec<Record>> = BTreeMap::new();
     let keys: Vec<Key> = keys.into_iter().collect();
-    if !keys.is_empty() {
-        for record in ledger.history(&keys, At::Commit(upto)).await.map_err(away)?.into_iter().flatten() {
-            if record.commit > after {
-                commits.entry(record.commit).or_default().push(record);
-            }
+    if keys.is_empty() {
+        return Ok((upto, Vec::new()));
+    }
+    // A page that moved between two parts was named twice.
+    let mut pages: BTreeMap<Key, Vec<Record>> = BTreeMap::new();
+    for all in ledger.history(&keys, At::Commit(upto)).await.map_err(away)? {
+        if let Some(newest) = all.last() {
+            pages.insert(newest.now().clone(), all);
         }
     }
-    Ok((upto, commits))
+    Ok((upto, pages.into_values().collect()))
 }
 
 fn away(error: StoreError) -> Error {

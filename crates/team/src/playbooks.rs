@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{At, Value};
+use factkeep_contract::Value;
 use factkeep_contract::{
     Dependency, Expected, FileRef, Key, MAX_KEY, Playbook, PlaybookStep, Record, Review, Run, Said, StepOf,
     Store, StoreError, Task, Version, Write,
@@ -181,7 +181,7 @@ impl<S: Store> Team<S> {
         let places: Vec<Key> = places.into_iter().filter(|place| place.as_str().len() <= MAX_KEY).collect();
         let both: Vec<Key> =
             places.iter().flat_map(|place| [place.clone(), Review::decision_key(place)]).collect();
-        let histories = self.store().history(&both, At::Latest).await?;
+        let histories = self.history(&both).await?;
         let mut proposed = None;
         for (place, both) in places.iter().zip(histories.chunks(2)) {
             let [versions, decisions] = both else { continue };
@@ -235,6 +235,10 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             let Approved { at, playbook, details, unmoved } = self.nearest(&ask.scope, &ask.playbook).await?;
             check_kinds(&at.key, &playbook, ask)?;
+            self.refresh().await?;
+            let mut here = ask.clone();
+            here.works_on.values_mut().for_each(|key| *key = self.index().place_now(key));
+            let ask = &here;
             // As with a question to a tool, whoever works on a task need not name the claim.
             let parent = self.works_on(who).await?;
             let new: Vec<NewTask> = playbook.steps.iter().map(|step| new_task(step, ask)).collect();
@@ -372,7 +376,8 @@ impl<S: Store> Team<S> {
 
     async fn read_run(&self, key: &Key) -> Result<(Version, Run), Error> {
         let found = self.newest([key.clone()].into()).await?.remove(key);
-        let run = found.and_then(|record| Some((record.version, Run::read(&record.fact)?)));
+        let run = found.and_then(|record| Some((record.commit, record.version, Run::read(&record.fact)?)));
+        let run = run.map(|(commit, version, run)| (version, self.index().names.run(run, commit)));
         run.ok_or_else(|| Error::NotFound(key.clone()))
     }
 
@@ -440,7 +445,7 @@ impl<S: Store> Team<S> {
             steps: BTreeMap::new(),
         };
         let both = [key.clone(), Review::decision_key(&key)];
-        let histories = match self.store().history(&both, At::Latest).await {
+        let histories = match self.history(&both).await {
             Err(StoreError::Unreadable(bad)) => {
                 line.problem = bad.first().map(|one| one.problem.clone());
                 line.steps = steps;

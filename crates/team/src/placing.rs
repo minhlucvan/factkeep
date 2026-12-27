@@ -17,7 +17,6 @@ use crate::claiming::Holding;
 use crate::index::is_below;
 use crate::shapes::{Judge, Made, Push, Who};
 use crate::team::{Team, is_ours};
-use crate::writing::stays;
 
 /// Where a yes puts a draft.
 #[derive(Clone, Copy)]
@@ -161,8 +160,9 @@ impl<S: Store> Team<S> {
         let both = [draft.key.clone(), place.clone(), decision.clone()];
         let histories = self.store().history(&both, At::Latest).await?;
         let [drafts, there, decisions] = histories.as_slice() else { return Err(missing()) };
-        if !there.is_empty() {
-            return Err(Error::PlaceTaken(place));
+        // Also if that page moved away since. Nobody who made this draft knew of it, so the person chooses.
+        if let Some(newest) = there.last() {
+            return Err(Error::PlaceTaken(newest.now().clone()));
         }
         let record = drafts.iter().find(|record| record.version == draft.version).ok_or_else(missing)?;
         let mut fact = record.fact.clone();
@@ -195,15 +195,14 @@ impl<S: Store> Team<S> {
     /// What the approvals of drafts among these writes do. Each draft goes where its agent suggested.
     pub(crate) async fn placed_by(&self, who: &Who, writes: &[Write]) -> Result<Placed, Error> {
         let mut all = Placed::default();
-        for write in writes {
-            let (key, fact) = stays(write)?;
+        for Write { key, fact, .. } in writes.iter().filter(|write| write.from.is_none()) {
             let said = Review::read(fact).and_then(Result::ok);
             let draft = Review::decides(key).filter(|of| Drafted::task(of).is_some());
             let Some(of) = draft.filter(|_| said.is_some_and(|said| said.act == Act::Approve)) else {
                 continue;
             };
-            let Some(about) = fact.rests_on.iter().find(|one| one.key == of) else { continue };
-            let placed = self.placed(who, about, To::Suggested).await?;
+            let Some(about) = self.index().names.about(&of, &fact.rests_on) else { continue };
+            let placed = self.placed(who, &about, To::Suggested).await?;
             if placed.writes.iter().any(|new| all.writes.iter().chain(writes).any(|one| one.key == new.key)) {
                 return Err(Error::Invalid(
                     "two drafts of one task, or two for one place, cannot get a yes in one commit: approve them one by \

@@ -7,8 +7,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Folder, Key, Lock, Page, Record, Store,
-    StoreError, Write,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, Folder, Key, Lock, Page, Record, Review,
+    Store, StoreError, Write,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -292,7 +292,14 @@ impl Store for Guarded {
         mut expected: Vec<Expected>,
         by: Author,
     ) -> Result<Committed, StoreError> {
-        writes.iter().try_for_each(|write| self.check(&write.key))?;
+        for write in &writes {
+            // What people said about a page goes along with it. The team checks that it says the same, and that the page
+            // goes too.
+            let is_said = Review::is_review_key(&write.key);
+            if !(is_said && write.from.as_ref().is_some_and(Review::is_review_key)) {
+                write.from.iter().chain([&write.key]).try_for_each(|key| self.check(key))?;
+            }
+        }
         // Our own programs send what they saw of the locks. The team looks at each lock itself and trusts no caller.
         let is_lock =
             |key: &Key| key.as_str().strip_prefix(Lock::SCOPE).is_some_and(|of| of.starts_with('/'));

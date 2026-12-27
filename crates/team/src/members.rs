@@ -3,10 +3,9 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, Task, Timestamp, Version,
-    Write,
+    Act, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, Task, Timestamp, Version, Write,
 };
-use factkeep_core::{Approval, Standing, approval, artifacts, standing};
+use factkeep_core::{Approval, Standing, about, approval, artifacts, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -145,7 +144,7 @@ impl<S: Store> Team<S> {
         if let Some(known) = known {
             return Ok(known);
         }
-        let histories = self.store().history(&[name.clone(), Review::decision_key(name)], At::Latest).await?;
+        let histories = self.history(&[name.clone(), Review::decision_key(name)]).await?;
         let [versions, decisions] = histories.as_slice() else { return Ok(Handbook::default()) };
         let versions = artifacts(versions);
         let approved = match approval(&versions, decisions, by_a_person) {
@@ -158,7 +157,7 @@ impl<S: Store> Team<S> {
                     .and_then(Result::ok)
                     .is_some_and(|said| said.act == Act::Approve)
         };
-        let last = || decisions.iter().rev().find(said_yes).and_then(|yes| Review::version_of(yes, name));
+        let last = || about(decisions.iter().rev().find(said_yes)?, versions.last()?);
         let waits = versions.last().filter(|newest| {
             matches!(standing(newest, &versions, decisions, by_a_person).standing, Standing::Waiting(_))
         });

@@ -32,8 +32,9 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 
 ## 5. Moving by command
 
-- [ ] 5.1 `rename` as one move, with comments, decisions and a whole place. What it says before a dry run. Files: `crates/app/src/{change,load,ask,shapes,error}.rs`, `crates/app/tests/changing_facts.rs`. `cargo test -p factkeep-app`
-- [ ] 5.2 The command, its help and its document. Files: `crates/cli/src/{args,show}.rs`, `docs/{commands,limits}.md`. `cargo test -p factkeep`
+- [x] 5.1 `rename` as one move, with comments, decisions and a whole place. What it says before a dry run. Files: `crates/app/src/{change,load,ask,shapes,error}.rs`, `crates/app/tests/changing_facts.rs`. `cargo test -p factkeep-app`
+- [x] 5.2 The command, its help and its document. Files: `crates/cli/src/{args,show}.rs`, `docs/{commands,limits}.md`. `cargo test -p factkeep`
+- [x] 5.3 `factkeep init` writes `follow_renames_from` with the day of today, only in a new vault. Files: `crates/app/src/project.rs`, `crates/cli/tests/command_line.rs`, `docs/{facts,existing-notes}.md`. `cargo test -p factkeep`
 
 ## 6. The yes and the seal
 
@@ -41,10 +42,10 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 
 ## 7. Teams and the server
 
-- [ ] 7.1 Tasks, locks, drafts and places after a move. The rights at both addresses, over every way in. Files: `crates/team/src/{claiming,pushing,placing,reviewing,writing,under,index,index/runs,journal,members,plugins,triggering}.rs`, `crates/team/tests`. `cargo test -p factkeep-team`
-- [ ] 7.2 Links in words, the list of a space, and favourites and what was seen after a move. Files: `crates/server/src/{listing,holds,editor,favourites,day,keys}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. If `save-the-index` is built first, it takes the part about the list
+- [x] 7.1 Tasks, locks, drafts and places after a move. The rights at both addresses, over every way in. Files: `crates/team/src/{claiming,pushing,placing,reviewing,writing,under,index,index/runs,journal,members,plugins,triggering}.rs`, `crates/team/tests`. `cargo test -p factkeep-team`
+- [ ] 7.2 Links in words, the list of a space, and favourites and what was seen after a move. Files: `crates/server/src/{listing,holds,editor,favourites,day,keys}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. The kept list of `listing.rs` holds a page under its key, so when the news name a page at its new key, the line at the old one goes. A test for it, also for a page that moved twice between two looks. The place is `Follower`
 - [ ] 7.3 A step of a playbook fills in the recipe, and so does a tool that ran a query. Files: `crates/team/src/{steps,querying}.rs`. `cargo test -p factkeep-team`
-- [ ] 7.4 The copy of a scope to an edge takes a move along as a move: within the scope, into it, out of it, and with an address that was given away. Until then it refuses, which `a_page_that_moved_stops_the_copy` checks. **Before 7.1 takes away the refusal in `stays`.** Files: `crates/app/src/edge.rs`, `crates/app/tests/edge.rs`, `knowledge/changes/keep-identity/specs/edge-stores/spec.md` with its scenario first. `cargo test -p factkeep-app --test edge`
+- [x] 7.4 The copy of a scope to an edge takes a move along as a move: within the scope, into it, out of it, and with an address that was given away. Until then it refused. **Before 7.1 takes away the refusal in `stays`.** Files: `crates/app/src/edge.rs`, `crates/app/tests/edge.rs`, `knowledge/changes/keep-identity/specs/edge-stores/spec.md` with its scenario first. `cargo test -p factkeep-app --test edge`
 
 The address of the move in `/v1`, its number and its tool for agents belong to `describe-one-interface`. The menu in the page belongs to `build-the-app-on-a-client`.
 

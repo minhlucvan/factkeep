@@ -50,7 +50,9 @@ impl<S: Store> Team<S> {
             gives: Vec::new(),
             reason: None,
         };
-        let under = PageQuestion { page: ask.page.clone(), answer: None, closed: None };
+        self.refresh().await?;
+        let new = NewTask { inputs: vec![at(&self.index().names.link(&ask.page))], ..new };
+        let under = PageQuestion { page: self.index().names.link(&ask.page), answer: None, closed: None };
         for _ in 0..ROUNDS {
             let making = self.make(who, std::slice::from_ref(&new), None).await?;
             let set = |task: &mut Task| task.under = Some(under.clone());
@@ -73,8 +75,12 @@ impl<S: Store> Team<S> {
                     holding.key
                 )));
             };
-            self.are_there(&reply.rests_on).await?;
-            let (by, rests_on) = (who.name.to_string(), reply.rests_on.clone());
+            let rests_on: Vec<Dependency> = {
+                let index = self.index();
+                reply.rests_on.iter().map(|one| index.names.link(one)).collect()
+            };
+            self.are_there(&rests_on).await?;
+            let by = who.name.to_string();
             under.answer = Some(PageAnswer { text: text.clone(), rests_on, by, at: self.now() });
             holding.task.state = State::Done;
             if self.write_held(who, &holding, None).await?.is_some() {
@@ -101,6 +107,7 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (mut keys, total, newest) = {
             let index = self.index();
+            let page = &index.place_now(page);
             let newest = index.newest(page).ok_or_else(|| Error::NotFound(page.clone()))?;
             let (total, keys) = index.under(page);
             let after = after.and_then(|after| index.place(after));
@@ -113,7 +120,7 @@ impl<S: Store> Team<S> {
         let (now, index) = (self.now(), self.index());
         let one = |question: Key| {
             let record = found.remove(&question)?;
-            let task = Task::read(&record.fact)?;
+            let task = index.task_now(Task::read(&record.fact)?, record.commit);
             let under = task.under.filter(|under| under.closed.is_none())?;
             Some(UnderPage {
                 version: record.version,
@@ -160,7 +167,11 @@ impl<S: Store> Team<S> {
                 )));
             };
             let mut rests_on: BTreeMap<Key, Version> = BTreeMap::new();
-            for one in record.fact.rests_on.iter().chain(&answer.rests_on).filter(|one| one.key != key) {
+            let old: Vec<Dependency> = {
+                let index = self.index();
+                record.fact.rests_on.iter().map(|one| index.names.link(one)).collect()
+            };
+            for one in old.iter().chain(&answer.rests_on).filter(|one| one.key != key) {
                 // What stood there before still rests on the older one, so the page must not look newer than it is.
                 let known = rests_on.entry(one.key.clone()).or_insert(one.version);
                 *known = one.version.min(*known);
@@ -175,7 +186,7 @@ impl<S: Store> Team<S> {
                 evidence: Some(vec![named(keep.question.to_string()), named(answer.by.clone())]),
                 ..Fields::default()
             };
-            let change = Change { key: key.clone(), saw: Some(keep.page), set };
+            let change = Change { key: key.clone(), saw: Some(keep.page), anew: false, set };
             let prepared = match self.facts().prepare(&[change], who.role < Role::Approve).await {
                 Err(factkeep_app::Error::Conflict { .. }) => continue,
                 prepared => prepared?,
