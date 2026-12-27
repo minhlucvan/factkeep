@@ -11,7 +11,7 @@ import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { calledOf, taskOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { ago, many, nameOf, parents, placeName, whyOf, wholeTime } from "../words.ts";
+import { ago, many, nameOf, placeName, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, plainTitle, textOf, until, type Happened } from "./says.ts";
 import { Written } from "./words.tsx";
@@ -266,7 +266,7 @@ function Made({ story: { task, steps } }: { story: TaskStory }) {
     const draft = drafts.find((one) => one.key === key);
     if (!draft) return maker && <span className="soft">{nameOf(maker)}</span>;
     const { place, stands } = draft;
-    const where = [...parents(place), place].map((one) => placeName(one)).join(" / ");
+    const where = wayName(place);
     return stands ? <Way to={pageAddress(stands.key)}>{`In ${where}`}</Way> : <span className="soft">{`It goes to ${where}`}</span>;
   };
   return (
@@ -339,10 +339,10 @@ function About({ story: { task, line, steps } }: { story: TaskStory }) {
   const all: (Property | false | undefined)[] = [
     { id: "status", name: "Status", sign: "choice", value: <Label tone={tone}>{words}</Label> },
     { id: "for", name: "Given to", sign: "agent", value: task.for ? <Way to={`/agents/${nameOf(task.for)}`}><bdi>{nameOf(task.for)}</bdi></Way> : "Anyone" },
-    holder && { id: "claimed", name: "In work", sign: "work", value: <><bdi>{nameOf(holder.by)}</bdi> <span className="soft">in the window <bdi>{holder.instance}</bdi>{holder.agent && <>, with version {holder.agent.version} of its handbook</>}</span></> },
+    holder && { id: "claimed", name: "In work", sign: "work", value: <span title={`In the window ${holder.instance}`}><bdi>{nameOf(holder.by)}</bdi>{holder.agent && <span className="soft">, with version {holder.agent.version} of its handbook</span>}</span> },
     { id: "by", name: "Started by", sign: "person", value: <><bdi>{nameOf(task.asked_by)}</bdi> <span className="soft"><Time at={task.asked_at} /></span></> },
-    task.needs_yes === true && { id: "yes", name: "Needs your yes", sign: "tick", value: "Yes" },
-    Boolean(task.scope) && { id: "scope", name: "May write in", sign: "folder", value: <Way to={`/tasks?${new URLSearchParams({ scope: task.scope ?? "" })}`}><bdi>{task.scope}</bdi></Way> },
+    task.needs_yes === true && { id: "yes", name: "Needs your yes", sign: "tick", value: <input type="checkbox" className="tick" aria-label="Needs your yes" checked disabled /> },
+    Boolean(task.scope) && { id: "scope", name: "May write in", sign: "folder", value: <Way to={`/tasks?${new URLSearchParams({ scope: task.scope ?? "" })}`}><bdi>{wayName(task.scope ?? "")}</bdi></Way> },
     Boolean(task.reason) && { id: "reason", name: "Reason", sign: "text", value: <bdi>{task.reason}</bdi> },
     inputs.length > 0 && { id: "inputs", name: "Reads first", sign: "doc", value: pages(inputs.map((one) => <>{page(one)}{(one.newest || !one.version) && <span className="soft small">{one.version ? " the newest when it was taken" : " the newest when someone takes it"}</span>}</>)) },
     Boolean(task.scope) && { id: "rules", name: "Rules", sign: "book", value: applies.length ? pages(applies.map((one) => <>{page(one)}<span className="soft small">{one.approved ? " approved when it was taken" : " not approved when it was taken"}</span></>)) : <span className="soft">{wasClaimed ? "No page said how work is done there." : "Whoever takes it gets the pages that say how work is done there."}</span> },

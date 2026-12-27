@@ -258,8 +258,8 @@ async function together(step) {
   await step("the picture has every task, state and arrow", async () => {
     is("four tasks", boxes().length === 4);
     is("three arrows", inOrder("path[marker-end]", region(CHAIN)).length === 3);
-    is("this task", boxes().filter((box) => box.hasAttribute("aria-current")).map((box) => box.getAttribute("aria-label")).join() === "North, Ready, this task");
-    is("a state", boxes().some((box) => box.getAttribute("aria-label") === "Join, Blocked"));
+    is("this task", boxes().filter((box) => box.hasAttribute("aria-current")).map((box) => box.getAttribute("aria-label")).join() === "North, writer, Ready, this task");
+    is("a state", boxes().some((box) => box.getAttribute("aria-label") === "Join, writer, Comes later"));
     const place = (title) => Number(boxes().find((node) => node.textContent.includes(title)).querySelector("rect").getAttribute("x"));
     is("the join stands after them", place("Join") > place("South") && place("North") === place("South"));
   });
@@ -278,12 +278,12 @@ async function together(step) {
     await choose("Filter", "writer (");
     await until("the address", () => page.location.search === "?for=agents%2Fwriter");
     await until("only the writer", () => rows("for writer"));
-    await choose("Filter", "Blocked (");
+    await choose("Filter", "Comes later (");
     await until("both in the address", () => ["state=blocked", "for="].every((part) => page.location.search.includes(part)));
-    await until("only blocked ones", () => tasks_().length === 1 && hasLabel(tasks_()[0], "Blocked"));
-    is("the chosen one", named("Only Blocked. Take this away") && named("Only for writer. Take this away"));
+    await until("only blocked ones", () => tasks_().length === 1 && hasLabel(tasks_()[0], "Comes later"));
+    is("the chosen one", named("Only Comes later. Take this away") && named("Only for writer. Take this away"));
     is("the count", howMany() === 1);
-    is("the menu says it too, with how many each has", (await filters("How far they are")).filter((it) => it.endsWith(" *")).join() === "Blocked (1) *");
+    is("the menu says it too, with how many each has", (await filters("How far they are")).filter((it) => it.endsWith(" *")).join() === "Comes later (1) *");
     await load("/tasks?by=people/cy&for=agents/checker");
     is("a shared address", named("Only asked by Cy. Take this away") && rows("asked by Cy"));
     await load("/tasks?for=agents/checker");
@@ -309,7 +309,7 @@ async function together(step) {
     await until("In work", () => belowTitle().includes("In work"));
     is("the words", one("textarea").value === "half a thought");
     is("the keyboard", page.activeElement === one("textarea") && one("textarea").selectionStart === 4);
-    is("who holds it", valueOf("In work").includes("writer in the window walk"));
+    is("who holds it", valueOf("In work") === "writer" && one('#main dd [title="In the window walk"]'));
   });
 
   await step("a question stands first of all tasks", async () => {
@@ -911,10 +911,10 @@ async function scopes(step) {
     [above, inside, old, free] = await assign([within("Above", "prices"), within("Inside", "prices/energy"), within("Old", "prices-old"), within("Free")]);
     await load("/tasks");
     const row = (title) => rows().find((it) => it.textContent.includes(title)).textContent;
-    is("each says its scope", row("Above").includes("in prices") && row("Inside").includes("in prices/energy") && row("Old").includes("in prices-old"));
+    is("each says its scope", row("Above").includes("in Prices") && row("Inside").includes("in Prices / Energy") && row("Old").includes("in Prices old"));
     is("one has none", !/\bin /.test(row("Free").replace("In work", "")));
-    is("the choices", (await filters("May write in")).join() === "prices (2),prices-old (1),prices/energy (1)");
-    await choose("Filter", "prices (");
+    is("the choices", (await filters("May write in")).join() === "Prices (2),Prices old (1),Prices / Energy (1)");
+    await choose("Filter", "Prices (");
     await until("the address", () => page.location.search === "?scope=prices");
     await until("only two", () => rows().length === 2 && ["Above", "Inside"].every((title) => rows().some((it) => it.textContent.includes(title))));
     is("the count", howMany() === 2);
@@ -924,10 +924,10 @@ async function scopes(step) {
   await step("the choice holds when more tasks load and when new ones come", async () => {
     await assign(Array.from({ length: 60 }, (_, at) => within(`p${at}`, "prices")).concat(Array.from({ length: 60 }, (_, at) => within(`o${at}`, "prices-old"))));
     await load("/tasks?scope=prices");
-    is("a shared address", named("Only in prices. Take this away") && howMany() === 62);
+    is("a shared address", named("Only in Prices. Take this away") && howMany() === 62);
     if (rows().length < 62) await click("Show more");
     await until("all of them", () => rows().length === 62);
-    is("none from elsewhere", rows().every((it) => [...it.querySelectorAll("bdi")].some((part) => ["in prices", "in prices/energy"].includes(part.textContent))));
+    is("none from elsewhere", rows().every((it) => [...it.querySelectorAll("bdi")].some((part) => ["in Prices", "in Prices / Energy"].includes(part.textContent))));
     await load("/tasks?scope=prices/energy");
     await assign([within("Elsewhere", "prices-old"), within("Newest", "prices/energy")]);
     await until("the new one", () => rows().some((it) => it.textContent.includes("Newest")));
@@ -940,14 +940,14 @@ async function scopes(step) {
     await rules("how-we-work", null, "Name the source");
     await approve("how-we-work", 1);
     await load(addressOf(inside));
-    is("the scope", valueOf(PLACE) === "prices/energy");
+    is("the scope", valueOf(PLACE) === "Prices / Energy");
     is("not fixed", text().includes("Whoever takes it gets the pages") && !applied().length);
     await load(addressOf(free));
     is("without a scope nothing is said", !valueOf(PLACE) && !valueOf("Rules") && !text().includes("gets the pages"));
   });
   await step("the scope of a task leads to its tasks", async () => {
     await load(addressOf(inside));
-    named("prices/energy").click();
+    named("Prices / Energy").click();
     await until("its tasks", () => page.location.search === "?scope=prices%2Fenergy" && rows().length === 2);
   });
   await step("a claimed task names the pages, and how they stood then", async () => {
@@ -971,7 +971,7 @@ async function scopes(step) {
     await until("the page", () => writes(PLACE) && writes(WHAT).value === "Old");
     is("the scope", writes(PLACE).value === "prices-old");
     begin();
-    await until("the new task", () => page.location.pathname.startsWith("/t/") && addressOf(old) !== page.location.pathname && valueOf(PLACE) === "prices-old");
+    await until("the new task", () => page.location.pathname.startsWith("/t/") && addressOf(old) !== page.location.pathname && valueOf(PLACE) === "Prices old");
     // The next one does not remember it. The way there stays in the app, because a new visit forgets everything.
     await click("Tasks");
     await click("New task");
@@ -1149,7 +1149,7 @@ async function away(step) {
   });
   await step("it goes on by itself and shows what changed", async () => {
     await set({ away: false });
-    await until("caught up", () => one('#main a[aria-label="South, Dropped"]'), 30000);
+    await until("caught up", () => one('#main a[aria-label="South, writer, Dropped"]'), 30000);
     is("no word of it any more", !news().includes("tries again"));
     is("the words", one("textarea").value === "kept words");
   });

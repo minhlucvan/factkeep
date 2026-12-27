@@ -306,7 +306,7 @@
 .asking dd .grows {
   min-height: 24px;
 }
-.asking .tick {
+.properties .tick {
   display: block;
   width: 24px;
   height: 24px;
@@ -314,7 +314,10 @@
   appearance: none;
   cursor: pointer;
 }
-.asking .tick::before {
+.properties .tick:disabled {
+  cursor: default;
+}
+.properties .tick::before {
   display: grid;
   place-items: center;
   width: 16px;
@@ -326,7 +329,7 @@
   line-height: 1;
   content: "";
 }
-.asking .tick:checked::before {
+.properties .tick:checked::before {
   border-color: var(--act);
   background: var(--act);
   color: var(--on);

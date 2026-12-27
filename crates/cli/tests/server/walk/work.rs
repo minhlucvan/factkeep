@@ -22,10 +22,12 @@ fn some_work(tab: &Tab, address: &str) -> impl Fn(&str) -> String + use<> {
     let mut poster = new("poster", "One line for the poster", "agents/writer");
     poster["needs_yes"] = json!(true);
     poster["inputs"] = json!([{"key": "shop/spring"}]);
+    let mut letter = new("letter", "Answer a customer about opening hours", "agents/writer");
+    letter["needs_yes"] = json!(true);
     let mut list = new("list", "Read the price list", "agents/stock-watcher");
     list["scope"] = json!("buying");
     let alone = assign(json!([
-        new("letter", "Answer a customer about opening hours", "agents/writer"),
+        letter,
         poster,
         list,
         new("count", "Count the cups", "agents/writer"),
@@ -37,7 +39,11 @@ fn some_work(tab: &Tab, address: &str) -> impl Fn(&str) -> String + use<> {
         [(&alone[0], letter, "It says when we open."), (&alone[1], line, "One line, as you wanted.")]
     {
         let done = json!({"held": claim(&writer, task), "done": true, "note": note, "artifacts": [page]});
-        tab.post_as(&writer, "/v1/team/push", &done);
+        let made = tab.post_as(&writer, "/v1/team/push", &done);
+        if *task == alone[0] {
+            let yes = json!({"key": made["written"][0]["key"], "saw": 1, "act": "approve"});
+            tab.post("/v1/team/review", &yes);
+        }
     }
     let question = json!({"held": claim(&watcher, &alone[2]), "question": "The price list has no date. Does it count from today?"});
     tab.post_as(&watcher, "/v1/team/ask", &question);
@@ -94,14 +100,18 @@ fn the_tasks_say_what_each_thing_is() {
     );
     let rows: Vec<&str> = rows.as_array().unwrap().iter().map(|row| row.as_str().unwrap()).collect();
     assert!(
-        rows[0].starts_with("Read the price list Waits for a person for stock-watcher in buying"),
+        rows[0].starts_with("Read the price list Waits for a person for stock-watcher in Buying"),
         "{rows:#?}"
     );
     assert!(rows[0].ends_with("Does it count from today?"), "{rows:#?}");
+    assert!(
+        rows[1].starts_with("One line for the poster Needs a yes"),
+        "it waits for a person too: {rows:#?}"
+    );
+    assert_eq!(rows.iter().filter(|row| row.contains("Needs a yes")).count(), 1, "{rows:#?}");
     for wanted in [
         "Count the cups In work writer works on it",
-        "Tell the customers Blocked for writer after 2 tasks",
-        "One line for the poster Needs a yes",
+        "Tell the customers Comes later for writer after 2 tasks",
         "Answer a customer about opening hours Done",
     ] {
         assert!(rows.iter().any(|row| row.starts_with(wanted)), "{wanted} is not in {rows:#?}");
@@ -165,6 +175,7 @@ fn a_task_tells_its_story() {
         "writer took it",
         "writer finished it",
         "It says when we open.",
+        "You said yes just now",
         "Status Done",
         "Given to writer",
         "Started by Ana",
@@ -188,6 +199,10 @@ fn a_task_tells_its_story() {
         json!([["One line for the poster , done writer", null], ["Reads it and says yes Ana", "step"]])
     );
 
+    // Nobody said yes yet, so the word stands as a tick, as on the page of a new task.
+    has(&tab.browser.heard(), "checkbox \"Needs your yes\" checked=\"true\"");
+    assert!(!tab.run(SAYS).as_str().unwrap().contains("Needs your yes Yes"));
+
     // It asks. The answer is one box with one button, and the words are kept when someone was faster.
     tab.go(&at("list"), "document.querySelector('#main textarea')");
     let heard = tab.browser.heard();
@@ -207,9 +222,12 @@ fn a_task_tells_its_story() {
     tab.go(&at("print"), "document.querySelector('.chain')");
     let heard = tab.browser.heard();
     has(&heard, "group \"The tasks before and after this one\"");
-    has(&heard, "link \"Print it, Blocked, this task\"");
-    has(&heard, "link \"Tell the customers, Blocked\"");
+    has(&heard, "link \"Print it, writer, Comes later, this task\"");
+    has(&heard, "link \"Tell the customers, writer, Comes later\"");
     assert_eq!(tab.run("document.querySelectorAll('.chain path[marker-end]').length"), 4);
+    let is_whole =
+        "(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('.chain'))";
+    assert_eq!(tab.run(is_whole), true, "three steps fit into the card");
     assert!(tab.run(SAYS).as_str().unwrap().contains("4 pieces of work"));
     assert!(tab.run(SAYS).as_str().unwrap().contains("It begins after Write the menu."));
 
@@ -329,7 +347,10 @@ fn a_new_task_is_an_empty_page() {
     tab.run("[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Start these 3 tasks').click()");
     tab.until("document.querySelectorAll('.chain path[marker-end]').length === 2");
     let nodes = "[...document.querySelectorAll('.chain a')].map((it) => it.ariaLabel ?? it.getAttribute('aria-label')).sort()";
-    assert_eq!(tab.run(nodes), json!(["Bake, Ready, this task", "Brew, Ready", "Open, Blocked"]));
+    assert_eq!(
+        tab.run(nodes),
+        json!(["Bake, anyone, Ready, this task", "Brew, anyone, Ready", "Open, anyone, Comes later"])
+    );
     tab.ends_clean();
 }
 
@@ -383,6 +404,8 @@ fn pictures_of_work() {
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         shot(&mut tab, &folder, "tasks", look, "/tasks", &format!("{ROWS} === 10"), "0");
+        let filter = "[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Filter').click()";
+        shot(&mut tab, &folder, "tasks-filter", look, "", "", filter);
         shot(
             &mut tab,
             &folder,

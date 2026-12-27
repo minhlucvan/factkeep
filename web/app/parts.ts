@@ -42,3 +42,17 @@ export function useParts<Part extends { next?: string | null }>(ask: (next?: str
   const shown = isAsking ? whole.current : parts;
   return { parts: shown, why, more: shown?.at(-1)?.next ? () => setWanted(shown.length + 1) : undefined, isAsking };
 }
+
+/** The answers to several questions of one kind. One that fails is left out, because the others still help. When something
+ * new comes, the answers from before stay until it is here. */
+export function useAll<Value>(questions: readonly string[]): { values: Value[]; isAsking: boolean } {
+  const { answers } = useSpace();
+  const [, tell] = useReducer((turn: number) => turn + 1, 0);
+  const all = questions.join("\n");
+  useEffect(() => {
+    const ends = all.split("\n").filter(Boolean).map((question) => answers.watch(question, tell));
+    return () => ends.forEach((end) => end());
+  }, [answers, all]);
+  const told = questions.map((question) => answers.read(question));
+  return { values: told.flatMap(({ answer }) => (answer ? [answer.value as Value] : [])), isAsking: told.some(({ answer, why }) => !answer && why === undefined) };
+}

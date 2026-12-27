@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { Tasks as Part } from "../../client/shapes.ts";
+import type { TaskStory, Tasks as Part, Today } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
@@ -9,11 +9,11 @@ import { Sign } from "../../design/signs.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { taskAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
-import { useParts } from "../parts.ts";
-import { tasksOf } from "../questions.ts";
+import { useAll, useParts } from "../parts.ts";
+import { taskOf, tasksOf, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { ago, nameOf, wholeTime } from "../words.ts";
-import { countOf, isStage, rowOf, STAGES, type TaskRow } from "./says.ts";
+import { ago, nameOf, wayName, wholeTime } from "../words.ts";
+import { countOf, isStage, isWanted, rowOf, STAGES, type TaskRow } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 
@@ -66,13 +66,18 @@ function List({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
   const { parts, why, more, isAsking } = useParts<Part>((next) => tasksOf(asked, next));
   const isWhole = !chosen.has("state");
   const waiting = useAnswer<Part>(isWhole ? tasksOf({ ...asked, stage: "waiting" }) : null);
+  // Work that is done and needs a yes waits for a person too. The list of tasks cannot ask for it, but Today names it.
+  const today = useAnswer<Today>(isWhole ? TODAY : null);
+  const undecided = [...new Set((today.value?.yes?.list ?? []).flatMap(({ task }) => task ?? []))];
+  const { values, isAsking: isLooking } = useAll<TaskStory>(undecided.map(taskOf));
+  const yes = values.map(({ line }) => line).filter((line) => line.decide?.length && isWanted(line, asked));
   // A task that moved while someone scrolled may come twice.
-  const lines = new Map([...(waiting.value?.lines ?? []), ...(parts?.flatMap((part) => part.lines) ?? [])].map((line) => [line.key, line]));
+  const lines = new Map([...(waiting.value?.lines ?? []), ...yes, ...(parts?.flatMap((part) => part.lines) ?? [])].map((line) => [line.key, line]));
   const rows = [...lines.values()].map((line) => rowOf(line, me.name));
   const [first] = parts ?? [];
   const lost = parts?.reduce((sum, { unreadable = [] }) => sum + unreadable.length, 0) ?? 0;
-  // Both at once, so that nothing moves away under a finger.
-  if (!first || (isWhole && !waiting.value)) return <Waiting why={why ?? waiting.why} />;
+  // All at once, so that nothing moves away under a finger.
+  if (!first || (isWhole && (!waiting.value || !today.value || isLooking))) return <Waiting why={why ?? waiting.why ?? today.why} />;
   return (
     <>
       {rows.length > 0 ? (
@@ -92,7 +97,7 @@ function List({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
 
 const says = (name: Choice, value: string): string => {
   if (name === "state") return isStage(value) ? STAGES[value].words : value;
-  if (name === "scope") return `in ${value}`;
+  if (name === "scope") return `in ${wayName(value)}`;
   return `${name === "for" ? "for" : "asked by"} ${nameOf(value)}`;
 };
 
@@ -124,7 +129,7 @@ function Filter({ chosen, first }: { chosen: ReadonlyMap<Choice, string>; first:
     { name: "How far they are", items: items("state", stages.map(({ stage }) => [stage, first?.counts[stage as keyof typeof STAGES] ?? 0]), (stage) => says("state", stage)) },
     { name: "Given to", items: items("for", Object.entries(known.for ?? {}), nameOf) },
     { name: "Asked by", items: items("by", Object.entries(known.by ?? {}), nameOf) },
-    { name: "May write in", items: items("scope", Object.entries(known.scope ?? {}), String) },
+    { name: "May write in", items: items("scope", Object.entries(known.scope ?? {}), wayName) },
   ];
   const choose = (id: string) => {
     const at = id.indexOf(" ");

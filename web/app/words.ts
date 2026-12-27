@@ -35,6 +35,9 @@ export function placeName(key: string, written?: string | null): string {
   return first === first.toLowerCase() ? large(written) : written;
 }
 
+/** The whole way to a place, for where two of them end the same. */
+export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");
+
 /** What each of these is called. Where two would look the same, each says the end of its key too. */
 export function namesIn(all: readonly { key: string; page: { title: string } | null; written: string | null }[]): (key: string) => string {
   const looks = (name: string) => name.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();

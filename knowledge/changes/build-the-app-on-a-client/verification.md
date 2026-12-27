@@ -326,6 +326,14 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 
 **Known differences from the approved design** stand beside the pictures. The largest: one list for the whole space and not one in each, no views and no "Put it somewhere" before 2.8 and 2.7, and a picture with arrows where tasks belong together.
 
+**After the first judgement of app-design:** the look is a yes, five points in the content were left. All are mended:
+
+- What needs a yes stands first too, beside what waits for a person. The list of tasks cannot ask for it, so the page takes the names of these tasks from Today. That gives the 50 oldest; what comes after them stands where its time puts it.
+- "Needs your yes" is a ticked box and not the word "Yes". Places have the words of the side, as in "Prices / Energy". Each box in the picture says who does the task. The window of an agent stands in the title.
+- "Blocked" is "Comes later" in the new app, as app-design proposed. The old board and the text for programs still say "Blocked".
+- Seen in the new pictures: a yes read "You finished it". It reads "You said yes" now.
+- **Red** on the app before it: "not: each says its scope" (`scopes`), "not: this task" (`together`), and three of the four walks in `walk/work.rs`. **Faults on purpose:** 6 more, all caught.
+
 **A door that forgot its rooms:** 29 programs `factkeep start next --wait` ran for hours after old walks. The walk held the folder and the server, so the programs waited for a server that they still found. The test forgot them, not the program: `a_door_that_is_closed_leaves_nothing` failed first, and holds it now.
 
 ## Not run

@@ -1,7 +1,7 @@
 export type Place = { x: number; y: number };
 
 /** In the units of the drawing, which are pixels until someone makes their letters larger. */
-export const SIZE = { wide: 176, tall: 56, between: 46, below: 14, edge: 4 } as const;
+export const SIZE = { wide: 186, tall: 56, between: 46, below: 14, edge: 4 } as const;
 
 /** Where each task of a chain stands: one step after the last one that it follows. */
 export function drawn(keys: readonly string[], arrows: readonly { from: string; to: string }[]): { boxes: Map<string, Place>; lines: { from: Place; to: Place; at: number }[]; width: number; height: number } {

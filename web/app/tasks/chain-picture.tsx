@@ -4,16 +4,18 @@ import type { TaskStory } from "../../client/shapes.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useGoing } from "../using.tsx";
 import { drawn, SIZE } from "./chain.ts";
-import { labelOf, plainTitle, stageOf } from "./says.ts";
+import { labelOf, plainTitle, stageOf, whoHas } from "./says.ts";
 
 /** More boxes than these are no picture any more, and then their names stand there. */
 const MOST = 60;
 /** So many letters fit into a box. */
 const LONGEST = 22;
+/** The words below it are smaller. */
+const MOST_BELOW = 26;
 
-const cut = (text: string): string => {
+const cut = (text: string, most = LONGEST): string => {
   const letters = [...text];
-  return letters.length > LONGEST ? `${letters.slice(0, LONGEST - 1).join("")}…` : text;
+  return letters.length > most ? `${letters.slice(0, most - 1).join("")}…` : text;
 };
 
 /** A tab goes to a box that is half in sight without moving it there. A finger must not move it either. */
@@ -51,7 +53,7 @@ export function Chain({ story }: { story: TaskStory }) {
                 <a href={href} onClick={onOpen}>
                   <bdi>{plainTitle(one.title)}</bdi>
                 </a>{" "}
-                <span className="soft">{labelOf(one).words}</span>
+                <span className="soft">{`${whoHas(one)} · ${labelOf(one).words}`}</span>
               </li>
             );
           })}
@@ -77,16 +79,16 @@ export function Chain({ story }: { story: TaskStory }) {
             const { x, y } = boxes.get(one.key) ?? { x: 0, y: 0 };
             const isOwn = one.key === line.key;
             const { href, onOpen } = link(taskAddress(one.key));
-            const [title, { words }] = [plainTitle(one.title), labelOf(one)];
+            const [title, who, { words }] = [plainTitle(one.title), whoHas(one), labelOf(one)];
             return (
-              <a key={one.key} href={href} className={`node ${stageOf(one)}${isOwn ? " own" : ""}`} aria-label={`${title}, ${words}${isOwn ? ", this task" : ""}`} aria-current={isOwn || undefined} onClick={onOpen} onFocus={showWhole}>
-                <title>{title}</title>
+              <a key={one.key} href={href} className={`node ${stageOf(one)}${isOwn ? " own" : ""}`} aria-label={`${title}, ${who}, ${words}${isOwn ? ", this task" : ""}`} aria-current={isOwn || undefined} onClick={onOpen} onFocus={showWhole}>
+                <title>{`${title}, ${who}`}</title>
                 <rect x={x} y={y} width={SIZE.wide} height={SIZE.tall} rx="9" />
                 <text x={x + 11} y={y + 23} className="node-title">
                   {cut(title)}
                 </text>
                 <text x={x + 11} y={y + 42}>
-                  {words}
+                  {`${cut(who, MOST_BELOW - words.length)} · ${words}`}
                 </text>
               </a>
             );

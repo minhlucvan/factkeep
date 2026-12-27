@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
-import { until, boxesOf, codeIn, countOf, happened, rowOf, stageOf, textOf } from "./says.ts";
+import { isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, rowOf, stageOf, textOf } from "./says.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
@@ -20,7 +20,7 @@ test("how far a task is", () => {
 test("a row says who works on it, where it may write, and who asked", () => {
   const says = (own: Partial<TaskLine>) => rowOf({ ...line, ...own }, ME).says;
   expect(says({})).toEqual(["for writer", "asked by you"]);
-  expect(says({ for: null, asked_by: "people/cy", scope: "prices/energy" })).toEqual(["for anyone", "in prices/energy", "asked by Cy"]);
+  expect(says({ for: null, asked_by: "people/cy", scope: "prices/energy" })).toEqual(["for anyone", "in Prices / Energy", "asked by Cy"]);
   expect(says({ for: null, state: claimed })).toEqual(["writer works on it", "asked by you"]);
   expect(says({ blocked_by: ["a", "b"] })).toEqual(["for writer", "after 2 tasks", "asked by you"]);
   expect(says({ state: { waiting: "Which money?" } })).toEqual(["for writer", "asked by you"]);
@@ -36,6 +36,11 @@ test("each step says who did what", () => {
     ["You", "started it", ""], ["writer", "took it", ""], ["writer", "goes on with it", ""], ["writer", "asked", "Which?"], ["Cy", "answered", "Euros"], ["writer", "took it", ""],
     ["writer", "gave it back", "Too large"], ["writer", "finished it", "Three lines."], ["Cy", "opened it again", "Shorter"], ["You", "dropped it", "Later"],
   ]);
+});
+
+test("a yes to work that is done is no second end of it", () => {
+  const all: TaskStep[] = [{ version: 1, at, by: { agent: "agents/writer", session: "run-1" }, state: "done", note: "Three lines." }, { version: 2, at, by: { person: ME }, state: "done", note: "Three lines." }];
+  expect(happened(all, ME).map(({ who, did, words }) => [who, did, words])).toEqual([["writer", "finished it", "Three lines."], ["You", "said yes", ""]]);
 });
 
 test("a task alone has a box for the work, and one for the yes", () => {
@@ -55,6 +60,21 @@ test("the title does not stand again as the first line, and backticks mark code"
   expect(textOf({ title: "North", goal: "Northern things." })).toBe("Northern things.");
   expect(codeIn("Run `make it` now")).toEqual(["Run ", { code: "make it" }, " now"]);
   expect(codeIn("One ` alone")).toEqual(["One ` alone"]);
+});
+
+test("who does it, short, beside how far it is", () => {
+  expect(whoHas(line)).toBe("writer");
+  expect(whoHas({ ...line, for: null })).toBe("anyone");
+  expect(whoHas({ ...line, for: null, state: claimed })).toBe("writer");
+});
+
+test("what needs a yes is narrowed as the list is", () => {
+  const one = { ...line, asked_by: "people/cy", scope: "prices/energy" };
+  expect(isWanted(one, {})).toBe(true);
+  expect(isWanted(one, { for: "agents/writer", asked_by: "people/cy", scope: "prices" })).toBe(true);
+  expect(isWanted(one, { scope: "prices/energy" })).toBe(true);
+  for (const other of [{ for: "agents/checker" }, { asked_by: ME }, { scope: "price" }, { scope: "prices/energy/gas" }]) expect(isWanted(one, other)).toBe(false);
+  expect(isWanted(line, { scope: "prices" })).toBe(false);
 });
 
 test("until when somebody works on it", () => {
