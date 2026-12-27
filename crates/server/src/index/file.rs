@@ -38,7 +38,7 @@ pub(crate) struct Stands {
 }
 
 /// Why an index is not used.
-enum Unfit {
+pub(crate) enum Unfit {
     /// It belongs to something else, or is broken. A new one takes its place.
     Remove(String),
     /// This computer does not let us look. The file may be good, so it stays.
@@ -79,8 +79,13 @@ impl Index {
             Err(Unfit::Remove(why)) => Some(why),
             Err(Unfit::Keep(error)) => return Err(error),
         };
+        Ok((Self::anew(folder)?, why))
+    }
+
+    /// Removes what is there, and begins an empty one.
+    pub(crate) fn anew(folder: &Path) -> Result<Self, Error> {
         remove(folder)?;
-        Ok((Self::create(&path(folder)).map_err(|error| failed(&error))?, why))
+        Self::create(&path(folder)).map_err(|error| failed(&error))
     }
 
     /// The index that is there, if it fits to the store.

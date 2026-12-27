@@ -46,7 +46,7 @@ A property stays under the word that is written in the page, with its value as w
 
 One worker for each open space. It wakes with each commit, and every 15 seconds, because another program may have written.
 
-1. It asks `changed(upto, 500)` and derives everything for these records. What needs a history, such as the yes, it reads as of `last` of that answer, never as "newest".
+1. It asks `changed(upto, 500)` and derives everything for these records. A fact that cannot be read loses its lines, and what rests on it needs a look. It stops nothing else. What needs a history, such as the yes, it reads as of `last` of that answer, never as "newest".
 2. It saves lines and `upto` in **one transaction**. The index is whole only when `upto` and `last` of the same answer are equal. Only then may it answer.
 3. It changes the lines in memory, and then rings for the news. So whoever hears of a change finds it.
 
@@ -74,6 +74,7 @@ Else the index is removed and built anew. Two histories with the same record, in
 | Damaged | The same. SQLite often does not notice by itself: with 4 KB of noise in 60 copies, 55 gave the usual answer to our two questions. `quick_check` found all 60. It takes about 7 ms for each MB, so it runs **beside the work after each start** |
 | The disk is full | Reads that need the index are refused, the rest works, and a new try comes every 15 seconds |
 | A link instead of a file | The link is removed and never followed |
+| A mistake of ours in one page | The log says it, reads that need the index are refused, and a new try comes every 15 seconds or when someone asks |
 
 **The limit:** between the start and the end of `quick_check`, an answer can come from a damaged file. For 100 MB that is under a second. **Rejected: check first and answer later.** Every start would be slower for something rare. What would reverse it: we see damage in real use.
 
