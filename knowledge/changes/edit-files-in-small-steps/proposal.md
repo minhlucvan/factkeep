@@ -29,6 +29,6 @@ It works for pages in Markdown and HTML, and for tables in CSV.
 ## Not in this change
 
 - **Reading or changing an Office file or a PDF.** They stay downloads, and nothing here opens them.
-- **The tools over MCP.** Their words take 9,997 of the 10,000 characters allowed. What would go out for this is in `design.md`, for the owner.
+- **The tools over MCP.** Their words take 9,997 of the 10,000 characters allowed. So this stays out for release 0.1. The reason is in `design.md`.
 - The editor in the browser, which has its own way to save.
 - A new page. An agent hands that in whole.
