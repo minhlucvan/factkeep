@@ -1,8 +1,10 @@
-import { Fragment, useContext, useEffect, type ReactNode } from "react";
+import { Fragment, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import type { Favourites } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
-import { useGoing } from "../using.tsx";
+import { FAVOURITES } from "../questions.ts";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { SideContext } from "./side.tsx";
 
@@ -16,13 +18,15 @@ type Own = {
   heading?: ReactNode;
   /** Where it stands, from the first place down. Without one it is only the title. */
   way?: readonly Step[];
+  /** The address of the page or folder, if this person can keep it at hand. */
+  keeps?: string;
   /** A table or a list needs more room than a text. */
   isWide?: boolean;
   children: ReactNode;
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, heading, way = [], isWide = false, children }: Own) {
+export function Page({ look, title, heading, way = [], keeps, isWide = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -48,6 +52,11 @@ export function Page({ look, title, heading, way = [], isWide = false, children 
             {title}
           </span>
         </nav>
+        <Saved />
+        {keeps === undefined ? <span className="ib" /> : <Star key={keeps} place={keeps} />}
+        {/* The room of the versions and of "···". They come with the page itself. */}
+        <span className="ib" />
+        <span className="ib" />
       </div>
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         <div id="page" className={isWide ? "wide" : undefined}>
@@ -64,6 +73,40 @@ export function Page({ look, title, heading, way = [], isWide = false, children 
       </div>
     </>
   );
+}
+
+const SAVED = { all: "Saved", "on its way": "Saving…", "not all": "" } as const;
+/** It says "Saved" only as long as that is so. */
+function Saved() {
+  const space = useSpace();
+  const now = useSyncExternalStore(
+    useCallback((tell: () => void) => space.watchSaved(tell), [space]),
+    () => space.saved,
+  );
+  return <span id="saved">{SAVED[now]}</span>;
+}
+
+/** Keeps this page at hand at the side, for this person alone. */
+function Star({ place }: { place: string }) {
+  const space = useSpace();
+  const { tell } = useTelling();
+  const { value, why } = useAnswer<Favourites>(FAVOURITES);
+  const [isSending, setSending] = useState(false);
+  const isKept = value?.favourites.some(({ key }) => key === place) ?? false;
+  const turn = async () => {
+    // It stays a button that can be reached, so the keyboard does not get lost.
+    if (!value || isSending) return;
+    setSending(true);
+    try {
+      await space.act("/v1/do/favourite.keep", { key: place, keep: !isKept }, [FAVOURITES]);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+    setSending(false);
+  };
+  // Only a person has pages at hand.
+  if (!value && why) return <span className="ib" />;
+  return <SignButton sign="star" name="Favourite" aria-pressed={isKept} aria-disabled={!value} onClick={() => void turn()} />;
 }
 
 /** What stands there until the first answer is here. */

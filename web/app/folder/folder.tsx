@@ -41,7 +41,7 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isText ? page !== undefined || whyNot !== undefined : beside !== undefined || why !== undefined;
   return (
-    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} isWide>
+    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} keeps={place} isWide>
       {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
       {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
       {isThere && <Below place={place} title={title} query={query} />}

@@ -34,6 +34,9 @@ test("a page keeps its look, and only a sign is a sign", () => {
   const look = lookOf("teas/zhu", { icon: "leaf" });
   expect(look).toEqual({ sign: "leaf", tone: lookOf("teas/zhu", {}).tone });
   expect(lookOf("teas/zhu", { icon: "🍅" }).own).toBe("🍅");
+  expect(lookOf("teas/zhu", { icon: "leaf", color: "red" })).toEqual({ sign: "leaf", tone: "red" });
+  expect(lookOf("handbook", { icon: "🍅", color: "pink" })).toEqual({ sign: "book", tone: "pink", own: "🍅" });
+  for (const none of ["purple", "Red", "constructor", ""]) expect(lookOf("teas/zhu", { icon: "leaf", color: none })).toEqual(look);
   for (const none of ["A", "<img src=x>", "constructor", ""]) expect(lookOf("teas/zhu", { icon: none })).toEqual(lookOf("teas/zhu", {}));
   expect([lookOf("teas", null).sign, lookOf("teas/a", { table: true }).sign, lookOf("teas/a", { icon: "day" }).sign]).toEqual(["folder", "sheet", "sun"]);
   expect([lookOf("handbook", null), lookOf("agents/writer", {}).sign, lookOf("constructor", {}).sign]).toEqual([{ sign: "book", tone: "blue" }, "agent", "doc"]);
