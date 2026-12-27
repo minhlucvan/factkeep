@@ -4,7 +4,7 @@ The owner accepted this plan on 28 December 2026 and said to start parts 1 and 2
 
 ## 1. Pass-through and built-in rules
 
-- [ ] 1.1 Contract: a mandate, its checks, and an acceptance, with their places below `sys/`. `cargo test -p factkeep-contract`
+- [x] 1.1 Contract: a mandate, its checks, and an acceptance, with their places below `sys/`. `cargo test -p factkeep-contract`
 - [ ] 1.2 A failing test for each scenario of this part, with the red run in `verification.md`. `cargo test -p factkeep-core -p factkeep-team`
 - [ ] 1.3 Core: what a mandate covers, what it never covers, the five rules, and when it pauses, as pure rules. `cargo test -p factkeep-core`
 - [ ] 1.4 Team: accept in the same commit, wait with a reason, count for the day. `cargo test -p factkeep-team`

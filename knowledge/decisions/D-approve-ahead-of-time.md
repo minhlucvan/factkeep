@@ -1,8 +1,8 @@
 ---
 id: D-approve-ahead-of-time
 type: decision
-date: 2026-12-27
-status: proposed
+date: 2026-12-28
+status: active
 title: A person may accept a kind of change ahead of time, and it is never called an approval
 ---
 
@@ -10,7 +10,7 @@ title: A person may accept a kind of change ahead of time, and it is never calle
 
 ## Decision
 
-Proposed on 27 December 2026 with the change `accept-by-mandate`, after the owner asked for more autonomy without losing control. The owner has not accepted the details yet.
+Proposed on 27 December 2026 with the change `accept-by-mandate`, after the owner asked for more autonomy without losing control. The owner accepted it on 28 December 2026.
 
 - **A person approves a mandate once.** What it covers and what passes its checks counts at once.
 - **Accepted and approved stay two words.** Only a person approves, and only one exact version.
