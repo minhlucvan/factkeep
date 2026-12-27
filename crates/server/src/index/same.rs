@@ -20,7 +20,10 @@ fn told(known: &Known) -> (Lines, Lines) {
     let line = |(key, line): (&factkeep_contract::Key, &Line)| {
         let file = line.file.as_ref().map(|file| &file.path);
         let fields: Vec<_> = line.fields.iter().map(|one| format!("{one:?}")).collect();
-        (key.to_string(), json!([line.told(), line.commit, line.trashed, file, fields]))
+        (
+            key.to_string(),
+            json!([line.told(factkeep_contract::Face::default()), line.commit, line.trashed, file, fields]),
+        )
     };
     (known.pages.iter().map(line).collect(), known.trash.iter().map(line).collect())
 }

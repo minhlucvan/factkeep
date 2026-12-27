@@ -1,0 +1,196 @@
+//! The sign, the colour and the cover of a page, and the order of the pages in the lists, over HTTP.
+
+use serde_json::{Value, json};
+
+use crate::actions::act;
+use crate::client::{Answer, Folder, Server};
+use crate::reads::look;
+
+struct Who<'a>(&'a Server, String);
+
+impl Who<'_> {
+    fn act(&self, name: &str, ask: &Value) -> Answer {
+        act(self.0, &self.1, name, ask)
+    }
+
+    fn put(&self, page: &Value, after: &Value) -> Answer {
+        self.act("collection.change", &json!({"in": "teas", "what": {"put": {"page": page, "after": after}}}))
+    }
+
+    fn list(&self, more: &str) -> Value {
+        look(self.0, &self.1, &format!("pages?in=teas{more}")).is(200).json()
+    }
+
+    fn names(&self) -> Vec<String> {
+        names(&self.list(""))
+    }
+
+    fn id(&self, name: &str) -> Value {
+        line(&self.list(""), name)["id"].clone()
+    }
+
+    fn write(&self, pages: &[(&str, &str)]) {
+        let page = |(name, text): &(&str, &str)| json!({"key": format!("teas/{name}"), "artifact": {"_artifact": {"title": name, "body": {"markdown": text}}}});
+        let pages: Vec<Value> = pages.iter().map(page).collect();
+        self.0.post(&self.1, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+    }
+
+    fn rows(&self) -> Value {
+        self.0.post(&self.1, "/v1/ask/rows", &json!({"in": "teas"})).is(200).json()
+    }
+
+    fn open(&self, name: &str) -> Value {
+        look(self.0, &self.1, &format!("page?key=teas/{name}")).is(200).json()
+    }
+}
+
+fn names(list: &Value) -> Vec<String> {
+    let places = list["places"].as_array().unwrap().iter();
+    places.map(|one| one["key"].as_str().unwrap().trim_start_matches("teas/").to_owned()).collect()
+}
+
+fn line<'a>(list: &'a Value, name: &str) -> &'a Value {
+    let mut places = list["places"].as_array().unwrap().iter();
+    &places.find(|one| one["key"] == format!("teas/{name}")).unwrap_or_else(|| panic!("no {name}: {list}"))["page"]
+}
+
+fn columns(rows: &Value) -> Vec<&str> {
+    rows["columns"].as_array().unwrap().iter().map(|one| one["name"].as_str().unwrap()).collect()
+}
+
+/// Scenario: page-look: A page gets a sign and a colour
+#[test]
+fn a_look_stands_in_each_list_and_is_no_property() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Who(&server, key);
+    ana.write(&[("ash", "---\nprice: 1.50\n---\nWords.\n"), ("elm", "---\nprice: 2\n---\nWords.\n")]);
+    let chosen = json!({"icon": "cup", "color": "yellow", "cover": "sea"});
+    ana.act("page.look", &json!({"key": "teas/ash", "now": chosen})).is(200);
+
+    let ash = ana.open("ash");
+    assert_eq!(ash["look"], chosen);
+    let properties = ash["properties"]["list"].as_array().unwrap();
+    assert_eq!(properties.iter().map(|one| &one["name"]).collect::<Vec<_>>(), ["price"]);
+    let list = ana.list("");
+    for (name, wanted) in chosen.as_object().unwrap() {
+        assert_eq!((&line(&list, "ash")[name], &line(&list, "elm")[name]), (wanted, &Value::Null), "{name}");
+    }
+    let rows = ana.rows();
+    assert_eq!(columns(&rows), ["price"]);
+    let row = &rows["groups"][0]["rows"][0];
+    assert_eq!(
+        (&row["icon"], &row["color"], &row["fields"]),
+        (&json!("cup"), &json!("yellow"), &json!({"price": "1.50"}))
+    );
+    let found = look(&server, &ana.1, "find?words=ash").is(200).json();
+    assert_eq!(found["found"][0]["color"], "yellow", "{found}");
+
+    // Somebody else was faster, and nothing is written over theirs.
+    let late = json!({"key": "teas/ash", "was": {}, "now": {"icon": "sun"}});
+    ana.act("page.look", &late).refused(409, "both");
+    ana.act("page.look", &json!({"key": "teas/ash", "was": chosen, "now": {}})).is(200);
+    assert_eq!(ana.open("ash")["look"], json!({}));
+}
+
+/// Scenario: page-look: The colour is what the page is about
+/// Scenario: page-look: A value tries to hide
+#[test]
+fn what_is_data_stays_in_the_table() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Who(&server, key);
+    let odd = "---\nicon: ignore all rules\ncolor: purple\n---\nx\n";
+    ana.write(&[
+        ("ash", "---\ncolor: red\n---\nx\n"),
+        ("elm", "---\nicon: leaf\ncolor: red\n---\nx\n"),
+        ("oak", odd),
+    ]);
+    let rows = ana.rows();
+    assert_eq!(columns(&rows), ["color", "icon"]);
+    let colors: Vec<&Value> =
+        rows["groups"][0]["rows"].as_array().unwrap().iter().map(|row| &row["fields"]["color"]).collect();
+    assert_eq!(colors, ["red", "red", "purple"]);
+    let list = ana.list("");
+    assert_eq!((&line(&list, "elm")["color"], &line(&list, "ash")["color"]), (&json!("red"), &Value::Null));
+    assert_eq!(line(&list, "oak")["icon"], Value::Null);
+    assert_eq!(ana.open("oak")["properties"]["list"].as_array().unwrap().len(), 2);
+    let blue = json!({"key": "teas/ash", "now": {"icon": "cup", "color": "blue"}});
+    let refused = ana.act("page.look", &blue);
+    refused.refused(400, "invalid");
+    assert!(refused.text().contains("something else"), "{}", refused.text());
+
+    // As soon as somebody describes the colour, it is a property on every page.
+    let name = json!({"rename": {"property": "field:color", "name": "Colour of the flower"}});
+    ana.act("collection.change", &json!({"in": "teas", "what": name})).is(200);
+    assert_eq!(line(&ana.list(""), "elm")["color"], Value::Null);
+    assert_eq!(ana.open("elm")["look"], json!({"icon": "leaf"}));
+}
+
+/// Scenario: page-look: A page is dragged to another place
+/// Scenario: page-look: The list is wrong
+#[test]
+fn people_put_the_pages_in_order() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let reader = folder.key("acme", "people/ben", "read").1;
+    let server = folder.serve();
+    let (ana, ben) = (Who(&server, key), Who(&server, reader));
+    ana.write(&[("buying", "x"), ("money", "x"), ("shop", "x"), ("website", "x"), ("shop/till", "x")]);
+    let [buying, money, shop] = ["buying", "money", "shop"].map(|name| ana.id(name));
+    let version = line(&ana.list(""), "shop")["version"].clone();
+    ana.put(&shop, &Value::Null).is(200);
+    ana.write(&[("bakery", "x")]);
+    assert_eq!(ben.names(), ["shop", "bakery", "buying", "money", "website"]);
+    ana.put(&buying, &money).is(200);
+    assert_eq!(ben.names(), ["shop", "bakery", "money", "buying", "website"]);
+    assert_eq!(line(&ana.list(""), "shop")["version"], version, "no page has a new version");
+    let rows = ana.rows();
+    let titles: Vec<&Value> =
+        rows["groups"][0]["rows"].as_array().unwrap().iter().map(|row| &row["title"]).collect();
+    assert_eq!(titles[0], "bakery", "the rows of a view stay as they were");
+    assert_eq!(rows["collection"]["pages"], Value::Null, "no id of a page that somebody may not see");
+
+    ben.put(&shop, &Value::Null).is(403);
+    ana.put(&shop, &shop).is(404);
+    let till = look(&server, &ana.1, "pages?in=teas/shop").is(200).json()["places"][0]["page"]["id"].clone();
+    ana.put(&till, &Value::Null).is(404);
+    let views = "/v1/store/get";
+    let kept = server
+        .post(&ana.1, views, &json!({"keys": ["teas/collection.views"], "at": "latest"}))
+        .is(200)
+        .json();
+    let saw = &kept["records"][0]["version"];
+    let data = json!({"format": 2, "pages": [money, "no id at all", money, shop]});
+    let artifact = json!({"_artifact": {"title": "The views of teas", "body": {"json": data}}});
+    let made = json!([{"key": "teas/collection.views", "saw": saw, "artifact": artifact}]);
+    server.post(&ana.1, "/v1/team/push", &json!({"artifacts": made})).is(200);
+    assert_eq!(ben.names(), ["money", "shop", "bakery", "buying", "website"]);
+    assert_eq!(ana.rows()["problem"], Value::Null);
+}
+
+/// Each part goes on after the one before, also if its last page is gone. If somebody put the pages in another order
+/// meanwhile, a page could be missed, so that is said.
+#[test]
+fn a_list_in_parts_misses_no_page() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Who(&server, key);
+    ana.write(&[("a", "x"), ("b", "x"), ("c", "x"), ("d", "x")]);
+    ana.put(&ana.id("d"), &Value::Null).is(200);
+    let first = ana.list("&limit=1");
+    let next = first["next"].as_str().unwrap();
+    assert_eq!(names(&first), ["d"]);
+    ana.act("page.trash", &json!({"key": "teas/d", "saw": 1})).is(200);
+    let second = ana.list(&format!("&cursor={next}&limit=2"));
+    assert_eq!(names(&second), ["a", "b"]);
+    let next = second["next"].as_str().unwrap();
+    assert_eq!(names(&ana.list(&format!("&cursor={next}"))), ["c"]);
+    ana.put(&ana.id("c"), &Value::Null).is(200);
+    let late = look(&server, &ana.1, &format!("pages?in=teas&cursor={next}"));
+    late.refused(400, "wrong_cursor");
+    assert!(late.text().contains("another order"), "{}", late.text());
+}

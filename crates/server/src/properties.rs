@@ -6,10 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Choice, Collection, Condition, FieldKind, Key, Only, Property, SavedView,
-    Sort, Timestamp, Version, View, Views, views_of,
+    Artifact, At, Author, Body, Choice, Collection, Condition, FactId, FieldKind, Key, Only, Property,
+    SavedView, Sort, Timestamp, Version, View, Views, views_of,
 };
-use factkeep_review::{Field, FieldValue, Gone, PageRow, Said, Seen, fits, said_of, seen, with_field};
+use factkeep_review::{
+    Field, FieldValue, Gone, PageRow, Said, Seen, fits, put_after, said_of, seen, with_field,
+};
 use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -79,8 +81,8 @@ fn faster() -> Refused {
     Refused::new(StatusCode::CONFLICT, "conflict", help)
 }
 
-/// The properties that count for a page: those of the nearest place above it that describes some.
-pub(crate) fn above(caller: &Caller, page: &Key) -> Result<Vec<Property>, Refused> {
+/// Where the collections above a page are kept, the nearest one first.
+pub(crate) fn kept_above(page: &Key) -> Result<Vec<Key>, Refused> {
     let mut places = Vec::new();
     let mut rest = page.as_str();
     while let Some((place, _)) = rest.rsplit_once('/') {
@@ -89,6 +91,12 @@ pub(crate) fn above(caller: &Caller, page: &Key) -> Result<Vec<Property>, Refuse
         rest = &rest[..place.as_str().len()];
     }
     places.push(views_of(None));
+    Ok(places)
+}
+
+/// The properties that count for a page: those of the nearest place above it that describes some.
+pub(crate) fn above(caller: &Caller, page: &Key) -> Result<Vec<Property>, Refused> {
+    let places = kept_above(page)?;
     let found = caller.store().read(&places, At::Latest)?;
     let collections = found.into_iter().flatten().filter_map(|record| Collection::read(&record.fact)?.ok());
     Ok(collections.map(|one| one.properties).find(|all| !all.is_empty()).unwrap_or_default())
@@ -284,9 +292,15 @@ pub(crate) fn change(
 ) -> Result<ChangedCollection, Refused> {
     may_write(&caller.who)?;
     let kept = kept(caller, place.as_ref())?;
-    kept.may_change(*saw)?;
+    // Where a page goes is said by the page before it, and fits any version.
+    let is_free = saw.is_none() && matches!(what, CollectionChange::Put { .. });
+    kept.may_change(if is_free { kept.saw } else { *saw })?;
     let mut ids = Ids::new()?;
     let (after, before_fit, after_fit) = look(caller, |pages| {
+        if let CollectionChange::Put { page, after } = what {
+            let pages = placed(pages, place.as_ref(), &kept.now.pages, page, after.as_ref())?;
+            return Ok((Collection { pages, ..kept.now.clone() }, None, None));
+        }
         let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
         let rows: Vec<PageRow<'_>> =
             pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line)).collect();
@@ -315,9 +329,34 @@ pub(crate) fn change(
     if !is_try && after != kept.now {
         let (written, now) = store(caller, place.as_ref(), kept.saw, after)?;
         answer.saw = Some(written);
-        answer.collection = Some(now);
+        answer.collection = Some(without_order(&now));
     }
     Ok(answer)
+}
+
+/// A collection as an answer has it. The order of the pages is the order of `pages`, and the ids here could name one that
+/// this reader does not see.
+pub(crate) fn without_order(now: &Collection) -> Collection {
+    Collection { pages: Vec::new(), ..now.clone() }
+}
+
+/// The order of the pages directly below a place, after one of them went somewhere else.
+fn placed(
+    pages: &BTreeMap<Key, Line>,
+    place: Option<&Key>,
+    order: &[String],
+    page: &FactId,
+    after: Option<&FactId>,
+) -> Result<Vec<String>, Refused> {
+    let is_child =
+        |key: &&Key| key.as_str().rsplit_once('/').map(|(place, _)| place) == place.map(Key::as_str);
+    let ids: Vec<String> =
+        pages.iter().filter(|(key, _)| is_child(key)).map(|(_, line)| line.id.to_string()).collect();
+    let by_name: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let after = after.map(ToString::to_string);
+    put_after(order, &by_name, &page.to_string(), after.as_deref()).ok_or_else(|| {
+        Refused::not_found("one of these two is no page directly below this place, or both are the same: read the list again")
+    })
 }
 
 pub(crate) fn row<'a>(key: &'a Key, line: &'a Line) -> PageRow<'a> {
@@ -343,6 +382,7 @@ fn with(
     ids: &mut Ids,
 ) -> Result<Option<usize>, Refused> {
     let at = match what {
+        CollectionChange::Put { .. } => return Ok(None),
         CollectionChange::Views(views) => {
             with_views(all, views)?;
             return Ok(None);
@@ -382,7 +422,7 @@ fn with(
             choice_of(property, choice)?.removed = true;
         }
         CollectionChange::Remove { .. } => property.removed = true,
-        CollectionChange::Views(_) => {}
+        CollectionChange::Put { .. } | CollectionChange::Views(_) => {}
     }
     // A try says it too, and not only the save.
     all.clash().map_or(Ok(Some(at)), |clash| Err(Refused::invalid(clash)))

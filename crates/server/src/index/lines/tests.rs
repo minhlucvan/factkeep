@@ -38,7 +38,9 @@ impl Followed {
 
 /// What the lists say of each page, and whether something that it rests on changed.
 fn told(known: &Known) -> Vec<(String, serde_json::Value, bool)> {
-    let line = |(key, line): (&Key, &Line)| (key.to_string(), serde_json::json!(line.told()), line.has_moved);
+    let line = |(key, line): (&Key, &Line)| {
+        (key.to_string(), serde_json::json!(line.told(factkeep_contract::Face::default())), line.has_moved)
+    };
     known.pages.iter().chain(&known.trash).map(line).collect()
 }
 

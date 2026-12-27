@@ -389,15 +389,22 @@ impl Collection {
         all.next().filter(|one| all.next().is_none() && one.does_mean(means))
     }
 
-    /// Whether a word in the pages is a property here: somebody described it, or a view asks for it by its word.
+    /// Whether a word in the pages is a property here: somebody described it, or a view asks for it. Whoever only hides
+    /// it does not ask for it, and an entry that a save made for that says nothing of it.
     #[must_use]
     pub fn takes(&self, word: &str) -> bool {
+        let is_bare = |one: &Property| {
+            *one == Property { id: one.id.clone(), field: one.field.clone(), ..Property::default() }
+        };
+        let own: Vec<&Property> =
+            self.properties.iter().filter(|one| !one.removed && one.has(word)).collect();
+        let is_it = |id: &str| Property::word_in(id) == Some(word) || own.iter().any(|one| one.id == id);
         let is_asked = |view: &SavedView| {
             let mut found = false;
-            view.clone().each_property(&mut |id| found |= Property::word_in(id) == Some(word));
+            SavedView { hide: Vec::new(), ..view.clone() }.each_property(&mut |id| found |= is_it(id));
             found
         };
-        self.properties.iter().any(|one| !one.removed && one.has(word)) || self.views.iter().any(is_asked)
+        own.iter().any(|one| !is_bare(one)) || self.views.iter().any(is_asked)
     }
 
     /// Gives an entry and an id to each field that a view names by its word, and an id to each view without one.

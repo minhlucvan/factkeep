@@ -329,7 +329,7 @@ The names have one home, `crates/contract/src/face.rs`: the signs of the app, th
 
 **These words can be data,** and then hiding them would lose something: the colour of a tulip, the cover of a book. So a field is only for the look if all of this holds:
 
-- nobody described a property with this word, and no view asks for it
+- nobody described a property with this word, and no view asks for it. Who only hides its column does not ask for it, or the pages would lose their signs for that
 - its value is in the lists above. So nothing hides there, and a word with a slip is seen
 - it stands there once
 - for `color`: the page has a sign too. The app writes both if somebody picks a colour
@@ -351,6 +351,7 @@ In a table the column goes only if it is for the look on every page that has it.
 - **The change is "put this page after that one",** and not a whole list. So two people can move two pages at once.
 - **The rows of a view stay as they are,** also without a sort, because old views promise it. The order is for the side and for the list of what is below a page.
 - **An id is no secret,** but the app gets the order as the order of its answer, and not as ids of pages that this reader does not see.
+- **A list that comes in parts** says so if somebody put the pages in another order meanwhile, and wants to be read again from its start. Else a program that reads all of it could miss a page and never know.
 - **An agent may change it,** where it may write. It changes no meaning.
 
 ### Boxes

@@ -12,6 +12,7 @@ mod collection;
 mod day;
 mod door;
 mod editor;
+mod faces;
 mod favourites;
 mod files;
 mod folder;

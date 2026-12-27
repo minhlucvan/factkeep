@@ -1,6 +1,6 @@
 //! What is changed about a collection.
 
-use factkeep_contract::{Collection, FieldKind, Key, SavedView, Version};
+use factkeep_contract::{Collection, FactId, FieldKind, Key, SavedView, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +25,15 @@ pub struct ChangeCollection {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CollectionChange {
+    /// Puts one page right after another one in the lists, or first. Both stand directly below the place. The other pages
+    /// come in the order that people gave them, and then by name. It says which page it means, so it needs no `saw`.
+    Put {
+        /// The page to put somewhere else.
+        page: FactId,
+        /// The page before it. Without it, it comes first.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<FactId>,
+    },
     /// What people read.
     Rename {
         /// The property.

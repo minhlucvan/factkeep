@@ -35,9 +35,9 @@ pub use desk::{Desk, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Clash, Field, FieldValue, Gone, Group, HOW_WE_WORK, Kind, Leads, Link, Names, Newest, PageRow,
-    Part, Renewed, Said, Seen, answered, approval, artifacts, below, beside_fields, by_a_person, fields,
-    fits, gone, is_all_their_own, joined, links, page_key, parts, renewed, repeats, said_of, seen, verdicts,
-    with_field, without,
+    Part, Renewed, Said, Seen, answered, approval, artifacts, below, beside_fields, by_a_person, face,
+    face_columns, face_words, fields, fits, gone, in_order, is_all_their_own, joined, links, page_key, parts,
+    put_after, renewed, repeats, said_of, seen, verdicts, with_face, with_field, without,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;
