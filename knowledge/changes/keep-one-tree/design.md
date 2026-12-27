@@ -169,7 +169,7 @@ A move needs the right to approve if the item has power before or after it, or i
 | `…/collection.views` in a place with power | The newest version | As something with power. An agent does neither |
 | `types/product`, and all else below `types/` | Only a version with a yes. Until then its words are shown as proposed | As something with power |
 | `types` itself, `shop/types/product` | As every page | As every page |
-| `…/collection.rules`, everywhere | Only a version with a yes. That check belongs to the plan for types, which also adds the name to `has_power` | As something with power, in every place |
+| `…/collection.rules`, everywhere | Only a version with a yes. Which one that is, is a function of the plan for types, in `core/src/gates.rs`. This change only adds the name to `has_power`, for moves and the trash | As something with power, in every place |
 
 - **Two questions, two functions.** `has_power` says what a move and the trash need, and is true for views too. Only the function that asks for a yes lets them through.
 - **It is how the program works today.** It reads the newest version of `handbook/collection.views` and `agents/writer/collection.views`, asks nobody for a yes, and lets an agent write them, but not move them.
