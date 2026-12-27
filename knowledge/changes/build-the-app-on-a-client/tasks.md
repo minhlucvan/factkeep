@@ -2,28 +2,30 @@
 
 **The owner said go on 27 December 2026. They allowed the 72 packages of the trial on the same day.** Each task: failing test first, the red run into `verification.md`, faults put in on purpose, then `cargo xtask verify`. "Beside" says what can run at the same time, because no file is shared.
 
-## 0. The trial. The pages of part 2 wait for it
+## 0. The trial
 
 - [x] 0.1 Look at each package again, install from a lock, and make a build that is the same twice. Files: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `web/package.json`, `web/trial/`. `pnpm install --frozen-lockfile`
 - [x] 0.2 Serve it with our own headers, and count every broken rule. Files: `crates/cli/tests/server/walk/trial.{rs,js}`, one line in `mod.rs`. `cargo test -p factkeep --test server walk::trial -- --ignored`
 - [x] 0.3 The menu and the search box with keys only, at 375 pixels, and what the browser would tell a screen reader. Files: `web/trial/parts*`. The same command
 - [x] 0.4 The page: the set for bytes, one part changed, undo, an input method, pasting, leaving with keys. Files: `web/trial/page*`. The same command. **Beside 0.3**
-- [ ] 0.5 A person listens with a screen reader. Sizes, and what failed, go into `verification.md`. The budget gets real numbers. **The owner reads it and says go or not**
-- [ ] 0.6 **Before 2.6:** news, and then a save, while a letter is put together; cells copied from a spreadsheet, which become a table; and all of 0.3 and 0.4 in Safari. Files: `web/trial/page*`, `crates/cli/tests/server/walk/trial.rs`. In Safari a person tries it, with the steps for listening
+- [x] 0.5 Sizes, and what failed, go into `verification.md`. The budget gets real numbers. **Nobody listened with a screen reader, and nobody tried Safari.** Both moved to 3.5
+- [ ] 0.6 **Before 2.6:** news, and then a save, while a letter is put together; and cells copied from a spreadsheet, which become a table. Files: `web/trial/page*`, `crates/cli/tests/server/walk/trial.rs`. The same command as 0.4
 
 ## 1. The ground. 1.1 first, then the others beside each other
 
 - [ ] 1.1 The folders, `cargo xtask app`, the built files in the program, the comparison, and one empty page that no address leads to. Files: `web/*.json`, `web/packages.json`, `xtask/src/{main,app}.rs`, `crates/review/{built/,src/built.rs}`, `.gitattributes`, `.github/workflows/verify.yml`. `cargo xtask verify`. In CI nothing is compared until the owner allows the download there, and the gate says so
 - [x] 1.2 The check of the direction, of markup, of classes, of the list of packages, and `scenarios` that also reads the tests below `web/`. Files: `xtask/src/{web,checks,scenarios}.rs`. `cargo test -p xtask`. **Beside 1.3 to 1.6**
 - [ ] 1.3 Records and answers: only forward, news, forgetting. Tested with answers in 10,000 orders of chance. Files: `web/client/{records,answers,wire,shapes}*`. `pnpm --dir web test client`
-- [ ] 1.4 Acts, conflicts and typed words, with lost and doubled answers. Files: `web/client/{acts,words}*`. The same command. **After the types of 1.3, then beside it**
+- [x] 1.4 Acts, conflicts and typed words, with lost and doubled answers. Files: `web/client/{acts,words}*`. The same command. **After the types of 1.3, then beside it**
 - [ ] 1.5 Views: conditions, order, groups, a missing property that is said, and the address. Files: `web/views/`. `pnpm --dir web test views`
 - [ ] 1.6 Tokens, themes and parts beside their pictures of the prototype: tile, sign, label, person, row, table, properties, card with steps, yellow line, menu, search box, dialog, button, box. Files: `web/design/`, `web/sample/`. `pnpm --dir web test design`. **app-design judges, the owner decides on differences**
 - [ ] 1.7 News over one line with its lock, the way back, and forgetting in all tabs. Files: `web/client/{news,access}*`. It uses the line of `save-the-index`, and until then the way of today. `pnpm --dir web test client`. **After 1.4**
 
 ## 2. The pages. Group 1 first, then 2 and 3 beside each other, and 4
 
-For each: its walks first look for words on the old page, then the new page, then the line in `web.rs`, then pictures beside the prototype (1130 and 375 pixels, dark).
+**They start when part 1 is done and merged.** For each: its walks first look for words on the old page, then the new page, then the line in `web.rs`, then pictures beside the prototype (1130 and 375 pixels, dark).
+
+**Each new page also has a walk for what a program can hold for a screen reader:** the name, role and state of each control, what is announced when a list or a choice changes, the order of the keyboard, and where it returns after something closes. Each of these is broken once on purpose, and the walk must notice.
 
 - [ ] 2.1 The list of addresses in the server, the headers for kept and packed files, `type` in `walk.js`, and the frame with its side, bar and search. Files: `crates/server/src/web.rs`, `crates/review/src/api.rs`, `web/app/{main,routes}*`, `web/app/frame/`. Walks `calm`, `faces`, `narrow`, `away`, `restarted`. **Right when:** at 375 pixels each part of the path that does not fit ends in "…", and a screen reader still says all of it; star, history and "···" are whole. The list at the side never ends in half a row without a line above it
 - [ ] 2.2 The page of the space, then People and agents. Files: `web/app/{space,people}/`. Walk `spaces`. **Stop: app-design judges the pictures of the frame, the space and this list. Then the owner looks at them beside the design**. **Right when:** 23 pixels from the title of a step to its text, and a tick of 14 in its circle
@@ -42,6 +44,7 @@ For each: its walks first look for words on the old page, then the new page, the
 - [ ] 3.2 The old scripts and styles go: `crates/server/page/`, `crates/review/page/`, `web/trial/`, and what is written about them. `cargo xtask verify` and all walks
 - [ ] 3.3 Attacks with stored text, two tabs, a shared computer, the strangest theme, each in a walk. The runs go into `verification.md`
 - [ ] 3.4 Guides, `docs/releasing.md` with the licences, the glossary, and the lines in Vision and the README that no longer hold. `cargo test -p factkeep --test documents`
+- [ ] 3.5 **An open condition before the first release:** someone who knows a screen reader goes through the app with it, and the app is tried in Safari. Steps: [listening.md](listening.md). A program can only read what Chrome would tell a screen reader, and not whether that makes sense. Until then `docs/limits.md` says that neither was tried
 
 ## Who may work side by side
 

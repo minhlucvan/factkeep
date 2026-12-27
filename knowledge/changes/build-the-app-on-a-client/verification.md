@@ -1,6 +1,6 @@
 # Verification
 
-Tasks 0.1 to 0.4 and 1.2. In 0.5 the sizes are here, and nobody has listened yet.
+Tasks 0.1 to 0.4, 1.2, 1.4, and most of 1.3. The sizes of 0.5. Nobody has listened with a screen reader.
 
 ## Red
 
@@ -99,11 +99,33 @@ The first load is without `client`, `views` and any page, so it will grow.
 - A key that comes less than about 10 milliseconds after Enter is lost while the menu opens. Nobody types that fast.
 - Nine of eleven faults that were put into the trial were caught. The other two were no faults: these parts of Base UI write no style element even without `disableStyleElements`, and opening a page does not judge which looks may stand together.
 
+## The client
+
+### 1.3 and 1.4 Records, answers, changes on their way, typed words
+
+`pnpm --dir web test client`. The files were written while nothing could run, tests and code together. So the red runs are the faults below: each took one line away, and a test failed.
+
+| Part | Faults | Not noticed at first |
+| --- | --- | --- |
+| Records and answers | 16, all caught | 4. The tests had no server that lags, no news that comes late, and no failure that is over. One guard did nothing and is gone |
+| Changes on their way, typed words | 17, all caught | 3. A yes that is shown early, and two that hid each other |
+
+The first run also found a real fault: a refused change held up those behind it.
+
+```text
+FAIL  client/acts.test.ts > a refusal says why, leaves the page and does not hold up the next change
+Tests  1 failed | 18 passed (19)
+```
+
+Now `Tests  19 passed (19)`. Three of them try 10,000 orders of chance each: late and doubled answers, lost answers, other people who write.
+
 ## Not run
 
-- **`cargo xtask verify` has not run since the trial.** The run above is of the check alone. Since then ran: `cargo clippy --workspace --all-targets`, `cargo xtask check`, the trial, and the 30 older walks (30 passed), because their browser helper changed.
-- **Nobody has listened with a screen reader.** The tests read what Chrome would tell one.
-- The trial ran only in Chrome on a Mac. Not Safari, not Firefox, no phone, no real input method.
+- **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran before that merge: 30 passed.
+- `client` has not met a real server yet. `wire.ts` and the comparison of its shapes with real answers are missing.
+- In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
+- **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
+- **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.
 - Not tried in the editor: news or a save while a letter is put together, moving a part with keys, a table from a spreadsheet, marks for old values, and the end of a page that is emptied.
 - Built only on a Mac. Whether Linux and Windows build the same bytes is not known.
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.

@@ -24,9 +24,9 @@ Tried in Chrome under our own headers, without any package: the browser refuses 
 | --- | --- | --- |
 | Safety | the browser reports one broken rule, in any step below, that no setting of the package ends | That part goes, and never the rule |
 | Keys | one thing cannot be reached, chosen or left, or the keyboard is lost after closing | Menu or search box: what the browser has (`popover`, `dialog`), with our own keys. Then React Aria |
-| Screen reader | a person who listens cannot say what is open, what is chosen, or that a text can be written in. Tried with VoiceOver in Safari and Chrome | The same |
+| Screen reader | a person who listens cannot say what is open, what is chosen, or that a text can be written in. **Not tried.** It is an open condition before the first release, see task 3.5 | The same |
 | Bytes | one page of the set is sent with a part that nobody touched | First our own piece between server and editor. If ProseMirror itself changes the parts: ProseMirror without Tiptap does not help, so one part at a time is written in a plain box with its Markdown |
-| Letters from several keys | "đường" by an input method in Chrome or Safari loses or doubles a letter | Look for the cause in our own code. If it is in the editor: as above |
+| Letters from several keys | "đường" by an input method in Chrome loses or doubles a letter | Look for the cause in our own code. If it is in the editor: as above |
 | Tiptap | it needs a second setting that weakens something, or hides what a part was | ProseMirror alone. All its packages are in the list already |
 | React | it breaks a safety rule with these parts | Preact 11 and parts of our own. `client` and `views` stay as they are |
 | Size | the first load is more than 200 kB, or the editor more than 160 kB, packed | Find what is heavy. If it is a package, the owner hears the number and decides |
@@ -34,7 +34,7 @@ Tried in Chrome under our own headers, without any package: the browser refuses 
 
 **The set for bytes** is every text that the tests of `crates/core/src/editing` open, the invented company in the repository, and pages with Windows line ends, no last line end, tabs, nested lists, HTML and broken front matter.
 
-**What a trial here cannot say:** other screen readers (NVDA on Windows), Firefox and Safari on a phone. A person tries those before a release. Whether Linux builds the same bytes is known at the first run of CI.
+**What a trial here cannot say:** any screen reader, Safari, Firefox and a phone. **Nobody has tried one of them.** Someone who knows a screen reader does it before the first release, and Safari is tried then too. The pages do not wait for it, because the parts of Base UI can be exchanged one by one. Whether Linux builds the same bytes is known at the first run of CI.
 
 ## The folders
 
@@ -195,4 +195,4 @@ The numbers for today are measured. The trial measured 125 kB for React, a menu 
 1. The 72 packages of the trial: allowed on 27 December 2026.
 2. **Is it right that pasting from other programs keeps the words and drops the form?** The trial does so. The owner was told and can still change it. Keeping bold, links and lists would mean one exception to a safety rule that we promised to leave strict.
 3. **Is it right that unsaved words are lost if the browser crashes?** The same. No page may be on the disk of a shared computer. A page saves one second after the last key, so it is mostly half-written questions.
-4. **Who listens to the trial with a screen reader?** It takes a person about 20 minutes on a Mac. A program can only read what the browser would say.
+4. **Who listens before the first release?** Someone who knows a screen reader. The owner does not do it, and nobody has done it so far.

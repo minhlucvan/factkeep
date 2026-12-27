@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "types": "tsc --noEmit",
+    "test": "vitest run",
     "trial": "tsc --noEmit && vite build"
   },
   "dependencies": {

@@ -24,6 +24,13 @@ The product will be called Knowstrata: [the decision](../knowledge/decisions/D-t
 
 The lead keeps a script for these four, beside the one for the name. On 26 December 2026 both ran on a copy of this repository: `cargo xtask verify` passed under the new name, and `cargo package --workspace` packed and built all crates on macOS. Nothing was sent to crates.io.
 
+### The app
+
+Two things nobody has tried so far. Both have to happen before the first release, and [limits](limits.md) say so until then:
+
+1. Someone who knows a screen reader goes through the app with it. [The steps](../knowledge/changes/build-the-app-on-a-client/listening.md) take about 20 minutes.
+2. The app is opened and used in Safari.
+
 ### GitHub
 
 1. Make the repository public. On the Free, Pro and Team plans, [required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and [build attestations](https://github.com/actions/attest) need that.
