@@ -2412,6 +2412,9 @@ async function yes(step) {
     await until("the list says it quietly", () => text(`[data-key="${kale}"]`).includes("Changed since you approved it, and the newest version has no yes"));
     await load("/today", 375);
     is("Today does not ask them", !text('[aria-label="Needs your yes"]').includes("Kale"));
+    is(`it tells them in one line: ${text(".own-changes")}`, text(".own-changes").includes("You changed Kale, which you had approved, and nobody approved the new version"));
+    is("the line leads there, and asks for nothing", one(".own-changes a").getAttribute("href").endsWith(`/pages/${kale}`) && !one(".own-changes button"));
+    is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
     is("another one is asked", (await as("people/cy", "/v1/team/today", {})).yes.some((one_) => one_.key === kale));
     await load(`/pages/${kale}`, 375);
     frame.focus();
@@ -2420,6 +2423,24 @@ async function yes(step) {
     is("all that it covers", ["Bring money", "https://a.example/ask"].every((words) => text("#yes .covers").includes(words)));
     await enter(YES);
     await until("approved", () => text(".approved-by").includes("you") && !one(".yes-line"));
+    await load("/today");
+    is("the line is gone", !one(".own-changes"));
+    const both = ["seeds/sage", "seeds/dill"];
+    for (const [at, name] of both.entries()) {
+      const title = ["Sage", "Dill"][at];
+      await di(name, null, "One.\n", title);
+      await as("people/ana", "/v1/team/review", { key: name, saw: 1, act: "approve" });
+      await push("people/ana", [document_(name, 1, "Two.\n", title)]);
+    }
+    await load("/today", 375);
+    is(`several are one line: ${text(".own-changes")}`, text(".own-changes summary") === "You changed 2 pages that you had approved, and nobody approved the new versions");
+    is("closed at first", !one(".own-changes a").checkVisibility());
+    frame.focus();
+    await enter("You changed 2 pages that you had approved, and nobody approved the new versions");
+    await until("it leads to each", () => both.every((name) => all(".own-changes a").some((it) => it.checkVisibility() && it.getAttribute("href").endsWith(`/pages/${name}`))));
+    await di("seeds/thyme", null, "One.\n", "Thyme");
+    await until("news comes by itself", () => text('[aria-label="New"]').includes("Thyme"));
+    is("what was opened stays open", one(".own-changes a").checkVisibility());
     is("for exactly this version", (await as("people/cy", "/v1/store/history", { keys: [kale] })).histories[0].length === 3 && (await (await fetch(`/api/page?key=${kale}`)).json()).approved.version === 3);
   });
   await step("a no needs a reason, and the page shows it", async () => {

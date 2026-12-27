@@ -209,11 +209,27 @@ fn ones_own_change_is_for_others_to_look_at<S: Store>(world: World<S>) {
     page(&world, &ana(), "notes/a", Some(1), "Two");
     page(&world, &ana(), "notes/a", Some(2), "Three");
     assert_eq!((asked(&ana()), asked(&cy)), (0, 1));
-    assert!(today(&world, &ana(), &SeenBy::default()).news.is_empty(), "one's own change is no news");
+    let shown = today(&world, &ana(), &SeenBy::default());
+    assert!(shown.news.is_empty(), "one's own change is no news");
+    // It is told apart from what asks for a yes, and only to this person.
+    let own = |who: &Who| {
+        let shown = today(&world, who, &SeenBy::default());
+        let own: Vec<_> = shown.own.iter().map(|one| one.what.clone()).collect();
+        assert_eq!(own.len(), shown.own_total);
+        own
+    };
+    assert_eq!((own(&ana()), own(&cy)), (vec![at("notes/a", 3)], vec![]));
+    page(&world, &agent("writer"), "notes/b", None, "One");
+    world.judge("notes/b", 1, Act::Approve);
+    page(&world, &ana(), "notes/b", Some(1), "Two");
+    assert_eq!(own(&ana()), [at("notes/a", 3), at("notes/b", 2)], "the oldest first");
+    world.judge("notes/b", 2, Act::Approve);
+    assert_eq!(own(&ana()), [at("notes/a", 3)], "a yes ends it");
     // Someone else in between, and then the person again: they did not write all of it.
     page(&world, &bo(), "notes/a", Some(3), "Four");
     page(&world, &ana(), "notes/a", Some(4), "Five");
     assert_eq!((asked(&ana()), asked(&cy)), (1, 1));
+    assert!(own(&ana()).is_empty(), "it asks now, and is not told twice");
     // Whoever changed it did not approve it.
     world.judge("notes/a", 5, Act::Approve);
     page(&world, &cy, "notes/a", Some(5), "Six");

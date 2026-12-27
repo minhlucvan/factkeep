@@ -113,6 +113,7 @@ A page SHALL mark a value that others changed, and say what it was, who changed 
 - **GIVEN** a page that a person approved, and that rests on nothing that moved
 - **WHEN** the same person changes it, or puts an answer into it
 - **THEN** neither the page nor Today asks them to look again. The page says that the newest version has no yes yet, and offers one. Everyone else who may approve is asked, and the version that counts is still the approved one
+- **AND** Today tells this person in one quiet line how many pages these are, and leads to each. The line asks for nothing and is not counted in what needs their yes. A page leaves it when its newest version is approved
 
 #### Scenario: Nobody else can say the missing yes
 - **GIVEN** a page that a person approved and changed since, and no other person who may approve
