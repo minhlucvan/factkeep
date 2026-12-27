@@ -1,6 +1,6 @@
 # Verification
 
-Tasks 0.1 to 0.4, 1.2, 1.4, and most of 1.3. The sizes of 0.5. Nobody has listened with a screen reader.
+Tasks 0.1 to 0.4, 1.1, 1.2, 1.4, and most of 1.3. The sizes of 0.5. Nobody has listened with a screen reader.
 
 ## Red
 
@@ -99,6 +99,20 @@ The first load is without `client`, `views` and any page, so it will grow.
 - A key that comes less than about 10 milliseconds after Enter is lost while the menu opens. Nobody types that fast.
 - Nine of eleven faults that were put into the trial were caught. The other two were no faults: these parts of Base UI write no style element even without `disableStyleElements`, and opening a page does not judge which looks may stand together.
 
+## The files of the app in the program (1.1)
+
+`cargo xtask app` writes them, and `cargo xtask app --check` compares, which is also a step of the gate. Tried on purpose, each with `--check`:
+
+| Fault | What it said |
+| --- | --- |
+| One byte put into a built file | "main-Dv-zmTPU.js is not what its source gives: run `cargo xtask app`, and never change it by hand" |
+| One word changed in `web/app/main.tsx` | Three lines: the list is old, one file is missing, one comes from no source |
+| Vite taken away | Fails: "run `pnpm install`" |
+| Vite taken away, with `CI=1` | Passes, and says "were not compared with their source. This is known here, and it is NOT a pass." |
+| Nothing | Passes |
+
+`cargo test -p xtask`: 37 passed, 0 failed. `cargo test -p factkeep-review built`: 3 passed, 0 failed. The empty page is 67 kB packed, of 200. The licence texts of 32 packages are in the program. These tests and the code were written together, so the faults above stand for a red run.
+
 ## The client
 
 ### 1.3 and 1.4 Records, answers, changes on their way, typed words
@@ -123,6 +137,8 @@ Now `Tests  19 passed (19)`. Three of them try 10,000 orders of chance each: lat
 
 - **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran before that merge: 30 passed.
 - `client` has not met a real server yet. `wire.ts` and the comparison of its shapes with real answers are missing.
+- When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
+- No browser has opened a built page yet. No address leads there before task 2.1.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
 - **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.

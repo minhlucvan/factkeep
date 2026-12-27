@@ -1,0 +1,305 @@
+//! Builds the browser part of the app from `web/`, and compares it with the files that are in the program.
+//!
+//! The built files are in the repository, so that nobody needs Node to build the program.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::Value;
+
+use crate::step;
+
+const BUILT: &str = "crates/review/built";
+/// Where Vite writes. The names are in `web/vite.config.ts`.
+const FRESH: &str = "target/web-app";
+const LIST: &str = "list.rs";
+const LICENCES: &str = "licences.txt";
+const ENTRY: &str = "app/main.tsx";
+
+/// How many bytes may come before a page can be read, packed with gzip. Raising it needs the owner.
+const FIRST_LOAD: usize = 200_000;
+/// The same for a part that comes later, such as the editor.
+const LATER_LOAD: usize = 160_000;
+
+/// The files of a build by their names.
+type Files = BTreeMap<String, Vec<u8>>;
+
+/// Builds the app and puts it into the program.
+pub fn write(root: &Path) -> Result<(), String> {
+    let fresh = build(root)?;
+    let folder = root.join(BUILT);
+    let said = |error: std::io::Error| format!("{BUILT}: {error}");
+    let old = read(&folder)?;
+    fs::create_dir_all(&folder).map_err(said)?;
+    for name in old.keys().filter(|name| !fresh.contains_key(*name)) {
+        fs::remove_file(folder.join(name)).map_err(said)?;
+    }
+    for (name, bytes) in fresh.iter().filter(|(name, bytes)| old.get(*name) != Some(bytes)) {
+        fs::write(folder.join(name), bytes).map_err(said)?;
+    }
+    println!("{BUILT} has {} files", fresh.len());
+    Ok(())
+}
+
+/// Builds the app again and fails if the program has something else.
+pub fn compare(root: &Path) -> Result<(), String> {
+    if !root.join("web/node_modules/.bin/vite").exists() {
+        let missing = "== app\nThe packages below `web` are not installed, so the files of the app were not \
+                       compared with their source";
+        // The owner has not allowed the download there yet: see `.github/workflows/verify.yml`.
+        if std::env::var_os("CI").is_some() {
+            println!("{missing}. This is known here, and it is NOT a pass.");
+            return Ok(());
+        }
+        return Err(format!("{missing}: run `pnpm install`"));
+    }
+    let wrong = differences(&read(&root.join(BUILT))?, &build(root)?);
+    if wrong.is_empty() { Ok(()) } else { Err(wrong.join("\n")) }
+}
+
+fn differences(built: &Files, fresh: &Files) -> Vec<String> {
+    let names: BTreeSet<_> = built.keys().chain(fresh.keys()).collect();
+    let judge = |name: &&String| {
+        let problem = match (built.get(*name), fresh.get(*name)) {
+            (Some(one), Some(other)) if one == other => return None,
+            (Some(_), Some(_)) => "is not what its source gives",
+            (Some(_), None) => "comes from no source",
+            _ => "is missing",
+        };
+        Some(format!("{BUILT}/{name} {problem}: run `cargo xtask app`, and never change it by hand"))
+    };
+    names.iter().filter_map(judge).collect()
+}
+
+fn build(root: &Path) -> Result<Files, String> {
+    step(root, "app types", "web/node_modules/.bin/tsc", &["--noEmit", "--project", "web"])?;
+    step(root, "app tests", "web/node_modules/.bin/vitest", &["run", "--root", "web", "--reporter", "dot"])?;
+    step(root, "app", "web/node_modules/.bin/vite", &["build", "web", "--logLevel", "warn"])?;
+    let mut files = read(&root.join(FRESH))?;
+    let manifest = files.remove("manifest.json").ok_or("Vite wrote no manifest.json")?;
+    let manifest: Value = serde_json::from_slice(&manifest).map_err(|error| error.to_string())?;
+    let loads = Loads::read(&manifest)?;
+    let sizes = packed(&root.join(FRESH))?;
+    let heavy = loads.too_heavy(&sizes);
+    if !heavy.is_empty() {
+        return Err(heavy.join("\n"));
+    }
+    files.insert(LICENCES.into(), licences(root)?.into());
+    let list = list(&loads, &files);
+    files.insert(LIST.into(), list.into());
+    Ok(files)
+}
+
+fn read(folder: &Path) -> Result<Files, String> {
+    if !folder.exists() {
+        return Ok(Files::new());
+    }
+    let files = crate::notes::plain_files(folder).map_err(|error| error.to_string())?;
+    let read = |file: std::path::PathBuf| {
+        let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        fs::read(&file).map(|bytes| (name, bytes)).map_err(|error| format!("{}: {error}", file.display()))
+    };
+    files.into_iter().map(read).collect()
+}
+
+/// Which files belong together.
+struct Loads {
+    script: String,
+    styles: BTreeSet<String>,
+    /// What comes with the page, then each part that comes later, by its source.
+    first: BTreeSet<String>,
+    later: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Loads {
+    fn read(manifest: &Value) -> Result<Self, String> {
+        let entry = &manifest[ENTRY];
+        let script = entry["file"].as_str().ok_or_else(|| format!("Vite built nothing from {ENTRY}"))?;
+        let mut styles = BTreeSet::new();
+        let first = together(manifest, ENTRY, &mut styles);
+        let is_later = |one: &Value| one["isDynamicEntry"] == true;
+        let later = manifest.as_object().into_iter().flatten().filter(|(_, one)| is_later(one));
+        let later = later.map(|(source, _)| {
+            let all = together(manifest, source, &mut BTreeSet::new());
+            (source.clone(), all.difference(&first).cloned().collect())
+        });
+        let later = later.collect();
+        Ok(Self { script: script.to_owned(), styles, first, later })
+    }
+
+    fn too_heavy(&self, sizes: &BTreeMap<String, usize>) -> Vec<String> {
+        let judge = |what: &str, files: &BTreeSet<String>, most: usize| {
+            let size: usize = files.iter().filter_map(|file| sizes.get(file)).sum();
+            println!("{what}: {size} bytes packed, of {most}");
+            let over = size.checked_sub(most).filter(|over| *over > 0)?;
+            let each: Vec<_> = files
+                .iter()
+                .map(|file| format!("{file} {}", sizes.get(file).copied().unwrap_or(0)))
+                .collect();
+            Some(format!("{what} is {over} bytes over its budget of {most}: {}", each.join(", ")))
+        };
+        let first = judge("the first load", &self.first, FIRST_LOAD);
+        first
+            .into_iter()
+            .chain(self.later.iter().filter_map(|(source, files)| judge(source, files, LATER_LOAD)))
+            .collect()
+    }
+}
+
+/// A file with everything that it needs at once.
+fn together(manifest: &Value, source: &str, styles: &mut BTreeSet<String>) -> BTreeSet<String> {
+    let (mut found, mut next, mut seen) = (BTreeSet::new(), vec![source], BTreeSet::new());
+    while let Some(source) = next.pop() {
+        if !seen.insert(source) {
+            continue;
+        }
+        let texts =
+            |name: &str| manifest[source][name].as_array().into_iter().flatten().filter_map(Value::as_str);
+        found.extend(manifest[source]["file"].as_str().map(str::to_owned));
+        styles.extend(texts("css").map(str::to_owned));
+        found.extend(texts("css").map(str::to_owned));
+        next.extend(texts("imports"));
+    }
+    found
+}
+
+/// How many bytes each file has when it is packed. Node does it, because nothing else here can.
+fn packed(folder: &Path) -> Result<BTreeMap<String, usize>, String> {
+    const SCRIPT: &str = "const fs = require('fs'), zlib = require('zlib'), at = process.argv[1]; \
+                          console.log(JSON.stringify(Object.fromEntries(fs.readdirSync(at).map((name) => \
+                          [name, zlib.gzipSync(fs.readFileSync(at + '/' + name)).length]))))";
+    let said = Command::new("node").args(["-e", SCRIPT]).arg(folder).output();
+    let said = said.map_err(|error| format!("`node` did not start: {error}"))?;
+    serde_json::from_slice(&said.stdout).map_err(|_| String::from_utf8_lossy(&said.stderr).into_owned())
+}
+
+/// The licence texts of every package that is in the app.
+fn licences(root: &Path) -> Result<String, String> {
+    let list = fs::read_to_string(root.join("web/packages.json")).map_err(|error| error.to_string())?;
+    let list: Value = serde_json::from_str(&list).map_err(|error| error.to_string())?;
+    let store = root.join("node_modules/.pnpm");
+    let installed: Vec<String> = fs::read_dir(&store)
+        .map_err(|error| format!("{}: {error}", store.display()))?
+        .filter_map(|one| Some(one.ok()?.file_name().to_string_lossy().into_owned()))
+        .collect();
+    let mut all = String::from("The app that runs in the browser holds these packages.\n");
+    for one in list.as_array().into_iter().flatten().filter(|one| one["in"] == "app") {
+        let (name, version) = (one["name"].as_str().unwrap_or(""), one["version"].as_str().unwrap_or(""));
+        let folder = format!("{}@{version}", name.replace('/', "+"));
+        let is_it = |other: &&String| **other == folder || other.starts_with(&format!("{folder}_"));
+        let folder =
+            installed.iter().filter(is_it).min().ok_or(format!("{name} {version} is not installed"))?;
+        let folder = store.join(folder).join("node_modules").join(name);
+        let files = crate::notes::plain_files(&folder).map_err(|error| error.to_string())?;
+        let mut texts: Vec<_> = files
+            .into_iter()
+            .filter(|file| {
+                let name = file.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+                name.contains("licen") || name.starts_with("notice")
+            })
+            .collect();
+        texts.sort();
+        if texts.is_empty() {
+            return Err(format!("{name} {version} has no licence text, and the app has to carry it"));
+        }
+        all += &format!("\n==== {name} {version} ({}) ====\n", one["licence"].as_str().unwrap_or(""));
+        for text in texts {
+            let text = fs::read_to_string(&text).map_err(|error| error.to_string())?;
+            all += &format!("\n{}\n", text.replace("\r\n", "\n").trim());
+        }
+    }
+    Ok(all)
+}
+
+/// The files as Rust.
+fn list(loads: &Loads, files: &Files) -> String {
+    let styles: Vec<_> = loads.styles.iter().map(|name| format!("{name:?}")).collect();
+    let files: String =
+        files.keys().map(|name| format!("    ({name:?}, include_bytes!({name:?})),\n")).collect();
+    format!(
+        "// Written by `cargo xtask app`. Never change it by hand.\n\n\
+         /// The script that a page of the app starts with.\n\
+         pub const SCRIPT: &str = {:?};\n\
+         /// The styles that a page of the app starts with.\n\
+         pub const STYLES: &[&str] = &[{}];\n\
+         /// Every built file by its name.\n\
+         pub const FILES: &[(&str, &[u8])] = &[\n{files}];\n",
+        loads.script,
+        styles.join(", "),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn files(all: &[(&str, &str)]) -> Files {
+        all.iter().map(|(name, text)| ((*name).to_owned(), text.as_bytes().to_vec())).collect()
+    }
+
+    /// Scenario: web-build: Someone forgot to build
+    #[test]
+    fn a_changed_source_names_every_file_that_is_old() {
+        let built = files(&[("list.rs", "1"), ("main-A.js", "one")]);
+        let wrong = differences(&built, &files(&[("list.rs", "2"), ("main-B.js", "two")]));
+        assert_eq!(wrong.len(), 3, "{wrong:?}");
+        for (one, name) in
+            wrong.iter().zip(["list.rs is not", "main-A.js comes from no", "main-B.js is missing"])
+        {
+            assert!(one.contains(name) && one.contains("run `cargo xtask app`"), "{one}");
+        }
+    }
+
+    /// Scenario: web-build: Someone changed a built file by hand
+    #[test]
+    fn one_changed_byte_is_named() {
+        let fresh = files(&[("list.rs", "1"), ("main-A.js", "one")]);
+        assert!(differences(&fresh, &fresh).is_empty());
+        let wrong = differences(&files(&[("list.rs", "1"), ("main-A.js", "onE")]), &fresh);
+        assert_eq!(wrong.len(), 1);
+        assert!(
+            wrong[0].starts_with("crates/review/built/main-A.js is not what its source gives"),
+            "{wrong:?}"
+        );
+    }
+
+    fn manifest() -> Value {
+        json!({
+            "app/main.tsx": {"file": "main-A.js", "css": ["main-A.css"], "isEntry": true, "imports": ["_shared.js"],
+                "dynamicImports": ["app/page/editor/index.ts"]},
+            "_shared.js": {"file": "shared-B.js", "css": ["shared-B.css"], "imports": ["_shared.js"]},
+            "app/page/editor/index.ts": {"file": "editor-C.js", "isDynamicEntry": true, "imports": ["_shared.js"]},
+        })
+    }
+
+    #[test]
+    fn a_page_starts_with_all_that_it_needs_at_once() {
+        let loads = Loads::read(&manifest()).unwrap();
+        assert_eq!(loads.script, "main-A.js");
+        assert_eq!(loads.styles.iter().collect::<Vec<_>>(), ["main-A.css", "shared-B.css"]);
+        let written = list(&loads, &files(&[("main-A.js", "")]));
+        assert!(written.contains("(\"main-A.js\", include_bytes!(\"main-A.js\"))"), "{written}");
+        assert!(Loads::read(&json!({})).is_err());
+    }
+
+    /// The size of a file that both need counts only for the first load.
+    #[test]
+    fn a_load_that_is_too_heavy_is_named_with_its_files() {
+        let loads = Loads::read(&manifest()).unwrap();
+        let sizes = |main: usize, editor: usize| {
+            let all = [("main-A.js", main), ("shared-B.js", 100_000), ("editor-C.js", editor)];
+            all.into_iter().map(|(name, size)| (name.to_owned(), size)).collect()
+        };
+        assert!(loads.too_heavy(&sizes(100_000, 160_000)).is_empty());
+        let wrong = loads.too_heavy(&sizes(100_007, 160_009));
+        assert_eq!(wrong.len(), 2, "{wrong:?}");
+        assert!(
+            wrong[0].contains("the first load is 7 bytes over") && wrong[0].contains("shared-B.js 100000")
+        );
+        assert!(wrong[1].contains("editor/index.ts is 9 bytes over"), "{wrong:?}");
+    }
+}

@@ -1,5 +1,6 @@
 //! The repository's own checks. `cargo xtask verify` runs everything a change must pass.
 
+mod app;
 mod boundaries;
 mod checks;
 mod notes;
@@ -30,9 +31,11 @@ fn main() -> ExitCode {
     let done = match command.as_str() {
         "verify" => verify(&root),
         "check" => run_checks(&root),
+        "app" if env::args().nth(2).as_deref() == Some("--check") => app::compare(&root),
+        "app" => app::write(&root),
         "index" => notes::write_index(&root).map_err(|error| error.to_string()),
         "archive" => archive(&root, env::args().nth(2)),
-        _ => Err("usage: cargo xtask verify | check | index | archive <change>".into()),
+        _ => Err("usage: cargo xtask verify | check | app [--check] | index | archive <change>".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
@@ -70,6 +73,7 @@ fn verify(root: &Path) -> Result<(), String> {
     )?;
     println!("== checks");
     run_checks(root)?;
+    app::compare(root)?;
     step(root, "tests", "cargo", &["test", "--quiet", "--workspace", "--locked"])?;
     let openspec = root.join("node_modules/.bin/openspec");
     if !openspec.exists() {
