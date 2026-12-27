@@ -57,7 +57,7 @@ pub use folder::{
     rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
 };
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
-pub use hints::{Around, Hint, Hints, MOST_HINTS, Why, hint_of_word, hints};
+pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};

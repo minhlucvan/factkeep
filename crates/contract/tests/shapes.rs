@@ -164,7 +164,9 @@ fn pages_and_what_people_say_about_them() {
             "id": "p-1", "name": "Stock left", "field": "stock", "was": ["left"], "type": "date_time",
             "choices": [{"id": "c-1", "word": "Done", "was": ["done"], "removed": true}], "other_side": "Teas",
             "means": "part_of", "unit": "EUR", "min": 0, "max": 99.5, "only_one": true, "removed": true,
+            "to": {"key": "types/product", "id": ID},
         }],
+        "gives": {"type": {"key": "types/product", "id": ID}},
         "views": [{
             "id": "v-1", "name": "Open", "layout": "table", "by": "p-1", "sort": [{"property": "p-1", "down": true}],
             "only": {"all": [ask, {"any": [ask]}, {"not": ask}]}, "hide": ["p-1"], "order": ["p-1"],

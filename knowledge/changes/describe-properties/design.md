@@ -164,7 +164,7 @@ A page holds a word, and no id. What the word means is what `keep-one-tree` says
 
 In `collection.views` of a folder: `gives`, the type of the pages below, or `nothing`. In a property: `means`, `to`, `unit`, `min`, `max`, `only_one`. All of them may be missing, so a file of today is right as it is. The format stays 2, because no program that writes 2 was ever released.
 
-**A reference to a type** is its id and the address as it was written. The id counts. If this space does not know the id, because the page was copied from another one, the address counts.
+**A reference to a type** is its id and the address as it was written. The id counts. If this space does not know the id, because the page was copied from another one, the address counts. If it knows the id and that type is in the trash, no other type steps in. If neither leads to a type, a folder gives none, and a relation gives no hint. A page without a type gets no hint at the end of a relation either: nobody said what it is.
 
 ### Two descriptions of one word
 
@@ -308,7 +308,7 @@ The numbers in TYPES.md compare two ways in SQL. Neither was compared with the l
 Agreed with the session of `keep-one-tree`. The list has one home, section 9 of the design there. In short: the tree, the ids, power and links between facts are theirs. Properties, collections, rules, types, ties, numbers and links in words are ours. In `lib.rs` of both crates and in `shapes.rs` each adds its own lines.
 
 - They put `types/` among the places with power, in their 1.5. We need no change there.
-- A reference to a type is their pointer to an item without a version, from their 1.4. Until it is there, 7.1 waits with `to` and `gives`, and with nothing else.
+- A reference to a type is their pointer to an item without a version, from their 1.4.
 - `Tree` says what an address means, and who else stood there. We take that as an argument, so 7.2 waits for no store.
 - We write the call in the try of a move that says what happens to types and gates, after their 3.4.
 - There a folder is a page with others below it, maybe without words of its own. "Folder" here means the same: the nearest folder that gives a type is the nearest page above that does.

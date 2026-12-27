@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Property};
+use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Pointer, Property, is_type};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -182,11 +182,31 @@ pub struct Collection {
     /// id of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pages: Vec<String>,
+    /// The type that the pages below this place have, if they do not say one themselves. Without it, the next place above
+    /// that says something counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gives: Option<Given>,
+}
+
+/// What a place gives the pages below it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Given {
+    /// This type.
+    Type(Pointer),
+    /// No type, whatever a place above it gives.
+    Nothing,
 }
 
 impl Default for Collection {
     fn default() -> Self {
-        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new(), pages: Vec::new() }
+        Self {
+            format: Self::FORMAT,
+            properties: Vec::new(),
+            views: Vec::new(),
+            pages: Vec::new(),
+            gives: None,
+        }
     }
 }
 
@@ -347,6 +367,7 @@ impl Collection {
                 })
             })
             .or_else(|| self.unclear_meaning())
+            .or_else(|| self.unclear_type())
             .or_else(|| {
                 let many = self.pages.len();
                 (many > Self::MOST_PAGES).then(|| {
@@ -379,6 +400,25 @@ impl Collection {
             }
         }
         None
+    }
+
+    fn unclear_type(&self) -> Option<String> {
+        let no_type = |to: &Pointer| {
+            let help = "a type stands at an address such as `types/product`";
+            (!is_type(&to.key)).then(|| format!("`{}` is no type: {help}", to.key))
+        };
+        let of_property = |property: &Property| {
+            let to = property.to.as_ref()?;
+            let is_link = property.kind == Some(FieldKind::Page);
+            let help =
+                || format!("the property `{}` cannot lead to pages: give it the type `page`", property.field);
+            no_type(to).or_else(|| (!is_link).then(help))
+        };
+        let given = match &self.gives {
+            Some(Given::Type(to)) => no_type(to),
+            Some(Given::Nothing) | None => None,
+        };
+        given.or_else(|| self.properties.iter().filter(|one| !one.removed).find_map(of_property))
     }
 
     /// The property with this meaning. `None` also if two have it, or if its kind does not fit: then nobody can say what

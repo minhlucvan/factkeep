@@ -102,6 +102,14 @@ The look and the order were written together with their tests. Their red run is 
 
 Written together with the tests. The red run is the plain answer, in which the newest value counts whether approved or not: `a_proposed_value_is_never_the_one_that_is_shown` and `only_the_places_that_said_the_same_change` failed.
 
+### A reference to a type, the rest of 7.1 and 7.4
+
+```text
+$ cargo test -p factkeep-contract
+a_folder_gives_a_type_and_a_property_leads_to_one ... FAILED
+unknown field `gives`, expected one of `format`, `properties`, `views`, `pages`
+```
+
 ## Green
 
 ### The shapes, 1.1
@@ -210,6 +218,10 @@ test result: ok. 6 passed; 0 failed
 ```
 
 12 breaks, among them the swap of approved and proposed. Two were not caught at first. One took away a check that another one does too, so it is gone. The other made links to other sites into ties, and has a test now.
+
+### A reference to a type, the rest of 7.1 and 7.4
+
+Six breaks, all caught: any page at the end is right, the address before the id, an unknown id means nothing, a type in the trash is given, a property of numbers leads to pages, any page is a type.
 
 ## Not run
 

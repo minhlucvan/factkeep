@@ -325,3 +325,24 @@ fn an_order_never_makes_the_views_unreadable() {
     assert!(long.clash().unwrap().contains("at most 1000"));
     assert_eq!(long.problem(), None, "it is read all the same");
 }
+
+/// Scenario: types: What gets no type from its folder
+/// Scenario: relations: A supplier that is a product
+#[test]
+fn a_folder_gives_a_type_and_a_property_leads_to_one() {
+    let read = |gives: Value, to: Value, kind: &str| -> Option<String> {
+        let property = json!({"id": "p-1", "field": "supplier", "type": kind, "to": to});
+        let data = json!({"format": 2, "gives": gives, "properties": [property]});
+        let read: Collection = Collection::from_data(data.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&read).unwrap(), data);
+        read.clash()
+    };
+    let to = |key: &str| json!({"key": key});
+    let given = |key: &str| json!({"type": {"key": key}});
+    assert_eq!(read(json!("nothing"), to("types/firm"), "page"), None);
+    assert_eq!(read(given("types/product"), to("types/firm"), "page"), None);
+    let clash = |gives, link, kind| read(gives, link, kind).unwrap();
+    assert!(clash(given("teas"), to("types/firm"), "page").contains("`teas` is no type"));
+    assert!(clash(given("types/product"), to("firms/ito"), "page").contains("`firms/ito` is no type"));
+    assert!(clash(given("types/product"), to("types/firm"), "number").contains("give it the type `page`"));
+}

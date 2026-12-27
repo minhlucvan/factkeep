@@ -42,7 +42,7 @@ pub use bundle::{
     ToolRequest, Trigger,
 };
 pub use collection::{
-    Ask, Collection, Condition, FieldKind, Layout, Only, Order, SavedView, Sort, Test, View, Views,
+    Ask, Collection, Condition, FieldKind, Given, Layout, Only, Order, SavedView, Sort, Test, View, Views,
     is_beside, is_views, place_of_views, views_of,
 };
 pub use edge::Edge;
