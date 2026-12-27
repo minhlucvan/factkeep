@@ -31,11 +31,11 @@ HERE = Path(__file__).resolve().parent
 SAME = "no difference shown"
 READERS, PAUSE = 20, 0.5  # who reads the table while others save, and the seconds between two looks
 AGENTS = 64  # requests of agents at the same time. A space works on 32
-OTHERS = 0.75  # so many cores may other programs use on average, or the part is marked `disturbed`
+OTHERS = 0.75  # so many cores may other programs use on average, if a rule that is not used yet should call it quiet
 SIZES = {
-    "tiny": {"pages": [20], "crowds": [(20, 10, 5, 2)], "first": (20, 2), "agents": (20, 10), "versions": [3], "times": 5, "others": 1000},  # for selftest.py
-    "short": {"pages": [1000, 5000], "crowds": [(1000, 100, 5, 6)], "first": (5000, 3), "agents": (5000, 15), "versions": [100], "times": 15, "others": OTHERS},
-    "long": {"pages": [1000, 5000, 20_000, 100_000], "crowds": [(5000, w, s, 12) for w in (10, 100, 1000) for s in (5, 40)], "first": (20_000, 5), "agents": (20_000, 100), "versions": [100, 500], "times": 30, "others": OTHERS},
+    "tiny": {"pages": [20], "crowds": [(20, 10, 5, 2)], "first": (20, 2), "agents": (20, 10), "versions": [3], "times": 5, "rest": 0.1},  # for selftest.py
+    "short": {"pages": [1000, 5000], "crowds": [(1000, 100, 5, 6)], "first": (5000, 3), "agents": (5000, 15), "versions": [100], "times": 15, "rest": 1.5},
+    "long": {"pages": [1000, 5000, 20_000, 100_000], "crowds": [(5000, w, s, 12) for w in (10, 100, 1000) for s in (5, 40)], "first": (20_000, 5), "agents": (20_000, 100), "versions": [100, 500], "times": 30, "rest": 1.5},
 }
 
 
@@ -338,14 +338,26 @@ def worked():
     return [user, nice, kernel + irq + soft]
 
 
-def measured(name, program, size):
-    """One part, and how many cores other programs used meanwhile. A server and the watchers have ended by then, so their time counts as ours."""
-    before, begun, ours, all_of_it = ruler(), now(), sum(os.times()[:4]), worked()
-    result = PARTS[name](program, size)
+def others(work):
+    """Does this work, and gives its result, its seconds, and how many cores we and all others used meanwhile. A server and watchers that have ended count as ours."""
+    begun, ours, everybody = now(), sum(os.times()[:4]), worked()
+    result = work()
     ours, took = sum(os.times()[:4]) - ours, now() - begun
-    everybody = sum((after - early) % 2**32 for early, after in zip(all_of_it, worked())) / os.sysconf("SC_CLK_TCK")  # macOS counts in 32 bits, and begins again
-    others = round(max(0, everybody - ours) / took, 2)
-    return {"took_s": round(took, 1), "rulers": [before, ruler()], "ours": round(ours / took, 2), "others": others, "disturbed": others > size["others"], "result": result}
+    everybody = sum((after - early) % 2**32 for early, after in zip(everybody, worked())) / os.sysconf("SC_CLK_TCK")  # macOS counts in 32 bits, and begins again
+    return result, took, round(ours / took, 2), round(max(0, everybody - ours) / took, 2)
+
+
+def measured(name, program, size):
+    """One part. Just before it we do nothing for a moment and count what others use then. Both counts are shown, and nothing is judged with them: see README.md."""
+    before = ruler()
+    _, _, _, rest = others(lambda: time.sleep(size["rest"]))
+    result, took, ours, during = others(lambda: PARTS[name](program, size))
+    return {"took_s": round(took, 1), "rulers": [before, ruler()], "ours": ours, "others_at_rest": rest, "others": during, "result": result}
+
+
+def busy_computer(one):
+    """A rule that is NOT used yet: others worked before the part, or much more during it. selftest.py tries it, and says when it can be used."""
+    return one["others_at_rest"] > OTHERS or one["others"] - one["others_at_rest"] > OTHERS
 
 
 # ---------- two builds
@@ -376,39 +388,34 @@ def judge(pairs):
     return "faster" if all(new < old for old, new in pairs) and middle < 1 else SAME
 
 
-def pairs_of(name, old, new, size, wanted=5, most=8):
-    """Runs both in turns, first one and then the other, until enough pairs were not disturbed."""
-    good, all_pairs = [], []
-    while len(good) < wanted and len(all_pairs) < most:
-        order = ("old", "new") if len(all_pairs) % 2 == 0 else ("new", "old")
-        pair = {which: measured(name, old if which == "old" else new, size) for which in order}
-        pair["disturbed"] = any(pair[which]["disturbed"] for which in order)
-        all_pairs.append(pair)
-        good += [] if pair["disturbed"] else [pair]
-    return good if len(good) == wanted else None, all_pairs
+def pairs_of(name, old, new, size, wanted=5):
+    """Runs both in turns, first one and then the other."""
+    return [{which: measured(name, old if which == "old" else new, size) for which in (("old", "new") if turn % 2 == 0 else ("new", "old"))} for turn in range(wanted)]
 
 
 def compare(old, new, names, size, say):
     compared, runs = {}, {}
     for name in names:
-        good, runs[name] = pairs_of(name, old, new, size)
+        good = runs[name] = pairs_of(name, old, new, size)
         values = lambda pairs: {key: [(numbers(name, p["old"]["result"])[key], numbers(name, p["new"]["result"])[key]) for p in pairs] for key in numbers(name, pairs[0]["old"]["result"])}
-        if not good:
-            compared[name] = {"words": "disturbed: the computer was too busy to say anything"}
-            say(f"{name}: disturbed")
-            continue
         once = values(good)
         words = {key: judge(pairs) for key, pairs in once.items()}
         if any(word != SAME for word in words.values()):  # with so many numbers, chance alone makes one look different now and then
-            good, again = pairs_of(name, old, new, size)
-            runs[name] += again
-            twice = values(good) if good else {}
-            words = {key: word if word == SAME or key in twice and judge(twice[key]) == word else SAME for key, word in words.items()}
+            again = pairs_of(name, old, new, size)
+            runs[name] = good + again
+            twice = values(again)
+            words = {key: word if word == SAME or judge(twice[key]) == word else SAME for key, word in words.items()}
         for key, pairs in once.items():
             ratios = [new / old if old else 1 for old, new in pairs]
             compared[key] = {"words": words[key], "old": statistics.median(o for o, _ in pairs), "new": statistics.median(n for _, n in pairs), "could_see": f"{100 * max(0.1, 1 - min(ratios), max(ratios) - 1):.0f}%"}
             say(f"{key}: {words[key]}, {compared[key]['old']} and {compared[key]['new']}")
+        say(f"{name}: others used {used([one for pair in runs[name] for one in pair.values()])}")
     return compared, runs
+
+
+def used(ones):
+    rest, during = ([one[k] for one in ones] for k in ("others_at_rest", "others"))
+    return f"{min(rest)} to {max(rest)} cores just before, and {min(during)} to {max(during)} during it"
 
 
 # ---------- the command
@@ -437,8 +444,8 @@ def show(record):
     found, marks = {}, []
     for n, run in enumerate(record["runs"], 1):
         for name, one in run.items():
-            if one["disturbed"]:
-                marks.append(f"run {n}, {name}: disturbed, rulers {[r['processor_ms'] for r in one['rulers']]} ms, load {[r['load'] for r in one['rulers']]}" + (f", others used {one['others']} cores" if "others" in one else ""))
+            if "others" in one:
+                marks.append(f"run {n}, {name}: others used " + (f"{one['others_at_rest']} cores just before, and " if "others_at_rest" in one else "") + f"{one['others']} during it. We used {one['ours']}")
             if name == "first":
                 marks += [f"run {n}, first, {way}: {len(got['slow'])} slow tables of {got['table']['n']}, at second {sorted({s for s, _ in got['slow']})}, the usual one {got['table']['p50']} ms, the slowest {got['table']['max']} ms" for way, got in one["result"].items()]
                 continue
@@ -482,7 +489,7 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     if subprocess.run(["git", "check-ignore", "-q", str(out)], cwd=out.parent, capture_output=True).returncode == 0:
         raise SystemExit("Git would ignore this result, and then only this computer has it: use another place, or change .gitignore")
-    record = {"format": 1, "what": given.what, "size": kind, "commit": given.commit, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "system": f"{platform.system()} {platform.release()} {platform.machine()}", "cores": os.cpu_count(), "python": platform.python_version()}
+    record = {"format": 2, "what": given.what, "size": kind, "commit": given.commit, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "system": f"{platform.system()} {platform.release()} {platform.machine()}", "cores": os.cpu_count(), "python": platform.python_version()}
     say = lambda words: print(words, file=sys.stderr, flush=True)
     if given.what == "compare":
         record |= {"old_commit": given.old_commit, "programs": {"old": fingerprint(given.old), "new": fingerprint(given.new)}}
@@ -493,7 +500,7 @@ def main():
             run = {}
             for name in names:
                 run[name] = measured(name, given.bin, SIZES[kind])
-                say(f"run {n}, {name}: {run[name]['took_s']} s{', disturbed' if run[name]['disturbed'] else ''}")
+                say(f"run {n}, {name}: {run[name]['took_s']} s")
             record["runs"].append(run)
     out.write_text(json.dumps(record, indent=1) + "\n")
     show(record)

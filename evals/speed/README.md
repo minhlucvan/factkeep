@@ -28,11 +28,10 @@ python3 evals/speed/speed.py run --long --runs 1 --bin target/release/factkeep
 python3 evals/speed/speed.py compare --old OLD_PROGRAM --old-commit ID --new target/release/factkeep
 ```
 
-Both programs run in turns, five pairs for each part. That takes 5 to 15 minutes. The words are fixed:
+Both programs run in turns, five pairs for each part. That takes 5 to 15 minutes, and a full computer makes the pairs differ more, so less is found. The words are fixed:
 
 - **"slower" or "faster"** needs a difference of at least 10% and of 2 (ms, MB or KB), in the same direction in all five pairs, and the same again in five new pairs.
 - **"no difference shown"** is everything else. `could see` says how large a difference had to be to show in these pairs.
-- **"disturbed"** means that the computer was too busy, and that nothing is said.
 
 Never compare numbers from two computers or two days. Build the old commit again.
 
@@ -49,14 +48,15 @@ Never compare numbers from two computers or two days. Build the old commit again
 
 ## How to read it
 
-- **A part is `disturbed`** if programs that are not ours used more than three quarters of one core on average while it ran. Such numbers are shown, and prove little. The `rulers` in a file are the same small work before and after. They judge nothing. **This mark is not proven yet:** we could not show that our own load gives none.
+- **"others used"** is how many cores all programs that are not ours used: for a moment just before the part, when we do nothing, and during it. **Read it yourself: the command judges nothing with it.** Much before the part means a busy computer. Much more during it can be other programs, or work of the system for us. We cannot tell these apart yet. `selftest.py` tries a rule for it, and says `OPEN` as long as the rule does not hold.
+- The `rulers` in a file are the same small work before and after. They judge nothing either. Files with `"format": 1` still have the old mark `disturbed`. It was wrong both ways, so do not read it as a finding.
 - **"about this program"** means that our own lateness was more than 5 ms and more than a tenth of that number. Then the number says nothing about the server.
 - The slowest hundredth is kept in the file only where there are 100 values, and is never compared.
 - A save that is refused, or news that does not arrive, is shown under the numbers.
 
 ## Files
 
-`waits.py` shows where the time of a person goes among busy agents. `routes.py` alone knows the addresses of the server. `results/` holds each result as one file, without the name of the computer or a path. The command refuses a place that Git ignores.
+`cheap.py` says what one small request costs the server. `waits.py` shows where the time of a person goes among busy agents. `routes.py` alone knows the addresses of the server. `results/` holds each result as one file, without the name of the computer or a path. The command refuses a place that Git ignores.
 
 ## Results
 
@@ -92,7 +92,7 @@ No `cargo` or `rustc` ran, and the load was 2 to 3. **All parts have the mark `d
 
 Opening and saving among agents got faster in all eight pairs. In `crowd`, `pages`, `history` and `app` nothing differs by our rule.
 
-**Opening still takes about 80 times as long as without agents (2.0 ms).** `waits.py` shows where the time goes, in `8251294`:
+**Opening still takes about 80 times as long as without agents (2.0 ms).** `cheap.py` says what one small request costs the server. `waits.py` shows where the time goes, in `8251294`:
 
 | Searches under way | 0 | 4 | 8 | 16 | 32 | 64 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -106,5 +106,27 @@ More searches at once do not give more answers: they run one after the other, on
 **The three runs on `1c6f9e1`** agree for `agents` (open 304 to 316 ms, save 111 to 122 ms). For `crowd` they do not (a table 10 to 24 ms), so they are no good starting numbers.
 
 **Slow tables:** if 20 people ask at once for a list that nobody has opened yet, the slowest waits 244 to 259 ms. If one person opened it first, 92 to 114 ms, and saves change nothing about that. It was the same in the three runs before.
+
+### What a cheap request costs, `/v1/me`
+
+Measured on a busy computer, so only the shares count, and not the numbers themselves. Microseconds of the server's processor time, the lower quarter of ten rounds in turns:
+
+| `1c6f9e1` | `8251294` | `87243a0` |
+| --- | --- | --- |
+| 116 | 119 | 123 |
+
+**An earlier hint was wrong:** 26,600 answers a second before and 16,800 after. The start of the asking program was counted as time in which it asked, and that was measured only once. `8251294` costs about the same as `1c6f9e1`.
+
+Then one program from `87243a0`, changed in a copy so that one part can be left out. 20 rounds in turns:
+
+| Left out | Processor time |
+| --- | --- |
+| Nothing, the same program again | -1% |
+| Handing over to another thread, three times for each request | **-29%** |
+| The mark of the answer (`ETag`) | -5% |
+| The number of the protocol | -3% |
+| All other addresses of the table | -3% |
+
+The last two are hardly more than the noise. In a round before with 8 turns, the places to work and the log were not clearly different either. **So only the change of threads is worth a look.** It is as old as `1c6f9e1`. Simply leaving it out is no repair, because then a slow disk holds up everybody.
 
 **The rough numbers in the architecture proposal are replaced** where a number stands here. For many people, use only a comparison in turns. The rough ones should not be used. They came from two scripts with these faults: one process played all 1,000 watchers, a late save delayed the next one, and 20 people asked at once for a list that nobody had opened yet.

@@ -21,9 +21,9 @@ All from outside, over HTTP, as a person or an agent meets it. One file, `routes
 
 ## A busy computer
 
-- **Other programs are counted.** For each part, the processor time of all programs together, less our own, gives the cores that others used. macOS and Linux keep that count, also for programs that have ended.
+- **Other programs are counted,** for a moment just before each part and during it. The processor time of all programs together, less our own, gives the cores that others used. macOS and Linux keep that count, also for programs that have ended.
 - Before and after each part a **ruler** also runs: the same small work for the processor and for the disk. It is shown, and judges nothing.
-- If others used more than three quarters of one core on average, the part is marked `disturbed`. It is shown, never dropped, and `compare` says nothing about it. **First the ruler gave this mark, and that was wrong both ways:** it marked our own watchers on a quiet computer, and missed builds while a part ran.
+- **We print the counts and judge nothing with them.** Two rules for a mark `disturbed` were wrong. The first compared the ruler before and after: it marked our own watchers and missed builds. The second allowed others three quarters of a core, and marked our own load on a quiet computer. A third one, with the count at rest, is tried by `selftest.py`. It is used only after it held on a quiet computer.
 - We show the lowest and the highest run beside the middle one. No number stands alone.
 
 ## Comparing a step with the one before

@@ -7,6 +7,7 @@ import random
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -107,19 +108,34 @@ def judged():
     say(s.judge([(1.0, 1.8)] * 5) == s.SAME, "a difference below 2 ms is not named")
 
 
-def marked():
-    """The mark `disturbed`: our own load gives none, and another program that works gives one, also if it ends before the part does."""
+def counted():
+    """What others use is counted. And a rule for a busy computer is tried, which speed.py does not use before both lines of it are true on a quiet computer."""
     import speed as s
     size = {**s.SIZES["short"], "crowds": [(200, 50, 5, 3)]}
-    spin = "import time\nend = time.time() + 2.5\nwhile time.time() < end: pass"
-    tries = []
-    while len(tries) < 5 and not (tries and not tries[-1]["disturbed"]):  # something else may work just now
-        tries.append(s.measured("crowd", str(FAKE), size))
-    seen = lambda one: f"{one.get('others', '?')} cores of others"
-    say(not tries[-1]["disturbed"], f"our own load gives no mark, in try {len(tries)}: {seen(tries[-1])}" + (". Is the computer busy? Then this cannot be shown" if tries[-1]["disturbed"] else ""))
-    subprocess.run(["/bin/sh", "-c", '"$0" -c "$1" & "$0" -c "$1" &', sys.executable, spin])  # the shell ends at once, so these are no children of ours
-    both = s.measured("crowd", str(FAKE), size)
-    say(both["disturbed"], f"two other programs that work for a moment give a mark: {seen(both)}")
+    spin = "import sys, time\nend = time.time() + 2\nwhile time.time() < end: pass\nopen(sys.argv[1], 'a').write(f'{time.process_time()}\\n')"
+
+    def foreign():
+        subprocess.run(["/bin/sh", "-c", " ".join(['"$0" -c "$1" "$2" &'] * 3), sys.executable, spin, str(said)])  # the shell ends at once, so these are no children of ours
+
+    with tempfile.TemporaryDirectory() as place:
+        said = Path(place) / "said"  # what the programs themselves say they used. That holds on a full computer too
+        spent = lambda took: sum(map(float, said.read_text().split())) / took
+        _, took, ours, _ = s.others(lambda: subprocess.run([sys.executable, "-c", spin, str(said)]))
+        say(0.9 * spent(took) < ours < 1.5 * spent(took), f"a program that we start counts as ours: {ours} cores, and it says {spent(took):.2f}")
+        said.unlink()
+
+        def wait():
+            foreign()
+            while not said.exists() or len(said.read_text().split()) < 3:
+                time.sleep(0.05)
+        _, took, ours, theirs = s.others(wait)
+        say(theirs > 0.9 * spent(took) and ours < 0.2, f"three programs that are not ours count as others: {theirs} cores, and they say {spent(took):.2f}. Ours: {ours}")
+        quiet = s.measured("crowd", str(FAKE), size)
+        foreign()
+        loud = s.measured("crowd", str(FAKE), size)
+    seen = lambda one: f"{one['others_at_rest']} cores of others at rest, {one['others']} during it"
+    works = not s.busy_computer(quiet) and s.busy_computer(loud)
+    print(f"{'ok  ' if works else 'OPEN'}  the rule for a busy computer: only our own load: {seen(quiet)}. With three other programs: {seen(loud)}{'' if works else '. It is not used'}", flush=True)
 
 
 def kept():
@@ -136,7 +152,7 @@ def kept():
 
 if __name__ == "__main__":
     judged()
-    marked()
+    counted()
     kept()
     with tempfile.TemporaryDirectory() as folder:
         measured(folder)

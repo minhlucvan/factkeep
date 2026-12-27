@@ -108,7 +108,7 @@ ok    folder, fault `oldname`: 75 of 80, short in ['moved'], 5 bad, 0 missing, 7
 
 `selftest.py` and `gradertest.py` of `evals/swarm` are green as before.
 
-## The mark `disturbed`, repaired
+## The mark `disturbed`, tried twice and taken away
 
 Red, with the old rule, three times while other sessions were building. It missed two working programs twice, and never noticed the builds:
 
@@ -139,7 +139,15 @@ FAIL  our own load gives no mark, in try 5: 1.01 cores of others. Is the compute
 ok    two other programs that work for a moment give a mark: 1.74 cores of others
 ```
 
-**So this mark is not good enough to judge with.** What is missing is the same count on the computer at rest, just before each part.
+**So this mark is not good enough to judge with.** What was missing is the same count on the computer at rest, just before each part.
+
+**Since then no mark is given at all.** The count at rest is taken just before each part, and both counts are shown. The self-test proves the counting, also on a full computer, and tries a rule that nothing uses yet:
+
+```text
+ok    a program that we start counts as ours: 0.91 cores, and it says 0.92
+ok    three programs that are not ours count as others: 9.24 cores, and they say 2.22. Ours: 0.0
+OPEN  the rule for a busy computer: only our own load: 7.73 cores of others at rest, 8.92 during it. With three other programs: 9.24 cores of others at rest, 6.07 during it. It is not used
+```
 
 ## The part `agents`
 
