@@ -117,7 +117,7 @@ All of these are guesses, and the trial measures them.
 
 ## Decisions
 
-- **JavaScript, and one language only.** Rejected: letting each author choose. Every language would need its own box, its own limits and its own guide. Reversed if the trial shows that agents make clearly fewer mistakes with another one.
+- **JavaScript, and one language only.** Rejected: letting each author choose. Every language would need its own box, its own limits and its own guide. The owner chose JavaScript on 28 December 2026, without a comparison. Reversed if agents often fail to write right scripts in real use.
 - **The box may be on the server.** The owner allowed it on 27 December 2026. Rejected: only at a runner. Then a mandate could check nothing while a laptop is closed. Reversed at the first flaw that passes both WebAssembly and the process: then the box moves to the runner, and scripts stay as they are.
 - **A question with a script needs no yes.** It reads what its asker may read, and changes nothing. Rejected: a yes for every script, because the owner wants people asked only when it matters.
 - **Scripts live in the bundles of a space, and Git is a copy.** The owner accepted this on 28 December 2026. Rejected: Git as the home, because rights and approval would then stand in two places. Reversed if people review most scripts in Git anyway.
@@ -140,5 +140,5 @@ All of these are guesses, and the trial measures them.
 ## For the owner
 
 1. **May the server run scripts in such a box?** Answered on 27 December 2026: yes. The four walls are a condition of it.
-2. **Is JavaScript right?** The plan says yes, because agents and most people know it. You named Lua too, and it would fit the same box.
+2. **Is JavaScript right?** Answered on 28 December 2026: yes. So the paid comparison with Lua is not made.
 3. **When should this be built?** The plan says after 0.1 and after `accept-by-mandate` with its built-in rules. Those rules and built-in sums may already cover much. Building begins when three real scripts are waiting that they cannot replace.

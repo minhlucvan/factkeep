@@ -10,7 +10,7 @@ title: Small scripts run in a box that reaches nothing, and only after cheaper s
 
 ## Decision
 
-Proposed on 27 December 2026 with the change `run-scripts-in-a-box`. **The owner allowed scripts in such a box on the server the same day.** The engine and the rest are not accepted yet, and nothing is built.
+Proposed on 27 December 2026 with the change `run-scripts-in-a-box`. **The owner allowed scripts in such a box on the server the same day.** The owner chose JavaScript on 28 December 2026. What runs the WebAssembly waits for the trial, and nothing is built.
 
 - **One language, JavaScript, run by QuickJS inside WebAssembly.** Wasmi runs the WebAssembly, unless a trial shows that it is too slow.
 - **A script gets values and gives values.** It has no files, network, clock, chance, store or key, and the same input gives the same answer.
