@@ -19,7 +19,7 @@ const emptyIn = ($at: ResolvedPos): string | undefined => {
 };
 
 /** What the page draws beside its own parts, as the design does: which lists are to-dos, and what an empty part says. */
-export function looks(state: EditorState, writes: boolean): Decoration[] {
+export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<number> = new Set()): Decoration[] {
   const {
     doc,
     selection: { $from },
@@ -28,6 +28,7 @@ export function looks(state: EditorState, writes: boolean): Decoration[] {
   doc.descendants((node, at) => {
     if (node.type.name === "bulletList" && node.firstChild?.attrs["done"] !== null) all.push(Decoration.node(at, at + node.nodeSize, { "data-type": "taskList" }));
     if (node.isText) {
+      if (node.marks.some(({ type, attrs }) => type.name === "value" && moved.has(Number(attrs["cite"])))) all.push(Decoration.inline(at, at + node.nodeSize, { class: "new" }));
       // Nobody sees these, and some turn what stands behind them around. In an element of its own each turns only itself.
       for (const { from, to } of hiddenIn(node.text!)) {
         all.push(Decoration.widget(at + from, () => document.createTextNode("\uFFFD"), { side: -1, ignoreSelection: true, key: "hidden" }));
@@ -51,7 +52,7 @@ export function placeOfSlash(view: EditorView, from: number): Spot {
   return element && element !== view.dom && element.tagName === "SPAN" ? element.getBoundingClientRect() : view.coordsAtPos(from);
 }
 
-export const drawn = (writes: () => boolean): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes())) } });
+export const drawn = (writes: () => boolean, moved: () => ReadonlySet<number>): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes(), moved())) } });
 
 /** An item of a list. A to-do has a box, which is no text: only a press ticks it, or the key for it. */
 export const itemView: NodeViewRenderer = ({ node, editor, getPos }) => {

@@ -70,7 +70,7 @@ export type Me = {
 /** One part of a text, as the editor holds it, a document of ProseMirror. */
 export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Doc[] };
 /** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
-export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
+export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string; one_of?: { key: string; title: string; opens: boolean }[] };
 
 /** Words of a page that come from another one, which has a newer version. Without `now`, nobody can tell. */
 export type NewValue = { cite: number; key: string; title: string | null; name: string | null; was: string; now: string | null; by: Author | null; at: string | null; folder?: string };

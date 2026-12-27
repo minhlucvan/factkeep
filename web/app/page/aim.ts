@@ -1,0 +1,78 @@
+import { useEffect } from "react";
+
+import { useGoing } from "../using.tsx";
+
+/** The place in a page that an address names behind its `#`. Not every `%` there stands for a sign. */
+export function aimOf(hash: string): string | undefined {
+  const words = hash.replace(/^#/, "");
+  try {
+    return decodeURIComponent(words) || undefined;
+  } catch {
+    return words;
+  }
+}
+
+const simple = (words: string): string => words.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+/** Programs write a heading in an address in more than one way. */
+export const isSameHeading = (heading: string, words: string): boolean => simple(words) !== "" && simple(heading) === simple(words);
+
+/** So long a part of the page may take to come. */
+const LONGEST = 5_000;
+const OWN = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
+/** The entries of the history that led to their place already. The way back leads to the height of then. */
+const reached = new Set<unknown>();
+const entry = (): unknown => history.state?.id;
+
+/** Goes to the heading or the question that the address names, with the keyboard. If there is none, the page stays where
+ * it begins. `isReady` says that the text stands there as it stays. */
+export function useAim(isReady: boolean): void {
+  const { place } = useGoing();
+  useEffect(() => {
+    const aim = aimOf(location.hash);
+    if (!aim || !isReady || reached.has(entry())) return;
+    const page = document.getElementById("page") ?? document.body;
+    const look = () => {
+      const found = question(aim) ?? heading(aim);
+      if (!found) return;
+      stop();
+      reached.add(entry());
+      to(found);
+    };
+    const comes = new MutationObserver(look);
+    // Whoever moves the page themself has the last word.
+    const stop = () => {
+      comes.disconnect();
+      clearTimeout(first);
+      clearTimeout(last);
+      for (const name of OWN) removeEventListener(name, stop);
+    };
+    // Whoever led here gives the keyboard to the page first.
+    const first = setTimeout(() => {
+      comes.observe(page, { childList: true, subtree: true });
+      look();
+    });
+    const last = setTimeout(() => stop(), LONGEST);
+    for (const name of OWN) addEventListener(name, stop, { passive: true });
+    return stop;
+  }, [place, isReady]);
+}
+
+const question = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#under [id]")].find(({ id }) => id === aim);
+const heading = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")].find(({ textContent }) => isSameHeading(textContent, aim));
+
+function to(found: HTMLElement): void {
+  for (let part = found.parentElement; part; part = part.parentElement) {
+    if (part instanceof HTMLDetailsElement) part.open = true;
+    if (part.matches("[data-type=details]:not(.is-open)")) part.querySelector<HTMLElement>(":scope > button")?.click();
+  }
+  const text = found.closest<HTMLElement>("[contenteditable=true]");
+  if (text) {
+    // In a text to write in, the cursor goes there.
+    text.focus({ preventScroll: true });
+    getSelection()?.collapse(found, 0);
+  } else {
+    found.tabIndex = -1;
+    found.focus({ preventScroll: true });
+  }
+  found.scrollIntoView({ block: text || found.matches("h1, h2, h3, h4, h5, h6") ? "start" : "center" });
+}

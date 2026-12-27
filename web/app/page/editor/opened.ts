@@ -1,10 +1,14 @@
 import type { Node as Part, ResolvedPos } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 /** Each part that opens by its place, and whether it is open. This is only how one person looks at the page. */
 type Seen = ReadonlyMap<number, boolean>;
 const SEEN = new PluginKey<Seen>("opened");
+
+type Told = { at: number; isOpen: boolean };
+/** Says which parts are open from now on, by their places after this change. */
+export const tellOpen = (tr: Transaction, all: readonly Told[]): Transaction => tr.setMeta(SEEN, all);
 
 const byItself = (part: Part): boolean => part.attrs["fold"] === "open";
 
@@ -30,7 +34,7 @@ export const opened = (opensAll: () => boolean): Plugin<Seen> =>
     state: {
       init: (_, { doc }) => look(doc, (_, part) => opensAll() || byItself(part)),
       apply(tr, was, _, now) {
-        const said = tr.getMeta(SEEN) as { at: number; isOpen: boolean } | undefined;
+        const said = tr.getMeta(SEEN) as readonly Told[] | undefined;
         if (!said && !tr.docChanged && !tr.selectionSet) return was;
         const kept = new Map<number, boolean>();
         for (const [at, isOpen] of was) {
@@ -38,7 +42,7 @@ export const opened = (opensAll: () => boolean): Plugin<Seen> =>
           if (!deletedAfter) kept.set(pos, isOpen);
         }
         const all = tr.docChanged ? look(tr.doc, (at, part) => kept.get(at) ?? (opensAll() || byItself(part))) : kept;
-        if (said) all.set(said.at, said.isOpen);
+        for (const { at, isOpen } of said ?? []) all.set(at, isOpen);
         show(all, now.selection.$from);
         show(all, now.selection.$to);
         return all;
@@ -64,7 +68,7 @@ export const flip =
     const { tr, selection } = state;
     const opens = !isOpenAt(state, at);
     const title = at + 1 + part.firstChild!.nodeSize;
-    tr.setMeta(SEEN, { at, isOpen: opens });
+    tellOpen(tr, [{ at, isOpen: opens }]);
     if (opens && writes && part.childCount === 1) {
       tr.insert(title, state.schema.nodes["paragraph"]!.create());
       tr.setSelection(TextSelection.create(tr.doc, title + 1));

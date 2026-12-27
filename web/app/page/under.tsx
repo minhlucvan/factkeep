@@ -8,6 +8,7 @@ import { partsOf, Text } from "../folder/index.tsx";
 import { AGENTS, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
+import { ASK } from "../ask-here.ts";
 import { Press } from "./above.tsx";
 import { answerers, named, underOf, waitsFor } from "./asked.ts";
 import { To, When } from "./parts.tsx";
@@ -83,7 +84,7 @@ function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Do
   return (
     <form onSubmit={(event) => void ask(event)}>
       <Who all={all} chosen={who.agent} name="Choose who answers" title="Who should answer?" onChoose={(agent) => { setTo(agent); setWords(words.replace(/@[\w-]*$/, "")); box.current?.focus(); }} />
-      <input ref={box} aria-label="Your question" placeholder="Ask about this page. Write @ and a name to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
+      <input ref={box} id={ASK} aria-label="Your question" placeholder="Ask about this page. Write @ and a name to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
       <button type="submit" className="line">
         Ask
       </button>
@@ -112,15 +113,10 @@ type OneOwn = { one: Question; page: PageShown; newest: number | null; agents: A
 function One({ one, page, newest, agents, names, asks, does }: OneOwn) {
   const { answer } = one;
   const [isGiven, setGiven] = useState(false);
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // An address can name one question, and then the page goes there.
-    if (decodeURIComponent(location.hash.slice(1)) === one.question) row.current?.scrollIntoView({ block: "center" });
-  }, [one.question]);
   const is = { question: one.question, saw: one.version };
   const title = ({ key }: PageAt) => names[key] ?? placeName(key);
   return (
-    <div className="t1" id={one.question} ref={row}>
+    <div className="t1" id={one.question} role="group" aria-label={`${nameOf(one.asked_by)} asks ${nameOf(one.for)}`} tabIndex={-1}>
       <p>
         <b>{nameOf(one.asked_by)}</b>{" "}
         <span className="soft">

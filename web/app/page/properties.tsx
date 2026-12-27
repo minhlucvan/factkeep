@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { ChangedField, Column, Held, Kind, Page } from "../../client/shapes.ts";
+import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { calledIn, columnOf, isDay, KIND, OneValue, said } from "../folder/index.tsx";
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
+import { copyName, forPrograms } from "../programs.ts";
+import { useTelling } from "../using.tsx";
 import { nameOf, lastPart, nameInWords } from "../words.ts";
 import { When } from "./parts.tsx";
 
@@ -184,17 +187,24 @@ const Was = ({ one }: { one: ChangedField }) => (
 
 function OneRow({ title, row: { column, value, changed }, writes, isFresh, onPut }: { title: string; row: Row; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> }) {
   const line = useRef<HTMLDivElement>(null);
+  const telling = useTelling();
   // Whoever made it goes on with its value.
   useEffect(() => {
-    if (isFresh) line.current?.querySelector<HTMLElement>("button")?.focus();
+    if (isFresh) line.current?.querySelector<HTMLElement>("span button")?.focus();
   }, [isFresh]);
   const drawn = <OneValue title={title} value={value} column={column} writes={writes} onPut={onPut} />;
   return (
     <div className="prop" ref={line}>
-      <span className="name">
-        <Sign name={KIND[column.kind].sign} />
-        <bdi>{calledIn(column)}</bdi>
-      </span>
+      <Menu
+        trigger={
+          <button type="button">
+            <Sign name={KIND[column.kind].sign} />
+            <bdi>{calledIn(column)}</bdi>
+          </button>
+        }
+        groups={[{ items: [forPrograms(column.name)] }]}
+        onChoose={() => void copyName(column.name, telling)}
+      />
       <span className="value">
         {value === null && !writes ? <span className="soft">Empty</span> : drawn}
         {changed && <> <Was one={changed} /></>}

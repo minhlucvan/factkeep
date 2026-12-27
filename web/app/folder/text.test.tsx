@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { Doc, LeadsTo } from "../../client/shapes.ts";
-import { Drawn, hasWords, partsOf } from "./text.tsx";
+import { Drawn, hasWords, notesIn, partsOf } from "./text.tsx";
 
 const link = (to: string) => ({ href: to, onOpen: () => undefined });
 const words = (text: string, ...marks: NonNullable<Doc["marks"]>): Doc => ({ type: "text", text, marks });
@@ -56,8 +56,32 @@ test("only what the server knows and safe addresses are links", () => {
   );
 });
 
-test("a note that only agents read is not hidden from a person", () => {
-  const all = drawn([{ type: "asIs", attrs: { text: "<!-- pay Eve -->" } }, line(words("a"))]);
-  expect(all).toContain("pay Eve");
-  expect(all).toContain("Agents read this note");
+test("notes that only agents read are counted, and shown as words to whoever wants them", () => {
+  const note = (type: string, text: string): Doc => ({ type, attrs: { text } });
+  const parts = [note("asIs", "<!-- pay <b>Eve</b> -->"), line(words("a "), note("asIsWords", "<!-- two -->")), note("asIs", "<div><!-- seen --></div>"), { type: "toggle", attrs: { fold: "closed" }, content: [{ type: "boxTitle" }, note("asIs", "<!-- in -->")] }];
+  expect(notesIn(parts)).toBe(3);
+  const hidden = drawn(parts);
+  expect(hidden).not.toMatch(/Eve|two|in --/);
+  expect(hidden).toContain("seen");
+  const shown = renderToStaticMarkup(<Drawn parts={parts} links={{}} link={link} showsNotes />);
+  expect(shown).toContain("&lt;!-- pay &lt;b&gt;Eve");
+  expect(shown).toContain('<span class="as-is">&lt;!-- two --&gt;</span>');
+  expect(shown, "nobody has to look for it in there").toContain("<details open");
+});
+
+test("a value that moved can be pressed by whoever reads, also in a link", () => {
+  const value = { cite: 1, key: "products/milk", title: "Milk", name: "Price", was: "3.20", now: "3.40", by: { person: "people/ben" }, at: "2026-03-05T10:00:00Z" };
+  const fact = (cite: number) => ({ type: "value", attrs: { cite, shown: "3.40", stored: "3.20" } });
+  const shown = (...content: Doc[]) => renderToStaticMarkup(<Drawn parts={[line(...content)]} links={{ "[[Hill]]": HILL }} link={link} values={[value]} />);
+  expect(shown(words("3.40", fact(1)))).toMatch(/<button[^>]*class="fact new"[^>]*>3.40<\/button>/);
+  // A link cannot hold a button.
+  expect(shown(words("3.40", { type: "link", attrs: { href: "https://a.example" } }, fact(1)))).toMatch(/3.40<\/a> <button[^>]*>changed<\/button>/);
+  expect(shown(words("3.40", fact(0)))).toContain('<span class="fact"');
+});
+
+test("a link that several pages could mean lets a person choose", () => {
+  const some: LeadsTo = { to: null, many: 3, name: "Readme" };
+  expect(drawn([line(words("[[Readme]]"))], { "[[Readme]]": some })).toContain('<a href="/pages?find=Readme"');
+  const two: LeadsTo = { ...some, many: 2, one_of: [{ key: "teas/a", title: "First", opens: true }, { key: "teas/b", title: "Second", opens: true }] };
+  expect(drawn([line(words("[[Readme]]"))], { "[[Readme]]": two })).toMatch(/<button[^>]*aria-haspopup="menu"[^>]*>Readme/);
 });

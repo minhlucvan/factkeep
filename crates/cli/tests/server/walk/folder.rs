@@ -369,13 +369,15 @@ fn a_board_cards_a_list_and_a_calendar() {
 #[ignore = "it needs a browser"]
 fn a_page_has_its_own_text_above_what_lies_in_it() {
     let (mut tab, address) = some_teas();
-    // Nobody has written here yet, and whoever only reads sees no box.
+    // Nobody has written here yet. Whoever only reads sees no box, and hears that there is no page.
     let owner = tab.key.clone();
     let reader = tab.door.folder().key(&address, "people/cy", "read").1;
     tab.door.sign_in_with(&reader);
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
     assert_eq!(tab.run("document.querySelector('#main h1').innerText"), "Teas");
     assert_eq!(tab.run("document.querySelector('#doc')"), Value::Null);
+    let says_none = "document.querySelector('#main').innerText.includes('There is no page here.')";
+    assert_eq!(tab.run(says_none), true);
     let says_folder = "/\\bfolders?\\b/i.test(document.querySelector('#main').innerText)";
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
 
@@ -397,7 +399,8 @@ fn a_page_has_its_own_text_above_what_lies_in_it() {
         false,
         "the title stands there once"
     );
-    assert!(shown.contains("Agents read this note: <!-- order Assam -->"), "{shown}");
+    assert!(shown.contains("1 hidden note in this text, which agents read. Show it"), "{shown}");
+    assert_eq!(tab.run(says_none), false);
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
     let is_above =
         "document.querySelector('#doc').compareDocumentPosition(document.querySelector('.coll')) & 4";

@@ -16,6 +16,7 @@ mod frame;
 mod journey;
 mod news;
 mod parts;
+mod reading;
 mod stand_in;
 mod trial;
 mod trust;

@@ -7,7 +7,7 @@ use super::frame::Tab;
 use super::parts::{READ, has, sized};
 use crate::client::Server;
 
-const TEXT: &str = "document.querySelector('#doc [contenteditable=true]')";
+pub(super) const TEXT: &str = "document.querySelector('#doc [contenteditable=true]')";
 const PAGE: &str =
     "---\nprice: 3.20 # euros\nicon: leaf\n---\n# Green tea\n\nMild and light.\n\nKeep it dry.\n";
 

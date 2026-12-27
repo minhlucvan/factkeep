@@ -2,9 +2,10 @@ import { baseKeymap, chainCommands, exitCode, toggleMark } from "@tiptap/pm/comm
 import { closeHistory, history, redo, undo } from "@tiptap/pm/history";
 import { keymap } from "@tiptap/pm/keymap";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
-import { AllSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from "@tiptap/pm/state";
+import { AllSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { cellBelow, cellBeside, emptyCells, evenRows, fromTitle, holder, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
+import { notes } from "./notes.ts";
 import { flip, opened } from "./opened.ts";
 import { schema, unseenIn } from "./schema.ts";
 import { typed } from "./typed.ts";
@@ -51,6 +52,12 @@ export function textOnly(state: EditorState): TextSelection | undefined {
   const { doc, selection } = state;
   const isAll = selection.$from.depth > 0 || selection instanceof AllSelection || selection.from === 0;
   return unseenIn(doc) && isAll ? (TextSelection.between(doc.resolve(sizeOfUnseen(doc)), doc.resolve(doc.content.size)) as TextSelection) : undefined;
+}
+/** Puts the cursor at the first words of the text. Else a text that begins with a part that has none, such as a hidden note,
+ * has that one chosen, and the first key would take it away. */
+export function atWords({ doc, tr }: EditorState): Transaction {
+  const first = Selection.findFrom(doc.resolve(sizeOfUnseen(doc)), 1, true);
+  return first ? tr.setSelection(first) : tr;
 }
 /** Before the first part there is nothing that a person could take away. */
 const isFirst: Command = (state) => {
@@ -164,6 +171,7 @@ const before = (first: First): Plugin => new Plugin({ props: { handleKeyDown: (_
 export const plugins = (first: First, opensAll: () => boolean = () => false): Plugin[] => [
   before(first),
   opened(opensAll),
+  notes(opensAll),
   leaving,
   signs,
   even,

@@ -126,6 +126,7 @@ function LookAgain({ page, review, covers, onStill, onRefuse }: Pick<Own, "page"
       )}
       {decides && !isLost && <Press onClick={onStill}>Still right</Press>}
       {decides && review && <Press onClick={onRefuse}>No, something is wrong</Press>}
+      {isNew && <To to={`/w/${page.key}?since=${yes.version}&side=1`}>Both versions side by side</To>}
       {isLost && <p className="diff">Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to.</p>}
       {isNew && isShown && (
         <div className="diff">

@@ -78,6 +78,11 @@
   padding-inline-end: 1px;
   overflow-x: auto;
 }
+.page-text table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
 .page-text :is(td, th) {
   padding: 6px 9px;
   border: 1px solid var(--line);

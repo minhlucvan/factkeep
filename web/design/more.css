@@ -21,6 +21,32 @@
   outline: 2px solid var(--act);
   outline-offset: 1px;
 }
+/* The design has both in one element, and the text of the editor has them in two. */
+.fact:has(> .new) {
+  box-shadow: 0 2px 0 light-dark(#b26a00, #f0b429);
+}
+/* A value and a link that one presses in a text, as the design has them there. */
+button:is(.fact, .men) {
+  font: inherit;
+  text-align: start;
+}
+/* A table that is wider than its page shows on its side that it goes on. The ground covers the shadow at the end. */
+:is(.tableWrapper, .page-table) {
+  background:
+    linear-gradient(to left, var(--bg) 14px, transparent) right / 40px 100% local no-repeat,
+    linear-gradient(to left, var(--shadow), transparent) right / 14px 100% scroll no-repeat;
+}
+/* The design gives all columns the same part of the page. With many of them each word would break, so the table gets more
+ * room than the page has, and moves by itself. */
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(8)) {
+  min-width: 56rem;
+}
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(12)) {
+  min-width: 96rem;
+}
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(20)) {
+  min-width: 180rem;
+}
 /* Words for a screen reader alone. */
 .unseen {
   position: absolute;

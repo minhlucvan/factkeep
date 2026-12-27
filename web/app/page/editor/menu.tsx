@@ -80,10 +80,11 @@ export function goal(key: string, at: number, count: number): number | undefined
   return undefined;
 }
 
-/** A menu that has the keyboard while it is open. `field` stands above the lines. */
-export function Choices({ name, lines, spot, field, onChoose, onClose }: { name: string; lines: readonly Line[]; spot: Spot; field?: ReactNode; onChoose: (id: string) => void; onClose: () => void }) {
+/** A menu that has the keyboard while it is open. `field` or what it `says` stands above the lines. */
+export function Choices({ name, says = [], lines, spot, field, onChoose, onClose }: { name: string; says?: readonly string[]; lines: readonly Line[]; spot: Spot; field?: ReactNode; onChoose: (id: string) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const told = useId();
   const close = useRef(onClose);
   useSpot(box, spot);
   useEffect(() => {
@@ -115,7 +116,14 @@ export function Choices({ name, lines, spot, field, onChoose, onClose }: { name:
   return (
     <div ref={box} className="menu" onKeyDown={onKeyDown}>
       {field}
-      <div ref={list} className="l" role="menu" aria-label={name}>
+      {says.length > 0 && (
+        <div id={told}>
+          {says.map((one) => (
+            <h3 key={one}>{one}</h3>
+          ))}
+        </div>
+      )}
+      <div ref={list} className="l" role="menu" aria-label={name} aria-describedby={says.length ? told : undefined}>
         {lines.map((line, at) =>
           line === "between" ? (
             <hr key={at} />

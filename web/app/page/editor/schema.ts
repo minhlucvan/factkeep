@@ -107,7 +107,7 @@ export const PARTS: AnyExtension[] = [
     name: "value",
     inclusive: false,
     addAttributes: attrs({ cite: null, shown: "", stored: "" }),
-    renderHTML: ({ mark }) => ["span", { class: "fact", title: `The page says ${String(mark.attrs["stored"])}` }, 0],
+    renderHTML: ({ mark }) => ["span", { class: "fact", "data-cite": String(mark.attrs["cite"]), title: `The page says ${String(mark.attrs["stored"])}` }, 0],
   }),
 ];
 

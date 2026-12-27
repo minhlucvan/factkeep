@@ -10,6 +10,7 @@ import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
 import { Waiting } from "../frame/index.tsx";
 import { belowOf, calledOf, folderAddress, rowsOf } from "../questions.ts";
+import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
 import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
@@ -250,7 +251,8 @@ type HeadingOwn = { column: Column; view: View; columns: readonly Column[]; writ
 
 /** The name above a column. A press opens what one can do with the property. */
 function Heading({ column, view, columns, writes, inside, onView, onChange }: HeadingOwn) {
-  const { say } = useTelling();
+  const telling = useTelling();
+  const { say } = telling;
   const button = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState("");
   const [opens, setOpens] = useState<"name" | "remove">();
@@ -282,12 +284,14 @@ function Heading({ column, view, columns, writes, inside, onView, onChange }: He
               { id: "left", name: "Move left", isOff: at <= 0 },
               { id: "right", name: "Move right", isOff: at >= shown.length - 1 },
               { id: "hide", name: "Hide in this view" },
+              forPrograms(column.name),
             ],
           },
           ...(writes ? [{ items: [{ id: "remove", name: "Remove", sign: "trash" as const }] }] : []),
         ];
   const choose = async (id: string) => {
     if (id === "type") setStep(id);
+    else if (id === "programs") void copyName(column.name, telling);
     else if (id === "name" || id === "remove") setOpens(id);
     else if (id === "up" || id === "down") onView(sorted(view, property, id === "down"));
     else if (id === "left" || id === "right") place(id === "left" ? -1 : 1);
