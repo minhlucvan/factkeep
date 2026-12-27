@@ -1,0 +1,102 @@
+import { Fragment, Slice } from "@tiptap/pm/model";
+import { Plugin, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
+
+import { around } from "./acts.ts";
+import { cellsOf } from "./cells.ts";
+import { textOnly } from "./keys.ts";
+import { schema, wordsOf } from "./schema.ts";
+
+/** Our own form on the clipboard. Only a page of ours writes it. */
+const OURS = "application/x-factkeep-parts";
+
+/** The properties of one page are not those of another. */
+const withoutFront = (slice: Slice): Slice => (slice.content.firstChild?.type.name === "front" ? new Slice(slice.content.cut(slice.content.firstChild.nodeSize), 0, slice.openEnd) : slice);
+
+type Given = Pick<DataTransfer, "getData" | "types">;
+
+/** What was chosen, for a page of ours and for everyone else. */
+export function copied(state: EditorState): Record<string, string> {
+  const slice = withoutFront(state.selection.content());
+  return { "text/plain": slice.content.content.map(wordsOf).join("\n\n"), [OURS]: JSON.stringify(slice.toJSON()) };
+}
+
+/** What the text becomes. Words of others stay words: no HTML of the clipboard is ever read. `isWhole` says that no form was
+ * lost. */
+export function pasted(state: EditorState, data: Given): { tr: Transaction; isWhole: boolean } | undefined {
+  const { tr } = state;
+  const inText = textOnly(state);
+  if (inText && state.selection.from === 0) tr.setSelection(inText);
+  const isCode = state.selection.$from.parent.type.spec.code === true;
+  const ours = isCode ? "" : data.getData(OURS);
+  if (ours) {
+    try {
+      const slice = withoutFront(Slice.fromJSON(schema, JSON.parse(ours)));
+      slice.content.forEach((part) => part.check());
+      if (slice.size) return { tr: tr.replaceSelection(slice), isWhole: true };
+    } catch {
+      // Not in a form that we know. The words are taken below.
+    }
+  }
+  const words = data.getData("text/plain").replace(/\r\n?/g, "\n");
+  if (!words) return undefined;
+  const isWhole = !data.types.includes("text/html");
+  if (isCode) return { tr: tr.insertText(words), isWhole: true };
+  const paragraph = schema.nodes["paragraph"]!;
+  const cells = around(state.selection.$from, "table") ? undefined : cellsOf(words);
+  if (cells) {
+    const row = (of: string[], kind: string) => schema.nodes["tableRow"]!.create(null, of.map((cell) => schema.nodes[kind]!.create(null, paragraph.create(null, cell ? schema.text(cell) : null))));
+    const table = schema.nodes["table"]!.create(null, cells.map((of, at) => row(of, at === 0 ? "tableHeader" : "tableCell")));
+    tr.deleteSelection();
+    const { $from } = tr.selection;
+    // Only a paragraph is parted for a table. It stands behind a list or a quotation, and not in it.
+    if ($from.depth === 1 && $from.parent.type === paragraph) tr.replaceRangeWith($from.pos, $from.pos, table);
+    else tr.insert($from.depth ? $from.after(1) : $from.pos, table);
+    return { tr, isWhole: true };
+  }
+  // Only code keeps a tab. Elsewhere it would look different before and after saving.
+  const lines = words.replace(/\t+/g, " ").split(/\n+/).filter(Boolean);
+  const parts = lines.map((line) => paragraph.create(null, schema.text(line)));
+  return { tr: tr.replaceSelection(new Slice(Fragment.from(parts), 1, 1)), isWhole };
+}
+
+/** The clipboard, before ProseMirror reads it: it would have the browser read the HTML, which our rules refuse. */
+export const pasting = (say: (words: string) => void): Plugin => {
+  const keep = (view: EditorView, event: ClipboardEvent) => {
+    const { empty } = view.state.selection;
+    if (empty || !event.clipboardData) return false;
+    event.preventDefault();
+    for (const [type, words] of Object.entries(copied(view.state))) event.clipboardData.setData(type, words);
+    if (event.type === "cut" && view.editable) {
+      const { tr, selection } = view.state;
+      view.dispatch(tr.setSelection((selection.from === 0 && textOnly(view.state)) || selection).deleteSelection().scrollIntoView());
+    }
+    return true;
+  };
+  const take = (view: EditorView, event: Event, data: DataTransfer | null) => {
+    event.preventDefault();
+    const made = view.editable && data ? pasted(view.state, data) : undefined;
+    if (!made) return true;
+    view.dispatch(made.tr.scrollIntoView());
+    say(made.isWhole ? "" : "The form was left out. The words are here.");
+    return true;
+  };
+  return new Plugin({
+    props: {
+      handleDOMEvents: {
+        copy: keep,
+        cut: keep,
+        paste: (view, event) => take(view, event, event.clipboardData),
+        drop(view, event) {
+          if (view.dragging) return false;
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (at && view.editable) {
+            const { doc, tr } = view.state;
+            view.dispatch(tr.setSelection(Selection.near(doc.resolve(at.pos))));
+          }
+          return take(view, event, event.dataTransfer);
+        },
+      },
+    },
+  });
+};

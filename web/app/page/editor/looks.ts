@@ -2,6 +2,7 @@ import type { NodeViewRenderer } from "@tiptap/core";
 import { Plugin, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
+import { hiddenIn } from "../../../client/plain.ts";
 import { around } from "./acts.ts";
 import type { Spot } from "./menu.tsx";
 import { slash } from "./slash.ts";
@@ -18,7 +19,14 @@ export function looks(state: EditorState, writes: boolean): Decoration[] {
   const all: Decoration[] = [];
   doc.descendants((node, at) => {
     if (node.type.name === "bulletList" && node.firstChild?.attrs["done"] !== null) all.push(Decoration.node(at, at + node.nodeSize, { "data-type": "taskList" }));
-    return !node.isTextblock;
+    if (node.isText) {
+      // Nobody sees these, and some turn what stands behind them around. In an element of its own each turns only itself.
+      for (const { from, to } of hiddenIn(node.text!)) {
+        all.push(Decoration.widget(at + from, () => document.createTextNode("\uFFFD"), { side: -1, ignoreSelection: true, key: "hidden" }));
+        all.push(Decoration.inline(at + from, at + to, { nodeName: "bdi" }));
+      }
+    }
+    return true;
   });
   const { parent } = $from;
   if (writes && $from.depth && !parent.content.size && ["paragraph", "heading"].includes(parent.type.name) && !around($from, "table")) {

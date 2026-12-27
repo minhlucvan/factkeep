@@ -1,19 +1,32 @@
-import { Editor, type JSONContent } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { Both } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
-import { plugins, type First } from "./keys.ts";
+import { LAID, plugins, type First } from "./keys.ts";
 import { drawn, itemView } from "./looks.ts";
-import { PARTS } from "./schema.ts";
+import { useTold } from "./open.ts";
+import { pasting } from "./pasting.ts";
+import { PARTS, schema } from "./schema.ts";
 import { SlashMenu } from "./slash-menu.tsx";
+import type { Writing } from "./writing.ts";
+
+export { useTold, writingOf } from "./open.ts";
+export type { Writing } from "./writing.ts";
 
 const DRAWN = PARTS.map((part) => (part.name === "listItem" ? part.extend({ addNodeView: () => itemView }) : part));
 
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
- * styles fit. Nothing is saved here yet, and nothing can be pasted: that comes with the result of task 0.6. */
-export function PageText({ doc, writes, onAsk }: { doc: JSONContent; writes: boolean; onAsk?: (words: string) => void }) {
+ * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
+ * for the person, such as after pasting. */
+export function PageText({ writing, writes, say, onAsk }: { writing: Writing; writes: boolean; say: (words: string) => void; onAsk?: (words: string) => void }) {
+  const { clash } = useTold(writing);
+  const speak = useRef(say);
+  useEffect(() => {
+    speak.current = say;
+  });
   const place = useRef<HTMLDivElement>(null);
   const first = useRef<First>({ current: undefined }).current;
   const [editor, setEditor] = useState<Editor>();
@@ -24,7 +37,11 @@ export function PageText({ doc, writes, onAsk }: { doc: JSONContent; writes: boo
     if (!place.current) return;
     const made: Editor = new Editor({
       element: place.current,
-      content: doc,
+      // It would make a second one for itself, and no part or key of the one would then fit the other.
+      onBeforeCreate: ({ editor }) => {
+        editor.schema = schema;
+      },
+      content: writing.doc.toJSON(),
       editable: writes,
       extensions: DRAWN,
       injectCSS: false,
@@ -42,18 +59,35 @@ export function PageText({ doc, writes, onAsk }: { doc: JSONContent; writes: boo
     });
     made.registerPlugin(drawn(() => made.isEditable));
     for (const plugin of plugins(first)) made.registerPlugin(plugin);
-    made.on("transaction", draw);
+    made.registerPlugin(pasting((words) => speak.current(words)));
+    const hide = writing.show({
+      get state() {
+        return made.state;
+      },
+      get composing() {
+        return made.view.composing;
+      },
+      dispatch: (tr) => made.view.dispatch(tr),
+    });
+    made.on("transaction", ({ transaction }) => {
+      draw();
+      if (transaction.docChanged && transaction.getMeta(LAID) !== true) writing.changed();
+    });
+    const settled = () => writing.settled();
+    made.view.dom.addEventListener("compositionend", settled);
     // The keyboard is on its way to something else, and the bar asks where it went.
     made.on("focus", () => setTimeout(draw));
     made.on("blur", () => setTimeout(draw));
     setEditor(made);
     return () => {
       setEditor(undefined);
+      hide();
       made.destroy();
     };
-  }, [doc, writes]);
+  }, [writing, writes]);
   return (
     <>
+      {clash && writes && <Both clash={clash} onChoose={(whose) => writing.choose(whose)} />}
       <div id="doc" ref={place} />
       {writes && (
         <p id={help} className="unseen">

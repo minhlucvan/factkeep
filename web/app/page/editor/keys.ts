@@ -2,7 +2,7 @@ import { baseKeymap, chainCommands, exitCode, toggleMark } from "@tiptap/pm/comm
 import { closeHistory, history, redo, undo } from "@tiptap/pm/history";
 import { keymap } from "@tiptap/pm/keymap";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
-import { Plugin, PluginKey, type Command } from "@tiptap/pm/state";
+import { AllSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from "@tiptap/pm/state";
 
 import { around, cellBelow, cellBeside, emptyCells, evenRows, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
 import { schema } from "./schema.ts";
@@ -33,18 +33,38 @@ const plainer: Command = (state, dispatch) => {
 
 const turn = (kind: Kind): Command => (state, dispatch) => (kindOf(state) === kind ? true : turnInto(kind)(state, dispatch));
 
+/** The properties stand hidden before the text. */
+const hasFront = ({ doc }: EditorState): boolean => doc.firstChild?.type.name === "front";
+/** All of the text, and not the properties, which nobody sees here. */
+const chooseAll: Command = (state, dispatch) => {
+  dispatch?.(state.tr.setSelection(textOnly(state) ?? new AllSelection(state.doc)));
+  return true;
+};
+/** The same choice without the properties, or nothing if it has none of them. */
+export function textOnly(state: EditorState): TextSelection | undefined {
+  const { doc, selection } = state;
+  const isAll = selection.$from.depth > 0 || selection instanceof AllSelection || selection.from === 0;
+  return hasFront(state) && isAll ? (TextSelection.between(doc.resolve(doc.firstChild!.nodeSize), doc.resolve(doc.content.size)) as TextSelection) : undefined;
+}
+/** Before the first part there is nothing that a person could take away. */
+const isFirst: Command = (state) => {
+  const { $from, empty } = state.selection;
+  return hasFront(state) && empty && $from.pos === $from.start() && $from.index(0) === 1 && $from.depth === 1;
+};
+
 /** The keys of a text. The menu for blocks takes its own before these. */
 export const KEYS: Record<string, Command> = {
   ...baseKeymap,
   Enter: chainCommands(cellBelow, nextItem, baseKeymap["Enter"]!),
   "Shift-Enter": chainCommands(lineBreak, baseKeymap["Enter"]!),
   "Mod-Enter": chainCommands(tick, exitCode, cellBelow),
-  Backspace: chainCommands(emptyCells, plainer, baseKeymap["Backspace"]!),
+  Backspace: chainCommands(emptyCells, plainer, isFirst, baseKeymap["Backspace"]!),
   Delete: chainCommands(emptyCells, baseKeymap["Delete"]!),
   Tab: chainCommands(cellBeside(1), sinkListItem(ITEM)),
   "Shift-Tab": chainCommands(cellBeside(-1), liftListItem(ITEM)),
   "Alt-Shift-ArrowUp": move(-1),
   "Alt-Shift-ArrowDown": move(1),
+  "Mod-a": chooseAll,
   "Mod-b": look("bold"),
   "Mod-i": look("italic"),
   "Mod-e": look("code"),
@@ -117,6 +137,14 @@ export const even = new Plugin({
   appendTransaction: (all, before, now) => (all.some(({ docChanged }) => docChanged) ? evenRows(before.doc, now) : null),
 });
 
+/** Marks what others wrote, so that nobody takes it for a key of this person. */
+export const LAID = "laid";
+
+/** Nothing that a person does in the text may touch the properties: they would not see it. */
+export const guard = new Plugin({
+  filterTransaction: (tr, state) => !tr.docChanged || tr.getMeta(LAID) === true || !hasFront(state) || tr.doc.firstChild === state.doc.firstChild || tr.doc.firstChild?.eq(state.doc.firstChild!) === true,
+});
+
 /** What takes a key before the text does, such as an open menu. Whoever is open sets it. */
 export type First = { current: ((event: KeyboardEvent) => boolean) | undefined };
 const before = (first: First): Plugin => new Plugin({ props: { handleKeyDown: (_, event) => !event.isComposing && (first.current?.(event) ?? false) } });
@@ -127,6 +155,7 @@ export const plugins = (first: First): Plugin[] => [
   leaving,
   signs,
   even,
+  guard,
   keymap({ ...KEYS, Tab: unlessLeaving(KEYS["Tab"]!), "Shift-Tab": unlessLeaving(KEYS["Shift-Tab"]!) }),
   history(),
 ];

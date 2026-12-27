@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, PageSaved, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -44,6 +44,27 @@ const samples = /* samples */ {
     ],
     "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "rests_on": [],
     "upto": 1
+  },
+  "saved": {
+    "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
+    "by": { "person": "people/ana", "session": "run-1" },
+    "writes": true, "from_file": null, "links": {}, "written": false, "joined": false,
+    "properties": {
+      "beside": [],
+      "list": [
+        { "name": "kind", "held": "green" },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true },
+        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "left", "held": null }
+      ]
+    },
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "front", "attrs": { "text": "kind: green" } },
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Zhu" }] }
+      ]
+    }
   },
   "field": {
     "key": "teas/zhu", "version": 2,
@@ -526,6 +547,7 @@ const samples = /* samples */ {
   head: Head;
   me: Me;
   page: Page;
+  saved: PageSaved;
   field: FieldSet;
   refused: FieldRefused;
   members: Members;

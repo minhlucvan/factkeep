@@ -102,6 +102,9 @@ export type Page = {
   upto?: unknown;
 };
 
+/** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
+export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "properties" | "from_file"> & { written: boolean; joined: boolean };
+
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
 

@@ -59,11 +59,13 @@ fn answers(server: &Server, key: &str) -> Value {
     let set = |was: &str, now: &str| {
         ask("POST", "/api/page/field", &json!({"key": "teas/zhu", "name": "kind", "was": was, "now": now}))
     };
+    let same = json!({"key": "teas/zhu", "saw": 1, "left": [{"same": 0}, {"same": 1}]});
     json!({
         "news": told,
         "head": ask("GET", "/api/activity?since=9007199254740991", &Value::Null).is(200).json(),
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),
+        "saved": ask("POST", "/api/page/save", &same).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })

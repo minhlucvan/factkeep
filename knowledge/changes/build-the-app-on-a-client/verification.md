@@ -484,6 +484,33 @@ A fault that no picture showed: where scroll bars take room, the handle stood 7.
 
 **Faults on purpose:** 13. Six do not build, because the types or the unit tests stop them, and seven turn a walk red. Two were not noticed at first: "End it" worked while the page did not name yet what ends with it. The walk `logins` watches for that now.
 
+## Saving, pasting and both texts (2.6, a part)
+
+**Red first:** `writing.test.ts`: 2 of 11 failed, one of them because a page that was forgotten kept its words when it left the screen. `pasting.test.ts`: 1 of 5 failed, because an empty form that says it is ours swallowed the words.
+
+**What holds it:** 239 unit tests of the app, 0 failed. Of these, `writing.test.ts` has a server, a screen and a clock of its own, and `follow.test.ts` goes through 5,000 changes by two people. Then two scripts in Chrome under the headers of our server, against a server that is made up in the page: 35 steps for saving, a letter in the middle, both choices, leaving, pasting and copying, and the 34 steps from before for the menus. All good, no refused style. 28 of 28 pictures are the same as before, at 1440 pixels, light and dark.
+
+**Faults on purpose:** 26, one at a time, all caught by the unit tests. Four were not noticed at first. Three tests look at them now, and one check was not needed and is gone.
+
+**Found on the way:**
+
+- The running editor made a second schema for itself. So no part was ever the same as before: every save would have sent the whole page. For the same reason Command and B, and Tab in a list, could not work. The unit tests had only one schema and saw none of it. Chrome did. The editor takes ours now.
+- The server takes only the address for a save, and not the id. The app sends the address.
+- Answers have a mark in the place of signs that nobody sees. Whoever saves such a text would write the mark into the page. So the editor asks for the text as it is stored, and draws the mark itself.
+- "Select all" and Backspace could have taken the properties away, which stand hidden before the text. They cannot now.
+
+**The same as in the trial:** which parts are sent, how changes of others are laid in, nothing in the middle of a letter, one save after the other, undo only for what one wrote, and what pasting does. `follow.ts` and `cells.ts` are the files of the trial with their tests. The trial keeps its own until it goes (3.2).
+
+**Other than in the trial:**
+
+- It saves by itself one second after the last key, and at once when the page leaves the screen.
+- Nobody is offered the changes of others. They come in with the save, a second after the last key, or at once if nothing was written.
+- The text outlives the page on the screen. What was not saved is there again when the page opens, and counts for the question before signing out.
+- Without an answer, or when the login ended, it tries again after 1, 2, 4 and then every 15 seconds. After another no it says why, and waits until the person writes on.
+- Both texts stand above the page, with "Keep mine" and "Take theirs". Meanwhile nothing is saved.
+
+**Not run:** the walk `writing`, which needs an address that shows the editor (2.7). So no save of this editor has gone to the real server yet. The comparison of the shape of a saved page with a real answer is written in `shapes.rs` and has not run. `cargo xtask verify` has not run on it.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

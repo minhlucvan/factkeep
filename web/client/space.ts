@@ -2,10 +2,12 @@ import { Access, type State } from "./access.ts";
 import { Answers } from "./answers.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
-import type { Commit, Me, Role } from "./shapes.ts";
+import type { Commit, Id, Me, Page, Role } from "./shapes.ts";
 import { Watchers } from "./watchers.ts";
 import { Refusal, type Wire } from "./wire.ts";
 import { Words } from "./words.ts";
+
+type Kept = { readonly isSaved: boolean; now: () => void; forget: () => void };
 
 /** All that this tab knows of one space, for one person. */
 export class Space {
@@ -13,6 +15,8 @@ export class Space {
   readonly answers: Answers;
   readonly words = new Words();
   readonly access: Access;
+  /** What a person changes on a page and what is saved piece by piece, by page. It outlives the page on the screen. */
+  readonly kept = new Map<Id, Kept>();
   isAway = false;
   #news: News | undefined;
   #hasBegun = false;
@@ -35,9 +39,11 @@ export class Space {
       return { at: stood, value: plainly(value) };
     });
     const known = {
-      unsaved: () => (this.words.isEmpty ? 0 : 1),
+      unsaved: () => this.unsaved,
       forget: () => {
         this.words.forget();
+        for (const one of this.kept.values()) one.forget();
+        this.kept.clear();
         this.answers.forget();
         wire.forget();
       },
@@ -55,6 +61,17 @@ export class Space {
     const said = await this.#watched(this.#wire.act<Value>(path, body));
     for (const question of touches) this.answers.again(question);
     return said;
+  }
+
+  /** One page as it is stored, letter by letter. Answers have a mark in the place of what nobody sees, and whoever gives a
+   * text back must not write that mark. */
+  async asStored(key: string): Promise<Page> {
+    return (await this.#watched(this.#wire.page(key))).value;
+  }
+
+  /** How much is not saved. */
+  get unsaved(): number {
+    return (this.words.isEmpty ? 0 : 1) + [...this.kept.values()].filter((one) => !one.isSaved).length;
   }
 
   /** Calls when the server is away or back, and when this person may no longer read, or may again. */
