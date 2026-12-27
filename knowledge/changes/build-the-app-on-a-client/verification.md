@@ -450,7 +450,7 @@ All walks on this state: 97 passed, 0 failed. `cargo xtask verify`: "verify pass
 
 The walk makes one of the two lists 600 ms late and the other 2 seconds. Red without the margin; red with a side that does not hear the person ("left: 541, right: 0"). It passed 10 of 10, and 3 more after the last change. All 22 walks of `frame` passed on this state, with `the_side_has_the_sign_of_each_page`, `the_way_back_leads_to_the_same_place` and the versions from a folder. For the last one the test had an invented hash of the file, and the server rightly did not say that the folder brought it. The other walks and `verify` did not run here.
 
-Not proved: that a press on the scroll bar itself is told to the page. If it is not, a side that is moved so in the first 5 seconds is taken back when a list comes.
+A press on the scroll bar itself lets go too. Tried with real presses on a small page in the browser of the desktop app, which is a Chromium: dragging the bar told `pointerdown` and `mousedown` before the first `scroll` (0, then 210, then 420), and a press on its empty part told both as well. So `hold` needed no change. Tried only with bars that take their own room, not with the thin ones that lie above the page, and not in Safari or Firefox.
 
 ## Not run
 
