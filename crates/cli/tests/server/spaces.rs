@@ -133,6 +133,8 @@ fn the_first_space_is_made_in_the_browser() {
     assert_eq!(new.server.with(&key, "GET", "/v1/me", b"").is(200).json()["workspace"], space);
     assert!(page.contains(&format!("/s/{space}")), "{page}");
     get(&new.server, &cookie, &format!("/s/{space}/")).is(200);
+    // The next thing that they need is the box for the code of admin.
+    assert!(page.contains(&format!("name=\"to\" value=\"/s/{space}/start\"")), "{page}");
 
     // Neither the key nor the code is anywhere else.
     let log = new.server.log.lock().unwrap().join("\n");
@@ -314,7 +316,7 @@ fn a_refusal_does_not_say_whether_there_is_a_space() {
     }
     server.with(&agent, "GET", "/s/acme/v1/me", b"").is(200);
     let page = sign_in(&server, None, &person, "/s/beta/w/reports/may").is(303);
-    assert_eq!(page.header("location"), Some("/s/acme/"), "the key opens another space than the link");
+    assert_eq!(page.header("location"), Some("/s/acme/today"), "the key opens another space than the link");
 }
 
 /// Scenario: spaces: Someone makes a second space

@@ -20,6 +20,14 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **WHEN** it changes, here or by the folder
 - **THEN** the change waits for a yes, and does not hide in the line of the folder
 
+#### Scenario: A person signs in
+- **WHEN** a person signs in, and followed no link to another page
+- **THEN** they are on Today. A program that reads the first address still gets the board as text
+
+#### Scenario: A person has work to give
+- **WHEN** a person who may approve looks at Today, or at the page of an agent that does tasks
+- **THEN** a new task is one press away, and from the page of an agent it is for that agent
+
 #### Scenario: Someone who cannot say yes
 - **WHEN** a person who only writes opens Today
 - **THEN** nothing stands under what needs a yes
@@ -35,6 +43,11 @@ The journal SHALL show what was done, learned and asked, with the name, the spac
 - **GIVEN** a day on which agents finished work, answered, asked and learned
 - **WHEN** a person opens the journal, and asks for one agent
 - **THEN** each act is there once, the newest first, and then only those of that agent
+
+#### Scenario: A folder brought many pages
+- **GIVEN** a round of the folder that brought many pages
+- **WHEN** a person opens the journal
+- **THEN** it calls them so many pages from that folder, as Today does, and not by the title of one of them
 
 #### Scenario: Someone changes how a collection is shown
 - **WHEN** an agent changes the views of a collection, alone or as part of a task

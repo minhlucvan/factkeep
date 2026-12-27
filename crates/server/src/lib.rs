@@ -35,6 +35,7 @@ mod space;
 mod start;
 mod texts;
 mod tools;
+mod trash;
 mod web;
 mod workspace;
 

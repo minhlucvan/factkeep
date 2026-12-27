@@ -32,6 +32,11 @@ The server SHALL refuse what the place of an agent does not allow, over every wa
 ### Requirement: The start is one text
 The page of an approved agent SHALL show one text to paste, without a key. An agent that needs no window of its own SHALL be answered beside another, with its own login and handbook.
 
+#### Scenario: A person comes to type the code
+- **GIVEN** a person who pasted the text for admin from the page that made the space
+- **WHEN** they open Start
+- **THEN** the box for the code stands first. Below it, each text says what it is for, and the one for admin is the same text
+
 #### Scenario: Two windows
 - **GIVEN** two approved agents on one computer that was let in
 - **WHEN** each text is pasted in a window

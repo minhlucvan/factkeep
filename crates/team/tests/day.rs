@@ -27,6 +27,7 @@ over_both! {
     what_went_to_the_trash_says_so
     the_trash_is_never_told_by_a_task
     how_a_collection_is_shown_is_no_page
+    the_journal_calls_the_pages_of_a_folder_as_today_does
     what_an_earlier_keeper_brought_still_came_from_the_folder
     someone_who_only_writes_has_nothing_to_approve
     what_one_has_seen_is_new_for_the_other
@@ -102,7 +103,7 @@ fn today_has_three_parts<S: Store>(world: World<S>) {
 /// Suggests what comes in from the folder, and who keeps it in step.
 fn rule<S: Store>(world: &World<S>, by: &str) -> Version {
     let part = Part { path: "Notes".into(), to: key("notes"), files: 3_000 };
-    let rule = Folder { parts: vec![part], out: Vec::new(), kept_by: key(by) };
+    let rule = Folder { parts: vec![part], out: Vec::new(), held: None, kept_by: key(by) };
     world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed))
 }
 
@@ -294,6 +295,39 @@ fn how_a_collection_is_shown_is_no_page<S: Store>(world: World<S>) {
         [teas, teas, teas, ("the whole space", "changed how the whole space is shown", 0, false)]
     );
     assert!(others.iter().flat_map(|one| &one.pages).all(|page| !is_views(&page.key)), "{others:?}");
+}
+
+/// Scenario: team-day: A folder brought many pages
+fn the_journal_calls_the_pages_of_a_folder_as_today_does<S: Store>(world: World<S>) {
+    let folders = |world: &World<S>| {
+        let shown = journal(world, None).entries.into_iter();
+        let told = shown.filter(|one| one.judged.is_none());
+        told.map(|one| (one.folder.map(|folder| folder.to_string()), one.pages.len(), one.trashed))
+            .collect::<Vec<_>>()
+    };
+    let shop = || Some("sys/folders/shop".to_owned());
+    rule(&world, "agents/admin");
+    round(&world, (0..3).map(|n| (format!("notes/{n}"), format!("Page {n}"), None)));
+    assert_eq!(folders(&world), [(None, 3, false), (None, 1, false)], "nobody approved the rule");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    trash(&world, &agent("admin"), "notes/2");
+    // Someone else has the same bytes, and did not bring them from the folder.
+    trash(&world, &agent("writer"), "notes/1");
+    page(&world, &agent("admin"), "notes/plan", None, "Buy");
+    // The oldest is the rule itself.
+    let rule = (None, 1, false);
+    let expected = [(None, 1, false), (None, 1, true), (shop(), 1, true), (shop(), 3, false), rule];
+    assert_eq!(folders(&world), expected);
+
+    // What stands in one commit with another page is not all from the folder.
+    let away = |name: &str| {
+        let old = world.get(name).unwrap();
+        let artifact = Artifact { trashed: true, ..Artifact::read(&old.fact).unwrap().unwrap() }.to_value();
+        Made { key: key(name), saw: Some(old.version), artifact }
+    };
+    let artifacts = vec![away("notes/0"), away("notes/plan")];
+    world.push(&agent("admin"), &Push { artifacts, ..nothing(None) }).unwrap();
+    assert_eq!(folders(&world)[0], (None, 2, true));
 }
 
 /// Else a new keeper would make 3,000 pages new.

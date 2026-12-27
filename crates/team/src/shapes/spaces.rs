@@ -360,6 +360,9 @@ pub struct JournalEntry {
     /// The pages that it is about.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pages: Vec<Dependency>,
+    /// The rule of the folder outside that all these pages came from in one round, such as `sys/folders/shop`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Key>,
     /// The task, if it was work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<Key>,

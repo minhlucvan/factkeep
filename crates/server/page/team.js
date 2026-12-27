@@ -86,10 +86,12 @@ function place(path, query) {
 
 /** Draws the page again from new data. Drafts stay by themselves, and the keyboard goes back to where it was. */
 async function again() {
-  const [turn, back, at] = [state.turn, whereAmI(), scrollY];
+  const { turn } = state;
   const place = host.place(pathHere(), new URLSearchParams(location.search));
   const view = await place.ask();
   if (turn !== state.turn) return;
+  // Only now: the person went on while the server answered.
+  const [back, at] = [whereAmI(), scrollY];
   state.view = view;
   place.draw(view);
   scrollTo({ top: at, behavior: "instant" });
@@ -520,7 +522,7 @@ function stageOf(line) {
 
 // ---- New tasks ----
 
-const form = { shape: "one", tasks: [] };
+const form = { shape: "one", tasks: [], wanted: null };
 const SHAPES = { one: "One task", sequence: "One after another", together: "At the same time, then one that joins them" };
 
 async function askNew(query) {
@@ -531,10 +533,22 @@ async function askNew(query) {
     const { title, goal, for: agent, scope = "", inputs = [] } = chain.story.task;
     Object.assign(form, { like, scope, needs_yes: chain.story.task.needs_yes === true, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
   }
+  chooseAgent(query.get("for"));
   return { agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")), scopes: Object.keys(scopes) };
 }
 
 const empty = () => ({ title: "", goal: "", agent: "" });
+
+/** The page of an agent leads here with its name. What a person typed stays, and an empty task does not keep a name from
+    before. */
+function chooseAgent(wanted) {
+  if (wanted === form.wanted) return;
+  if (!form.tasks.length) form.tasks.push(empty());
+  const [first] = form.tasks;
+  if (wanted) first.agent = wanted;
+  else if (first.agent === form.wanted && !first.title && !first.goal) first.agent = "";
+  form.wanted = wanted;
+}
 
 function drawNew(view) {
   header();
@@ -591,7 +605,7 @@ async function make(event, items) {
   }));
   const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/v1/team/assign", { tasks });
   if (!made) return;
-  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", needs_yes: false, like: null });
+  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", needs_yes: false, like: null, wanted: null });
   say("The tasks are made.");
   history.pushState(null, "", inside(taskAddress(made.tasks[0])));
   open(true);

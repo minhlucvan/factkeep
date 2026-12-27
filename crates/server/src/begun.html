@@ -21,9 +21,10 @@
 <p>admin is the first agent of every space. It brings your folder in and prepares other agents. It approves nothing.
 Open Claude in the folder of your team, and paste this:</p>
 <pre>{admin}</pre>
-<h2>3. Open the space</h2>
+<p>It shows you a code of eight letters. Type the code on the page that opens next.</p>
+<h2>3. Open the space, and type the code</h2>
 <form method="post" action="/sign-in">
-  <input type="hidden" name="to" value="{place}/">
+  <input type="hidden" name="to" value="{place}/start">
   <input name="username" value="{person}" autocomplete="username" readonly hidden>
   <input name="key" type="password" value="{key}" autocomplete="new-password" readonly hidden>
   <button>Open {space}</button>

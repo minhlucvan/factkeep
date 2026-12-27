@@ -1162,7 +1162,7 @@ async function narrow(step) {
   const draft = (await push("agents/writer", [document_(`reports/${long}`, null, long, long)], { held: await claim(drafting), done: true, note: long })).written[0].key;
 
   await seat("agents/buyer", null, `# Role\n\n${long}\n`, `[tools]\n${long} = "no"\n`);
-  await suggest([{ path: long, to: `notes/${long}`, files: 1 }], [{ path: long, why: long }]);
+  await suggest([{ path: long, to: `notes/${long}`, files: 1 }], [{ path: long, why: long }], ["key", "hidden", "ignored", "link", "too_large", "no_text", "bad_name", "other"].map((why, at) => ({ why, count: at + 1 })));
   // An approved page whose value moved, and whose property someone else changed.
   const shop = (open) => ({ _artifact: { title: long, body: { markdown: `---\n${long}: ${open}\n---\nMilk costs ${long} today.\n` }, cites: [{ at: { passage: { quote: long, before: "costs ", after: " today" } }, key: "prices/milk" }] } });
   await fact("people/di", "prices/milk", null, long);
@@ -1170,7 +1170,11 @@ async function narrow(step) {
   await as("people/cy", "/v1/team/review", { key: "shops/north", saw: 1, act: "approve" });
   await fact("people/di", "prices/milk", 1, `${long}${long}`);
   await push("people/di", [{ key: "shops/north", saw: 1, artifact: shop(long) }]);
-  const pages = ["/", "/new", "/pages/shops/north", "/pages/shops", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/today", "/journal", "/people", "/start", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", `/pages/${report}`, `/w/${draft}`, `/w/${report}`, `/w/${report}?since=1&side=1`];
+  const thrown = document_(`old/${long}`, 1, long, long);
+  await push("people/di", [{ ...thrown, saw: null }]);
+  thrown.artifact._artifact.trashed = true;
+  await push("people/di", [thrown]);
+  const pages = ["/", "/new", "/pages/shops/north", "/pages/shops", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/today", "/journal", "/trash", "/people", "/start", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", `/pages/${report}`, `/w/${draft}`, `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -1236,6 +1240,15 @@ async function beginning(step) {
     is("one text for everything", pasted().includes("`factkeep start`") && one(".start details[open]") === null);
     is("this server", pasted().includes(`\`factkeep login ${location.origin}\``) && !/\{\w+\}/.test(pasted()));
     is("no name, no key", !/fk_|people\/|acme/.test(pasted()));
+  });
+  await step("the box for the code stands first, and each text says what it is for", async () => {
+    is("without admin, there is no text for it", !field("paste admin"));
+    await seat("agents/admin", null, "# Role\n\nLooks after the space.\n", 'place = "writes"\nwindow = true\n');
+    await as("people/cy", "/v1/team/review", { key: "agents/admin", saw: 1, act: "approve" });
+    await load("/start");
+    is("the box", one(".start section, .start pre").id === "join" && field("code"));
+    is("the same text as after making the space", text('[data-name="paste admin"]') === (await as("people/di", "/v1/start", { agent: "agents/admin" })).text);
+    is("what each is for", text('[aria-label="Start admin"]').includes("looks after this space") && text('[aria-label="Let an agent work in a project"]').includes("any project") && pasted().includes("`factkeep start`"));
   });
   await step("words of a person stay one word for the shell", async () => {
     await click("Something else");
@@ -1384,6 +1397,42 @@ async function pages(step) {
     is("nothing is said about a file", text(".page-bar").includes("out of every list") && !text(".page-bar").includes("computer"));
     await click("Move to the trash");
     await until("it is there", () => text().includes("This page is in the trash") && !side().includes("Attic"));
+  });
+  await step("the trash lists what is in it, and brings it back with keys only", async () => {
+    const chart = { key: "charts/sales", saw: null, artifact: { _artifact: { title: "Sales chart", body: { html: "<p>May: 1</p>" } } } };
+    await push("people/di", [document_("old/plan", null, `Old ${EVIL}`, `Old plan ${EVIL}`), chart]);
+    for (const it of [document_("old/plan", 1, `Old ${EVIL}`, `Old plan ${EVIL}`), { ...chart, saw: 1 }]) {
+      it.artifact = { _artifact: { ...it.artifact._artifact, trashed: true } };
+      await push("people/di", [it]);
+    }
+    await load("/pages/garden", 375);
+    await click("Menu");
+    await click("Trash");
+    const row = (words) => all(".trash li").find((it) => it.textContent.includes(words));
+    await until("the list", () => row("Old plan") && row("Sales chart") && row("Attic"));
+    is("the newest first, with who and when", text(".trash li").includes("Sales chart") && row("Old plan").textContent.includes("people/di") && row("Old plan").querySelector("time"));
+    is("words stay words", row("Old plan").textContent.includes("<img src=x") && !ran);
+    is("nothing is cut off", page.documentElement.scrollWidth <= 375);
+    for (const words of ["Sales chart", "Old plan"]) {
+      row(words).querySelector("button").focus();
+      await press("Enter");
+      await until("it is back", () => !row(words));
+      await until("the keyboard goes on with the next one", () => page.activeElement?.matches(".trash li button"));
+    }
+    is("the same text", (await as("people/di", "/v1/store/get", { keys: ["old/plan"] })).records[0].fact.value._artifact.body.markdown === `Old ${EVIL}`);
+    await set({ who: "people/bo" });
+    await load("/trash");
+    is("someone who only reads sees it, and nothing to press", row("Attic") && !named("Bring it back"));
+    await set({ who: "people/ana" });
+  });
+  await step("a title that the text repeats stands there once", async () => {
+    const same = "---\nkind: note\n---\n\n# Peas  and beans\n\nSow them.\n\n# Peas and beans\n\nAgain.";
+    await push("people/di", [document_("same/peas", null, same, "Peas and beans"), document_("same/other", null, "# Other words\n\nx", "Peas and beans")]);
+    await load("/pages/same/peas");
+    is(`once, and what follows stays: ${text(".page")}`, all("article.page h1, article.page h2").map((it) => it.textContent).join("|") === "Peas and beans|Peas and beans" && text(".page").includes("Sow them.") && one("article.page h2").nextElementSibling.textContent === "Again.");
+    is("the stored text is as it was", (await as("people/di", "/v1/store/get", { keys: ["same/peas"] })).records[0].fact.value._artifact.body.markdown === same);
+    await load("/pages/same/other");
+    is("another heading stays", text("article.page").includes("Other words"));
   });
   await step("a page that is a file of a folder says before the press that the file moves too", async () => {
     const rule = { _folder: { kept_by: "agents/writer", parts: [{ path: "Seeds", to: "seeds", files: 1 }] } };
@@ -1806,6 +1855,13 @@ async function today(step) {
     is("each in one part", !part("New").includes("May") && !part("Needs your yes").includes("Green"));
     is("nothing ran", !ran);
   });
+  await step("a new task is one press away", async () => {
+    await click("New task");
+    await until("the form", () => page.location.pathname === "/new" && field("title 0"));
+    is("for nobody yet", field("agent 0").value === "");
+    await click("Today");
+    await until("Today", () => row("New", "Assam"));
+  });
   await step("a page that was opened is not new any more, and only for who opened it", async () => {
     const before = (await asked("people/cy")).news_total;
     row("New", "Green tea").querySelector("a").click();
@@ -1892,6 +1948,28 @@ async function today(step) {
     await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 2, act: "approve" });
   });
 
+  await step("the journal calls what a folder brought as Today does, also in more than one part", async () => {
+    await suggest([{ path: "Lists", to: "lists", files: 4 }], []);
+    await as("people/cy", "/v1/team/review", { key: "sys/folders/shop", saw: 1, act: "approve" });
+    const brought = async (name) => {
+      const [words, page_] = [`List ${name}`, document_(`lists/${name}`, null, `List ${name}`, `The list ${name}`)];
+      const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(words)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      page_.artifact._artifact.from_file = { folder: "sys/folders/shop", path: `Lists/${name}.md`, sha256: hash };
+      return page_;
+    };
+    const keeper = (await as("people/cy", "/v1/store/get", { keys: ["sys/folders/shop"] })).records[0].fact.value._folder.kept_by;
+    await push(keeper, [await brought("a"), await brought("b"), await brought("c")]);
+    await push(keeper, [await brought("d")]);
+    const words = "4 pages from a folder";
+    await load("/today");
+    await until("Today", () => row("New", words));
+    await load("/journal");
+    const lines = () => all(".journal > li").filter((it) => it.textContent.includes("from a folder"));
+    is(`the journal: ${text(".journal").slice(0, 300)}`, lines().length === 1 && lines()[0].textContent.includes(words) && lines()[0].textContent.includes(keeper) && !lines()[0].textContent.includes("The list a"));
+    lines()[0].querySelector("a").click();
+    await until("the folder", () => page.location.pathname === "/w/sys/folders/shop");
+    await load("/journal");
+  });
   await step("one agent alone, and the address says so", async () => {
     put(field("by"), "agents/writer");
     await until("only the writer", () => all(".journal > li").length && all(".journal > li").every((it) => it.textContent.includes("agents/writer")));
@@ -1913,7 +1991,7 @@ async function today(step) {
     await drafted("August", "reports/august");
     await set({ who: "people/bo" });
     await load("/today");
-    is("no such part", !one('[aria-label="Needs your yes"]') && one('[aria-label="New"]'));
+    is("no such part", !one('[aria-label="Needs your yes"]') && one('[aria-label="New"]') && !named("New task"));
   });
 }
 
@@ -2283,9 +2361,9 @@ async function attacks(step) {
 // ---- One agent ----
 
 const seat = async (name, saw, book, settings) => (await push("agents/writer", [{ key: name, saw, artifact: { _artifact: { title: "The buyer", body: { folder: { "AGENTS.md": await file(book), "agent.toml": await file(settings) } } } } }])).written[0];
-const suggest = (parts, out) => as("agents/writer", "/v1/store/commit", {
-  writes: [{ key: "sys/folders/shop", fact: { value: { _folder: { parts, out, kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }],
-  expected: [{ key: "sys/folders/shop", version: null }],
+const suggest = (parts, out, held, saw = null) => as("agents/writer", "/v1/store/commit", {
+  writes: [{ key: "sys/folders/shop", fact: { value: { _folder: { parts, out, ...(held ? { held } : {}), kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }],
+  expected: [{ key: "sys/folders/shop", version: saw }],
 });
 
 async function agent(step) {
@@ -2347,8 +2425,41 @@ async function agent(step) {
     await until("in words", () => one(".rule-of-folder table"));
     is("what comes in and what stays out", ["Notes/Weekly", "notes/weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text(".rule-of-folder").includes(words)) && !ran);
     is("not as it is stored", !text(".rule-of-folder").includes("{"));
-    await click("Approve version 1");
+    const back = () => about("What the program holds back");
+    is("no numbers is not the same as nothing", back().includes("not known") && !back().includes("nothing"));
+    const rule = [parts, [{ path: "Notes/Keys", why: `It holds keys ${EVIL}` }]];
+    await suggest(...rule, [{ why: "key", count: 2 }, { why: "ignored", count: 1200 }, { why: "too_large", count: 1 }], 1);
+    await load("/w/sys/folders/shop", 375);
+    await until("how many and why", () => ["as the program on that computer counted", "2 look like keys", "1,200 are ignored by Git", "1 is too large", "names stay on that computer", "factkeep folder look"].every((words) => back().includes(words)));
+    is("nothing is cut off", page.documentElement.scrollWidth <= 375);
+    await suggest(...rule, [], 2);
+    await load("/w/sys/folders/shop");
+    await until("it found nothing", () => back().includes("The program on that computer found nothing to hold back"));
+    await click("Approve version 3");
     await until("approved", () => text(".decide .state") === "Approved");
+  });
+  await step("work is given from the page of an agent that does tasks", async () => {
+    await load(`/${name}`);
+    is("one that only sees gets none", one('[aria-label="Start it"]') && !named("New task"));
+    await seat("agents/packer", null, "# Role\n\nPacks.\n", 'place = "writes"\n');
+    await load("/agents/packer");
+    is("not before the yes", !named("New task"));
+    await as("people/cy", "/v1/team/review", { key: "agents/packer", saw: 1, act: "approve" });
+    await load("/agents/packer");
+    await click("New task");
+    await until("the form", () => field("agent 0")?.value === "agents/packer");
+    await click("Today");
+    await click("New task");
+    await until("another one is for nobody", () => page.location.pathname === "/new" && !page.location.search && field("agent 0")?.value === "");
+    await load("/agents/packer");
+    await click("New task");
+    await until("the form again", () => field("agent 0")?.value === "agents/packer");
+    type(field("title 0"), "Pack");
+    type(field("goal 0"), "Pack the peas");
+    await click("Ask for it");
+    await until("the task", () => page.location.pathname.startsWith("/t/") && text().includes("agents/packer"));
+    await load("/new");
+    is("the next one is for nobody", field("agent 0").value === "");
   });
   await step("someone who only reads sees all of it, and nothing to press", async () => {
     await set({ who: "people/bo" });
@@ -2537,11 +2648,13 @@ async function journey(step) {
   await step("Today and the journal say what happened", async () => {
     is("nothing waits any more", await nothingWaits() && text().includes("No agent asks anything."));
     const news_ = await today("New");
+    const [folder] = news_.filter((one) => one.words.includes("from a folder"));
     is(`the folder is one line: ${JSON.stringify(news_)}`, news_.filter((one) => one.words.includes("from a folder")).length === 1);
     const strays = news_.filter((one) => one.words.includes("agents/admin") && one.to.includes("/pages/") && !one.to.includes("/pages/agents/"));
     is(`each page of the folder is in its line: ${JSON.stringify(strays)}`, !strays.length);
     await load(`${space}/journal`);
     const did = (by, words) => all(".journal li").some((row) => row.textContent.includes(by) && row.textContent.includes(words));
+    is(`the same words as Today, ${folder?.words}`, did("agents/admin", "pages from a folder"));
     is(`who did what: ${text(".journal").slice(0, 1500)}`, did("agents/reporter", "Nobody weighed the peas") && did("agents/penna", "Frost") && did("agents/stock", "310 grams"));
   });
   await step("every agent still waits, and nothing left the folder that should not", () => go("end"));

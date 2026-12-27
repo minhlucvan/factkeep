@@ -10,6 +10,7 @@ use factkeep_contract::{
 };
 
 use crate::Error;
+use crate::day::came_from;
 use crate::index::is_below;
 use crate::placing::is_draft;
 use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, Who};
@@ -51,10 +52,10 @@ enum What {
     /// A question to a person.
     Asked(Dependency),
     Learned(Dependency),
-    /// The pages and facts of one commit, each with the task that it was made for.
-    Changed(Vec<(Dependency, Option<Key>)>),
+    /// The pages and facts of one commit.
+    Changed(Vec<Change>),
     /// Pages that one commit moved to the trash. No task tells about them, or someone could hide them in their work.
-    Trashed(Vec<Dependency>),
+    Trashed(Vec<Change>),
     /// How a collection is shown. No task tells about it either.
     Views(Dependency),
     /// A decision or a comment, and what it is about.
@@ -66,14 +67,23 @@ enum What {
     },
 }
 
+/// A page or a fact that a commit wrote.
+struct Change {
+    at: Dependency,
+    /// The task that it was made for.
+    task: Option<Key>,
+    /// The folder outside that it is a file of, as far as the bytes tell.
+    folder: Option<Key>,
+}
+
 /// What one commit did, sorted by what it is.
 struct Commit {
     at: Timestamp,
     by: String,
     tasks: Vec<What>,
     learned: Vec<What>,
-    changed: Vec<(Dependency, Option<Key>)>,
-    trashed: Vec<Dependency>,
+    changed: Vec<Change>,
+    trashed: Vec<Change>,
     views: Vec<What>,
     said: BTreeMap<Dependency, (Option<Act>, Option<Dependency>)>,
 }
@@ -101,7 +111,18 @@ impl<S: Store> Team<S> {
         let named: BTreeSet<Key> =
             shown.iter().flat_map(|entry| log.reads(entry)).map(|at| at.key.clone()).collect();
         let versions = self.versions_of(named).await?;
-        let entries = shown.into_iter().filter_map(|entry| log.in_words(entry, &versions)).collect();
+        let mut keepers = BTreeMap::new();
+        for folder in shown.iter().filter_map(|entry| log.folder(entry)) {
+            if !keepers.contains_key(folder) {
+                keepers.insert(folder.clone(), self.ever_kept(folder).await?);
+            }
+        }
+        let entries = shown.into_iter().filter_map(|entry| {
+            // Anyone can write the same bytes again. Only who keeps the folder brings them from there.
+            let folder = log.folder(entry).filter(|folder| keepers[*folder].contains(&entry.by)).cloned();
+            Some(JournalEntry { folder, ..log.in_words(entry, &versions)? })
+        });
+        let entries = entries.collect();
         Ok(Journal { entries, next })
     }
 
@@ -162,6 +183,10 @@ fn at(record: &Record) -> Dependency {
     Dependency { key: record.key.clone(), version: record.version }
 }
 
+fn folder_of(record: &Record) -> Option<Key> {
+    came_from(&Artifact::read(&record.fact)?.ok()?)
+}
+
 impl Commit {
     /// Nothing yet, by the one who wrote this record. All of a commit has one author and one time.
     fn of(record: &Record) -> Self {
@@ -209,13 +234,13 @@ impl Commit {
         } else if Artifact::is_trashed(&record.fact)
             && !before.is_some_and(|old| Artifact::is_trashed(&old.fact))
         {
-            self.trashed.push(at(record));
+            self.trashed.push(Change { at: at(record), task: None, folder: folder_of(record) });
         } else {
             let task =
                 record.fact.evidence.iter().find_map(|from| {
                     Key::parse(&from.source).ok().filter(|task| is_below(task, Task::SCOPE))
                 });
-            self.changed.push((at(record), task));
+            self.changed.push(Change { at: at(record), task, folder: folder_of(record) });
         }
     }
 
@@ -225,7 +250,7 @@ impl Commit {
             self.said.iter().filter(said_yes).map(|(about, _)| about.clone()).collect();
         // A yes that puts a draft at its place is one act, and the page says it.
         let placed = self.changed.len();
-        self.changed.retain(|(at, _)| !approved.contains(at));
+        self.changed.retain(|change| !approved.contains(&change.at));
         if self.changed.len() < placed {
             self.said.retain(|about, _| !(is_draft(&about.key) && approved.contains(about)));
         }
@@ -245,19 +270,26 @@ impl Log {
     fn reads<'a>(&self, entry: &'a Entry) -> Vec<&'a Dependency> {
         match &entry.what {
             What::Ended(at) | What::Asked(at) | What::Learned(at) | What::Views(at) => vec![at],
-            What::Changed(all) => self.left(entry.commit, all).take(1).collect(),
-            What::Trashed(all) => all.iter().take(1).collect(),
+            What::Changed(all) => self.left(entry.commit, all).take(1).map(|change| &change.at).collect(),
+            What::Trashed(all) => all.iter().take(1).map(|change| &change.at).collect(),
             What::Said { about, words, .. } => std::iter::once(about).chain(words).collect(),
         }
     }
 
     /// What no task tells about.
-    fn left<'a>(
-        &self,
-        commit: CommitId,
-        all: &'a [(Dependency, Option<Key>)],
-    ) -> impl Iterator<Item = &'a Dependency> {
-        all.iter().filter(move |(_, task)| !self.is_told(commit, task.as_ref())).map(|(at, _)| at)
+    fn left<'a>(&self, commit: CommitId, all: &'a [Change]) -> impl Iterator<Item = &'a Change> {
+        all.iter().filter(move |change| !self.is_told(commit, change.task.as_ref()))
+    }
+
+    /// The folder that all pages of this entry are files of.
+    fn folder<'a>(&self, entry: &'a Entry) -> Option<&'a Key> {
+        let all: Vec<&Change> = match &entry.what {
+            What::Changed(all) => self.left(entry.commit, all).collect(),
+            What::Trashed(all) => all.iter().collect(),
+            _ => return None,
+        };
+        let folder = all.first()?.folder.as_ref()?;
+        all.iter().all(|change| change.folder.as_ref() == Some(folder)).then_some(folder)
     }
 
     /// What this version was made for is told by the task, once that ended.
@@ -282,6 +314,7 @@ impl Log {
             title,
             words: String::new(),
             pages: Vec::new(),
+            folder: None,
             task: None,
             judged: None,
             trashed: false,
@@ -319,7 +352,8 @@ impl Log {
                 JournalEntry { words, pages: vec![at.clone()], ..new(Did::Learned, title(record)) }
             }
             What::Changed(all) => {
-                let pages: Vec<Dependency> = self.left(entry.commit, all).cloned().collect();
+                let pages: Vec<Dependency> =
+                    self.left(entry.commit, all).map(|change| change.at.clone()).collect();
                 let record = read(pages.first()?)?;
                 let title = title(record);
                 JournalEntry { pages, ..new(Did::Did, title) }
@@ -330,8 +364,9 @@ impl Log {
                 JournalEntry { words: format!("changed how {title} is shown"), ..new(Did::Did, title) }
             }
             What::Trashed(all) => {
-                let title = title(read(all.first()?)?);
-                JournalEntry { pages: all.clone(), trashed: true, ..new(Did::Did, title) }
+                let title = title(read(&all.first()?.at)?);
+                let pages = all.iter().map(|change| change.at.clone()).collect();
+                JournalEntry { pages, trashed: true, ..new(Did::Did, title) }
             }
             What::Said { about, act, words } => {
                 let (record, comment) = (read(about)?, words.as_ref().and_then(read));

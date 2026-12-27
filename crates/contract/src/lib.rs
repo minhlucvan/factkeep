@@ -35,7 +35,7 @@ pub use bundle::{
 pub use collection::{FieldKind, Layout, Only, Sort, Test, View, Views, is_views, place_of_views, views_of};
 pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
-pub use folder::{Folder, FromFile, LeftOut, Part};
+pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;

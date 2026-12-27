@@ -159,6 +159,7 @@ impl World {
         let rule = Folder {
             parts: vec![part("notes", "wiki/notes")],
             out: Vec::new(),
+            held: None,
             kept_by: key("agents/admin"),
         };
         let world = Self { home, space, kept: Kept(Mutex::default(), calls), rule };

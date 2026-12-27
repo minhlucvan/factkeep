@@ -287,7 +287,7 @@ fn signing_in_leads_back_to_the_page_that_takes_the_code() {
     let wrong = send("to=%2Fstart&key=fk_0".into()).is(401).text();
     assert!(wrong.contains("name=\"to\" value=\"/start\""), "a second try leads there too");
     assert_eq!(send(format!("to=%2Fstart&key={key}")).is(303).header("location"), Some("/start"));
-    assert_eq!(send(format!("to=//example.com&key={key}")).is(303).header("location"), Some("/"));
+    assert_eq!(send(format!("to=//example.com&key={key}")).is(303).header("location"), Some("/today"));
     get(&server, &sign_in(&server, &key), "/start").is(200);
 }
 

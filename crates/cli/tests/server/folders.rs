@@ -267,6 +267,52 @@ fn a_folder_stays_with_its_space() {
     assert_eq!((&round["in_step"], &round["sent"]), (&json!(1), &json!([])), "{round}");
 }
 
+/// Scenario: folder-sync: The program holds something back
+#[test]
+fn a_rule_says_how_much_stays_and_never_its_name() {
+    let world = World::new(&[
+        ("notes/a.md", "one"),
+        ("notes/bank/passwords.txt", "MARK"),
+        ("notes/shop-login.md", "token: ghp_0123456789abcdefghijABCDEFGHIJ012345"),
+        ("notes/.hidden/plan.md", "MARK"),
+        ("notes/.gitignore", "drafts-of-mai\n"),
+        ("notes/drafts-of-mai/b.md", "MARK"),
+        ("notes/raw/sheet.bin", "a\u{0}b"),
+        ("private/.other", "not in a part, so it does not count"),
+    ]);
+    // What the agent leaves out by hand is its own word, and changes no number.
+    let args =
+        ["folder", "suggest", "shop", "company", "--part", "notes=notes", "--out", "notes/raw=raw data"];
+    let said = world.keeper.json(&args);
+    let rule = world.page(RULE)["fact"]["value"]["_folder"].clone();
+    let held = json!([
+        {"why": "key", "count": 2}, {"why": "hidden", "count": 2}, {"why": "ignored", "count": 1}
+    ]);
+    assert_eq!(rule["held"], held, "{said}");
+    for name in ["bank", "password", "login", "hidden/", "gitignore", "mai", "MARK", "ghp_"] {
+        assert!(!rule.to_string().contains(name), "{name}: {rule}");
+    }
+    // The person on that computer reads the names there.
+    let look = world.keeper.json(&["folder", "look", "company"]);
+    assert!(look["held"]["notes/bank/passwords.txt"].is_string(), "{look}");
+
+    // Each other reason, and something that has none of its own.
+    world.save("notes/what?.md", "MARK");
+    world.save("notes/.factkeep-other.tmp", "MARK");
+    world.save("notes/long.md", &"a".repeat(3 * 1024 * 1024));
+    std::os::unix::fs::symlink(world.company.join("private"), world.company.join("notes/way-out")).unwrap();
+    let rule = world.suggest(&["notes=notes"])["rule"].clone();
+    let one = |why: &str| json!({"why": why, "count": 1});
+    let more = ["link", "too_large", "no_text", "bad_name", "other"].map(one);
+    assert_eq!(rule["held"].as_array().unwrap()[3..], more, "{rule}");
+    for name in ["what", "tmp", "long", "way-out", "sheet"] {
+        assert!(!rule.to_string().contains(name), "{name}: {rule}");
+    }
+
+    let said = world.keeper.json(&["folder", "suggest", "shop", "company", "--part", "notes/a.md=notes/a"]);
+    assert_eq!(said["rule"]["held"], json!([]), "it looked, and there was nothing");
+}
+
 /// A version from the folder never names a person, because nobody knows who typed there.
 #[test]
 fn the_login_of_a_person_keeps_no_folder() {

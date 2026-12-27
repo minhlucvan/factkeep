@@ -7,7 +7,7 @@ use crate::keys::origin;
 pub fn sign_in(server: &Server, key: &str) -> String {
     let answer =
         server.ask("POST", "/sign-in", &origin(&server.address), format!("key={key}").as_bytes()).is(303);
-    assert_eq!(answer.header("location"), Some("/"));
+    assert_eq!(answer.header("location"), Some("/today"));
     let cookie = answer.header("set-cookie").unwrap();
     for part in ["HttpOnly", "SameSite=Strict", "Path=/"] {
         assert!(cookie.contains(part), "{cookie}");
@@ -65,6 +65,7 @@ fn enter(server: &Server, to: &str, key: &str) -> Answer {
 }
 
 /// Scenario: first-steps: Someone follows a link before they sign in
+/// Scenario: team-day: A person signs in
 #[test]
 fn signing_in_leads_to_the_page_that_was_opened() {
     let folder = Folder::new();
@@ -74,6 +75,7 @@ fn signing_in_leads_to_the_page_that_was_opened() {
     let long = format!("/w/reports/energy?q={}", "x".repeat(5_000));
     for (path, leads) in [
         ("/", "/"),
+        ("/?state=ready", "/?state=ready"),
         ("/plugins", "/plugins"),
         ("/t/a", "/t/a"),
         ("/w/reports/energy?v=2", "/w/reports/energy?v=2"),
@@ -92,11 +94,15 @@ fn signing_in_leads_to_the_page_that_was_opened() {
         assert_eq!(wanted(&no_person), leads);
         assert!(!wrong.contains("fk_0") && !no_person.contains(&agent));
         let answer = enter(&server, leads, &key).is(303);
-        assert_eq!(answer.header("location"), Some(leads));
+        // Whoever asked for no page in particular begins with their day.
+        let there = if leads == "/" { "/today" } else { leads };
+        assert_eq!(answer.header("location"), Some(there));
         assert!(!answer.head.contains(&key), "{}", answer.head);
         let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
         assert!(get(&server, &cookie, leads).is(200).text().contains("people/ana"), "{leads}");
     }
+    let board = server.with(&agent, "GET", "/", b"").is(200).text();
+    assert!(board.starts_with("# The board"), "a program gets what it got: {board}");
     let log = server.log.lock().unwrap().join("\n");
     assert!(log.contains("/sign-in") && !log.contains("fk_") && !log.contains("energy"), "{log}");
 }
@@ -150,7 +156,7 @@ fn signing_in_leads_to_no_foreign_place() {
         "",
     ] {
         let answer = enter(&server, to, &key).is(303);
-        assert_eq!(answer.header("location"), Some("/"), "{to:?}");
+        assert_eq!(answer.header("location"), Some("/today"), "{to:?}");
         assert!(
             answer.head.matches("et-cookie").count() + answer.head.matches("et-Cookie").count() == 1,
             "{to:?}"
