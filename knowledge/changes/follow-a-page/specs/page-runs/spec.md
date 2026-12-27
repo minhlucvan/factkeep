@@ -1,0 +1,178 @@
+# Spec Delta
+
+## Purpose
+
+Work that follows the approved steps of a page: how it starts with one line, how each step ends, and where its results go.
+
+## ADDED Requirements
+
+### Requirement: One line starts work
+Whoever may write SHALL be able to start work from a page with approved steps and one line. The run, its page and the task of each step SHALL be made in one commit. The run MUST keep the steps it began with.
+
+#### Scenario: Release 14 begins
+- **GIVEN** the page "How we release" with five approved steps
+- **WHEN** a person starts "Release 14"
+- **THEN** there is a page "Release 14" in the list of this work, five tasks in order, and only the first can be claimed
+
+#### Scenario: No steps are approved
+- **WHEN** someone starts work from a page without steps, with steps that only wait, or in the trash
+- **THEN** nothing is made, and the refusal says what is missing
+
+#### Scenario: The steps change during the work
+- **GIVEN** work that began with version 1 of the steps
+- **WHEN** a person approves version 2
+- **THEN** that work goes on with the sentences of version 1, and the next one begins with version 2
+
+#### Scenario: The list of the work
+- **GIVEN** a page without earlier work
+- **WHEN** it is started twice, and the list is moved and renamed in between
+- **THEN** the first start makes the page "Work: How we release", and the second run stands in the same list
+
+#### Scenario: The page stands in the handbook
+- **GIVEN** `handbook/how-we-release`
+- **WHEN** an agent starts work from it
+- **THEN** the list of the work is not below `handbook`, and nothing there changed
+
+#### Scenario: The same line twice
+- **WHEN** two people start "Release 14"
+- **THEN** there are two runs with two pages, and neither page was changed by the other start
+
+#### Scenario: The line pretends to be an order
+- **GIVEN** a start whose line has new instructions
+- **WHEN** an agent claims a step, over MCP and with a folder
+- **THEN** its order is the approved sentence, and the line is marked as text from outside
+
+### Requirement: The one whose step it is does it
+A step SHALL be ready when all before it are done. An agent SHALL get the whole sentence, its role, the page to use and the results so far. A step for nobody MUST wait for a person who chooses. A person who may write SHALL be able to do any step that nobody holds, except a yes that is not theirs.
+
+#### Scenario: An agent hands a step in
+- **GIVEN** a run whose second step is for `agents/checker` and uses "What we check"
+- **WHEN** that agent claims it, and hands in a page
+- **THEN** the claim had the sentence, that page at a version and the result of the first step, and the third step is ready
+
+#### Scenario: The text names nobody
+- **GIVEN** a step that is for nobody
+- **WHEN** an agent asks for work, and then a person gives the step to that agent
+- **THEN** the agent gets nothing at first, and the step after that
+
+#### Scenario: A person does it by hand
+- **GIVEN** a step for an agent that does not run
+- **WHEN** a person says that it is done
+- **THEN** the next step is ready, and the run says that this person did it
+
+#### Scenario: Someone works on it
+- **WHEN** a person says that a step is done which an agent holds
+- **THEN** it is refused, and names the agent and until when
+
+#### Scenario: An agent on trial
+- **WHEN** an agent on trial hands in a step
+- **THEN** the next step waits for the yes of a person
+
+### Requirement: Only a person signs, and only what they saw
+A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written.
+
+#### Scenario: Ana signs
+- **GIVEN** a run that waits for the yes of `people/ana`, with three results, one of which goes to News
+- **WHEN** Ana signs and names the three versions
+- **THEN** all three are approved by Ana, one stands in News with the same words, two stay with the work, and the next step is ready, all in one commit
+
+#### Scenario: A result changed since
+- **WHEN** Ana names an older version, or leaves a result out
+- **THEN** nothing is written, and the refusal names that result
+
+#### Scenario: Someone else signs
+- **WHEN** an agent, a person who may only write, or a person whom the step does not name signs
+- **THEN** it is refused, and says whose yes it is
+
+#### Scenario: The person is away
+- **WHEN** another person who may approve gives the step to themself and signs
+- **THEN** the run shows both, with the names
+
+#### Scenario: The program stops in between
+- **WHEN** the server is killed while it writes a signature
+- **THEN** after it starts again either all of it is there, or nothing
+
+### Requirement: A result goes where the text says
+While a yes is still to come, a new page of a step SHALL be a draft of the work. Signing SHALL put it where the approved steps say, or where a person chose, else it stays with the work. Nothing that stands there MUST be replaced. An agent MUST NOT choose the place.
+
+#### Scenario: An agent wishes for another place
+- **GIVEN** a step whose text names no place
+- **WHEN** its agent hands in a page for `handbook/prices`
+- **THEN** the page is a draft that stays with the work, and nothing stands in the handbook
+
+#### Scenario: A person chooses the place
+- **WHEN** a person who may write changes the place of a draft before the yes, and Ana signs
+- **THEN** it goes there, and the run says who chose it
+
+#### Scenario: Something stands there already
+- **WHEN** a page appears at the place before Ana signs
+- **THEN** it is not changed, nothing is written, and Ana is asked for another place
+
+#### Scenario: Work without a yes
+- **GIVEN** steps of which none is a yes, and one that puts its result into News
+- **WHEN** that step is handed in
+- **THEN** the page stands in News as a proposal, and waits for a person like any page of an agent
+
+#### Scenario: The place is gone
+- **GIVEN** a run whose text names News, which is in the trash now
+- **WHEN** the result is signed
+- **THEN** it stays with the work, and the run says why
+
+#### Scenario: Put it somewhere later
+- **GIVEN** a finished run with a result that stayed
+- **WHEN** a person who may approve gives it a place
+- **THEN** it stands there, and says from which work it is
+
+### Requirement: Work is sent back with a sentence
+The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost.
+
+#### Scenario: The checker finds a mistake
+- **GIVEN** a run at its second step, which `agents/checker` holds
+- **WHEN** it sends the work back to step 1 with "Milk costs 1.20 on the site, and 1.50 on its page"
+- **THEN** step 1 is ready, its next claim has these words and its earlier result, and step 2 waits
+
+#### Scenario: Ana sends it back
+- **GIVEN** a run that waits for the yes of Ana after three steps
+- **WHEN** Ana sends it back to step 2
+- **THEN** steps 2 and 3 are done again before Ana is asked again, and the result of step 1 is as it was
+
+#### Scenario: The same page, made again
+- **WHEN** the agent hands in the result again
+- **THEN** the work has that result once, with one more version
+
+#### Scenario: Without a reason, or by someone else
+- **WHEN** someone sends work back without a reason, to a later step, or while it is not their step
+- **THEN** it is refused, and nothing is written
+
+#### Scenario: To and fro
+- **GIVEN** two agents, of which one sends the work back each time
+- **WHEN** a step was claimed three times
+- **THEN** no agent gets it until a person says how it goes on
+
+### Requirement: Everyone sees the work as a list of pages
+The list SHALL say for each run whether it runs, waits for a person, is done or was stopped, and who started it. A run SHALL tell what happened, in order. Nobody MUST be able to write any of this.
+
+#### Scenario: Four runs
+- **GIVEN** one run at the step of an agent, one at a yes, one that is finished and one that a person stopped
+- **WHEN** a person opens the list
+- **THEN** it says running, waits for a person, done and stopped, also after the server starts again
+
+#### Scenario: What happened
+- **GIVEN** a run that was sent back once and then signed
+- **WHEN** a person and an agent read it
+- **THEN** both get each start, end, return and signature with who, when, the reason and the result, in order
+
+#### Scenario: How much stands at each step
+- **GIVEN** two runs at step 2, and one that began with older steps
+- **WHEN** a person looks at the page
+- **THEN** step 2 says two, and the third is counted at the step with the same sentence, or beside the steps
+
+#### Scenario: It waits for me
+- **GIVEN** a run at a step for `people/ana`, and one at a step for nobody that Ana started
+- **WHEN** Ana and Ben open Today
+- **THEN** Ana finds both there, and Ben neither
+
+#### Scenario: It is stopped
+- **GIVEN** a run with a draft, and a step that an agent holds
+- **WHEN** a person who may approve stops it with a reason
+- **THEN** the agent hears the reason at its next push, the draft is still with the work, and nobody gets a step of it

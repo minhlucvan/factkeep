@@ -1,0 +1,130 @@
+# Design
+
+## Context
+
+The design is `readSteps`, `way`, `begin`, `next`, `wayDo` and `putOut` of the prototype. What the engine has at `cc1d3e9`:
+
+- `Run` names a playbook at an exact version, and the version never changes. How far a run is stands nowhere.
+- `Task` can be for an agent or a person, and can wait for a person.
+- `Drafted` is a page that waits with its task, and a yes puts it at its place in the same commit.
+- `Team::start` needs a kind and a key for each artifact. A page names none.
+
+## Goals / Non-Goals
+
+**Goals:** one text that people write, one yes that names exactly what was seen, one engine for runs.
+
+**Non-goals:** a second form of a run, a second rule for a yes, guessing.
+
+## 1. The words and the steps
+
+The steps lie beside the page, at `sys/steps/PAGE_ID`, under the single name `_steps`. The id is in small letters, as `FactId::address` writes it, because a key takes no others:
+
+| Part | Holds |
+| --- | --- |
+| The page | Its id, so a move changes nothing |
+| Read from | The page, and each page that a step or a role names, at exact versions |
+| Lead | An agent or a person, if the text names one |
+| Steps, 1 to 20 | The whole sentence, a short title, the role, who, the page to use, the place of the result, whether it is a yes |
+| Who read them, and when | From the key, as everywhere |
+
+**Each reading that finds something new is a version.** The yes is a decision about one exact version, by the same function as a yes to a page. So a run names the steps as it names a playbook: a key and a version.
+
+**A yes to the page is no yes to the steps, and the other way round.** A person who approves a corrected comma has not approved who signs.
+
+**Who may do it:** whoever may write reads the steps. A person who may approve says yes or no. Only the team writes `sys/steps`, so no push and no commit goes around this.
+
+**Older than the text** is worked out, not stored: the words of any page in "read from" are not those of the newest version. A changed property, look or order does not count. The versions compared are those of the newest steps that a person decided about. So after a "no" the page is quiet until the text changes again: the person has seen that text. If the text changes between the reading and the yes, the yes holds for the steps that were shown, and the page says at once that they are older.
+
+## 2. How steps are read
+
+A pure rule in `core`. It gets the Markdown of the page, that of the pages it links to, and the names of the members. It gives the steps, and what it did not understand.
+
+1. **Roles.** A line that is only `Tester: checker` fills a role. It stands on the page, or on a page that it links to. The first one counts. The role "Lead" leads.
+2. **Which sentences.** The items of the numbered lists, in order. Without such a list, the sentences that name a member or a role. Without those, each sentence. Code, live parts and questions are left out. An item below another belongs to the words of that one.
+3. **Who.** The first member or role in the sentence. If a name fits two members, nobody, and it says so. Someone who has left is not taken.
+4. **The page to use, and the place.** A link after "puts it into" or "goes to" is the place. The first other link is the page to use.
+5. **A yes.** The sentence says "signs", "approves" or "says yes", and the one who does it is no agent. If it is an agent, it is an ordinary step, and the reading says so.
+6. **The title** is the sentence without its first name, up to the first comma, at most 48 characters. It is for the map only. An agent gets the whole sentence.
+
+"How we release" of the design gives five steps:
+
+| Title | Who | Uses | Goes to | Yes |
+| --- | --- | --- | --- | --- |
+| Puts everything together that is finished | builder, as Maker | | | |
+| Tries it on a phone and on a computer | checker, as Tester | What we check | | |
+| Writes in plain words what is new | writer, as Words | | News | |
+| Reads all of it and signs it | Ana, as Owner | | | yes |
+| Puts it live | builder, as Maker | | | |
+
+**The try:** `steps.read` with `try` gives the same answer and writes nothing. Without it, the steps wait for a yes, on the page and on Today.
+
+## 3. A run
+
+`Team::start` stays as it is for a playbook in a file. A start from a page is a function of its own in a new file. It uses the same `make_as`, so the brakes, the depth and the commit are the same.
+
+- **One commit:** the run, the task of each step, the page of the run, and the page for the list if there is none.
+- **Each step comes after all before it,** so it gets all their results at exact versions. Drafts do not hold up the next step.
+- **What an agent reads** is the approved sentence, its role, the page to use at a version fixed by its claim, and where its result goes. The line "Release 14" and what stands on the page of the run are marked as text from outside, as `why` is today.
+- **A step that names nobody** waits for a person to choose. No agent takes it by itself. The same holds if the one it names has left since.
+- **Scope:** the place where the page stands. If that is one with power, such as `handbook`, the nearest above it that has none.
+
+**The page of a run is a page,** with a title, words and comments. Its state is worked out and is not a property on it. So there are no two truths, and no version is written because a step ended. The list comes from `/v1/runs`, as the page Tasks comes from `/v1/tasks`.
+
+**Where it goes:** below the page that the last start of the same work used, if it is still there. Else below a new page "Work: How we release", beside the page or, from a place with power, at the scope. A start can name another one. The run keeps the id of it.
+
+## 4. Handing in, signing, sending back
+
+| What | Who | What it writes, in one commit |
+| --- | --- | --- |
+| Hand in | The agent that holds the step, by `push` as today | The drafts and the end of the step |
+| Done | A person who may write, for a step that nobody holds and that is no yes | The end of the step, by that person |
+| Give | A person who may write | Who does the step now. A yes only to a person |
+| Sign | The person the step names, if they may approve | A yes to each result at the version shown, each one at its place, and the end of the step |
+| Send back | The person or agent whose step it is now | The chosen step and all after it up to now are open again, with the sentence |
+| Skip, stop | As today | As today |
+
+**Signing names what was seen.** It lists each result with its version. If one is missing or newer, nothing is written, and the refusal names it. Each result goes to its place, to another one that the person gives, or stays.
+
+**The place of a result.** If a yes comes later in the work, a new page is a draft. It has the place that the text says, or it stays with the work. What the agent wishes does not count here, because a person approved the text. A person can change it before the yes. If no yes comes later, a page with a place goes there at once as a proposal, like every page of an agent. A page without one stays a draft of the work. What stands somewhere already is never replaced by a draft.
+
+**Sent back** keeps everything: the run has a line with who, when, from where, to where and why. The step that is open again gets its earlier drafts, and a new version of the same draft is no second page. A page that an earlier yes has put in its place stays there, and gets the new version as a proposal. After three claims a step waits for a person, as today, so two agents cannot send work to and fro for ever.
+
+**An agent on trial:** its step waits for a yes before the next one begins, as its other results do.
+
+**Facts** that a step hands in keep their own yes. Signing is about pages.
+
+## 5. Reads and actions
+
+| | |
+| --- | --- |
+| `GET /v1/page/steps` | For a page, by `id` or `key`: the approved steps, those that wait, whether they are older, how many runs stand at each step. If the page is a run or a list of runs, which |
+| `GET /v1/steps` | The pages with approved steps, also below a place |
+| `GET /v1/runs` | Also with `of`, a page. Each line has its page, state and who started it |
+| `GET /v1/run` | Also the sentence of each step, what it made and where that goes, and what happened, in order |
+| `POST /v1/do/steps.read`, `steps.decide` | Part 1 |
+| `POST /v1/do/run.follow` | Starts work from a page |
+| `POST /v1/do/run.done`, `run.give`, `run.sign`, `run.send_back`, `run.place` | Part 4 |
+
+A run whose steps are older than the approved ones is counted at the step with the same sentence, else beside the map.
+
+**For agents over MCP:** `playbook` with `start` takes the key of a page and the line. `hold` gets `send_back`. All descriptions together have 10,000 characters, and nearly all are used. The limit stays, so other words become shorter first.
+
+What happened is read from the versions of the tasks, at most 20 of them, and from the run. It is not written a second time.
+
+## Decisions
+
+- **Beside the page, not in it.** Steps inside the page would need a new version of the page for each reading, and a yes to one would be a yes to both.
+- **No `playbook.toml` made from the page.** It would be a second text that someone corrects, and a second thing that must move along.
+- **No steps from an agent in 0.1.** An agent could name a step that is not in the text. The rule cannot: each sentence is a piece of the page. If people often read again because the rule did not understand them, an agent may propose steps, and each must name its sentence.
+- **Comparing words, not steps, to call them older.** A new line under "If something breaks" may matter to a person, and the rule cannot know. If most such notes end with the same steps, compare the steps.
+
+## Risks / Trade-offs
+
+- **The rule reads something wrong.** Nothing runs before a yes, the whole sentence stands beside each step, and the try says what was not understood.
+- **A text that looks like orders.** An agent can change a page, but no run follows the change without a yes to its steps.
+- **Other sessions work in the same files.** Most of this is in new files. The lines in shared ones are named in the tasks.
+
+## For the lead
+
+1. **Stop:** the design shows it to everyone who writes. The promise in `runs` asks for the right to approve. This plan keeps the promise. Loosening it needs the owner.
+2. **`Kind` and `Used in`:** the prototype fills them when a result goes to its place, for tasks too. That belongs to the placing of every draft, not to runs, and is not planned here.
