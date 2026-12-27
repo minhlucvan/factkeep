@@ -416,6 +416,10 @@ pub struct JournalEntry {
     /// Whether it moved all these pages to the trash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// Whether it wrote these versions of the pages, and did not only say something about them. This is for the server,
+    /// which tells what changed in them.
+    #[serde(skip)]
+    pub wrote: bool,
 }
 
 /// What kind of thing someone did.
