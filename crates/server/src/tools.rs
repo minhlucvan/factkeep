@@ -4,17 +4,18 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
 
-use factkeep_app::{Decision, Source};
+use factkeep_app::{Decision, Place, Source};
 use factkeep_contract::{
-    Applied, At, Dependency, Input, Key, Record, Run, State, Store, Task, Timestamp, Version,
+    Applied, At, Dependency, Input, Key, Kind, Record, Run, State, Store, Task, Timestamp, Version, Wanted,
 };
-use factkeep_mcp::{Writes, nested};
+use factkeep_mcp::{Writes, nested, takes};
 use factkeep_team::shapes::{
     Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, Made, NewTask, PlaybookLine,
     PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
+use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -67,6 +68,10 @@ const REPLY: &str = "answer in words and change no page: call `hold` with the wh
 const HAND_IN: &str = "call `push` with the whole `held` below, what you made as `documents` and `facts`, a `note`, and \
                        `done`: true";
 
+/// What a task says that names its results.
+const GIVES: &str = ". It ends only when each result in `gives` is written under exactly its key. If one cannot be given, \
+                     name that key in `note` and say why";
+
 /// What `claim` answers. An agent reads it from the top, so it is in the order in which the agent needs it.
 #[derive(Serialize)]
 struct ClaimShown {
@@ -105,6 +110,9 @@ struct ClaimShown {
     #[serde(skip_serializing_if = "Option::is_none")]
     about_inputs: Option<&'static str>,
     inputs: Vec<Value>,
+    /// The results it must give, each with its form in words.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    gives: Vec<Wanted>,
     hand_in: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     until: Option<Timestamp>,
@@ -124,206 +132,204 @@ pub(crate) fn list(role: Role) -> Vec<Tool> {
 }
 
 fn tool(name: &'static str, role: Role) -> Tool {
-    let held = json!({"type": "object", "description": "The `held` that `claim` or your last call gave",
-        "properties": {"task": {"type": "string"}, "claim": {"type": "integer"}, "by": {"type": "string"}},
-        "required": ["task", "claim"]});
-    let same = json!({"type": "object", "description": "As in `push`"});
-    // The fields that every fact needs. Whatever else `write` takes is described there.
-    let fact = json!({"type": "object", "properties": {
-        "key": {"type": "string"},
-        "value": {},
-        "text": {"type": "string"},
-        "kind": {"enum": ["observed", "extracted", "derived", "asserted"]},
-    }, "required": ["key"]});
-    let (description, input, required): (&str, Value, &[&str]) = match name {
-        "inbox" => (
-            "See tasks you can claim now.",
-            json!({"wait": {"type": "integer", "description":
-                "Seconds, at most 50"}}),
-            &[],
-        ),
+    let (description, input) = match name {
+        "inbox" => ("See tasks you can claim now.", takes::<InboxInput>()),
         "claim" => (
             "Take a task. Gives your instructions, its goal and inputs with their texts, or \
              null if none is ready.",
-            json!({
-                "task": {"type": "string", "description": "Else the oldest one for you"},
-                "minutes": {"type": "integer", "description": "1 to 240, else 30"},
-            }),
-            &[],
+            takes::<ClaimInput>(),
         ),
-        "read" => (
-            "Read a document whole, or a file in it.",
-            json!({
-                "key": {"type": "string"},
-                "version": {"type": "integer", "description": "Else the newest"},
-                "file": {"type": "string"},
-                "from": {"type": "integer", "description": "The `next_from` it gave"},
-            }),
-            &["key"],
-        ),
+        "read" => ("Read a document whole, or a file in it.", takes::<ReadInput>()),
         "push" => (
             "Give back what you made for a task, all or nothing. `done` ends it, and `ready` \
              counts those you can claim.",
-            json!({
-                "held": held,
-                "documents": {"type": "array", "items": {"type": "object", "properties": {
-                    "key": {"type": "string"},
-                    "saw": {"type": "integer", "description": "The version you changed, if not new"},
-                    "title": {"type": "string"},
-                    "markdown": {"type": "string", "description": "The whole text. Or `html` or `json`"},
-                    "html": {"type": "string"},
-                    "json": {},
-                }, "required": ["key", "title"]}},
-                "facts": {"type": "array", "items": fact, "description":
-                    "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \
-                     \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Takes all that `write` takes. The next task gets \
-                     them"},
-                "used": {"type": "array", "items": {"type": "string"}, "description": "Tips you used"},
-                "learned": {"type": "array", "items": {"type": "object"}, "description":
-                    "Tips for next time: {\"key\": \"sales/tips/ask-first\", \"title\", \"when\", \"do\", \"why\", \
-                     \"ends_if\"}, all in words, and `saw` to change one"},
-                "stays": {"type": "object", "description":
-                    "Keys it says to give that need no change, each with why"},
-                "done": {"type": "boolean"},
-                "note": {"type": "string", "description": "What you did, and what is left"},
-            }),
-            &["held", "note"],
+            takes::<PushInput>(),
         ),
-        "assign" => (
-            "Ask for tasks, for others or for later: all or none.",
-            json!({
-                "tasks": {"type": "array", "items": {"type": "object", "properties": {
-                    "name": {"type": "string", "description": "Such as check-may"},
-                    "title": {"type": "string"},
-                    "goal": {"type": "string", "description":
-                        "What to do and what done looks like, for one who knows nothing about it"},
-                    "for": {"type": "string", "description": "Such as agents/checker, else anyone"},
-                    "scope": {"type": "string", "description": "Where its results go, else that of `held`"},
-                    "after": {"type": "array", "items": {"type": "string"}, "description":
-                        "What must be done first, as `name` or key. It gets what they made"},
-                    "inputs": {"type": "array", "items": {"type": "string"}, "description":
-                        "Keys to work from, or key@3 for version 3"},
-                    "locks": {"type": "array", "items": {"type": "string"}, "description":
-                        "Keys no other task may change"},
-                    "needs_tip": {"type": "boolean", "description": "It must use or write one"},
-                    "needs_yes": {"type": "boolean", "description": "A person approves its results"},
-                }, "required": ["name", "title", "goal"]}},
-                "held": same,
-            }),
-            &["tasks"],
-        ),
+        "assign" => ("Ask for tasks, for others or for later: all or none.", takes::<AssignInput>()),
         "query" => (
             "Ask a tool, such as a script over data of your team. Without `tool` it lists them.",
-            json!({
-                "tool": {"type": "string", "description":
-                    "Its key, or the `task` of an earlier question"},
-                "question": {"type": "string"},
-            }),
-            &[],
+            takes::<QueryInput>(),
         ),
-        "playbook" => {
-            let mut input = json!({
-                "do": {"enum": ["list", "show", "start"]},
-                "key": {"type": "string", "description": "To `start` its name, to `show` a key or a run"},
-                "scope": {"type": "string"},
-                "works_on": {"type": "object", "description": "A key for each kind it names"},
-                "why": {"type": "string"},
-            });
-            // An agent never may, so it need not read of it.
-            if role >= Role::Approve {
-                input["do"]["enum"] = json!(["list", "show", "start", "skip", "stop"]);
-                input["step"] = json!({"type": "string"});
-            }
-            ("Approved ways to do work step by step, and their runs.", input, &["do"])
-        }
+        "playbook" => ("Approved ways to do work step by step, and their runs.", playbook_for(role)),
         _ => (
             "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up` for another \
              to try, or `reply` to a question about a page. The last three end your claim.",
-            json!({
-                "held": same,
-                "do": {"enum": ["renew", "ask", "give_up", "reply"]},
-                "text": {"type": "string", "description": "The question, what is done and left, or your answer"},
-                "rests_on": {"type": "array", "items": {"type": "string"}, "description":
-                    "For `reply`: each page it rests on, as key@3"},
-                "minutes": {"type": "integer", "description": "For `renew`"},
-            }),
-            &["held", "do"],
+            takes::<HoldInput>(),
         ),
     };
-    let mut schema = json!({"type": "object", "properties": input, "additionalProperties": false});
-    if !required.is_empty() {
-        schema["required"] = json!(required);
-    }
-    let schema = if let Value::Object(schema) = schema { schema } else { JsonObject::new() };
     let reads = matches!(name, "inbox" | "read");
     let hints = ToolAnnotations::new().open_world(false);
     // What MCP takes for granted is left out: that a tool writes, and that one which only reads destroys nothing.
     let hints = if reads { hints.read_only(true) } else { hints.destructive(false) };
-    Tool::new(name, description, Arc::new(schema)).with_annotations(hints)
+    Tool::new(name, description, Arc::new(input)).with_annotations(hints)
 }
 
-fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Refused> {
-    given.retain(|_, value| !value.is_null());
-    serde_json::from_value(Value::Object(given)).map_err(|error| Refused::invalid(error.to_string()))
+/// An agent never may skip or stop, so it need not read of that.
+fn playbook_for(role: Role) -> JsonObject {
+    let mut input = takes::<PlaybookInput>();
+    if role < Role::Approve
+        && let Some(Value::Object(fields)) = input.get_mut("properties")
+    {
+        fields.remove("step");
+        if let Some(Value::Array(words)) = fields.get_mut("do").and_then(|what| what.get_mut("enum")) {
+            words.retain(|word| word != "skip" && word != "stop");
+        }
+    }
+    input
 }
 
-#[derive(Deserialize)]
+fn input<T: DeserializeOwned>(given: JsonObject) -> Result<T, Refused> {
+    factkeep_mcp::given(given).map_err(Refused::invalid)
+}
+
+// The words on the fields of these types are for agents, who read them in every session: see `takes.rs` of the crate for
+// MCP. What an agent could send and need not know is left out with `schemars(skip)`.
+
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct InboxInput {
+    /// Seconds, at most 50
     #[serde(default)]
     wait: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ClaimInput {
+    /// Else the oldest one for you
+    task: Option<Key>,
+    /// 1 to 240, else 30
+    minutes: Option<u32>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct ReadInput {
     key: Key,
+    /// Else the newest
     version: Option<Version>,
     file: Option<String>,
+    /// The `next_from` it gave
     #[serde(default)]
     from: usize,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PushInput {
+    /// The `held` that `claim` or your last call gave
+    // [`open_held`] says what is missing, in words that keep an agent from throwing its work away.
     #[serde(default)]
+    #[schemars(!default, with = "HeldInput")]
     held: Value,
     #[serde(default)]
     documents: Vec<Document>,
+    /// What you found, such as {"key": "sales/may", "value": 443, "text": "units sold", "kind": "derived", "rests_on":
+    /// ["shops/may"]}. Takes all that `write` takes. The next task gets them
     #[serde(default)]
+    #[schemars(with = "Vec<FactInput>")]
     facts: Vec<Value>,
+    /// Tips you used
     #[serde(default)]
     used: Vec<String>,
+    /// Tips for next time: {"key": "sales/tips/ask-first", "title", "when", "do", "why", "ends_if"}, all in words, and
+    /// `saw` to change one
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
+    /// Keys it says to give that need no change, each with why
     #[serde(default)]
     stays: BTreeMap<Key, String>,
     #[serde(default)]
     done: bool,
+    /// What you did, and what is left
+    // Without it a push still works.
     #[serde(default)]
+    #[schemars(!default)]
     note: String,
 }
 
-#[derive(Deserialize)]
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "`open_held` reads it by hand, because a model copies it by hand")]
+struct HeldInput {
+    task: String,
+    claim: u64,
+    by: Option<String>,
+}
+
+/// The fields that every fact needs. Whatever else `write` takes is described there.
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "`nested` reads it, with all that `write` takes")]
+struct FactInput {
+    key: Key,
+    #[schemars(default)]
+    value: Value,
+    text: Option<String>,
+    kind: Option<Kind>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Document {
     key: Key,
+    /// The version you changed, if not new
     saw: Option<Version>,
     title: String,
+    /// The whole text. Or `html` or `json`
     markdown: Option<String>,
     html: Option<String>,
     json: Option<Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct AssignInput {
-    tasks: Vec<Map<String, Value>>,
+    tasks: Vec<TaskInput>,
+    /// As in `push`
+    #[schemars(with = "Option<Map<String, Value>>")]
     held: Option<Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TaskInput {
+    /// Such as check-may
+    name: String,
+    title: String,
+    /// What to do and what done looks like, for one who knows nothing about it
+    goal: String,
+    /// Such as agents/checker, else anyone
+    #[serde(rename = "for")]
+    agent: Option<Key>,
+    /// Where its results go, else that of `held`
+    scope: Option<String>,
+    /// What must be done first, as `name` or key. It gets what they made
+    after: Option<Vec<String>>,
+    /// Keys to work from, or key@3 for version 3
+    // An object with `key` and `version` is taken too, as the other programs send it.
+    #[schemars(with = "Option<Vec<String>>")]
+    inputs: Option<Vec<Value>>,
+    /// Keys no other task may change
+    locks: Option<Vec<Key>>,
+    /// It must use or write one
+    needs_tip: Option<bool>,
+    /// A person approves its results
+    needs_yes: Option<bool>,
+    /// Results it cannot end without, each with its `form` in words
+    #[schemars(with = "Option<Vec<WantedInput>>")]
+    gives: Option<Vec<Wanted>>,
+    // Only a program that asks for the same task again and again needs it.
+    #[schemars(skip)]
+    reason: Option<String>,
+}
+
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "it is read as `Wanted`, whose words are for people")]
+struct WantedInput {
+    key: Key,
+    form: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum Do {
     Renew,
@@ -332,21 +338,26 @@ enum Do {
     Reply,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct HoldInput {
+    /// As in `push`
     #[serde(default)]
+    #[schemars(!default, with = "Map<String, Value>")]
     held: Value,
     #[serde(rename = "do")]
     what: Do,
+    /// The question, what is done and left, or your answer
     #[serde(default)]
     text: String,
+    /// For `reply`: each page it rests on, as key@3
     #[serde(default)]
     rests_on: Vec<String>,
+    /// For `renew`
     minutes: Option<u32>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum DoRun {
     List,
@@ -356,13 +367,15 @@ enum DoRun {
     Stop,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PlaybookInput {
     #[serde(rename = "do")]
     what: DoRun,
+    /// To `start` its name, to `show` a key or a run
     key: Option<Key>,
     scope: Option<Key>,
+    /// A key for each kind it names
     #[serde(default)]
     works_on: BTreeMap<String, Key>,
     #[serde(default)]
@@ -432,7 +445,8 @@ pub(crate) async fn call(
         Ok(match name.as_str() {
             "claim" => {
                 // An agent is no runner, whatever it says.
-                let ask = ClaimAsk { runner: false, ..input(given)? };
+                let ClaimInput { task, minutes } = input(given)?;
+                let ask = ClaimAsk { task, minutes, runner: false };
                 let mut who = who.clone();
                 if !caller.named {
                     who.instance = random()?[..NAME].to_owned();
@@ -580,9 +594,10 @@ fn playbook_shown(line: &PlaybookLine) -> Value {
     shown
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct QueryInput {
+    /// Its key, or the `task` of an earlier question
     tool: Option<Key>,
     #[serde(default)]
     question: String,
@@ -717,8 +732,10 @@ fn claim_shown(
             };
             let is_free = task.step.is_none() && task.question.is_none();
             let draft = if !yes.is_empty() && is_free { DRAFT } else { "" };
-            format!("{HAND_IN}{}{yes}{draft}", if task.tips.needed { NEEDS } else { "" })
+            let named = if task.gives.is_empty() { "" } else { GIVES };
+            format!("{HAND_IN}{named}{}{yes}{draft}", if task.tips.needed { NEEDS } else { "" })
         },
+        gives: task.gives,
         until,
         held,
     }
@@ -991,24 +1008,41 @@ fn made(Document { key, saw, title, markdown, html, json }: Document) -> Result<
     Ok(Made { key, saw, artifact: json!({"_artifact": {"title": title, "body": body}}) })
 }
 
-fn assign(tasks: Vec<Map<String, Value>>, held: Option<Held>) -> Result<Assign, Refused> {
-    let task = |mut task: Map<String, Value>| -> Result<NewTask, Refused> {
-        task.retain(|_, value| !value.is_null());
-        if let Some(Value::Array(inputs)) = task.get_mut("inputs") {
-            for input in inputs {
-                let Some((key, version)) = input.as_str().map(|text| match text.rsplit_once('@') {
-                    Some((key, version)) => (key.to_owned(), version.parse::<u64>().map(Some)),
-                    None => (text.to_owned(), Ok(None)),
-                }) else {
-                    continue;
-                };
-                let version = version.map_err(|_| {
-                    Refused::invalid(format!("`{key}@` needs the number of a version, such as {key}@3"))
-                })?;
-                *input = json!({"key": key, "version": version});
-            }
+fn assign(tasks: Vec<TaskInput>, held: Option<Held>) -> Result<Assign, Refused> {
+    Ok(Assign { tasks: tasks.into_iter().map(new_task).collect::<Result<_, _>>()?, from: held })
+}
+
+fn new_task(task: TaskInput) -> Result<NewTask, Refused> {
+    let scope = task.scope.map(|scope| scope.parse::<Place>()).transpose();
+    let scope = scope.map_err(|error| Refused::invalid(format!("`scope` of `{}`: {error}", task.name)))?;
+    let inputs = task.inputs.unwrap_or_default().into_iter().map(from_input);
+    Ok(NewTask {
+        inputs: inputs.collect::<Result<_, _>>()?,
+        name: task.name,
+        title: task.title,
+        goal: task.goal,
+        agent: task.agent,
+        after: task.after.unwrap_or_default(),
+        scope: scope.map(Place::into_key),
+        locks: task.locks.unwrap_or_default(),
+        needs_tip: task.needs_tip.unwrap_or_default(),
+        needs_yes: task.needs_yes.unwrap_or_default(),
+        gives: task.gives.unwrap_or_default(),
+        reason: task.reason,
+    })
+}
+
+/// Something to work from, such as `sales/may` or `sales/may@3`.
+fn from_input(given: Value) -> Result<Input, Refused> {
+    let given = match given.as_str().map(|text| text.rsplit_once('@').unwrap_or((text, ""))) {
+        None => given,
+        Some((key, "")) if !given.as_str().is_some_and(|text| text.ends_with('@')) => json!({"key": key}),
+        Some((key, version)) => {
+            let version: u64 = version.parse().map_err(|_| {
+                Refused::invalid(format!("`{key}@` needs the number of a version, such as {key}@3"))
+            })?;
+            json!({"key": key, "version": version})
         }
-        input(task)
     };
-    Ok(Assign { tasks: tasks.into_iter().map(task).collect::<Result<_, _>>()?, from: held })
+    serde_json::from_value(given).map_err(|error| Refused::invalid(error.to_string()))
 }

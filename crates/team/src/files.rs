@@ -1,5 +1,6 @@
 //! Files kept once, by the SHA-256 of their bytes, in a folder beside a store.
 
+use std::borrow::Cow;
 use std::fmt::{self, Write as _};
 use std::fs::{self, File};
 use std::io::{self, Read, Write as _};
@@ -8,6 +9,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use factkeep_contract::{Artifact, Fact, Kind, Status};
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -16,6 +18,20 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Hash([u8; 32]);
+
+/// By hand, because serde reads it from a text and would say no more than that.
+impl JsonSchema for Hash {
+    fn schema_name() -> Cow<'static, str> {
+        "Hash".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string", "pattern": "^[0-9a-f]{64}$",
+            "description": "A SHA-256 as 64 lower case hex digits.",
+        })
+    }
+}
 
 /// Why a text is not a hash.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

@@ -162,6 +162,13 @@ The server asks views in the first format today: one list of conditions and one 
 - One difference is wanted: letters are in `rem`, so they follow the size that a person set in the browser. At the usual size they are the same.
 - Not in it yet: `?plain`, the place where a person or a team chooses a theme, and the question of the browser for more contrast. `theme.ts` has the rule for who comes first, and the first page (2.1) uses it.
 
+## After the merge of 8251294
+
+- **`pnpm exec openspec` did download by itself.** Tried in a copy without packages, with an address that nobody answers: pnpm began "installing dependencies" and asked for the packages of `web`. `verifyDepsBeforeRun: false` in `pnpm-workspace.yaml` ends that: now it says "Command "openspec" not found" and asks nobody. The check `packages` fails without this line, or without the seven days.
+- **A built file says nothing about the computer that built it:** no home folder path, no date, no map of the source. A test in `crates/review/src/built.rs` reads all of them.
+- `Me` has `protocol` now. The comparison with real answers would have noticed it.
+- **The shapes stay compared with real answers, and are not made from `docs/openapi.json`.** The browser uses six shapes, and that description has two of them (`Me` and `Refusal`). The addresses of pages, of a value and of the news of a team are not in it.
+
 ## Not run
 
 - **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran again after it, on 287d161: 30 passed, 0 failed.

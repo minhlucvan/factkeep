@@ -45,6 +45,7 @@ export type Me = {
   owner: string | null;
   instance: string | null;
   version: string;
+  protocol: number;
 };
 
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */

@@ -18,16 +18,15 @@ use factkeep_team::shapes::Who;
 use pollster::block_on;
 use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::watch;
 
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::listing::Listing;
+use crate::load::Turns;
 use crate::refused::Refused;
 use crate::trash::Trash;
 
-/// How much work of one workspace runs at once.
-const IN_A_WORKSPACE: usize = 32;
 /// How many facts are read at once, before anyone looks how large they are.
 const PART: usize = 10;
 /// The most bytes that an answer with facts may have.
@@ -46,8 +45,8 @@ pub(crate) struct Workspace {
     pub room: Arc<Room>,
     /// The last commit that the web app has heard of. It may be behind, and never ahead.
     pub seen: AtomicU64,
-    /// Bounds the threads that one team can hold, so that the others go on.
-    pub turns: Arc<Semaphore>,
+    /// Bounds the threads that one team can hold.
+    pub(crate) turns: Turns,
 }
 
 impl Workspace {
@@ -94,7 +93,7 @@ impl Workspace {
             trash: Trash::default(),
             room,
             seen: AtomicU64::new(0),
-            turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)),
+            turns: Turns::default(),
         })
     }
 }

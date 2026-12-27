@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use factkeep_app::View;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
-use serde_json::{Value, json};
 
-use crate::calls::Writes;
+use crate::calls::{Check, Explain, Find, Get, History, Write, Writes};
+use crate::takes::takes;
 
 /// The tools, in the order an agent needs them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,107 +59,23 @@ impl Name {
         }
     }
 
-    fn input(self) -> Value {
-        let key = json!({"type": "string"});
-        let scope = json!({"type": "string", "description": "Only this and all below, such as team"});
-        let after = json!({"type": "string", "description": "The `next` it gave"});
+    fn input(self) -> JsonObject {
         match self {
-            Self::Find => object(
-                json!({
-                    "words": {"type": "string", "description":
-                        "A fact must hold each, so give one or two. Case and accents do not matter"},
-                    "scope": scope,
-                    "by": {"type": "string", "description":
-                        "Only facts whose last writer gave a name with this in it: not proof"},
-                    "limit": {"type": "integer", "description": "Else 20"},
-                    "after": after,
-                }),
-                &[],
-            ),
-            Self::Get => object(
-                json!({
-                    "keys": {"type": "array", "items": {"type": "string"}},
-                    "from": {"type": "integer", "description":
-                        "The `next_from` it gave"},
-                }),
-                &["keys"],
-            ),
-            Self::Explain => object(json!({"key": key}), &["key"]),
-            Self::History => object(
-                json!({
-                    "key": key,
-                    "before": {"type": "integer", "description": "The `next_before` it gave"},
-                }),
-                &["key"],
-            ),
-            Self::Check => object(json!({"scope": scope, "after": after}), &[]),
-            Self::Write => object(
-                json!({
-                    "changes": {"type": "array", "items": change()},
-                    "dry_run": {"type": "boolean", "description": "Write nothing"},
-                }),
-                &["changes"],
-            ),
+            Self::Find => takes::<Find>(),
+            Self::Get => takes::<Get>(),
+            Self::Explain => takes::<Explain>(),
+            Self::History => takes::<History>(),
+            Self::Check => takes::<Check>(),
+            Self::Write => takes::<Write>(),
         }
     }
 
     pub fn tool(self) -> Tool {
-        let input = match self.input() {
-            Value::Object(input) => input,
-            _ => JsonObject::new(),
-        }; // A write never destroys anything: it adds a version.
+        // A write never destroys anything: it adds a version.
         let hints = ToolAnnotations::new().read_only(self != Self::Write).open_world(false);
         let hints = if self == Self::Write { hints.destructive(false) } else { hints };
-        Tool::new(self.as_str(), self.description(), Arc::new(input)).with_annotations(hints)
+        Tool::new(self.as_str(), self.description(), Arc::new(self.input())).with_annotations(hints)
     }
-}
-
-fn object(properties: Value, required: &[&str]) -> Value {
-    let mut object = json!({"type": "object", "properties": properties, "additionalProperties": false});
-    if !required.is_empty() {
-        object["required"] = json!(required);
-    }
-    object
-}
-
-/// The parts of a change besides `key` and `saw`, which [`factkeep_app::Fields`] reads.
-pub(crate) const FIELDS: [&str; 9] =
-    ["value", "text", "kind", "status", "rests_on", "evidence", "valid", "public_at", "due"];
-
-/// What the options of the command line call `evidence`, `public_at` and `valid`. They are taken, but a second name
-/// for a thing is not worth describing in every session.
-pub(crate) const ALSO: [&str; 5] = ["source", "quote", "public", "valid_from", "valid_until"];
-
-fn change() -> Value {
-    // Any other name in these two is refused, which is not worth saying in every session.
-    let evidence = json!({"type": "object", "required": ["source"],
-        "properties": {"source": {"type": "string"}, "quote": {"type": "string"}}});
-    let valid = json!({"type": "object",
-        "properties": {"from": {"type": "string"}, "until": {"type": "string"}}});
-    object(
-        json!({
-            "key": {"type": "string", "description":
-                "Lower case words joined by - and /, such as team/price"},
-            "saw": {"type": "integer", "description":
-                "The version you read. A new fact has none, and needs `value` and `kind`"},
-            "value": {"description": "The value alone, as any JSON: 20, not \"20 EUR a month\""},
-            "text": {"type": "string", "description": "What it is, such as the unit"},
-            "kind": {"enum": ["observed", "extracted", "derived", "asserted"], "description":
-                "observed: read from a live system. extracted: quoted from a document. derived: worked out from \
-                 other facts. asserted: a person told you"},
-            "status": {"enum": ["proposed", "supported", "stale", "disputed", "superseded", "wrong"], "description":
-                "Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong"},
-            "rests_on": {"type": "array", "items": {"type": "string"}, "description":
-                "The keys it was worked out from, at their version now, or key@3. Give it again with a new value"},
-            "evidence": {"type": "array", "items": evidence, "description":
-                "Where it was read, with the exact words. Give it again with a new value"},
-            "valid": valid,
-            "public_at": {"type": "string", "description":
-                "When anyone could have known it, such as 2026-12-25, if the source says so: never guess"},
-            "due": {"type": "string", "description": "When to look again"},
-        }),
-        &["key"],
-    )
 }
 
 /// What the server says about itself, once.

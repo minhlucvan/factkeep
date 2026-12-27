@@ -11,7 +11,7 @@ use std::sync::Arc;
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
     Applied, At, Author, Claim, Clock, Expected, Fact, Input, Key, Kind, Record, State, Status, StepOf,
-    Store, Task, Timestamp, Version, Write,
+    Store, Task, Timestamp, Version, Wanted, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::Team;
@@ -127,6 +127,8 @@ impl Office {
             step: None,
             under: None,
             needs_yes: false,
+            gives: vec![],
+            given: vec![],
             earlier: vec![],
             drafts: vec![],
             reason: None,
@@ -333,6 +335,29 @@ fn an_agent_gets_a_task() {
     let list: Value = serde_json::from_str(&read(&root, ".factkeep.task.json")).unwrap();
     assert_eq!(list["inputs"][0]["version"], 2);
     assert_eq!(list["inputs"][0]["files"][0]["sha256"], json!(Hash::of(b"# Second draft\n")));
+}
+
+/// Scenario: agent-workspace: An agent reads what it must give
+#[test]
+fn an_agent_reads_what_it_must_give() {
+    let (office, mut claimed) = office();
+    let form = "one line, `ANSWER: ` and then the number";
+    claimed.task.gives = vec![
+        Wanted { key: key("results/east"), form: form.into() },
+        Wanted { key: key("results/west"), form: "one table\n# with a header".into() },
+        Wanted { key: key("results/all"), form: String::new() },
+    ];
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path().join("weekly");
+    Workspace::pull(&office, &root, &claimed, &from()).unwrap();
+    let task = read(&root, "TASK.md");
+    for line in [
+        format!("- `outputs/results/east.md`: {form}"),
+        "- `outputs/results/west.md`: one table # with a header".into(),
+        "- `outputs/results/all.md`".into(),
+    ] {
+        assert!(task.lines().any(|one| one == line), "{line} is no line of {task}");
+    }
 }
 
 /// Scenario: agent-workspace: A pull stops in the middle

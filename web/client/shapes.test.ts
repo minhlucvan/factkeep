@@ -19,7 +19,7 @@ const samples = /* samples */ {
   "head": { "changed": [], "since": 1, "total": 0, "upto": 1 },
   "me": {
     "workspace": "acme", "title": "Acme", "name": "people/ana", "role": "approve", "key": "1a2b3c4d", "ends_at": null,
-    "parent": null, "owner": null, "instance": "browser", "version": "0.0.0"
+    "parent": null, "owner": null, "instance": "browser", "version": "0.0.0", "protocol": 1
   },
   "page": {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",

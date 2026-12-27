@@ -1,41 +1,15 @@
 //! What our shapes say of themselves, compared with what serde reads and writes.
 
-use factkeep_conformance::shapes::{disagreements, misfit};
+use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
     AnswerFact, Artifact, Bundle, Changed, Collection, Committed, Edge, Folder, Lock, Marks, Member,
     Playbook, Question, Review, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views,
 };
-use schemars::JsonSchema;
-use schemars::generate::SchemaSettings;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 const AT: &str = "2026-12-25T09:30:00Z";
 const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-
-/// The description of what is read, and of what is written.
-fn described<T: JsonSchema>() -> [Value; 2] {
-    let settings = SchemaSettings::draft2020_12();
-    [settings.clone().for_deserialize(), settings.for_serialize()]
-        .map(|settings| settings.into_generator().into_root_schema_for::<T>().to_value())
-}
-
-/// Each value is good. All small changes to it are read or refused as the description says, and what is written fits it.
-fn agrees<T: JsonSchema + Serialize + DeserializeOwned>(good: &[Value]) {
-    let name = T::schema_name();
-    let [read, written] = described::<T>();
-    for value in good {
-        let known: T =
-            serde_json::from_value(value.clone()).unwrap_or_else(|e| panic!("{name}: {e}: {value}"));
-        let wrong =
-            disagreements(&read, value, |changed| serde_json::from_value::<T>(changed.clone()).is_ok());
-        assert!(wrong.is_empty(), "{name}:\n{}", wrong.join("\n"));
-        let sent = json!(known);
-        assert_eq!(misfit(&written, &sent), None, "{name} is written as {sent}");
-    }
-}
 
 fn dependency() -> Value {
     json!({"key": "prices/may", "version": 2})
@@ -166,7 +140,7 @@ fn work() {
             "tips": {"needed": true, "given": [applied], "more": 2, "used": [dependency()], "learned": [dependency()]},
             "question": {"bundle": dependency(), "tool": "sum", "event": {"on": "time", "trigger": "t", "day": "2026-12-25"}},
             "step": step, "under": {"page": dependency(), "answer": answer, "closed": {"by": "ana", "at": AT}},
-            "needs_yes": true, "earlier": [dependency()],
+            "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
             "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency()}], "reason": "r", "locks": ["a"],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })

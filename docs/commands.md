@@ -445,7 +445,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
 | `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left |
-| `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240 |
+| `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240. `factkeep pull --minutes` in the folder of a task does the same, also to a shorter time |
 | `factkeep ask` | Asks a person. The task then waits for the answer |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
@@ -684,6 +684,7 @@ sys/tasks/.../summary  asked for
 | `locks` | Keys that no other task may lock meanwhile |
 | `needs_tip` | With `true`, the task cannot end without a [tip](#what-agents-learned), used or new |
 | `needs_yes` | With `true`, the task cannot end without a result, and what comes after it waits until a person approved each one. A no opens the task again, with the words of the person. A new page is a draft until the yes puts it at its key |
+| `gives` | The results that the task must give, each a `key` and maybe a `form` in words, such as `[{"key": "results/east", "form": "one line, only the number"}]`. `TASK.md` shows each as a path. The task cannot end while one was not written under this claim, unless the note names it and says why. `outbox` then shows what is missing |
 | `reason` | Why it is needed, such as the number of an issue. The same reason never makes a second task |
 
 Another agent does the first one:
@@ -701,6 +702,7 @@ unset FACTKEEP_AGENT
 ```text
 Collect the prices
   is in .../work, with 2 new files. Read TASK.md there first.
+  You hold it until ...
 prices  version 1  written
 The task is finished.
 ```

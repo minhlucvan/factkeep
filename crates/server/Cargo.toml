@@ -24,6 +24,7 @@ hyper-util.workspace = true
 pollster.workspace = true
 rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
 rusqlite.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

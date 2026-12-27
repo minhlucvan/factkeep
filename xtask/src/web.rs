@@ -35,6 +35,14 @@ const ASKS: &str = "client/wire";
 const KEEPS: &str = "client/kept";
 
 const LIST: &str = "web/packages.json";
+const RULES: &str = "pnpm-workspace.yaml";
+const HELD: &[(&str, &str)] = &[
+    (
+        "verifyDepsBeforeRun: false",
+        "without it `pnpm exec openspec` downloads the packages of `web` by itself",
+    ),
+    ("minimumReleaseAge: 10080", "a harmful version is mostly found in its first seven days"),
+];
 const IN_THE_APP: &[&str] = &["Apache-2.0", "BSD-3-Clause", "ISC", "MIT"];
 /// A tool that we only run may also have this one. It asks for the source from whoever passes the tool on.
 const FOR_BUILDERS: &[&str] = &["MPL-2.0"];
@@ -414,7 +422,18 @@ pub fn packages(root: &Path) -> io::Result<Vec<Finding>> {
         let fix = "run `pnpm install`; if pnpm writes the lock in another way now, teach xtask/src/web.rs to read it";
         return one("pnpm-lock.yaml", "it does not say what `web` uses".into(), fix);
     };
-    Ok(judge_packages(&own, &list, &lock))
+    let rules = root.join(RULES);
+    let rules = if rules.exists() { fs::read_to_string(rules)? } else { String::new() };
+    Ok(judge_packages(&own, &list, &lock).into_iter().chain(judge_rules(&rules)).collect())
+}
+
+/// Each line that keeps pnpm from bringing something in that nobody asked for.
+fn judge_rules(rules: &str) -> Vec<Finding> {
+    let judge = |(line, why): &(&str, &str)| {
+        let is_there = rules.lines().any(|one| one.trim_end() == *line);
+        (!is_there).then(|| Finding::new(RULES, format!("`{line}` is missing: {why}"), "put the line back"))
+    };
+    HELD.iter().filter_map(judge).collect()
 }
 
 fn judge_packages(own: &Value, list: &BTreeMap<Exact, Allowed>, lock: &Lock) -> Vec<Finding> {
@@ -943,7 +962,11 @@ snapshots:
 ";
 
     fn listed(package: &str, list: &str, lock: &str) -> Vec<String> {
-        found(packages, &[("web/package.json", package), (LIST, list), ("pnpm-lock.yaml", lock)])
+        let rules: String = HELD.iter().map(|(line, _)| format!("{line}\n")).collect();
+        found(
+            packages,
+            &[("web/package.json", package), (LIST, list), ("pnpm-lock.yaml", lock), (RULES, &rules)],
+        )
     }
 
     /// Scenario: web-build: A package that nobody chose
@@ -1008,6 +1031,21 @@ snapshots:
         assert!(
             listed(PACKAGE, ALLOWED, &elsewhere).iter().any(|one| one.contains("https://example.com/a.tgz"))
         );
+    }
+
+    #[test]
+    fn pnpm_brings_nothing_in_by_itself() {
+        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(RULES);
+        let ours = fs::read_to_string(ours).unwrap();
+        assert!(judge_rules(&ours).is_empty());
+        for (line, _) in HELD {
+            for other in
+                [String::new(), format!("# {line}"), line.replace("false", "install").replace("10080", "0")]
+            {
+                let found = judge_rules(&ours.replace(line, &other));
+                assert!(found.len() == 1 && found[0].problem.contains(line), "{other}");
+            }
+        }
     }
 
     /// The lock of this repository, as pnpm wrote it, read as if its tools were those of `web`.

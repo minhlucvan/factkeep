@@ -19,6 +19,149 @@ test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out
 
 One of the six, `pages_and_what_people_say_about_them`, failed there for a mistake in its own example, and was then mended.
 
+**1.2, shapes of the team.** With the derived shapes alone, `cargo test -p factkeep-team --test shapes`:
+
+```text
+Push:
+/next/0/scope: it is read, and the description says: `/next/0/scope` does not fit `anyOf`: [{"$ref":"#/$defs/Key"},{"type":"null"}]
+TriggerAsk:
+/bundles/sys/bundles/shop/ is now "x": it is refused, and the description allows it: {"bundles":{"sys/bundles/shop":"x"}}
+test result: FAILED. 3 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+The first was a scope with a slash at its end, `prices/`, which is read and was not described. The second was a hash.
+
+**The three product changes of `measure-every-step` (2.1 to 2.4), taken in after 1.2.** With the fields alone and no behaviour, `cargo test --no-fail-fast -p factkeep-team --test results --test workspace`:
+
+```text
+thread 'a_wrong_name::memory' panicked at crates/team/tests/results.rs:95:56:
+Ok(Pushed { written: [Dependency { key: Key("east"), version: Version(1) }, …
+thread 'outside_of_the_scope::memory' panicked at crates/team/tests/results.rs:41:51:
+Ok([Key("sys/tasks/2026-03-01-548efa50e70b/a")])
+test result: FAILED. 8 passed; 12 failed; 10 ignored; 0 measured; 0 filtered out
+- `outputs/results/east.md`: one line, `ANSWER: ` and then the number is no line of # Write the weekly report
+test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`none_is_named`, `someone_else_holds_it` and `a_draft_counts` passed there: the first two say what must stay as it is.
+
+A note lets the task end only if it names the missing key. Over MCP each push has a note, such as "Counted", so any note would have made the check empty.
+
+**1.3, the number of the protocol.** `cargo test -p factkeep --test server protocol::`:
+
+```text
+thread 'protocol::a_new_field_disturbs_nobody' panicked at crates/cli/tests/server/protocol.rs:100:5:
+error: the answer of http://127.0.0.1:60897 cannot be read: unknown field `new`, expected one of `by`, `instance`, `agent`, `until` at line 1 column 172.
+thread 'protocol::each_answer_has_the_number' panicked at crates/cli/tests/server/protocol.rs:54:5:
+  left: Object {"ok": Bool(true)}
+ right: Object {"ok": Bool(true), "protocol": Number(1)}
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 395 filtered out
+```
+
+A server that speaks 2 and 3 does not exist yet, so that part is tested on the function that decides, and the real server with the numbers 0 and 2.
+
+**1.4, the table and the description.** `cargo test -p factkeep --test server described::`, and `cargo test -p factkeep-server --lib api::` before the file was written:
+
+```text
+assertion `left == right` failed: HTTP/1.1 401 Unauthorized
+{"code":"no_key","message":"this needs a good key: send `Authorization: Bearer` and your key. …
+test described::a_program_without_a_key_reads_it ... FAILED
+docs/openapi.json does not say what the server does. If this change is meant, write it with `cargo xtask openapi`:
+test api::openapi::tests::it_is_the_stored_one ... FAILED
+```
+
+**1.5, the checks.** With a route `/v1/team/new` put into `day.rs`, `cargo xtask check`:
+
+```text
+FAIL  routes: an address that nobody described gets rules of its own, and other programs cannot find it
+  crates/server/src/day.rs:35
+    problem: `/v1/team/new` is not described
+```
+
+On their first run against all tests of the server, the real answers showed two mistakes, and one answer that no address gives:
+
+```text
+PUT /v1/files/f3877e8a… answers what docs/openapi.json does not say: the code "only_sees" is not there for 403
+test files::an_address_is_a_hash_and_nothing_else ... FAILED
+HTTP/1.1 400 Bad Request
+content-type: text/plain; charset=utf-8
+GET /v1/me answers what docs/openapi.json does not say: the status 431 is not there
+test result: FAILED. 365 passed; 3 failed; 32 ignored; 0 measured; 0 filtered out
+```
+
+The code was missing in the table. The answer in plain text came from the library, for an address such as `/v1/files/%ff`, and is now one of ours with a code. The connection itself gives 431, before there is an address.
+
+`breaks` found nothing at first when an address went away, because the test looked for it under a wrong name:
+
+```text
+thread 'api::breaks::a_break_is_named' panicked at crates/server/src/api/breaks.rs:315:9:
+/paths/~1v1~1me: ""
+```
+
+**2.1, the tools from their types.** The list as it was is in `crates/cli/tests/server/tools.json`. Before the change, `wait` of `inbox` was renamed in its type, and nothing showed it:
+
+```text
+test tools::each_word_that_agents_read_is_meant ... ok
+```
+
+After the change, on the way to the same words, the same test and the limit both failed:
+
+```text
+the tools are not what tests/server/tools.json says: [
+        "            \"description\": \"Keys it says to give that need no change, each with why\",",
+        "            \"additionalProperties\": false,",
+thread 'tools::the_tools_are_short' panicked at crates/cli/tests/server/tools.rs:99:9:
+10020 characters
+test result: FAILED. 367 passed; 2 failed; 33 ignored; 0 measured; 0 filtered out
+```
+
+Then the list was the same, byte for byte.
+
+**2.1, afterwards: shorter lists, and `gives`.** `tools.json` changed on purpose: the lists no longer say `additionalProperties: false`, because the refusal says it better, and its room goes to `gives` in `assign`. The lead agreed on 27 December 2026. Before the change:
+
+```text
+thread 'tools::an_agent_hears_that_a_task_can_name_its_results' panicked at crates/cli/tests/server/tools.rs:441:5:
+  left: Null
+ right: "array"
+test tools::a_name_that_no_tool_has_is_refused_with_the_nearest ... FAILED
+inbox: {"code":"invalid","message":"unknown field `wiat`, expected `wait`"}
+```
+
+The second one stopped there because the test looked for the code in a wrong place, but the answer shows that the nearest name was missing.
+
+**1.4, afterwards: a reader sends a file.** `files::a_reader_hears_no_before_anything_is_read` passed at once, and nobody has seen it fail. In the same test, a key that may work gets 400 for the wrong address, and not 403.
+
+**6.1 and 6.2, places for people.** `cargo test -p factkeep --test server people_first::`, with the files of the server as they were before:
+
+```text
+thread 'people_first::a_person_does_not_stand_in_the_line_of_agents' panicked at crates/cli/tests/server/people_first.rs:83:5:
+32 requests of agents were answered first
+thread 'people_first::a_person_does_not_wait_for_their_own_agents' panicked at crates/cli/tests/server/people_first.rs:100:5:
+33 requests of their own agents were answered first
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 402 filtered out
+```
+
+A first form of this test failed too, before and after the change, because it measured something else: each request of an agent took 7 ms, so all of them were done while the page was saved. Now each one takes a second.
+
 ## Green
 
+Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
+
+```text
+factkeep-contract exit 0 51 passed 0 failed 0 ignored
+factkeep-core exit 0 194 passed 0 failed 0 ignored
+factkeep-conformance exit 0 3 passed 0 failed 0 ignored
+factkeep-mcp exit 0 4 passed 0 failed 0 ignored
+factkeep-server exit 0 32 passed 0 failed 1 ignored
+factkeep-store-remote exit 0 77 passed 0 failed 0 ignored
+factkeep-team exit 0 714 passed 0 failed 313 ignored
+xtask exit 0 17 passed 0 failed 0 ignored
+factkeep exit 0 511 passed 0 failed 33 ignored
+```
+
 ## Not run
+
+- Parts 3, 4, 5 and 7, and 6.3: they are not built.
+- The walks in a real browser, which are among the ignored tests.
+- The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
+- A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

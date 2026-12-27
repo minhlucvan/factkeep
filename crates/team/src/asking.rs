@@ -2,7 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Write};
+use factkeep_contract::{
+    Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Wanted, Write,
+};
 use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -18,6 +20,7 @@ const LONGEST_TITLE: usize = 200;
 pub(crate) const LONGEST_TEXT: usize = 20_000;
 const MOST_INPUTS: usize = 100;
 const MOST_LOCKS: usize = 50;
+const MOST_RESULTS: usize = 100;
 /// How many unfinished tasks one agent may have asked for.
 const MOST_UNFINISHED: usize = 1_000;
 
@@ -223,6 +226,16 @@ impl<S: Store> Team<S> {
             let input = |input: &Input| Input { newest: false, ..input.clone() };
             // Work that comes from a task belongs where that belongs, unless it says otherwise.
             let scope = task.scope.as_ref().or(belongs);
+            if let Some(scope) = scope
+                && let Some(Wanted { key, .. }) =
+                    task.gives.iter().find(|wanted| !wanted.key.is_within(scope))
+            {
+                return Err(Error::Invalid(format!(
+                    "`{}` must give `{key}`, and it may only write `{scope}` and what is below it: name a result \
+                     there, or give the task another scope",
+                    task.name
+                )));
+            }
             let task = Task {
                 title: task.title.trim().to_owned(),
                 goal: task.goal.clone(),
@@ -241,6 +254,8 @@ impl<S: Store> Team<S> {
                 step: origin.as_ref().and_then(|origin| origin.step.clone()),
                 under: None,
                 needs_yes: task.needs_yes,
+                gives: task.gives.clone(),
+                given: Vec::new(),
                 earlier: Vec::new(),
                 drafts: Vec::new(),
                 reason: task.reason.clone(),
@@ -451,6 +466,7 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
         for (what, has, most) in [
             ("inputs", task.inputs.len(), MOST_INPUTS),
             ("locks", task.locks.len(), MOST_LOCKS),
+            ("results", task.gives.len(), MOST_RESULTS),
             ("tasks before it", task.after.len(), MOST_ASKED as usize),
         ] {
             if has > most {
@@ -471,6 +487,7 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
             }
         }
         let named = task.agent.iter().chain(&task.locks).chain(task.inputs.iter().map(|input| &input.key));
+        let named = named.chain(task.gives.iter().map(|wanted| &wanted.key));
         let mut named = named.map(Key::as_str).chain(task.after.iter().map(String::as_str));
         if let Some(long) = named.find(|name| name.len() > MAX_KEY) {
             let start = short(long);
@@ -486,6 +503,16 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
             task.locks.iter().chain(task.inputs.iter().map(|input| &input.key)).find(|key| is_ours(key))
         {
             return wrong(format!("names `{key}`: what is below `sys/` cannot be an input or a lock"));
+        }
+        let mut results = BTreeSet::new();
+        for Wanted { key, form } in &task.gives {
+            if is_ours(key) {
+                return wrong(format!("must give `{key}`: what is below `sys/` is no result"));
+            }
+            if !results.insert(key) {
+                return wrong(format!("must give `{key}` twice: keep one"));
+            }
+            too_long(form, &format!("the form of `{key}`"))?;
         }
         let mut inputs = BTreeSet::new();
         if let Some(twice) = task.inputs.iter().find(|input| !inputs.insert(&input.key)) {

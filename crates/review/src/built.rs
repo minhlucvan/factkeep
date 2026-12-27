@@ -82,4 +82,28 @@ mod tests {
         }
         assert!(text.matches("Permission is hereby granted").count() >= 30);
     }
+
+    /// Everyone can read these files, and two computers have to build the same ones.
+    #[test]
+    fn no_file_says_on_which_computer_or_when_it_was_built() {
+        let own = env!("CARGO_MANIFEST_DIR");
+        for (name, bytes) in FILES {
+            let text = std::str::from_utf8(bytes).unwrap();
+            for folder in ["Users", "home", "private"] {
+                assert!(!text.contains(&format!("/{folder}/")), "{name} holds a path of a computer");
+            }
+            for told in ["C:\\", "file://", "node_modules", "sourceMappingURL", own] {
+                assert!(!text.contains(told), "{name} holds {told}");
+            }
+            // A date such as 2026-02-06. The licences have only years.
+            let is_date = |at: &[u8]| {
+                at.iter().zip(b"20..-..-..").all(|(one, wanted)| match wanted {
+                    b'.' => one.is_ascii_digit(),
+                    wanted => one == wanted,
+                })
+            };
+            let found = bytes.windows(10).find(|at| is_date(at)).map(String::from_utf8_lossy);
+            assert_eq!(found, None, "{name}");
+        }
+    }
 }

@@ -9,21 +9,21 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 ## 1. The description
 
 - [x] 1.1 `schemars` as a direct dependency, and the shapes of the contract, with `Key`, `Version` and the dates by hand. Files: `Cargo.toml`, `crates/contract/Cargo.toml`, `crates/contract/src/*.rs`, `xtask/src/boundaries.rs`. Test: `cargo test -p factkeep-contract`, each shape against a value that serde wrote
-- [ ] 1.2 The shapes of the team. Files: `crates/team/Cargo.toml`, `crates/team/src/shapes.rs`, `crates/team/src/shapes/*`, `crates/team/src/artifact.rs`. Test: `cargo test -p factkeep-team`
-- [ ] 1.3 The number of the protocol, and which answers are read leniently. Files: `crates/contract/src/wire.rs`, `crates/store-remote/src/client.rs`, `crates/server/src/caller.rs`, `crates/cli/tests/server/protocol.rs`. Test: `cargo test -p factkeep --test server protocol::`
-- [ ] 1.4 The table of routes, first with the addresses that stay, and OpenAPI from it. Files: `crates/server/src/api/table.rs`, `crates/server/src/api/openapi.rs`, `crates/server/src/routes.rs`, `docs/openapi.json`, `xtask/src/main.rs`. Test: `cargo test -p factkeep-server api::`
-- [ ] 1.5 The checks: nothing beside the table, the list of old addresses, real answers against their shapes, and no break in silence. Files: `xtask/src/routes.rs`, `xtask/src/checks.rs`, `crates/cli/tests/server/main.rs`, `crates/cli/tests/server/described.rs`. Test: `cargo test -p xtask`, and `described::`
+- [x] 1.2 The shapes of the team. Files: `crates/team/Cargo.toml`, `crates/team/src/shapes.rs`, `crates/team/src/shapes/*`, `crates/team/src/artifact.rs`. Test: `cargo test -p factkeep-team`
+- [x] 1.3 The number of the protocol, and which answers are read leniently. Files: `crates/contract/src/wire.rs`, `crates/store-remote/src/client.rs`, `crates/server/src/caller.rs`, `crates/cli/tests/server/protocol.rs`. Test: `cargo test -p factkeep --test server protocol::`
+- [x] 1.4 The table of routes, first with the addresses that stay, and OpenAPI from it. Files: `crates/server/src/api/table.rs`, `crates/server/src/api/openapi.rs`, `crates/server/src/routes.rs`, `docs/openapi.json`, `xtask/src/main.rs`. Test: `cargo test -p factkeep-server api::`
+- [x] 1.5 The checks: nothing beside the table, the list of old addresses, real answers against their shapes, and no break in silence. Files: `xtask/src/routes.rs`, `xtask/src/checks.rs`, `crates/cli/tests/server/main.rs`, `crates/cli/tests/server/described.rs`. Test: `cargo test -p xtask`, and `described::`
 
 ## 2. The tools
 
-- [ ] 2.1 The 14 tools from their types. First a test that holds the list of today, then the change. Files: `crates/mcp/src/tools.rs`, `crates/server/src/tools.rs`, `crates/mcp/Cargo.toml`, `crates/server/Cargo.toml`. Test: `cargo test -p factkeep --test server tools::`, and `--test mcp`
+- [x] 2.1 The 14 tools from their types. First a test that holds the list of today, then the change. Files: `crates/mcp/src/tools.rs`, `crates/server/src/tools.rs`, `crates/mcp/Cargo.toml`, `crates/server/Cargo.toml`. Test: `cargo test -p factkeep --test server tools::`, and `--test mcp`
 
 ## 3. Reads and actions
 
 - [ ] 3.1 The way of an action: role, content, answer, refusal. With it the actions of tasks, runs and tools, which only call the team. Files: `crates/server/src/api/actions.rs`, `crates/server/src/api/actions/work.rs`, `crates/server/src/api/table.rs`. Test: `actions::`
 - [ ] 3.2 Reads of pages, tasks and people, with `ETag`, `id` and `key`. Files: `crates/server/src/api/reads.rs`, `crates/server/src/api/reads/*`, `crates/server/src/api/mark.rs`, `crates/server/src/api/table.rs`. Test: `reads::`
 - [ ] 3.3 `complete`, `next`, `upto` and `unreadable`, for every list. Files: `crates/server/src/api/lists.rs`, `crates/server/src/listing.rs`, `crates/server/src/trash.rs`, `crates/server/src/day.rs`. Test: `lists::`, with a change between any two parts
-- [ ] 3.4 The nearest right name. Files: `crates/core/src/nearest.rs`, `crates/core/src/lib.rs`, `crates/server/src/refused.rs`. Test: `cargo test -p factkeep-core nearest`, and `names::`, with a second space
+- [ ] 3.4 The nearest right name. The rule itself, `nearest`, comes with `describe-properties`. Files: `crates/server/src/refused.rs`. Test: `names::`, with a second space
 - [ ] 3.5 The other actions: pages, questions, views, keys, joining, members. Files: `crates/server/src/api/actions/pages.rs`, `crates/server/src/api/actions/people.rs`, `crates/server/src/api/table.rs`. Test: `actions::`, the same change in four ways
 
 ## 4. Twice is once
@@ -44,8 +44,8 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 
 ## 6. People before agents
 
-- [ ] 6.1 The places in a space and for a person. Files: `crates/server/src/load.rs`, `crates/server/src/workspace.rs`, `crates/server/src/caller.rs`. Test: `cargo test -p factkeep-server load::`
-- [ ] 6.2 Against a real server: agents hold every place, and a person opens and saves. Files: `crates/cli/tests/server/people_first.rs`. Test: `people_first::`
+- [x] 6.1 The places in a space and for a person. Files: `crates/server/src/load.rs`, `crates/server/src/workspace.rs`, `crates/server/src/caller.rs`. Test: `cargo test -p factkeep-server load::`
+- [x] 6.2 Against a real server: agents hold every place, and a person opens and saves. Files: `crates/cli/tests/server/people_first.rs`. Test: `people_first::`
 - [ ] 6.3 Only if `measure-every-step` shows more than 250 ms for half of the saves of people: a small line for the writers of agents. Files: `crates/server/src/workspace.rs`
 
 ## 7. The end

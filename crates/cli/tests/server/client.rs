@@ -161,9 +161,11 @@ impl Server {
         let sent = stream.write_all(body);
         let started = Instant::now();
         let answer = Answer::told(stream, method == "HEAD");
-        answer.unwrap_or_else(|why| {
+        let answer = answer.unwrap_or_else(|why| {
             panic!("no answer to {method} {path} after {:?}: {why}, sent: {sent:?}", started.elapsed())
-        })
+        });
+        crate::described::fits(method, path, &answer);
+        answer
     }
 
     pub fn with(&self, key: &str, method: &str, path: &str, body: &[u8]) -> Answer {

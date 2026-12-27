@@ -1,4 +1,7 @@
-//! What one name, and one person with all of their names, may take of the server at once.
+//! What one name, and one person with all of their names, may take of the server at once, and what is kept free for people.
+//!
+//! A person is whoever comes with their own key, or with a browser that is signed in with it. The login of a computer
+//! counts as a program, because nobody can tell who types there.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -30,6 +33,15 @@ const NAME: Most = Most { inside: 64, working: 16, downloads: 64, waiting: 2_000
 /// of the connections of the server.
 const PERSON: Most = Most { inside: 256, working: 16, downloads: 128, waiting: 2_000 };
 
+/// For a person alone, on top. None of their agents and computers can take these.
+const ALONE: Most = Most { inside: 16, working: 4, downloads: 0, waiting: 0 };
+
+/// How much work of one workspace runs at once: some places only for people, some only for programs, and the others for
+/// whoever comes. So neither can keep the other out.
+const ONLY_PEOPLE: usize = 8;
+const ONLY_PROGRAMS: usize = 8;
+const FOR_ALL: usize = 16;
+
 struct Places {
     inside: Arc<Semaphore>,
     working: Arc<Semaphore>,
@@ -52,10 +64,38 @@ impl Places {
 /// A place for the name, and one for the person if there is one.
 pub(crate) type Place = Vec<OwnedSemaphorePermit>;
 
+/// The places to work in one workspace. They bound the threads that it can hold, so that the others go on.
+pub(crate) struct Turns {
+    people: Arc<Semaphore>,
+    programs: Arc<Semaphore>,
+    all: Arc<Semaphore>,
+}
+
+impl Default for Turns {
+    fn default() -> Self {
+        let places = |many| Arc::new(Semaphore::new(many));
+        Self { people: places(ONLY_PEOPLE), programs: places(ONLY_PROGRAMS), all: places(FOR_ALL) }
+    }
+}
+
+impl Turns {
+    /// A place for whoever this load is of, after waiting for it.
+    pub(crate) async fn take(&self, load: &Load) -> Option<OwnedSemaphorePermit> {
+        let own = if load.alone.is_some() { &self.people } else { &self.programs };
+        tokio::select! {
+            biased;
+            place = Arc::clone(own).acquire_owned() => place.ok(),
+            place = Arc::clone(&self.all).acquire_owned() => place.ok(),
+        }
+    }
+}
+
 /// Bounds what a request can take, together with all others of its name and its person.
 pub(crate) struct Load {
     name: Arc<Places>,
     person: Option<Arc<Places>>,
+    /// Only if a person asks, and no program of theirs.
+    alone: Option<Arc<Places>>,
     /// Which ready tasks were offered to this name.
     pub(crate) offers: Arc<tokio::sync::Mutex<Offers>>,
     /// When it was last seen that this very key is good. No other login of the name may answer for it.
@@ -69,14 +109,28 @@ impl Load {
     }
 
     async fn wait_for(&self, kind: fn(&Places) -> &Arc<Semaphore>) -> Place {
-        let mut place = Place::new();
-        for places in self.all() {
-            place.extend(Arc::clone(kind(places)).acquire_owned().await.ok());
+        let shared = async {
+            let mut place = Place::new();
+            for places in self.all() {
+                place.extend(Arc::clone(kind(places)).acquire_owned().await.ok());
+            }
+            place
+        };
+        let Some(alone) = &self.alone else { return shared.await };
+        // Whichever is free first. The other wait ends, and gives back what it had.
+        tokio::select! {
+            biased;
+            place = Arc::clone(kind(alone)).acquire_owned() => place.into_iter().collect(),
+            place = shared => place,
         }
-        place
     }
 
     fn try_for(&self, kind: fn(&Places) -> &Arc<Semaphore>, refusal: &str) -> Result<Place, Refused> {
+        if let Some(place) =
+            self.alone.as_ref().and_then(|alone| Arc::clone(kind(alone)).try_acquire_owned().ok())
+        {
+            return Ok(vec![place]);
+        }
         let taken = self.all().map(|places| Arc::clone(kind(places)).try_acquire_owned());
         taken.collect::<Result<_, _>>().map_err(|_| Refused::busy(refusal))
     }
@@ -143,6 +197,7 @@ pub(crate) struct Loads {
 struct Known {
     names: HashMap<String, (Arc<Places>, Arc<tokio::sync::Mutex<Offers>>)>,
     people: HashMap<String, Arc<Places>>,
+    alone: HashMap<String, Arc<Places>>,
     looked: HashMap<String, Arc<tokio::sync::Mutex<Option<Instant>>>>,
 }
 
@@ -154,10 +209,13 @@ impl Loads {
         let name = person.as_ref().map_or_else(|| key.id.clone(), |person| format!("{person} {}", key.name));
         let (name, offers) =
             known.names.entry(name).or_insert_with(|| (Places::new(&NAME), Arc::default())).clone();
+        let alone = person.clone().filter(|_| key.is_own());
+        let alone =
+            alone.map(|person| Arc::clone(known.alone.entry(person).or_insert_with(|| Places::new(&ALONE))));
         let person = person
             .map(|person| Arc::clone(known.people.entry(person).or_insert_with(|| Places::new(&PERSON))));
         let looked = Arc::clone(known.looked.entry(key.id.clone()).or_default());
-        Load { name, person, offers, looked }
+        Load { name, person, alone, offers, looked }
     }
 }
 
@@ -219,7 +277,9 @@ mod tests {
             assert_eq!(get(&loads, &again).await, name);
             let own = ["o1", "o2"].map(|id| key(id, "people/ana", None));
             let computers = ["c1", "c2"].map(|id| key(id, "people/ana", ana));
-            assert_eq!(get(&loads, &[own, computers].concat()).await, name);
+            assert_eq!(get(&loads, &computers).await, name);
+            // The person alone has a few on top, however many own keys and browsers there are.
+            assert_eq!(get(&loads, &[own, computers].concat()).await, [64 + 16, 16 + 4, 64, 2_000]);
 
             let many: Vec<_> =
                 (0..9).map(|id| key(&format!("n{id}"), &format!("agents/n{id}"), ana)).collect();
@@ -231,6 +291,58 @@ mod tests {
             assert_eq!(get(&loads, &others[..1]).await, name);
             assert_eq!(get(&loads, &others[1..]).await, name.map(|most| 2 * most));
             drop(held);
+        });
+    }
+
+    /// How many places this one gets in a workspace, and keeps.
+    async fn fill(turns: &Turns, load: &Load) -> Vec<OwnedSemaphorePermit> {
+        let mut held = Vec::new();
+        while let Ok(place) = tokio::time::timeout(Duration::from_millis(5), turns.take(load)).await {
+            held.extend(place);
+        }
+        held
+    }
+
+    /// Scenario: server: Agents take every place they can get
+    /// Scenario: server: The agents of one person are busy
+    /// Scenario: server: A program uses the login of a computer
+    /// Scenario: server: Many people are busy
+    #[test]
+    fn neither_people_nor_programs_keep_the_others_out() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        runtime.block_on(async {
+            let loads = Loads::default();
+            let person = loads.of(&key("p", "people/ana", None));
+            let computer = loads.of(&key("c", "people/ana", Some("people/ana")));
+            let agent = loads.of(&key("a", "agents/a", Some("people/ana")));
+
+            // Their own agent and computer have all that both may have, and the person still gets in.
+            let busy: Vec<_> = {
+                let mut held = Vec::new();
+                while let Ok(place) = tokio::time::timeout(Duration::from_millis(5), agent.work()).await {
+                    held.push(place);
+                }
+                held
+            };
+            assert_eq!(busy.len(), 16);
+            assert!(tokio::time::timeout(Duration::from_millis(5), computer.work()).await.is_err());
+            assert_eq!(person.work().await.len(), 1);
+
+            // Programs first, then people.
+            let turns = Turns::default();
+            let programs = fill(&turns, &agent).await;
+            assert_eq!(programs.len(), 24);
+            assert_eq!(fill(&turns, &computer).await.len(), 0, "a computer stands in the line of the agents");
+            assert_eq!(fill(&turns, &person).await.len(), 8);
+            drop(programs);
+            // People first, then programs.
+            let people = fill(&turns, &person).await;
+            assert_eq!(people.len(), 24);
+            assert_eq!(fill(&turns, &computer).await.len(), 8);
+            drop(people);
+            // Whoever waits for either place takes nothing of the other when it comes.
+            assert_eq!(fill(&turns, &person).await.len(), 24);
+            assert_eq!(fill(&turns, &agent).await.len(), 24);
         });
     }
 }

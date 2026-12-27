@@ -32,7 +32,16 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ),
     (
         "factkeep-mcp",
-        &["factkeep-app", "factkeep-contract", "pollster", "rmcp", "serde", "serde_json", "tokio"],
+        &[
+            "factkeep-app",
+            "factkeep-contract",
+            "pollster",
+            "rmcp",
+            "schemars",
+            "serde",
+            "serde_json",
+            "tokio",
+        ],
     ),
     // `rustix` asks whether the window that a program waits for still runs.
     (
@@ -75,6 +84,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "rmcp",
             "rusqlite",
             "rustix",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",
@@ -90,6 +100,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-app",
             "factkeep-contract",
             "factkeep-core",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",
@@ -130,7 +141,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "thiserror",
         ],
     ),
-    ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
+    ("factkeep-conformance", &["factkeep-contract", "pollster", "schemars", "serde", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),
     ("xtask", &["serde_json"]),
@@ -148,9 +159,8 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
         &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
     ),
     ("factkeep-app", &["pollster", "tempfile"]),
-    ("factkeep", &["factkeep-example"]),
+    ("factkeep", &["factkeep-conformance", "factkeep-example"]),
     ("factkeep-example", &["tempfile"]),
-    ("factkeep", &["factkeep-example"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
     ("factkeep-sync", &["factkeep-example", "factkeep-store-memory", "pollster", "tempfile"]),
     (
