@@ -45,6 +45,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-small-core-many-outside]]: A small core, and most contributions outside it (active)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
 - [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
+- [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
@@ -97,6 +98,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
+- [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/run-playbooks/proposal|run-playbooks]]

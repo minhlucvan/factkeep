@@ -1,0 +1,52 @@
+# Tasks
+
+**Nothing starts before the owner's go, and the download is a question of its own.** Each task: failing test first, the red run into `verification.md`, faults put in on purpose, then `cargo xtask verify`. "Beside" says what can run at the same time, because no file is shared.
+
+## 0. The trial. Everything else waits for it
+
+- [ ] 0.1 Look at each package again, install from a lock, and make a build that is the same twice. Files: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `web/package.json`, `web/trial/`. `pnpm install --frozen-lockfile`
+- [ ] 0.2 Serve it with our own headers, and count every broken rule. Files: `crates/cli/tests/server/walk/trial.rs`, one line in `mod.rs`. `cargo test -p factkeep --test server walk::trial -- --ignored`
+- [ ] 0.3 The menu and the search box with keys only, at 375 pixels, and what the browser would tell a screen reader. Files: `web/trial/parts*`. The same command
+- [ ] 0.4 The page: the set for bytes, one part changed, undo, an input method, pasting, leaving with keys. Files: `web/trial/page*`. The same command. **Beside 0.3**
+- [ ] 0.5 A person listens with a screen reader. Sizes, and what failed, go into `verification.md`. The budget gets real numbers. **The owner reads it and says go or not**
+
+## 1. The ground. 1.1 first, then the others beside each other
+
+- [ ] 1.1 The folders, `cargo xtask app`, the built files in the program, the comparison, and one empty page that no address leads to. Files: `web/*.json`, `web/packages.toml`, `xtask/src/{main,app}.rs`, `crates/review/{built/,src/built.rs}`, `.gitattributes`, `.github/workflows/verify.yml`. `cargo xtask verify`
+- [ ] 1.2 The check of the direction, of markup, of classes, of the list of packages, and `scenarios` that also reads the tests below `web/`. Files: `xtask/src/{web,checks,scenarios}.rs`. `cargo test -p xtask`. **Beside 1.3 to 1.6**
+- [ ] 1.3 Records and answers: only forward, news, forgetting. Tested with answers in 10,000 orders of chance. Files: `web/client/{records,answers,wire,shapes}*`. `pnpm --dir web test client`
+- [ ] 1.4 Acts, conflicts and typed words, with lost and doubled answers. Files: `web/client/{acts,words}*`. The same command. **After the types of 1.3, then beside it**
+- [ ] 1.5 Views: conditions, order, groups, a missing property that is said, and the address. Files: `web/views/`. `pnpm --dir web test views`
+- [ ] 1.6 Tokens, themes and parts beside their pictures of the prototype: tile, sign, label, person, row, table, properties, card with steps, yellow line, menu, search box, dialog, button, box. Files: `web/design/`, `web/sample/`. `pnpm --dir web test design`. **app-design judges, the owner decides on differences**
+- [ ] 1.7 News over one line with its lock, the way back, and forgetting in all tabs. Files: `web/client/{news,access}*`. It uses the line of `save-the-index`, and until then the way of today. `pnpm --dir web test client`. **After 1.4**
+
+## 2. The pages. Group 1 first, then 2 and 3 beside each other, and 4
+
+For each: its walks first look for words on the old page, then the new page, then the line in `web.rs`, then pictures beside the prototype (1130 and 375 pixels, dark).
+
+- [ ] 2.1 The list of addresses in the server, the headers for kept and packed files, `type` in `walk.js`, and the frame with its side, bar and search. Files: `crates/server/src/web.rs`, `crates/review/src/api.rs`, `web/app/{main,routes}*`, `web/app/frame/`. Walks `calm`, `faces`, `narrow`, `away`, `restart`
+- [ ] 2.2 People and agents. Files: `web/app/people/`. Walk `spaces`. **Stop: the owner looks at the frame and this page beside the design**
+- [ ] 2.3 Today and the journal. Files: `web/app/{today,journal}/`. Walk `today`
+- [ ] 2.4 Tasks, a task, New task. Files: `web/app/tasks/`. Walks `together`, `scopes`, `many`. **Beside 2.3 and 2.5**
+- [ ] 2.5 An agent, and Start with the first steps. Files: `web/app/{agents,start}/`. Walks `agent`, `beginning`. **Beside 2.3 and 2.4**
+- [ ] 2.6 The editor: parts and their numbers, saving, pasting, marks, both texts in a conflict. Files: `web/app/page/editor/`. A new walk `writing`, and the scenarios of `page-editing`
+- [ ] 2.7 The page around it: properties, the yellow line, the yes, comments, questions, history, trash. Files: `web/app/page/` without `editor/`, `web/app/trash/`. Walks `pages`, `yes`, `holds`, `links`, `questions`, `attacks`. **Beside 2.6 after the shape of a part is fixed**
+- [ ] 2.8 Folders with five views, and the page of the space. Files: `web/app/{folder,space}/`. Walks `collection`, `many_pages`. **Beside 2.6 and 2.7. The three take their addresses in one merge**
+- [ ] 2.9 `/w/…`, tips, plugins, activity, keys. Files: `web/app/{review,rest}/`. Walks `output`, `stored`, `warnings`, `tips`, `plugins`, `logins`, `facts`
+- [ ] 2.10 The theme of a space: the shape and who may set it, with the owner of `describe-one-interface`. Files: `crates/server/src/look.rs`, `web/app/look/`. `cargo test -p factkeep --test server look::`
+
+## 3. The end
+
+- [ ] 3.1 The local app of `factkeep review` gets the new page. Files: `crates/review/src/{api,server}.rs`. `cargo test -p factkeep-review`
+- [ ] 3.2 The old scripts and styles go: `crates/server/page/`, `crates/review/page/`, `web/trial/`, and what is written about them. `cargo xtask verify` and all walks
+- [ ] 3.3 Attacks with stored text, two tabs, a shared computer, the strangest theme, each in a walk. The runs go into `verification.md`
+- [ ] 3.4 Guides, `docs/releasing.md` with the licences, the glossary, and the lines in Vision and the README that no longer hold. `cargo test -p factkeep --test documents`
+
+## Who may work side by side
+
+| At the same time | Not at the same time |
+| --- | --- |
+| 1.2, 1.3, 1.5, 1.6 | 1.3 and 1.4 before the types are fixed |
+| 2.3, 2.4, 2.5 | Anyone on `walk.js`, `web.rs`, `routes` or `built/`: one after the other, and the one who merges builds again |
+| 2.6, 2.7, 2.8 | 2.1 with anything |
+| All of 1 with `keep-identity`, `describe-one-interface` and `save-the-index` | 2.10 with work on the actions of the server |
