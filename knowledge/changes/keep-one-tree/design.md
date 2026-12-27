@@ -69,6 +69,10 @@ A commit holds writes, entries and what the author saw. All of it counts, or not
 - **Existing things are named as they stood before the commit, new ones as they stand after it.** So one commit can move `teas` to `drinks` and write a new `teas/list`, and two items can trade places. The rules of the tree are asked for the state after the commit, not for each step.
 - **`Expected` gets a second form:** neither this item nor any item above it has another entry since commit N. The store looks at it in the same moment as at the versions. Every write through the team sends it, with the commit at which the rights were checked. A yes sends the commit that the person saw.
 - **Two moves that would make a circle** cannot both arrive, because each store takes one commit after the other, and the second one finds the first.
+- **What is missing above** begins as a page without words. A move never begins one at an address that is left in the same commit, else `a` could go below itself.
+- **A page can leave a shortcut behind** at its old address, in the commit in which it moves. At an address that was left earlier, a shortcut needs `anew` like every new item.
+- **A shortcut never makes the page that it leads to.** That page was there, or the commit names it.
+- **The rule is one function**, `Tree::plan` in `crates/contract/src/tree/plan.rs`. Every store asks it under its lock.
 - **The address below that gets longest** must fit into a key. The move reads the names below for that.
 
 **What a reader gets.** The names may still change in the build, the content not without a word to those who follow.
@@ -158,6 +162,8 @@ Three rules were compared on random moves (`power.py` in the shared notes), 438,
 
 The nearest one is wrong: if `sales` moves into the handbook, `sales/tips` would keep its yeses there.
 
+A yes in the commit in which its item began counts, because who said it knew the place. A yes in the commit of a move does not.
+
 A move needs the right to approve if the item has power before or after it, or if something below it has. For the second, a list of the few names with power is enough.
 
 `types/` at the top of a space is such a place too, because agents work by the words of a type. It is only at the top, like the handbook: a page `types` further down is an ordinary one.
@@ -243,6 +249,8 @@ Whoever needs a change in a file of the other one asks for it.
 - A comment or a decision at `sys/reviews/ADDRESS/…` belongs to the item that this address meant at the commit that stored it. One function in the contract says so, for old keys and new ones. New ones hold the id.
 - A link without an id means the item at its address at the commit that stored it, by the version.
 - The items and entries of an old store are worked out: from the first version of each fact, and from the moves of format 3. A favourite of a test space, which holds an id of the old form, is given the new one when the space is opened.
+
+- **An earlier program moved a page alone, and threw it away alone.** What was below stayed. So a page without words takes its place, and each page directly below gets an entry with the same address. A page without words that has nothing below any more goes into the trash, so no list grows. The price: if such a page stood in a place with power, what was below it is asked for a yes once more. That is the safe side.
 
 This is the price that keep-identity did not want to pay: a second way to find old reviews. It is paid once, in one place, and no page carries its reviews along any more.
 

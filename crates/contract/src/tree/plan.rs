@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{Change, Entry, Found, Spot, Still, Then, Tree, last, parts};
+use super::{Change, DEEPEST, Entry, Found, Spot, Still, Then, Tree, last, parts};
 use crate::reserved::is_ours;
 use crate::{Author, CommitId, FactId, Key, MAX_KEY, MAX_PART, Timestamp};
 
@@ -457,7 +457,7 @@ impl<'a> Draft<'a> {
     }
 
     fn line<'b>(&'b self, item: &'b FactId) -> impl Iterator<Item = &'b Spot> {
-        std::iter::successors(self.spot(item), |spot| self.spot(spot.parent.as_ref()?))
+        std::iter::successors(self.spot(item), |spot| self.spot(spot.parent.as_ref()?)).take(DEEPEST)
     }
 
     /// Whether an item is in the tree and not in the trash. One goes below another only from the top down, so there is

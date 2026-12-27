@@ -16,6 +16,10 @@ use crate::{Author, CommitId, FactId, Key, Timestamp};
 /// How many entries a search for an old address looks at. In 300 random spaces it was 16 at most.
 const MOST: usize = 10_000;
 
+/// How many items may stand above each other. An address of 500 characters has 250 parts at most. Every way up ends here,
+/// so a damaged store gives an error and no loop that eats all memory.
+const DEEPEST: usize = 1_000;
+
 /// Where an item stands, as one entry says it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, JsonSchema, Serialize, Deserialize)]
 pub struct Spot {
@@ -252,6 +256,8 @@ impl Tree {
                 "there is no page above it"
             } else if above.is_some() {
                 "it would stand below itself"
+            } else if seen.len() > DEEPEST {
+                "too many pages stand above it"
             } else if !trashed
                 && (others.clone().any(is_taken) || taken.insert((parent, name), &entry.item).is_some())
             {
@@ -271,6 +277,9 @@ impl Tree {
         while let Some(item) = above {
             let spot = spot(self.items.get(item)?)?;
             names.push(spot.name.as_str());
+            if names.len() > DEEPEST {
+                return None;
+            }
             above = spot.parent.as_ref();
         }
         names.reverse();
@@ -341,11 +350,17 @@ impl<'a> Then<'a> {
         let first = self.tree.items.get_key_value(item).map(|(item, _)| item);
         std::iter::successors(first, move |item| then.spot(item)?.parent.as_ref())
             .map_while(move |item| Some((item, then.spot(item)?)))
+            .take(DEEPEST + 1)
     }
 
-    /// Whether an item is in the trash, by itself or with something above it.
+    /// Whether an item is in the trash, by itself or with something above it. One whose way up does not end is no place to
+    /// show, so it counts as there too.
     pub fn trashed(&self, item: &FactId) -> bool {
-        self.line(item).any(|(_, spot)| spot.trashed)
+        let mut above = 0;
+        self.line(item).any(|(_, spot)| {
+            above += 1;
+            spot.trashed || above > DEEPEST
+        })
     }
 
     /// For each part of its address, the commit of the newest entry of what stands there. The top comes first.

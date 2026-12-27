@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use super::{Entry, Spot, Then, Tree, last};
+use super::{DEEPEST, Entry, Spot, Then, Tree, last};
 use crate::reserved::is_ours;
 use crate::{Author, CommitId, Dependency, FactId, Key, Timestamp, Version};
 
@@ -197,7 +197,10 @@ impl Earlier {
     fn add(&mut self, now: &mut Commit, key: &Key, parent: Option<FactId>) -> FactId {
         let mut item = FactId::begun(now.commit, now.recorded_at, key);
         let mut other = key.clone();
-        while self.spots.contains_key(&item) {
+        for _ in 0..DEEPEST {
+            if !self.spots.contains_key(&item) {
+                break;
+            }
             // A page began here in the same commit and went away again. No page has such an address, so no other id
             // changes by it.
             other = Key::known(format!("{}/{other}", FactId::SCOPE));
@@ -219,7 +222,7 @@ impl Earlier {
 
     fn address(&self, item: &FactId) -> Key {
         let line = std::iter::successors(self.spots.get(item), |spot| self.spots.get(spot.parent.as_ref()?));
-        let mut names: Vec<&str> = line.map(|spot| spot.name.as_str()).collect();
+        let mut names: Vec<&str> = line.take(DEEPEST).map(|spot| spot.name.as_str()).collect();
         names.reverse();
         Key::known(names.join("/"))
     }

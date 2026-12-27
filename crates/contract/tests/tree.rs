@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::tree::{Asked, Found, Refused, Tree};
-use factkeep_contract::{Author, Change, CommitId, Entry, FactId, Key, Still, Timestamp};
+use factkeep_contract::{Author, Change, CommitId, Entry, FactId, Key, Spot, Still, Timestamp};
 
 const SPACES: u64 = 200;
 const STEPS: u64 = 120;
@@ -564,4 +564,29 @@ fn entries_that_do_not_fit_are_refused_and_change_nothing() {
         assert!(tree.take(&wrong).is_err(), "{what}");
         assert_eq!(tree, before, "{what}");
     }
+}
+
+/// A store that was damaged by hand can say anything. The answer is an error, and no loop that eats all memory.
+#[test]
+fn a_way_up_that_does_not_end_is_refused() {
+    let mut tree = Tree::default();
+    let mut parent: Option<FactId> = None;
+    let entry = |parent: Option<FactId>, commit: u64| Entry {
+        item: FactId::begun(CommitId(commit), at(commit), &key("a")),
+        shortcut: None,
+        was: None,
+        now: Spot { parent, name: key("a"), trashed: false },
+        commit: CommitId(commit),
+        recorded_at: at(commit),
+        by: Author::default(),
+    };
+    for commit in 1..=1_000 {
+        let next = entry(parent, commit);
+        parent = Some(next.item.clone());
+        tree.take(&[next]).unwrap();
+    }
+    assert!(tree.now().address(parent.as_ref().unwrap()).is_some());
+    let before = tree.clone();
+    assert!(tree.take(&[entry(parent, 1_001)]).is_err());
+    assert_eq!(tree, before);
 }
