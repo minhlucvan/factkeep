@@ -63,7 +63,7 @@ Added on 27 December. 11.1 comes first, because the app needs it for the side.
 
 - [x] 11.1 Sign, colour and cover: the lists, which fields are for the look, which columns go, and writing them. Failing test first: the tulips. Files: new `crates/contract/src/face.rs`, new `crates/core/src/face.rs`. `cargo test -p factkeep-contract -p factkeep-core`
 - [x] 11.2 The order of the pages below a page: `pages` in the collection, the order, and one move in it. Failing test first: a file with words that are no id. Files: `crates/contract/src/collection.rs`, new `crates/core/src/order.rs`. `cargo test -p factkeep-contract -p factkeep-core`
-- [ ] 11.3 Boxes: the mark is kept, and `boxed` there and back. Failing test first: a change in a box that needs the careful way of writing, and random pages with boxes. Files: `crates/core/src/editing/{read,write}.rs`, new `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
+- [x] 11.3 Boxes: the mark is kept, and `boxed` there and back. Failing test first: a change in a box that needs the careful way of writing, and random pages with boxes. Files: `crates/core/src/editing/{read,write}.rs`, new `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
 - [ ] 11.4 A tie to another page, judged from what is given. **Only after the lead read section 15.** Failing test first: each line of the table that is a pure rule. Files: `crates/core/src/{ties,editing/links}.rs`. `cargo test -p factkeep-core ties`
 
 ## 12. How a page looks, in the server

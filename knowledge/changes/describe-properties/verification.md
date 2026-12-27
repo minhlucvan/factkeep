@@ -81,6 +81,23 @@ Core: the tests and the code were written together. So each red run is the new t
 | Ties, read | The words are compared as they are written | 3 of 9 |
 | Ties, changed | The words stay | 6 of 9 |
 
+### How a page looks, 11.1 to 11.3
+
+The tests of the boxes ran before the code, with the reader and writer of before:
+
+```text
+$ cargo test -p factkeep-core --lib editing
+a_typed_sign_makes_no_box ... FAILED
+a_change_in_a_box_leaves_its_mark_alone ... FAILED
+  left: "> \\[!note\\] \\*now\\*…
+ right: "> [!note] \\*now\\*…
+test result: FAILED. 20 passed; 2 failed
+```
+
+So until now an edit with a sign such as `*` in a box took the box away in every other program.
+
+The look and the order were written together with their tests. Their red run is the new tests against the plain answer: every field with these words is the look (2 of 4 failed), and all pages stand by their names (4 of 4 failed).
+
 ## Green
 
 ### The shapes, 1.1
@@ -162,7 +179,27 @@ Broken on purpose: 6 breaks for gates, 11 for types, 10 for readings, 6 for numb
 - Two readings of one number that both fit. That cannot happen, so the check for it went away.
 - A tie in a part that is only shown as it is written, and code among the words of a tie. Both have a line in a test now, which catches them.
 
+### How a page looks, 11.1 to 11.3
+
+```text
+$ cargo test -p factkeep-contract
+test result: ok. 66 passed; 0 failed
+test result: ok. 8 passed; 0 failed
+$ cargo test -p factkeep-core
+test result: ok. 244 passed; 0 failed
+test result: ok. 18 passed; 0 failed
+test result: ok. 6 passed; 0 failed
+```
+
+- **Order:** 300 folders with 20 random moves each, compared with a plain list. No order names one page more than it needs.
+- **Boxes:** 5,000 random pages. Each box is taken apart and given back, and no byte differs. With another sign, only the sign differs.
+
+Broken on purpose: 7 breaks for the look, 6 for the order, 9 for the boxes. One of the order was not caught at first, a page that loses its place when it goes away. In the test it stood at the same place by its name. Now it does not, and the break is caught.
+
 ## Not run
+
+- 11.4, ties to other pages. It waits for the answer to section 15
+- The server and the editor with 11.1 to 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
 
 - `to` and `gives`, and the hint for a page of another type. They wait for 1.4 of `keep-one-tree`
 - `docs/openapi.json` does not have the new fields of `Property` yet, so the test that compares it will fail until `cargo xtask openapi` ran. That is a large build

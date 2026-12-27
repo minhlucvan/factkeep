@@ -3,6 +3,7 @@ use std::ops::Range;
 
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, LinkType, Tag, TagEnd};
 
+use super::boxes::mark_apart;
 use super::{Item, Kind, Line, Look, Part, Row, Says, Side, Word};
 use crate::artifact::parser;
 
@@ -117,7 +118,11 @@ impl<'a> Reader<'a> {
                 self.events.next();
                 Kind::Heading(level as u8, line)
             }
-            Tag::BlockQuote(_) if depth < DEEPEST => Kind::Quote(self.inside(&at, at.start, depth)),
+            Tag::BlockQuote(_) if depth < DEEPEST => {
+                let mut parts = self.inside(&at, at.start, depth);
+                mark_apart(self.text, at.start, &mut parts);
+                Kind::Quote(parts)
+            }
             Tag::List(first) if depth < DEEPEST => Kind::List(first, self.items(depth)),
             Tag::CodeBlock(kind) => {
                 let name = match kind {

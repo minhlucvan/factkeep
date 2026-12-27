@@ -3,6 +3,7 @@
 //! Whatever nobody changed is copied from the stored text and never written anew. Before a text is handed back it
 //! is read again: if it does not say what the person left in the editor, there is no text but a problem.
 
+mod boxes;
 mod join;
 mod links;
 mod read;
@@ -11,6 +12,7 @@ mod write;
 use std::fmt;
 use std::ops::Range;
 
+pub use boxes::{Boxed, Fold, boxed, tone};
 pub use join::joined;
 pub(crate) use links::{Here, links_here};
 pub use links::{Leads, Link, Names, links};

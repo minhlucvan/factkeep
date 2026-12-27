@@ -44,8 +44,8 @@ pub use collections::{
     Answer, Column, Gone, Group, PageRow, Seen, answered, arranged, columns, gone, repeats, seen, without,
 };
 pub use editing::{
-    Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
-    joined, links, parts, saved,
+    Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved,
+    Word, below, boxed, joined, links, parts, saved, tone,
 };
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
