@@ -68,11 +68,11 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Specs
 
-- [[specs/agent-pages/spec|agent-pages]]: 2 scenarios
+- [[specs/agent-pages/spec|agent-pages]]: 11 scenarios
 - [[specs/agent-tasks/spec|agent-tasks]]: 85 scenarios
 - [[specs/agent-workspace/spec|agent-workspace]]: 17 scenarios
 - [[specs/artifact-reviews/spec|artifact-reviews]]: 6 scenarios
-- [[specs/artifacts/spec|artifacts]]: 18 scenarios
+- [[specs/artifacts/spec|artifacts]]: 35 scenarios
 - [[specs/asking/spec|asking]]: 24 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
@@ -89,7 +89,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 41 scenarios
 - [[specs/team-app/spec|team-app]]: 47 scenarios
-- [[specs/team-commands/spec|team-commands]]: 26 scenarios
+- [[specs/team-commands/spec|team-commands]]: 33 scenarios
 - [[specs/vault-store/spec|vault-store]]: 47 scenarios
 
 ## Open changes
@@ -97,10 +97,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
-- [[changes/edit-files-in-small-steps/proposal|edit-files-in-small-steps]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-tips/proposal|learn-tips]]
-- [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]

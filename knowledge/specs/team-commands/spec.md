@@ -139,3 +139,42 @@ With the login of a computer, `approve`, `refuse` and `answer` SHALL decide noth
 #### Scenario: A person looks at what waits
 - **WHEN** that person runs `inbox` with only the login of the computer
 - **THEN** what waits for people is listed first, each with its address in the app
+
+### Requirement: One command changes a line
+`factkeep artifact edit` SHALL change a page with old words and new words, from its options or as JSON, on a server and in a store of one's own.
+
+#### Scenario: An agent changes two lines
+- **WHEN** an agent runs `factkeep artifact edit reports/may --saw 3` with two pairs of `--old` and `--new`, or with the same edits as JSON on standard input
+- **THEN** it prints version 4 and one line for each change, and not the page
+
+#### Scenario: An agent looks before it writes
+- **WHEN** an agent runs `factkeep artifact edit` with `--dry-run`
+- **THEN** it prints the version that would be written and one line for each change, and nothing is written
+
+#### Scenario: A pair is not whole
+- **WHEN** someone gives `--old` twice and `--new` once, or both options and JSON
+- **THEN** nothing is sent, and the message shows a line that works
+
+### Requirement: A link from the browser can be read
+`get` SHALL take the address of a page of a server and give its text, under the name of whoever runs it. A key MUST go only to the server that it belongs to.
+
+#### Scenario: A person gives an agent a link
+- **GIVEN** an agent that is logged in to a server
+- **WHEN** it runs `get` with the address of a report from the browser
+- **THEN** it gets the text of that report
+
+#### Scenario: The link leads elsewhere
+- **WHEN** `get` gets the address of a server for which there is no login, also with a key in `FACTKEEP_KEY`
+- **THEN** no request is sent, and the message says how to log in there
+
+### Requirement: A fact says where its page is
+On a server, `get` SHALL give the full address of the page of each fact that was asked for by its key. A view of the past MUST NOT have one, because a page shows what is there now.
+
+#### Scenario: An agent passes on a page
+- **GIVEN** an agent that found a report by its key on a server
+- **WHEN** it runs `get` with that key, as text or as JSON
+- **THEN** it reads the address of the page, and that address leads to this report
+
+#### Scenario: There is no page to name
+- **WHEN** `get` runs with a folder, with a date in the past, or over a store without a server
+- **THEN** no address of a page is in the answer

@@ -65,4 +65,4 @@ A folder in step still holds Office files and PDFs back, because the check for k
 
 The words of our tools take 9,997 of 10,000 characters, and the limit stays. A field `edits` in each document of `push` needs 137 more.
 
-What could go out for it is a decision of the owner. The proposal is in `verification.md`, with numbers.
+It stays out for release 0.1, as decided on 27 December 2026. Each word that would go out for it was put there for a reason, and only a test with a real agent could show that it is not missed. `verification.md` has the words and their numbers.

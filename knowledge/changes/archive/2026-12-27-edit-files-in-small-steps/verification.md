@@ -73,7 +73,7 @@ Each was made in the code, noticed or not, and taken back.
 
 ## MCP: what could go out
 
-This is a decision of the owner, and nothing of it is done. 3 of 10,000 characters are free. The shortest honest way is a field in each document of `push`, which takes 137: "Instead of a text: [{old, new}]. Each old text is there exactly once".
+Nothing of it is done, and it stays out for release 0.1. 3 of 10,000 characters are free. The shortest honest way is a field in each document of `push`, which takes 137: "Instead of a text: [{old, new}]. Each old text is there exactly once".
 
 | What goes out | Characters | Where it is said already |
 | --- | --- | --- |
