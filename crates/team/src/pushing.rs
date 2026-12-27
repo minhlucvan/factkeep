@@ -383,12 +383,23 @@ impl<S: Store> Team<S> {
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
+        let framed = self.only_people_frame(who, &writes).await?;
+        expected.extend(
+            framed
+                .into_iter()
+                .filter(|new| !expected.iter().any(|one| one.key == new.key))
+                .collect::<Vec<_>>(),
+        );
         let drafts = holding.iter().flat_map(|holding| &holding.task.drafts);
         let drafts: Vec<Drafted> =
             drafts.filter(|draft| written.iter().any(|one| one.key == draft.key)).cloned().collect();
+        let pages: Vec<Key> =
+            push.artifacts.iter().filter(|_| is_agent(who)).map(|made| made.key.clone()).collect();
+        let locked = self.locked_pages(&pages).await?;
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
-            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, held: push.held.clone() }));
+            let held = push.held.clone();
+            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, held }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -396,7 +407,7 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, held }))
+        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, locked, held }))
     }
 }
 

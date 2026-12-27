@@ -1,5 +1,5 @@
 import { isPageSign, type PageSign } from "../design/signs.tsx";
-import { TONES, type Look, type Tone } from "../design/tile.tsx";
+import { isColor, TONES, type Look, type Tone } from "../design/tile.tsx";
 
 /** One of so many, and always the same one for the same words. */
 function steady(words: string, many: number): number {
@@ -31,10 +31,11 @@ const KNOWN = new Map<string, Look>([
   ["tips", { sign: "bulb", tone: "yellow" }],
 ]);
 
-/** What a page looks like: the sign that its field `icon` names, or else one for what it is. Its colour goes by what it is
- * or by its name, so it never changes. A place without a page is a folder. */
-export function lookOf(key: string, page: { icon?: string; table?: boolean } | null): Look {
-  const kind = KNOWN.get(key) ?? kindOf(key, page);
+/** What a page looks like: the sign and the colour that its fields `icon` and `color` name, or else those for what it is.
+ * Such a colour goes by the name of the page, so it never changes. A place without a page is a folder. */
+export function lookOf(key: string, page: { icon?: string; color?: string; table?: boolean } | null): Look {
+  const known = KNOWN.get(key) ?? kindOf(key, page);
+  const kind = page?.color !== undefined && isColor(page.color) ? { ...known, tone: page.color } : known;
   const own = page?.icon;
   if (own === undefined) return kind;
   if (isOwnSign(own)) return { ...kind, own };

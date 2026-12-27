@@ -30,6 +30,8 @@ mod left_over;
 mod links;
 mod lists;
 mod logins;
+mod looks;
+mod map;
 mod mcp_find;
 mod members;
 mod moved;

@@ -121,6 +121,46 @@ fn a_new_index_answers_nothing_yet_and_is_found_again() {
     }
 }
 
+/// The server can be killed while it makes the file. What it left is no index, and no damage either.
+#[test]
+fn an_index_that_was_never_finished_is_none() {
+    let place = Place::new();
+    let store = place.store();
+    for left in [&b""[..], b"half of a file"] {
+        fs::write(half(&place.0), left).unwrap();
+        assert!(Index::find(&place.0, &store).is_ok_and(|found| found.is_none()));
+        let (index, why) = Index::open(&place.0, &store).unwrap();
+        assert_eq!((why, index.stands().unwrap()), (None, Stands { upto: CommitId(0), whole: false }));
+        assert!(!half(&place.0).exists(), "it took its place");
+        drop(index);
+        remove(&place.0).unwrap();
+    }
+}
+
+/// Whoever looks at the place of the index sees none or a whole one, never one that is being made.
+#[test]
+fn an_index_takes_its_place_when_it_is_whole() {
+    let place = Place::new();
+    let is_done = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let look = scope.spawn(|| {
+            let mut seen = 0;
+            while !is_done.load(std::sync::atomic::Ordering::SeqCst) {
+                // The first page of SQLite's file has the mark of the program from byte 68 on.
+                let Ok(bytes) = fs::read(place.file()) else { continue };
+                assert_eq!(bytes.get(68..72), Some(&b"Find"[..]), "{} bytes", bytes.len());
+                seen += 1;
+            }
+            seen
+        });
+        for _ in 0..100 {
+            drop(Index::anew(&place.0).unwrap());
+        }
+        is_done.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(look.join().unwrap() > 0, "nobody looked");
+    });
+}
+
 /// The witness is asked for as of the place where the index stands, so what came later does not matter.
 #[test]
 fn an_index_that_is_behind_still_fits() {
@@ -199,23 +239,6 @@ fn another_format_and_another_file() {
         other.execute_batch(change).unwrap();
         drop(other);
         is_new(&place, &store, reason);
-    }
-}
-
-/// The server was killed while it made the file. Nothing is lost, so nobody is told, and nothing of it stays.
-/// Scenario: saved-index: The server is killed while it builds
-#[test]
-fn a_file_that_was_only_begun_is_none() {
-    let place = Place::new();
-    let store = place.store();
-    save(&store, "teas/ash", "leaf", None);
-    for begun in ["", "half of a file"] {
-        fs::write(place.0.join("index.db.new"), begun).unwrap();
-        let (index, why) = Index::open(&place.0, &store).unwrap();
-        assert_eq!((index.stands().unwrap().upto, why), (CommitId(0), None));
-        assert!(!place.0.join("index.db.new").exists());
-        drop(index);
-        remove(&place.0).unwrap();
     }
 }
 

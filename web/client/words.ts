@@ -10,9 +10,16 @@ export class Words {
   }
 
   type(id: string, box: string, words: string): void {
+    const wasEmpty = this.isEmpty;
     if (words) this.#all.set(name(id, box), words);
     else this.#all.delete(name(id, box));
     this.#watchers.tell(name(id, box));
+    if (this.isEmpty !== wasEmpty) this.#watchers.tell(ANY);
+  }
+
+  /** Calls when the first word is there, and when the last one is gone. */
+  watchAny(tell: () => void): () => void {
+    return this.#watchers.add(ANY, tell);
   }
 
   /** Whether the browser has to ask before this tab closes. Spaces alone are no words. */
@@ -30,4 +37,6 @@ export class Words {
   }
 }
 
+/** No page and box have this name. */
+const ANY = "";
 const name = (id: string, box: string): string => JSON.stringify([id, box]);

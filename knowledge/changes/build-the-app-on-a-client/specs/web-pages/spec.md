@@ -3,12 +3,42 @@
 ## ADDED Requirements
 
 ### Requirement: The page of an agent is its handbook
-The page of an agent SHALL show the whole handbook as its text. How to start the agent MUST stand before it only while nobody has started it.
+The page of an agent SHALL show the whole handbook as its text. How to start the agent MUST stand before it only while nobody has started it. Below the handbook SHALL stand, in the order of the approved design, what it works on, where it works, what it made, its folder, how to give it work or start it, and its journal.
 
 #### Scenario: A new agent and one that has worked
 - **GIVEN** an agent with an approved handbook that nobody has started
 - **WHEN** a person opens its page, and again after it has finished a task
 - **THEN** at first the page says how to start it before the handbook. Later the whole handbook is the text of the page, and what the agent did last stands below it
+
+#### Scenario: A person looks into the folder of an agent
+- **GIVEN** an agent whose handbook sets a tool to no
+- **WHEN** a person opens its page, and presses "Tools" under "Its folder"
+- **THEN** the closed line already names the tool. The open one says that this is an instruction and no lock
+
+### Requirement: What a person seldom does with an agent is in its menu
+"Put it on trial" and "Let it go" SHALL be in "···" of the page of an agent, and SHALL count at once. The sentence about it SHALL have "Undo". If someone decided otherwise meanwhile, "Undo" MUST change nothing and say so.
+
+#### Scenario: An agent is let go by mistake
+- **GIVEN** an agent in the team
+- **WHEN** a person who may approve presses "Let it go", and then "Undo"
+- **THEN** after the first they are at the list of people and agents, and the agent gets no work. After the second it is in the team again, and they are on its page
+
+#### Scenario: Someone else was faster
+- **GIVEN** an agent that a person has just let go
+- **WHEN** another person puts it on trial, and then the first one presses "Undo"
+- **THEN** it stays on trial, and the app says that nothing was undone
+
+### Requirement: Work is given in one line
+A person who may approve SHALL give work in one line, without a page of fields. At the tasks they first choose who does it. On the page of an agent it SHALL be for that agent. The task that it makes SHALL need the yes of a person, and its page SHALL open.
+
+#### Scenario: A person gives work from the tasks
+- **WHEN** a person presses "New" at the tasks, chooses an agent, writes a line and presses Enter
+- **THEN** the task is made for that agent, and its page is open. Before Enter, no task is made
+
+#### Scenario: A line is closed or refused
+- **GIVEN** a line that a person has written
+- **WHEN** they close it and open it again, or the server refuses the task
+- **THEN** every typed word is still there. After a refusal its reason stands below the line, and no task is made
 
 ### Requirement: The first computer comes in where the steps are
 The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.

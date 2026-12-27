@@ -1,6 +1,6 @@
 import type { AgentAsks, Look as Known, NeedsYes, NewsLine } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
-import { broughtBy, changedInWords, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
+import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { lookOf } from "../looks.ts";
 import { large, nameOf, parents, placeName } from "../words.ts";
 
@@ -11,9 +11,13 @@ export type DayRow = {
   name: string;
   to: string;
   says: string[];
-  /** Only if the words are their own, and so do not say who. */
+  /** What the row is about, for a screen reader and under the pointer. The design does not write it. */
+  about?: string;
+  /** Who did it, if the words do not say it. */
   by: string | null;
   at: string;
+  /** The time stands only under the pointer. */
+  isTimeless?: true;
 };
 
 const FOLDER: Look = { sign: "folder", tone: "grey" };
@@ -37,6 +41,7 @@ export function yesRow(one: NeedsYes, me: string): DayRow {
     says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : ""].filter(Boolean),
     by: null,
     at: one.at,
+    isTimeless: true,
   };
 }
 
@@ -66,7 +71,8 @@ export function askRow({ key, title, state, changed_at, for: agent }: AgentAsks,
     look: QUESTION,
     name: letters.length > LONGEST ? `${letters.slice(0, LONGEST).join("")}…` : asks || title,
     to: taskAddress(key),
-    says: asks ? [`About ${title}`] : [],
+    says: [],
+    ...(asks && { about: `About ${title}` }),
     by: agent ? whoDid(agent, me) : "An agent",
     at: changed_at,
   };
@@ -79,16 +85,15 @@ export function newsRow(one: NewsLine, me: string): DayRow {
   }
   const { key, version } = one.page;
   const who = whoDid(one.by, me);
-  const own = { look: looks(key, one.looks), by: null, at: one.at };
+  const own = { look: looks(key, one.looks), by: who, at: one.at };
   if (one.kind === "answer") {
-    return { ...own, id: one.question, name: called(key, one.called?.[key] ?? placeName(key)), to: `${addressOf(key)}#${one.question}`, says: [`${who} answered your question`] };
+    return { ...own, id: one.question, name: called(key, one.called?.[key] ?? placeName(key)), to: `${addressOf(key)}#${one.question}`, says: ["Answered your question"] };
   }
   const row = { ...own, id: key, name: called(key, one.title), to: addressOf(key) };
-  const changed = one.changed && !one.trashed ? changedInWords(one.changed) : "";
-  const does = change(key, version === 1, one.trashed === true);
-  // A handbook and a rule have a name for people, so what changed in them stands beside that.
-  if (changed && !isHandbook(key) && !isFolder(key)) return { ...row, says: [`${who} ${changed}`] };
-  return { ...row, says: [`${who} ${does}`, large(changed)].filter(Boolean) };
+  const changed = one.changed && !one.trashed ? changedInLines(one.changed) : [];
+  // A handbook and a rule have a name for people, so what changed in them stands below that.
+  if (changed.length && !isHandbook(key) && !isFolder(key)) return { ...row, says: changed };
+  return { ...row, says: [large(change(key, version === 1, one.trashed === true)), ...changed] };
 }
 
 function change(key: string, isNew: boolean, isTrashed: boolean): string {

@@ -351,7 +351,7 @@ The other two tests in `mcp_find.rs` passed before too, because answers may not 
 
 - A person waited 2 seconds for an index that is behind, though the facts could answer. Now it is 0.1 seconds.
 - The shelf in the tests gave out a broken fact if it was asked by an old address. A store refuses that, and now the shelf does.
-- A server that was killed while it made its index left an empty file. The next start said that an index was thrown away. It came up once in a full run on a busy computer. With a pause of 0.3 seconds at that place it failed 3 of 3 times, and since the file gets its name only when it is whole, it passes 3 of 3 with the same pause. An older test wants an emptied file to be told, and it still is.
+- A server that was killed while it made its index left an empty file. The next start said that an index was thrown away. It came up once in a full run on a busy computer. With a pause of 0.3 seconds at that place it failed 3 of 3 times, and since the file gets its name only when it is whole, it passes 3 of 3 with the same pause. An older test wants an emptied file to be told, and it still is. The second join had the same mend with better tests, so that one stays and mine is gone.
 - A test with a hundred agents never ended when all of them failed, and left its server behind. All waits of this kind have an end now.
 
 **`find` became too fast for the test with a hundred agents** from 2.6, so they call `check` there, which still reads every fact. The bound is the same. It passes 6 of 6 times, and fails 6 of 6 without the line.

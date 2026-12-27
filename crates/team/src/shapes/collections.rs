@@ -1,6 +1,8 @@
 //! What is changed about a collection.
 
-use factkeep_contract::{Collection, FieldKind, Key, SavedView, Version};
+use factkeep_contract::{
+    Author, Collection, FactId, FieldKind, Font, Frame, Key, Record, SavedView, Timestamp, Version,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +27,17 @@ pub struct ChangeCollection {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CollectionChange {
+    /// Puts one page right after another one in the lists, or first. Both stand directly below the place. The other pages
+    /// come in the order that people gave them, and then by name. It says which page it means, so it needs no `saw`.
+    Put {
+        /// The page to put somewhere else.
+        page: FactId,
+        /// The page before it. Without it, it comes first.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<FactId>,
+    },
+    /// How the page at this place is shown, one of its settings at a time. So it needs no `saw`. Only a person does this.
+    Page(FrameChange),
     /// What people read.
     Rename {
         /// The property.
@@ -110,4 +123,51 @@ pub struct PropertyFit {
     pub unfit: usize,
     /// How many pages have two words for it that say different things.
     pub both: usize,
+}
+
+/// One setting of how a page is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameChange {
+    /// The font. Without one, it is the one of the app.
+    Font(Option<Font>),
+    /// Whether it takes the full width.
+    Wide(bool),
+    /// Whether its text is small.
+    Small(bool),
+    /// Whether the app keeps people from writing in it by accident.
+    Locked(bool),
+}
+
+impl FrameChange {
+    /// Sets it, and leaves the others.
+    pub fn set(self, frame: &mut Frame) {
+        match self {
+            Self::Font(font) => frame.font = font,
+            Self::Wide(is) => frame.wide = is,
+            Self::Small(is) => frame.small = is,
+            Self::Locked(is) => frame.locked = is,
+        }
+    }
+}
+
+/// Who locked a page, and when. It comes from the versions of its views, so nobody can write another name there.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct LockedPage {
+    /// The page.
+    pub key: Key,
+    /// Who locked it.
+    pub by: Author,
+    /// When.
+    pub at: Timestamp,
+}
+
+impl LockedPage {
+    /// Whether the page at `key` is locked, by all versions of its views, the oldest first.
+    #[must_use]
+    pub fn read(key: &Key, views: &[Record]) -> Option<Self> {
+        let is_locked = |record: &&Record| Frame::of(&record.fact).locked;
+        let first = views.iter().rev().take_while(is_locked).last()?;
+        Some(Self { key: key.clone(), by: first.by.clone(), at: first.recorded_at })
+    }
 }

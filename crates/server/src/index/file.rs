@@ -22,8 +22,6 @@ const APPLICATION: i64 = 0x4669_6e64;
 const PATIENCE: Duration = Duration::from_secs(5);
 /// The name of the file in the folder of a space.
 const NAME: &str = "index.db";
-/// Nobody makes a file by opening it, so one that is gone meanwhile is noticed.
-const FLAGS: OpenFlags = OpenFlags::SQLITE_OPEN_READ_WRITE.union(OpenFlags::SQLITE_OPEN_NO_MUTEX);
 
 /// The index of one space.
 pub(crate) struct Index {
@@ -84,13 +82,13 @@ impl Index {
         Ok((Self::anew(folder)?, why))
     }
 
-    /// Removes what is there, and begins an empty one. It gets its name when it is whole. So if the server is stopped in
-    /// between, nobody takes it for a damaged one.
+    /// Removes what is there, and begins an empty one.
     pub(crate) fn anew(folder: &Path) -> Result<Self, Error> {
         remove(folder)?;
-        let (begun, path) = (begun(folder), path(folder));
-        Self::create(&begun).map_err(|error| failed(&error))?;
-        fs::rename(&begun, &path).map_err(|error| unusable(&path, &error))?;
+        let half = half(folder);
+        create(&half).map_err(|error| failed(&error))?;
+        let path = path(folder);
+        fs::rename(&half, &path).map_err(|error| unusable(&path, &error))?;
         Ok(Self { connection: connect(&path).map_err(|error| failed(&error))? })
     }
 
@@ -152,24 +150,6 @@ impl Index {
         }
     }
 
-    fn create(path: &Path) -> rusqlite::Result<()> {
-        // SQLite gives its files the rights of the first one.
-        let mut new = OpenOptions::new();
-        new.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
-        // If this fails, SQLite says what is wrong in the next line.
-        let _ = new.open(path);
-        let mut connection = Connection::open_with_flags(path, FLAGS)?;
-        // It is thrown away if this is cut short, so it needs no log beside it.
-        connection.execute_batch("PRAGMA journal_mode = MEMORY")?;
-        let setup = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        setup.execute_batch(include_str!("schema.sql"))?;
-        setup.pragma_update(None, "application_id", APPLICATION)?;
-        setup.pragma_update(None, "user_version", FORMAT)?;
-        setup.commit()
-    }
-
     /// Opens the file that is there, only to read it.
     pub(crate) fn reader(folder: &Path) -> rusqlite::Result<Self> {
         let connection = connect(&path(folder))?;
@@ -215,8 +195,32 @@ pub(crate) fn damage(folder: &Path) -> Result<Option<String>, Error> {
     }
 }
 
+/// Makes a whole and empty index under a name of its own. The server can be killed at any moment, and a file with half of
+/// its tables in the place of the index would look like a damaged one.
+fn create(path: &Path) -> rusqlite::Result<()> {
+    // SQLite gives its files the rights of the first one.
+    let mut new = OpenOptions::new();
+    new.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
+    // If this fails, SQLite says what is wrong in the next line.
+    let _ = new.open(path);
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let mut connection = Connection::open_with_flags(path, flags)?;
+    // Without a log beside it, there is one file to put in place, and none to leave behind.
+    connection.execute_batch("PRAGMA journal_mode = OFF; PRAGMA synchronous = FULL;")?;
+    let setup = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    setup.execute_batch(include_str!("schema.sql"))?;
+    setup.pragma_update(None, "application_id", APPLICATION)?;
+    setup.pragma_update(None, "user_version", FORMAT)?;
+    setup.commit()?;
+    connection.close().map_err(|(_, error)| error)
+}
+
 fn connect(path: &Path) -> rusqlite::Result<Connection> {
-    let connection = Connection::open_with_flags(path, FLAGS)?;
+    // It never makes a file, so one that is gone meanwhile is noticed.
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = Connection::open_with_flags(path, flags)?;
     connection.busy_timeout(PATIENCE)?;
     // The last moments may be lost in a power cut, and never the order: then the index is behind, and reads on.
     connection.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
@@ -233,9 +237,9 @@ fn path(folder: &Path) -> PathBuf {
     folder.join(NAME)
 }
 
-/// The file until it is whole.
-fn begun(folder: &Path) -> PathBuf {
-    folder.join(format!("{NAME}.new"))
+/// Where a new index is made, before it takes its place.
+fn half(folder: &Path) -> PathBuf {
+    folder.join(format!("{NAME}-new"))
 }
 
 /// The logs that SQLite puts beside the file, and then the file.
@@ -245,7 +249,7 @@ fn files(folder: &Path) -> [PathBuf; 3] {
 
 /// Removes what is there. The logs go first, so that a stop in between never leaves one beside a file of another time.
 fn remove(folder: &Path) -> Result<(), Error> {
-    for path in [begun(folder)].into_iter().chain(files(folder)) {
+    for path in [half(folder)].into_iter().chain(files(folder)) {
         // A link is removed itself, and not what it leads to.
         let gone: io::Result<()> = fs::remove_file(&path);
         match gone {

@@ -187,6 +187,11 @@ fn a_plain_write<S: Store>(world: World<S>) {
     let reader = Who { role: Role::Read, ..me.clone() };
     assert!(matches!(write(&reader, "a", fact(json!(1), Status::Proposed)), Err(Error::Forbidden { .. })));
     assert!(write(&ana(), "sys/locks/a", lock).is_err());
+    let cover = json!({"_artifact": {"title": "Today", "body": {"markdown": "---\ncover: sea\n---\n"}}});
+    for name in ["sys/today/people/ana", "sys/today/people/bo", "sys/today/people/ana/collection.views"] {
+        let refused = write(&ana(), name, fact(cover.clone(), Status::Proposed)).unwrap_err().to_string();
+        assert!(refused.contains("Today"), "{refused}");
+    }
     let task = block_on(world.team.inbox(&me)).unwrap().ready[0].key.to_string();
     assert!(write(&ana(), &task, fact(json!(1), Status::Supported)).is_err(), "it would destroy a task");
     let boss = Who { role: Role::Manage, ..me.clone() };

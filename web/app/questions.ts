@@ -17,6 +17,8 @@ export const placesIn = (place: string, after = ""): string => `/api/pages?${new
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
 /** One page with its text. */
 export const pageOf = (key: string): string => `/api/page?${new URLSearchParams({ key })}`;
+/** Who changed a page, and when. */
+export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */
 export const besidesOf = (key: string): string => {
   const before = key.slice(0, -1);

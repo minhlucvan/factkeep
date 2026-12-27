@@ -5,7 +5,7 @@ import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
-import { Sign } from "../../design/signs.tsx";
+import { Board, Views } from "../../design/views.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { taskAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
@@ -13,6 +13,7 @@ import { useAll, useParts } from "../parts.ts";
 import { taskOf, tasksOf, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { ago, nameOf, wayName, wholeTime } from "../words.ts";
+import { NewWork } from "./giving.tsx";
 import { behind, countOf, isStage, isWanted, rowOf, STAGES, type TaskRow } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
@@ -21,46 +22,52 @@ import "./tasks.css";
 const CHOICES = { state: "stage", for: "for", by: "asked_by", scope: "scope" } as const;
 type Choice = keyof typeof CHOICES;
 const ALL = Object.keys(CHOICES) as Choice[];
+type Shown = { chosen: ReadonlyMap<Choice, string>; isBoard: boolean };
 
 /** All tasks, and first of them those that wait for a person. The address says what is chosen, so it can be shared. */
 export function Tasks({ query }: { query: URLSearchParams }) {
   const { me } = useSpace();
   const { link } = useGoing();
   const decides = me.role === "approve" || me.role === "manage";
-  const chosen = new Map(ALL.flatMap((name) => (query.get(name) ? [[name, query.get(name) ?? ""]] : [])));
-  const make = link(`/new${chosen.has("for") ? `?${new URLSearchParams({ for: chosen.get("for") ?? "" })}` : ""}`);
+  const chosen: ReadonlyMap<Choice, string> = new Map(ALL.flatMap((name) => (query.get(name) ? [[name, query.get(name) ?? ""] as const] : [])));
+  const isBoard = query.get("view") === "board";
   return (
     <Page look={LOOKS.tasks} title="Tasks" isWide>
-      <div className="tasks-bar">
-        <Bar chosen={chosen as ReadonlyMap<Choice, string>} />
-        {decides && (
-          <a className="button main" href={make.href} onClick={make.onOpen}>
-            New task
-          </a>
-        )}
+      <div className="coll">
+        <Views
+          all={[
+            { name: "All", sign: "list", isShown: !isBoard, ...link(addressWith(chosen, false)) },
+            { name: "Board", sign: "board", isShown: isBoard, ...link(addressWith(chosen, true)) },
+          ]}
+        >
+          <Bar chosen={chosen} isBoard={isBoard} />
+          {decides && <NewWork />}
+        </Views>
+        <Chosen chosen={chosen} isBoard={isBoard} />
+        {/* Another choice is another list, which begins at its top. */}
+        <List key={String(query)} chosen={chosen} isBoard={isBoard} />
       </div>
-      {/* Another choice is another list, which begins at its top. */}
-      <List key={String(query)} chosen={chosen as ReadonlyMap<Choice, string>} />
     </Page>
   );
 }
 
 const askedOf = (chosen: ReadonlyMap<Choice, string>) => Object.fromEntries([...chosen].map(([name, value]) => [CHOICES[name], value]));
 
-/** How many there are, what they are narrowed to, and the way to narrow them. It stays when the list changes, so that the
- * new number is said and the keyboard is where it was. */
-function Bar({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
+/** How many there are, and the way to narrow them. It stays when the list changes, so that the new number is said and the
+ * keyboard is where it was. */
+function Bar({ chosen, isBoard }: Shown) {
   const { value } = useAnswer<Part>(tasksOf(askedOf(chosen)));
   return (
     <>
-      <p role="status">{value && countOf(value.total)}</p>
-      <Chosen chosen={chosen} />
-      <Filter chosen={chosen} first={value} />
+      <p role="status" className="unseen">
+        {value && countOf(value.total)}
+      </p>
+      <Filter chosen={chosen} isBoard={isBoard} first={value} />
     </>
   );
 }
 
-function List({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
+function List({ chosen, isBoard }: Shown) {
   const { me } = useSpace();
   const asked = askedOf(chosen);
   const { parts, why, more, isAsking } = useParts<Part>((next) => tasksOf(asked, next));
@@ -82,7 +89,9 @@ function List({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
   return (
     <>
       {left && <p className="soft small">{left}</p>}
-      {rows.length > 0 ? (
+      {isBoard ? (
+        <ByStage rows={rows} isWhole={!more} />
+      ) : rows.length > 0 ? (
         <Lines label="Tasks">
           {rows.map((row) => (
             <Row key={row.id} row={row} />
@@ -103,25 +112,48 @@ const says = (name: Choice, value: string): string => {
   return `${name === "for" ? "for" : "asked by"} ${nameOf(value)}`;
 };
 
-const addressOf = (chosen: ReadonlyMap<Choice, string>, name: Choice, value: string | null): string => {
+const addressWith = (chosen: ReadonlyMap<Choice, string>, isBoard: boolean): string => {
+  const query = new URLSearchParams([...(isBoard ? [["view", "board"]] : []), ...chosen]);
+  return `/tasks${query.size ? `?${query}` : ""}`;
+};
+const addressOf = ({ chosen, isBoard }: Shown, name: Choice, value: string | null): string => {
   const next = new Map(chosen);
   if (value === null) next.delete(name);
   else next.set(name, value);
-  return `/tasks${next.size ? `?${new URLSearchParams([...next])}` : ""}`;
+  return addressWith(next, isBoard);
 };
 
 /** What the list is narrowed to. A press takes it away. */
-function Chosen({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
+function Chosen(own: Shown) {
   const { go } = useGoing();
-  return [...chosen].map(([name, value]) => (
-    <Button key={name} aria-label={`Only ${says(name, value)}. Take this away`} onClick={() => go(addressOf(chosen, name, null))}>
-      <bdi>{says(name, value)}</bdi>
-      <Sign name="close" />
-    </Button>
-  ));
+  if (!own.chosen.size) return null;
+  return (
+    <div className="fbar">
+      {[...own.chosen].map(([name, value]) => (
+        <button type="button" key={name} aria-label={`Only ${says(name, value)}. Take this away`} onClick={() => go(addressOf(own, name, null))}>
+          <bdi>{says(name, value)}</bdi> ×
+        </button>
+      ))}
+    </div>
+  );
 }
 
-function Filter({ chosen, first }: { chosen: ReadonlyMap<Choice, string>; first: Part | undefined }) {
+/** The same tasks, a column for each state that one of them has. How many there are is said only when all are here. */
+function ByStage({ rows, isWhole }: { rows: readonly TaskRow[]; isWhole: boolean }) {
+  const { link } = useGoing();
+  const states = [...new Map(rows.map(({ label }) => [label.words, label])).values()];
+  const order = [...Object.values(STAGES).map(({ words }) => words as string)];
+  const columns = states
+    .toSorted((one, two) => order.indexOf(one.words) - order.indexOf(two.words))
+    .map(({ words, tone }) => {
+      const own = rows.filter(({ label }) => label.words === words);
+      const cards = own.map((row) => ({ id: row.id, look: LOOKS.tasks, name: <Written words={row.name} />, says: row.says.join(" · "), ...link(taskAddress(row.id)) }));
+      return { name: words, tone, cards, ...(isWhole && { count: own.length }) };
+    });
+  return columns.length ? <Board name="Tasks" columns={columns} /> : <p className="soft">There are no tasks here.</p>;
+}
+
+function Filter({ chosen, isBoard, first }: Shown & { first: Part | undefined }) {
   const { go } = useGoing();
   const items = (name: Choice, all: readonly string[], called: (value: string) => string) => all.map((value) => ({ id: `${name} ${value}`, name: called(value), isChosen: chosen.get(name) === value }));
   const howMany = (stage: string) => (first?.counts[stage as Stage] ?? 0).toLocaleString("en-GB");
@@ -135,9 +167,13 @@ function Filter({ chosen, first }: { chosen: ReadonlyMap<Choice, string>; first:
   const choose = (id: string) => {
     const at = id.indexOf(" ");
     const [name, value] = [id.slice(0, at) as Choice, id.slice(at + 1)];
-    go(addressOf(chosen, name, chosen.get(name) === value ? null : value));
+    go(addressOf({ chosen, isBoard }, name, chosen.get(name) === value ? null : value));
   };
-  return <Menu trigger={<Button kind="quiet">Filter</Button>} groups={groups.filter((group) => group.items.length > 0)} onChoose={choose} />;
+  return <Menu trigger={
+        <button type="button" className="sp">
+          Filter
+        </button>
+      } groups={groups.filter((group) => group.items.length > 0)} onChoose={choose} />;
 }
 
 function Row({ row }: { row: TaskRow }) {
@@ -163,9 +199,9 @@ function Row({ row }: { row: TaskRow }) {
       }
       says={
         row.asks && (
-          <p className="small task-asks">
+          <span className="w">
             <bdi>{row.asks}</bdi>
-          </p>
+          </span>
         )
       }
     />
@@ -182,7 +218,7 @@ function More({ isAsking, onMore }: { isAsking: boolean; onMore: () => void }) {
   useEffect(() => {
     if (isAsking || !box.current) return;
     // It watches anew after each part, because the end can still be in sight then.
-    const watcher = new IntersectionObserver((found) => found.some((one) => one.isIntersecting) && last.current(), { rootMargin: "600px" });
+    const watcher = new IntersectionObserver((found) => found.some((one) => one.isIntersecting) && last.current(), { root: document.getElementById("scroll"), rootMargin: "600px" });
     watcher.observe(box.current);
     return () => watcher.disconnect();
   }, [isAsking]);

@@ -5,12 +5,13 @@ use std::ops::Bound;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::http::StatusCode;
 use factkeep_app::{Facts, Search};
 use factkeep_contract::{
-    Artifact, At, Author, Body, FactId, Folder, Key, Part as FolderPart, Record, Store as _, Timestamp,
-    Version, is_views,
+    Artifact, At, Author, Body, Color, Cover, Face, FactId, Folder, Key, Part as FolderPart, Record,
+    Store as _, Timestamp, Version, is_views,
 };
-use factkeep_review::{FieldValue, Leads, Names, field, links, page_key};
+use factkeep_review::{Leads, Names, field, in_order, links, page_key};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 
 use crate::api::lists::{Part, Question, cut, few};
 use crate::caller::Caller;
+use crate::faces::Collections;
 use crate::index::{Asked, Found, Index, Known, Line, Rank, found, line_with};
 use crate::kept;
 use crate::refused::Refused;
@@ -48,9 +50,15 @@ pub(crate) struct PageLine {
     /// Whether it is a table.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     table: bool,
-    /// The sign that its property `icon` names.
+    /// The sign that somebody chose for it: a name from the list of the app, or an emoji.
     #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
+    /// The colour behind the sign.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<Color>,
+    /// The picture above the page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover: Option<Cover>,
     /// The approval that counts, if there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     checked: Option<CheckedBy>,
@@ -126,16 +134,8 @@ pub(crate) fn is_listed(key: &Key) -> bool {
 }
 
 impl Line {
-    /// The sign that its property `icon` names. The app says which signs it knows. Here it is only a word that someone
-    /// wrote.
-    fn icon(&self) -> Option<&String> {
-        match self.fields.iter().find(|one| one.name == "icon").map(|one| &one.held) {
-            Some(FieldValue::One(icon)) => Some(icon),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn told(&self) -> PageLine {
+    /// See [`Collections::line`] for its look.
+    pub(crate) fn told(&self, look: Face) -> PageLine {
         let checked = self.yes.as_ref().map(|yes| {
             let no_yes = yes.version != self.version;
             CheckedBy { by: yes.by.clone(), at: yes.at, look: no_yes || self.has_moved, no_yes }
@@ -148,7 +148,9 @@ impl Line {
             title: self.title.clone(),
             opens: self.opens,
             table: self.is_table,
-            icon: self.icon().cloned(),
+            icon: look.icon,
+            color: look.color,
+            cover: look.cover,
             checked,
         }
     }
@@ -287,22 +289,28 @@ pub(crate) fn called(caller: &Caller, keys: &BTreeSet<Key>) -> BTreeMap<Key, Str
 /// The sign that stands before the name of a page.
 #[derive(Clone, JsonSchema, Serialize)]
 pub(crate) struct PageLook {
-    /// The sign that its property `icon` names.
+    /// The sign that somebody chose for it: a name from the list of the app, or an emoji.
     #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
+    /// The colour behind the sign.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<Color>,
     /// Whether it is a table.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     table: bool,
 }
 
 /// How each of these looks, if this space lists it and it does not look like any other page. The same holds as for names.
-pub(crate) fn looks(caller: &Caller, keys: &BTreeSet<Key>) -> BTreeMap<Key, PageLook> {
-    let look = |known: &Known, key: &Key| {
-        let line = known.pages.get(key).filter(|line| line.is_table || line.icon().is_some())?;
-        Some((key.clone(), PageLook { icon: line.icon().cloned(), table: line.is_table }))
+pub(crate) fn looks(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, PageLook>, Refused> {
+    let Some(known) = if_known(caller).filter(|_| !keys.is_empty()) else { return Ok(BTreeMap::new()) };
+    let lines = || keys.iter().filter_map(|key| Some((key, known.pages.get(key)?)));
+    let above = Collections::above(caller, lines())?;
+    let look = |(key, line): (&Key, &Line)| {
+        let Face { icon, color, .. } = above.look(key, line);
+        let is_plain = icon.is_none() && !line.is_table;
+        (!is_plain).then(|| (key.clone(), PageLook { icon, color, table: line.is_table }))
     };
-    let known = if_known(caller).filter(|_| !keys.is_empty());
-    known.map(|known| keys.iter().filter_map(|key| look(&known, key)).collect()).unwrap_or_default()
+    Ok(lines().filter_map(look).collect())
 }
 
 /// What a person called this place, if it is a folder outside and this is a page in it. A rule can give a place another
@@ -323,6 +331,8 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refuse
     let named = pages.iter().filter(|_| !ids.is_empty());
     let named: BTreeMap<&Key, &Key> =
         named.filter_map(|(key, line)| Some((*ids.get(&line.id)?, key))).collect();
+    let keys: Vec<&Key> = keys.iter().map(|key| named.get(key).copied().unwrap_or(key)).collect();
+    let above = Collections::above(caller, keys.iter().filter_map(|key| Some((*key, pages.get(*key)?))))?;
     let line = |key: &Key| {
         let start = format!("{key}/");
         // Names that only begin alike, such as `teas-old`, can stand before what is below a place.
@@ -335,11 +345,11 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refuse
         let is_there = page.is_some() || inside.is_some();
         is_there.then(|| AtHand {
             key: key.clone(),
-            page: page.map(Line::told),
+            page: page.map(|line| above.line(key, line)),
             written: name.map(str::to_owned),
         })
     };
-    Ok(keys.iter().map(|key| named.get(key).copied().unwrap_or(key)).filter_map(line).collect())
+    Ok(keys.into_iter().filter_map(line).collect())
 }
 
 /// Which place to look into.
@@ -357,7 +367,8 @@ pub(crate) struct PlacesAsk {
     limit: Option<usize>,
 }
 
-/// What stands directly below a place, by key: pages, and places with pages in them.
+/// What stands directly below a place: pages, and places with pages in them. First the pages that people put in order, and
+/// then all others by key.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct Places {
     places: Vec<PlaceLine>,
@@ -377,10 +388,21 @@ pub(crate) struct PlaceLine {
     written: Option<String>,
 }
 
+/// The last one of a part of the places.
+#[derive(Clone, Deserialize, Serialize)]
+struct LastPlace {
+    key: Key,
+    /// What it was, if it was a page.
+    id: Option<FactId>,
+    /// The version of the collection with the order of the pages, if they have one.
+    order: Option<Version>,
+}
+
 fn places_after(
     pages: &BTreeMap<Key, Line>,
     place: Option<&Key>,
-    after: Option<&Key>,
+    above: &Collections,
+    after: Option<&LastPlace>,
     most: usize,
 ) -> (Places, bool) {
     let start = place.map_or(0, |place| place.as_str().len() + 1);
@@ -404,14 +426,26 @@ fn places_after(
         }
     }
     let total = found.len();
-    let later = found.into_iter().filter(|(name, _)| after.is_none_or(|after| *name > after.as_str()));
-    let mut places: Vec<PlaceLine> = later
+    // The last one holds its place also if it is gone, or if another page has its address now.
+    if let Some(after) = after {
+        found.entry(after.key.as_str()).or_default();
+    }
+    let mut with_ids = Vec::with_capacity(found.len());
+    for (name, (line, below, written)) in found {
+        let last = after.filter(|after| after.key.as_str() == name);
+        let id = last.map_or_else(|| line.map(|line| &line.id), |last| last.id.as_ref());
+        with_ids.push((name, (line, below, written), id.map(ToString::to_string)));
+    }
+    let found = in_order(with_ids, |(_, _, id)| id.as_deref(), above.order(place));
+    let last = after.and_then(|after| found.iter().position(|(name, ..)| *name == after.key.as_str()));
+    let mut places: Vec<PlaceLine> = found
+        .into_iter()
+        .skip(last.map_or(0, |last| last + 1))
         .take(most + 1)
-        .map(|(name, (line, below, written))| PlaceLine {
-            key: Key::parse(name).expect("the beginning of a key is a key"),
-            page: line.map(Line::told),
-            below,
-            written: written.map(str::to_owned),
+        .map(|(name, (line, below, written), _)| {
+            let key = Key::parse(name).expect("the beginning of a key is a key");
+            let page = line.map(|line| above.line(&key, line));
+            PlaceLine { key, page, below, written: written.map(str::to_owned) }
         })
         .collect();
     let more = cut(&mut places, most);
@@ -424,19 +458,37 @@ pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
         given.map(|given| Key::parse(&given)).transpose().map_err(|error| Refused::invalid(error.to_string()))
     };
     let (place, after) = (key("in")?, key("after")?);
-    Ok(json!(places_after(&known(caller)?.pages, place.as_ref(), after.as_ref(), MOST).0))
+    let known = known(caller)?;
+    let above = Collections::from(caller, place.as_ref())?;
+    let after = after.map(|key| LastPlace {
+        id: known.pages.get(&key).map(|line| line.id.clone()),
+        key,
+        order: None,
+    });
+    Ok(json!(places_after(&known.pages, place.as_ref(), &above, after.as_ref(), MOST).0))
 }
 
 pub(crate) fn places_part(caller: &Caller, ask: &PlacesAsk) -> Result<Part<Places>, Refused> {
     let question = Question::new("pages", ask)?;
-    let after: Option<Key> = question.after(ask.cursor.as_deref())?;
+    let after: Option<LastPlace> = question.after(ask.cursor.as_deref())?;
     let most = few(ask.limit, MOST, MOST)?;
     let place = ask.place.as_ref();
     let is_here = |key: &Key| is_listed(key) && place.is_none_or(|place| key.is_within(place));
     let known = known(caller)?;
-    let (places, more) = places_after(&known.pages, place, after.as_ref(), most);
-    let last = places.places.last().filter(|_| more);
-    let next = last.map(|last| question.next(&last.key)).transpose()?;
+    let above = Collections::from(caller, place)?;
+    let order = above.order_version(place);
+    if after.as_ref().is_some_and(|after| after.order != order) {
+        // Whoever went on would miss a page that somebody put further up, and never know.
+        let help = "somebody put these pages in another order: read the list again from its start";
+        return Err(Refused::new(StatusCode::BAD_REQUEST, "wrong_cursor", help));
+    }
+    let (places, more) = places_after(&known.pages, place, &above, after.as_ref(), most);
+    let last = places.places.last().filter(|_| more).map(|last| LastPlace {
+        key: last.key.clone(),
+        id: last.page.as_ref().map(|page| page.id.clone()),
+        order,
+    });
+    let next = last.map(|last| question.next(&last)).transpose()?;
     Ok(Part::new(places, next, known.upto, known.bad(is_here)))
 }
 
@@ -491,8 +543,9 @@ fn find_after(
     let keys: Vec<Key> = hits.into_iter().map(|hit| hit.key).collect();
     // The text of the same moment, or the line could be one that nobody looked for.
     let records = block_on(space.store.get_many(&keys, At::Commit(known.upto)))?;
+    let above = Collections::above(caller, keys.iter().filter_map(|key| Some((key, known.pages.get(key)?))))?;
     let found = keys.into_iter().zip(records).filter_map(|(key, record)| {
-        let page = known.pages.get(&key)?.told();
+        let page = above.line(&key, known.pages.get(&key)?);
         let text = match Artifact::read(&record?.fact) {
             Some(Ok(Artifact { body: Body::Markdown(text), .. })) => text,
             _ => String::new(),

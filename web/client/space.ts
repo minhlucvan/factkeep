@@ -7,6 +7,8 @@ import { Watchers } from "./watchers.ts";
 import { Refusal, type Wire } from "./wire.ts";
 import { Words } from "./words.ts";
 
+const SAVED = "saved";
+
 /** All that this tab knows of one space, for one person. */
 export class Space {
   me: Me;
@@ -52,9 +54,32 @@ export class Space {
 
   /** Does something on the server, and asks again for what it touches. */
   async act<Value>(path: string, body: unknown, touches: readonly string[]): Promise<Value> {
-    const said = await this.#watched(this.#wire.act<Value>(path, body));
-    for (const question of touches) this.answers.again(question);
-    return said;
+    this.#sends(1);
+    try {
+      const said = await this.#watched(this.#wire.act<Value>(path, body));
+      for (const question of touches) this.answers.again(question);
+      return said;
+    } finally {
+      this.#sends(-1);
+    }
+  }
+
+  /** Whether the server has all that this person did here. Words that nobody sent yet are `not all`. */
+  get saved(): "all" | "on its way" | "not all" {
+    if (this.#sending > 0) return "on its way";
+    return this.words.isEmpty ? "all" : "not all";
+  }
+
+  watchSaved(tell: () => void): () => void {
+    const ends = [this.#watchers.add(SAVED, tell), this.words.watchAny(tell)];
+    return () => ends.forEach((end) => end());
+  }
+
+  #sending = 0;
+  #sends(more: 1 | -1): void {
+    const was = this.#sending > 0;
+    this.#sending += more;
+    if (this.#sending > 0 !== was) this.#watchers.tell(SAVED);
   }
 
   /** Calls when the server is away or back, and when this person may no longer read, or may again. */

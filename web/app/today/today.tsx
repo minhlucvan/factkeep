@@ -1,17 +1,20 @@
-import { useId, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 
 import type { Beginning as Space, Few, NeedsYes, Today as Answer } from "../../client/shapes.ts";
-import { Button } from "../../design/button.tsx";
-import { Line, Lines } from "../../design/line.tsx";
-import { Page, Waiting } from "../frame/index.tsx";
+import { Tile } from "../../design/tile.tsx";
+import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
+import { pageAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { BEGINNING, TODAY } from "../questions.ts";
+import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, many, whyOf, wholeTime } from "../words.ts";
+import { daysAgo, many, whyOf, wholeTime } from "../words.ts";
 import { askRow, newsRow, yesRow, type DayRow } from "./rows.ts";
 import "./today.css";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
+/** "Sunday 27 December". Some browsers put a comma in it. */
+const today = () => day.format(new Date()).replace(",", "");
 /** So much news stands there before a press. What waits for this person is never behind one. */
 const FIRST = 5;
 
@@ -20,22 +23,34 @@ export function Today() {
   const { me } = useSpace();
   const { value, why } = useAnswer<Answer>(TODAY);
   const decides = me.role === "approve" || me.role === "manage";
-  const task = useGoing().link("/new");
+  const { tell } = useTelling();
+  const notYet = () => tell(NOT_YET);
   return (
-    <Page look={LOOKS.today} title="Today">
-      <div className="day">
-        <div className="day-top">
-          <p className="soft">{day.format(new Date())}</p>
-          {decides && (
-            <a className="soft" href={task.href} onClick={task.onOpen}>
-              New task
-            </a>
-          )}
+    <Page look={LOOKS.today} title="Today" tools={<Tools place={`${me.name}/today`} />} adds={<Adds onCover={notYet} onProperty={notYet} />}>
+      <div id="doc">
+        <div className="tiptap">
+          <div className="news">
+            <p className="soft">{today()}</p>
+            {decides && <Beginning />}
+            {value ? <Parts day={value} decides={decides} /> : <Waiting why={why} />}
+          </div>
         </div>
-        {decides && <Beginning />}
-        {value ? <Parts day={value} decides={decides} /> : <Waiting why={why} />}
       </div>
     </Page>
+  );
+}
+
+/** What a person chose for their Today stands in a page of theirs, which begins with the first change. The server cannot
+ * make that page yet, so these say so. */
+const NOT_YET = "The server cannot keep that for Today yet.";
+function Tools({ place }: { place: string }) {
+  const { tell } = useTelling();
+  return (
+    <>
+      <Star place={place} none={NOT_YET} />
+      <Versions place={place} addressOf={(version) => pageAddress(place, version)} none="Nobody has changed this page." />
+      <PageMenu look={{}} onLook={() => tell(NOT_YET)} />
+    </>
   );
 }
 
@@ -78,19 +93,22 @@ function Part<One>({ name, few, row, first = Infinity, children }: { name: strin
   const left = few.list.length - shown.length;
   return (
     <section aria-labelledby={title}>
-      <h2 id={title}>{name}</h2>
-      <Lines label={name}>
+      {/* It is the second level of the page, and the third in the design. */}
+      <h3 id={title} aria-level={2}>
+        {name}
+      </h3>
+      <ul aria-label={name}>
         {shown.map((one) => {
           const known = row(one);
           return <Row key={known.id} row={known} />;
         })}
-      </Lines>
+      </ul>
       {(left > 0 || children) && (
-        <div className="day-acts">
+        <div className="acts">
           {left > 0 && (
-            <Button kind="quiet" onClick={() => setWhole(true)}>
+            <button type="button" className="more" onClick={() => setWhole(true)}>
               {`Show ${left} more`}
-            </Button>
+            </button>
           )}
           {children}
         </div>
@@ -100,35 +118,33 @@ function Part<One>({ name, few, row, first = Infinity, children }: { name: strin
   );
 }
 
+/** All of a row can be pressed. For a screen reader the link has the name alone, and what is beside it comes after. */
 function Row({ row }: { row: DayRow }) {
-  const { link } = useGoing();
+  const { href, onOpen } = useGoing().link(row.to);
   const at = Date.parse(row.at);
-  // The name of an agent stands beside its question, however long that is, so the task goes under it.
-  const what = (
-    <span className={row.by ? "what under" : "what"}>
-      {row.says.map((words, place) => (
-        <bdi key={place}>{words}</bdi>
-      ))}
-    </span>
-  );
   return (
-    <Line
-      look={row.look}
-      name={<bdi>{row.name}</bdi>}
-      {...link(row.to)}
-      beside={
-        <>
-          {!row.by && what}
-          <span className="soft when">
-            {row.by && `${row.by}, `}
-            <time dateTime={row.at} title={wholeTime(at)}>
-              {ago(at, Date.now())}
-            </time>
-          </span>
-          {row.by && what}
-        </>
-      }
-    />
+    <li>
+      <Tile look={row.look} />
+      <b>
+        <a href={href} title={row.isTimeless ? wholeTime(at) : row.about} onClick={onOpen}>
+          <bdi>{row.name}</bdi>
+        </a>
+      </b>
+      <span className="x">
+        {row.says.map((words, place) => (
+          <Fragment key={place}>
+            {place > 0 && <br />}
+            <bdi>{words}</bdi>
+          </Fragment>
+        ))}
+      </span>
+      {/* One piece of text. Two elements would set its letters a little apart. */}
+      {!row.isTimeless && (
+        <span className="soft r" title={wholeTime(at)}>
+          {`${row.by ? `${row.by}, ` : ""}${daysAgo(at, Date.now())}`}
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -142,16 +158,16 @@ function Seen({ upto }: { upto: number }) {
     try {
       await space.act("/v1/do/page.seen", { upto }, [TODAY]);
       // The button goes away with the news, and the keyboard would go with it.
-      document.getElementById("main")?.focus({ preventScroll: true });
+      toPage();
     } catch (error) {
       tell(whyOf(error));
     }
     setSending(false);
   };
   return (
-    <Button kind="quiet" disabled={isSending} onClick={() => void seen()}>
+    <button type="button" className="more" disabled={isSending} onClick={() => void seen()}>
       I have seen these
-    </Button>
+    </button>
   );
 }
 
