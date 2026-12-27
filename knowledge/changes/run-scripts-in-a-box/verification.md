@@ -1,6 +1,6 @@
 # Verification
 
-Only part 1 of the [tasks](tasks.md), the trial, has begun. Nothing of the engine is built.
+The owner said on 28 December 2026 to build parts 2 and 3 of the [tasks](tasks.md), after the measurements of 1.2. **There is no box yet.** Nothing in Rust is written or built for it. The JavaScript half of the library is written and was tried in Node, with a stand-in for the parts that will be Rust.
 
 ## The ten jobs, from 1.1
 
@@ -60,9 +60,47 @@ What it could save us is work, not time: it has the same QuickJS inside. An unre
 
 **Dropped.** The owner chose JavaScript on 28 December 2026, without the paid comparison. Nothing was run or paid, and nothing for Lua was downloaded. So it was not measured whether agents make fewer mistakes in one of the two. The rules that were written for it are in the history of this file, at commit `440eb4f`.
 
+## Red
+
+### The modules in JavaScript, for 3.2 and 3.3
+
+The descriptions, examples and cases were written first, in `box/guide`. They ran in Node before the modules were there.
+
+```text
+$ node box/try/try.mjs
+FAILED box:facts does not load
+FAILED box:number does not load
+FAILED box:read does not load
+FAILED box:text does not load
+0 passed, 4 failed
+```
+
+Later the same for the six kinds: `153 passed, 6 failed`, because their modules were not there. In between, a mistake was found by reading: `newest` compared dates as texts. Two cases were added and failed before it was mended:
+
+```text
+FAILED box:facts newest, a part of a second counts: wanted "b", got "a"
+FAILED box:facts newest, a date that is none
+151 passed, 2 failed
+```
+
+## Green
+
+### The modules in JavaScript, for 3.2 and 3.3
+
+```text
+$ node box/try/try.mjs
+195 passed, 0 failed
+$ node box/try/rules.mjs
+6 rules hold for 5000 inputs each, 0 do not
+```
+
+**This is no proof of the box.** It ran in Node 24, and `box/try/stand-in.mjs` took the place of the Rust functions for decimal numbers, `fold`, `nearest`, the ways to read a number, and SHA-256. It shows no limit, no wall, no order of steps, and not that a script and Factkeep agree. All of it has to run again in QuickJS, and nothing in the tasks is ticked for it.
+
 ## Not done
 
-- **1.2:** no box is built and nothing is measured. The programs of the trial are written and not compiled yet. They wait for a turn to build on this computer, which other work shares.
+- **1.2:** no box is built and nothing is measured. The programs of the trial are written and not compiled yet. They wait for a turn to build on this computer, which other work shares, and for room: 9 GB of disk are free, and builds stop below 27.
 - **Javy:** not compared, for the reason above.
 - **1.3:** dropped, see above.
 - **1.4:** no recommendation yet, because there are no numbers.
+- **Parts 2 and 3:** the contract, both crates, the process of its own, the attacks, the box itself, the comparison with Python and with `crates/core`, the guide and the commands.
+- **A question that 1.2 decides:** the workspace forbids `unsafe`, and Rust counts already the usual way to give a WebAssembly program its entrances, `#[unsafe(no_mangle)]`, as such. A way without it starts QuickJS anew for each call, as an ordinary program with input and output, and cannot use a prepared copy. The time of a cold start says whether that is good enough.

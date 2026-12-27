@@ -1,0 +1,27 @@
+{
+  "module": "box:check", "about": "What a mandate asks about a change. The script gets `after`, `before` and `by`, and what it names in `needs.also`.",
+  "functions": [
+    {"name": "check", "takes": "(look: (input: CheckInput) => Answer) => Script", "says": "Makes a check from a function that answers `yes()`, `no(why)` or `unsure(why)`. Any other answer is an error, and never a yes.", "example": "check(({ after }) => after.value > 5 ? no(\"over 5\") : yes())({ after: { value: 9 } })", "gives": {"answer": "no", "why": "over 5"},
+      "cases": [
+        {"says": "true is no yes", "run": "check(() => true)({})", "error": ["check", "yes()", "true"]},
+        {"says": "nothing", "run": "check(() => {})({})", "error": ["check", "undefined"]},
+        {"says": "an answer made by hand", "run": "check(() => ({ answer: \"yes\" }))({})", "error": ["check", "yes()"]},
+        {"says": "a promise", "run": "check(async () => yes())({})", "error": ["check", "wait"]},
+        {"says": "no function", "run": "check(4)", "error": ["check", "function"]}
+      ] },
+    {"name": "yes", "takes": "() => Answer", "says": "The change may pass.", "example": "yes()", "gives": {"answer": "yes"},
+      "cases": [
+        {"says": "words beside a yes are no reason", "run": "yes(\"fine\")", "error": ["yes", "unsure("]}
+      ] },
+    {"name": "no", "takes": "(why: string) => Answer", "says": "The change may not pass. A person sees the reason.", "example": "no(\"the unit changed\")", "gives": {"answer": "no", "why": "the unit changed"},
+      "cases": [
+        {"says": "without a reason", "run": "no()", "error": ["no", "reason"]},
+        {"says": "only spaces", "run": "no(\"  \")", "error": ["reason"]}
+      ] },
+    {"name": "unsure", "takes": "(why: string) => Answer", "says": "The script cannot tell. A person decides.", "example": "unsure(\"the unit changed\")", "gives": {"answer": "unsure", "why": "the unit changed"},
+      "cases": [
+        {"says": "without a reason", "run": "unsure()", "error": ["unsure", "reason"]},
+        {"says": "only spaces", "run": "unsure(\"  \")", "error": ["reason"]}
+      ] }
+  ]
+}
