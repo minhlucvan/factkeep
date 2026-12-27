@@ -3,13 +3,14 @@ use std::collections::BTreeMap;
 use crate::artifact::{unwrap, wrap};
 use crate::reserved::MEMBER;
 use crate::{Fact, Key, Kind, Status, Timestamp};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// What the file `agent.toml` in the folder of an agent says beside its handbook. An agent without that file writes, and
 /// needs a window.
 ///
 /// Only the version of the folder that a person approved counts.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Seat {
     /// What it may do here. The server holds it to this.
@@ -22,7 +23,7 @@ pub struct Seat {
 }
 
 /// What an agent may do in its workspace.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Sees {
     /// It reads, and answers questions. Nothing else.
@@ -33,7 +34,7 @@ pub enum Sees {
 }
 
 /// What an agent is told about a tool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Leave {
     /// It does not use it.
@@ -48,7 +49,7 @@ pub enum Leave {
 /// `sys/agents/writer`, under the name `_member`. An agent without one is in the team.
 ///
 /// How many results were read is not here. That is worked out from the decisions about its results.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Member {
     /// How it stands.
@@ -60,7 +61,7 @@ pub struct Member {
 }
 
 /// How an agent stands in the team.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Stands {
     /// Its results need no yes of their own.

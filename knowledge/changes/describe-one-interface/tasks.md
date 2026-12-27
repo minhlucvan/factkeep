@@ -1,6 +1,6 @@
 # Tasks
 
-The owner has not read this plan yet. Nothing starts before that. Each task is one sitting, begins with its failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
+The owner said go on 27 December 2026. After 1, 2 and 6 the lead reviews and merges before 3 begins. Each task is one sitting, begins with its failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
 
 `save-the-index` adds its reads to the table after 1.4, and changes `listing.rs` and `trash.rs` after 3.3, so that two never write the same file. The old addresses are removed here, in 4.3 and 7.1.
 
@@ -8,7 +8,7 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 
 ## 1. The description
 
-- [ ] 1.1 `schemars` as a direct dependency, and the shapes of the contract, with `Key`, `Version` and the dates by hand. Files: `Cargo.toml`, `crates/contract/Cargo.toml`, `crates/contract/src/*.rs`, `xtask/src/boundaries.rs`. Test: `cargo test -p factkeep-contract`, each shape against a value that serde wrote
+- [x] 1.1 `schemars` as a direct dependency, and the shapes of the contract, with `Key`, `Version` and the dates by hand. Files: `Cargo.toml`, `crates/contract/Cargo.toml`, `crates/contract/src/*.rs`, `xtask/src/boundaries.rs`. Test: `cargo test -p factkeep-contract`, each shape against a value that serde wrote
 - [ ] 1.2 The shapes of the team. Files: `crates/team/Cargo.toml`, `crates/team/src/shapes.rs`, `crates/team/src/shapes/*`, `crates/team/src/artifact.rs`. Test: `cargo test -p factkeep-team`
 - [ ] 1.3 The number of the protocol, and which answers are read leniently. Files: `crates/contract/src/wire.rs`, `crates/store-remote/src/client.rs`, `crates/server/src/caller.rs`, `crates/cli/tests/server/protocol.rs`. Test: `cargo test -p factkeep --test server protocol::`
 - [ ] 1.4 The table of routes, first with the addresses that stay, and OpenAPI from it. Files: `crates/server/src/api/table.rs`, `crates/server/src/api/openapi.rs`, `crates/server/src/routes.rs`, `docs/openapi.json`, `xtask/src/main.rs`. Test: `cargo test -p factkeep-server api::`

@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::artifact::{InvalidShape, unwrap, wrap};
@@ -8,7 +9,7 @@ use crate::{CommitId, Fact, Key, Timestamp, Value};
 ///
 /// It is written in the same commit as the facts it speaks of, so it never says more or less than the edge holds. It
 /// has no place for a key of the server.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Edge {
     /// The address of the server that holds the ledger.

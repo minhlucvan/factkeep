@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -7,7 +8,7 @@ use crate::{Fact, Key};
 
 /// What an agent learned: when it applies, what to do, and what would end it. It is the value of a fact, under the
 /// single name `_tip`, at `prices/tips/round-down`, or `tips/round-down` for the whole workspace.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tip {
     /// What a person calls it.

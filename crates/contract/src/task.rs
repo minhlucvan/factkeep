@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use serde_json::{Value, json};
@@ -6,7 +7,7 @@ use crate::reserved::{LOCK, TASK};
 use crate::{Dependency, Fact, Key, Kind, Question, Status, StepOf, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Task {
     /// What a person calls it.
@@ -95,7 +96,7 @@ fn is_first(number: &u32) -> bool {
 }
 
 /// A question of a person under a page. The words of it are the goal of the task.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PageQuestion {
     /// The page, at the version that the person read.
@@ -109,7 +110,7 @@ pub struct PageQuestion {
 }
 
 /// What an agent answered.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PageAnswer {
     /// The words, in Markdown.
@@ -124,7 +125,7 @@ pub struct PageAnswer {
 }
 
 /// Who closed a question, and when.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Closed {
     /// Who.
@@ -134,7 +135,7 @@ pub struct Closed {
 }
 
 /// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drafted {
     /// Where the draft is. Each time it is handed in, it gets one more version.
@@ -164,7 +165,7 @@ impl Drafted {
 }
 
 /// Someone who held a task.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Holder {
     /// The name on the key, such as `agents/researcher`.
@@ -217,7 +218,7 @@ fn marked<T: serde::de::DeserializeOwned>(value: &Value, name: &str) -> Option<T
 }
 
 /// Something to work from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
     /// The fact or artifact.
@@ -231,7 +232,7 @@ pub struct Input {
 }
 
 /// A page or a tip that came with a task when it was claimed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Applied {
     /// Such as `prices/how-we-work` or `prices/tips/round-down`.
@@ -243,7 +244,7 @@ pub struct Applied {
 }
 
 /// The tips of a task. A push says which were used, and a claim which were given.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Tips {
     /// Whether the task must not end without one that was used or newly written.
@@ -271,7 +272,7 @@ impl Tips {
 }
 
 /// Where a task stands.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     /// Nobody works on it.
@@ -287,7 +288,7 @@ pub enum State {
 }
 
 /// Who works on a task, and until when. The claim is known by the version of the task that it made.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Claim {
     /// The name on the key, such as `agents/researcher` or `people/ana`.
@@ -302,7 +303,7 @@ pub struct Claim {
 }
 
 /// Says that a task holds a key. It is the value of the fact `sys/locks/` and that key, under the name `_lock`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
     /// The task that holds it, or `None` if it is free.
