@@ -9,6 +9,7 @@
 
 import argparse
 import asyncio
+import ctypes
 import hashlib
 import json
 import multiprocessing
@@ -29,10 +30,12 @@ from routes import KEYS, now
 HERE = Path(__file__).resolve().parent
 SAME = "no difference shown"
 READERS, PAUSE = 20, 0.5  # who reads the table while others save, and the seconds between two looks
+AGENTS = 64  # requests of agents at the same time. A space works on 32
+OTHERS = 0.75  # so many cores may other programs use on average, or the part is marked `disturbed`
 SIZES = {
-    "tiny": {"pages": [20], "crowds": [(20, 10, 5, 2)], "first": (20, 2), "versions": [3], "times": 5, "ruler": 100},  # for selftest.py
-    "short": {"pages": [1000, 5000], "crowds": [(1000, 100, 5, 6)], "first": (5000, 3), "versions": [100], "times": 15, "ruler": 1.25},
-    "long": {"pages": [1000, 5000, 20_000, 100_000], "crowds": [(5000, w, s, 12) for w in (10, 100, 1000) for s in (5, 40)], "first": (20_000, 5), "versions": [100, 500], "times": 30, "ruler": 1.25},
+    "tiny": {"pages": [20], "crowds": [(20, 10, 5, 2)], "first": (20, 2), "agents": (20, 10), "versions": [3], "times": 5, "others": 1000},  # for selftest.py
+    "short": {"pages": [1000, 5000], "crowds": [(1000, 100, 5, 6)], "first": (5000, 3), "agents": (5000, 15), "versions": [100], "times": 15, "others": OTHERS},
+    "long": {"pages": [1000, 5000, 20_000, 100_000], "crowds": [(5000, w, s, 12) for w in (10, 100, 1000) for s in (5, 40)], "first": (20_000, 5), "agents": (20_000, 100), "versions": [100, 500], "times": 30, "others": OTHERS},
 }
 
 
@@ -108,7 +111,7 @@ class Line:
     async def ask(self, method, path, body):
         if self.reader is None:
             self.reader, self.writer = await asyncio.open_connection("127.0.0.1", self.port, limit=2**24)
-        data = json.dumps(body).encode()
+        data = json.dumps(body).encode() if body is not None else b""
         self.writer.write(f"{method} {path} HTTP/1.1\r\nHost: speed\r\nAuthorization: Bearer {self.key}\r\nX-Factkeep-Instance: {self.name}\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\n\r\n".encode() + data)
         await self.writer.drain()
         head = (await self.reader.readuntil(b"\r\n\r\n")).decode().lower()
@@ -246,14 +249,68 @@ def first(program, size):
     return {"all_at_once": together(program, many, 0, 0, seconds, one_first=False), "one_first": together(program, many, 0, 0, seconds), "one_first_and_saves": together(program, many, 0, 5, seconds)}
 
 
-PARTS = {"pages": pages, "crowd": crowd, "first": first, "history": history, "app": app}
+def press(port, keys, ready, stop, results):
+    """A process with the agents. Each asks again as soon as it has an answer, so they take every place that the server gives them."""
+    async def main():
+        answers, others = [0], []
+
+        async def one(i):
+            line = Line(port, keys[i % len(keys)], f"agent-{i}")
+            while not stop.is_set():
+                code, _ = await line.ask(*routes.search("word17", "word99"), None)
+                answers[0] += code == 200
+                if code != 200:  # a refusal says when to come back, and these agents come sooner
+                    others.append(code)
+                    await asyncio.sleep(0.05)
+                if answers[0] >= AGENTS:
+                    ready.set()
+
+        await asyncio.gather(*map(one, range(AGENTS)))
+        results.put((answers[0], len(others), sorted(set(others))))
+    asyncio.run(main())
+
+
+def agents(program, size):
+    """The agents hold every place that they can get, while one person opens and saves a page, one after the other."""
+    many, times = size["agents"]
+    server, stop, ready, results = routes.Server(program), multiprocessing.Event(), multiprocessing.Event(), multiprocessing.Queue()
+    worker = None
+    try:
+        for start in range(0, many, 500):
+            server.ask(*routes.saved([routes.page(i) for i in range(start, min(start + 500, many))]))
+        server.stop()
+        keys = [server.new_key(f"agents/a{i}", "work") for i in range(4)]
+        server.start()
+        server.ask(*routes.search("word17", "word99"))
+        worker = multiprocessing.Process(target=press, args=(server.port, keys, ready, stop, results), daemon=True)
+        worker.start()
+        if not ready.wait(60):
+            raise SystemExit("the agents did not start")
+        begun, opened, saved = now(), [], []
+        for turn in range(times):
+            opened.append(server.ask(*routes.opened(9))[1])
+            saved.append(server.ask(*routes.saved([routes.page(3, turn + 1)]))[1])
+            time.sleep(0.05)
+        took = now() - begun
+        stop.set()
+        answers, refused, codes = results.get(timeout=60)
+        return {"agents": AGENTS, "pages": many, "open": spread(opened), "save": spread(saved), "seconds": round(took, 1), "answers_to_agents": answers, "refused_to_agents": refused, "codes": codes}
+    finally:
+        stop.set()
+        if worker:
+            worker.join(5)
+            worker.kill()
+        server.close()
+
+
+PARTS = {"pages": pages, "crowd": crowd, "first": first, "agents": agents, "history": history, "app": app}
 
 
 # ---------- how busy the computer is
 
 
 def ruler():
-    """The same small work each time, for the processor and for the disk."""
+    """The same small work each time, for the processor and for the disk. It is shown and judges nothing: an idle processor slows its clock, so the ruler was slow after our own part, and it missed a build in the middle."""
     begun, data = now(), b""
     for _ in range(150_000):
         data = hashlib.sha256(data).digest()
@@ -270,17 +327,25 @@ def ruler():
     return {"processor_ms": round(processor * 1000, 1), "disk_ms": round(disk * 1000, 1), "load": round(os.getloadavg()[0], 1)}
 
 
-def disturbed(rulers, limit):
-    """Whether the processor was much slower at one of these moments than at another. The disk is shown, and not judged: it jumps too much."""
-    took = [r["processor_ms"] for r in rulers]
-    return max(took) > limit * min(took)
+def worked():
+    """Seconds of processor time since the computer started, of all programs together, also of those that have ended."""
+    if sys.platform == "darwin":
+        system, ticks, count = ctypes.CDLL(None), (ctypes.c_uint32 * 4)(), ctypes.c_uint32(4)
+        if system.host_statistics(system.mach_host_self(), 3, ticks, ctypes.byref(count)):  # 3: user, system, idle, nice
+            raise SystemExit("macOS does not say how busy the processor is")
+        return [ticks[0], ticks[1], ticks[3]]
+    user, nice, kernel, _, _, irq, soft, *_ = map(int, Path("/proc/stat").read_text().split("\n")[0].split()[1:])
+    return [user, nice, kernel + irq + soft]
 
 
 def measured(name, program, size):
-    before, begun = ruler(), now()
+    """One part, and how many cores other programs used meanwhile. A server and the watchers have ended by then, so their time counts as ours."""
+    before, begun, ours, all_of_it = ruler(), now(), sum(os.times()[:4]), worked()
     result = PARTS[name](program, size)
-    rulers = [before, ruler()]
-    return {"took_s": round(now() - begun, 1), "rulers": rulers, "disturbed": disturbed(rulers, size["ruler"]), "result": result}
+    ours, took = sum(os.times()[:4]) - ours, now() - begun
+    everybody = sum((after - early) % 2**32 for early, after in zip(all_of_it, worked())) / os.sysconf("SC_CLK_TCK")  # macOS counts in 32 bits, and begins again
+    others = round(max(0, everybody - ours) / took, 2)
+    return {"took_s": round(took, 1), "rulers": [before, ruler()], "ours": round(ours / took, 2), "others": others, "disturbed": others > size["others"], "result": result}
 
 
 # ---------- two builds
@@ -289,7 +354,7 @@ def measured(name, program, size):
 def numbers(name, result):
     """What is compared: times, memory and size. Never the slowest hundredth, which jumps too much."""
     rows = result if isinstance(result, list) else [result]
-    label = {"pages": "pages", "crowd": "watching", "history": "versions"}.get(name)
+    label = {"pages": "pages", "crowd": "watching", "agents": "agents", "history": "versions"}.get(name)
     found = {}
     for row in rows:
         begins = f"{name}[{row[label]}{', ' + str(row['saves_a_second']) + ' saves' if name == 'crowd' else ''}]" if label else name
@@ -317,7 +382,7 @@ def pairs_of(name, old, new, size, wanted=5, most=8):
     while len(good) < wanted and len(all_pairs) < most:
         order = ("old", "new") if len(all_pairs) % 2 == 0 else ("new", "old")
         pair = {which: measured(name, old if which == "old" else new, size) for which in order}
-        pair["disturbed"] = disturbed([r for which in order for r in pair[which]["rulers"]], size["ruler"])
+        pair["disturbed"] = any(pair[which]["disturbed"] for which in order)
         all_pairs.append(pair)
         good += [] if pair["disturbed"] else [pair]
     return good if len(good) == wanted else None, all_pairs
@@ -373,10 +438,12 @@ def show(record):
     for n, run in enumerate(record["runs"], 1):
         for name, one in run.items():
             if one["disturbed"]:
-                marks.append(f"run {n}, {name}: disturbed, rulers {[r['processor_ms'] for r in one['rulers']]} ms, load {[r['load'] for r in one['rulers']]}")
+                marks.append(f"run {n}, {name}: disturbed, rulers {[r['processor_ms'] for r in one['rulers']]} ms, load {[r['load'] for r in one['rulers']]}" + (f", others used {one['others']} cores" if "others" in one else ""))
             if name == "first":
                 marks += [f"run {n}, first, {way}: {len(got['slow'])} slow tables of {got['table']['n']}, at second {sorted({s for s, _ in got['slow']})}, the usual one {got['table']['p50']} ms, the slowest {got['table']['max']} ms" for way, got in one["result"].items()]
                 continue
+            if name == "agents":
+                marks.append(f"run {n}, agents: {one['result']['answers_to_agents']} answers and {one['result']['refused_to_agents']} refusals {one['result']['codes']} in {one['result']['seconds']} s. The slowest open took {one['result']['open']['max']} ms, the slowest save {one['result']['save']['max']} ms")
             marks += [f"run {n}, {name}: {got['about_us']} are about this program and not about the server" for got in (one["result"] if name == "crowd" else []) if got["about_us"]]
             marks += [f"run {n}, {name}: {got['news_arrived']} of {got['news_expected']} news, {got['errors']}" for got in (one["result"] if name == "crowd" else []) if got["errors"] or got["news_arrived"] != got["news_expected"]]
             for key, value in numbers(name, one["result"]).items():

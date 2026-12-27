@@ -43,12 +43,13 @@ Never compare numbers from two computers or two days. Build the old commit again
 | `pages` | One person: start, first table and search, then table, search, open, save, a table right after a save, memory |
 | `crowd` | Many watch, some save, and 20 look at the same table twice a second. News counts from the moment a save was due until a watcher has it |
 | `first` | Why a few tables are slow: three ways that differ in one thing each |
+| `agents` | 64 requests of four agents are always under way, twice as many as a space works on. One person opens and saves a page meanwhile |
 | `history` | Opening a page with many versions |
 | `app` | The files that the first page needs, without a browser. No browser draws anything here |
 
 ## How to read it
 
-- **A part is `disturbed`** if the same small work, the ruler, took more than 25% longer at its start than at its end, or the other way round. Such numbers are shown, and prove little.
+- **A part is `disturbed`** if programs that are not ours used more than three quarters of one core on average while it ran. Such numbers are shown, and prove little. The `rulers` in a file are the same small work before and after. They judge nothing.
 - **"about this program"** means that our own lateness was more than 5 ms and more than a tenth of that number. Then the number says nothing about the server.
 - The slowest hundredth is kept in the file only where there are 100 values, and is never compared.
 - A save that is refused, or news that does not arrive, is shown under the numbers.
@@ -74,7 +75,7 @@ A page with 100 versions opens in 6.1 ms. The files of the first page are 367 KB
 
 These are good starting numbers, with one exception: **the start with 1,000 pages** went from 15.8 to 18.4 ms, which is more than our rule allows.
 
-**The parts `crowd` and `first` have no starting numbers yet.** All three runs were marked `disturbed`: the ruler took about 28 to 31 ms before and 38 to 45 ms after. The computer was quiet, and it happened the same way each time, so the fault may be ours: perhaps a processor that has mostly waited is slow at first. That is a guess. It has to be tried on a quiet computer, and until then nobody should use these numbers.
+**The parts `crowd` and `first` have no starting numbers yet.** All three runs were marked `disturbed`: the ruler took about 28 to 31 ms before and 38 to 45 ms after. The computer was quiet, and it happened the same way each time. The ruler was a bad judge, and does not give the mark any more. The two files keep the mark that they got, and nobody should use these numbers. They are measured again at the next quiet time.
 
 **`1c6f9e1` against `c0e629b`, in turns:** no difference shown in `pages`, `history` and `app`. `crowd` was `disturbed` in six of eight pairs, so nothing is said about many people at once. The files of the first page grew from 367 to 389 KB, which is 6% and below our limit of 10%.
 

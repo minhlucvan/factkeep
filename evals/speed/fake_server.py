@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A small server that is not Factkeep. It answers the few addresses in routes.py, and its times are known, so selftest.py can prove the measuring.
 
-FAKE_FAULT: `slow` makes every table 30% slower, `first` builds the first list while all others wait, `lost` keeps every tenth news to itself.
+FAKE_FAULT: `slow` makes every table 30% slower, `first` builds the first list while all others wait, `lost` keeps every tenth news to itself, `crowded` lets people wait behind the agents.
 """
 
 import asyncio
@@ -16,8 +16,14 @@ FAULT, TABLE, BUILD = os.environ.get("FAKE_FAULT", ""), 0.030, 0.4
 pages, log, built, news = {}, [], False, None  # key -> version; (key, version) in order
 
 
-async def answer(method, path, body):
+places = asyncio.Semaphore(4)  # where a search works for 20 ms
+
+
+async def answer(method, path, body, agent):
     global built, news
+    if agent or FAULT == "crowded":
+        async with places:
+            await asyncio.sleep(0.02)
     if path == "/v1/me":
         return {}
     if path == "/v1/team/push":
@@ -57,7 +63,7 @@ async def serve(reader, writer):
             size = re.search(r"content-length: *(\d+)", head, re.I)
             body = await reader.readexactly(int(size[1])) if size else b""
             method, path = head.split()[:2]
-            got = await answer(method, path, json.loads(body) if body.startswith(b"{") else None)
+            got = await answer(method, path, json.loads(body) if body.startswith(b"{") else None, "fk_agent" in head)
             data = got.encode() if isinstance(got, str) else json.dumps(got).encode()
             writer.write(f"HTTP/1.1 {409 if got is None else 200} x\r\nContent-Type: {'text/html' if isinstance(got, str) else 'application/json'}\r\nContent-Length: {len(data)}\r\n\r\n".encode() + data)
             await writer.drain()
@@ -77,6 +83,6 @@ if __name__ == "__main__":
     if KEPT.exists():
         pages, log = json.loads(KEPT.read_text())
     if sys.argv[2] == "key":
-        print("`fk_fake`")
+        print("`fk_agent`" if "agents/" in " ".join(sys.argv) else "`fk_fake`")
     if sys.argv[2] == "run":
         asyncio.run(main(int(sys.argv[-1].split(":")[1])))

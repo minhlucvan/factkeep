@@ -108,9 +108,44 @@ ok    folder, fault `oldname`: 75 of 80, short in ['moved'], 5 bad, 0 missing, 7
 
 `selftest.py` and `gradertest.py` of `evals/swarm` are green as before.
 
+## The mark `disturbed`, repaired
+
+Red, with the old rule, three times while other sessions were building. It missed two working programs twice, and never noticed the builds:
+
+```text
+ok    our own load gives no mark, in try 1: ? cores of others
+FAIL  two other programs that work for a moment give a mark: ? cores of others
+ok    our own load gives no mark, in try 1: ? cores of others
+ok    two other programs that work for a moment give a mark: ? cores of others
+ok    our own load gives no mark, in try 1: ? cores of others
+FAIL  two other programs that work for a moment give a mark: ? cores of others
+```
+
+With the new rule, while others were building with 3 to 8 cores. All three times the mark is right, and so the first test cannot be shown on such a computer:
+
+```text
+FAIL  our own load gives no mark, in try 5: 4.84 cores of others. Is the computer busy? Then this cannot be shown
+ok    two other programs that work for a moment give a mark: 5.19 cores of others
+FAIL  our own load gives no mark, in try 5: 2.64 cores of others. Is the computer busy? Then this cannot be shown
+ok    two other programs that work for a moment give a mark: 6.45 cores of others
+FAIL  our own load gives no mark, in try 5: 7.74 cores of others. Is the computer busy? Then this cannot be shown
+ok    two other programs that work for a moment give a mark: 7.95 cores of others
+```
+
+**Still to be shown on a quiet computer: our own load gives no mark.** Until then the new rule is only half proven.
+
+## The part `agents`
+
+Red: `FAIL  a sound server is measured: no such part: agents. There are pages, crowd, first, history, app`. Green:
+
+```text
+ok    a person with a place of their own does not wait for the agents: (0.7, 14.5, 249)
+ok    a person who waits behind the agents is seen: 350.4 ms
+```
+
 ## What is not proven
 
-- **`crowd` and `first` have no starting numbers.** The ruler marked them as disturbed on a quiet computer, and we do not know why yet. The others are in `evals/speed/README.md`.
+- **`crowd` and `first` have no starting numbers.** The old rule marked them on a quiet computer. They wait for the next quiet time. The others are in `evals/speed/README.md`.
 - One try on the real program, on a busy computer, took 50 seconds for the short run. The limit is 90.
 - That a real session keeps to its own temporary folder is only proven with a fake one. The paid trial begins with one tiny session that checks it.
 - The self-test of the third test takes two to three minutes, because each run starts about 45 sessions. Faults can be run one by one.

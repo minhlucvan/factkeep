@@ -34,7 +34,7 @@ def speed(*args, fault="", late=""):
 def program(fault, place):
     """The fake server with a fault of its own, so that two of them can be compared."""
     path = Path(place) / (fault or "sound")
-    path.write_text(f'#!/bin/sh\n[ "$2" = run ] || {{ echo fk_fake; exit; }}\n{'FAKE_FAULT=' + fault if fault else ''} exec "{sys.executable}" "{FAKE}" "$@"\n')
+    path.write_text(f'#!/bin/sh\n[ "$2" = run ] || {{ case "$*" in *agents/*) echo fk_agent;; *) echo fk_fake;; esac; exit; }}\n{'FAKE_FAULT=' + fault if fault else ''} exec "{sys.executable}" "{FAKE}" "$@"\n')
     path.chmod(0o755)
     return str(path)
 
@@ -49,7 +49,7 @@ def part(record, name):
 def measured(place):
     fake = program("", place)
     run = lambda only, **more: speed("run", "--bin", fake, "--runs", "1", "--only", only, **more)
-    asks = {"sound": ("pages,crowd,first,history,app", {}), "first": ("first", {"fault": "first"}), "lost": ("crowd", {"fault": "lost"}), "late": ("crowd", {"late": "0.05"})}
+    asks = {"sound": ("pages,crowd,first,agents,history,app", {}), "first": ("first", {"fault": "first"}), "lost": ("crowd", {"fault": "lost"}), "crowded": ("agents", {"fault": "crowded"}), "late": ("crowd", {"late": "0.05"})}
     with ThreadPoolExecutor(2) as pool:
         got = dict(zip(asks, pool.map(lambda a: run(a[0], **a[1]), asks.values())))
     sound = got["sound"]
@@ -65,6 +65,9 @@ def measured(place):
     say(len(slow["all_at_once"]) >= 15 and not slow["one_first"] and not slow["one_first_and_saves"], f"the first list is found as the cause: { {k: len(v) for k, v in slow.items()} } slow tables")
     lost = part(got["lost"], "crowd")[0]
     say(0 < lost["news_arrived"] < lost["news_expected"], f"lost news is seen: {lost['news_arrived']} of {lost['news_expected']}")
+    free, behind = part(sound, "agents"), part(got["crowded"], "agents")
+    say(bool(free and behind) and free["open"]["p50"] < 40 and free["save"]["p50"] < 40 and free["answers_to_agents"] > 20, f"a person with a place of their own does not wait for the agents: {free and (free['open']['p50'], free['save']['p50'], free['answers_to_agents'])}")
+    say(bool(free and behind) and behind["open"]["p50"] > 100, f"a person who waits behind the agents is seen: {behind and behind['open']['p50']} ms")
     late = part(got["late"], "crowd")[0]
     say(late["about_us"] and not crowd["about_us"], f"a measuring program that is late itself is named: own lateness {late['own_late']['p99']} ms, and {crowd['own_late']['p99']} ms without the fault")
 
@@ -104,6 +107,21 @@ def judged():
     say(s.judge([(1.0, 1.8)] * 5) == s.SAME, "a difference below 2 ms is not named")
 
 
+def marked():
+    """The mark `disturbed`: our own load gives none, and another program that works gives one, also if it ends before the part does."""
+    import speed as s
+    size = {**s.SIZES["short"], "crowds": [(200, 50, 5, 3)]}
+    spin = "import time\nend = time.time() + 2.5\nwhile time.time() < end: pass"
+    tries = []
+    while len(tries) < 5 and not (tries and not tries[-1]["disturbed"]):  # something else may work just now
+        tries.append(s.measured("crowd", str(FAKE), size))
+    seen = lambda one: f"{one.get('others', '?')} cores of others"
+    say(not tries[-1]["disturbed"], f"our own load gives no mark, in try {len(tries)}: {seen(tries[-1])}" + (". Is the computer busy? Then this cannot be shown" if tries[-1]["disturbed"] else ""))
+    subprocess.run(["/bin/sh", "-c", '"$0" -c "$1" & "$0" -c "$1" &', sys.executable, spin])  # the shell ends at once, so these are no children of ours
+    both = s.measured("crowd", str(FAKE), size)
+    say(both["disturbed"], f"two other programs that work for a moment give a mark: {seen(both)}")
+
+
 def kept():
     """A result that Git ignores is refused."""
     with tempfile.TemporaryDirectory() as place:
@@ -118,6 +136,7 @@ def kept():
 
 if __name__ == "__main__":
     judged()
+    marked()
     kept()
     with tempfile.TemporaryDirectory() as folder:
         measured(folder)
