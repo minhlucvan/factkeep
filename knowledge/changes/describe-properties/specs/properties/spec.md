@@ -1,0 +1,75 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A property is more than its word
+A collection SHALL keep for each property an id that never changes, the name that people read, the word in the files, older words and a type. The value MUST stay in the page. An id MUST NOT be used again in that collection.
+
+#### Scenario: A property is renamed
+- **GIVEN** 300 pages with `stock_g`, some of them approved, and a view that groups by it
+- **WHEN** a person calls it "Stock left"
+- **THEN** every page and the view show the new name, no page has a new version, and every yes stays
+
+#### Scenario: The word in the files changes too
+- **GIVEN** the same pages
+- **WHEN** a person says that new pages write `stock_left`
+- **THEN** the old pages stay as they are and still have the property, a new page writes the new word, and a filter finds both
+
+#### Scenario: A value of an old page is changed
+- **GIVEN** a page with the older word
+- **WHEN** a person changes the value
+- **THEN** only the value differs in the stored text
+
+#### Scenario: A page has both words
+- **WHEN** a page has `stock` and `stock_g` with two values
+- **THEN** both stand there and the page says that they are one property, and no filter takes one of them in silence
+
+### Requirement: A choice and a type can change
+A choice SHALL have an id and older words, as a property has. A change of a type MUST NOT change a value. What does not fit the new type SHALL be shown as it is written, and the answer SHALL say how many there are, also when it is only tried.
+
+#### Scenario: A choice is renamed
+- **WHEN** a person renames the choice "Done" to "Finished"
+- **THEN** pages with `Done` show "Finished", stand in that group of a board, and have no new version
+
+#### Scenario: Words become numbers
+- **GIVEN** 40 pages where a property has the values `12`, `about 5` and nothing
+- **WHEN** a person tries the type number, and then sets it
+- **THEN** both say how many values are no number, `about 5` stands on its page as it is written with a mark, and a sum does not count it as 0
+
+### Requirement: Missing is not empty
+The program SHALL tell apart a property that a page never had and one that someone left empty on purpose. A read, a filter and an answer to an agent MUST say which it is.
+
+#### Scenario: Three pages without a value
+- **GIVEN** a page without the word, one with the word and nothing after it, and one with two quotation marks
+- **WHEN** someone filters by "missing" and by "empty"
+- **THEN** the first finds one page and the second all three, and no page was changed
+
+### Requirement: A save has hints and is never refused for a property
+A save of a page SHALL succeed whatever its properties say. Its answer SHALL name a word or a value that does not fit, with the nearest one that does. A hint MUST NOT change the page.
+
+#### Scenario: A choice is misspelled
+- **GIVEN** a collection with the choices "Open" and "Done"
+- **WHEN** a person, an agent over MCP and one with the command line each save `status: Doen`
+- **THEN** each save is stored as it was written, and each answer asks "did you mean `Done`?"
+
+#### Scenario: A page has a hundred values that do not fit
+- **WHEN** someone saves it
+- **THEN** the answer has ten hints and the number of the others
+
+#### Scenario: A value tries to give an order
+- **GIVEN** a choice whose word is an order to an agent, or a script
+- **WHEN** it stands in a hint
+- **THEN** it is quoted as data, has at most 100 characters, and nothing runs
+
+### Requirement: The words of today still work
+A collection whose views an earlier program wrote SHALL show the same rows in the same order. It SHALL get the new form with the first change, and an earlier program MUST refuse that form instead of reading half of it.
+
+#### Scenario: An old collection is opened and changed
+- **GIVEN** saved views with a filter, a sort, groups and a type
+- **WHEN** a person opens them, and then renames one property
+- **THEN** the rows are as before both times, there is one new version of the views, and none of a page
+
+#### Scenario: Two properties have one id
+- **GIVEN** a file of views that someone wrote by hand with one id twice
+- **WHEN** a view uses this id
+- **THEN** the view says so and names both, and shows neither as the right one

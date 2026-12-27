@@ -74,7 +74,7 @@ fn speed() {
                 outputs: vec![common::at(&format!("reports/{part}/{n}"), 1)],
                 note: "Finished without any trouble".into(),
             };
-            Write { key: key(&format!("sys/tasks/old-{part}/t{n}")), fact: task.fact() }
+            Write::new(key(&format!("sys/tasks/old-{part}/t{n}")), task.fact())
         };
         let writes: Vec<Write> = (0..1_000).map(task).collect();
         let expected = writes.iter().map(|one| Expected { key: one.key.clone(), version: None }).collect();

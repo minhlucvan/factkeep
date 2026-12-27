@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -11,7 +12,7 @@ const KEEPER: &str = "say which login keeps the folder in step, such as `agents/
 /// `sys/folders/NAME`, under the name `_folder`.
 ///
 /// An agent may suggest one. Only a version that a person approved counts.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Folder {
     /// The parts that come in. Whatever is in none of them stays out.
@@ -28,7 +29,7 @@ pub struct Folder {
 }
 
 /// A part of the folder that comes in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
     /// Its path from the top of the folder, such as `Notes/Weekly`. The whole folder is `.`.
@@ -40,7 +41,7 @@ pub struct Part {
 }
 
 /// A part of the folder that stays out.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LeftOut {
     /// Its path from the top of the folder.
@@ -52,7 +53,7 @@ pub struct LeftOut {
 /// How many files and folders stay on the computer for one reason. A folder counts once, with all that is in it.
 ///
 /// This is all that leaves the computer about them. So the reason is one of a few and no text, or a name could be in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HeldBack {
     /// The reason.
@@ -62,7 +63,7 @@ pub struct HeldBack {
 }
 
 /// Why the program holds something back.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HeldFor {
     /// The name or the text looks like one for keys or logins.
@@ -84,7 +85,7 @@ pub enum HeldFor {
 }
 
 /// The file of a folder outside that a page is. It stays with the page in every version, also after a change here.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FromFile {
     /// The rule of the folder, such as `sys/folders/shop`.
@@ -251,7 +252,7 @@ mod tests {
         assert!(Folder::is_place(&at) && is_kept(&at));
         assert!(!belongs_to_tasks(&at), "an agent may suggest one");
         assert!(!Folder::is_place(&key("sys/folders/shop/more")) && !Folder::is_place(&key("notes/shop")));
-        let write = |key: &Key, value| Write { key: key.clone(), fact: fact(value) }.check();
+        let write = |key: &Key, value| Write::new(key.clone(), fact(value)).check();
         write(&at, rule(".", "notes").to_value()).unwrap();
         for (key, value) in [(&at, json!(1)), (&key("notes/shop"), rule(".", "notes").to_value())] {
             assert!(matches!(write(key, value), Err(StoreError::WrongFolder { .. })), "{key}");

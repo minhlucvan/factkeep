@@ -190,7 +190,7 @@ fn a_no_past_the_team_opens_it_too<S: Store>(world: World<S>) {
     fact.rests_on = vec![at(PAGE, 2)];
     let decision = key("sys/reviews/reports/may/decision");
     let expected = factkeep_contract::Expected { key: decision.clone(), version: None };
-    let write_it = factkeep_contract::Write { key: decision, fact };
+    let write_it = factkeep_contract::Write::new(decision, fact);
     block_on(world.team.write(&ana(), vec![write_it], vec![expected])).unwrap();
     assert_eq!(world.state(&write), State::Open);
 }

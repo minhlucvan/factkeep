@@ -46,9 +46,8 @@ fn commit(
     facts: &[(Key, Value)],
     seen: Option<Version>,
 ) -> Result<Committed, StoreError> {
-    let write = |(key, value): &(Key, Value)| Write {
-        key: key.clone(),
-        fact: Fact::new(value.clone(), Kind::Observed, Status::Supported),
+    let write = |(key, value): &(Key, Value)| {
+        Write::new(key.clone(), Fact::new(value.clone(), Kind::Observed, Status::Supported))
     };
     let expected = facts.iter().map(|(key, _)| Expected { key: key.clone(), version: seen }).collect();
     block_on(store.commit(facts.iter().map(write).collect(), expected, Author::default()))

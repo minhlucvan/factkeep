@@ -6,6 +6,7 @@
 mod behaviours;
 mod clock;
 mod damage;
+pub mod shapes;
 
 use factkeep_contract::Clock;
 

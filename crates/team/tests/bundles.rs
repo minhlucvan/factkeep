@@ -226,10 +226,8 @@ fn a_bundle_is_checked_when_it_comes<S: Store>(world: World<S>) {
     assert!(refused.contains("`plugin.toml`"), "{refused}");
     // A plain write is no way around.
     let bad = shop.bundle("shop/plugins/other", None, &[("plugin.toml", "name = 1")]);
-    let write = factkeep_contract::Write {
-        key: bad.key,
-        fact: Fact::new(bad.artifact, Kind::Derived, Status::Proposed),
-    };
+    let write =
+        factkeep_contract::Write::new(bad.key, Fact::new(bad.artifact, Kind::Derived, Status::Proposed));
     let refused = block_on(shop.world.team.write(&agent("writer"), vec![write], vec![])).unwrap_err();
     assert!(refused.to_string().contains("plugin.toml"), "{refused}");
     assert_eq!(shop.world.last(), last, "something was written");

@@ -196,7 +196,7 @@ fn only_the_task_changes_its_draft<S: Store>(world: World<S>) {
         assert!(matches!(world.push(&who, &push), Err(Error::Invalid(_))));
         let mut fact = world.get(draft.key.as_str()).unwrap().fact;
         fact.value = mine.artifact.clone();
-        let write = Write { key: draft.key.clone(), fact };
+        let write = Write::new(draft.key.clone(), fact);
         let expected = Expected { key: draft.key.clone(), version: Some(Version(1)) };
         assert!(matches!(
             block_on(world.team.write(&who, vec![write], vec![expected])),
@@ -253,7 +253,7 @@ fn a_no_past_the_team_sends_a_draft_back<S: Store>(world: World<S>) {
     fact.rests_on = vec![draft.clone()];
     let decision = Review::decision_key(&draft.key);
     let expected = Expected { key: decision.clone(), version: None };
-    block_on(world.team.write(&ana(), vec![Write { key: decision, fact }], vec![expected])).unwrap();
+    block_on(world.team.write(&ana(), vec![Write::new(decision, fact)], vec![expected])).unwrap();
     assert_eq!((world.state(&tasks[0]), world.get(PAGE)), (State::Open, None));
 }
 
@@ -265,8 +265,7 @@ fn a_yes_past_the_team_places_it_too<S: Store>(world: World<S>) {
     fact.rests_on = vec![draft.clone()];
     let decision = Review::decision_key(&draft.key);
     let expected = Expected { key: decision.clone(), version: None };
-    let done =
-        block_on(world.team.write(&ana(), vec![Write { key: decision, fact }], vec![expected])).unwrap();
+    let done = block_on(world.team.write(&ana(), vec![Write::new(decision, fact)], vec![expected])).unwrap();
     assert_eq!(done.versions.len(), 1, "it names what was asked for");
     assert_eq!(world.get(PAGE).unwrap().commit, done.commit);
 }
@@ -323,7 +322,7 @@ fn a_yes_carries_the_file_of_a_draft_over<S: Store>(world: World<S>) {
     fact.rests_on = vec![draft.clone()];
     let decision = Review::decision_key(&draft.key);
     let expected = Expected { key: decision.clone(), version: None };
-    block_on(world.team.write(&ana(), vec![Write { key: decision, fact }], vec![expected])).unwrap();
+    block_on(world.team.write(&ana(), vec![Write::new(decision, fact)], vec![expected])).unwrap();
     assert_eq!(world.get("reports/june").unwrap().fact.value, words);
 }
 

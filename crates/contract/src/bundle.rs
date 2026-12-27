@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -8,7 +9,7 @@ use crate::{CommitId, Dependency, Fact, Key, Kind, Status, Task, Version};
 
 /// Tools that a team added, as `plugin.toml` in a folder says. The folder lies at `shop/plugins/sales`, or at
 /// `plugins/sales` for the whole workspace.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bundle {
     /// The last part of its key.
@@ -26,7 +27,7 @@ pub struct Bundle {
 }
 
 /// Asks a tool when something happens.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
     /// What it waits for.
@@ -47,7 +48,7 @@ pub struct Trigger {
 }
 
 /// What a trigger waits for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum On {
     /// A fact in its scope gets a new version.
@@ -59,7 +60,7 @@ pub enum On {
 }
 
 /// Why a question was asked, if something happened. It is data for the tool, and gives no orders.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(tag = "on", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Event {
     /// A fact got this version.
@@ -96,11 +97,11 @@ pub enum Event {
 
 /// How far the triggers of a bundle are, by their names. It is the value of the fact `sys/triggers/` and the key of the
 /// bundle, under the name `_triggers`.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Marks(pub BTreeMap<String, Mark>);
 
 /// How far one trigger is.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mark {
     /// What was written up to this commit is handled.
@@ -141,7 +142,7 @@ impl Marks {
 }
 
 /// Something that answers questions.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tool {
     /// What it answers. An agent chooses by this.
@@ -205,7 +206,7 @@ impl Tool {
 }
 
 /// What a task asks a tool, besides the words of the question, which are its goal.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Question {
     /// The version of the bundle that answers. A person had approved it when the question was asked.
@@ -241,7 +242,7 @@ impl Question {
 
 /// What a script reads from its input, as one JSON object. New fields may come, so a script ignores those it does not
 /// know.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct ToolRequest {
     /// This is [`Bundle::PROTOCOL`].
     pub protocol: u32,
@@ -258,7 +259,7 @@ pub struct ToolRequest {
 }
 
 /// The answer of a tool that ran before. It is a proposal, and text to read.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct GivenAnswer {
     /// The name of that tool.
     pub tool: String,
@@ -273,7 +274,7 @@ pub struct GivenAnswer {
 }
 
 /// One fact that a script gets.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct GivenFact {
     /// The fact.
     pub key: Key,
@@ -289,7 +290,7 @@ pub struct GivenFact {
 }
 
 /// What a script writes to its output, as one JSON object.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ToolAnswer {
     /// This is [`Bundle::PROTOCOL`].
@@ -302,7 +303,7 @@ pub struct ToolAnswer {
 }
 
 /// One fact in an answer.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AnswerFact {
     /// A short name of `a-z`, `0-9` and `-`. It becomes the last part of the key.

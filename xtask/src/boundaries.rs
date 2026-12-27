@@ -8,7 +8,7 @@ use crate::{Finding, notes};
 
 /// Which crates each crate may use. This is the one home of the import rules.
 const MAY_USE: &[(&str, &[&str])] = &[
-    ("factkeep-contract", &["jiff", "serde", "serde_json", "thiserror"]),
+    ("factkeep-contract", &["jiff", "schemars", "serde", "serde_json", "thiserror"]),
     ("factkeep-core", &["factkeep-contract", "pulldown-cmark", "similar"]),
     ("factkeep-store-memory", &["factkeep-contract"]),
     ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
@@ -138,6 +138,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
 
 /// Extra crates allowed in tests only.
 const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
+    ("factkeep-contract", &["factkeep-conformance"]),
     ("factkeep-core", &["serde_json"]),
     ("factkeep-store-memory", &["factkeep-conformance"]),
     ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),

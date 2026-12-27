@@ -329,7 +329,7 @@ fn write_by(store: &MemoryStore, at: &str, fact: Fact, by: Author) {
     let key = key(at);
     let version = block_on(store.get_many(std::slice::from_ref(&key), At::Latest)).unwrap().remove(0);
     let expected = Expected { key: key.clone(), version: version.map(|record| record.version) };
-    block_on(store.commit(vec![Write { key, fact }], vec![expected], by)).unwrap();
+    block_on(store.commit(vec![Write::new(key, fact)], vec![expected], by)).unwrap();
 }
 
 fn artifact(text: &str) -> Artifact {

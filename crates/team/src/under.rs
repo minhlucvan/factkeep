@@ -218,7 +218,7 @@ impl<S: Store> Team<S> {
         }
         under.closed = Some(Closed { by, at: self.now() });
         task.under = Some(under);
-        let write = Write { key: close.question.clone(), fact: task.fact() };
+        let write = Write::new(close.question.clone(), task.fact());
         if self.commit(who, vec![write], vec![expected]).await?.is_some() {
             return Ok(());
         }

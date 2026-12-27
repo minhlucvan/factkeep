@@ -174,7 +174,7 @@ fn ledger(path: &Path, commits: usize) -> SqliteStore {
             version: (*before > 0).then_some(Version(*before)),
         });
         let expected = expected.collect();
-        let writes = writes.into_iter().map(|(key, (fact, _))| Write { key, fact }).collect();
+        let writes = writes.into_iter().map(|(key, (fact, _))| Write::new(key, fact)).collect();
         let name = |what: &str, one_in: usize| (turn % one_in == 0).then(|| format!("{what} {}", turn % 11));
         let by = Author {
             agent: Some(format!("agent-{}", turn % 5)),
@@ -232,11 +232,9 @@ fn copy(name: &str, commits: &BTreeMap<CommitId, Vec<Record>>, edge: &impl Store
             .map(|record| Expected { key: record.key.clone(), version: before(record.version) })
             .collect();
         expected.push(Expected { key: key(PROGRESS), version: before(Version(number as u64 + 1)) });
-        let mut writes: Vec<_> = records
-            .iter()
-            .map(|record| Write { key: record.key.clone(), fact: record.fact.clone() })
-            .collect();
-        writes.push(Write { key: key(PROGRESS), fact: progress });
+        let mut writes: Vec<_> =
+            records.iter().map(|record| Write::new(record.key.clone(), record.fact.clone())).collect();
+        writes.push(Write::new(key(PROGRESS), progress));
         hand.set(date);
         let started = Instant::now();
         let written = block_on(edge.commit(writes, expected, records[0].by.clone()));
@@ -445,7 +443,7 @@ fn how_a_vault_slows_down() {
         let mut each = Vec::new();
         for turn in 0..15_u64 {
             let fact = Fact::new(turn, Kind::Observed, Status::Supported);
-            let writes = vec![Write { key: key("shop/new"), fact }];
+            let writes = vec![Write::new(key("shop/new"), fact)];
             let expected =
                 vec![Expected { key: key("shop/new"), version: (turn > 0).then_some(Version(turn)) }];
             let started = Instant::now();
@@ -534,10 +532,7 @@ fn what_a_vault_does_with_unusual_facts() {
         hand.set(moment(date));
         let ledger = SqliteStore::open(&folder.path().join("ledger.db"), hand.clock()).unwrap();
         let told = |edge: &dyn Fn(Vec<Write>, Vec<Expected>) -> Result<Record, String>| {
-            edge(
-                vec![Write { key: key(name), fact: fact.clone() }],
-                vec![Expected { key: key(name), version: None }],
-            )
+            edge(vec![Write::new(key(name), fact.clone())], vec![Expected { key: key(name), version: None }])
         };
         let sqlite = told(&|writes, expected| put(&ledger, writes, expected, &by));
         let vault = told(&|writes, expected| {

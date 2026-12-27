@@ -1,0 +1,255 @@
+//! Whether a described shape and the code that reads it say the same.
+
+use factkeep_contract::{Key, Timestamp};
+use serde_json::{Value, json};
+
+/// Why `value` is not what `schema` describes. `None` means that it fits.
+///
+/// It knows only the words that our own shapes use, and fails on any other one, so none is passed over in silence.
+pub fn misfit(schema: &Value, value: &Value) -> Option<String> {
+    Shape { root: schema }.misfit(schema, value, "").err()
+}
+
+/// Changes a good value in small ways, and lists each change about which the description and the reader disagree.
+///
+/// Each field is left out once, each object gets a field that nobody knows, and each value becomes one of another type.
+pub fn disagreements(schema: &Value, good: &Value, reads: impl Fn(&Value) -> bool) -> Vec<String> {
+    let mut tried = vec![("as it is".to_owned(), good.clone())];
+    change(good, "", &mut |what, value| tried.push((what, value)));
+    let differs = |(what, value): &(String, Value)| {
+        let problem = misfit(schema, value);
+        match (reads(value), problem) {
+            (true, Some(problem)) => {
+                Some(format!("{what}: it is read, and the description says: {problem}: {value}"))
+            }
+            (false, None) => Some(format!("{what}: it is refused, and the description allows it: {value}")),
+            _ => None,
+        }
+    };
+    tried.iter().filter_map(differs).collect()
+}
+
+/// Gives each value that differs from `good` in one place.
+fn change(good: &Value, at: &str, give: &mut dyn FnMut(String, Value)) {
+    // No empty list: serde reads a struct from a list too. That is a habit of the library and no promise of ours.
+    for other in [Value::Null, json!(true), json!(-1), json!("x"), json!({})] {
+        if other != *good {
+            give(format!("{at}/ is now {other}"), other);
+        }
+    }
+    match good {
+        Value::Object(fields) => {
+            let mut more = fields.clone();
+            more.insert("nobody_knows".into(), json!([[]]));
+            give(format!("{at}/ has one more field"), more.into());
+            for (name, inner) in fields {
+                let mut less = fields.clone();
+                less.remove(name);
+                give(format!("{at}/{name} is left out"), less.into());
+                change(inner, &format!("{at}/{name}"), &mut |what, value| {
+                    let mut changed = fields.clone();
+                    changed.insert(name.clone(), value);
+                    give(what, changed.into());
+                });
+            }
+        }
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                change(item, &format!("{at}/{index}"), &mut |what, value| {
+                    let mut changed = items.clone();
+                    changed[index] = value;
+                    give(what, changed.into());
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
+struct Shape<'a> {
+    root: &'a Value,
+}
+
+impl Shape<'_> {
+    fn misfit(&self, schema: &Value, value: &Value, at: &str) -> Result<(), String> {
+        let words = match schema {
+            Value::Bool(true) => return Ok(()),
+            Value::Bool(false) => return Err(format!("`{at}` may not be there")),
+            Value::Object(words) => words,
+            _ => return Err(format!("`{at}`: {schema} is no description")),
+        };
+        for (word, says) in words {
+            let fits = match word.as_str() {
+                "$schema" | "$defs" | "$id" | "title" | "description" | "default" | "examples" => true,
+                "$ref" => {
+                    let path = says.as_str().and_then(|path| path.strip_prefix('#'));
+                    let found = path.and_then(|path| self.root.pointer(path));
+                    self.misfit(found.ok_or_else(|| format!("{says} leads nowhere"))?, value, at)?;
+                    true
+                }
+                "type" => match says {
+                    Value::Array(any) => any.iter().any(|one| is_a(one, value)),
+                    one => is_a(one, value),
+                },
+                "const" => says == value,
+                "enum" => list(says).contains(value),
+                "minimum" => value.as_f64().is_none_or(|number| Some(number) >= says.as_f64()),
+                "maximum" => value.as_f64().is_none_or(|number| Some(number) <= says.as_f64()),
+                "format" => fits_format(says, value)?,
+                "pattern" => fits_pattern(says, value)?,
+                "oneOf" => self.fitting(says, value, at) == 1,
+                "anyOf" => self.fitting(says, value, at) > 0,
+                "allOf" => {
+                    list(says).iter().try_for_each(|one| self.misfit(one, value, at))?;
+                    true
+                }
+                "items" => {
+                    for (index, item) in value.as_array().into_iter().flatten().enumerate() {
+                        self.misfit(says, item, &format!("{at}/{index}"))?;
+                    }
+                    true
+                }
+                "required" => {
+                    let missing = |name: &&Value| name.as_str().is_some_and(|name| value.get(name).is_none());
+                    match value.is_object().then(|| list(says).iter().find(missing)).flatten() {
+                        Some(name) => return Err(format!("`{at}` has no {name}")),
+                        None => true,
+                    }
+                }
+                "properties" => {
+                    for (name, inner) in says.as_object().into_iter().flatten() {
+                        if let Some(held) = value.get(name) {
+                            self.misfit(inner, held, &format!("{at}/{name}"))?;
+                        }
+                    }
+                    true
+                }
+                "additionalProperties" => {
+                    let known = words.get("properties").and_then(Value::as_object);
+                    for (name, held) in value.as_object().into_iter().flatten() {
+                        if !known.is_some_and(|known| known.contains_key(name)) {
+                            self.misfit(says, held, &format!("{at}/{name}"))?;
+                        }
+                    }
+                    true
+                }
+                _ => {
+                    return Err(format!(
+                        "the check does not know the word `{word}`: teach it in `shapes.rs`"
+                    ));
+                }
+            };
+            if !fits {
+                return Err(format!("`{at}` does not fit `{word}`: {says}"));
+            }
+        }
+        Ok(())
+    }
+
+    fn fitting(&self, any: &Value, value: &Value, at: &str) -> usize {
+        list(any).iter().filter(|one| self.misfit(one, value, at).is_ok()).count()
+    }
+}
+
+fn list(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+fn is_a(name: &Value, value: &Value) -> bool {
+    match name.as_str() {
+        Some("null") => value.is_null(),
+        Some("boolean") => value.is_boolean(),
+        Some("integer") => value.is_i64() || value.is_u64(),
+        Some("number") => value.is_number(),
+        Some("string") => value.is_string(),
+        Some("array") => value.is_array(),
+        Some("object") => value.is_object(),
+        _ => false,
+    }
+}
+
+fn fits_format(format: &Value, value: &Value) -> Result<bool, String> {
+    let number = value.as_i64().is_none_or(|number| number >= 0);
+    match format.as_str() {
+        Some("date-time") => Ok(value.as_str().is_none_or(|text| text.parse::<Timestamp>().is_ok())),
+        Some("uint" | "uint64") => Ok(number),
+        Some("uint32") => Ok(number && value.as_u64().is_none_or(|number| u32::try_from(number).is_ok())),
+        Some("uint8") => Ok(number && value.as_u64().is_none_or(|number| u8::try_from(number).is_ok())),
+        Some("int32" | "int64" | "double") => Ok(true),
+        _ => Err(format!("the check does not know the format {format}: teach it in `shapes.rs`")),
+    }
+}
+
+/// The only pattern that we describe is that of a key. So it needs no library for patterns.
+fn fits_pattern(pattern: &Value, value: &Value) -> Result<bool, String> {
+    if pattern != Key::PATTERN {
+        return Err(format!("the check does not know the pattern {pattern}: teach it in `shapes.rs`"));
+    }
+    Ok(value.as_str().is_none_or(|text| Key::parse(text).is_ok()))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Map;
+
+    use super::*;
+
+    #[test]
+    fn it_finds_what_does_not_fit() {
+        let schema = json!({
+            "type": "object", "additionalProperties": false, "required": ["key"],
+            "properties": {
+                "key": {"$ref": "#/$defs/Key"},
+                "at": {"type": ["string", "null"], "format": "date-time"},
+                "many": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+                "one": {"oneOf": [{"const": "a"}, {"const": "b"}]},
+            },
+            "$defs": {"Key": {"type": "string", "pattern": Key::PATTERN}},
+        });
+        for good in [
+            json!({"key": "a/b"}),
+            json!({"key": "a", "at": null, "many": [], "one": "b"}),
+            json!({"key": "a", "at": "2026-12-25T09:30:00Z", "many": [0, 7]}),
+        ] {
+            assert_eq!(misfit(&schema, &good), None, "{good}");
+        }
+        for (bad, why) in [
+            (json!([]), "`type`"),
+            (json!({}), "has no \"key\""),
+            (json!({"key": "A"}), "/key"),
+            (json!({"key": "a", "at": "yesterday"}), "/at"),
+            (json!({"key": "a", "many": [1, -1]}), "/many/1"),
+            (json!({"key": "a", "one": "c"}), "/one"),
+            (json!({"key": "a", "new": 1}), "/new"),
+        ] {
+            let said = misfit(&schema, &bad).unwrap_or_default();
+            assert!(said.contains(why), "{bad}: {said:?}");
+        }
+        assert!(misfit(&json!({"minLength": 3}), &json!("a")).is_some_and(|said| said.contains("teach it")));
+    }
+
+    /// A description that forgets a field, or that allows what is refused, must be found.
+    #[test]
+    fn it_finds_a_wrong_description() {
+        let reads = |value: &Value| {
+            let is_good = |fields: &Map<String, Value>| {
+                fields.keys().all(|name| name == "a") && fields.get("a").is_some_and(Value::is_boolean)
+            };
+            value.as_object().is_some_and(is_good)
+        };
+        let right = json!({
+            "type": "object", "additionalProperties": false, "required": ["a"],
+            "properties": {"a": {"type": "boolean"}},
+        });
+        assert_eq!(disagreements(&right, &json!({"a": true}), reads), Vec::<String>::new());
+        for (word, wrong) in [
+            ("additionalProperties", json!(true)),
+            ("required", json!([])),
+            ("properties", json!({"a": true})),
+        ] {
+            let mut schema = right.clone();
+            schema[word] = wrong;
+            assert!(!disagreements(&schema, &json!({"a": true}), reads).is_empty(), "{word}");
+        }
+    }
+}

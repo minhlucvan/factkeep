@@ -216,7 +216,7 @@ fn git_shows_the_author() {
     let store = repo.open();
     let by = Author { agent: Some("importer".into()), session: Some("run 7".into()), ..Author::default() };
     let fact = number(1);
-    let writes = vec![Write { key: key("a"), fact }];
+    let writes = vec![Write::new(key("a"), fact)];
     block_on(store.commit(writes, vec![Expected { key: key("a"), version: None }], by.clone())).unwrap();
     let message = repo.git(&["log", "-1", "--format=%B"]);
     assert!(message.contains("\nFactkeep-Agent: importer\nFactkeep-Session: run 7"), "{message}");
@@ -251,7 +251,7 @@ fn git_settings_do_not_change_the_author() {
         repo.git(&["config", name, value]);
     }
     let by = Author { person: Some("Đặng Hà".into()), ..Author::default() };
-    let writes = vec![Write { key: key("a"), fact: number(1) }];
+    let writes = vec![Write::new(key("a"), number(1))];
     let store = repo.open();
     block_on(store.commit(writes, vec![Expected { key: key("a"), version: None }], by.clone())).unwrap();
     assert_eq!(get(&store, "a", At::Latest).unwrap().by, by);
@@ -259,7 +259,7 @@ fn git_settings_do_not_change_the_author() {
     // Git would record this name wrongly, so nothing may be written.
     repo.git(&["config", "i18n.commitEncoding", "ISO-8859-1"]);
     let again = |by: &Author| {
-        let writes = vec![Write { key: key("b"), fact: number(1) }];
+        let writes = vec![Write::new(key("b"), number(1))];
         block_on(store.commit(writes, vec![Expected { key: key("b"), version: None }], by.clone()))
     };
     let error = again(&by).unwrap_err().to_string();

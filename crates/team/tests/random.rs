@@ -175,7 +175,7 @@ impl<S: Store> Caller<'_, S> {
                 let saw = Some(random.below(20)).filter(|saw| *saw > 0).map(Version);
                 let fact = Fact::new(step as u64, Kind::Observed, Status::Proposed);
                 let expected = vec![Expected { key: key.clone(), version: saw }];
-                block_on(team.write(&me, vec![Write { key, fact }], expected)).map(drop)
+                block_on(team.write(&me, vec![Write::new(key, fact)], expected)).map(drop)
             }
             // The agent changes itself or a page, and a person decides about any version.
             (13, _) => {
