@@ -213,8 +213,8 @@ fn part(path: &str, packed: bool) -> Option<Answer> {
 
 /// Whether the new app draws this page.
 fn is_new(path: &str) -> bool {
-    let has = |one: &str| if one.ends_with('/') { path.starts_with(one) } else { path == one };
-    is_page(path) && NEW.iter().any(|one| has(one))
+    let has = |one: &&str| if one.ends_with('/') { path.starts_with(one) } else { path == *one };
+    is_page(path) && NEW.iter().any(has)
 }
 
 /// The pages of the app. The script reads the address and draws what it names.
