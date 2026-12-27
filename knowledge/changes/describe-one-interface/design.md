@@ -40,6 +40,7 @@ An action has an address of its own, and not one address for all with the action
 | `tips` | `/v1/team/tips`, `/api/tips`, `/api/doubts` | `app.rs` |
 | `playbooks`, `playbook`, `runs`, `run` | the same four below `/v1/team/`: `/v1/team/playbooks`, `/v1/team/playbook`, `/v1/team/runs`, `/v1/team/run` | `routes.rs` |
 | `plugins`, `tools`, `tool-answer`: `task`, `wait` | `/api/plugins`, `/v1/team/tools`, `/v1/team/queried` | `app.rs`, `routes.rs` |
+| `favourites`: only for a person with their own key or browser | `/api/favourites` | `favourites.rs` |
 | `keys`, `logins` | `/api/keys`, `/api/logins` | `app.rs`, `login.rs` |
 | `ways`, `start-text` | `/api/start`, `/v1/start` | `start.rs`, `app.rs` |
 
@@ -49,7 +50,7 @@ An action has an address of its own, and not one address for all with the action
 | --- | --- |
 | `page.save`: `saw`, and one of `text`, `parts`, `edits` | `/api/page/save`, and `/v1/team/push` without a task |
 | `page.set`: one property, `was` and `now` | `/api/page/field` |
-| `page.move`: `to`, `saw` | nothing. The rules are in `keep-identity`, also what an agent may not move |
+| `page.move`: `to`, `saw`, `from` (the address that was seen, also with `id`), `below` (all below it too), `try` (writes nothing) | nothing. The rules are in `keep-identity`, also what an agent may not move. A move makes no new version, so without `from` two moves at once would both be done. The try tells of `needs_yes` before the move |
 | `page.trash`, `page.restore` | `/api/page/trash`, `/api/page/back`, `/api/trash/back` |
 | `page.decide`, `page.comment`, `page.settle` | `/v1/team/review`, `/api/decide`, `/api/comment`, `/api/settle` |
 | `page.still_right`, `page.seen` | `/api/page/still`, `/api/page/seen`, `/v1/team/seen` |
@@ -64,6 +65,7 @@ An action has an address of its own, and not one address for all with the action
 | `key.add`, `key.end`, `login.end` | `/api/keys/add`, `/api/keys/end`, `/api/logins/end` |
 | `login.computer`, `login.agent` | `/v1/login/computer`, `/v1/login/agent` |
 | `join.look`, `join.allow`, `join.refuse` | `/api/join`, `/api/join/allow`, `/api/join/refuse` |
+| `favourite.keep`: only for a person with their own key or browser. It names the page by `id`, so it follows a move | `/api/favourites/keep` |
 | `space.add` | the `POST` of `/v1/spaces` |
 
 `join.look` is an action, because each wrong code counts. The types of the actions lie in `crates/team/src/shapes`, where most of them are today, so that the command line uses the very same ones.
@@ -77,7 +79,7 @@ Nothing is released, so no old one has to live on for strangers. What decides is
 | When | Which |
 | --- | --- |
 | As soon as the command line uses the actions | 24: the 22 below `/v1/team/` that no page uses, and the two of `/v1/login/` |
-| With the old app | The other 15 below `/v1/team/`, the old forms of `/v1/members`, `/v1/members/role`, `/v1/start` and `POST /v1/spaces`, and all 41 below `/api` |
+| With the old app | The other 15 below `/v1/team/`, the old forms of `/v1/members`, `/v1/members/role`, `/v1/start` and `POST /v1/spaces`, and all 43 below `/api` |
 
 It is not worth moving the scripts of the old app, because `build-the-app-on-a-client` replaces them. Until then an old address calls the same function as the new one, in one file marked `not a precedent`. A check has the list of them, and it may only get shorter. The program is not released with one of them.
 
@@ -86,21 +88,24 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 ## Answers
 
 - **An action answers shortly:** `commit`, and for each page `id`, `key`, `version`. Then what this action alone has to say, such as `joined` or `suggested`. The content is read with a read. So an answer stays below 64 KB and can be kept.
-- **A page** is always `id`, `key`, and `version` where one is meant. `moved_from` comes only if a read used an older address. A change by an older address is refused, as `keep-identity` says, because the rights hang on the address. With an `id`, the server finds the address of now first and then checks the rights there.
+- **A page** is always `id`, `key`, and `version` where one is meant. `moved_from` comes only if a read used an older address. A change by an older address is refused, as `keep-identity` says, because the rights hang on the address. The refusal is `moved`, with the `id` and the new `key`. With an `id`, the server finds the address of now first and then checks the rights there. If a new page took the older address, that address means the new page.
+- **An `id`** looks like `F1042-3-K9F2`. The capital shows that it is no key. Each fact has one, except an edit in a vault that is not committed yet, so it can be missing. In `rests_on` it is worked out for the answer: only key and version are stored.
+- **In a past view,** `key`, `rests_on` and `moved_from` are those of that date. Nothing tells of a later move.
+- **An address that another page left** is taken only with an explicit `anew`, in `page.save` and `task.hand_in`.
 - **How a version was made** is `made`, in the form of `keep-identity`: `page.save` and `task.hand_in` take it, and `page` gives it.
 - **A list** has `complete`, `next`, `upto`, and `unreadable` if there is something. `total` only where it is known without more work.
 - **`next`** holds the last entry and a hash of the question, so it fits no other question. It is given back as `cursor`. It has no time limit, and after a change the list goes on behind that entry.
 - **`X-Factkeep-Min-Commit: 812`** on a read waits at most 2 seconds until the index stands there, and then refuses as `behind`, with 503. A commit that the store never had is `unknown_commit`. It is a header, so the address and its mark stay the same.
 - **News are hints:** a space, keys and a commit, and never a title, a text or a name of a person. What they do is in `save-the-index`. One line serves all spaces of a browser, so this address has no space in front.
 - **A cut text** has `cut` and `next_from`, as the tools say it today.
-- **An unknown name** gives `unknown_name` with `name`, `kind` and `nearest`. Near means: the same after folding capitals and accents, or at most two letters away and at most a third of the word. It is one pure function in `crates/core`, about 30 lines. An unknown field of a request goes the same way, with the fields that the type has.
+- **An unknown name** gives `unknown_name` with `name`, `kind` and `nearest`. Near means: the same after folding capitals and accents, or at most two letters away and at most a third of the word. Two letters that changed places count as one. It is one pure function, `nearest` in `crates/core`, and it comes from `describe-properties`. An unknown field of a request goes the same way, with the fields that the type has.
 - A property that a page does not have is a hint, and no refusal: see `describe-properties`.
 
 ## Marks for reads
 
 The `ETag` is a hash of the answer. The version of the page is not enough: a yes, a comment, a new title of a linked page and a moved source all change the answer and not the version.
 
-So the first form saves the way over the line and not the work. `save-the-index` can remember for a person and an address: at commit 812 the hash was this. Then the same commit means the same hash without any work, and nothing outside changes.
+So this saves the way over the line and not the work. The hash is made from the answer each time. Nobody remembers it for a commit, because an answer also depends on the role and on the time, such as a day to look again. If measuring shows that this costs too much, we look again.
 
 `Cache-Control: no-store` stays. The other way, `no-cache`, asks each time too, but lets the browser write the page to its disk. So the client keeps answer and mark in memory, and sends the mark itself.
 
