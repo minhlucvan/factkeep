@@ -26,7 +26,7 @@ mod store;
 mod task;
 mod time;
 mod tip;
-mod tree;
+pub mod tree;
 pub mod wire;
 
 pub use address::{Address, Before, FactId, InvalidId, Meant};

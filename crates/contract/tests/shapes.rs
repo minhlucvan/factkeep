@@ -92,6 +92,7 @@ fn where_things_stand() {
         json!({"make": {"at": "teas"}}),
         json!({"make": {"at": "teas", "anew": true}}),
         json!({"shortcut": {"at": "desk/teas", "to": "teas"}}),
+        json!({"shortcut": {"at": "desk/teas", "to": "teas", "anew": true}}),
         json!({"trash": {"at": "teas"}}),
         json!({"bring_back": {"item": ITEM}}),
         json!({"bring_back": {"item": ITEM, "to": "drinks"}}),
