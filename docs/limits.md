@@ -59,8 +59,8 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A public date stays when you change a value by hand.** The commands clear it. In your editor, correct the date in the note as well, or `--public-by` shows the new value too early.
 - **A new value clears the warning of a note with links.** If a note names its sources as links, such as `[[hosting]]`, Factkeep takes a new value as worked out from the newest versions. It cannot know whether you really looked at them. Other edits keep the warning.
 - If the program is killed in the middle of a write, the next command of Factkeep puts the notes back as they were before, unless Git had already made the commit. A note that someone changed since then stays as it is: look at `git status`, and commit or undo it.
-- `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
-- If you rename a file, its key changes and its history starts again, unless the note has a `key` field.
+- `factkeep mv` does not rewrite links inside Markdown text.
+- If you rename a file by hand, its key changes and its history starts again, unless the note has a `key` field or the vault [follows renames](existing-notes.md#notes-that-you-move-by-hand).
 - Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.
 - An unknown word in `status` is reported only if the note also has a field that belongs to Factkeep. Else the note is taken for a page.
 
@@ -175,6 +175,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 - **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
 - **Linux and Windows.** We have used Factkeep only on macOS. The tests last ran on the other two on 26 December 2026. Spaces, folders in step, questions, Today, the journal and small edits came later and have never run there.
+- **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was used only in Chromium, on macOS.
 - **An agent program other than Claude Code** in the whole way, such as Codex.
 - **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.

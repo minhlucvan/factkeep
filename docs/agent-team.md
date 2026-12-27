@@ -334,17 +334,7 @@ claude mcp add --transport http factkeep http://127.0.0.1:4600/mcp --header 'Aut
 FACTKEEP_KEY=$WRITER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 ```
 
-The agent has the [tools for facts](for-agents.md#mcp-server) and seven for the team:
-
-| Tool | What it does |
-| --- | --- |
-| `inbox` | Shows the tasks that the agent holds and those it can claim |
-| `claim` | Takes a task and gives its goal, its inputs with their texts, and what was learned before |
-| `read` | Reads a document, or a file in it, and says what a person decided about that version |
-| `push` | Gives back documents, facts and what was learned, and ends the task |
-| `assign` | Asks for new tasks |
-| `hold` | Asks for more time, asks a person, or gives a task up |
-| `query` | Asks a tool that the team added, and gives its answer |
+The agent has six tools for facts and eight for the team. [For agents](for-agents.md#over-mcp) lists them.
 
 Several copies can work with one key at once. Each claim belongs to the copy that made it.
 
