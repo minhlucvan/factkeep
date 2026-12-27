@@ -2303,6 +2303,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "pages": {
+            "description": "The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no\nid of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "properties": {
             "description": "What the fields of the pages mean. A field without an entry is shown as it is.",
             "items": {
@@ -2565,12 +2572,41 @@
             "description": "Never changes, and is never used again in this collection.",
             "type": "string"
           },
+          "max": {
+            "description": "The most that its numbers should be.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "means": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Means"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is for programs, whatever people call it."
+          },
+          "min": {
+            "description": "The least that its numbers should be.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "name": {
             "description": "What people read. Without it they read `field`.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "only_one": {
+            "description": "Whether no two pages should have the same value.",
+            "type": "boolean"
           },
           "other_side": {
             "description": "What the pages at the other end call the pages that link to them, such as \"Varieties\".",
@@ -2593,6 +2629,13 @@
               }
             ],
             "description": "What its values are, if a person said so. Else the values suggest it."
+          },
+          "unit": {
+            "description": "The unit of its numbers, such as `EUR`. The pages hold only the number.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "was": {
             "description": "Older words. A page that has one of them has the property.",
@@ -7190,6 +7233,41 @@
           "protocol"
         ],
         "type": "object"
+      },
+      "Means": {
+        "description": "What a property is for programs. Each is there at most once in a collection.",
+        "oneOf": [
+          {
+            "const": "when",
+            "description": "The day of it, or the first one.",
+            "type": "string"
+          },
+          {
+            "const": "until",
+            "description": "Its last day.",
+            "type": "string"
+          },
+          {
+            "const": "who",
+            "description": "Who it is about.",
+            "type": "string"
+          },
+          {
+            "const": "status",
+            "description": "How far it is.",
+            "type": "string"
+          },
+          {
+            "const": "amount",
+            "description": "How much it is.",
+            "type": "string"
+          },
+          {
+            "const": "part_of",
+            "description": "The page that it is a part of.",
+            "type": "string"
+          }
+        ]
       },
       "MemberLine": {
         "description": "One person or agent.",
