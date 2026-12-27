@@ -1,6 +1,7 @@
 //! The reads that give a list part by part.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use axum::Extension;
@@ -15,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::api::lists::{Part, Question, cut, few};
-use crate::api::reads::changed::{Before, ChangedPage, Wrote, what_changed};
+use crate::api::reads::changed::{Before, ChangedPage, Seen, Wrote, what_changed};
 use crate::api::reads::{on, search};
 use crate::api::unknown;
 use crate::caller::Caller;
@@ -467,20 +468,15 @@ pub(crate) async fn today(
             };
             let place = |one: &News| LastOfDay::News(one.at(), one.about().clone());
             let news = first(&question, day.news, most, is_later, place)?;
-            // After a backup the store can be behind what they saw, and then it does not count.
-            let seen_values =
-                server.folder.keys().all_values_seen(&caller.key.workspace, &caller.key.name)?;
-            let values = |page: &Key| {
-                seen_values.get(page).copied().filter(|upto| *upto <= day.upto).unwrap_or_default()
-            };
+            let values = server.folder.keys().all_values_seen(&caller.key.workspace, &caller.key.name)?;
+            let seen = Rc::new(Seen { pages: seen, values, newest: day.upto });
             read.news = Some(news.named(caller, |one| match one {
                 News::Answer { page, .. } => {
                     let page = BTreeSet::from([page.key.clone()]);
                     About { called: page.clone(), looks: page, wrote: None }
                 }
                 News::Page { page, trashed, .. } => {
-                    let upto = seen.of(&page.key, day.upto).max(values(&page.key));
-                    let wrote = Wrote { page: page.clone(), before: Before::Seen(upto) };
+                    let wrote = Wrote { page: page.clone(), before: Before::Seen(Rc::clone(&seen)) };
                     About {
                         looks: BTreeSet::from([page.key.clone()]),
                         wrote: (!trashed).then_some(wrote),

@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    At, Dependency, Drafted, Expected, Fact, FactId, Key, Meant, Period, Record, Status, Store, StoreError,
-    Version, Write, belongs_to_tasks,
+    At, Dependency, Drafted, Expected, Fact, FactId, Key, Meant, Period, Recipe, Record, Status, Store,
+    StoreError, Version, Write, belongs_to_tasks,
 };
+
+use factkeep_core::no_key_in_a_recipe;
 
 use crate::locks::unlocked;
 use crate::scopes::{held_here, in_scope};
@@ -16,12 +18,12 @@ const TRIES: usize = 10;
 impl<S: Store> Facts<S> {
     /// Adds a fact under a key that has none.
     pub async fn add(&self, key: Key, fields: Fields, dry_run: bool) -> Result<Written, Error> {
-        self.apply(&[Change { key, saw: None, anew: false, set: fields }], dry_run).await
+        self.apply(&[Change { key, saw: None, anew: false, set: fields, made: None }], dry_run).await
     }
 
     /// Changes the given fields of the version its author saw.
     pub async fn set(&self, key: Key, saw: Version, fields: Fields, dry_run: bool) -> Result<Written, Error> {
-        self.apply(&[Change { key, saw: Some(saw), anew: false, set: fields }], dry_run).await
+        self.apply(&[Change { key, saw: Some(saw), anew: false, set: fields, made: None }], dry_run).await
     }
 
     /// Makes a fact rest on a source too. If it already does, the version is brought up to date.
@@ -47,7 +49,8 @@ impl<S: Store> Facts<S> {
             sources.push(source);
         }
         let set = Fields { rests_on: Some(sources), ..Fields::default() };
-        self.apply(&[Change { key: key.clone(), saw: Some(record.version), anew: false, set }], dry_run).await
+        let change = Change { key: key.clone(), saw: Some(record.version), anew: false, set, made: None };
+        self.apply(&[change], dry_run).await
     }
 
     /// Writes a batch as one commit. Facts in it may rest on each other.
@@ -162,7 +165,7 @@ impl<S: Store> Facts<S> {
             if as_proposals && now.is_none_or(|now| now.fact != fact) {
                 fact.status = Status::Proposed;
             }
-            plan.push(change.key.clone(), now, fact);
+            plan.push(change.key.clone(), now, fact, change.made.clone());
         }
         plan.check_versions()?;
         let place: BTreeMap<&Key, usize> = changes.iter().map(|change| &change.key).zip(0..).collect();
@@ -220,18 +223,15 @@ impl<S: Store> Facts<S> {
 /// Refuses what a store would refuse, and what only a team may change.
 fn allowed(writes: &[Write], of_a_team: impl Fn(&Key) -> bool) -> Result<(), Error> {
     // The names stand here one by one, so that a new field does not compile before someone has decided about it.
-    for Write { key, fact: _, from, anew: _, made } in writes {
+    for Write { key, fact: _, from, anew: _, made: _ } in writes {
         if let Some(key) = from.iter().chain([key]).find(|key| of_a_team(key)) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
             )));
         }
-        if made.is_some() {
-            return Err(Error::Invalid(format!(
-                "the write of `{key}` brings a recipe, and no command does that yet"
-            )));
-        }
     }
+    // First of all, so that no other message can repeat what stands there.
+    writes.iter().try_for_each(no_key_in_a_recipe)?;
     Ok(writes.iter().try_for_each(Write::check)?)
 }
 
@@ -260,13 +260,13 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
-    fn push(&mut self, key: Key, now: Option<&Record>, fact: Fact) {
+    fn push(&mut self, key: Key, now: Option<&Record>, fact: Fact, made: Option<Recipe>) {
         let changed = now.is_none_or(|now| now.fact != fact);
         let version = Version(self.last(&key, now.map(|now| now.version)).0 + u64::from(changed));
         self.expect(key.clone(), now.map(|now| now.version));
         self.facts.push(WrittenFact { key: key.clone(), version, changed });
         let is_anew = self.left.contains_key(&key);
-        let write = Write::new(key, fact);
+        let write = Write { made, ..Write::new(key, fact) };
         self.writes.push(if is_anew { write.anew() } else { write });
     }
 

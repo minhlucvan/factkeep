@@ -10,6 +10,7 @@ mod search;
 mod take;
 mod words;
 
+pub(crate) use derive::Derived;
 pub(crate) use file::Index;
 pub(crate) use follow::{Behind, Bell, Follower};
 pub(crate) use lines::{Known, Line};

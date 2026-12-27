@@ -81,11 +81,14 @@ pub(crate) struct Known {
     /// Why nothing of this page may touch the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trouble: Option<String>,
+    /// Where the page stands now, if that is no place of this part of the folder. Nothing goes from one to the other then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out: Option<Key>,
 }
 
 impl Known {
     pub fn new(key: Key, version: Option<Version>) -> Self {
-        Self { key, version, page: None, both: None, joining: None, trouble: None }
+        Self { key, version, page: None, both: None, joining: None, trouble: None, out: None }
     }
 }
 

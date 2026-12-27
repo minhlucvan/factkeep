@@ -154,6 +154,111 @@ fn a_new_price_shows_at_once_and_a_person_says_that_the_page_is_still_right() {
     decided.refused(409, "conflict");
 }
 
+/// The price goes to another place and changes there. Its old place can go to something else.
+#[test]
+fn a_page_holds_on_to_a_source_that_moved() {
+    for is_given_away in [false, true] {
+        let world = World::new();
+        let ana = Person::new(&world.server, &world.ana);
+        let commit = |body: Value| world.server.post(&world.bo, "/v1/store/commit", &body).is(200);
+        let (old, new) = ("prices/milk", "old/milk");
+        let price = |value: f64| json!({"value": value, "kind": "asserted", "status": "proposed"});
+        commit(json!({
+            "writes": [{"key": new, "from": old, "fact": price(1.2)}],
+            "expected": [{"key": old, "version": 1}, {"key": new}],
+        }));
+        if is_given_away {
+            commit(json!({
+                "writes": [{"key": old, "fact": price(7.0), "anew": true}], "expected": [{"key": old}],
+            }));
+        }
+        let page = ana.open(SHOP);
+        assert_eq!((&page["moved"], &page["values"]), (&json!([]), &json!([])), "a move alone is no news");
+        assert_eq!((&page["rests_on"], &page["approved"]["look"]), (&json!([new]), &json!(false)));
+
+        world.set(new, Some(1), &json!(1.5), "proposed");
+        let page = ana.open(SHOP);
+        assert_eq!(page["moved"], json!([source(new, 2)]));
+        let value = &page["values"][0];
+        assert_eq!((&value["key"], &value["now"]), (&json!(new), &json!("1.50")));
+        assert_eq!(ana.still(&page).is(200).json()["version"], 2);
+        let last = world.history(SHOP).pop().unwrap();
+        assert_eq!(last["fact"]["rests_on"], json!([source(new, 2)]));
+        assert_eq!(last["fact"]["value"]["_artifact"]["cites"][0]["key"], new);
+        assert_eq!(text(&last), TEXT.replace("1.20", "1.50"));
+        // From here on it goes as with any other source.
+        world.set(new, Some(2), &json!(1.6), "proposed");
+        assert_eq!(ana.open(SHOP)["values"][0]["now"], "1.60");
+    }
+}
+
+/// All that the app says of a page is about where it stands, and not about where its last version was written.
+#[test]
+fn a_page_that_moved_is_at_home_where_it_stands() {
+    let choices = |page: &Value| -> Vec<Value> {
+        let list = page["properties"]["list"].as_array().unwrap();
+        list.iter().filter(|one| one["choice"] == true).map(|one| one["name"].clone()).collect()
+    };
+    for to in ["shops/shop", "handbook/shop"] {
+        let world = World::new();
+        let ana = Person::new(&world.server, &world.ana);
+        let place = to.split_once('/').unwrap().0;
+        for (number, day) in ["Monday", "Monday", "Friday", "Friday"].iter().enumerate() {
+            let text = format!("---\nopen: {day}\n---\nWords\n");
+            let page = json!({"_artifact": {"title": "Another", "body": {"markdown": text}}});
+            world.set(&format!("{place}/n{number}"), None, &page, "proposed");
+        }
+        assert_eq!(choices(&ana.open(SHOP)), [] as [Value; 0]);
+        let decision = |of: &str| format!("sys/reviews/{of}/decision");
+        let said = world.history(&decision(SHOP)).pop().unwrap()["fact"].clone();
+        let page = world.history(SHOP).pop().unwrap()["fact"].clone();
+        let ask = json!({
+            "writes": [
+                {"key": to, "from": SHOP, "fact": page},
+                {"key": decision(to), "from": decision(SHOP), "fact": said},
+            ],
+            "expected": [
+                {"key": SHOP, "version": 1}, {"key": to},
+                {"key": decision(SHOP), "version": 1}, {"key": decision(to)},
+            ],
+        });
+        world.server.post(&world.ana, "/v1/store/commit", &ask).is(200);
+        assert_eq!(ana.open(SHOP)["key"], to, "the old address leads on");
+        // Another page takes the old place, and a person says no to it.
+        let other = json!({"_artifact": {"title": "Another", "body": {"markdown": "Words\n"}}});
+        let ask = json!({
+            "writes": [{"key": SHOP, "anew": true, "fact": {"value": other, "kind": "asserted", "status": "proposed"}}],
+            "expected": [{"key": SHOP}],
+        });
+        world.server.post(&world.bo, "/v1/store/commit", &ask).is(200);
+        let no = json!({"key": SHOP, "saw": 2, "act": "refuse", "text": "Not here"});
+        world.server.post(&world.ana, "/v1/team/review", &no).is(200);
+
+        let page = ana.open(to);
+        assert_eq!((&page["key"], choices(&page)), (&json!(to), vec![json!("open")]));
+        if to == "handbook/shop" {
+            // The yes from before does not count among the rules.
+            assert_ne!(page["standing"], "approved", "{page}");
+            ana.yes(to, 1).is(200);
+        }
+        let page = ana.open(to);
+        assert_eq!((&page["standing"], &page["approved"]["version"]), (&json!("approved"), &json!(1)));
+
+        world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+        let now = ana.still(&ana.open(to)).is(200).json();
+        assert_eq!(
+            (&now["key"], &now["version"], &now["standing"]),
+            (&json!(to), &json!(2), &json!("approved"))
+        );
+        // Of a page among the rules, agents get the one with the yes.
+        let mut newer = world.history(to).pop().unwrap()["fact"]["value"].clone();
+        newer["_artifact"]["title"] = json!("The new shop");
+        world.write(to, Some(2), &newer, "proposed", &json!([source("prices/milk", 2)]));
+        let gets = if to == "handbook/shop" { 2 } else { 3 };
+        assert_eq!(ana.open(to)["approved"]["agents_get"], gets);
+    }
+}
+
 /// Nobody confirms a value that they did not read.
 #[test]
 fn what_moved_while_someone_read_is_not_confirmed() {

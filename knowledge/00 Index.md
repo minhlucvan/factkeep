@@ -17,7 +17,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
-- [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (proposed)
+- [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)

@@ -160,6 +160,10 @@ fn a_page_that_moved_says_where_it_was() {
     moved.addresses = vec![left("teas/zhu", 2), left("teas/green/zhu", 3)];
     let earlier = Derived::of(&moved).earlier;
     assert_eq!(earlier, [(key("teas/zhu"), Version(2)), (key("teas/green/zhu"), Version(3))]);
+    // A link on it can have been written at each of its places.
+    moved.fact = record("old/zhu", &page("Zhu", "[x](next.md)")).fact;
+    let links = &Derived::of(&moved).links["next.md"];
+    assert_eq!(*links, ["old/next", "teas/next", "green/next"].map(str::to_owned).into());
 }
 
 /// From the file must come what went into it: also the difference between nothing and two quotation marks, a name that
@@ -169,7 +173,8 @@ fn a_small_line_comes_back_as_it_was() {
     let text = "---\na:\nb: \"\"\nc: [x, \"1\"]\nd: []\na: again\nraw: {x: 1}\nn: 007\n---\n";
     let file = from_file("Teas/Zhu.md");
     let artifact = Artifact { from_file: Some(file), ..page("Zhú", text) };
-    let small = Derived::of(&record("teas/zhu", &artifact)).small.unwrap();
+    let mut small = Derived::of(&record("teas/zhu", &artifact)).small.unwrap();
+    small.left = vec![(key("old/zhu"), Version(3)), (key("older/zhu"), Version(3))];
     assert_eq!(small.fields, fields(text));
     assert_eq!(small.fields.len(), 7);
     let kept = serde_json::to_string(&small).unwrap();

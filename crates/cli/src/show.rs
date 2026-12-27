@@ -271,7 +271,7 @@ pub fn written(written: &Written) -> String {
 }
 
 pub fn moved(moved: &Moved) -> String {
-    let Moved { written, went, along, needs_yes, still_stale } = moved;
+    let Moved { written, went, along, needs_yes, still_stale, files } = moved;
     let row = |(went, now): (&Went, &WrittenFact)| {
         let done = if written.commit.is_some() { "moved" } else { "would move" };
         vec![went.from.to_string(), went.to.to_string(), format!("version {}", now.version.0), done.into()]
@@ -289,6 +289,15 @@ pub fn moved(moved: &Moved) -> String {
     }
     if !still_stale.is_empty() {
         let _ = writeln!(text, "still stale, built on an older version: {}", names(still_stale));
+    }
+    if !files.is_empty() {
+        let files: Vec<_> = files.iter().map(|path| visible(path)).collect();
+        let _ = writeln!(
+            text,
+            "also a file in a folder, which {} along when the folder is next compared: {}",
+            if written.commit.is_some() { "goes" } else { "would go" },
+            files.join(", ")
+        );
     }
     for warning in &written.warnings {
         let _ = writeln!(text, "warning: {}", visible(warning));

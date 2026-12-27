@@ -115,6 +115,19 @@ impl Shelf {
         self.write(Write::new(key(to), same).moved_from(key(from)), &[from, to]);
     }
 
+    /// Moves a page, with what people decided about it.
+    pub(crate) fn go(&self, from: &str, to: &str) {
+        let both = [(key(from), key(to)), (Review::decision_key(&key(from)), Review::decision_key(&key(to)))];
+        let (mut writes, mut seen) = (Vec::new(), Vec::new());
+        for (from, to) in both {
+            let Some(page) = self.now(from.as_str()) else { continue };
+            writes.push(Write::new(to.clone(), page.fact).moved_from(from.clone()));
+            seen.push(Expected { key: from, version: Some(page.version) });
+            seen.push(Expected { key: to, version: None });
+        }
+        block_on(self.store.commit(writes, seen, Author::default())).unwrap();
+    }
+
     pub(crate) fn decide(&self, name: &str, act: Act) {
         let now = self.now(name).unwrap();
         let review = Review { act, at: None, by: "people/ana".into(), seal: None };

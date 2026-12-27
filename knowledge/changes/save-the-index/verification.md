@@ -294,6 +294,31 @@ The code was there since 2.1 and 2.3, so these tests passed at once and there is
 
 `cargo test -p factkeep-server`: 107 passed, 1 ignored. `cargo test -p factkeep --test server`: 478 passed, 73 ignored. `cargo test -p factkeep --test documents`: 15 passed.
 
+### Pages that move, joined with the index
+
+`c0cbeba` changed the lists of before, which 2.3 had replaced. Its six new tests of those lists ask the lines of the index now, in `index/lines/tests.rs`, and `moved.rs`, `after_a_move.rs` and `kept.rs` came over as they were. None is dropped.
+
+Two mistakes stood in no conflict:
+
+- A folder at the side asked the lists whether anything of it was left. A save could wait two seconds for that, or the favourite kept its old address. It asks the store now
+- Today looked up by address what a person had seen, and that is kept by id since then
+
+The first run found eleven tests of the file that filled a table with one value too few, and a helper that failed if SQLite removed a file while it read the folder. Both are mistakes in tests.
+
+After that, on this code:
+
+```text
+$ cargo test -p factkeep-server
+test result: ok. 114 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test server
+test result: ok. 500 passed; 0 failed; 86 ignored
+test result: ok. 500 passed; 0 failed; 86 ignored
+$ cargo test -p factkeep --test documents
+test result: ok. 15 passed; 0 failed; 0 ignored
+```
+
+13 breaks on purpose, in what was written for the merge. The tests caught 12. "What is seen after a backup counts" was not caught, and has a test of its own now, so there are 115 tests of the server crate.
+
 ## Not run
 
 - What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open

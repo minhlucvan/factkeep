@@ -127,8 +127,8 @@ impl Seal {
         Ok(Self { key, store })
     }
 
-    /// Seals a review that is about to become `version` of `key`. `about` is the exact record it rests on. An approval
-    /// also names the exact facts under that record, in `under`.
+    /// Seals a review that is about to become `version` of `key`. `about` is the exact record it rests on, and nothing
+    /// else is in its links. An approval also names the exact facts under that record, in `under`.
     pub fn close(
         &self,
         key: &Key,
@@ -147,6 +147,9 @@ impl Seal {
 
     /// Whether this app sealed a review of exactly this record, at this version of its key. If so, this is the `under`
     /// it was sealed with, and the caller compares that with what is there now.
+    ///
+    /// Both can have moved since. So `stored` comes from a history, where it has the key at which it was written, and the
+    /// key of `about` is the one in the link. That the link means `about` is for the caller to know.
     pub fn holds(&self, stored: &Record, about: &Record) -> Option<String> {
         let mut review = Review::read(&stored.fact)?.ok()?;
         let seal = review.seal.take()?;
@@ -166,7 +169,7 @@ impl Seal {
             key,
             version,
             fact,
-            &about.key,
+            fact.rests_on.first().map(|link| &link.key),
             about.version,
             &about.fact,
             under,

@@ -1,5 +1,6 @@
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::artifact::bad_hash;
 use crate::{CommitId, Dependency, Key, Timestamp, path_problem};
@@ -11,7 +12,7 @@ pub const MAX_RECIPE: usize = 4_000;
 ///
 /// It stands beside the fact and not in it: the same result, made again, is no new version.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-#[serde(tag = "how", rename_all = "lowercase", deny_unknown_fields)]
+#[serde(remote = "Self", tag = "how", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Recipe {
     /// It was worked out from the facts that it rests on.
     Formula {
@@ -39,6 +40,25 @@ pub enum Recipe {
         /// The run.
         run: Key,
     },
+    /// What a past view says of a recipe that names something which the view does not show. Nobody can write it.
+    Hidden {
+        /// Which of the others it is.
+        was: How,
+    },
+}
+
+/// The kinds of a [`Recipe`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum How {
+    /// A formula.
+    Formula,
+    /// A query.
+    Query,
+    /// A script.
+    Script,
+    /// A step of a playbook.
+    Step,
 }
 
 /// What a query saw.
@@ -66,6 +86,27 @@ pub enum Script {
     },
 }
 
+impl Serialize for Recipe {
+    fn serialize<S: Serializer>(&self, into: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, into)
+    }
+}
+
+impl<'de> Deserialize<'de> for Recipe {
+    /// What is wrong is said without a word of what came: the address of a source can hold a login, and someone can put it
+    /// into any field.
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        Self::deserialize(from).map_err(|_| {
+            D::Error::custom(
+                "the recipe cannot be read, and is not repeated here. It is one of these: \
+                 {\"how\": \"formula\", \"words\"}, {\"how\": \"query\", \"words\", \"ran\"}, {\"how\": \"script\", \
+                 \"script\"}, or {\"how\": \"step\", \"playbook\", \"step\", \"run\"}, where `ran` is \
+                 {\"commit\": 7} or {\"time\": \"2026-03-01T09:00:00Z\"}",
+            )
+        })
+    }
+}
+
 impl Recipe {
     /// Each text that a person or a program wrote freely, with the name of its field. Whoever takes a recipe in looks here
     /// for a login.
@@ -73,9 +114,37 @@ impl Recipe {
         match self {
             Self::Formula { words } | Self::Query { words, .. } => vec![("words", words)],
             Self::Script { script: Script::File { path, .. } } => vec![("path", path)],
-            Self::Script { script: Script::Fact(_) } => Vec::new(),
+            Self::Script { script: Script::Fact(_) } | Self::Hidden { .. } => Vec::new(),
             Self::Step { step, .. } => vec![("step", step)],
         }
+    }
+
+    /// Which kind it is.
+    pub fn how(&self) -> How {
+        match self {
+            Self::Formula { .. } => How::Formula,
+            Self::Query { .. } => How::Query,
+            Self::Script { .. } => How::Script,
+            Self::Step { .. } => How::Step,
+            Self::Hidden { was } => *was,
+        }
+    }
+
+    /// The version of another fact that it names: the script, or the playbook.
+    pub fn names(&self) -> Option<&Dependency> {
+        match self {
+            Self::Script { script: Script::Fact(link) } | Self::Step { playbook: link, .. } => Some(link),
+            _ => None,
+        }
+    }
+
+    /// The same recipe with another key for what [`names`](Self::names) gives. The fact can have moved.
+    #[must_use]
+    pub fn with_key(mut self, key: Key) -> Self {
+        if let Self::Script { script: Script::Fact(link) } | Self::Step { playbook: link, .. } = &mut self {
+            link.key = key;
+        }
+        self
     }
 
     /// What is wrong with it and what to do, or `None`.
@@ -96,6 +165,9 @@ impl Recipe {
                     |_| "`path` is not the path of a file inside a folder: write one such as `tools/sum.py`",
                 );
                 wrong.map(str::to_owned).or_else(|| bad_hash(sha256))
+            }
+            Self::Hidden { .. } => {
+                Some("only a past view says `hidden`: say what made it, or leave the recipe out".into())
             }
             _ => None,
         }
@@ -134,10 +206,24 @@ mod tests {
             file("", &hash),
             file("../sum.py", &hash),
             file("/sum.py", &hash),
+            Recipe::Hidden { was: How::Script },
             file("sum.py", "abc"),
             file("sum.py", &"A".repeat(64)),
         ] {
             assert!(wrong.problem().is_some(), "{wrong:?}");
+        }
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_not_repeated() {
+        for wrong in [
+            serde_json::json!("zebra"),
+            serde_json::json!({"how": "zebra"}),
+            serde_json::json!({"how": "query", "words": "a", "ran": "zebra"}),
+            serde_json::json!({"how": "formula", "words": "a", "zebra": 1}),
+        ] {
+            let said = serde_json::from_value::<Recipe>(wrong).unwrap_err().to_string();
+            assert!(!said.contains("zebra") && said.contains("how"), "{said}");
         }
     }
 

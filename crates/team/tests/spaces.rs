@@ -18,6 +18,7 @@ over_both! {
     a_person_approves_the_rule_of_a_folder
     nobody_writes_who_is_in_the_team
     a_page_stays_the_file_that_it_was
+    a_page_that_is_a_file_stays_in_its_part
     only_the_keeper_says_which_file_a_page_is
     a_page_goes_to_another_folder_only_through_both_keepers
 }
@@ -189,4 +190,36 @@ fn a_page_stays_the_file_that_it_was<S: Store>(world: World<S>) {
     let page = world.get("notes/weekly").unwrap().fact;
     assert_eq!(page.value["_artifact"]["body"]["markdown"], "After");
     assert_eq!(page.value["_artifact"]["from_file"], json!(file));
+}
+
+/// Scenario: folder-sync: The page would leave its part
+fn a_page_that_is_a_file_stays_in_its_part<S: Store>(world: World<S>) {
+    keep(&world, RULE, "agents/admin");
+    let push = |name: &str, path: &str| {
+        let made = of_file(name, None, "Words", RULE, path);
+        world.push(&agent("admin"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+    };
+    push("notes/weekly", "Notes/Weekly.md");
+    push("notes/agents", "Notes/AGENTS.md");
+    let before = world.last();
+    // Not even the login that keeps the folder, and no person.
+    for who in [ana(), agent("admin"), agent("writer")] {
+        for (from, to, says) in [
+            ("notes/weekly", "other/weekly", "at or below `notes`"),
+            ("notes/agents", "notes/old/agents", "an order"),
+        ] {
+            let (writes, expected) = world.plan(from, to);
+            let refused = block_on(world.team.write(&who, writes, expected)).unwrap_err().to_string();
+            assert!(refused.contains(says), "{refused}");
+        }
+        // Nor by saying in the same write that it is no file any more.
+        let (mut writes, expected) = world.plan("notes/weekly", "other/weekly");
+        writes[0].fact.value["_artifact"].as_object_mut().unwrap().remove("from_file");
+        assert!(block_on(world.team.write(&who, writes, expected)).is_err());
+    }
+    assert_eq!(world.last(), before);
+    world.move_page("notes/weekly", "notes/old/weekly");
+    // A rule that no person approves any more moves no file.
+    world.judge(RULE, 1, Act::Refuse);
+    world.move_page("notes/old/weekly", "other/weekly");
 }

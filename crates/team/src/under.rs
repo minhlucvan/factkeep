@@ -186,7 +186,7 @@ impl<S: Store> Team<S> {
                 evidence: Some(vec![named(keep.question.to_string()), named(answer.by.clone())]),
                 ..Fields::default()
             };
-            let change = Change { key: key.clone(), saw: Some(keep.page), anew: false, set };
+            let change = Change { key: key.clone(), saw: Some(keep.page), anew: false, set, made: None };
             let prepared = match self.facts().prepare(&[change], who.role < Role::Approve).await {
                 Err(factkeep_app::Error::Conflict { .. }) => continue,
                 prepared => prepared?,

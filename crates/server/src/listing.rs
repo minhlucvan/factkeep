@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use factkeep_contract::{
-    Artifact, At, Author, Body, FactId, Folder, Key, Part as FolderPart, Store as _, Timestamp, Version,
-    is_views,
+    Artifact, At, Author, Body, FactId, Folder, Key, Part as FolderPart, Record, Store as _, Timestamp,
+    Version, is_views,
 };
 use factkeep_review::{FieldValue, Leads, Names, field, links, page_key};
 use pollster::block_on;
@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use crate::api::lists::{Part, Question, cut, few};
 use crate::caller::Caller;
 use crate::index::{Asked, Found, Index, Known, Line, Rank, line_with};
+use crate::kept;
 use crate::refused::Refused;
 
 /// How long a read waits for the index to have what was saved before it.
@@ -72,6 +73,13 @@ pub(crate) struct AtHand {
     written: Option<String>,
 }
 
+impl AtHand {
+    /// By what a person keeps it: a page by what it is, and a folder by its address.
+    pub(crate) fn name(&self) -> Key {
+        kept::name(self.page.as_ref().map(|page| &page.id), &self.key)
+    }
+}
+
 /// Where a link in a text leads.
 #[derive(JsonSchema, Serialize)]
 #[serde(untagged)]
@@ -93,7 +101,19 @@ pub(crate) enum LeadsTo {
         /// What the link says, if it could be several.
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<String>,
+        /// These pages, if one of them left the address that another one has now.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        one_of: Vec<CanMean>,
     },
+}
+
+/// A page that a link can mean.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct CanMean {
+    key: Key,
+    title: String,
+    /// Whether it is a text.
+    opens: bool,
 }
 
 /// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
@@ -206,7 +226,7 @@ pub(crate) fn having(caller: &Caller, words: &str) -> Result<Having, Refused> {
 /// is looked at, so a link to anything else is told like one to nothing. Nothing at all while the pages are not known.
 pub(crate) fn leads(
     caller: &Caller,
-    key: &Key,
+    record: &Record,
     page: &Artifact,
     text: &str,
 ) -> Option<BTreeMap<String, LeadsTo>> {
@@ -214,8 +234,11 @@ pub(crate) fn leads(
     if links.is_empty() {
         return Some(BTreeMap::new());
     }
-    let from = Names::new(key, &page.title, page.from_file.as_ref());
     let known = if_known(caller)?;
+    let line = known.pages.get(&record.key);
+    let line = line.filter(|line| record.id.as_ref() == Some(&line.id) && line.version == record.version);
+    let from = || vec![Names::new(&record.key, &page.title, page.from_file.as_ref())];
+    let from = line.map_or_else(from, |line| line.froms());
     let mut places = BTreeMap::new();
     let told = links.iter().filter_map(|(written, link)| {
         let to = |key: &Key, title: &str, opens: bool| LeadsTo::Page {
@@ -225,12 +248,23 @@ pub(crate) fn leads(
             heading: link.heading.as_ref().map(ToString::to_string),
         };
         let told = match places.entry(link.place()).or_insert_with(|| known.leads(link, &from)) {
-            Leads::Here => to(key, &page.title, true),
+            Leads::Here => to(&record.key, &page.title, true),
             Leads::To(key) => known.pages.get(key).map(|line| to(key, &line.title, line.opens))?,
             Leads::Unclear(many) => {
-                LeadsTo::Nowhere { to: (), many: *many, name: Some(link.name().to_owned()) }
+                let name = Some(link.name().to_owned());
+                LeadsTo::Nowhere { to: (), many: *many, name, one_of: Vec::new() }
             }
-            Leads::Nowhere if link.is_page => LeadsTo::Nowhere { to: (), many: 0, name: None },
+            Leads::OneOf(keys) => {
+                let can_mean = |key: &&Key| {
+                    let line = known.pages.get(*key)?;
+                    Some(CanMean { key: (*key).clone(), title: line.title.clone(), opens: line.opens })
+                };
+                let one_of = keys.iter().filter_map(can_mean).collect();
+                LeadsTo::Nowhere { to: (), many: keys.len(), name: Some(link.name().to_owned()), one_of }
+            }
+            Leads::Nowhere if link.is_page => {
+                LeadsTo::Nowhere { to: (), many: 0, name: None, one_of: Vec::new() }
+            }
             Leads::Nowhere => return None,
         };
         Some((written.clone(), told))
@@ -277,9 +311,14 @@ fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
     (page_key(&whole, name, false).as_str() == format!("x/{last}")).then_some(name)
 }
 
-/// These pages and folders as a list says them, in the same order. What is not there is left out.
+/// These pages and folders as a list says them, in the same order. What is not there is left out. A page can be named by
+/// what it is: see [`crate::kept`].
 pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refused> {
     let pages = &known(caller)?.pages;
+    let ids: BTreeMap<FactId, &Key> = keys.iter().filter_map(|key| Some((FactId::at(key)?, key))).collect();
+    let named = pages.iter().filter(|_| !ids.is_empty());
+    let named: BTreeMap<&Key, &Key> =
+        named.filter_map(|(key, line)| Some((*ids.get(&line.id)?, key))).collect();
     let line = |key: &Key| {
         let start = format!("{key}/");
         // Names that only begin alike, such as `teas-old`, can stand before what is below a place.
@@ -296,7 +335,7 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refuse
             written: name.map(str::to_owned),
         })
     };
-    Ok(keys.iter().filter_map(line).collect())
+    Ok(keys.iter().map(|key| named.get(key).copied().unwrap_or(key)).filter_map(line).collect())
 }
 
 /// Which place to look into.

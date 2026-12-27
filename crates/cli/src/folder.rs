@@ -415,6 +415,13 @@ impl<'a> Job<'a> {
             let title = format!("{} {}", if dry { would } else { done }, files(paths.len()));
             text += &list(&title, paths.iter().map(|path| visible(path)));
         }
+        let title = format!(
+            "{} {} along with",
+            if dry { "Would move" } else { "Moved" },
+            files(round.files_moved.len())
+        );
+        let moved = round.files_moved.iter().map(|(from, to)| format!("{} → {}", visible(from), visible(to)));
+        text += &list(&format!("{title} their pages"), moved);
         text += &format!("{} in step\n", files(round.in_step));
         let trash = visible(&self.state.join("trash").display().to_string());
         if !round.files_away.is_empty() && !dry {
@@ -453,7 +460,8 @@ impl<'a> Job<'a> {
         let json = json!({
             "folder": self.root, "dry_run": dry, "rule": round.rule, "rule_waiting": round.rule_waiting,
             "sent": round.sent, "written": round.written, "joined": round.joined,
-            "pages_away": round.pages_away, "files_away": round.files_away, "saved": round.saved,
+            "pages_away": round.pages_away, "files_away": round.files_away,
+            "files_moved": round.files_moved, "saved": round.saved,
             "in_step": round.in_step, "waits": waits.collect::<Vec<_>>(), "many_gone": round.many_gone,
             "many_changed": round.many_changed,
             "suggested": suggested.collect::<Vec<_>>(), "held": round.held, "again": round.again,
