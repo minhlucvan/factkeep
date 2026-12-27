@@ -11,11 +11,13 @@ mod nearest;
 mod past;
 mod plain;
 mod playbooks;
+mod power;
 mod renewed;
 mod review;
 mod runs;
 mod scopes;
 mod shape;
+mod sources;
 mod spread;
 mod staleness;
 mod surface;
@@ -27,7 +29,8 @@ mod triggers;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
-    blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts, weight,
+    artifacts, blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts,
+    weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use collections::{
@@ -48,6 +51,7 @@ pub use nearest::nearest;
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
+pub use power::has_power;
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
 pub use runs::{

@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Artifact, At, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, Task, Timestamp,
-    Version, Write,
+    Act, At, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, Task, Timestamp, Version,
+    Write,
 };
-use factkeep_core::{Approval, Standing, approval, standing};
+use factkeep_core::{Approval, Standing, approval, artifacts, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -147,8 +147,7 @@ impl<S: Store> Team<S> {
         }
         let histories = self.store().history(&[name.clone(), Review::decision_key(name)], At::Latest).await?;
         let [versions, decisions] = histories.as_slice() else { return Ok(Handbook::default()) };
-        let artifact = |record: &&Record| Artifact::read(&record.fact).is_some();
-        let versions: Vec<Record> = versions.iter().filter(artifact).cloned().collect();
+        let versions = artifacts(versions);
         let approved = match approval(&versions, decisions, by_a_person) {
             Approval::Version(version) => Some(version),
             Approval::Never | Approval::TakenBack => None,

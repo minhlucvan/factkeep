@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use factkeep_contract::{
     Artifact, Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept, is_views,
 };
-use factkeep_core::public_by;
+use factkeep_core::versions_public_by;
 
 use crate::load::{Wanted, flat};
 use crate::plain;
@@ -184,15 +184,9 @@ impl<S: Store> Facts<S> {
     pub async fn history(&self, key: &Key) -> Result<Vec<Record>, Error> {
         let mut loaded = self.load(Wanted::Keys(std::slice::from_ref(key)), true, 0).await?;
         let shown = match self.view {
-            // The rule names the newest version that qualifies. Take that one away and ask again for the one before.
             View::PublicBy(date) => {
-                let mut all = flat(&loaded.versions);
-                let mut shown = Vec::new();
-                while let Some(newest) = public_by(&all, date).into_iter().find(|record| record.key == *key) {
-                    all.retain(|record| record.key != *key || record.version < newest.version);
-                    shown.push(newest);
-                }
-                shown.reverse();
+                let mut shown = versions_public_by(&flat(&loaded.versions), date);
+                shown.retain(|record| record.key == *key);
                 shown
             }
             _ => loaded.versions.remove(key).unwrap_or_default(),

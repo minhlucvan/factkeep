@@ -203,6 +203,7 @@ impl Trace {
         let left = self.stretches.iter().filter_map(|stretch| stretch.left.as_ref());
         let address = |left: &Move| Address {
             key: left.from.clone(),
+            to: left.to.clone(),
             version: left.version,
             commit: left.commit,
             moved_at: left.moved_at,
