@@ -116,6 +116,8 @@ An agent MUST NOT move a page that has a yes, or that lies in a place with power
 - If the place of a result moved into a place with power, or was given away, the yes asks for a place, as it does today when something stands there.
 - A page that leaves the scope of a task is outside it from then on.
 
+**Favourites** stand in `keys.db` by address, one list for each person. A page is kept there by its id from now on, because an address could lead to a new page. When the server starts, each stored address of a page gets the id of the page that stands there, once, before anything can move. A folder has no id. So the move of a whole folder also changes its address in these lists, after the commit. If the server stops between the two, the folder is missing from the list, and nothing else is wrong. How far a person has looked at a page (`seen`) stands there by address too, and gets the id in the same way.
+
 ## 8. The stores
 
 | Store | How it keeps a move |
