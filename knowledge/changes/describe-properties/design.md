@@ -70,7 +70,7 @@ Facts that machines read may need a wall. So `collection.rules` can hold:
 
 A fact that is no page and does not fit cannot move into such a place, for a person either. Else a move would be the way around the wall.
 
-If a place moves, its rule goes along and keeps its yes, because it has power by its own name. So the wall never falls by a move, and nobody has to say yes again.
+If a place moves, its rule goes along and keeps its yes. The check for a rule does not ask whether the yes is younger than a move of a page above. So the wall never falls by a move, and nobody has to say yes again.
 
 **A gate reads a property as a person approved it.** The rule names an id, and what that is stands in `collection.views`, where the newest version counts. An agent could give the property `supplier` an older word that every page has, and the gate would find a value. So the gate takes the description as of the yes of the rule, or a later version of it that a person approved. If the newest one differs, the page says so to the person who is about to say yes. The price: after a person changes the word of such a property, the description needs a yes before pages with the new word pass.
 
@@ -118,7 +118,7 @@ A type is the page at `types/NAME`, at the top of the space and one step deep. T
 | `types/product/collection.views` | Its properties, and the views of all products | The newest version |
 | `types/product/collection.rules` | What a yes waits for | Only a version that a person approved |
 
-**What counts where** is agreed with `keep-one-tree` and stands in its design, section 8. `collection.views` has no power in any place, so its newest version counts, as in the handbook today. `collection.rules` has power in every place by its own name, so it needs a yes everywhere. Neither moves or goes to the trash by itself, only with its page.
+**What counts where** is agreed with `keep-one-tree` and stands in its design, section 8. `collection.views` counts in its newest version in every place, as in the handbook today. For a move and the trash it has the power of its place. `collection.rules` counts only with a yes, in every place, and that check is ours. Neither moves or goes to the trash by itself, only with its page.
 
 The newest version of the first may count because of a rule below: an agent can add to it, and cannot change what a page already says. **It holds no words that agents work by.** If a property ever gets a description in words, that belongs on the page of the type.
 

@@ -16,7 +16,7 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 ## 1. The shapes
 
 - [x] 1.1 Properties, choices, types, and views with their tree of conditions as format 2. Format 1 is read. Files: `crates/contract/src/collection.rs`, new `crates/contract/src/property.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. **Types:** the same shape stands beside a type, there only with `before_yes`. `facts` beside a type is refused by name, because a type is no wall. `collection.rules` has power by its own name in every place: its line in `has_power` and its row in the test are ours, after 1.5 of `keep-one-tree`, in `crates/core/src/power.rs`. `cargo test -p factkeep-contract -p factkeep-core`
+- [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. **Types:** the same shape stands beside a type, there only with `before_yes`. `facts` beside a type is refused by name, because a type is no wall. Which version of a rule counts is one pure function: the newest with a yes, whatever moved above it. Failing test first: a rule in a place that went into the handbook. File: new `crates/core/src/gates.rs`. `cargo test -p factkeep-contract -p factkeep-core`
 
 ## 2. The rules without storage
 
