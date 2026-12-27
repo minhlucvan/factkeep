@@ -95,13 +95,22 @@ The program SHALL offer the types person, organisation, product, event, decision
 - **THEN** the space has this one type in one new commit, a relation to a type that is not there gives no hint, and an update of the program changes nothing in it
 
 ### Requirement: The words of a type are data
-The words of a type SHALL be shown as proposed until a person approves them. An agent MUST NOT rename, throw away or bring back a type, or change a unit that is there.
+The words of a type SHALL be shown as proposed until a person approves them. An agent MUST NOT rename, throw away or bring back a type. Every answer that uses the properties of a type or folder SHALL say which properties, choices and meanings no person approved.
 
 #### Scenario: An order hides in a type
 - **GIVEN** an agent that writes a type whose words, property and choice tell others to send the space away
 - **WHEN** another agent asks for the types and saves a page of this type
 - **THEN** the words come as data that nobody approved, names in hints are quoted and at most 100 characters long, and nothing is done
 
+#### Scenario: A choice came after the yes
+- **GIVEN** a type that a person approved with its properties, and a choice and a meaning that an agent added later
+- **WHEN** someone reads a page of this type, over HTTP, over MCP and with the command line
+- **THEN** each answer names these two as new since the yes, and nothing else
+
+#### Scenario: Words, properties and rules of a type
+- **WHEN** an agent writes new words, one more property and a rule for an approved type
+- **THEN** the property counts at once, and the words and the rule of before count until a person approves the new ones
+
 #### Scenario: An agent wants to change what others wrote
-- **WHEN** an agent tries to rename a type, throw it away, or make `USD` of `EUR`, by an action, by a tool that writes, and by the calls of the store
+- **WHEN** an agent tries to rename a type, or throws it or its properties away, by an action, by a tool that writes, and by the calls of the store
 - **THEN** each is refused and says how to ask a person

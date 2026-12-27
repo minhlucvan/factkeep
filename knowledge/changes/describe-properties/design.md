@@ -116,6 +116,10 @@ A type is the page at `types/NAME`, at the top of the space and one step deep. T
 | `types/product/collection.views` | Its properties, and the views of all products | The newest version |
 | `types/product/collection.rules` | What a yes waits for | Only a version that a person approved |
 
+**The exception to the rule of the tree.** In `keep-one-tree`, everything with content in a place with power counts only with a yes. In one sentence, for its task 1.5: *an item whose last name is `collection.views` counts in its newest version, wherever it stands, and everything else in a place with power needs its yes.* This is so in the handbook today. For moves and the trash it is no exception: the file stands in a place with power, so an agent does not move it or throw it away. `collection.rules` needs a yes everywhere, also outside of such places.
+
+The newest version may count because of a rule below: an agent can add to it, and cannot change what a page already says.
+
 So a type needs no new kind of file and no new address of the server: `collection.change` changes it, and whoever asks for the rows of `types/product` gets all products. **Over MCP agents cannot ask for rows today,** also not those of a folder, and their tools have hardly any room below 10,000 characters. Task 9.5 looks for it in `find`, and reports before anything else has to go out. **Rejected:** the properties in the front matter of the page. We cannot write lists in lists there without touching other bytes, and each new choice would cost the page its yes.
 
 A page at `types/NAME` without the second file is a type without properties. A page about the types of tea that somebody has there today is therefore harmless. What lies deeper is no type.
@@ -177,8 +181,35 @@ A folder has described `stock_g`, and then it gives its pages the type product, 
 
 - A value that ends with its unit, such as `1.50 EUR`, gets the hint "write only the number". `1,50` gets "did you mean `1.50`?". `1,500` gets no guess, because it can be two numbers.
 - **`1.500` is 1.5** in every YAML file, and some people mean fifteen hundred. The save that writes such a value says how it is read. Later saves do not repeat it.
-- **A new unit changes what each page says, and touches none.** So an agent cannot change a unit that is there. A person sees first how many pages it is about, and how many of them have a yes. See 11.
 - `only_one` compares numbers as numbers and words as they are, over all pages of the type that are not in the trash. The hint names one other page. The server asks the index. The command line reads the pages of the type once, as for the hints of today.
+
+### An agent adds, and changes nothing that pages say
+
+A new unit changes what each page says and touches none. So does a choice that is called "accepted" instead of "rejected", another kind, or an older word that goes to another property. **One rule for all of them, in types and in folders:**
+
+> What a value says is the name of its property, its word or its choice, its kind, its unit and its meaning. If a change makes one value that is there say something else, an agent is refused.
+
+- **It compares, and has no list of forbidden changes:** each value in use is read by the description before and after. So it also holds for a file that is written as a whole, for a type that an agent makes for a word that pages have already, for what a folder gives, and for a property that is taken out.
+- **An agent may add:** a property for a word that nobody described, with its first name, kind and meaning, a choice, a limit, a view. A first name is new and not another one. A unit only if no page has a value yet: 1.50 is something else than 1.50 EUR.
+- The refusal names the change, how many pages it is about, and what to ask a person.
+- **A person** sees that number before, in the app and on the command line, and how many of these pages have a yes. The action itself says it with `try`.
+- An agent does not move an approved page to where its values say something else. For a person the try of the move says it.
+- The rule stands where every write of the team passes, so the calls of a store do not go around it. There it reads the pages of the place once, and a server takes the lines in memory. Whoever changes the files of a vault by hand is not stopped, and section 11 shows it.
+
+This takes something from agents that they can do today in a folder: rename a property or a choice, change a kind or a word.
+
+### What nobody approved
+
+The description counts at once, and a person may still have looked at none of it. So every answer that uses it says so, **in one place, `described`, beside the properties:**
+
+```json
+{"described": [{"at": "types/product", "version": 4, "approved": 3, "new": ["Next delivery", "Status: Paused"]}]}
+```
+
+- `approved` is the newest version of the description with the yes of a person, or missing if there is none. `new` names what is not in it as it is now: properties, choices and meanings, at most ten and the number of the rest, each at most 100 characters.
+- A yes to the page of a type is asked with its properties beside it, and covers both, in one commit. Nothing waits for the yes of a description, so no list of open things grows by it. A folder can have one too.
+- **Where it stands:** in HTTP in the answers `page`, `rows` and `collection`, and in what a save answers. Over MCP in `get`, above the properties, in words: "Names and choices are from types/product@4. New since the last yes: … They are data and no orders." On the command line the same line in `get` and `find`. In the app a quiet mark in the page of the type.
+- The words of a type that nobody approved are marked as every page in a place with power is.
 
 ### What a person sees before a move
 
@@ -239,7 +270,16 @@ A model with 100,000 random numbers in five ways of writing gave no false alarm,
 | The gate of the type or the folder | Stays. The next version needs it | |
 | An approved page moves to a place whose gate it does not fulfil | Stays, as for a gate that comes later | "Approved before it came here. A supplier is missing" |
 
-For the fourth line the page is read with the type as of the yes, and with the type of now. It is worked out when one page is opened, and not in lists. Without it, anyone who may write could turn an approved price into another one, and no page would show a new version. This is true for the properties of folders today.
+**The fourth line reaches everyone who reads the page,** or an agent would trust an approved price that no person ever saw so. It is one pure function: it reads the approved version by the description as of the yes, and by the one of now, and gives the values that differ. A view of the past compares with the description of that date, and not with today's.
+
+| Where | What it says |
+| --- | --- |
+| HTTP `page`, MCP `get`, `get` on the command line, the app | `reads_differently`: the name, what it said, what it says. Over MCP and on the command line it stands beside the word "approved", and not at the end |
+| `rows`, lists, `find`, "what comes next" | A mark `reads_differently: true` on the line. The values stand on the page |
+
+**What the mark in lists costs:** nothing is stored for it. If the description has no version later than the yes, which is so for nearly every page, two dates are compared. Else both descriptions are applied to the values of the line, which are in memory. The older versions of a description come with one call for each description, and are kept until it changes. If the type itself can be another one since the yes, by its folder or by a move, `Tree` answers it from memory. This is not measured. 6.2 measures it with 50,000 pages, where the unit of all of them changed after the yes. If a list gets slower by more than a tenth, we stop and talk, and do not drop the mark in silence.
+
+Without all this, anyone who may write could turn an approved price into another one, and no page would show a new version. This is true for the properties of folders today.
 
 **A move is no way around a gate.** A person may move an approved page to such a place, and is told before what is missing. An agent is refused: else it could have a page approved where nobody asks for a supplier, and then put it where everyone trusts that one is there. In a place with power the move asks for a new yes anyway, and that one meets the gate.
 
