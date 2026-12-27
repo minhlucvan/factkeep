@@ -225,6 +225,7 @@ impl<S: Store> Calls<S> {
         if let Some(decision) = seen.decision {
             shown.decided(decision, self.proved);
         }
+        shown.ruled(seen.accepted, seen.held, self.proved);
         shown.recorded_at = shown.recorded_at.filter(|_| self.shows_recorded());
         shown
     }

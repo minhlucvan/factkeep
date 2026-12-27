@@ -1,6 +1,99 @@
 {
   "components": {
     "schemas": {
+      "AcceptedFact": {
+        "description": "One accepted fact.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "checks": {
+            "description": "What each check said.",
+            "items": {
+              "$ref": "#/components/schemas/Checked"
+            },
+            "type": "array"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "title": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AcceptedListPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "accepted": {
+            "description": "The newest first, at most 500.",
+            "items": {
+              "$ref": "#/components/schemas/AcceptedFact"
+            },
+            "type": "array"
+          },
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          }
+        },
+        "required": [
+          "accepted",
+          "total",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
       "Act": {
         "description": "What a review does.",
         "oneOf": [
@@ -233,6 +326,25 @@
           "agents",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "AlsoLeft": {
+        "additionalProperties": false,
+        "description": "Another mandate that covers a change and left it to a person.",
+        "properties": {
+          "mandate": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The mandate, at the version that a person had approved."
+          },
+          "stopped": {
+            "$ref": "#/components/schemas/Stopped2",
+            "description": "Why it left the change."
+          }
+        },
+        "required": [
+          "mandate",
+          "stopped"
         ],
         "type": "object"
       },
@@ -698,6 +810,13 @@
               "null"
             ]
           },
+          "lets_through": {
+            "description": "If it is a mandate: what a yes to it means, in one sentence.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "made": {
             "anyOf": [
               {
@@ -740,6 +859,17 @@
           "recorded_at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "When the shown version was written."
+          },
+          "ruling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ruling"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mandate said about this version: that it accepts it, or why it waits for a person."
           },
           "shown": {
             "description": "Names exactly what is shown here. A decision names it too, so that it is about nothing else.",
@@ -920,6 +1050,25 @@
         ],
         "type": "object"
       },
+      "AskJudge": {
+        "additionalProperties": false,
+        "description": "An agent that judges the work of another one.",
+        "properties": {
+          "instructions": {
+            "description": "When it says yes.",
+            "type": "string"
+          },
+          "judge": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent, such as `agents/checker`."
+          }
+        },
+        "required": [
+          "judge",
+          "instructions"
+        ],
+        "type": "object"
+      },
       "AskPage": {
         "additionalProperties": false,
         "description": "Asks an agent something under a page. Needs `work`, and a person.",
@@ -1023,6 +1172,20 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "AskTool": {
+        "additionalProperties": false,
+        "description": "A tool of a bundle that says yes or no.",
+        "properties": {
+          "tool": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The bundle and the name of the tool, such as `shop/plugins/feeds/unit-is-right`."
+          }
+        },
+        "required": [
+          "tool"
+        ],
         "type": "object"
       },
       "Asked": {
@@ -2237,6 +2400,58 @@
         ],
         "type": "object"
       },
+      "Check": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Rule",
+            "description": "A rule that is built in."
+          },
+          {
+            "$ref": "#/components/schemas/AskTool",
+            "description": "A tool of a bundle."
+          },
+          {
+            "$ref": "#/components/schemas/AskJudge",
+            "description": "Another agent."
+          }
+        ],
+        "description": "One thing that a change must pass."
+      },
+      "Checked": {
+        "additionalProperties": false,
+        "description": "What one check said.",
+        "properties": {
+          "check": {
+            "description": "Which check, such as `moves-at-most`.",
+            "type": "string"
+          },
+          "says": {
+            "$ref": "#/components/schemas/Says",
+            "description": "Its answer."
+          },
+          "why": {
+            "description": "Why, with the numbers.",
+            "type": "string"
+          },
+          "with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fact that it compared with, at the version that it had."
+          }
+        },
+        "required": [
+          "check",
+          "says",
+          "why"
+        ],
+        "type": "object"
+      },
       "CheckedBy": {
         "description": "Who approved a page.",
         "properties": {
@@ -3391,6 +3606,29 @@
         ],
         "type": "object"
       },
+      "Corrections": {
+        "additionalProperties": false,
+        "description": "How many corrections by people stop a mandate.",
+        "properties": {
+          "allowed": {
+            "description": "So many are still fine.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "of_last": {
+            "description": "Of so many changes that it accepted last.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allowed",
+          "of_last"
+        ],
+        "type": "object"
+      },
       "Cover": {
         "description": "The pictures that can stand above a page.",
         "oneOf": [
@@ -3420,6 +3658,34 @@
             "type": "string"
           }
         ]
+      },
+      "Covers": {
+        "additionalProperties": false,
+        "description": "Which changes a mandate is about.",
+        "properties": {
+          "from": {
+            "description": "Who writes the changes, or which source they rest on, such as `agents/reader` or `sys/sources/tea-news`. All agents\nare `agents`.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This key and everything below it. Without it, the whole space."
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "type": "object"
       },
       "DecidePage": {
         "additionalProperties": false,
@@ -4275,6 +4541,27 @@
         ],
         "type": "object"
       },
+      "DidMandateList": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "mandates": {
+            "description": "Also those that nobody approved yet, and those that are over.",
+            "items": {
+              "$ref": "#/components/schemas/MandateLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "mandates"
+        ],
+        "type": "object"
+      },
       "DidMaybeYours": {
         "description": "What an action did.",
         "properties": {
@@ -4736,6 +5023,48 @@
           "asked",
           "stopped",
           "quiet"
+        ],
+        "type": "object"
+      },
+      "DidUndone": {
+        "description": "What an action did.",
+        "properties": {
+          "back": {
+            "description": "Each fact that gets a new version, by key.",
+            "items": {
+              "$ref": "#/components/schemas/TakenBack"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "done": {
+            "description": "Whether it was done.",
+            "type": "boolean"
+          },
+          "kept": {
+            "description": "Those that stay as they are, because someone changed or decided them since.",
+            "items": {
+              "$ref": "#/components/schemas/KeptBack"
+            },
+            "type": "array"
+          },
+          "rests": {
+            "description": "What rests on the versions that are taken back, and is stale after that.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "done",
+          "back",
+          "kept",
+          "rests"
         ],
         "type": "object"
       },
@@ -6845,6 +7174,45 @@
         ],
         "type": "object"
       },
+      "KeptBack": {
+        "description": "One fact that is left alone.",
+        "properties": {
+          "accepted": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that the mandate had accepted."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          },
+          "why": {
+            "description": "Who did what since.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "accepted",
+          "why"
+        ],
+        "type": "object"
+      },
       "Key": {
         "description": "The name of a fact: segments joined by `/`, such as `team/research/spend.pace`.",
         "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
@@ -7826,6 +8194,339 @@
         ],
         "type": "object"
       },
+      "Mandate": {
+        "additionalProperties": false,
+        "description": "A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the\nname `_mandate`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
+        "properties": {
+          "check": {
+            "description": "What each change must pass. Without one, every change that it covers passes.",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/Corrections",
+            "default": {
+              "allowed": 2,
+              "of_last": 50
+            },
+            "description": "How many corrections stop it."
+          },
+          "covers": {
+            "$ref": "#/components/schemas/Covers",
+            "description": "Which changes it is about."
+          },
+          "over_people": {
+            "description": "Whether it also accepts a new version of what a person wrote or approved.",
+            "type": "boolean"
+          },
+          "per_day": {
+            "default": 100,
+            "description": "So many changes does it accept on one day.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sample": {
+            "default": 5,
+            "description": "Of a hundred accepted changes, so many are shown to a person afterwards.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "until": {
+            "description": "The last day on which it accepts something, such as `2026-06-30`, in UTC.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "covers",
+          "until",
+          "per_day",
+          "corrections",
+          "sample"
+        ],
+        "type": "object"
+      },
+      "MandateAsked": {
+        "additionalProperties": false,
+        "description": "A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the\nname `_mandate`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
+        "properties": {
+          "check": {
+            "description": "What each change must pass. Without one, every change that it covers passes.",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/Corrections",
+            "default": {
+              "allowed": 2,
+              "of_last": 50
+            },
+            "description": "How many corrections stop it."
+          },
+          "covers": {
+            "$ref": "#/components/schemas/Covers",
+            "description": "Which changes it is about."
+          },
+          "over_people": {
+            "description": "Whether it also accepts a new version of what a person wrote or approved.",
+            "type": "boolean"
+          },
+          "per_day": {
+            "default": 100,
+            "description": "So many changes does it accept on one day.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sample": {
+            "default": 5,
+            "description": "Of a hundred accepted changes, so many are shown to a person afterwards.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "until": {
+            "description": "The last day on which it accepts something, such as `2026-06-30`, in UTC.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "covers",
+          "until"
+        ],
+        "type": "object"
+      },
+      "MandateDay": {
+        "description": "What one mandate did on its last day of work, in one line of Today.",
+        "properties": {
+          "accepted": {
+            "description": "How many changes it accepted on it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "day": {
+            "description": "The day, in UTC.",
+            "type": "string"
+          },
+          "looked": {
+            "default": 0,
+            "description": "At how many of these someone looked.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The mandate."
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pause"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is paused."
+          },
+          "sample": {
+            "default": 0,
+            "description": "How many of its sample are from the last 30 days.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "until": {
+            "description": "Its last day, if that is at most two weeks away or over.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waits": {
+            "default": 0,
+            "description": "How many wait only because its day is full, it is paused or it is over.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mandate",
+          "day",
+          "accepted",
+          "waits",
+          "sample",
+          "looked"
+        ],
+        "type": "object"
+      },
+      "MandateLine": {
+        "description": "One mandate, and how far it is.",
+        "properties": {
+          "accepted": {
+            "description": "How many it accepted in all.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that a person approved. Without one, it accepts nothing."
+          },
+          "corrected": {
+            "description": "How many of its last changes people corrected.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "given_by": {
+            "description": "Who approved it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_words": {
+            "description": "What a yes to that means, in one sentence.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key, such as `sys/mandates/tea-prices`."
+          },
+          "of_last": {
+            "description": "Of so many.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "over": {
+            "default": false,
+            "description": "Whether its last day is over.",
+            "type": "boolean"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pause"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who stopped it, when and why."
+          },
+          "problem": {
+            "description": "Why nobody can read it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "says": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mandate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it says: the approved version, or else the one that waits."
+          },
+          "stopped": {
+            "description": "How many a check stopped.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "today": {
+            "description": "How many changes it accepted today, in UTC.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A newer version, or the first one, that waits for a person."
+          }
+        },
+        "required": [
+          "mandate",
+          "over",
+          "today",
+          "accepted",
+          "stopped",
+          "corrected",
+          "of_last"
+        ],
+        "type": "object"
+      },
+      "MandateListPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "mandates": {
+            "description": "Also those that nobody approved yet, and those that are over.",
+            "items": {
+              "$ref": "#/components/schemas/MandateLine"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          }
+        },
+        "required": [
+          "mandates",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
       "Map": {
         "description": "What is in a space or in one place of it.",
         "properties": {
@@ -8329,6 +9030,13 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The version that was used."
+          },
+          "why": {
+            "description": "Why a mandate that covers it did not accept it.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9067,7 +9775,7 @@
           "edits": {
             "description": "The words of the page, and those to try.",
             "items": {
-              "$ref": "#/components/schemas/Tried"
+              "$ref": "#/components/schemas/Tried2"
             },
             "type": "array"
           },
@@ -9422,6 +10130,17 @@
       "PageText": {
         "description": "A page in Markdown, open to be read and changed.",
         "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ruling"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mandate that accepted it, if no person decided on it."
+          },
           "approved": {
             "anyOf": [
               {
@@ -9612,6 +10331,63 @@
           "sha256",
           "size"
         ],
+        "type": "object"
+      },
+      "Pause": {
+        "additionalProperties": false,
+        "description": "Why a mandate accepts nothing until a person lets it go on.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who paused it. Without a name, it stopped itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "corrected": {
+            "description": "The changes that people corrected or took back, if that is the reason.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "The reason.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "why"
+        ],
+        "type": "object"
+      },
+      "PauseMandate": {
+        "additionalProperties": false,
+        "description": "Stops a mandate at once, or all of them. Needs `approve`.",
+        "properties": {
+          "mandate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "This one. Without it, all that a person gave."
+          },
+          "why": {
+            "default": "",
+            "description": "Why, which everyone can read.",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Period": {
@@ -11306,6 +12082,20 @@
         ],
         "type": "object"
       },
+      "ResumeMandate": {
+        "additionalProperties": false,
+        "description": "Goes on with a mandate. Corrections from before are not counted again. Needs `approve`.",
+        "properties": {
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "This one."
+          }
+        },
+        "required": [
+          "mandate"
+        ],
+        "type": "object"
+      },
       "Role": {
         "description": "What a key allows. Each role may do what the ones before it may.",
         "oneOf": [
@@ -11615,6 +12405,121 @@
         ],
         "type": "object"
       },
+      "Rule": {
+        "description": "A rule that is built in. One that cannot be worked out is a doubt.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A number moves by at most so much, and keeps its unit.",
+            "properties": {
+              "percent": {
+                "description": "Percent of the value before.",
+                "type": "number"
+              },
+              "rule": {
+                "const": "moves-at-most",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "percent"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The value is one of these.",
+            "properties": {
+              "rule": {
+                "const": "one-of",
+                "type": "string"
+              },
+              "values": {
+                "description": "The values.",
+                "items": true,
+                "type": "array"
+              }
+            },
+            "required": [
+              "rule",
+              "values"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The fact with the same name in another scope says the same.",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The scope whose value counts if they differ by more. Without it, a person decides."
+              },
+              "percent": {
+                "description": "So many percent of the other value may lie between them.",
+                "type": "number"
+              },
+              "rule": {
+                "const": "agrees-with",
+                "type": "string"
+              },
+              "scope": {
+                "$ref": "#/components/schemas/Key",
+                "description": "The other scope."
+              }
+            },
+            "required": [
+              "rule",
+              "scope",
+              "percent"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It quotes a person, or a source that is named.",
+            "properties": {
+              "names": {
+                "description": "Whose words count, such as `people` or `people/ana`.",
+                "items": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "type": "array"
+              },
+              "rule": {
+                "const": "said-by",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "names"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It replaces nothing.",
+            "properties": {
+              "rule": {
+                "const": "new-only",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "RuleLine": {
         "description": "Something that always needs a person.",
         "properties": {
@@ -11686,6 +12591,70 @@
           "version",
           "title",
           "about"
+        ],
+        "type": "object"
+      },
+      "Ruling": {
+        "additionalProperties": false,
+        "description": "What a mandate said about one version of a fact. It is the value of the fact `sys/reviews/`, the key and `/ruling`,\nunder the name `_ruling`.\n\nOnly the ledger writes it. It rests on that version first, then on the mandate, then on the facts that were compared.",
+        "properties": {
+          "accepted": {
+            "description": "Whether the version is accepted. Else it waits for a person.",
+            "type": "boolean"
+          },
+          "again": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that stands here again, because a person took back what came after it."
+          },
+          "also": {
+            "description": "The other mandates that left the version to a person too, each with its own reason. Nothing if it is accepted.",
+            "items": {
+              "$ref": "#/components/schemas/AlsoLeft"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "description": "Each check that was made, in order. None comes after one that did not say yes.",
+            "items": {
+              "$ref": "#/components/schemas/Checked"
+            },
+            "type": "array"
+          },
+          "given_by": {
+            "description": "The person who gave the mandate.",
+            "type": "string"
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The mandate, at the version that a person had approved."
+          },
+          "sample": {
+            "description": "Whether it is one of the sample that a person looks at afterwards.",
+            "type": "boolean"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stopped2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it waits. Nothing if it is accepted."
+          }
+        },
+        "required": [
+          "mandate",
+          "given_by",
+          "accepted"
         ],
         "type": "object"
       },
@@ -11974,6 +12943,50 @@
         ],
         "type": "object"
       },
+      "Sampled": {
+        "description": "An accepted change that a person can look at afterwards. Nothing waits for that.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was accepted."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The mandate that accepted it."
+          },
+          "title": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "at",
+          "mandate"
+        ],
+        "type": "object"
+      },
       "SavePage": {
         "additionalProperties": false,
         "description": "Writes a page. Exactly one of `text`, `parts` and `edits` says what stands there.",
@@ -12173,6 +13186,26 @@
           "layout"
         ],
         "type": "object"
+      },
+      "Says": {
+        "description": "The answer of a check.",
+        "oneOf": [
+          {
+            "const": "yes",
+            "description": "It passes.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "It does not.",
+            "type": "string"
+          },
+          {
+            "const": "unsure",
+            "description": "Nobody can tell. That is no yes.",
+            "type": "string"
+          }
+        ]
       },
       "Scan": {
         "additionalProperties": false,
@@ -13590,6 +14623,11 @@
             "type": "string"
           },
           {
+            "const": "accepted",
+            "description": "A mandate accepted it. No person approved it.",
+            "type": "string"
+          },
+          {
             "const": "approved",
             "description": "A person approved it.",
             "type": "string"
@@ -13638,6 +14676,25 @@
         ],
         "type": "object"
       },
+      "Stopped2": {
+        "additionalProperties": false,
+        "description": "Why a change waits for a person although a mandate covers it.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/StoppedBy2",
+            "description": "What kind of reason it is."
+          },
+          "why": {
+            "description": "The reason in words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "why"
+        ],
+        "type": "object"
+      },
       "StoppedBy": {
         "description": "A limit of a trigger.",
         "oneOf": [
@@ -13654,6 +14711,36 @@
           {
             "const": "depth",
             "description": "Too many tasks that asked for each other. Other events still ask.",
+            "type": "string"
+          }
+        ]
+      },
+      "StoppedBy2": {
+        "description": "What stops a change that a mandate covers.",
+        "oneOf": [
+          {
+            "const": "check",
+            "description": "A check said no, or was not sure.",
+            "type": "string"
+          },
+          {
+            "const": "person",
+            "description": "A person wrote or approved what was there before.",
+            "type": "string"
+          },
+          {
+            "const": "day",
+            "description": "The mandate accepted as much as it may on that day.",
+            "type": "string"
+          },
+          {
+            "const": "pause",
+            "description": "The mandate was paused.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Its last day was over.",
             "type": "string"
           }
         ]
@@ -13887,6 +14974,33 @@
           },
           {
             "additionalProperties": false,
+            "description": "The value is a mandate that is not whole, or what is about mandates and its place do not belong together.",
+            "properties": {
+              "wrong_mandate": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The fact."
+                  },
+                  "problem": {
+                    "description": "What is wrong, and what to do.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "problem"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wrong_mandate"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "The key is in a place of Factkeep's own that this version does not know.",
             "properties": {
               "reserved_key": {
@@ -14101,6 +15215,57 @@
             "type": "object"
           }
         ]
+      },
+      "TakenBack": {
+        "description": "One fact whose accepted version is taken back.",
+        "properties": {
+          "again": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version whose value stands there again. Without one there was none before, and the fact is marked as wrong."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new version, if it was done."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version"
+        ],
+        "type": "object"
       },
       "Task": {
         "additionalProperties": false,
@@ -14942,6 +16107,13 @@
             "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
             "type": "boolean"
           },
+          "mandates": {
+            "description": "What each mandate accepted, one line for each that did something lately, is paused or ends soon.",
+            "items": {
+              "$ref": "#/components/schemas/MandateDay"
+            },
+            "type": "array"
+          },
           "news": {
             "anyOf": [
               {
@@ -14981,6 +16153,24 @@
               }
             ],
             "description": "What agents ask, the oldest first."
+          },
+          "sample": {
+            "description": "Some accepted changes to look at afterwards, the newest first, at most 50. Nothing waits for that.",
+            "items": {
+              "$ref": "#/components/schemas/Sampled"
+            },
+            "type": "array"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYesNamedFew"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mandate covers and left to a person, each with the reason, the oldest first. It comes before all others."
           },
           "unreadable": {
             "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
@@ -15192,6 +16382,63 @@
         "type": "object"
       },
       "Tried": {
+        "description": "What a mandate would have done.",
+        "properties": {
+          "accepted": {
+            "description": "How many of them it would have accepted.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changes": {
+            "description": "How many changes it covers in that time.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "decided": {
+            "description": "About how many of the changes a person decided, or corrected them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "in_words": {
+            "description": "What a yes to it means, in one sentence.",
+            "type": "string"
+          },
+          "mistakes": {
+            "description": "Those that it would have accepted, and that a person refused or corrected. At most 50.",
+            "items": {
+              "$ref": "#/components/schemas/WouldAccept"
+            },
+            "type": "array"
+          },
+          "mistakes_total": {
+            "description": "How many there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stopped": {
+            "description": "Those that it would have left to a person, the newest first. At most 50.",
+            "items": {
+              "$ref": "#/components/schemas/WouldStop"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "in_words",
+          "changes",
+          "accepted",
+          "decided",
+          "mistakes",
+          "mistakes_total",
+          "stopped"
+        ],
+        "type": "object"
+      },
+      "Tried2": {
         "additionalProperties": false,
         "description": "Old words, and the ones that an agent tries in their place.",
         "properties": {
@@ -15459,6 +16706,27 @@
             "type": "string"
           }
         ]
+      },
+      "TryMandate": {
+        "additionalProperties": false,
+        "description": "Asks what a mandate would have done, and writes nothing. Needs `read`.",
+        "properties": {
+          "days": {
+            "default": 30,
+            "description": "Over so many days until now, 1 to 366.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "says": {
+            "$ref": "#/components/schemas/MandateAsked",
+            "description": "What it would say."
+          }
+        },
+        "required": [
+          "says"
+        ],
+        "type": "object"
       },
       "TryState": {
         "description": "How a suggestion stands.",
@@ -15752,6 +17020,54 @@
           "newest",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "UndoMandate": {
+        "additionalProperties": false,
+        "description": "Takes back what a mandate accepted: all since a time, or one version. Needs `approve`.",
+        "properties": {
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The mandate."
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this version."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "All that it accepted from this moment on."
+          },
+          "why": {
+            "default": "",
+            "description": "Why, which stands with each new version.",
+            "type": "string"
+          },
+          "yes": {
+            "default": false,
+            "description": "Do it. Without this word it is only shown, and nothing is written.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mandate"
         ],
         "type": "object"
       },
@@ -16217,6 +17533,16 @@
             "type": "string"
           },
           {
+            "const": "mandate",
+            "description": "A mandate, which lets changes count ahead of time.",
+            "type": "string"
+          },
+          {
+            "const": "stopped",
+            "description": "A change that a mandate covers and did not accept.",
+            "type": "string"
+          },
+          {
             "const": "suggestion",
             "description": "Other words that an agent tried, with all results that a person wants to read.",
             "type": "string"
@@ -16339,6 +17665,74 @@
           "role",
           "instance",
           "chosen"
+        ],
+        "type": "object"
+      },
+      "WouldAccept": {
+        "description": "One version that a mandate would have accepted wrongly.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "refused": {
+            "description": "Whether a person refused it. Else they corrected it.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "refused"
+        ],
+        "type": "object"
+      },
+      "WouldStop": {
+        "description": "One version that a mandate would have left to a person.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          },
+          "why": {
+            "description": "Why.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "why"
         ],
         "type": "object"
       },
@@ -16488,6 +17882,167 @@
         "summary": "Says that the server runs."
       }
     },
+    "/v1/accepted": {
+      "get": {
+        "operationId": "accepted",
+        "parameters": [
+          {
+            "description": "The mandate.",
+            "in": "query",
+            "name": "mandate",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "Only those from this moment on.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedListPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the facts that a mandate accepted and that still stand, the newest first.",
+        "x-role": "read"
+      }
+    },
     "/v1/agents": {
       "get": {
         "operationId": "agents",
@@ -16618,6 +18173,156 @@
           }
         },
         "summary": "Lists the agents, with whose each is and how it stands.",
+        "x-role": "read"
+      }
+    },
+    "/v1/ask/mandate": {
+      "post": {
+        "operationId": "ask_mandate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryMandate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tried"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what a mandate would have done with the changes of the last days. It writes nothing.",
         "x-role": "read"
       }
     },
@@ -18978,6 +20683,537 @@
         },
         "summary": "Ends one of your logins, with all that came from it.",
         "x-role": "read"
+      }
+    },
+    "/v1/do/mandate.pause": {
+      "post": {
+        "operationId": "mandate_pause",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseMandate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidMandateList"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Stops one mandate, or all of them, at once.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/mandate.resume": {
+      "post": {
+        "operationId": "mandate_resume",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeMandate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidMandateList"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Goes on with a mandate that was stopped.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/mandate.undo": {
+      "post": {
+        "operationId": "mandate_undo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoMandate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidUndone"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Takes back what a mandate accepted, as new versions, all of it or nothing. Without `yes` it only says what it would do.",
+        "x-role": "approve"
       }
     },
     "/v1/do/member.place": {
@@ -25806,6 +28042,139 @@
           }
         },
         "summary": "Lists the computers and agents that logged in through you. Only the own key of a person sees them.",
+        "x-role": "read"
+      }
+    },
+    "/v1/mandates": {
+      "get": {
+        "operationId": "mandates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MandateListPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the mandates: what a person approved ahead of time, and how far each is.",
         "x-role": "read"
       }
     },

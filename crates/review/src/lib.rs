@@ -35,11 +35,11 @@ pub use desk::{Desk, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Clash, Field, FieldValue, FixedRule, Gone, Group, HOW_WE_WORK, Holds, Kind, Leads, Link, Names,
-    NeedsPerson, Newest, OnlyPeople, PageRow, Part, Renewed, RuleAbout, Said, Seen, Stands, answered,
-    approval, artifacts, below, beside_fields, by_a_person, days, face, face_columns, face_words, fields,
-    first_sentence, fits, fixed_rules, for_whom, gone, holds_now, in_order, is_all_their_own, is_rule_for,
-    joined, links, page_key, parts, put_after, renewed, repeats, said_of, seen, verdicts, with_face,
-    with_field, without,
+    NeedsPerson, Newest, OnlyPeople, PageRow, Part, Past, Renewed, RuleAbout, Said, Seen, Stands,
+    accepted_by, answered, approval, artifacts, below, beside_fields, by_a_person, days, face, face_columns,
+    face_words, fields, first_sentence, fits, fixed_rules, for_whom, gone, holds_now, in_order,
+    is_all_their_own, is_rule_for, joined, links, page_key, parts, put_after, renewed, repeats, said_of,
+    seen, verdicts, with_face, with_field, without,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;

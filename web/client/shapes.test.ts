@@ -191,6 +191,7 @@ const samples = /* samples */ {
       ],
       "total": 1
     },
+    "stopped": { "complete": true, "list": [], "total": 0 },
     "upto": 16,
     "yes": {
       "complete": true,

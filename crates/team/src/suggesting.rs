@@ -797,6 +797,7 @@ impl<S: Store> Team<S> {
             place: None,
             folder: None,
             trashed: false,
+            why: None,
         };
         waits.map(|one| (one.key.clone(), line(one))).collect()
     }

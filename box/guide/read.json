@@ -1,0 +1,66 @@
+{
+  "module": "box:read",
+  "about": "Reads values out of a text. Each one comes as `{ value, quote, at }`: the exact words, and where they begin.",
+  "functions": [
+    { "name": "amounts", "takes": "(text: string, how?: { decimal?: \",\" | \".\", units?: string[] }) => Amount[]", "says": "Every number that has a unit beside it, with the unit as it is written. It knows common currencies, weights, volumes and `%`. `units` names more.",
+      "example": "amounts(\"Tea now costs 4,00 EUR.\")", "gives": [{ "value": 4, "unit": "EUR", "quote": "4,00 EUR", "at": 14 }],
+      "cases": [
+        { "says": "several, also with the unit first", "run": "amounts(\"Sencha 100 g: €4,20\")", "gives": [{ "value": 100, "unit": "g", "quote": "100 g", "at": 7 }, { "value": 4.2, "unit": "€", "quote": "€4,20", "at": 14 }] },
+        { "says": "a number alone is no amount", "run": "amounts(\"order 41 of May\")", "gives": [] },
+        { "says": "a letter behind is no unit", "run": "amounts(\"4 green teas\")", "gives": [] },
+        { "says": "two ways", "run": "amounts(\"1,234 EUR\")", "error": ["1234", "1.234", "decimal"] },
+        { "says": "told which", "run": "amounts(\"1,234 EUR\", { decimal: \",\" })", "gives": [{ "value": 1.234, "unit": "EUR", "quote": "1,234 EUR", "at": 0 }] },
+        { "says": "groups with spaces", "run": "amounts(\"12 000 VND\")", "gives": [{ "value": 12000, "unit": "VND", "quote": "12 000 VND", "at": 0 }] },
+        { "says": "a range is two numbers", "run": "amounts(\"10-20 EUR\")", "error": ["10-20", "range"] },
+        { "says": "a unit of one's own", "run": "amounts(\"3 cups\", { units: [\"cups\"] })", "gives": [{ "value": 3, "unit": "cups", "quote": "3 cups", "at": 0 }] },
+        { "says": "nothing", "run": "amounts(\"\")", "gives": [] },
+        { "says": "no text", "run": "amounts(4)", "error": ["amounts", "text"] }
+      ] },
+    { "name": "dates", "takes": "(text: string, how?: { order: \"day-month\" | \"month-day\" }) => Found<string>[]", "says": "Every day with its year, as `2026-04-03`. It reads that form, `3 April 2026`, `April 3, 2026`, and numbers with `/` or `.`.",
+      "example": "dates(\"from 3 April 2026\")", "gives": [{ "value": "2026-04-03", "quote": "3 April 2026", "at": 5 }],
+      "cases": [
+        { "says": "two ways", "run": "dates(\"03/04/2026\")", "error": ["3 April", "4 March", "order"] },
+        { "says": "told which", "run": "dates(\"03/04/2026\", { order: \"day-month\" })", "gives": [{ "value": "2026-04-03", "quote": "03/04/2026", "at": 0 }] },
+        { "says": "only one way is possible", "run": "dates(\"25.04.2026\")", "gives": [{ "value": "2026-04-25", "quote": "25.04.2026", "at": 0 }] },
+        { "says": "both ways are the same", "run": "dates(\"4/4/2026\")", "gives": [{ "value": "2026-04-04", "quote": "4/4/2026", "at": 0 }] },
+        { "says": "a day that does not exist", "run": "dates(\"2026-02-30\")", "gives": [] },
+        { "says": "a leap day", "run": "dates(\"Feb 29, 2028\")", "gives": [{ "value": "2028-02-29", "quote": "Feb 29, 2028", "at": 0 }] },
+        { "says": "another order", "run": "dates(\"1/2/2026\", { order: \"dmy\" })", "error": ["order", "day-month"] },
+        { "says": "no text", "run": "dates()", "error": ["dates", "undefined"] }
+      ] },
+    { "name": "links", "takes": "(text: string) => Found<string>[]", "says": "Every address that begins with `http://` or `https://`, without the sign that ends a sentence.",
+      "example": "links(\"See https://tea.example/a.\")", "gives": [{ "value": "https://tea.example/a", "quote": "https://tea.example/a", "at": 4 }],
+      "cases": [
+        { "says": "in Markdown", "run": "links(\"[a](https://tea.example/b)\")", "gives": [{ "value": "https://tea.example/b", "quote": "https://tea.example/b", "at": 4 }] },
+        { "says": "none", "run": "links(\"tea.example\")", "gives": [] },
+        { "says": "no text", "run": "links([])", "error": ["links", "text"] }
+      ] },
+    { "name": "csv", "takes": "(text: string, how?: { separator: \",\" | \";\" | \"\\t\" }) => Record<string, Found<string>>[]", "says": "The rows of a CSV text, by the names in its first line. Each cell is a text: use `read` of `box:number` for numbers.",
+      "example": "csv(\"tea,cups\\ngreen,2\")", "gives": [{ "tea": { "value": "green", "quote": "green", "at": 9 }, "cups": { "value": "2", "quote": "2", "at": 15 } }],
+      "cases": [
+        { "says": "quotes, with a separator and a line inside", "run": "csv(\"a,b\\n\\\"x,\\\"\\\"y\\nz\\\",2\\n\")", "gives": [{ "a": { "value": "x,\"y\nz", "quote": "\"x,\"\"y\nz\"", "at": 4 }, "b": { "value": "2", "quote": "2", "at": 14 } }] },
+        { "says": "only the first line", "run": "csv(\"a;b\\n\")", "gives": [] },
+        { "says": "nothing", "run": "csv(\"\")", "gives": [] },
+        { "says": "two separators are possible", "run": "csv(\"a;b,c\\n1;2,3\")", "error": ["separator", ";", ","] },
+        { "says": "told which", "run": "csv(\"a;b,c\\n1;2,3\", { separator: \";\" })", "gives": [{ "a": { "value": "1", "quote": "1", "at": 6 }, "b,c": { "value": "2,3", "quote": "2,3", "at": 8 } }] },
+        { "says": "a row that is too short", "run": "csv(\"a,b\\n1\")", "error": ["line 2", "1", "2"] },
+        { "says": "a name twice", "run": "csv(\"a,a\\n1,2\")", "error": ["\"a\"", "twice"] },
+        { "says": "a quote that never ends", "run": "csv(\"a\\n\\\"x\")", "error": ["line 2", "quote"] }
+      ] },
+    { "name": "table", "takes": "(text: string) => Record<string, Found<string>>[]", "says": "The rows of the first table in Markdown, by the names in its first line. Each cell is a text.",
+      "example": "table(\"| tea |\\n| --- |\\n| green |\")", "gives": [{ "tea": { "value": "green", "quote": "green", "at": 18 } }],
+      "cases": [
+        { "says": "no table", "run": "table(\"tea | cups\")", "gives": [] },
+        { "says": "a line inside a cell", "run": "table(\"a | b\\n--- | ---\\nx \\\\| y | 2\")", "gives": [{ "a": { "value": "x | y", "quote": "x \\| y", "at": 16 }, "b": { "value": "2", "quote": "2", "at": 25 } }] },
+        { "says": "it ends at an empty line", "run": "table(\"|a|\\n|-|\\n|1|\\n\\n|2|\")", "gives": [{ "a": { "value": "1", "quote": "1", "at": 9 } }] },
+        { "says": "no text", "run": "table(1)", "error": ["table", "text"] }
+      ] },
+    { "name": "json", "takes": "(text: string) => unknown", "says": "The value of a JSON text. A number that JavaScript cannot hold comes as text.",
+      "example": "json(\"{\\\"cups\\\": 2}\")", "gives": { "cups": 2 },
+      "cases": [
+        { "says": "a very long number", "run": "json(\"[9007199254740993, 0.1]\")", "gives": ["9007199254740993", 0.1] },
+        { "says": "digits inside a text stay", "run": "json(\"\\\"9007199254740993\\\"\")", "gives": "9007199254740993" },
+        { "says": "no JSON", "run": "json(\"{tea}\")", "error": ["json", "no JSON"] }
+      ] }
+  ]
+}

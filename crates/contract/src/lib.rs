@@ -15,6 +15,7 @@ mod face;
 mod fact;
 mod folder;
 mod key;
+mod mandate;
 mod member;
 pub mod moves;
 mod path;
@@ -53,6 +54,10 @@ pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use mandate::{
+    AlsoLeft, AskJudge, AskTool, Check, Checked, Corrections, Covers, Mandate, Pause, Rule, Ruling, Says,
+    Stopped, StoppedBy, Tally,
+};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};

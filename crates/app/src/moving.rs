@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, At, Expected, Folder, FromFile, Key, Record, Review, Store, StoreError, Unreadable,
-    Version, Write, check_move, place_of_views,
+    Act, Artifact, At, Expected, Folder, FromFile, Key, Mandate, Record, Review, Store, StoreError,
+    Unreadable, Version, Write, check_move, place_of_views,
 };
 use factkeep_core::{Sources, has_power, rule_that_counts, takes_its_file_along};
 
@@ -24,6 +24,11 @@ impl<S: Store> Facts<S> {
         if from.as_str().strip_prefix(scope).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')) {
             return Err(Error::Invalid(format!(
                 "`{from}` is the rule of a folder, and the pages of the folder name it: leave it where it is"
+            )));
+        }
+        if Mandate::is_place(from) || from.as_str() == Mandate::SCOPE {
+            return Err(Error::Invalid(format!(
+                "`{from}` belongs to the mandates, and all that one accepted names it: leave it where it is"
             )));
         }
         let loaded = self.load(Wanted::Scope(None), false, 0).await?;
@@ -58,8 +63,10 @@ impl<S: Store> Facts<S> {
         let still_stale = still_stale(&loaded, &pages);
         let written = self.finish(plan, dry_run).await?;
         let needs_yes = pages.iter().zip(&written.facts);
-        let needs_yes =
-            needs_yes.filter(|(page, now)| approved(page) && (now.changed || has_power(&now.key)));
+        let needs_yes = needs_yes.filter(|(page, now)| {
+            let has_power = has_power(&now.key);
+            approved(page) && (now.changed || has_power) || page.accepted.is_some() && has_power
+        });
         let needs_yes = needs_yes.map(|(_, now)| now.key.clone()).collect();
         Ok(Moved { along: along.len(), needs_yes, still_stale, files, written, went })
     }

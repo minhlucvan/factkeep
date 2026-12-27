@@ -1,0 +1,93 @@
+{
+  "module": "box:number",
+  "about": "Exact decimal numbers. Each function takes numbers or texts such as \"4.20\". A result that JavaScript cannot hold comes back as text.",
+  "functions": [
+    { "name": "sum", "takes": "(numbers: Exact[]) => Exact", "says": "Adds all numbers. An empty list gives 0.",
+      "example": "sum([0.1, 0.2])", "gives": 0.3,
+      "cases": [
+        { "says": "nothing", "run": "sum([])", "gives": 0 },
+        { "says": "texts and numbers", "run": "sum([\"4.20\", 3, -0.2])", "gives": 7 },
+        { "says": "too long for JavaScript", "run": "sum([\"9007199254740993\", 0])", "gives": "9007199254740993" },
+        { "says": "a very small number", "run": "sum([1e-7, 1])", "gives": 1.0000001 },
+        { "says": "a very large number", "run": "sum([1e21, 1])", "gives": "1000000000000000000001" },
+        { "says": "no list", "run": "sum(4)", "error": ["sum", "list"] },
+        { "says": "a comma is not guessed", "run": "sum([\"4,20\"])", "error": ["\"4,20\"", "read("] },
+        { "says": "no number at all", "run": "sum([1, NaN])", "error": ["place 2", "NaN"] },
+        { "says": "nothing in the list", "run": "sum([1, undefined])", "error": ["place 2", "undefined"] }
+      ] },
+    { "name": "minus", "takes": "(from: Exact, what: Exact) => Exact", "says": "Takes the second from the first.",
+      "example": "minus(0.3, 0.1)", "gives": 0.2,
+      "cases": [
+        { "says": "below zero", "run": "minus(1, 2.5)", "gives": -1.5 },
+        { "says": "to nothing", "run": "minus(\"-0.0\", 0)", "gives": 0 },
+        { "says": "one is missing", "run": "minus(1)", "error": ["minus", "undefined"] }
+      ] },
+    { "name": "times", "takes": "(one: Exact, other: Exact) => Exact", "says": "Multiplies.",
+      "example": "times(1.1, 1.1)", "gives": 1.21,
+      "cases": [
+        { "says": "two below zero", "run": "times(-2, -0.5)", "gives": 1 },
+        { "says": "huge", "run": "times(\"99999999999\", \"99999999999\")", "gives": "9999999999800000000001" },
+        { "says": "a word", "run": "times(\"ten\", 2)", "error": ["\"ten\""] }
+      ] },
+    { "name": "divide", "takes": "(what: Exact, by: Exact, how: { places: number }) => Exact", "says": "Divides, rounded to so many places. A half goes away from zero.",
+      "example": "divide(1, 3, { places: 2 })", "gives": 0.33,
+      "cases": [
+        { "says": "a half goes up", "run": "divide(1, 8, { places: 2 })", "gives": 0.13 },
+        { "says": "a half below zero goes down", "run": "divide(-1, 8, { places: 2 })", "gives": -0.13 },
+        { "says": "without places", "run": "divide(1, 3)", "error": ["places"] },
+        { "says": "by nothing", "run": "divide(1, 0, { places: 2 })", "error": ["zero"] },
+        { "says": "places that are no count", "run": "divide(1, 3, { places: 1.5 })", "error": ["places", "0 to 100"] }
+      ] },
+    { "name": "round", "takes": "(number: Exact, how: { places: number }) => Exact", "says": "Rounds to so many places. A half goes away from zero.",
+      "example": "round(2.345, { places: 2 })", "gives": 2.35,
+      "cases": [
+        { "says": "what a floating number gets wrong", "run": "round(1.005, { places: 2 })", "gives": 1.01 },
+        { "says": "below zero", "run": "round(-2.5, { places: 0 })", "gives": -3 },
+        { "says": "without places", "run": "round(2.5)", "error": ["places"] }
+      ] },
+    { "name": "average", "takes": "(numbers: Exact[], how: { places: number }) => Exact", "says": "The sum divided by the count, rounded to so many places.",
+      "example": "average([1, 2, 2], { places: 2 })", "gives": 1.67,
+      "cases": [
+        { "says": "of nothing", "run": "average([], { places: 2 })", "error": ["average", "empty"] },
+        { "says": "without places", "run": "average([1, 2])", "error": ["places"] }
+      ] },
+    { "name": "median", "takes": "(numbers: Exact[]) => Exact", "says": "The middle one by size. Of an even count, the exact half between the two in the middle.",
+      "example": "median([9, 1, 4])", "gives": 4,
+      "cases": [
+        { "says": "an even count", "run": "median([1, 2, 3, 4])", "gives": 2.5 },
+        { "says": "by size and not by letters", "run": "median([\"10\", \"9\", \"100\"])", "gives": 10 },
+        { "says": "of nothing", "run": "median([])", "error": ["median", "empty"] }
+      ] },
+    { "name": "change", "takes": "(before: Exact, after: Exact, how?: { places: number }) => Exact", "says": "By how many percent a number moved. Without `places` it has 2 and is rounded away from zero, so a move just over a limit never looks like the limit.",
+      "example": "change(4, 9)", "gives": 125,
+      "cases": [
+        { "says": "a fall", "run": "change(4, 3)", "gives": -25 },
+        { "says": "just over 20 percent", "run": "change(100000, 120001)", "gives": 20.01 },
+        { "says": "with places it is rounded as usual", "run": "change(100000, 120001, { places: 2 })", "gives": 20 },
+        { "says": "from below zero", "run": "change(-4, -2)", "gives": 50 },
+        { "says": "from nothing", "run": "change(0, 5)", "error": ["from 0"] }
+      ] },
+    { "name": "within", "takes": "(number: Exact, of: Exact, limit: { percent: Exact } | { by: Exact }) => boolean", "says": "Whether a number is at most so far from another one, in percent of the other one or in the same unit. Exactly at the limit is within.",
+      "example": "within(4.08, 4, { percent: 2 })", "gives": true,
+      "cases": [
+        { "says": "a hair more", "run": "within(\"4.0800001\", 4, { percent: 2 })", "gives": false },
+        { "says": "in the same unit", "run": "within(3.9, 4, { by: 0.1 })", "gives": true },
+        { "says": "without a limit", "run": "within(1, 2)", "error": ["percent", "by"] },
+        { "says": "with both", "run": "within(1, 2, { percent: 1, by: 1 })", "error": ["one of"] },
+        { "says": "a limit below zero", "run": "within(1, 2, { by: -1 })", "error": ["below zero"] }
+      ] },
+    { "name": "read", "takes": "(words: string, how?: { decimal: \",\" | \".\" }) => Exact", "says": "The number that these words write. If they can be read in two ways, it asks which sign begins the decimals.",
+      "example": "read(\"4,00\")", "gives": 4,
+      "cases": [
+        { "says": "two ways", "run": "read(\"1,234\")", "error": ["1234", "1.234", "decimal"] },
+        { "says": "the comma begins the decimals", "run": "read(\"1,234\", { decimal: \",\" })", "gives": 1.234 },
+        { "says": "the point begins the decimals", "run": "read(\"1,234\", { decimal: \".\" })", "gives": 1234 },
+        { "says": "both signs tell it", "run": "read(\"1.234,50\")", "gives": 1234.5 },
+        { "says": "the words do not fit the choice", "run": "read(\"4,20\", { decimal: \".\" })", "error": ["\"4,20\"", "decimal"] },
+        { "says": "spaces around it", "run": "read(\" 12 \")", "gives": 12 },
+        { "says": "a word", "run": "read(\"about 5\")", "error": ["\"about 5\"", "no number"] },
+        { "says": "nothing", "run": "read(\"\")", "error": ["no number"] },
+        { "says": "another sign", "run": "read(\"4\", { decimal: \";\" })", "error": ["decimal"] }
+      ] }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "module": "box:text",
+  "about": "Texts. `fold`, `like` and `nearest` follow the same rules as a search in Factkeep.",
+  "functions": [
+    { "name": "fold", "takes": "(text: string) => string", "says": "Lower case, and Latin letters without their accents.",
+      "example": "fold(\"Größe\")", "gives": "große",
+      "cases": [
+        { "says": "Vietnamese", "run": "fold(\"Đường\")", "gives": "duong" },
+        { "says": "nothing", "run": "fold(\"\")", "gives": "" },
+        { "says": "a sign of another script stays", "run": "fold(\"会議 A\")", "gives": "会議 a" },
+        { "says": "no text", "run": "fold(4)", "error": ["fold", "text", "4"] }
+      ] },
+    { "name": "tidy", "takes": "(text: string) => string", "says": "One space where there were several, tabs or new lines, and none at the ends.",
+      "example": "tidy(\"  GREEN   tea \")", "gives": "GREEN tea",
+      "cases": [
+        { "says": "lines and hard spaces", "run": "tidy(\"a\\n\\tb\\u00a0c\")", "gives": "a b c" },
+        { "says": "only spaces", "run": "tidy(\"   \")", "gives": "" },
+        { "says": "nothing given", "run": "tidy()", "error": ["tidy", "undefined"] }
+      ] },
+    { "name": "words", "takes": "(text: string) => string[]", "says": "The words, which are runs of letters and digits.",
+      "example": "words(\"Green tea, 100g!\")", "gives": ["Green", "tea", "100g"],
+      "cases": [
+        { "says": "none", "run": "words(\" .,! \")", "gives": [] },
+        { "says": "letters with loose accents", "run": "words(\"cafe\\u0301 noir\")", "gives": ["cafe\u0301", "noir"] },
+        { "says": "a list", "run": "words([])", "error": ["words", "text"] }
+      ] },
+    { "name": "lines", "takes": "(text: string) => string[]", "says": "The lines, without the signs that end them. An end of a line at the very end makes no empty line.",
+      "example": "lines(\"a\\r\\nb\\n\")", "gives": ["a", "b"],
+      "cases": [
+        { "says": "an empty line in between", "run": "lines(\"a\\n\\nb\")", "gives": ["a", "", "b"] },
+        { "says": "nothing", "run": "lines(\"\")", "gives": [] },
+        { "says": "no text", "run": "lines(null)", "error": ["lines", "null"] }
+      ] },
+    { "name": "like", "takes": "(one: string, other: string) => boolean", "says": "Whether two texts are the same but for capitals, accents and spaces.",
+      "example": "like(\"Café  Noir\", \"cafe noir\")", "gives": true,
+      "cases": [
+        { "says": "another word", "run": "like(\"tea\", \"teas\")", "gives": false },
+        { "says": "one is missing", "run": "like(\"tea\")", "error": ["like", "undefined"] }
+      ] },
+    { "name": "nearest", "takes": "(word: string, known: string[]) => string | null", "says": "The known word that was probably meant: at most two letters away, and at most a third of the word. `null` if there is none.",
+      "example": "nearest(\"Sencah\", [\"Assam\", \"Sencha\"])", "gives": "Sencha",
+      "cases": [
+        { "says": "nothing is near", "run": "nearest(\"tea\", [\"coffee\"])", "gives": null },
+        { "says": "nothing is known", "run": "nearest(\"tea\", [])", "gives": null },
+        { "says": "no list", "run": "nearest(\"tea\", \"tea\")", "error": ["nearest", "list"] }
+      ] },
+    { "name": "find", "takes": "(text: string, words: string) => Found<string> | null", "says": "The first place where exactly these words stand, or `null`. `text.slice(at, at + quote.length)` is the quote.",
+      "example": "find(\"Tea costs 4 EUR\", \"costs\")", "gives": { "value": "costs", "quote": "costs", "at": 4 },
+      "cases": [
+        { "says": "not there", "run": "find(\"tea\", \"TEA\")", "gives": null },
+        { "says": "behind a sign of two units", "run": "find(\"🍵 tea\", \"tea\")", "gives": { "value": "tea", "quote": "tea", "at": 3 } },
+        { "says": "empty words", "run": "find(\"tea\", \"\")", "error": ["find", "empty"] }
+      ] },
+    { "name": "hash", "takes": "(text: string) => string", "says": "The SHA-256 of the text in UTF-8, as 64 characters of 0-9 and a-f.",
+      "example": "hash(\"abc\")", "gives": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "cases": [
+        { "says": "nothing", "run": "hash(\"\")", "gives": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+        { "says": "no text", "run": "hash({})", "error": ["hash", "text"] }
+      ] }
+  ]
+}
