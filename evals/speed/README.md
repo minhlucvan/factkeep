@@ -59,4 +59,23 @@ Never compare numbers from two computers or two days. Build the old commit again
 
 ## Results
 
-There are none yet. The first ones wait for a quiet computer. **They will replace the rough numbers in the architecture proposal,** which came from two scripts with these faults: one process played all 1,000 watchers, a late save delayed the next one, and 20 people asked at once for a list that nobody had opened yet.
+**27 December 2026, the base `1c6f9e1`, three short runs.** The computer has 10 cores (arm64) and ran on mains power. Load 2.1 at the start and 2.4 at the end, falling from builds that had ended before. No `cargo` or `rustc` ran before, between or after the runs. The owner's own programs were open.
+
+| One person | 1,000 pages | 5,000 pages |
+| --- | --- | --- |
+| First table after a start | 40 ms | 187 ms |
+| Table | 0.8 ms | 2.1 ms |
+| Search | 1.4 ms | 4.0 ms |
+| Open | 0.6 ms | 1.5 ms |
+| Save | 4.0 ms | 4.0 ms |
+| Memory | 35 MB | 95 MB |
+
+A page with 100 versions opens in 6.1 ms. The files of the first page are 367 KB and load in 5.4 ms.
+
+These are good starting numbers, with one exception: **the start with 1,000 pages** went from 15.8 to 18.4 ms, which is more than our rule allows.
+
+**The parts `crowd` and `first` have no starting numbers yet.** All three runs were marked `disturbed`: the ruler took about 28 to 31 ms before and 38 to 45 ms after. The computer was quiet, and it happened the same way each time, so the fault may be ours: perhaps a processor that has mostly waited is slow at first. That is a guess. It has to be tried on a quiet computer, and until then nobody should use these numbers.
+
+**`1c6f9e1` against `c0e629b`, in turns:** no difference shown in `pages`, `history` and `app`. `crowd` was `disturbed` in six of eight pairs, so nothing is said about many people at once. The files of the first page grew from 367 to 389 KB, which is 6% and below our limit of 10%.
+
+**The rough numbers in the architecture proposal are replaced** where a number stands here. Those for many people are not replaced yet, and should not be used either. They came from two scripts with these faults: one process played all 1,000 watchers, a late save delayed the next one, and 20 people asked at once for a list that nobody had opened yet.

@@ -110,7 +110,7 @@ ok    folder, fault `oldname`: 75 of 80, short in ['moved'], 5 bad, 0 missing, 7
 
 ## What is not proven
 
-- **No number about speed is here.** The starting numbers wait for a quiet computer.
+- **`crowd` and `first` have no starting numbers.** The ruler marked them as disturbed on a quiet computer, and we do not know why yet. The others are in `evals/speed/README.md`.
 - One try on the real program, on a busy computer, took 50 seconds for the short run. The limit is 90.
 - That a real session keeps to its own temporary folder is only proven with a fake one. The paid trial begins with one tiny session that checks it.
 - The self-test of the third test takes two to three minutes, because each run starts about 45 sessions. Faults can be run one by one.

@@ -7,7 +7,7 @@ Two parts that do not wait for each other. **1 and 2 can start when the owner sa
 - [x] 1.1 `fake_server.py` and `selftest.py`: a small server with known times. The faults: every table 30% slower, only the first list slow, news that never arrives, and a measuring program that is itself late. Red first: `python3 evals/speed/selftest.py`
 - [x] 1.2 `speed.py run`: the parts `pages`, `crowd`, `first`, `history` and `app`, short and long, from the trial script. `selftest.py` turns green, and the short run takes at most 90 seconds
 - [x] 1.3 `speed.py compare` and `show`. The self-test finds the 30%, and finds nothing between two equal servers in 20 of 20 tries
-- [ ] 1.4 `README.md`, `results/`, and the exception in `evals/.gitignore`. `git ls-files evals/speed/results` lists the starting numbers. **Only the numbers are missing: they wait for a quiet computer**
+- [ ] 1.4 `README.md`, `results/`, and the exception in `evals/.gitignore`. `git ls-files evals/speed/results` lists the starting numbers. **`crowd` and `first` have no good numbers yet: see the README**
 - [ ] 1.5 One line in `AGENTS.md` under "Before you call it done", if the owner agrees: a step of the architecture brings its `compare`
 
 ## 2. The product (not the checker)
