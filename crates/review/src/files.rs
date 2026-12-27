@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use factkeep_contract::{Bytes, File};
+use factkeep_contract::{Bytes, File, document_type};
 use sha2::{Digest as _, Sha256};
 
 use crate::Refusal;
@@ -38,7 +38,11 @@ pub fn show(file: &File) -> Show {
 
 /// The type to send a file as: one from our own list, never the text in the record.
 pub fn media(file: &File) -> &'static str {
-    IMAGES.iter().find(|media| **media == file.media).copied().unwrap_or(PLAIN)
+    let documents = ["a.xlsx", "a.docx", "a.pptx", "a.pdf"].into_iter().filter_map(document_type);
+    let known = IMAGES.iter().copied().chain(documents).find(|media| *media == file.media);
+    // One from before says only that it is a file, and then its name says more.
+    let is_plain = [PLAIN, "text/plain"].contains(&file.media.as_str());
+    known.or_else(|| document_type(&file.name).filter(|_| is_plain)).unwrap_or(PLAIN)
 }
 
 pub fn size(file: &File) -> u64 {
@@ -87,7 +91,9 @@ impl Files {
     /// Where a browser can fetch this file itself.
     pub(crate) fn elsewhere(&self, file: &File) -> Option<String> {
         let Bytes::Outside { sha256, .. } = &file.bytes else { return None };
-        self.link.as_ref().map(|link| format!("{link}{sha256}"))
+        let ending = document_type(&file.name).and(file.name.rsplit_once('.'));
+        let kind = ending.map(|(_, ending)| format!("?as={ending}")).unwrap_or_default();
+        self.link.as_ref().map(|link| format!("{link}{sha256}{kind}"))
     }
 
     /// Reads the bytes of a file. The record's hash is the only thing that names a file on disk, and

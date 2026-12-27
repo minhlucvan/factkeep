@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
 use crate::placing::is_draft;
-use crate::shapes::{Held, Made, Push, Pushed, Role, Who};
+use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
@@ -25,13 +25,26 @@ impl<S: Store> Team<S> {
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
+        let edited;
+        let (push, changes) = if push.edits.is_empty() {
+            (push, Vec::new())
+        } else {
+            edited = self.edited(who, push).await?;
+            (&edited.0, edited.1)
+        };
         let facts = self.check(push)?;
         for round in 0..ROUNDS {
             if round > 0 {
                 // What moved may be how this agent stands.
                 self.may_work(who, "pushing").await?;
             }
-            if let Some(pushed) = self.try_push(who, push, &facts).await? {
+            if let Some(mut pushed) = self.try_push(who, push, &facts).await? {
+                // The edited pages come after the whole ones.
+                let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
+                pushed.edited = pages
+                    .zip(changes)
+                    .map(|(page, changes)| Edited { key: page.key.clone(), version: page.version, changes })
+                    .collect();
                 return Ok(pushed);
             }
         }
@@ -290,7 +303,7 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, drafts, tasks: making.keys, existed, held }))
+        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, held }))
     }
 }
 

@@ -11,7 +11,7 @@ If a page is named by the place where a draft of the held task should stand, the
 ## What is refused, and in which order
 
 1. The version. If the page moved, the words do not matter: the answer names the newest version. The write expects that version again, so nobody can slip in between.
-2. The trash, and what has no words.
+2. What has no words, and the trash.
 3. Each edit, in its turn.
 
 | Problem | What the refusal says |
@@ -39,11 +39,15 @@ A CSV or HTML file that came from a folder is kept as a file. It is edited as te
 
 `Pushed` gets a field `edited`: for each page its key, the new version, and for each edit the line in the new version with both words, cut after 80 characters.
 
+On the command line, an edit for a held task names its claim with `--claim`, and gets the next one back. In the folder of that task it is refused, because the folder would not learn of the new version. `init --allow-commands` allows this command too, as it allows `artifact put`.
+
 The title and the places that name their source stay as they were, as when a whole page is handed in. A place whose words are gone is reported as lost, by the rule that exists.
 
 ## Types
 
 One list of endings and types in `crates/contract`, for the four kinds of files. The team takes a type from it when a file is stored. The review app sends a type only from its own list, and the four are now on it. A file from before says "some bytes", so there the ending of its name decides, from the same list. The headers that forbid a browser to guess and to open stay as they are.
+
+A file of more than 8 MB is not sent by the app itself: the browser gets the address of its bytes, which knows no name. So the app adds the ending, such as `?as=xlsx`, and the server gives a type only for the four.
 
 A folder in step still holds Office files and PDFs back, because the check for keys cannot read them.
 

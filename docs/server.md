@@ -419,6 +419,19 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - **A yes replaces nothing.** If something stands at the place, nothing is written: 409 `place_taken`. A draft of a task that is not finished cannot get a yes.
 - A page that stood there before the task gets a new version instead, as `proposed`. A yes to that is about this version.
 
+### Small edits
+
+`push` also takes `edits`, to change a page without sending all of it:
+
+```json
+{"edits": [{"key": "reports/may", "saw": 3, "edits": [{"old": "440 pots", "new": "443 pots"}]}]}
+```
+
+- [The command](commands.md#artifact-edit) uses this, and the same rules hold. An edited page counts as a page that was handed in whole, so all else on this page holds for it too. It can go together with `artifacts`, `facts` and the end of a task, all in one commit.
+- `edited` in the answer has the key, the new version, and for each edit the line and both words, cut after 80 letters.
+- Words that are not there, or there twice, give 400 `invalid`. A newer version gives 409 `conflict`, with the newest one in `moved`.
+- The tool `push` over MCP does not take it.
+
 ### The place of an agent
 
 The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` beside its `AGENTS.md`. Each line can be left out:

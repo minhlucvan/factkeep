@@ -124,6 +124,7 @@ pub fn nothing(held: Option<&Held>) -> Push {
         held: held.cloned(),
         used: Vec::new(),
         artifacts: Vec::new(),
+        edits: Vec::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),

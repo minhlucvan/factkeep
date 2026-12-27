@@ -109,6 +109,7 @@ pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Re
             held: None,
             used: Vec::new(),
             artifacts: vec![made],
+            edits: Vec::new(),
             facts: Vec::new(),
             done: false,
             note: String::new(),

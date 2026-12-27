@@ -948,7 +948,17 @@ fn push(
     });
     let used = used.collect::<Result<_, _>>()?;
     let facts = facts.into_iter().map(|fact| nested(fact, writes)).collect::<Result<_, _>>()?;
-    Ok(Push { held: Some(held), used, artifacts, facts, done, note, stays, next: Vec::new() })
+    Ok(Push {
+        held: Some(held),
+        used,
+        artifacts,
+        edits: Vec::new(),
+        facts,
+        done,
+        note,
+        stays,
+        next: Vec::new(),
+    })
 }
 
 /// A key with its version, such as `notes/weekly@3`.

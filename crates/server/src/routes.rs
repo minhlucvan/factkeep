@@ -8,14 +8,14 @@ use std::time::Duration;
 use axum::Extension;
 use axum::Router;
 use axum::body::Body;
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Scan, Since};
-use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError};
+use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError, document_type};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, Claimed, CloseQuestion, ForPerson, GiveUp,
@@ -270,9 +270,14 @@ async fn file_get(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     Path(sha): Path<String>,
+    RawQuery(query): RawQuery,
 ) -> Result<Response, Refused> {
     let sha = address(&sha)?;
     let place = caller.download()?;
+    // Only a type from our own list, which no browser takes for a page.
+    let kind = factkeep_review::field(query.as_deref().unwrap_or_default(), "as");
+    let kind =
+        kind.and_then(|kind| document_type(&format!("a.{kind}"))).unwrap_or("application/octet-stream");
     let files = Arc::clone(&caller.workspace.files);
     let found = server.blocking(move |_| Ok(files.get(&sha)?)).await?;
     let (file, size) = found.ok_or_else(|| Refused::not_found("this file is not here: send it first"))?;
@@ -283,7 +288,7 @@ async fn file_get(
     )));
     let headers = response.headers_mut();
     // Someone else made these bytes. No browser may take them for a page of ours.
-    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static(kind));
     headers.insert(CONTENT_DISPOSITION, HeaderValue::from_static("attachment"));
     headers.insert(CONTENT_LENGTH, size.into());
     Ok(response)

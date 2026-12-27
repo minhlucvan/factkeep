@@ -582,6 +582,7 @@ impl Workspace {
             held: Some(self.list.held.clone()),
             used,
             artifacts,
+            edits: Vec::new(),
             facts: look.facts.iter().map(|one| one.1.clone()).collect(),
             done,
             note: note.to_owned(),

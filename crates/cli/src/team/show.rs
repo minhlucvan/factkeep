@@ -4,10 +4,12 @@ use std::path::Path;
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, Drafted, State};
 use factkeep_team::shapes::{
-    Assigned, Claimed, Count, Doubt, ForPerson, Given, Inbox, Line, Outbox, Queried, Reach, TipLine,
-    ToolLine, ToolList,
+    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, Outbox, Queried, Reach,
+    TipLine, ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
+
+use serde_json::json;
 
 use super::office::page;
 
@@ -275,12 +277,25 @@ pub fn written(all: &[Dependency]) -> String {
     all.iter().map(|one| format!("{}  version {}  written\n", one.key, one.version.0)).collect()
 }
 
+pub fn drafts(all: &[Drafted]) -> String {
+    let one = |Drafted { key, place, .. }: &Drafted| {
+        format!("{key} is a draft. It goes to {place} when a person approves it\n")
+    };
+    all.iter().map(one).collect()
+}
+
+/// One line for each edit. Line breaks in the words are shown as `\n`.
+pub fn edited(all: &[Edited]) -> String {
+    let one = |Changed { line, old, new }: &Changed| match new.as_str() {
+        "" => format!("line {line}: {} is gone\n", json!(old)),
+        new => format!("line {line}: {} is now {}\n", json!(old), json!(new)),
+    };
+    all.iter().flat_map(|page| &page.changes).map(one).collect()
+}
+
 pub fn sent(sent: &Sent) -> String {
     let Sent { written: all, drafts, tasks, finished } = sent;
-    let mut text = written(all);
-    for Drafted { key, place, .. } in drafts {
-        text += &format!("{key} is a draft. It goes to {place} when a person approves it\n");
-    }
+    let mut text = written(all) + &self::drafts(drafts);
     for task in tasks {
         text += &format!("{task}  asked for\n");
     }

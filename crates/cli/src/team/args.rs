@@ -372,4 +372,27 @@ pub enum ArtifactCommand {
         #[arg(long)]
         approve: bool,
     },
+    /// Change words of a page or a table without sending all of it. All edits are written, or none
+    #[command(
+        after_help = "Example: factkeep artifact edit reports/weekly --saw 2 --old '440 pots' --new '443 pots'"
+    )]
+    Edit {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// The version you read. If there is a newer one, nothing is written
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// Words that stand there exactly once. Give --old and --new once for each edit
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        old: Vec<String>,
+        /// What stands there instead, or '' for nothing
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        new: Vec<String>,
+        /// The edits as JSON: [{"old": "…", "new": "…"}], in a file or - for standard input
+        #[arg(long, value_name = "FILE")]
+        edits: Option<PathBuf>,
+        /// The task that you do this for, with the version of your claim
+        #[arg(long, value_name = "TASK@VERSION")]
+        claim: Option<Source>,
+    },
 }

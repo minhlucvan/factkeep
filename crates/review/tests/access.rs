@@ -234,6 +234,37 @@ fn an_svg_is_a_page_and_only_known_images_are_images() {
     }
 }
 
+/// Scenario: artifacts: A file has a type that nobody knows
+#[test]
+fn a_download_has_only_a_type_from_our_list() {
+    let store = MemoryStore::new(clock());
+    let sheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    let plain = "application/octet-stream";
+    let all = [
+        // One from before has no type, so its name says it.
+        ("may.xlsx", plain, sheet),
+        ("may.xlsx", "text/plain", sheet),
+        ("may.xlsx", sheet, sheet),
+        ("may", "application/pdf", "application/pdf"),
+        ("may.pdf", "text/html", plain),
+        ("may.html", "text/html", plain),
+        ("may.xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12", plain),
+        ("may.html", plain, plain),
+    ];
+    for (number, (name, media, _)) in all.iter().enumerate() {
+        let file =
+            File { name: (*name).into(), media: (*media).into(), bytes: Bytes::Base64("PHN2Zy8+".into()) };
+        put(&store, &format!("files/{number}"), artifact("F", Body::File(file), vec![], &[]));
+    }
+    let desk = open(store);
+    for (number, (name, media, sent)) in all.iter().enumerate() {
+        assert_eq!(desk.see(&format!("files/{number}"))["file"]["show"], "none");
+        let answer = desk.get(&format!("/api/content?key=files/{number}&version=1"));
+        assert_eq!(answer.header("Content-Type"), *sent, "{name} {media}");
+        assert_eq!(answer.header("Content-Disposition"), "attachment");
+    }
+}
+
 /// Scenario: review-app: A file name tries to leave its folder
 #[test]
 fn no_path_leaves_the_app() {

@@ -52,6 +52,7 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         held: None,
         used: Vec::new(),
         artifacts,
+        edits: Vec::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),

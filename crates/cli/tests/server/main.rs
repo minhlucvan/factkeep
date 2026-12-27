@@ -29,6 +29,7 @@ mod plugins;
 mod questions;
 mod running;
 mod scopes;
+mod small_edits;
 mod spaces;
 mod starting;
 mod team;

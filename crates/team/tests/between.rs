@@ -16,8 +16,8 @@ use factkeep_contract::{
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Assign, ClaimAsk, Decided, Held, Judge, Made, NewTask, Push, Query, Role, SetMember, Skip, Start,
-    Started, Stop, Who,
+    Assign, ClaimAsk, Decided, Edit, EditedPage, Held, Judge, Made, NewTask, Push, Query, Role, SetMember,
+    Skip, Start, Started, Stop, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -166,6 +166,32 @@ fn an_unchanged_artifact_moves_meanwhile() {
         },
         move |world, _| drop(world.push(&two(), &report(Some(1), "two")).unwrap()),
         |world, held| assert_ne!(world.state(&held.task), State::Done, "it would end with an old artifact"),
+    );
+}
+
+/// Scenario: artifacts: Someone changed the page meanwhile
+#[test]
+fn an_edit_never_goes_over_a_newer_version() {
+    let edit = |old: &str, new: &str| {
+        let edits = vec![Edit { old: old.into(), new: new.into() }];
+        Push { edits: vec![EditedPage { key: key("report"), saw: Version(1), edits }], ..nothing(None) }
+    };
+    at_every_call(
+        |world| {
+            let whole = Push { artifacts: vec![made("report", None, "one two")], ..nothing(None) };
+            drop(world.push(&agent("writer"), &whole).unwrap());
+        },
+        move |team, ()| {
+            let pushed = block_on(team.push(&agent("writer"), &edit("two", "2")));
+            assert!(matches!(pushed, Ok(_) | Err(Error::Conflict(_))), "{pushed:?}");
+        },
+        move |world, ()| drop(world.push(&two(), &edit("one", "1"))),
+        |world, ()| {
+            let record = world.get("report").unwrap();
+            let words = &record.fact.value["_artifact"]["body"]["markdown"];
+            assert_eq!(record.version, Version(2), "only one of both can have read the newest");
+            assert!(*words == json!("1 two") || *words == json!("one 2"), "{words}");
+        },
     );
 }
 
