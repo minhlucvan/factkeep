@@ -31,7 +31,7 @@ A move is an entry in the ordered log of its own: a commit that says "the page a
 
 ## 2. The id
 
-`Record` gets `id`, given by the store. It is **worked out, not drawn**: the number of the first commit of the fact, its place among the new facts of that commit in key order, and four characters from the time of that commit, such as `1042-3-k9f2`.
+`Record` gets `id`, given by the store. It is **worked out, not drawn**: the number of the first commit of the fact, its place among the new facts of that commit in key order, and four characters from the time of that commit, such as `F1042-3-K9F2`. The capital at the start makes sure that it is never a key. In Rust it is `FactId`, in every answer `id`.
 
 - **Facts that exist have one at once.** No migration, no new version, no write.
 - **All four stores give the same id for the same log,** so the shared suite can test it.
@@ -40,7 +40,7 @@ A move is an entry in the ordered log of its own: a commit that says "the page a
 
 **Rejected:** a random id. It needs a write for each fact that exists, and a vault has no place for it outside the notes. **What would reverse it:** a page must keep its id in a second store, for example when a space is split.
 
-An id can be read like a key, at `sys/ids/ID`. So a link that must never break needs no sixth call. Nothing is stored there, and no list shows it.
+An id can be read like a key, at `sys/ids/` and the id in small letters. So a link that must never break needs no sixth call. Nothing is stored there, and no list shows it.
 
 **The limit:** if someone rewrites the history of a vault, or changes its settings so that other notes are facts, commit numbers or places shift, and ids with them. Version numbers do that today. An edit in a vault that is not committed has no id yet.
 
@@ -76,7 +76,7 @@ A server of an older version refuses a field that it does not know, so it can ne
 
 The app has a page open and wants its past. It takes the key from the history, so it needs no answer at the new address.
 
-**A write to an earlier address is refused** and names the new one. Rejected: let it lead on like a read. The server decides by the key what a writer may do. A write that lands elsewhere would go around the handbook, the scope of a task or a lock.
+**A write to an earlier address is refused** and names the new one. A write that names the page by its id goes through, because then the author means the page and not the place, and the rights are checked at the address of now. Only a move names both, the id or key and the address that was seen, so that two moves cannot both succeed. Rejected: let it lead on like a read. The server decides by the key what a writer may do. A write that lands elsewhere would go around the handbook, the scope of a task or a lock.
 
 ## 5. What a link means when an address was given away
 

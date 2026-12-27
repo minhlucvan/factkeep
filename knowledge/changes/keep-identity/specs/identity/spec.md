@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Every fact has an id
-A store SHALL give each fact an id with its first recorded version, and MUST give the same one with every later version, wherever the fact moves. No other fact of the store MUST ever have it. Facts that were there before SHALL have one without a new version. An id gives no right.
+A store SHALL give each fact an id with its first recorded version, and MUST give the same one with every later version, wherever the fact moves. No other fact of the store MUST ever have it, and it MUST NOT look like a key. Facts that were there before SHALL have one without a new version. An id gives no right.
 
 #### Scenario: A fact changes and moves
 - **GIVEN** a fact `plan` with three versions
@@ -16,7 +16,7 @@ A store SHALL give each fact an id with its first recorded version, and MUST giv
 - **THEN** each has an id, the same both times, and the store has no new commit and no new version
 
 #### Scenario: A page is read by its id
-- **WHEN** someone reads `sys/ids/` and the id, before the page moved and after
+- **WHEN** someone reads `sys/ids/` and the id, in small letters, before the page moved and after
 - **THEN** both give the page at its address of that time, no list names this key, and writing to it is refused
 
 #### Scenario: An id comes from somewhere else
