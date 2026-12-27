@@ -148,8 +148,34 @@ impl Server {
         stream
     }
 
-    /// Sends one request over a connection of its own.
+    /// Asks as a client does. A list can be behind what was just written, and says so: then a GET is asked again.
     pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
+        self.ask_for(WAIT, method, path, headers, body)
+    }
+
+    /// The same for so long. A list that is still behind then is a failure.
+    pub fn ask_for(
+        &self,
+        patience: Duration,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) -> Answer {
+        let end = Instant::now() + patience;
+        loop {
+            let answer = self.once(method, path, headers, body);
+            if method != "GET" || !answer.is_behind() {
+                return answer;
+            }
+            assert!(Instant::now() < end, "GET {path} was behind for {patience:?}: {}", answer.text());
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Sends one request over a connection of its own, and gives whatever comes. For a test that wants to see a list
+    /// that is behind, or that measures how long an answer takes.
+    pub fn once(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
         let mut stream = self.connect();
         let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n", self.address);
         for (name, value) in headers {
@@ -170,6 +196,11 @@ impl Server {
 
     pub fn with(&self, key: &str, method: &str, path: &str, body: &[u8]) -> Answer {
         self.ask(method, path, &[("Authorization", &format!("Bearer {key}"))], body)
+    }
+
+    /// [`Self::once`] with a key.
+    pub fn get_once(&self, key: &str, path: &str) -> Answer {
+        self.once("GET", path, &[("Authorization", &format!("Bearer {key}"))], b"")
     }
 
     /// Speaks as a program that has a name.
@@ -305,6 +336,11 @@ impl Answer {
 
     pub fn json(&self) -> Value {
         serde_json::from_slice(&self.body).unwrap_or_else(|_| panic!("{}{}", self.head, self.text()))
+    }
+
+    fn is_behind(&self) -> bool {
+        self.status == 503
+            && serde_json::from_slice::<Value>(&self.body).is_ok_and(|said| said["code"] == "behind")
     }
 
     pub fn text(&self) -> String {

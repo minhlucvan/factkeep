@@ -1,11 +1,8 @@
 //! What a person sees of what guides agents: the policies that hold, those that wait, and what always needs a person.
 
-use std::thread;
-use std::time::{Duration, Instant};
-
 use serde_json::{Value, json};
 
-use crate::client::{Folder, Server, WAIT, commit};
+use crate::client::{Folder, Server, commit};
 use crate::spaces::Space;
 
 fn save(server: &Server, key: &str, at: &str, saw: Option<u64>, title: &str, text: &str) {
@@ -20,17 +17,7 @@ fn decide(server: &Server, key: &str, at: &str, saw: u64, act: &str) {
 }
 
 fn trust(server: &Server, key: &str) -> Value {
-    // The lists can be behind what was just written. Then a client asks again.
-    let end = Instant::now() + WAIT;
-    loop {
-        let answer = server.with(key, "GET", "/v1/trust", b"");
-        if answer.status == 200 {
-            return answer.json();
-        }
-        answer.refused(503, "behind");
-        assert!(Instant::now() < end, "it is never ready: {}", answer.text());
-        thread::sleep(Duration::from_millis(50));
-    }
+    server.with(key, "GET", "/v1/trust", b"").is(200).json()
 }
 
 fn keys(told: &Value, list: &str) -> Vec<String> {
