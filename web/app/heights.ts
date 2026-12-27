@@ -6,7 +6,7 @@ export const toPage = (): void => page()?.focus({ preventScroll: true });
 
 type State = { id: string; top?: number };
 const stateNow = (): State | null => (typeof history.state?.id === "string" ? (history.state as State) : null);
-/** So long a page may take to come before nobody waits for its height any more. */
+/** So long a page may take to come before nobody holds its height any more. */
 const LONGEST = 5_000;
 
 /** How far down each page was when someone left it. The browser keeps that only for a whole window, and in the design only
@@ -29,37 +29,42 @@ export class Heights {
     if (now && box) this.#tops.set(now.id, box.scrollTop);
   }
 
+  /** Something else says now where the page stands, such as an address with a heading in it. */
+  letGo(): void {
+    this.#stop();
+  }
+
   /** Goes to the top of a page that is new. */
   begin(): void {
     this.#stop();
     page()?.scrollTo(0, 0);
   }
 
-  /** Goes where this entry was. The page can still be too short for that, until all of it is here. */
+  /** Goes where this entry was, and holds that place while the rest of the page comes. The page can still be too short, and
+   * what comes in above later would make the browser move on, so that the same rows stay in sight. */
   back(): void {
     this.#stop();
     const now = stateNow();
     const top = now ? (this.#tops.get(now.id) ?? now.top ?? 0) : 0;
     const box = page();
     if (!box) return;
-    const go = () => {
-      box.scrollTop = top;
-      if (box.scrollTop >= top - 1) this.#stop();
-    };
+    box.scrollTop = top;
+    // At the top nothing can come in above.
+    if (top === 0) return;
+    const go = () => void (box.scrollTop = top);
     const sizes = new ResizeObserver(go);
     const timer = setTimeout(() => this.#stop(), LONGEST);
-    // Whoever moves the page themself has the last word.
-    const own = ["wheel", "pointerdown", "keydown", "touchmove"];
+    // Whoever moves the page themself has the last word. The cursor can come into the text without a key or a press.
+    const own = ["wheel", "touchmove", "keydown", "pointerdown", "focusin"];
     const stop = () => this.#stop();
     this.#stop = () => {
       this.#stop = () => undefined;
       sizes.disconnect();
       clearTimeout(timer);
-      for (const name of own) removeEventListener(name, stop);
+      for (const name of own) removeEventListener(name, stop, { capture: true });
     };
-    for (const name of own) addEventListener(name, stop, { passive: true });
+    for (const name of own) addEventListener(name, stop, { capture: true, passive: true });
     if (box.firstElementChild) sizes.observe(box.firstElementChild);
-    go();
   }
 
   /** Keeps the heights as long as the app is there. Gives what ends that. */
@@ -84,6 +89,8 @@ export class Heights {
 }
 
 const heights = new Heights();
+/** Whoever moves the page to a place in it calls this first, or the way back would hold the old place. */
+export const letGo = (): void => heights.letGo();
 export function useHeights(): Heights {
   useEffect(() => {
     const end = heights.watch();

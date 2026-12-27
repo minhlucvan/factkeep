@@ -99,7 +99,8 @@ export type Page = {
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
-  from_file: unknown;
+  /** The file of a folder outside that it is. */
+  from_file: { folder: string; path: string } | null;
   history: unknown;
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
@@ -252,9 +253,10 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 /** `GET /api/pages/find` */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
 
-/** `GET /api/favourites` */
-/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, from `from` to `version`. */
+/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, with its first and its last version. */
 export type Versions = { id: string; key: string; upto: number; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
+
+/** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
 
 /** `GET /v1/spaces`: those that this browser is signed in to. */

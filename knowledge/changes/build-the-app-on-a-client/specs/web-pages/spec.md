@@ -23,6 +23,11 @@ The page of an agent SHALL show the whole handbook as its text. How to start the
 - **WHEN** a person who may approve presses "Let it go", and then "Undo"
 - **THEN** after the first they are at the list of people and agents, and the agent gets no work. After the second it is in the team again, and they are on its page
 
+#### Scenario: An undo keeps good results
+- **GIVEN** an agent on trial with one good result
+- **WHEN** a person decides anew about it, and then presses "Undo"
+- **THEN** it is on trial as before, and its good result still counts
+
 #### Scenario: Someone else was faster
 - **GIVEN** an agent that a person has just let go
 - **WHEN** another person puts it on trial, and then the first one presses "Undo"
@@ -60,6 +65,35 @@ An approved page that others changed SHALL say in one line what changed, with "S
 - **GIVEN** such a page whose yes also covers something that the text does not show
 - **WHEN** a person opens it
 - **THEN** the line says so in words, with "Look at 3 changes" in the place of the button. "Still right" comes only after they opened it
+
+### Requirement: A page from a folder says which file it is
+A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. The line MUST NOT say "in step" while the server does not know whether the program of the folder still runs.
+
+#### Scenario: A page came from a folder
+- **GIVEN** a page that a folder outside brought in, and another that a person wrote here
+- **WHEN** a person opens each of them
+- **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
+
+### Requirement: People put the pages at the side in order
+Whoever may write SHALL be able to put a page at the side before or after the others of its place, with the mouse and with Alt and an arrow key. The order SHALL hold for everybody. The sentence about it SHALL have "Undo", which MUST change nothing if someone changed that list meanwhile. A page MUST open with its text wherever it stands in the order.
+
+#### Scenario: A page is put first with the keyboard
+- **GIVEN** three pages in one place
+- **WHEN** a person goes to the last one at the side, presses Alt and the arrow up twice, and then "Undo"
+- **THEN** the page is first after the two presses and still has the keyboard, and it opens with its text. After "Undo" it is second
+
+#### Scenario: A page is dragged
+- **GIVEN** three pages in one place
+- **WHEN** a person drags the last one over the upper half of the first
+- **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
+
+### Requirement: The side shows where one is
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened SHALL stay open on the next page.
+
+#### Scenario: The page that is read stands far down
+- **GIVEN** a place with 79 pages, in a low window
+- **WHEN** a person opens the 71st
+- **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
 
 ### Requirement: A page is kept by its id
 The app SHALL know a page by its id and version, and not by its address. An old address SHALL lead to the page where it is now.

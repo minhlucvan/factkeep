@@ -1617,7 +1617,8 @@ async function pages(step) {
     await load("/");
     await toSpace();
     await until("the list", () => side().includes("Our teas") && side().includes("Garden"));
-    is("and what lies in them, but not what is below that", side().includes("Green tea") && side().includes("Black") && !side().includes("Assam"));
+    await until("what lies in them", () => side().includes("Green tea") && side().includes("Black"));
+    is("but not what is below that", !side().includes("Assam"));
     named("acme").click();
     await until("the old ones", () => ["Board", "Artifacts", "Tips", "Plugins", "Activity"].every((name) => named(name)?.checkVisibility()));
     await press("Escape");

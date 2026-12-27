@@ -1,13 +1,12 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { useSpace } from "./using.tsx";
+import { useSpace, useWatching } from "./using.tsx";
 
 /** A long answer in parts. Each part begins where the one before it ends. When something new comes, all of them are asked
  * again, and the last whole answer stays until then. `ask` gives the question for the part that begins there. `isOpen` says
  * how many parts more than wanted are read, because the last one ends in the middle of something. */
 export function useParts<Part extends { next?: string | null }>(ask: (next?: string | null) => string, isOpen?: (parts: readonly Part[], wanted: number) => boolean): { parts: readonly Part[] | undefined; why: unknown; more: (() => void) | undefined; isAsking: boolean } {
   const { answers } = useSpace();
-  const [, tell] = useReducer((turn: number) => turn + 1, 0);
   const [wanted, setWanted] = useState(1);
   const parts: Part[] = [];
   const questions: string[] = [];
@@ -29,11 +28,7 @@ export function useParts<Part extends { next?: string | null }>(ask: (next?: str
     next = part.next;
   } while (next && (parts.length < wanted || isOpen?.(parts, wanted)));
 
-  const all = questions.join("\n");
-  useEffect(() => {
-    const ends = all.split("\n").map((question) => answers.watch(question, tell));
-    return () => ends.forEach((end) => end());
-  }, [answers, all]);
+  useWatching(questions);
 
   const whole = useRef<readonly Part[]>(undefined);
   useEffect(() => {
@@ -47,12 +42,7 @@ export function useParts<Part extends { next?: string | null }>(ask: (next?: str
  * new comes, the answers from before stay until it is here. */
 export function useAll<Value>(questions: readonly string[]): { values: Value[]; isAsking: boolean } {
   const { answers } = useSpace();
-  const [, tell] = useReducer((turn: number) => turn + 1, 0);
-  const all = questions.join("\n");
-  useEffect(() => {
-    const ends = all.split("\n").filter(Boolean).map((question) => answers.watch(question, tell));
-    return () => ends.forEach((end) => end());
-  }, [answers, all]);
+  useWatching(questions);
   const told = questions.map((question) => answers.read(question));
   return { values: told.flatMap(({ answer }) => (answer ? [answer.value as Value] : [])), isAsking: told.some(({ answer, why }) => !answer && why === undefined) };
 }

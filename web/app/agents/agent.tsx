@@ -224,7 +224,7 @@ function Waits({ line: { agent, approved, waits, stands }, decides }: { line: Li
 }
 
 /** Says how an agent stands from now on. That happens at once, and the sentence about it has the way back. */
-function usePlacing({ agent, stands: before }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
+function usePlacing({ agent, stands: before, decided: earlier }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
   const space = useSpace();
   const { say, tell } = useTelling();
   const { go } = useGoing();
@@ -232,17 +232,18 @@ function usePlacing({ agent, stands: before }: Line, title: string): { isSending
   const old = [AGENTS, AT_WORK, TODAY];
   const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team, and gets no work.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
   /** Someone may have decided otherwise before the way back is pressed, and then nothing is undone. */
-  const back = async (from: Stands) => {
+  const back = async (done: number | undefined, wasOut: boolean) => {
     try {
       const { agents } = await space.act<Agents>("/v1/team/agents", {}, []);
-      const now = agents.find((one) => one.agent === agent)?.stands;
-      if (JSON.stringify(now) !== JSON.stringify(from)) {
+      const now = agents.find((one) => one.agent === agent)?.decided;
+      if (now !== done) {
         for (const question of old) space.answers.again(question);
         return tell(`Someone decided about ${title} meanwhile. Nothing was undone.`);
       }
-      await space.act("/v1/do/member.place", { agent, stands: before }, old);
+      // The server puts back what was decided before, and the good results of a trial count on. The first decision has none before it.
+      await space.act("/v1/do/member.place", { agent, ...(earlier === undefined ? { stands: before } : { undo: done }) }, old);
       say({ says: words(before) });
-      if (from === "out") go(`/${agent}`);
+      if (wasOut) go(`/${agent}`);
     } catch (error) {
       tell(whyOf(error));
     }
@@ -251,8 +252,8 @@ function usePlacing({ agent, stands: before }: Line, title: string): { isSending
     if (isSending) return;
     setSending(true);
     try {
-      await space.act("/v1/do/member.place", { agent, stands }, old);
-      say({ says: words(stands), undo: () => void back(stands) });
+      const { decided } = await space.act<Line>("/v1/do/member.place", { agent, stands }, old);
+      say({ says: words(stands), undo: () => void back(decided, stands === "out") });
       // What was pressed is gone now, and the keyboard would go with it.
       if (stands === "out") go("/people");
       else toPage();

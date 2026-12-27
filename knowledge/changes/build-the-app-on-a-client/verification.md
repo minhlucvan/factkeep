@@ -424,6 +424,28 @@ The commits from 82ecf36 on: the look of the design in all lists, views kept at 
 
 **After that,** all walks on the commit with this text: 95 passed, 0 failed.
 
+**`cargo xtask verify`** on de7f077: "verify passed", 2679 passed, 0 failed, 466 ignored, specs "38 passed, 0 failed". Before it was green it found two things: the app did not know all that the server says about versions, and the check over the web files took a key called "from" for an import. On de7f077 only the 28 walks of the frame, the folders and the look ran again, 0 failed. It has a new line below the title, which names the file of a page.
+
+**With the second join,** on 4b33a34: `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 466 ignored, specs "39 passed, 0 failed". Walks: 95 passed, 1 failed. The one was `the_way_back_leads_to_the_same_place`. It had two causes. The walk moved the page before the card of the first steps was there. And the app itself let go of the place too early on the way back: it went to 900, then the card came in above the list, and the browser went on to 1578, so that the same rows stayed in sight. The first mend was only for the walk, and it was red again later. Now the card comes late on purpose in the walk (red: "what comes late moves nobody", 1578 instead of 900), and the app holds the place until the person moves the page, for 5 seconds at most. A known limit: what comes in above after more than 5 seconds moves the person on, as before.
+
+The app lets go at once on the wheel, a finger, a key, a press (also on a link or in the text), and when the cursor comes into something without any of these. Web tests prove each of them on a stand-in for the window (`web/app/heights.test.ts`; the cursor was red: "expected 900 to be 800"). The walk `the_way_back_leads_to_the_same_place` presses a real key in a browser. Not proved in a browser: that a press on the bar at the side is told to the page.
+
+**The order at the side, and three faults found on the way.** Each was red before its mend:
+
+- A page that people put first was taken for an empty folder, because it was looked for only by its name (`web/app/place.ts`).
+- An answer that came after a part was drawn and before it watched was told to nobody, so a list could stay empty. Web test "an answer that comes between drawing and watching is told": "expected +0 to be 1".
+- Two quick changes of the first view of a page: the bar said "Only you see this view" while it was kept for everybody, and a third change then would not have been kept. The walk makes the server slow now, and its red output was that sentence.
+
+Two walks looked at once for what comes with a second request. They wait for it now, and prove the same.
+
+All walks on this state: 97 passed, 0 failed. `cargo xtask verify`: "verify passed", 2747 passed, 0 failed, 467 ignored, specs "39 passed, 0 failed". The run of `verify` before it was red in one test, `news::sleepers_hold_up_neither_others_nor_the_end` ("failed to fill whole buffer"), and that test then passed 6 times alone. A likely cause, not proved: the server ends a line that takes nothing for 30 seconds, and the test can take longer than that on a busy computer. No line of the server changed here. Only this note was written after the runs. The side was not compared with the design pixel by pixel after its rows got `position: relative`.
+
+**On 582a39a:** `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 467 ignored, specs "39 passed, 0 failed". Walks: 96 passed, 1 failed in one run of all. The one was `five_thousand_pages_are_there_within_a_second`: "the first pages took 1597 ms". Alone it was red in 8 more runs (1155 to 5120 ms) while others built on this Mac, and then took 687, 1291, 826, 894 and 1352 ms, so it passed 3 of those 5. In these 5 the time of each request was read: three requests waited together for 550 to 1200 ms, and all that came after them was there within 60 ms. So the server needs that time after 5,000 new pages (this is a build for tests), not the app. The limit of the walk stays as it is.
+
+**With the third join,** on 21507ce1: `cargo xtask verify` "verify passed", 2870 passed, 0 failed, 505 ignored, specs "42 passed, 0 failed". Walks in three groups: 28 passed and 1 failed, 29 passed, 40 passed. The one was `a_right_changes_only_after_a_second_press`, and the fault was in the walk: it read the button at once after the key, and the button says the old right until the server has the new one. With a server made slow on purpose the old line was red and the new one passed twice. It passed three more times without that. The walk of 5,000 pages passed.
+
+**The side shows where one is** (after 79ef70d2): types, 209 web tests and `openspec validate --strict` pass. The new walk `the_side_shows_where_one_is` was written and has not even been compiled, because there was no build slot. No other walk and no `verify` ran on this.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
