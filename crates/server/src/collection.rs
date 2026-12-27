@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::api::lists::{Part, Question, few};
+use crate::api::unknown::{misread, unknown};
 use crate::caller::Caller;
 use crate::editor::Property as OnPage;
 use crate::editor::{TRIES, gone, is_page, page, stands, write};
@@ -394,10 +395,9 @@ pub(crate) fn named_part(caller: &Caller, ask: &RowsAsk) -> Result<Part<Rows>, R
     if let Some(name) = &ask.view
         && !viewed.kept.now.views.iter().any(|view| view.name == *name)
     {
-        let help = format!(
-            "there is no saved view `{name}` here: `collection` in an answer without it names them, if there are some"
-        );
-        return Err(Refused::not_found(help));
+        let known = viewed.kept.now.views.iter().map(|view| &*view.name);
+        let help = "`collection` in an answer without it names them, if there are some";
+        return Err(unknown(StatusCode::NOT_FOUND, "view", name, known, help));
     }
     let (words, month) = (&*ask.words, ask.month.as_deref());
     let wanted = Wanted { place, words, month, from: From::Start, most: ask.limit };
@@ -407,6 +407,7 @@ pub(crate) fn named_part(caller: &Caller, ask: &RowsAsk) -> Result<Part<Rows>, R
 pub(crate) fn part(caller: &Caller, ask: &AskRows) -> Result<Part<Rows>, Refused> {
     let place = ask.place.as_ref();
     let viewed = Viewed::of(caller, place, (ask.view.as_ref(), None), ask.kinds.as_ref(), ask.without)?;
+    has_all(caller, ask, &viewed.kept.now.properties)?;
     let (words, month) = (&*ask.words, ask.month.as_deref());
     let wanted = Wanted { place, words, month, from: From::Start, most: ask.limit };
     in_parts(caller, &viewed, wanted, ask.cursor.as_deref())
@@ -449,6 +450,37 @@ fn in_parts(
         || !rows.gone.is_empty();
     let part = Part::new(rows, word(next)?, upto, bad);
     Ok(if is_cut { part.cut_inside() } else { part })
+}
+
+/// Refuses a view in words that asks for a property that no page has and nobody described. It would only look like an
+/// answer.
+fn has_all(caller: &Caller, ask: &AskRows, properties: &[Property]) -> Result<(), Refused> {
+    let view = ask.view.as_ref().filter(|view| view.get("id").is_none());
+    let view = view.map(View::deserialize).transpose();
+    let view = view.map_err(|error| misread("this is no view", &error.to_string()))?;
+    // A page may lose a property between two parts, and what was begun goes on.
+    if ask.cursor.is_some() {
+        return Ok(());
+    }
+    let mut words: Vec<String> = ask.kinds.iter().flat_map(BTreeMap::keys).cloned().collect();
+    if let Some(View { by, only, sort, hide, .. }) = view {
+        words.extend(by);
+        words.extend(only.into_iter().map(|only| only.field));
+        words.extend(sort.and_then(|sort| sort.field));
+        words.extend(hide);
+    }
+    caller.workspace.listing.look(caller, |pages| {
+        let below = || pages.iter().filter(|(key, _)| is_below(key, ask.place.as_ref()));
+        if below().next().is_none() {
+            return Ok(());
+        }
+        let used = properties.iter().filter(|one| !one.removed);
+        let mut known: BTreeSet<&str> =
+            used.flat_map(|one| one.was.iter().chain([&one.field])).map(String::as_str).collect();
+        known.extend(below().flat_map(|(_, line)| &line.fields).map(|field| &*field.name));
+        let Some(word) = words.iter().find(|word| !known.contains(word.as_str())) else { return Ok(()) };
+        Err(unknown(StatusCode::NOT_FOUND, "property", word, known, "look for its name in a page"))
+    })?
 }
 
 fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arranged, Refused> {

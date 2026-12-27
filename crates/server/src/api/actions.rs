@@ -11,11 +11,12 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::Server;
+use crate::api::unknown;
 use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
-use crate::{Server, body};
 
 pub(crate) mod collections;
 pub(crate) mod pages;
@@ -62,7 +63,7 @@ where
     A: DeserializeOwned + Send + 'static,
     T: Send + 'static,
 {
-    let ask = body::json(request.into_body()).await?;
+    let ask = unknown::content(request.into_body()).await?;
     let work = move |caller: &Caller| {
         let did = work(caller, ask)?;
         Ok(Did { commit: caller.workspace.store.last(), did })

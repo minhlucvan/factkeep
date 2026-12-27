@@ -88,6 +88,12 @@ pub(crate) const LOGIN: &[Refusal] = &[(400, "which_space"), (401, "no_key"), (4
 /// Any address that works in a space.
 pub(crate) const SPACE: &[Refusal] = &[(403, "forbidden"), (503, "busy")];
 
+/// Whatever reads a request strictly.
+const NAMES: &[Refusal] = &[(400, "unknown_name")];
+
+/// Where the actions stand.
+pub(crate) const ACTIONS: &str = "/v1/do/";
+
 pub(crate) struct Route {
     pub method: &'static str,
     pub path: &'static str,
@@ -159,6 +165,11 @@ impl Route {
         Self { refuses: ACTION, ..Self::new("POST", path, name, says, open) }
     }
 
+    /// Whether it refuses a field that it does not have by its name. The older addresses only say that something is wrong.
+    fn names_what_is_wrong(&self) -> bool {
+        self.is_marked() || self.path.starts_with(ACTIONS) || self.path.starts_with("/v1/ask/")
+    }
+
     /// Whether it is one of the pages and doors that have rules of their own.
     pub(crate) fn is_described(&self) -> bool {
         self.path.starts_with("/v1/") || self.path == "/healthz"
@@ -169,7 +180,8 @@ impl Route {
         let body: &[Refusal] = if matches!(self.takes, Holds::Nothing) { &[] } else { BODY };
         let login: &[Refusal] = if self.needs == Needs::Nothing { &[] } else { LOGIN };
         let space: &[Refusal] = if matches!(self.needs, Needs::Role(_)) { SPACE } else { &[] };
-        let mut all = [ALWAYS, body, login, space, self.refuses].concat();
+        let names: &[Refusal] = if self.names_what_is_wrong() { NAMES } else { &[] };
+        let mut all = [ALWAYS, body, login, space, names, self.refuses].concat();
         all.sort_unstable();
         all.dedup();
         all
@@ -418,7 +430,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::PageAsk>),
         gives: json::<pages::PageRead>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page",
             "page",
@@ -429,7 +441,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::FileOfPage>),
         gives: json::<FileShown>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/file",
             "page_file",
@@ -467,7 +479,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<RowsAsk>),
         gives: json::<Part<Rows>>(),
-        refuses: &[(400, "wrong_cursor"), (404, "not_found")],
+        refuses: &[(400, "wrong_cursor"), (404, "not_found"), (404, "unknown_name")],
         ..Route::read("/v1/rows", "rows", "Gives the pages of a collection in a saved view.", || {
             get(read_lists::rows)
         })
@@ -475,7 +487,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         takes: json::<AskRows>(),
         gives: json::<Part<Rows>>(),
-        refuses: CURSOR,
+        refuses: &[(400, "wrong_cursor"), (404, "unknown_name")],
         ..Route::new(
             "POST",
             "/v1/ask/rows",
@@ -537,7 +549,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
         gives: json::<Part<pages::Of<Versions>>>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/versions",
             "page_versions",
@@ -548,6 +560,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
         gives: json::<Part<pages::Of<MadeBy>>>(),
+        refuses: &[(404, "unknown_name")],
         ..Route::read(
             "/v1/page/made",
             "page_made",
@@ -559,7 +572,7 @@ pub(crate) const ROUTES: &[Route] = &[
         asks: Some(SchemaGenerator::subschema_for::<pages::ContentAsk>),
         gives: Holds::Bytes,
         good: &[200, ELSEWHERE, UNCHANGED],
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/content",
             "page_content",
@@ -729,7 +742,7 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Read),
         takes: json::<ShowPage>(),
         gives: json::<Did<Framed>>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::action(
             "/v1/do/page.show",
             "page_show",
@@ -855,7 +868,7 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Read),
         takes: json::<KeepAtHand>(),
         gives: json::<Did<actions::It>>(),
-        refuses: &[(404, "not_found"), (409, "moved")],
+        refuses: &[(404, "not_found"), (409, "moved"), (404, "unknown_name")],
         ..Route::action(
             "/v1/do/favourite.keep",
             "favourite_keep",
@@ -1082,6 +1095,7 @@ const ACTION: &[Refusal] = &[
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
+    (404, "unknown_name"),
     (409, "conflict"),
     (409, "exists"),
     (409, "locked"),
@@ -1099,6 +1113,7 @@ const COLLECTION: &[Refusal] = &[
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
+    (404, "unknown_name"),
     (409, "conflict"),
     (409, "moved"),
     (409, "unreadable"),
@@ -1114,6 +1129,7 @@ const PAGE: &[Refusal] = &[
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
+    (404, "unknown_name"),
     (409, "both"),
     (409, "conflict"),
     (409, "exists"),

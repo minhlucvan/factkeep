@@ -10,7 +10,7 @@ use factkeep_team::shapes::{AgentLine, KeepAtHand, SetMember};
 
 use crate::Server;
 use crate::api::actions::{Did, It, act_as};
-use crate::api::reads::named::to_change;
+use crate::api::reads::named::{no_page, to_write};
 use crate::app::{self, EndKey, EndedKey, MadeKey, NewKey, NewRole};
 use crate::caller::Caller;
 use crate::favourites::{self, Keep};
@@ -128,9 +128,10 @@ pub(crate) async fn keep_at_hand(
         let key = match key {
             // What moved away or is gone can still be let go, by the address that was kept.
             Some(key) if !keep && id.is_none() => key,
-            key => to_change(caller, id.as_ref(), key.as_ref())?,
+            key => to_write(caller, id.as_ref(), key.as_ref())?,
         };
-        favourites::keep(&own, caller, &Keep { key, keep }).map(|_| It {})
+        let kept = favourites::keep(&own, caller, &Keep { key: key.clone(), keep });
+        kept.map(|_| It {}).map_err(|no| if no.is("not_found") { no_page(caller, &key) } else { no })
     })
     .await
 }

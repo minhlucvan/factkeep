@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::api::unknown::unknown;
 use crate::caller::Caller;
 use crate::refused::Refused;
 
@@ -22,6 +23,8 @@ pub(crate) struct Stands {
     /// The older address that the question named.
     #[serde(skip_serializing_if = "Option::is_none")]
     moved_from: Option<Key>,
+    #[serde(skip)]
+    is_there: bool,
 }
 
 /// Finds the page. If nothing stands at `key`, it is given back as it is, so that each read refuses it in its own words.
@@ -42,7 +45,7 @@ pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
     let Some(key) = key else {
         // One of the two is there, so it is the id.
         let record = by_id.ok_or_else(|| Refused::invalid("name the page: give its `id` or its `key`"))?;
-        return Ok(Stands { id: record.id, key: record.key, moved_from: None });
+        return Ok(Stands { id: record.id, key: record.key, moved_from: None, is_there: true });
     };
     let by_key = found.next().flatten();
     if let Some(one) = &by_id
@@ -58,16 +61,39 @@ pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
         )));
     }
     let Some(record) = by_key else {
-        return Ok(Stands { id: None, key: key.clone(), moved_from: None });
+        return Ok(Stands { id: None, key: key.clone(), moved_from: None, is_there: false });
     };
     // The address of an identity is no place where a page ever stood.
     let is_older = record.key != *key && FactId::at(key).is_none();
-    Ok(Stands { id: record.id, key: record.key, moved_from: is_older.then(|| key.clone()) })
+    Ok(Stands { id: record.id, key: record.key, moved_from: is_older.then(|| key.clone()), is_there: true })
+}
+
+/// The same for a page that must be there.
+pub(crate) fn there(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Stands, Refused> {
+    let stands = named(caller, id, key)?;
+    if stands.is_there { Ok(stands) } else { Err(no_page(caller, &stands.key)) }
+}
+
+/// Nothing stands at this address.
+pub(crate) fn no_page(caller: &Caller, key: &Key) -> Refused {
+    let help = "look for its name in the list of pages";
+    let near = caller.workspace.listing.look(caller, |pages| {
+        unknown(StatusCode::NOT_FOUND, "page", key.as_str(), pages.keys().map(Key::as_str), help)
+    });
+    near.unwrap_or_else(|refused| refused)
 }
 
 /// The page that a change means. An older address is refused, because what someone may do hangs on the address.
 pub(crate) fn to_change(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Key, Refused> {
-    let stands = named(caller, id, key)?;
+    unmoved(there(caller, id, key)?)
+}
+
+/// The same for a page that need not be there yet.
+pub(crate) fn to_write(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Key, Refused> {
+    unmoved(named(caller, id, key)?)
+}
+
+fn unmoved(stands: Stands) -> Result<Key, Refused> {
     let Some(older) = stands.moved_from else { return Ok(stands.key) };
     let message = format!(
         "the page moved from `{older}` to `{}`, and nothing was changed: look at it there, and name that address or \

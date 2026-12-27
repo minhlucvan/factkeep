@@ -292,12 +292,47 @@ xtask 42 passed 0 failed
 
 The one that failed is `shapes::the_shapes_that_the_browser_knows_are_those_of_real_answers`. The join 004f6f1 brought samples for the browser that do not have the `id` of a page yet. The branch of the past views has them already (a549ee3). With that change put in for one run, it passed. It is not in this commit, so that it is not made twice.
 
+3.4, on 27 December 2026. First the tests, without the code:
+
+```text
+test names::a_property_a_view_and_a_choice ... FAILED
+test names::a_page ... FAILED
+test names::an_action_a_field_and_a_word ... FAILED
+test names::a_tool ... FAILED
+test names::nothing_is_said_of_another_space ... FAILED
+test result: FAILED. 0 passed; 5 failed
+  left: (400, "invalid")
+ right: (404, "unknown_name")
+```
+
+Four of the five stopped at first because the test itself wanted a page at `reports/café`. `a_tool` failed for the right reason. After that was corrected, the first run with the code still found a mistake in a view of the test.
+
+Tests of before expected `invalid` for an unknown field or choice, and `not_found` for an unknown page, property, choice, view or action. They expect `unknown_name` now, with the same status. A version, a task, a member, an `id` and a file that are not there are still `not_found`.
+
+One test of before changed more. `lists::nothing_is_lost_from_the_rows_of_a_collection` sorts by a property that no page has, and this is refused now. The property is described first there, so the test still proves that no page is lost when nobody has a value.
+
+The whole set after it:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 213 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 99 passed 0 failed
+factkeep-server 42 passed 0 failed
+factkeep 579 passed 1 failed
+xtask 42 passed 0 failed
+```
+
+The one that failed is the same sample of the shapes as in 3.5.
+
 ## Not run
 
 - The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.
 
 - `inbox` and `waiting` say how many there are, and have no `complete`.
-- 3.4, and parts 4, 5, 6.3 and 7: they are not built.
+- The scenario "Accents and capitals". It names a page at `reports/café`, and an address allows only a-z, 0-9, `.`, `_` and `-`. The same rule is tested with a property: `grosse` finds `Größe`. The words of the scenario are not changed, and the owner of the plan is asked.
+- Parts 4, 5, 6.3 and 7: they are not built.
 - The 11 browser tests in `walk::parts` and `walk::trial` that need the built parts of `web`.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

@@ -17,15 +17,16 @@ use crate::Server;
 use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, whole};
-use crate::api::reads::named::{Stands, named};
+use crate::api::reads::named::{Stands, there};
 use crate::api::reads::on;
+use crate::api::unknown;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
 use crate::caller::Caller;
 use crate::editor::{self, Opened, TRIES, Versions};
 use crate::favourites::{self, Favourites};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
-use crate::{body, space, web};
+use crate::{space, web};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -58,7 +59,7 @@ pub(crate) async fn versions(
     query: RawQuery,
 ) -> Answered<Part<Of<Versions>>> {
     whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
-        let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let page = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
         let more = editor::versions(caller, &page.key)?;
         Ok(Of { page, more })
     })
@@ -71,7 +72,7 @@ pub(crate) async fn made(
     query: RawQuery,
 ) -> Answered<Part<Of<MadeBy>>> {
     whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
-        let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let page = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
         let more = app::made(caller, &page.key)?;
         Ok(Of { page, more })
     })
@@ -112,7 +113,7 @@ pub(crate) async fn content(
         None => Saved::Body,
     };
     let work = move |caller: &Caller| {
-        let page = named(caller, id.as_ref(), key.as_ref())?;
+        let page = there(caller, id.as_ref(), key.as_ref())?;
         Ok(block_on(app::desk(caller).saved(&page.key, version, part))?)
     };
     Ok(web::send(caller.run(&server, work).await?))
@@ -123,7 +124,7 @@ pub(crate) async fn names(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<NamesShown> {
-    let ask: NamesAsk = body::json(request.into_body()).await?;
+    let ask: NamesAsk = unknown::content(request.into_body()).await?;
     Ok(Json(caller.run(&server, move |caller| app::names(caller, &ask)).await?))
 }
 
@@ -204,7 +205,7 @@ pub(crate) async fn page(
     on(server, &caller, query, |server, caller, ask: &PageAsk| {
         let desk = app::desk(caller);
         for _ in 0..TRIES {
-            let stands = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+            let stands = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
             let mut review = block_on(desk.artifact(&stands.key, ask.version, ask.since))?;
             let (version, newest) = (review.version, review.latest);
             let text = if review.kind == Form::Document {
@@ -254,7 +255,7 @@ pub(crate) async fn file(
     query: RawQuery,
 ) -> Answered<FileShown> {
     on(server, &caller, query, |_, caller, ask: &FileOfPage| {
-        let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let page = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
         Ok(block_on(app::desk(caller).file(&page.key, ask.version, ask.since, &ask.path))?)
     })
     .await

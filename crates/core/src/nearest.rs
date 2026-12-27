@@ -6,28 +6,37 @@ use crate::plain::plain;
 const LONGEST: usize = 100;
 /// The most letters that may be wrong.
 const MOST_AWAY: usize = 2;
+/// The most words that [`near`] gives.
+const MOST: usize = 3;
 
 /// The nearest of these words: the same without capitals and accents, or at most two letters away and at most a third
 /// of the word. Two letters that changed places count as one. Of two that are as near, the first is taken.
 #[must_use]
 pub fn nearest<'a>(word: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    near(word, known).first().copied()
+}
+
+/// Up to three such words, the nearest first.
+#[must_use]
+pub fn near<'a>(word: &str, known: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
     let word: Vec<char> = plain(word).chars().take(LONGEST + 1).collect();
     if word.len() > LONGEST {
-        return None;
+        return Vec::new();
     }
     let most = MOST_AWAY.min(word.len() / 3);
-    let mut best = None;
+    let mut best: Vec<(usize, &str)> = Vec::new();
     for one in known {
         let letters: Vec<char> = plain(one).chars().take(LONGEST + 1).collect();
         if letters.is_empty() || letters.len().abs_diff(word.len()) > most {
             continue;
         }
         let away = distance(&word, &letters);
-        if away <= most && best.is_none_or(|(before, _)| away < before) {
-            best = Some((away, one));
+        if away <= most && best.iter().all(|(_, other)| *other != one) {
+            best.insert(best.partition_point(|(before, _)| *before <= away), (away, one));
+            best.truncate(MOST);
         }
     }
-    best.map(|(_, one)| one)
+    best.into_iter().map(|(_, one)| one).collect()
 }
 
 /// How many letters have to be added, taken out, changed or swapped with their neighbour.
@@ -74,6 +83,7 @@ mod tests {
         }
         assert_eq!(nearest("cat", ["car", "cab"]), Some("car"), "the first of two");
         assert_eq!(nearest("tea", []), None);
+        assert_eq!(near("notes", ["nots", "note", "Notes", "nodes", "note"]), ["Notes", "nots", "note"]);
         let long = "x".repeat(200_000);
         assert_eq!(nearest(&long, [&*format!("{long}y")]), None, "nobody misspells such a word");
     }

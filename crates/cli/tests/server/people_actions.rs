@@ -161,7 +161,7 @@ fn a_page_is_kept_at_hand_by_its_id() {
     act(&server, &reader, "favourite.keep", &json!({"id": page["id"], "keep": false})).is(200);
     assert_eq!(kept(&reader), [json!("notes")]);
     act(&server, &reader, "favourite.keep", &json!({"key": "notes/none", "keep": true}))
-        .refused(404, "not_found");
+        .refused(404, "unknown_name");
     act(&server, &agent, "favourite.keep", &json!({"key": "notes", "keep": true})).refused(403, "forbidden");
     act(&server, &reader, "favourite.keep", &json!({"keep": true})).refused(400, "invalid");
 }
@@ -202,7 +202,7 @@ fn one_property_changes_and_a_page_is_shown() {
     let frame = shown["frame"].as_str().unwrap();
     assert!(server.with(&ana, "GET", frame, b"").is(200).text().contains("<h1>Tea</h1>"));
     act(&server, &ana, "page.show", &json!({"key": "teas/zhu", "version": 1})).refused(400, "invalid");
-    act(&server, &ana, "page.show", &json!({"key": "teas/none", "version": 1})).refused(404, "not_found");
+    act(&server, &ana, "page.show", &json!({"key": "teas/none", "version": 1})).refused(404, "unknown_name");
 }
 
 #[test]

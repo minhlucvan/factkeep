@@ -47,7 +47,7 @@ pub use folder::{
     twins,
 };
 pub use hints::{Hint, Hints, MOST_HINTS, Why, hints};
-pub use nearest::nearest;
+pub use nearest::{near, nearest};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;

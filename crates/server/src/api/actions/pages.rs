@@ -16,7 +16,7 @@ use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::api::actions::{Did, It, act_as};
-use crate::api::reads::named::{named, to_change, told};
+use crate::api::reads::named::{there, to_change, to_write, told};
 use crate::caller::Caller;
 use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, is_page};
@@ -45,7 +45,8 @@ pub(crate) async fn save(
 ) -> Answered<Did<SavedPage>> {
     act_as(&server, &caller, request, |caller, ask: SavePage| {
         let SavePage { id, key, saw, title, text, parts, edits } = ask;
-        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let find = if saw.is_some() { to_change } else { to_write };
+        let key = find(caller, id.as_ref(), key.as_ref())?;
         let now_there = match (&text, &parts, edits) {
             (Some(text), None, None) => Now::Text(text),
             (None, Some(parts), None) => Now::Parts(parts),
@@ -207,7 +208,7 @@ pub(crate) async fn show(
     request: Request,
 ) -> Answered<Did<Framed>> {
     act_as(&server, &caller, request, |caller, ShowPage { id, key, version, path }| {
-        let key = named(caller, id.as_ref(), key.as_ref())?.key;
+        let key = there(caller, id.as_ref(), key.as_ref())?.key;
         let body = json!({"key": key, "version": version, "path": path}).to_string();
         let ask = Asked { post: true, path: "/api/frame", query: "", body: body.as_bytes() };
         let answer = block_on(app::desk(caller).answer(ask));

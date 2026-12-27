@@ -153,7 +153,7 @@ fn a_page_is_saved_as_text_as_parts_and_as_edits() {
     };
     no(&json!({"key": NOTE, "text": "New"}), 409, "exists");
     no(&json!({"key": NOTE, "saw": 1, "edits": edits}), 409, "conflict");
-    no(&json!({"key": "notes/none", "saw": 1, "text": "x"}), 404, "not_found");
+    no(&json!({"key": "notes/none", "saw": 1, "text": "x"}), 404, "unknown_name");
     no(&json!({"key": "notes/new", "edits": edits}), 400, "invalid");
     no(&json!({"key": NOTE, "saw": 3}), 400, "invalid");
     no(&json!({"key": NOTE, "saw": 3, "text": "x", "parts": []}), 400, "invalid");
@@ -242,7 +242,7 @@ fn a_page_is_approved_refused_and_spoken_about() {
         "page.decide",
         &json!({"key": NOTE, "saw": saw, "act": "comment", "text": "x"}),
     )
-    .refused(400, "invalid");
+    .refused(400, "unknown_name");
     let done = all.done(&all.ana, "page.decide", &yes);
     assert_eq!((&done["key"], &done["version"]), (&json!(NOTE), saw));
     let decision = done["decision"]["key"].as_str().unwrap().to_owned();

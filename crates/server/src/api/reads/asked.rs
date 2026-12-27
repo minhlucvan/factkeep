@@ -4,10 +4,11 @@ use serde::de::value::{Error, MapDeserializer, StringDeserializer};
 use serde::de::{DeserializeOwned, Error as _, IntoDeserializer, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
 
+use crate::api::unknown::misread;
 use crate::refused::Refused;
 
 pub(crate) fn asked<T: DeserializeOwned>(query: &str) -> Result<T, Refused> {
-    let wrong = |error: Error| Refused::invalid(format!("the address is not right: {error}"));
+    let wrong = |error: Error| misread("the address is not right", &error.to_string());
     let pairs = query.split('&').filter(|pair| !pair.is_empty()).map(|pair| {
         let (name, word) = pair.split_once('=').unwrap_or((pair, ""));
         Ok((plain(name)?, Word(plain(word)?)))

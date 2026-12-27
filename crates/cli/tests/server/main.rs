@@ -28,6 +28,7 @@ mod lists;
 mod logins;
 mod members;
 
+mod names;
 mod page_actions;
 mod pages;
 mod people;

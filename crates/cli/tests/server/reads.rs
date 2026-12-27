@@ -107,7 +107,7 @@ fn every_read_has_a_mark_and_refuses_what_it_does_not_know() {
             continue;
         }
         let refused = look(&server, &person, &format!("{what}?colour=red"));
-        refused.refused(400, "invalid");
+        refused.refused(400, "unknown_name");
         assert!(refused.text().contains("colour"), "{path}: {}", refused.text());
     }
     assert!(looked >= 20, "only {looked} reads are described");
@@ -135,7 +135,7 @@ fn the_tasks_are_read() {
         look(&server, &agent, "tasks?stage=blocked&limit=5&names=true&scope=sales%2F").is(200).json();
     assert_eq!((&blocked["total"], &blocked["lines"][0]["key"]), (&json!(1), &json!(two)));
     assert_eq!(blocked["scopes"], json!({"sales": 1}));
-    look(&server, &agent, "tasks?stage=eaten").refused(400, "invalid");
+    look(&server, &agent, "tasks?stage=eaten").refused(400, "unknown_name");
     look(&server, &agent, "tasks?limit=1&limit=2").refused(400, "invalid");
     look(&server, &agent, "tasks?asked_by=%ff").refused(400, "invalid");
     look(&server, &agent, "tasks?asked_by=%4").refused(400, "invalid");
@@ -241,8 +241,8 @@ fn what_a_page_was_and_who_made_it_is_read() {
     let whole = look(&server, &agent, "page/content?key=notes/shop&all=true").is(200).json();
     assert_eq!(whole["value"], page("The shop", "Milk and bread"));
     for (what, status, code) in [
-        ("page/versions?key=notes/none", 404, "not_found"),
-        ("page/content?key=notes/none", 404, "not_found"),
+        ("page/versions?key=notes/none", 404, "unknown_name"),
+        ("page/content?key=notes/none", 404, "unknown_name"),
         ("page/content?key=notes/shop&version=9", 404, "not_found"),
         ("page/content?key=notes/shop&path=a.txt", 400, "invalid"),
         ("page/versions?key=/", 400, "invalid"),
@@ -335,9 +335,9 @@ fn a_page_is_read_and_a_yes_changes_its_mark() {
     let plain = look(&server, &person, "page?key=notes/count").is(200).json();
     assert_eq!((&plain["text"], &plain["review"]["value"]), (&Value::Null, &json!("7")));
 
-    look(&server, &other, "page?key=notes/shop").refused(404, "not_found");
+    look(&server, &other, "page?key=notes/shop").refused(404, "unknown_name");
     look(&server, &person, "page?key=notes/shop&version=9").refused(404, "not_found");
-    look(&server, &person, "page?key=notes/shop&colour=red").refused(400, "invalid");
+    look(&server, &person, "page?key=notes/shop&colour=red").refused(400, "unknown_name");
     look(&server, &person, "page").refused(400, "invalid");
 }
 
@@ -469,7 +469,7 @@ fn a_text_comes_in_the_form_that_was_asked_for() {
     assert_eq!(read("&form=markdown").0, [true, false, false]);
     assert_eq!(read("&form=editor").0, [false, true, false]);
     assert_eq!(read("&form=blocks").0, [false, false, true]);
-    look(&server, &agent, "page?key=notes/shop&form=paper").refused(400, "invalid");
+    look(&server, &agent, "page?key=notes/shop&form=paper").refused(400, "unknown_name");
 
     // What is no text has one form only, and no question may lose it.
     let table = json!({"_artifact": {"title": "T", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}}});
