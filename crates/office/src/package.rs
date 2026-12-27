@@ -6,6 +6,11 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
+use miniz_oxide::deflate::compress_to_vec;
+use miniz_oxide::inflate::TINFLStatus;
+use miniz_oxide::inflate::core::inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+use miniz_oxide::inflate::core::{DecompressorOxide, decompress};
+
 use crate::Refusal;
 
 const MB: usize = 1 << 20;
@@ -16,6 +21,8 @@ const MOST_PACKED: usize = 200;
 
 const STORED: usize = 0;
 const DEFLATED: usize = 8;
+/// How hard to pack, from 0 to 10. 6 is what most programs use.
+const LEVEL: u8 = 6;
 
 struct Part<'a> {
     name: &'a str,
@@ -239,8 +246,11 @@ impl<'a> Package<'a> {
                 moved.insert(part.name, (head, None));
                 continue;
             };
-            let packed =
-                if part.method == STORED { text.as_bytes().to_vec() } else { packed(text.as_bytes()) };
+            let packed = if part.method == STORED {
+                text.as_bytes().to_vec()
+            } else {
+                compress_to_vec(text.as_bytes(), LEVEL)
+            };
             let mut sizes = Vec::with_capacity(12);
             for number in [crc(text.as_bytes()), small(packed.len())?, small(text.len())?] {
                 sizes.extend(number.to_le_bytes());
@@ -343,15 +353,13 @@ fn small_name(name: &str) -> Result<[u8; 2], Refusal> {
     u16::try_from(name.len()).map(u16::to_le_bytes).map_err(|_| broken("the name of a part is too long"))
 }
 
-/// Unpacks DEFLATE to exactly this size. Not a precedent: it waits for the owner's yes to `miniz_oxide`.
-fn unpacked(_packed: &[u8], _size: usize) -> Option<Vec<u8>> {
-    None
-}
-
-/// Packs with DEFLATE. Not a precedent: it waits for the owner's yes to `miniz_oxide`, and is never reached before,
-/// because a packed part is only written after one was read.
-fn packed(_bytes: &[u8]) -> Vec<u8> {
-    Vec::new()
+/// Unpacks DEFLATE. The room is as large as the part says, and nothing is written past it. `None` if the bytes do not
+/// fill it exactly, or if something stands behind their end.
+fn unpacked(packed: &[u8], size: usize) -> Option<Vec<u8>> {
+    let mut out = vec![0; size];
+    let flags = TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+    let (status, read, written) = decompress(&mut DecompressorOxide::new(), packed, &mut out, 0, flags);
+    (status == TINFLStatus::Done && read == packed.len() && written == size).then_some(out)
 }
 
 const CRC: [u32; 256] = {
@@ -386,6 +394,18 @@ fn crc(bytes: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_bytes_must_fill_the_room_and_end_there() {
+        // One stored block of three bytes. Its first byte says whether it is the last one.
+        let last = [1, 3, 0, 0xFC, 0xFF, b'T', b'e', b'a'];
+        let not_last = [0, 3, 0, 0xFC, 0xFF, b'T', b'e', b'a'];
+        assert_eq!(unpacked(&last, 3).unwrap(), b"Tea");
+        assert_eq!(unpacked(&last, 2), None);
+        assert_eq!(unpacked(&last, 4), None);
+        assert_eq!(unpacked(&not_last, 3), None);
+        assert_eq!(unpacked(&[&last[..], b"x"].concat(), 3), None);
+    }
 
     #[test]
     fn the_sum_is_the_one_of_zip() {

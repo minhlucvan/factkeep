@@ -35,6 +35,8 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["http1", "server-graceful", "service", "tokio"] }
 hmac = "0.13"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
+# Unpacks and packs the parts of Office files. Pure Rust without `unsafe`: see D-office-files-stay-whole.
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
 pollster = "0.4"
 pulldown-cmark = { version = "0.13", default-features = false }
 # The official MCP SDK. Without its defaults it needs neither `chrono` nor the macros.

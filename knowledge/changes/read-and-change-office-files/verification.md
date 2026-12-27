@@ -19,32 +19,37 @@ test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; 
 test result: FAILED. 0 passed; 11 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-Still red today, on purpose. The test is marked `ignored`, so `verify` does not count it:
+The packed parts came later, after the owner's yes to `miniz_oxide`. Before the library was in:
 
 ```text
-$ cargo test --offline -p factkeep-office --test packed -- --ignored
-thread 'packed_parts_are_read_and_written' (185623059) panicked at crates/office/tests/packed.rs:20:70:
+test packed_parts_are_read_and_written ... FAILED
+test a_part_that_unpacks_to_more_or_less_than_it_says_is_refused ... FAILED
+test sizes_behind_the_bytes_are_understood ... ok
+test spoilt_packed_bytes_never_panic ... ok
+thread 'packed_parts_are_read_and_written' (187196982) panicked at crates/office/tests/packed.rs:19:70:
 called `Result::unwrap()` on an `Err` value: Broken { at: "_rels/.rels", problem: "it cannot be unpacked" }
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
---
-test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+thread 'a_part_that_unpacks_to_more_or_less_than_it_says_is_refused' (187196981) panicked at crates/office/tests/packed.rs:41:35:
+called `Result::unwrap()` on an `Err` value: Broken { at: "_rels/.rels", problem: "it cannot be unpacked" }
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
 ```
+
+The other two tests of that file, for sizes behind the bytes and for spoilt bytes, need no unpacking and passed before.
 
 ## Green
 
 ```text
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
-test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.02s
-test packed_parts_are_read_and_written ... ignored, waits for the owner's yes to `miniz_oxide`: see design.md of read-and-change-office-files
-test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.70s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.58s
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-**Breaks on purpose.** 22 guards were taken out, one at a time, in a copy, and all tests ran:
+**Breaks on purpose.** 28 guards were taken out, one at a time, in a copy, and all tests ran:
 
 | Taken out | Tests that failed |
 | --- | --- |
@@ -60,9 +65,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 | number of attributes | `deep_or_foreign_xml_is_refused` |
 | link out of the package | `names_that_deceive_are_refused` |
 | signature | `signed_locked_and_old_files_are_refused` |
-| kept results | `cells_come_and_go`, `one_cell_changed` and 13 more |
+| kept results | `cells_come_and_go`, `one_cell_changed` and 15 more |
 | mark to calculate | `a_mark_to_calculate_that_is_there_is_used`, `no_old_result_stays` and 1 more |
-| merged, protected, table, pivot | `a_cell_of_something_larger_is_refused` |
+| merged, protected, table, pivot | `a_cell_of_something_larger_is_refused`, `a_workbook_by_xlsxwriter` |
 | a cell with a formula | `a_cell_of_something_larger_is_refused` |
 | hint how far a row goes | `an_empty_place_is_filled` |
 | words there twice | `words_must_be_there_once` |
@@ -70,35 +75,44 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 | two edits of the same words | `several_edits_look_at_the_old_text` |
 | document that tracks changes | `a_locked_or_tracking_document_is_refused` |
 | reading the new file back | none at first. `a_file_that_reads_otherwise_is_never_given_back` was added for it |
+| unpacking ends well | none at first. `packed_bytes_must_fill_the_room_and_end_there` was added for it |
+| unpacking uses all bytes | none at first. The same new test |
+| unpacking fills the size | `a_part_that_unpacks_to_more_or_less_than_it_says_is_refused` |
+| all three of these | the same |
+| not more than 200 times smaller | the same |
+| packing at all | `packed_parts_are_read_and_written` |
 
-**Numbers**, release build, a sheet of 100,000 rows with 199,999 filled cells, not packed, 11 MB, best of 5:
+**Numbers**, release build, a sheet of 100,000 rows with 199,999 filled cells, best of 5. Python's `zipfile` packed the second file:
 
-| Step | Time |
-| --- | --- |
-| Read card and text | 113 ms |
-| Change one cell, with reading back | 372 ms |
-| Set 10,000 cells in one call | 451 ms |
-| Compare two versions | 16 ms |
+| Step | Not packed, 11 MB | Packed, 1.4 MB |
+| --- | --- | --- |
+| Read card and text | 104 ms | 110 ms |
+| Change one cell, with reading back | 347 ms | 428 ms |
+| Set 10,000 cells in one call | 379 ms | 480 ms |
+| Compare two versions | 11 ms | 9 ms |
 
-The most memory the program used was 637 MB. It held several copies of the file and of the text at once.
+The most memory the program used was 711 MB and 753 MB. It held several copies of the file and of the text at once. Other work ran on the computer, with a load of about 5.
 
-**Other programs.** `unzip -t` and Python's `zipfile` find no fault in six files, four of them changed ones, and Python's XML reader takes every small part of the changed files. The Mac's `textutil` reads "Order 55 boxes of milk & tea." from the document, with a plain and with a tracked change.
+**Files by other programs** are read, changed and refused as they should be, at the first try: openpyxl 3.1.5, XlsxWriter 3.2.9, python-docx 1.2.0, python-pptx 1.0.2 and the Mac's `textutil`. They are in `tests/files`, and `tests/by_others.rs` says what each holds. The empty files that python-docx and python-pptx start from were once saved by Word and PowerPoint for Mac 2011, and their styles, themes and layouts are still those.
 
-**`cargo xtask verify` did not pass yet.** Format, lint and all nine checks passed. Then one test of another crate failed, and the run stopped there:
+**Other programs open what we changed.** `unzip -t` finds no fault. openpyxl, python-docx and python-pptx open the changed files and find the new values, and openpyxl sees the mark to calculate again. The Mac's `textutil` reads "Order 55 boxes of milk & tea.", with a plain and with a tracked change.
+
+**`cargo xtask verify` passed** on 27 December 2026, with the library in. All 1908 tests that ran passed, and 305 are marked `ignore` in crates that this change does not touch. Its steps and its end:
 
 ```text
-thread 'a_kill_at_any_moment_leaves_whole_commits' (186546125) panicked at crates/store-vault/tests/killed.rs:125:5:
-the writers were killed before they wrote: 18
-error: test failed, to rerun pass `-p factkeep-store-vault --test killed`
-tests failed
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 33 passed, 0 failed (33 items)
+verify passed
 ```
 
-This change does not touch `store-vault`. The test gives each writer a fixed, short time, and three other sessions ran `verify` on the same computer, with a load of 9 to 12. Run again, it failed three times, with 11, 22 and 10 writes, and passed the fourth time. All that `verify` had not reached was then run by hand and passed: the other tests of `store-vault`, those of `xtask`, the tests in documents, and the specs (`Totals: 33 passed, 0 failed`).
+An earlier run, before the library, stopped at `a_kill_at_any_moment_leaves_whole_commits` in `store-vault`, which this change does not touch. The test gives each writer a fixed, short time, and failed on a busy computer (load 9 to 12). It passed later without a change.
 
 ## Not run
 
-- **A whole `verify` that passes.** It must run again on a quiet computer, and after the library is in.
-- **Real Office files.** They are packed with DEFLATE, and unpacking waits for the owner's yes to a library. Until then every real file is refused.
-- **Part of one scenario:** a file that unpacks to more than it says. It needs the same library.
 - **Excel, Word and PowerPoint** are not on this computer. Nobody saw them open a changed file, or Excel calculate again.
-- Numbers with packed parts, and on another computer.
+- **A file from Excel itself, or from today's Word or PowerPoint.** None was at hand.
+- Numbers on another computer.

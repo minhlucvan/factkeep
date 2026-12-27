@@ -27,7 +27,7 @@ None.
 
 A new crate, `crates/office`, owns this. It is pure: no files, network, clock or store. It needs a new import rule, and nothing uses the crate yet, so no behaviour of a command or a page changes.
 
-Office files are packed with DEFLATE. Unpacking that needs one library, `miniz_oxide`, and the owner has not said yes to it. `design.md` compares the choices.
+Office files are packed with DEFLATE. For that the crate uses one new library, `miniz_oxide`, which brings `adler2`. The owner said yes to these two on 27 December 2026, and to no other. `design.md` compares the choices and lists what came in.
 
 ## Not in this change
 

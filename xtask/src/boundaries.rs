@@ -129,7 +129,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
         ],
     ),
     // It reads bytes from strangers, so it stays small and pure: see D-office-files-stay-whole.
-    ("factkeep-office", &["thiserror"]),
+    ("factkeep-office", &["miniz_oxide", "thiserror"]),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),

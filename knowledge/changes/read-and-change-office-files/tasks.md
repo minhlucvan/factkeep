@@ -14,16 +14,17 @@
 - [x] 2.5 PowerPoint: read and change words. `cargo test -p factkeep-office --test powerpoint`
 - [x] 2.6 Compare two versions. `cargo test -p factkeep-office compare`
 
-## 3. Packed files. Waits for the owner's yes to `miniz_oxide`
+## 3. Packed files. The owner said yes to `miniz_oxide` on 27 December 2026
 
-- [ ] 3.1 A failing test with parts packed by another program, then unpacking and packing. `cargo test -p factkeep-office`
-- [ ] 3.2 Numbers for a sheet of 100,000 rows, in `verification.md`
+- [x] 3.1 A failing test with parts packed by another program, then unpacking and packing. `cargo test -p factkeep-office`
+- [x] 3.2 Numbers for a packed sheet of 100,000 rows, in `verification.md`
+- [x] 3.3 Files that other programs made. `cargo test -p factkeep-office --test by_others`
 
 ## 4. Guard
 
 - [x] 4.1 Lints in the crate against code that can panic, and the purity check over it. `cargo xtask check`
 - [x] 4.2 Breaks on purpose: each guard taken out once, with the test that then fails, in `verification.md`
-- [ ] 4.3 `cargo xtask verify`
+- [x] 4.3 `cargo xtask verify`
 
 ## Workflow follow-up
 

@@ -12,7 +12,7 @@ title: The real Office file is the truth, and our own small reader changes it
 
 An Excel, Word or PowerPoint file stays the file that a person made. An agent changes it by small named edits, and every part that an edit does not need is copied as it lies. It is never turned into a form of our own. The owner decided this on 27 December 2026.
 
-`crates/office` reads the package and its XML itself, and uses no general library for either. It refuses what it does not understand. Packing with DEFLATE is not written by us: it needs a library, and the owner has not chosen one yet.
+`crates/office` reads the package and its XML itself, and uses no general library for either. It refuses what it does not understand. Packing with DEFLATE is not written by us: `miniz_oxide` does it, with `adler2`. The owner said yes to these two, and to nothing larger, on the same day.
 
 ## Why
 

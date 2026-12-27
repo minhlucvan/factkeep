@@ -26,15 +26,26 @@ Sizes and dependencies are from crates.io and the cargo cache on 27 December 202
 | Choice | On this computer | Brings | For | Against |
 | --- | --- | --- | --- | --- |
 | `zip` 9.10.1 with `flate2` | No | Always: `crc32fast`, `indexmap`, `memchr`, `typed-path`, `constant_time_eq`, `getrandom`, `libc`, `nix`, `zeroize`, and `windows-sys` on Windows | Widely used, reads every odd ZIP | Random numbers and system calls in a library that must be pure. We must still check names, overlaps and limits ourselves |
-| **Our own package reader with `miniz_oxide` 0.9.1 (my choice)** | Yes, 71 KB, and `adler2` 2.0.1, 13 KB | Nothing more | Pure Rust. Refuses all that Office does not write. Copies parts as they lie | We own about 330 lines that read hostile bytes |
+| **Our own package reader with `miniz_oxide` 0.9.1 (chosen)** | Yes, 71 KB, and `adler2` 2.0.1, 13 KB | Nothing more | Pure Rust. Refuses all that Office does not write. Copies parts as they lie | We own about 330 lines that read hostile bytes |
 | Our own DEFLATE too | Nothing needed | Nothing | No question to the owner | A mistake there damages files. A tested library is safer |
 | `quick-xml` 0.43.0 | No, 250 KB | `memchr`, which we already use | Fast, widely used | We must add the checks for document types, entities, depth and control characters |
 | `roxmltree` 0.20.0 | Yes, 55 KB | Nothing | Gives the bytes of each element | Builds a tree of the whole sheet in memory. An old version |
-| **Our own XML reader (my choice)** | Nothing needed | Nothing | Knows only what Office writes, and refuses the rest | We own about 400 lines |
+| **Our own XML reader (chosen)** | Nothing needed | Nothing | Knows only what Office writes, and refuses the rest | We own about 400 lines |
 
 **Which is safer?** For DEFLATE clearly the library. For the ZIP list, ours: the danger there is two programs that read one file in two ways, and the cure is to refuse everything unusual, which a general library does not do. For XML it is close. Ours is small, checks everything we rely on, and stands in one file, so `quick-xml` can replace it later without a change to the rest.
 
 Rejected for now: `zip` and `quick-xml`. If real files from Office show ZIP or XML forms that our readers refuse and should not, take the library.
+
+The owner chose the smaller way on 27 December 2026. What came in, both from the cargo cache of this computer, with nothing downloaded:
+
+| Library | Version | Size, packed | Licence | Brings |
+| --- | --- | --- | --- | --- |
+| `miniz_oxide`, without default features, with `with-alloc` | 0.9.1 | 71 KB | MIT or Zlib or Apache-2.0 | `adler2` |
+| `adler2` | 2.0.1 | 13 KB | 0BSD or MIT or Apache-2.0 | Nothing |
+
+Both are pure Rust, with no C. `miniz_oxide` forbids `unsafe` code.
+
+**A part is unpacked into a room of a fixed size.** The room is as large as the part says, and that size is checked against the limits first. The library cannot write past its end. If the bytes end too early, want more room, or something is left behind them, the file is refused. So a file that lies about its sizes costs no more than what it claims, and the claim is limited.
 
 ## The answers to hard cases
 
@@ -63,6 +74,6 @@ ZIP64, parts with a password, other packings than DEFLATE, several disks, bytes 
 
 ## Risks
 
-- **Nobody saw real Office open a changed file.** It is not on this computer. The files in the tests are invented. Piece 3 must not offer changes before that was tried.
+- **Nobody saw real Office open a changed file.** It is not on this computer. The files in the tests are invented, or made by other programs. Piece 3 must not offer changes before that was tried.
 - **Our readers refuse a real file that is fine.** It then stays a download, as today. The reason is on the card.
 - **Memory.** The text of a large workbook is held whole. The limits keep it bounded.
