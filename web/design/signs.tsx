@@ -31,12 +31,12 @@ const PAGES = {
   find: "M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4",
   start: "M7 5l11 7l-11 7z",
   work: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+  tick: "M4 4h16v16H4zM8 12l3 3 5-6",
 } as const;
 
 /** For what can be pressed, for the kinds of properties, and for the ways to draw a view. */
 const TOOLS = {
   table: PAGES.sheet,
-  tick: "M4 4h16v16H4zM8 12l3 3 5-6",
   check: "M5 12l5 5 9-10",
   open: "M9 6l6 6-6 6",
   plus: "M12 5v14M5 12h14",

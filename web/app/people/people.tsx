@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import type { Role } from "../../client/shapes.ts";
+import type { Members, Role } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
@@ -85,7 +85,7 @@ function AboutPerson({ one, isMe, isManager }: { one: One; isMe: boolean; isMana
   return (
     <>
       {isMe && <span className="soft">you</span>}
-      {isManager && one.role ? <Right name={one.name} role={one.role} /> : <span className="soft">{may(one)}</span>}
+      {isManager && one.role ? <Right name={one.name} role={one.role} isMe={isMe} /> : <span className="soft">{may(one)}</span>}
     </>
   );
 }
@@ -138,8 +138,9 @@ const own = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) 
 
 const ROLES = Object.keys(MAY) as Role[];
 
-/** What a person may do. A choice alone changes nothing: one wrong key would be enough for that. */
-function Right({ name, role }: { name: string; role: Role }) {
+/** What a person may do. Another choice counts at once, and the sentence about it has the way back. Only about oneself it
+ * asks once more: whoever gave this right away cannot take it back. */
+function Right({ name, role, isMe }: { name: string; role: Role; isMe: boolean }) {
   const space = useSpace();
   const { say, tell } = useTelling();
   const [chosen, setChosen] = useState<Role>();
@@ -151,30 +152,45 @@ function Right({ name, role }: { name: string; role: Role }) {
     own.current?.querySelector("button")?.focus();
     setChosen(undefined);
   };
-  const change = async () => {
+  /** The way back is pressed later, so it asks first what they may do by then. The news do not tell that. */
+  const back = async (from: Role, to: Role) => {
+    try {
+      const { members } = await space.act<Members>("/v1/members", {}, []);
+      if (members.find((one) => one.name === name)?.role === from) return void change(to);
+      space.answers.again(MEMBERS);
+      tell(`Someone changed meanwhile what ${nameOf(name)} may do. Nothing was undone.`);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  const change = async (next: Role, undo?: Role) => {
     setSending(true);
     try {
-      await space.act("/v1/members/role", { name, role: shown }, [MEMBERS]);
+      await space.act("/v1/members/role", { name, role: next }, [MEMBERS]);
       // All of the app was drawn for the old right.
-      if (name === space.me.name) return location.reload();
-      say({ says: `${nameOf(name)} now ${MAY[shown]}.` });
+      if (isMe) return location.reload();
+      say({ says: `${nameOf(name)} now ${MAY[next]}.`, ...(undo && { undo: () => void back(next, undo) }) });
     } catch (error) {
       space.answers.again(MEMBERS);
       tell(whyOf(error));
     }
     setSending(false);
-    end();
+    if (isMe) end();
   };
   return (
     <span ref={own} className="right">
       <Menu
         trigger={<Button kind="quiet" aria-label={`${nameOf(name)} ${MAY[shown]}. Choose what they may do`}>{MAY[shown]}</Button>}
         groups={[{ items: ROLES.map((one) => ({ id: one, name: MAY[one], isChosen: one === shown })) }]}
-        onChoose={(id) => setChosen(id === role ? undefined : (id as Role))}
+        onChoose={(id) => {
+          const next = id as Role;
+          if (isMe) setChosen(next === role ? undefined : next);
+          else if (next !== role && !isSending) void change(next, role);
+        }}
       />
       {chosen && (
         <>
-          <Button kind="main" disabled={isSending} onClick={() => void change()}>
+          <Button kind="main" disabled={isSending} onClick={() => void change(shown)}>
             Change
           </Button>
           <Button kind="quiet" onClick={end}>

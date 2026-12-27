@@ -35,15 +35,15 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
   const [finding, setFinding] = useState({ isOpen: false, start: "", turn: 0 });
   const find = useCallback((start = "") => setFinding(({ turn: before }) => ({ isOpen: true, start, turn: before + 1 })), []);
   useEffect(() => {
-    // The keys that people know from other programs.
+    // The keys that people know from other programs. A second time they close it.
     const listen = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
-      find();
+      setFinding(({ isOpen, start, turn: before }) => (isOpen ? { isOpen: false, start, turn: before } : { isOpen: true, start: "", turn: before + 1 }));
     };
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
-  }, [find]);
+  }, []);
 
   return (
     <SideContext value={context}>

@@ -108,6 +108,15 @@ Pages below one place SHALL be shown as a collection with their properties, as a
 - **WHEN** a person looks at it
 - **THEN** the table shows that it goes on to the right, the name of each page stays in sight, and the empty column is there only after a press that says its name
 
+#### Scenario: A view is changed
+- **WHEN** a person who may write there sorts a view, filters it or hides a property
+- **THEN** it is kept for everybody at once. Who may only read has it so for themself, in the address, and nothing is written
+
+#### Scenario: A link brings a changed view
+- **GIVEN** an address that asks for another order than the view has
+- **WHEN** a person who may write opens it and filters
+- **THEN** only this person sees both, until they take them back. What someone else put into an address is not kept for everybody
+
 #### Scenario: A property is changed
 - **WHEN** a person moves a page on a board from one group to another
 - **THEN** that field of the front matter has the new value, and every other byte of the page is the same
@@ -119,6 +128,10 @@ A page in the trash SHALL be in no list and in no search. Its address SHALL say 
 - **GIVEN** a page that was moved to the trash
 - **WHEN** a person lists, searches, and then opens its address
 - **THEN** only the address shows it, with all its versions. It cannot be changed there before it is brought back, and then its text is the same byte for byte
+
+#### Scenario: A page goes to the trash from the side
+- **WHEN** a person who may write moves a page to the trash in the menu of its row, and then presses "Undo"
+- **THEN** the page is back as a new version. If someone changed it meanwhile, nothing is undone, and the message says so
 
 #### Scenario: Someone looks for what is in the trash
 - **GIVEN** pages and files that were moved to the trash
