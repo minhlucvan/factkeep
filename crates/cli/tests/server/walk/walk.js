@@ -221,6 +221,22 @@ const endIt = async () => {
   named("End it", one("[role=dialog]")).click();
 };
 
+/** Watches from now on whether a login could be ended while its page did not name this one yet. */
+const tooEarly = (name) => {
+  let found = false;
+  const look = () => {
+    const box = one("[role=dialog]");
+    const button = box && named("End it", box);
+    if (button && !button.disabled && !box.textContent.includes(name)) found = true;
+  };
+  const watch = new view.MutationObserver(look);
+  watch.observe(page.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  return () => {
+    watch.disconnect();
+    return found;
+  };
+};
+
 const EVIL = `<img src=x onerror="parent.postMessage(1,'*')"> \u202eevil`;
 
 async function ownActsAreNoNews() {
@@ -1070,8 +1086,10 @@ async function logins(step) {
     // It logs in while the page is open, and the page has not heard of it.
     const late = await agent(laptop, "agents/late");
     is("not there yet", !yours().textContent.includes("late"));
+    const early = tooEarly("late");
     inside(about("evil"), "End it").click();
     await until("all three", () => ["helper", "reader", "late"].every((name) => asked().includes(name)) && !named("End it", one("[role=dialog]")).disabled);
+    is("nobody could confirm before", !early());
     is("not the other computer's", !asked().includes("direct"));
     is("the keyboard is on a safe button", ["Close", "Keep it"].includes(page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent));
     is("nothing ended", await works(laptop) && await works(late));
@@ -1128,8 +1146,11 @@ async function logins(step) {
     await load("/agents");
     const people = () => holder("people/di");
     await until("what each is", () => people()?.textContent.includes("the login of") && card("agents/helper").includes("logged in"));
+    await agent(desk, "agents/later");
+    const early = tooEarly("later");
     inside(people(), `End the key ${desk.id}`).click();
-    await until("what goes with it", () => asked().includes("helper") && !asked().includes("foreign"));
+    await until("what goes with it", () => asked().includes("helper") && asked().includes("later") && !asked().includes("foreign"));
+    is("nobody could confirm before", !early());
     await endIt();
     await until("ended", async () => !await works(desk));
   });

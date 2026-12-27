@@ -206,6 +206,8 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     // The menu goes a step deeper, and the keyboard with it.
     let edge = "[...document.querySelectorAll('.folder button')].find((it) => it.innerText === 'Properties').getBoundingClientRect().right";
     let closed = tab.run(edge);
+    let end = tab.run("document.querySelector('.folder-bar').getBoundingClientRect().right");
+    assert_eq!(closed, end, "the buttons stand at the right");
     tab.press_button("Filter");
     tab.until("document.querySelectorAll('[role=menuitem]').length === 6");
     assert_eq!(tab.run(edge), closed, "an open menu moves no button");
