@@ -19,6 +19,8 @@ export type Held = string | string[] | { as_is: string } | null;
 export type Author = { agent?: string; model?: string; session?: string; person?: string };
 
 export type Change = {
+  /** A space that is not carried over yet has none. */
+  id?: Id;
   key: string;
   version: number;
   status: "proposed" | "supported" | "stale" | "disputed" | "superseded" | "wrong";

@@ -185,6 +185,27 @@ The check of the answers did not know lists of a fixed length (`prefixItems`, `m
 
 `protocol::a_new_field_disturbs_nobody` failed once with `Connection reset by peer`: its stand-in for a server closed before it had read the whole request. Now it reads all of it.
 
+**3.2, pages by `id`.** The code was written before the test ran, because nothing could be built then. So it was taken out, the test failed, and it was put back:
+
+```text
+test reads::a_page_is_found_by_its_identity_and_by_an_older_address ... FAILED
+it has no id
+```
+
+With the code, the same test found that the description did not say how a commit to an older address is refused: `the code "moved" is not there for 409`. Now it does. The test moves the page in the store while no server runs, because a server lets no move through before 7.1 of `keep-identity`.
+
+**The form of a text.** Measured with the longest page of the example, 249,254 bytes: the answer had 1,463,088, of them 686,271 for the editor, 522,140 in blocks and 253,255 as Markdown.
+
+```text
+test reads::a_text_comes_in_the_form_that_was_asked_for ... FAILED
+  left: [true, true, true]
+ right: [true, false, false]
+```
+
+**3.3, lists.** Before the code, each of the eight tests of `lists::` failed, most of them with `404 Not Found` or without `complete`. Each reads a list part by part and changes something before every further part: an entry before what was read, the very entry that `next` names, one behind it. The file of a space was damaged by one byte to see a list that names what nobody can read. Two tests came after the code: more than 100 groups, and the questions.
+
+**`page.seen` and `looks`.** Before the code, `page.seen` answered 404, "there is no such route". The test of the signs first failed only for its own setup, since it looked for a yes where none was needed. So the signs were taken out of the finished code for a moment, and it failed for them: "Leaf in news", nothing instead of the sign.
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
@@ -211,9 +232,41 @@ factkeep 530 passed 0 failed
 xtask 34 passed 0 failed
 ```
 
+3.3, on 27 December 2026, with the same commands. In the first run three tests failed: two that compare a whole answer, which now says `complete` and `upto`, and the one that holds the shapes of the browser against real answers, since `changed` names the `id` of a page now. The type and the sample in `web/client` got it too.
+
+```text
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 98 passed 0 failed
+factkeep-server 34 passed 0 failed
+factkeep 544 passed 0 failed
+xtask 39 passed 0 failed
+```
+
+The join of 3.3 with `collection.change` (d0174c8), on 27 December 2026. Every test of both sides is kept as it was, and two are new: a described collection part by part, and a view that asks for something that is gone. The same commands:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 195 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 98 passed 0 failed
+factkeep-server 34 passed 0 failed
+factkeep 557 passed 0 failed
+xtask 39 passed 0 failed
+```
+
+With `page.seen` and `looks` after that: the same numbers, but factkeep 559 passed 0 failed. The walks were not run again.
+
+The walks in a real browser, with the released build: `a_collection_of_five_thousand_pages_is_quick` and `a_person_works_in_a_collection` passed, and so did all other walks through the app of today. 11 tests of the new parts and of the trial of an editor failed at once with "is not built", because the tools of `web` are not installed here.
+
 ## Not run
 
-- The pages by `id` in 3.2, from 3.3 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
-- The walks in a real browser, which are among the ignored tests.
+- The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.
+
+- A change by the `id` of a page, which the scenario "Someone uses the older address" also names: it comes with 3.5.
+- `inbox` and `waiting` say how many there are, and have no `complete`.
+- From 3.4 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
+- The 11 browser tests in `walk::parts` and `walk::trial` that need the built parts of `web`.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

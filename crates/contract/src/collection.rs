@@ -211,6 +211,7 @@ pub enum Condition {
 /// What one property shall be.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "ConditionAsk")]
 pub struct Ask {
     /// The id of the property.
     pub property: String,

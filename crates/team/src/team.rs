@@ -274,6 +274,7 @@ impl<S: Store> Team<S> {
             .into_iter()
             .filter(|record| ![Lock::SCOPE, Marks::SCOPE].iter().any(|place| is_below(&record.key, place)));
         let changed = shown.map(|record| ChangedFact {
+            id: record.id,
             key: record.key,
             version: record.version,
             status: record.fact.status,
@@ -338,6 +339,17 @@ impl<S: Store> Team<S> {
 
     pub(crate) fn files(&self, key: &Key, artifact: &Value) -> Result<(), String> {
         (self.files)(key, artifact)
+    }
+
+    /// What nobody could read at the last look at the space, by key.
+    pub fn unreadable(&self) -> Vec<Unreadable> {
+        self.index().damages()
+    }
+
+    /// Whether `one` comes after `other` where the oldest task comes first. One that nobody knows comes after none.
+    pub fn is_younger(&self, one: &Key, other: &Key) -> bool {
+        let index = self.index();
+        index.age(one).zip(index.age(other)).is_some_and(|(one, other)| one > other)
     }
 
     /// Never hold this while waiting for the store. A panic leaves at worst an old index, which does no harm.

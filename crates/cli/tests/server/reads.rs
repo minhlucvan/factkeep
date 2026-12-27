@@ -1,5 +1,8 @@
 //! The described way to look at something: one address for each read, with a mark of what it answered.
 
+use factkeep_app::{Address, AnyStore, system_clock};
+use factkeep_contract::{Author, Expected, Fact, Key, Store as _, Version, Write};
+use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::actions::act;
@@ -7,7 +10,7 @@ use crate::client::{Answer, Folder, Server, commit, said};
 use crate::playbooks::{BOOK, SCOPE, Sales};
 
 /// Reads as a program that has a name.
-fn look(server: &Server, key: &str, what: &str) -> Answer {
+pub fn look(server: &Server, key: &str, what: &str) -> Answer {
     marked(server, key, what, None)
 }
 
@@ -90,7 +93,9 @@ fn every_read_has_a_mark_and_refuses_what_it_does_not_know() {
         }
         let parameters = read["parameters"].as_array().cloned().unwrap_or_default();
         let what = path.strip_prefix("/v1/").unwrap();
-        if parameters.iter().all(|one| one["required"] == false) {
+        // A page is named by one of two, so neither of them alone is asked for.
+        let names_a_page = parameters.iter().any(|one| one["name"] == "id");
+        if !names_a_page && parameters.iter().all(|one| one["required"] == false) {
             let answer = look(&server, &person, what).is(200);
             marked(&server, &person, what, Some(&mark(&answer))).is(304);
         } else {
@@ -191,11 +196,12 @@ fn the_people_and_their_keys_are_read() {
     let keys = look(&server, &person, "keys").is(200);
     assert_eq!(keys.json()["keys"].as_array().unwrap().len(), 2);
     assert!(!keys.text().contains("fk_") && !keys.text().contains("people/bo"), "{}", keys.text());
-    assert_eq!(look(&server, &person, "logins").is(200).json(), json!({"logins": [], "agents": []}));
+    let logins = look(&server, &person, "logins").is(200).json();
+    assert_eq!(logins, json!({"logins": [], "agents": [], "complete": true, "upto": 0}));
     assert!(look(&server, &person, "ways").is(200).json()["ways"][0]["text"].is_string());
 }
 
-fn page(title: &str, text: &str) -> Value {
+pub fn page(title: &str, text: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": text}}})
 }
 
@@ -260,7 +266,8 @@ fn names_and_favourites_are_read() {
     let many: Vec<String> = (0..101).map(|number| format!("a/{number}")).collect();
     server.post(&agent, "/v1/ask/names", &json!({"keys": many})).refused(400, "invalid");
 
-    assert_eq!(look(&server, &person, "favourites").is(200).json(), json!({"favourites": []}));
+    let favourites = look(&server, &person, "favourites").is(200).json();
+    assert_eq!(favourites, json!({"favourites": [], "complete": true, "upto": 1}));
     look(&server, &agent, "favourites").refused(403, "forbidden");
     let host = format!("http://{}", server.address);
     let session = server.ask("POST", "/sign-in", &[("Origin", &host)], format!("key={person}").as_bytes());
@@ -364,4 +371,111 @@ fn what_waits_and_one_file_are_read() {
     );
     look(&server, &person, "page/file?key=kits/one&version=2&path=none.md").refused(404, "not_found");
     look(&server, &person, "page/file?key=kits/one&path=read.md").refused(400, "invalid");
+}
+
+/// Moves a page while no server runs. A server lets no move through yet, because the rules look at one address.
+fn moved(folder: &Folder, from: &str, to: &str, value: &Value, saw: u64) {
+    let store = Address::Sqlite(folder.path.join("workspaces/acme/facts.db"));
+    let store = AnyStore::open(&store, system_clock().unwrap()).unwrap();
+    let [from, to] = [from, to].map(|key| Key::parse(key).unwrap());
+    let fact = commit(to.as_str(), value, "proposed")["writes"][0]["fact"].take();
+    let fact: Fact = serde_json::from_value(fact).unwrap();
+    let write = Write::new(to.clone(), fact).moved_from(from.clone());
+    let expected =
+        vec![Expected { key: from, version: Some(Version(saw)) }, Expected { key: to, version: None }];
+    block_on(store.commit(vec![write], expected, Author::default())).unwrap();
+}
+
+/// Scenario: one-interface: Someone uses the older address
+/// Scenario: one-interface: The two do not fit
+#[test]
+fn a_page_is_found_by_its_identity_and_by_an_older_address() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let other = folder.key("beta", "people/bo", "approve").1;
+    let server = folder.serve();
+    server.write(&agent, "notes/shop", &page("Shop", "Milk"), "proposed").is(200);
+    write_again(&server, &agent, "notes/shop", &page("Shop", "Bread"));
+    server.write(&agent, "notes/tea", &page("Tea", "Green"), "proposed").is(200);
+    let before = look(&server, &person, "page?key=notes/shop").is(200).json();
+    let id = before["id"].as_str().expect("it has no id").to_owned();
+    assert_eq!(before.get("moved_from"), None);
+    drop(server);
+    moved(&folder, "notes/shop", "sales/shop", &page("Shop", "Bread"), 2);
+    let server = folder.serve();
+
+    for what in ["page", "page/versions", "page/made"] {
+        let old = look(&server, &person, &format!("{what}?key=notes/shop")).is(200).json();
+        assert_eq!(
+            (&old["id"], &old["key"], &old["moved_from"]),
+            (&json!(id), &json!("sales/shop"), &json!("notes/shop")),
+            "{what}"
+        );
+        for name in [format!("id={id}"), "key=sales/shop".into(), format!("id={id}&key=sales/shop")] {
+            let new = look(&server, &person, &format!("{what}?{name}")).is(200).json();
+            assert_eq!((&new["id"], &new["key"]), (&json!(id), &json!("sales/shop")), "{what}?{name}");
+            assert_eq!(new.get("moved_from"), None, "{what}?{name}");
+        }
+    }
+    // An older version was written somewhere else, and is still a version of the page that stands here.
+    let old = look(&server, &person, &format!("page?id={id}&version=1")).is(200).json();
+    assert_eq!(
+        (&old["key"], &old["text"]["key"], &old["text"]["markdown"]),
+        (&json!("sales/shop"), &json!("sales/shop"), &json!("Milk"))
+    );
+    assert_eq!(look(&server, &person, &format!("page/content?id={id}")).is(200).text(), "Bread");
+
+    // Two names that lead to two pages, and the refusal says where each stands.
+    let refused = look(&server, &person, &format!("page?id={id}&key=notes/tea"));
+    refused.refused(400, "invalid");
+    assert!(
+        ["`sales/shop`", "`notes/tea`"].iter().all(|at| refused.text().contains(at)),
+        "{}",
+        refused.text()
+    );
+    look(&server, &person, &format!("page?id={id}&key=notes/none")).refused(400, "invalid");
+    look(&server, &person, "page?id=shop").refused(400, "invalid");
+    look(&server, &person, "page/versions").refused(400, "invalid");
+    look(&server, &person, "page?id=F999-1-AAAA").refused(404, "not_found");
+    // In another space the identity is worth nothing.
+    look(&server, &other, &format!("page?id={id}")).refused(404, "not_found");
+
+    // A change by the older address does not go to the page where it is now.
+    let mut change = commit("notes/shop", &page("Shop", "Tea"), "proposed");
+    change["expected"][0]["version"] = json!(2);
+    let refused = server.post(&agent, "/v1/store/commit", &change);
+    refused.refused(409, "moved");
+    assert!(refused.text().contains("sales/shop"), "{}", refused.text());
+}
+
+/// The same text in three forms is six times as long, so an answer has the one that was asked for.
+#[test]
+fn a_text_comes_in_the_form_that_was_asked_for() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let text = "Milk and [bread](https://example.com), and tea.\n\n- one\n- two\n\n".repeat(500);
+    server.write(&agent, "notes/shop", &page("Shop", &text), "proposed").is(200);
+    let read = |form: &str| {
+        let answer = look(&server, &agent, &format!("page?key=notes/shop{form}")).is(200);
+        let told = answer.json();
+        let has = [&told["text"]["markdown"], &told["text"]["doc"], &told["review"]["blocks"]];
+        (has.map(|one| !one.is_null()), answer.body.len())
+    };
+    let (has, size) = read("");
+    assert_eq!(has, [true, false, false]);
+    assert!(size < text.len() * 2, "{size} bytes for a text of {}", text.len());
+    assert_eq!(read("&form=markdown").0, [true, false, false]);
+    assert_eq!(read("&form=editor").0, [false, true, false]);
+    assert_eq!(read("&form=blocks").0, [false, false, true]);
+    look(&server, &agent, "page?key=notes/shop&form=paper").refused(400, "invalid");
+
+    // What is no text has one form only, and no question may lose it.
+    let table = json!({"_artifact": {"title": "T", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}}});
+    server.write(&agent, "notes/table", &table, "proposed").is(200);
+    for form in ["", "&form=markdown", "&form=editor"] {
+        let told = look(&server, &agent, &format!("page?key=notes/table{form}")).is(200).json();
+        assert!(!told["review"]["blocks"].is_null(), "{form}: {told}");
+    }
 }

@@ -17,7 +17,7 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 
 ## 3. Reading and writing a collection
 
-- [ ] 3.1 **Condition:** the first failing test is a save on a file of format 2. The server of today shows the plain view for such a file, and a save there replaces it, with all its properties. Nothing may write format 2 before this test is green. Then: read by property, rename, change of a type and of a choice with a try first, format 2 with the first change. Files: `crates/server/src/collection.rs`, new `crates/server/src/properties.rs`. `cargo test -p factkeep-server`
+- [x] 3.1 **Condition:** the first failing test is a save on a file of format 2. The server of today shows the plain view for such a file, and a save there replaces it, with all its properties. Nothing may write format 2 before this test is green. Then: read by property, rename, change of a type and of a choice with a try first, format 2 with the first change. Files: `crates/server/src/collection.rs`, new `crates/server/src/properties.rs`. Also `crates/review/src/view.rs`, which read the old format to know that views wait for no yes. The change is an action: `crates/server/src/api/actions/collections.rs`, `crates/team/src/shapes/collections.rs`. `cargo test -p factkeep-server`
 - [ ] 3.2 Hints with every save of a page. Files: `crates/server/src/editor.rs`, `crates/team/src/pushing.rs`. After 7.1 and 7.2 of `keep-identity`. `cargo test -p factkeep-server -p factkeep-team`
 - [ ] 3.3 A person's own views beside the logins. Files: `crates/server/src/keys.rs`, new `crates/server/src/views.rs`. `cargo test -p factkeep-server`
 

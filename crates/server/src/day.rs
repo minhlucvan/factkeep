@@ -38,7 +38,7 @@ pub(crate) fn router() -> Router<Arc<Server>> {
 }
 
 impl Keys {
-    fn seen_by(&self, workspace: &str, name: &Key) -> Result<SeenBy, Error> {
+    pub(crate) fn seen_by(&self, workspace: &str, name: &Key) -> Result<SeenBy, Error> {
         let connection = self.lock();
         let mut query = connection
             .prepare_cached("SELECT page, upto FROM seen WHERE workspace = ?1 AND name = ?2")
@@ -154,18 +154,19 @@ async fn seen(
     request: Request,
 ) -> Answered<Value> {
     let ask: SeenAsk = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| see(&own, caller, &ask).map(|()| json!({}))).await?))
+}
+
+/// Remembers what this person has seen, for them alone.
+pub(crate) fn see(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<(), Refused> {
     if caller.key.is_agent() {
         return Err(Refused::invalid(
             "only for a person is it kept what they have seen: an agent looks at its inbox",
         ));
     }
-    let own = Arc::clone(&server);
-    let work = move |caller: &Caller| {
-        is_here(caller, ask.upto)?;
-        own.folder.keys().see(&caller.key.workspace, &caller.key.name, &ask)?;
-        Ok(json!({}))
-    };
-    Ok(Json(caller.run(&server, work).await?))
+    is_here(caller, ask.upto)?;
+    Ok(server.folder.keys().see(&caller.key.workspace, &caller.key.name, ask)?)
 }
 
 async fn journal(
