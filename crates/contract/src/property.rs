@@ -2,6 +2,7 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
 
 use crate::FieldKind;
 
@@ -29,9 +30,69 @@ pub struct Property {
     /// What the pages at the other end call the pages that link to them, such as "Varieties".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other_side: Option<String>,
+    /// What it is for programs, whatever people call it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub means: Option<Means>,
+    /// The unit of its numbers, such as `EUR`. The pages hold only the number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// The least that its numbers should be.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<Number>,
+    /// The most that its numbers should be.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<Number>,
+    /// Whether no two pages should have the same value.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_one: bool,
     /// Whether a person removed it. It stays, so that its id is not used again and a view can say its name.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub removed: bool,
+}
+
+/// What a property is for programs. Each is there at most once in a collection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Means {
+    /// The day of it, or the first one.
+    When,
+    /// Its last day.
+    Until,
+    /// Who it is about.
+    Who,
+    /// How far it is.
+    Status,
+    /// How much it is.
+    Amount,
+    /// The page that it is a part of.
+    PartOf,
+}
+
+impl Means {
+    /// The word for it in the file.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::When => "when",
+            Self::Until => "until",
+            Self::Who => "who",
+            Self::Status => "status",
+            Self::Amount => "amount",
+            Self::PartOf => "part_of",
+        }
+    }
+
+    /// The kinds of value that can mean it.
+    #[must_use]
+    pub fn kinds(self) -> &'static [FieldKind] {
+        match self {
+            Self::When | Self::Until => &[FieldKind::Date, FieldKind::DateTime],
+            Self::Who => &[FieldKind::Who],
+            Self::Status => &[FieldKind::Status, FieldKind::Choice],
+            Self::Amount => &[FieldKind::Number],
+            Self::PartOf => &[FieldKind::Page],
+        }
+    }
 }
 
 /// One value to choose.
@@ -70,6 +131,13 @@ impl Property {
     #[must_use]
     pub fn called(&self) -> &str {
         self.name.as_deref().unwrap_or(&self.field)
+    }
+
+    /// Whether it means this, and its kind of value can. Without a kind that somebody set it cannot, because a new page
+    /// could change what the values suggest.
+    #[must_use]
+    pub fn does_mean(&self, means: Means) -> bool {
+        self.means == Some(means) && self.kind.is_some_and(|kind| means.kinds().contains(&kind))
     }
 
     /// Whether this word in a page means this property.

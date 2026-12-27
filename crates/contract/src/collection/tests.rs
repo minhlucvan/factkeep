@@ -229,3 +229,87 @@ fn nothing_is_there_twice() {
         assert!(Collection::read(&stored(json!(collection))).unwrap().is_ok(), "{named}");
     }
 }
+
+/// A type with one property for each of these: its field, its kind and its meaning.
+fn meaning(all: Value) -> Collection {
+    let property = |(at, one): (usize, &Value)| json!({"id": format!("p-{at}"), "field": one[0], "type": one[1], "means": one[2]});
+    let properties: Vec<Value> = all.as_array().unwrap().iter().enumerate().map(property).collect();
+    read(json!({"format": 2, "properties": properties}))
+}
+
+/// Scenario: types: Two properties with one meaning
+#[test]
+fn a_meaning_is_there_once() {
+    let mut two = meaning(json!([["next_delivery", "date", "when"], ["best_before", "date", "when"]]));
+    let why = two.clash().unwrap();
+    for word in ["`when`", "next_delivery", "best_before"] {
+        assert!(why.contains(word), "{why}");
+    }
+    assert_eq!(two.meaning(Means::When), None, "nobody can say which one counts");
+    two.properties[0].removed = true;
+    assert_eq!(two.clash(), None);
+    assert_eq!(two.meaning(Means::When).unwrap().field, "best_before");
+    assert_eq!(two.meaning(Means::Until), None);
+}
+
+#[test]
+fn a_meaning_needs_a_fitting_kind() {
+    for (kind, means, fits) in [
+        ("date", "when", true),
+        ("date_time", "until", true),
+        ("who", "who", true),
+        ("status", "status", true),
+        ("choice", "status", true),
+        ("number", "amount", true),
+        ("page", "part_of", true),
+        ("number", "when", false),
+        ("words", "amount", false),
+        ("many", "status", false),
+        ("page", "who", false),
+    ] {
+        let one = meaning(json!([["x", kind, means]]));
+        assert_eq!(one.clash().is_none(), fits, "{kind} {means}: {:?}", one.clash());
+        assert_eq!(one.meaning(one.properties[0].means.unwrap()).is_some(), fits, "{kind} {means}");
+    }
+    let mut bare = meaning(json!([["price", "number", "amount"]]));
+    bare.properties[0].kind = None;
+    assert!(bare.clash().unwrap().contains("`number`"), "it says what would fit: {:?}", bare.clash());
+}
+
+/// The file of today has none of the new words, and gets none by being read.
+#[test]
+fn a_file_of_today_stays_as_it_is() {
+    for data in [second_format(), json!({"format": 2})] {
+        let read = read(data.clone());
+        assert_eq!(read.clash(), None);
+        for property in &read.properties {
+            assert_eq!((property.means, &property.unit, property.only_one), (None, &None, false));
+        }
+        let mut back = serde_json::to_value(&read).unwrap();
+        for word in ["properties", "views"] {
+            if data.get(word).is_none() {
+                back.as_object_mut().unwrap().remove(word);
+            }
+        }
+        assert_eq!(back, data);
+    }
+}
+
+#[test]
+fn limits_are_kept_as_written() {
+    let data = json!({"format": 2, "properties": [
+        {"id": "p-1", "field": "price", "type": "number", "means": "amount", "unit": "EUR", "min": 0, "max": 99.5, "only_one": true},
+    ]});
+    assert_eq!(serde_json::to_value(read(data.clone())).unwrap(), data);
+}
+
+#[test]
+fn the_words_of_kinds_and_meanings_are_those_of_the_file() {
+    use FieldKind::{Check, Choice, Date, DateTime, File, Many, Number, Page, Status, Who, Words};
+    for kind in [Words, Number, Date, Check, Choice, Many, Page, Status, DateTime, Who, File] {
+        assert_eq!(serde_json::to_value(kind).unwrap(), kind.word());
+    }
+    for means in [Means::When, Means::Until, Means::Who, Means::Status, Means::Amount, Means::PartOf] {
+        assert_eq!(serde_json::to_value(means).unwrap(), means.word());
+    }
+}

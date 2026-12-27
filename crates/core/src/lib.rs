@@ -6,6 +6,7 @@ mod collections;
 mod editing;
 mod fields;
 mod folder;
+mod gates;
 mod hints;
 mod nearest;
 mod past;
@@ -46,6 +47,7 @@ pub use folder::{
     joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
     twins,
 };
+pub use gates::{Unmet, description_for, rule_problem, rule_that_counts, unmet};
 pub use hints::{Hint, Hints, MOST_HINTS, Why, hints};
 pub use nearest::{near, nearest};
 pub use past::{public_by, versions_public_by};

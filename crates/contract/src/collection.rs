@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, InvalidShape, Key, Property};
+use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Property};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -143,6 +143,26 @@ pub enum FieldKind {
     Who,
     /// The path of a file.
     File,
+}
+
+impl FieldKind {
+    /// The word for it in the file.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Words => "words",
+            Self::Number => "number",
+            Self::Date => "date",
+            Self::Check => "check",
+            Self::Choice => "choice",
+            Self::Many => "many",
+            Self::Page => "page",
+            Self::Status => "status",
+            Self::DateTime => "date_time",
+            Self::Who => "who",
+            Self::File => "file",
+        }
+    }
 }
 
 /// How the pages of one place are looked at, and what their properties mean. It is the data of an artifact, so it has
@@ -320,6 +340,38 @@ impl Collection {
                     )
                 })
             })
+            .or_else(|| self.unclear_meaning())
+    }
+
+    fn unclear_meaning(&self) -> Option<String> {
+        let mut seen: BTreeMap<Means, &Property> = BTreeMap::new();
+        for property in self.properties.iter().filter(|one| !one.removed) {
+            let Some(means) = property.means else { continue };
+            let (word, field) = (means.word(), &property.field);
+            if !property.does_mean(means) {
+                let kinds: Vec<String> =
+                    means.kinds().iter().map(|kind| format!("`{}`", kind.word())).collect();
+                return Some(format!(
+                    "the property `{field}` cannot mean `{word}`: give it the type {}",
+                    kinds.join(" or ")
+                ));
+            }
+            if let Some(first) = seen.insert(means, property) {
+                return Some(format!(
+                    "`{}` and `{field}` both mean `{word}`: take it from one of them",
+                    first.field
+                ));
+            }
+        }
+        None
+    }
+
+    /// The property with this meaning. `None` also if two have it, or if its kind does not fit: then nobody can say what
+    /// counts.
+    #[must_use]
+    pub fn meaning(&self, means: Means) -> Option<&Property> {
+        let mut all = self.properties.iter().filter(|one| !one.removed && one.means == Some(means));
+        all.next().filter(|one| all.next().is_none() && one.does_mean(means))
     }
 
     /// Gives an entry and an id to each field that a view names by its word, and an id to each view without one.
@@ -447,6 +499,12 @@ pub fn place_of_views(key: &Key) -> Option<Key> {
 #[must_use]
 pub fn is_views(key: &Key) -> bool {
     key.as_str().rsplit('/').next() == Some(VIEWS)
+}
+
+/// Whether this is no page but one of the two files beside one, its views or its rule.
+#[must_use]
+pub fn is_beside(key: &Key) -> bool {
+    is_views(key) || crate::is_rules(key)
 }
 
 #[cfg(test)]
