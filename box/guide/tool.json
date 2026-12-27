@@ -1,0 +1,12 @@
+{
+  "module": "box:tool", "about": "A tool of a bundle. The script gets `question`, `event`, `facts` and `inputs`.",
+  "functions": [
+    {"name": "tool", "takes": "(look: (input: ToolInput) => { report: string, facts?: ToolFact[] }) => Script", "says": "Makes it from a function that gives a report in Markdown and the facts that it found. Each fact names in `rests_on` the keys of the facts it came from.", "example": "tool(() => ({ report: \"All is well.\" }))({ facts: [] })", "gives": {"report": "All is well.", "facts": []},
+      "cases": [
+        {"says": "without a report", "run": "tool(() => ({ facts: [] }))({ facts: [] })", "error": ["tool", "report"]},
+        {"says": "it rests on what it got", "run": "tool(() => ({ report: \"a\", facts: [{ name: \"a\", value: 1, rests_on: [\"shop/tea\"] }] }))({ facts: [{ key: \"shop/tea\" }] })", "gives": {"report": "a", "facts": [{"name": "a", "value": 1, "rests_on": ["shop/tea"]}]}},
+        {"says": "it rests on what it did not get", "run": "tool(() => ({ report: \"a\", facts: [{ name: \"a\", value: 1, rests_on: [\"staff/pay\"] }] }))({ facts: [] })", "error": ["tool", "\"staff/pay\""]},
+        {"says": "a fact that rests on nothing", "run": "tool(() => ({ report: \"a\", facts: [{ name: \"a\", value: 1 }] }))({ facts: [] })", "error": ["tool", "\"a\"", "rests_on"]}
+      ] }
+  ]
+}

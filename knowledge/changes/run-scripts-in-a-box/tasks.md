@@ -4,7 +4,7 @@ The owner asked for this plan on 27 December 2026 and said that nothing is built
 
 ## 1. A trial that can stop it
 
-- [ ] 1.1 Collect the real needs: ten small jobs for mandates, queries, cleaning and playbooks, with invented data. Mark those that a built-in rule or sum can do. If fewer than three are left, stop here. The list goes into `verification.md`
+- [x] 1.1 Collect the real needs: ten small jobs for mandates, queries, cleaning and playbooks, with invented data. Mark those that a built-in rule or sum can do. If fewer than three are left, stop here. The list goes into `verification.md`
 - [ ] 1.2 QuickJS in Wasmi and in Wasmtime, outside the workspace, with one function of `crates/core` beside it, and the same with Javy: start of a box, 10,000 short texts, a sum over 10,000 rows, memory, and the size of the program on each system. New packages are named to the owner before they are downloaded. Build `box.wasm` twice on two computers and compare the bytes. The numbers go into `verification.md`
 - [x] 1.3 Dropped: agents were to write the jobs in JavaScript and in Lua, in a paid run. The owner chose JavaScript on 28 December 2026
 - [ ] 1.4 The owner chooses what runs the WebAssembly, and whether to go on, with these numbers. The choice goes into `D-scripts-in-a-box`
