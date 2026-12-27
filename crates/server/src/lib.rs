@@ -26,6 +26,7 @@ mod mcp;
 mod members;
 mod own;
 mod page;
+mod protocol;
 mod refused;
 mod routes;
 mod seed;

@@ -1,12 +1,14 @@
 //! What is asked and answered. Every way in takes and gives these shapes, so a tool, a command and a route that
 //! do the same thing cannot drift apart.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
     Act, Author, Bundle, CommitId, Dependency, Drafted, Event, Input, Key, Place, Question, State, Status,
-    Task, Timestamp, Tip, Unreadable, Version,
+    Task, Timestamp, Tip, Unreadable, Version, Wanted,
 };
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -28,7 +30,7 @@ pub use spaces::{
 };
 
 /// What a key allows. Each role may do what the ones before it may.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     /// Reads everything in its workspace.
@@ -54,7 +56,7 @@ impl Role {
 }
 
 /// Who is asking. On a server the name and the role come from the key, never from the request.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Who {
     /// Such as `agents/researcher` or `people/ana`.
     pub name: Key,
@@ -83,10 +85,26 @@ fn whole_place<'de, D: Deserializer<'de>>(given: D) -> Result<Key, D::Error> {
     place.map(factkeep_app::Place::into_key).map_err(D::Error::custom)
 }
 
+/// How the two above are described. `place` and `whole_place` do the reading.
+pub(crate) struct Scope;
+
+impl JsonSchema for Scope {
+    fn schema_name() -> Cow<'static, str> {
+        "Scope".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string", "pattern": Key::PLACE_PATTERN,
+            "description": "Everything below a key, such as `prices`. A slash at the end changes nothing.",
+        })
+    }
+}
+
 /// A claim that someone holds. Whatever changes a claimed task names it, so a late instance changes nothing.
 ///
 /// More fields than these do no harm: who asks is known without them, and a refusal would cost finished work.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Held {
     /// The task.
     pub task: Key,
@@ -95,7 +113,7 @@ pub struct Held {
 }
 
 /// A task to make.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewTask {
     /// A short name of `a-z`, `0-9` and `-`, unique in this request. It becomes part of the key.
@@ -115,6 +133,7 @@ pub struct NewTask {
     pub inputs: Vec<Input>,
     /// Where its work belongs: this key and everything below it. Without one, it gets that of the task it comes from.
     #[serde(default, deserialize_with = "place")]
+    #[schemars(with = "Option<Scope>")]
     pub scope: Option<Key>,
     /// What nobody else may hold meanwhile.
     #[serde(default)]
@@ -125,13 +144,16 @@ pub struct NewTask {
     /// Whether a person must approve what it gives before it has passed. A no opens it again.
     #[serde(default)]
     pub needs_yes: bool,
+    /// The results that it must give, each with its form in words. It cannot end without them, unless the note says why.
+    #[serde(default)]
+    pub gives: Vec<Wanted>,
     /// Why it is needed, such as an issue number. The same reason never makes a second task.
     #[serde(default)]
     pub reason: Option<String>,
 }
 
 /// Asks for tasks. All are made, or none.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Assign {
     /// What to make.
@@ -142,7 +164,7 @@ pub struct Assign {
 }
 
 /// One task in a list.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Line {
     /// Its key.
     pub key: Key,
@@ -176,12 +198,18 @@ pub struct Line {
     /// Who must not do it, because of what they did in the same run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_for: Vec<String>,
+    /// The results that it had to give, if it ended without them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<Key>,
+    /// The words with which it ended, if a result is missing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
     /// When it last changed.
     pub changed_at: Timestamp,
 }
 
 /// What waits for an agent.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Inbox {
     /// Who the key says you are.
     pub you: Who,
@@ -203,7 +231,7 @@ pub struct Inbox {
 }
 
 /// What only a person can move on: the oldest of each kind, at most 20, and how many there are.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ForPerson {
     /// Tasks that wait for an answer.
     pub questions: Vec<Line>,
@@ -231,7 +259,7 @@ fn none(number: &usize) -> bool {
 }
 
 /// Asks for a claim.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ClaimAsk {
     /// This task. Without it, the oldest that is ready.
@@ -244,7 +272,7 @@ pub struct ClaimAsk {
 }
 
 /// Asks a tool of a bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
     /// Its key, such as `shop/plugins/sales/lines`.
@@ -258,7 +286,7 @@ pub struct Query {
 }
 
 /// Looks whether something happened that the triggers of these bundles wait for.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TriggerAsk {
     /// The bundles that may run where this is asked from, each with the hash of its files, as [`crate::fingerprint`]
@@ -267,7 +295,7 @@ pub struct TriggerAsk {
 }
 
 /// What the triggers did.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Triggered {
     /// The questions that were made.
     pub asked: Vec<Key>,
@@ -278,14 +306,14 @@ pub struct Triggered {
 }
 
 /// The tools that can be asked, by key.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ToolList {
     /// Those of every bundle that a person approved.
     pub tools: Vec<ToolLine>,
 }
 
 /// One tool in the list.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ToolLine {
     /// Its key.
     pub tool: Key,
@@ -296,7 +324,7 @@ pub struct ToolLine {
 }
 
 /// How far a question to a tool is, and its answer.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Queried {
     /// The task. Name it to look again.
     pub task: Key,
@@ -354,7 +382,7 @@ impl Queried {
 }
 
 /// What a tool answered. It is a proposal until a person approves it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Answered {
     /// The document with the answer.
     pub key: Key,
@@ -370,7 +398,7 @@ pub struct Answered {
 }
 
 /// A fact that a tool found.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct AnsweredFact {
     /// Where it is.
     pub key: Key,
@@ -381,7 +409,7 @@ pub struct AnsweredFact {
 }
 
 /// A task that is now yours.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Claimed {
     /// Name this in every later request about the task.
     pub held: Held,
@@ -404,7 +432,7 @@ pub struct Claimed {
 }
 
 /// A tip that comes with a task.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Given {
     /// Where it is.
     pub key: Key,
@@ -420,7 +448,7 @@ pub struct Given {
 }
 
 /// How a tip did, from what people decided about the results of tasks that used it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Count {
     /// Tasks with an approved result and no refused one.
     pub helped: usize,
@@ -429,16 +457,17 @@ pub struct Count {
 }
 
 /// Asks for the list of tips.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TipsAsk {
     /// Only those of this scope, and of all below it.
     #[serde(deserialize_with = "place")]
+    #[schemars(with = "Option<Scope>")]
     pub scope: Option<Key>,
 }
 
 /// Who gets a tip with a task.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reach {
     /// Every agent: a person approved it.
@@ -450,7 +479,7 @@ pub enum Reach {
 }
 
 /// One tip in the list.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct TipLine {
     /// Where it is.
     pub key: Key,
@@ -478,14 +507,14 @@ pub struct TipLine {
 }
 
 /// What agents learned, by key.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct TipList {
     /// Each tip once.
     pub tips: Vec<TipLine>,
 }
 
 /// A result that a person should look at again.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Doubt {
     /// The result.
     #[serde(flatten)]
@@ -495,7 +524,7 @@ pub struct Doubt {
 }
 
 /// An artifact or a tip to push.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Made {
     /// Where it belongs, such as `reports/weekly`.
@@ -508,7 +537,7 @@ pub struct Made {
 }
 
 /// A page that changes in small steps, without sending all of it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditedPage {
     /// The page, or the place where a draft of the held task should stand.
@@ -520,7 +549,7 @@ pub struct EditedPage {
 }
 
 /// Words that stand on a page exactly once, and what stands there instead.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Edit {
     /// The old words, as they stand there.
@@ -530,7 +559,7 @@ pub struct Edit {
 }
 
 /// What the edits of one page did.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Edited {
     /// The page, or its draft.
     pub key: Key,
@@ -541,7 +570,7 @@ pub struct Edited {
 }
 
 /// What one edit did.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Changed {
     /// Where the new words begin in the new version. The first line is 1.
     pub line: usize,
@@ -552,7 +581,7 @@ pub struct Changed {
 }
 
 /// Gives back what was made. All of it is written in one commit, or none.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Push {
     /// The claim, if it is the work of a task.
@@ -588,7 +617,7 @@ pub struct Push {
 }
 
 /// What a push wrote.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Pushed {
     /// Every artifact and fact with its version.
     pub written: Vec<Dependency>,
@@ -609,7 +638,7 @@ pub struct Pushed {
 }
 
 /// The tasks that were made.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Assigned {
     /// Their keys, in the order asked. One that was made before for the same reason is named again.
     pub tasks: Vec<Key>,
@@ -622,7 +651,7 @@ pub struct Assigned {
 }
 
 /// Asks a person something about a task. The claim ends, and the task waits for the answer.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ask {
     /// The claim.
@@ -632,7 +661,7 @@ pub struct Ask {
 }
 
 /// What a person says about a task.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
     /// The task.
@@ -647,7 +676,7 @@ pub struct Answer {
 }
 
 /// Gives a claimed task back.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GiveUp {
     /// The claim.
@@ -660,7 +689,7 @@ pub struct GiveUp {
 }
 
 /// How far a task is, in one word.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// It can be claimed now.
@@ -678,7 +707,7 @@ pub enum Stage {
 }
 
 /// Asks for a part of the board.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BoardAsk {
     /// Only tasks this far. Without it, all of them.
@@ -688,6 +717,7 @@ pub struct BoardAsk {
     pub agent: Option<Key>,
     /// Only tasks with this scope, or with one below it.
     #[serde(deserialize_with = "place")]
+    #[schemars(with = "Option<Scope>")]
     pub scope: Option<Key>,
     /// Only tasks that this name asked for.
     pub asked_by: Option<String>,
@@ -702,7 +732,7 @@ pub struct BoardAsk {
 }
 
 /// All tasks at a glance.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Board {
     /// How many tasks there are at each stage, whatever was asked for.
     pub counts: BTreeMap<Stage, usize>,
@@ -728,7 +758,7 @@ pub struct Board {
 }
 
 /// A task on the board.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct BoardLine {
     /// How far it is.
     pub stage: Stage,
@@ -738,7 +768,7 @@ pub struct BoardLine {
 }
 
 /// One task, how it came to be and what follows from it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Story {
     /// Where it stands.
     pub line: BoardLine,
@@ -755,7 +785,7 @@ pub struct Story {
 }
 
 /// One version of a task.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Step {
     /// Which version.
     pub version: Version,
@@ -771,7 +801,7 @@ pub struct Step {
 }
 
 /// What changed in the workspace after a commit.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Changes {
     /// Each fact, artifact, task and review that changed, the oldest change first. Only its newest version is named.
     pub changed: Vec<ChangedFact>,
@@ -785,7 +815,7 @@ pub struct Changes {
 }
 
 /// One fact that changed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ChangedFact {
     /// Its key.
     pub key: Key,
@@ -802,7 +832,7 @@ pub struct ChangedFact {
 }
 
 /// What an agent asked for, and what of its work waits.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Outbox {
     /// The tasks it asked for, newest first, at most 100.
     pub asked: Vec<Line>,
@@ -813,7 +843,7 @@ pub struct Outbox {
 }
 
 /// What someone says about one exact version of a fact or an artifact.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Judge {
     /// The fact or artifact.
@@ -841,7 +871,7 @@ pub struct Judge {
 }
 
 /// Which task made a version of an artifact.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Origin {
     /// The version of the artifact.
     pub version: Version,
@@ -862,14 +892,14 @@ pub struct Origin {
 }
 
 /// The bundles of tools of a team, by key.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, JsonSchema, Serialize)]
 pub struct PluginList {
     /// Each bundle once.
     pub plugins: Vec<PluginLine>,
 }
 
 /// One bundle of tools, and what it did lately.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize)]
 pub struct PluginLine {
     /// Where it is.
     pub key: Key,
@@ -893,7 +923,7 @@ pub struct PluginLine {
 }
 
 /// One version of a bundle.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize)]
 pub struct PluginVersion {
     /// Its number.
     pub version: Version,
@@ -920,7 +950,7 @@ pub struct PluginVersion {
 }
 
 /// What a person said about a version.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Judged {
     /// It may answer.
@@ -932,7 +962,7 @@ pub enum Judged {
 }
 
 /// One file of a bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 pub struct PluginFile {
     /// Its path in the folder.
     pub path: String,
@@ -944,7 +974,7 @@ pub struct PluginFile {
 }
 
 /// How a file differs from that of the version before.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FileChange {
     /// It was not there.
@@ -958,7 +988,7 @@ pub enum FileChange {
 }
 
 /// A question to a tool, and how it ended.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize)]
 pub struct Asked {
     /// The task.
     pub task: Key,
@@ -985,7 +1015,7 @@ pub struct Asked {
 }
 
 /// What a trigger did lately.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize)]
 pub struct TriggerLine {
     /// How often it asked today, in UTC.
     pub asked: u32,
@@ -998,7 +1028,7 @@ pub struct TriggerLine {
 }
 
 /// Why a trigger asks nothing.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 pub struct Stopped {
     /// Which limit it reached.
     pub by: StoppedBy,
@@ -1007,7 +1037,7 @@ pub struct Stopped {
 }
 
 /// A limit of a trigger.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StoppedBy {
     /// Too many failures in a row. Only a new approval ends it.
@@ -1019,7 +1049,7 @@ pub enum StoppedBy {
 }
 
 /// When a runner was there.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 pub struct Seen {
     /// The name of its login.
     pub by: String,

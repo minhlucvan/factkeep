@@ -11,10 +11,10 @@ use axum::body::Body;
 use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
-use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Scan, Since};
+use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, PROTOCOL, Records, Scan, Since};
 use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError, document_type};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
@@ -35,7 +35,7 @@ use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, app, body, day, join, log, login, mcp, members, page, space, web};
+use crate::{Server, app, body, day, join, log, login, mcp, members, page, protocol, space, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -113,7 +113,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
     Router::new()
         .merge(keyed)
         // Everything below this line answers without a key, so it checks for itself.
-        .route("/healthz", get(|| async { Json(json!({"ok": true})) }))
+        .route("/healthz", get(|| async { Json(json!({"ok": true, "protocol": PROTOCOL})) }))
         .route("/v1/join", post(join::ask))
         .route("/v1/join/wait", post(join::wait))
         .route("/v1/spaces", get(space::list).post(space::add))
@@ -123,6 +123,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/sign-in", get(page::asked).post(page::sign_in))
         .route("/sign-out", post(page::sign_out))
         .fallback(web::handle)
+        .layer(from_fn(protocol::each))
         .layer(from_fn_with_state(Arc::clone(server), log::each))
         .with_state(Arc::clone(server))
 }
@@ -138,7 +139,7 @@ async fn me(State(server): State<Arc<Server>>, Extension(caller): Extension<Call
     Ok(Json(json!({
         "workspace": key.workspace, "title": title, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
         "parent": key.parent, "owner": key.owner,
-        "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
+        "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"), "protocol": PROTOCOL,
     })))
 }
 

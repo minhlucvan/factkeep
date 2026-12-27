@@ -8,6 +8,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{At, Author, CommitId, Expected, Key, Page, Record, StoreError, Write};
 
+/// The number of the way in which programs and servers speak. It goes up when something goes away or means something else,
+/// when a request needs more, when a closed list of words gets a new one, and when something that a program gives back
+/// whole gets a new field, such as a fact: an old program would lose it. Anything else that is only added leaves it.
+pub const PROTOCOL: u32 = 1;
+
+/// The header that has this number, both ways.
+pub const PROTOCOL_HEADER: &str = "x-factkeep-protocol";
+
 /// How many keys one question may name or list. Whoever needs more asks again, in pages.
 pub const MOST_KEYS: usize = 1_000;
 

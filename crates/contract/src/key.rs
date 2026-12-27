@@ -22,6 +22,9 @@ impl Key {
     /// The same rule as in [`Key::parse`], as a pattern for programs in other languages.
     pub const PATTERN: &str = "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$";
 
+    /// The same with a slash at the end, if someone writes one, for what names a whole place.
+    pub const PLACE_PATTERN: &str = "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*/?$";
+
     /// Checks `text` and returns it as a key.
     pub fn parse(text: &str) -> Result<Self, InvalidKey> {
         let segment_ok = |segment: &str| {

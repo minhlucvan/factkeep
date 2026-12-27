@@ -51,7 +51,7 @@ curl http://127.0.0.1:4600/healthz
 ```
 
 ```json
-{"ok": true}
+{"ok": true, "protocol": 1}
 ```
 
 Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [the web app](#the-web-app), where people do their part.
@@ -387,11 +387,14 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/today`, `seen`, `journal`, `beginning` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
 | `POST /mcp` | The tools, over MCP |
 
+**The number of the protocol** is 1. Each answer has it in the header `X-Factkeep-Protocol`, and a program sends the one it was made for. Without the header it is served like the newest. A new field in an answer does not change the number, so pass over fields that you do not know. In a request, an unknown field is refused.
+
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
 
 | Status | Code | What to do |
 | --- | --- | --- |
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
+| 400 | `old_client`, `old_server` | Your program and the server were not made for the same `X-Factkeep-Protocol`. Nothing was done. The message says which of the two to update, and `protocols` which numbers the server speaks |
 | 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/v1/spaces` lists yours |
 | 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
@@ -422,6 +425,12 @@ A person asks an agent under a page, and only that agent gets the question. The 
 | `keep` | A person | `question`, `saw`, `page` as the version that was read, and `text`, the whole new text of the page | The new version. It names the question and the agent as evidence, and rests on what the answer rested on |
 | `make_work` | A person | `question`, `saw`, `for`, `title`, `goal`, `needs_yes` | The task. Its inputs are the page and the answer, and `under` names it in `work` |
 | `close` | A person | `question`, `saw` | Nothing. The question no longer stands there, and stays in the history. One without an answer is over |
+
+### Results with a name
+
+A task in `assign` can say what it must give: `"gives": [{"key": "results/east", "form": "one line, only the number"}]`. A `push` with `done` is refused while one of them was not written under this claim, unless its `note` names the missing key and says why. The task then ends, and its line in `outbox` has the key in `missing`, and the `note`.
+
+`claim` with the `task` that the same instance holds and with `minutes` corrects the time: the claim ends that long from now, also earlier than before. It gives a new number for the claim, and counts as no new try.
 
 ### A result that needs a yes
 

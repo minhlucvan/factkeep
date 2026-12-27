@@ -5,12 +5,14 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use factkeep_contract::Author;
-use factkeep_contract::wire::Refusal;
+use factkeep_contract::wire::{PROTOCOL, PROTOCOL_HEADER, Refusal};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::http::{Response, Uri};
 use ureq::tls::{RootCerts, TlsConfig};
 use ureq::{Agent, Body, SendBody};
+
+use crate::lenient;
 
 /// How long to wait for a connection.
 const CONNECT: Duration = Duration::from_secs(15);
@@ -208,6 +210,7 @@ impl Client {
         for tried in 1.. {
             let mut request =
                 ureq::http::Request::builder().method(method).uri(format!("{}{path}", self.address));
+            request = request.header(PROTOCOL_HEADER, PROTOCOL);
             let said = [
                 ("Authorization", &self.bearer),
                 ("X-Factkeep-Instance", &self.instance),
@@ -272,7 +275,7 @@ impl Client {
             ));
         }
         let said = answer.body_mut().with_config().limit(MOST_ANSWER).read_to_vec().unwrap_or_default();
-        Err(serde_json::from_slice(&said).map(Box::new).unwrap_or_else(|_| {
+        Err(lenient::read(&said).map(Box::new).unwrap_or_else(|_| {
             let what = format!("{} answered {status}, and not as a Factkeep server does", self.address);
             refusal("network", format!("{what}: check the address, or tell the person who runs it"))
         }))
@@ -286,7 +289,7 @@ impl Client {
         };
         let said = answer.body_mut().with_config().limit(MOST_ANSWER).read_to_vec();
         let said = said.map_err(|error| wrong(error.to_string()))?;
-        serde_json::from_slice(&said).map_err(|error| wrong(error.to_string()))
+        lenient::read(&said).map_err(|error| wrong(error.to_string()))
     }
 }
 
