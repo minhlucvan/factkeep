@@ -60,10 +60,11 @@ export const PARTS: AnyExtension[] = [
     renderHTML: ({ node }: Own) => [`h${Math.min(Number(node.attrs["level"]), 3)}`, { "aria-level": Math.min(Number(node.attrs["level"]) + 1, 6) }, 0],
   }),
   block("blockquote", "blockquote", "block*", { defining: true }),
+  // Grey is its ground by itself. With a tone its corners would be those of a paragraph with a colour.
   block("callout", "div", "boxTitle? block*", {
     defining: true,
     addAttributes: attrs(BOXED),
-    renderHTML: ({ node }: Own) => ["div", { class: "callout", "data-callout": "", ...groundOf(node), role: "note", "aria-label": calledBox(String(node.attrs["word"])) }, 0],
+    renderHTML: ({ node }: Own) => ["div", { class: "callout", "data-callout": "", ...(node.attrs["tone"] !== "grey" && groundOf(node)), role: "note", "aria-label": calledBox(String(node.attrs["word"])) }, 0],
   }),
   // Its first line is always seen, and the others only while it is open. See `opened.ts`.
   block("toggle", "div", "boxTitle block*", { defining: true, addAttributes: attrs(BOXED), renderHTML: ({ node }: Own) => ["div", ofToggle(node), ["div", 0]] }),

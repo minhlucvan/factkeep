@@ -165,7 +165,7 @@ function takeOut(all: Several, at: number, leaves: boolean): void {
     const box = holder($from);
     if (!box) return;
     if (box.node.type.name === "callout" || box.node.type.name === "toggle") {
-      if ($from.parent.type.name !== "boxTitle" && !(leaves && box.node.type.name === "callout")) return;
+      if ($from.parent.type.name !== "boxTitle" && !($from.parent.type.name === "paragraph" && leaves && box.node.type.name === "callout")) return;
       unbox(all, $from.before(box.depth));
       at -= 1;
       leaves = false;
@@ -186,6 +186,12 @@ export const turnInto =
     if (!parts) return false;
     if (!dispatch) return true;
     const kind = kindOf(state) === wanted ? "text" : wanted;
+    // A heading or code in such a box is in it already.
+    const isIn = holder(state.selection.$from)?.node.type.name;
+    if (parts.length === 1 && ((kind === "callout" && isIn === "callout") || (kind === "quote" && isIn === "blockquote"))) {
+      dispatch(state.tr);
+      return true;
+    }
     const all = new Several(state);
     const { schema, doc, selection } = state;
     const place = (at: number, side = 1) => all.tr.mapping.map(at, side);
@@ -204,7 +210,8 @@ export const turnInto =
       for (const at of parts.toReversed()) takeOut(all, place(at), leaves);
       const level = /^h(\d)$/.exec(kind)?.[1];
       const name = level ? "heading" : kind === "code" ? "codeBlock" : "paragraph";
-      for (const at of parts) retype(all, place(at), name, level ? { level: Number(level) } : {});
+      const stays = (at: number) => (kind === "callout" || kind === "quote") && ["heading", "codeBlock"].includes(doc.nodeAt(at)!.type.name);
+      for (const at of parts) if (!stays(at)) retype(all, place(at), name, level ? { level: Number(level) } : {});
       if (kind === "callout" || kind === "toggle") {
         all.select(place(parts[0]!) + 1, place(parts.at(-1)!) + 1);
         box(all, kind);

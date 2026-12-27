@@ -148,6 +148,8 @@ test("a box and a part that opens have the elements of the design", () => {
   };
   const box = (type: string, word: string, tone: string | null): Json => ({ type, attrs: { word, tone, fold: null, next: null }, content: [{ type: "boxTitle" }] });
   expect(spec(box("callout", "warning", "orange"))).toEqual(["div", { class: "callout", "data-callout": "", "data-tone": "orange", role: "note", "aria-label": "Warning" }, 0]);
+  // Grey is the ground that a box has by itself. With a tone it would get the corners of a paragraph with a colour.
+  expect(spec(box("callout", "note|grey", "grey"))).toEqual(["div", { class: "callout", "data-callout": "", role: "note", "aria-label": "Note" }, 0]);
   expect(spec(box("toggle", "note", null))).toEqual(["div", { "data-type": "details" }, ["div", 0]]);
   expect(spec({ type: "boxTitle" })).toEqual(["summary", 0]);
 });

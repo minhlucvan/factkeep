@@ -72,6 +72,24 @@ test("a box holds other parts, which turn in it", () => {
   expect(shape(done(listed, turnInto("numbers")))).toBe("bulletList(listItem(callout(orderedList(listItem(Hot)))))");
 });
 
+test("a heading and code stay what they are in a box and in a quotation", () => {
+  const page = open([{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Tea" }] }, { type: "codeBlock", content: [{ type: "text", text: "ls" }] }, p("b")]);
+  expect(shape(done(at(page, "Tea"), turnInto("callout")))).toBe("callout(heading:Tea) codeBlock:ls b");
+  const quote = done(at(page, "Tea"), turnInto("quote"));
+  expect(shape(quote)).toBe("blockquote(heading:Tea) codeBlock:ls b");
+  expect(quote.doc.firstChild?.firstChild?.attrs["level"]).toBe(2);
+  expect(shape(done(at(page, "ls"), turnInto("callout")))).toBe("heading:Tea callout(codeBlock:ls) b");
+  // As a title it is only words.
+  expect(shape(done(at(page, "Tea"), turnInto("toggle")))).toBe("toggle(T:Tea) codeBlock:ls b");
+  // What is in such a box already stays in it, with its title and its colour.
+  const inside = at(open([callout(title("Mind"), page.doc.child(0).toJSON() as Json, p("b"))]), "Tea");
+  const again = done(inside, turnInto("callout"));
+  expect(again.doc.eq(inside.doc)).toBe(true);
+  const quoted = at(open([{ type: "blockquote", content: [p("a"), page.doc.child(0).toJSON() as Json, p("b")] }]), "Tea");
+  expect(done(quoted, turnInto("quote")).doc.eq(quoted.doc)).toBe(true);
+  expect(shape(done(inside, turnInto("text")))).toBe("callout(T:Mind Tea b)");
+});
+
 test("a part that opens is closed as it is written, and a press shows what is in it", () => {
   const page = open([toggle("closed", title("One"), p("a")), toggle("open", title("Two"), p("b"))]);
   const second = page.doc.child(0).nodeSize;
