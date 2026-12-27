@@ -380,6 +380,45 @@ fn a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches() {
     });
 }
 
+/// It reads the history of every fact in a space, so it stands in the same line.
+#[test]
+fn a_mandate_that_agents_try_stands_in_the_line_of_searches() {
+    const MANY: usize = 40;
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let agents = ["scout", "writer"].map(|name| folder.key("acme", &format!("agents/{name}"), "work").1);
+    let server = folder.serve();
+    let writer = behind(&folder, "acme", &server, &ana);
+    let says =
+        json!({"covers": {"scope": "teas", "from": ["agents"]}, "until": crate::mandates::in_a_month()});
+    let ask = json!({"says": says, "days": 366});
+    let ended = AtomicUsize::new(0);
+    let meanwhile = |key: &str| {
+        let before = ended.load(Ordering::SeqCst);
+        server.post(key, "/v1/ask/mandate", &ask).is(200);
+        ended.load(Ordering::SeqCst) - before
+    };
+    thread::scope(|scope| {
+        for _ in 0..MANY {
+            scope.spawn(|| {
+                let answer = server.with(&agents[0], "GET", "/v1/find?words=bark", b"");
+                assert!([200, 503].contains(&answer.status), "{}", answer.text());
+                ended.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+        while ended.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let of_an_agent = scope.spawn(|| meanwhile(&agents[1]));
+        let begun = Instant::now();
+        meanwhile(&ana);
+        assert!(begun.elapsed() < HELD, "a person waited for agents: {:?}", begun.elapsed());
+        let before = of_an_agent.join().unwrap();
+        writer.execute_batch("ROLLBACK").unwrap();
+        assert!(before > 0, "it passed all that stood in the line");
+    });
+}
+
 /// Scenario: server: Many agents search over MCP
 #[test]
 fn many_agents_who_find_over_mcp_do_not_hold_up_another_space() {

@@ -33,6 +33,8 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 
 **Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
 
+**A decision counts before a mandate, also at the same moment.** That holds for the fact itself and for the one that `agrees-with` compares it with. If something further away changes at that very moment, such as a source below the compared fact, the change can still be accepted by what was true just before.
+
 **The check `agrees-with` also takes a value that nobody approved.** Then two agents that agree make a value count that no person saw, and the reason says that nobody approved the other one. Two agents of one person count as two sources.
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:

@@ -12,7 +12,7 @@ use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, w
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     Act as Judged, At, Author, Changed, Commit, CommitId, Committed, Dependency, Expected, Fact, Key, Kind,
-    Page, Record, Stands, State, Status, Store, StoreError, Version, Write, views_of,
+    Page, Record, Ruling, Stands, State, Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
@@ -633,6 +633,60 @@ fn claims(team: &Team<impl Store>, who: &Who, task: &Key) {
 fn ends(team: &Team<impl Store>, begun: &Begun) {
     let pushed = block_on(team.push(&two(), &begun.end()));
     assert!(matches!(pushed, Ok(_) | Err(Error::Invalid(_) | Error::Lost { .. })), "{pushed:?}");
+}
+
+/// A person decides about the value while an agent writes it again. Whoever comes first, no mandate accepts what they
+/// decided about before it.
+#[test]
+fn a_decision_and_a_mandate_never_cross() {
+    const TEA: &str = "shop/market/tea";
+    let write = |world: &World<MemoryStore>, name: &str, value: serde_json::Value| {
+        let fact = Fact::new(value, Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.team.write(&agent("writer"), vec![Write::new(key(name), fact)], expected)).unwrap();
+    };
+    let terms = |checks: serde_json::Value| {
+        json!({"_mandate": {
+            "covers": {"scope": "shop/market", "from": ["agents"]}, "until": "2026-03-20", "check": checks,
+        }})
+    };
+    let agrees = json!([{"rule": "agrees-with", "scope": "shop/supplier", "percent": 2}]);
+    let cases = [
+        (TEA, Judged::Refuse, json!([])),
+        (TEA, Judged::Approve, json!([])),
+        // The fact that it is compared with.
+        ("shop/supplier/tea", Judged::Refuse, agrees),
+    ];
+    for (about, act, checks) in cases {
+        at_every_call(
+            |world| {
+                write(world, "sys/mandates/tea", terms(checks.clone()));
+                world.judge("sys/mandates/tea", 1, Judged::Approve);
+                let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
+                let of_another = vec![Expected { key: key("shop/supplier/tea"), version: None }];
+                let supplier = vec![Write::new(key("shop/supplier/tea"), fact)];
+                block_on(world.team.write(&agent("reader"), supplier, of_another)).unwrap();
+                write(world, TEA, json!(4));
+            },
+            |team, ()| {
+                let mut again = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
+                again.text = "I still think so".into();
+                let expected = vec![Expected { key: key(TEA), version: Some(Version(1)) }];
+                block_on(team.write(&agent("writer"), vec![Write::new(key(TEA), again)], expected)).unwrap();
+            },
+            move |world, ()| {
+                // Too late, the version that they saw is not the newest any more.
+                drop(says(&world.team, &Dependency::new(key(about), Version(1)), act, None));
+            },
+            |world, ()| {
+                let ruling = world.get(&format!("sys/reviews/{TEA}/ruling")).unwrap();
+                let decided = world.get(&format!("sys/reviews/{about}/decision"));
+                let is_before = decided.is_some_and(|decided| decided.commit < ruling.commit);
+                let accepted = Ruling::read(&ruling.fact).unwrap().accepted;
+                assert_eq!(accepted, !is_before, "{about} {act:?}: {:?}", ruling.fact.value);
+            },
+        );
+    }
 }
 
 /// Scenario: runs: The no comes late

@@ -77,6 +77,9 @@ impl Count {
     }
 }
 
+/// Where decisions are, each with the version that was read, if there was one.
+type Decisions = Vec<(Key, Option<Version>)>;
+
 /// What goes into the same commit as the changes.
 #[derive(Default)]
 pub(crate) struct Accepting {
@@ -213,7 +216,9 @@ impl<S: Store> Team<S> {
                     counts.insert(given.key.clone(), count);
                 }
                 let count = &counts[&given.key];
-                said.push(self.answer_of(who, count, &offered, &candidates, now).await?);
+                let (one, looked_at) = self.answer_of(who, count, &offered, &candidates, now).await?;
+                said.push(one);
+                none.expect(looked_at);
             }
             let Some((mut ruling, others)) = foremost(said) else { continue };
             let about = Dependency::new(candidate.write.key.clone(), candidate.version);
@@ -238,6 +243,9 @@ impl<S: Store> Team<S> {
             none.expect([(key.clone(), candidate.rulings.last().map(|last| last.version))]);
             // The version is counted from the one before, so that must still be the newest.
             none.expect([(candidate.write.key.clone(), candidate.stands())]);
+            // What a person says about it at this moment goes before what a mandate says.
+            let decision = candidate.decisions.last().map(|last| last.version);
+            none.expect([(Review::decision_key(&candidate.write.key), decision)]);
             let write = Write::new(key, ruling.fact(about));
             none.writes.push(Write { anew: candidate.write.anew, ..write });
         }
@@ -254,7 +262,7 @@ impl<S: Store> Team<S> {
         Ok(none)
     }
 
-    /// What one mandate says about one change.
+    /// What one mandate says about one change, and the decisions that it rests on.
     async fn answer_of(
         &self,
         who: &Who,
@@ -262,7 +270,8 @@ impl<S: Store> Team<S> {
         offered: &Offered<'_>,
         batch: &[Candidate<'_>],
         now: Timestamp,
-    ) -> Result<Ruling, Error> {
+    ) -> Result<(Ruling, Decisions), Error> {
+        let mut looked_at = Decisions::new();
         let Count { given, tally, .. } = count;
         let mandate = &given.mandate;
         let mut ruling = Ruling {
@@ -286,13 +295,21 @@ impl<S: Store> Team<S> {
             ruling.stopped = kept_by_a_person(mandate, offered);
         }
         if ruling.stopped.is_some() {
-            return Ok(ruling);
+            return Ok((ruling, looked_at));
         }
         let mut checks: Vec<_> = mandate.checks.iter().collect();
         checks.sort_by_key(|check| check.turn());
         for check in checks {
             let other = match compares_with(mandate, check, offered.key) {
-                Some(key) => self.other(who, &key, batch).await?,
+                Some(key) => {
+                    // It is read before the fact, so a decision that comes between the two is not missed.
+                    if !batch.iter().any(|one| one.write.key == key) {
+                        let decision = Review::decision_key(&key);
+                        let there = self.newest([decision.clone()].into()).await?.remove(&decision);
+                        looked_at.push((decision, there.map(|there| there.version)));
+                    }
+                    self.other(who, &key, batch).await?
+                }
                 None => None,
             };
             let said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
@@ -302,18 +319,18 @@ impl<S: Store> Team<S> {
             }
             ruling.checks.push(said);
             if !is_yes {
-                return Ok(ruling);
+                return Ok((ruling, looked_at));
             }
         }
         if tally.today >= mandate.per_day {
             let why = format!("`{name}` accepted {} on {}, which is its limit", tally.today, tally.day);
             ruling.stopped = stopped(StoppedBy::Day, why);
-            return Ok(ruling);
+            return Ok((ruling, looked_at));
         }
         // Nobody who writes a change can know which ones a person looks at.
         ruling.sample = RandomState::new().hash_one(0) % 100 < u64::from(mandate.sample);
         ruling.accepted = true;
-        Ok(ruling)
+        Ok((ruling, looked_at))
     }
 
     /// The fact that a rule compares with.

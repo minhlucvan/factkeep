@@ -131,7 +131,8 @@ pub(crate) async fn try_mandate(
 ) -> Answered<Tried> {
     let ask: TryMandate = unknown::content(request.into_body()).await?;
     let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.try_mandate(&caller.who, &ask))?);
-    Ok(Json(caller.run(&server, work).await?))
+    // It reads the history of every fact, so that of a program stands in the line of the searches.
+    Ok(Json(caller.read_all(&server, work).await?))
 }
 
 pub(crate) async fn tools(

@@ -62,13 +62,20 @@ who_accepts_leaves_nothing:        left: (Day, 0)   right: (Day, 1)
 
 `cargo test -p factkeep-team --test hardened`: `a_write_without_a_mandate_reads_no_news` failed with 4 instead of 0. Every save took in the news of the whole space first, also where nobody ever gave a mandate. A page has to be saved however far the lists are. The full run of the server showed the way to it: "hardly anything was saved".
 
+### From the review of the lead, after the full verify
+
+- **A decision at the same moment.** `a_decision_and_a_mandate_never_cross` lets a person decide before each call to the store in turn. It failed: a refusal between reading and committing was passed over, and the mandate accepted the value all the same. The commit now expects the decision that was read. With that alone it still failed for the fact that `agrees-with` compares with, so that decision is expected too. What changes further away at that moment is in `docs/limits.md`.
+- **Many agents who try a mandate.** `a_mandate_that_agents_try_stands_in_the_line_of_searches` failed with "it passed all that stood in the line". A try reads the history of every fact, so that of a program now waits in the line of its space, as `check` and `explain` over MCP do.
+- **How long one try takes:** over 5,000 facts with one version each, 366 days and two rules, over HTTP: 0.34, 0.24 and 0.38 seconds in a build without optimisation.
+
 ## Green
 
 On the base e726e20. The tests of the team over a vault are left out, as in the gate: they are run by hand.
 
 - Contract, core and app: 553 tests. Team: 867, with the kill and the moments in between.
 - The command line, the documents and MCP: 46, 15 and 52.
-- The walks for mandates and for Today in a real browser: 8.
+- After the repairs from the review: the whole team, 868 tests, and the server's tests for searches and mandates, 20.
+- The walks in a real browser: 8 for mandates and Today. In a run of all 98 in a build without optimisation, 83 passed. 13 lacked sample builds and passed after those were made. Two of the folder page did not pass: `five_thousand_pages_are_there_within_a_second` took 5 seconds in that build, and `a_view_is_changed_for_oneself_and_then_for_everybody` is known to the lead and not from this change.
 - In the two full runs of the server's tests before that, a few tests got "the lists of this space are being prepared" on a busy computer, each time others. Alone they passed, and in the run below too.
 
 `cargo xtask verify` on the commit "Say it as the lint wants it", on 28 December 2026:
