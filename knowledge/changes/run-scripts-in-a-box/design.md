@@ -141,4 +141,4 @@ All of these are guesses, and the trial measures them.
 
 1. **May the server run scripts in such a box?** Answered on 27 December 2026: yes. The four walls are a condition of it.
 2. **Is JavaScript right?** Answered on 28 December 2026: yes. So the paid comparison with Lua is not made.
-3. **When should this be built?** The plan says after 0.1 and after `accept-by-mandate` with its built-in rules. Those rules and built-in sums may already cover much. Building begins when three real scripts are waiting that they cannot replace.
+3. **When should this be built?** Answered on 28 December 2026: the box and its library now. The plan had said to wait until three real scripts need it, and that was not shown: the jobs of the trial are invented.

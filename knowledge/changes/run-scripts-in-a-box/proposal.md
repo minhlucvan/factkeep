@@ -47,4 +47,4 @@ None. What exists works as before.
 - **Formulas.** A formula stays data ([D-sources-in-surfaces-out](../../decisions/D-sources-in-surfaces-out.md)). A script is the next step up.
 - **A link to Git.** A bundle can be pulled, committed and pushed by hand. Factkeep does not talk to a repository.
 - **One library of scripts for several spaces.** A copy names its origin.
-- **Building it now.** The owner asked for the plan only.
+- **The order of queries, updates by themselves and the other places** wait for the owner. The box and its library are built first: the owner said so on 28 December 2026.

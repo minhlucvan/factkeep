@@ -1,6 +1,6 @@
 # Tasks
 
-The owner asked for this plan on 27 December 2026 and said that nothing is built now. On 28 December 2026 the owner said to start the trial, part 1. The other parts wait for the choice in 1.4. Each part ends with something that works, or with a reason to stop.
+The owner asked for this plan on 27 December 2026 and said that nothing is built now. On 28 December 2026 the owner said to start the trial, part 1. Later that day the owner said to build the real engine: parts 2 and 3, the box and its library. They begin with Wasmi. The numbers of 1.2 decide whether Wasmtime takes its place, and the owner is asked then. Parts 4 to 7 wait for the owner. Each part ends with something that works, or with a reason to stop.
 
 ## 1. A trial that can stop it
 
