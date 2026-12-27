@@ -143,6 +143,8 @@ What gets worse: signs no longer count, so "C++" looks for words that begin with
 3. The rows are read from the store **as of the commit of the index**. Such a reading is of one moment by itself, so nothing is read twice.
 4. If the index is behind for longer than the wait of 2.5, damaged or being built, `find` reads the whole space as today. It never says `behind`, because it never did.
 5. A scope inside `sys` goes the way of today too. That is rare, and these facts need no line.
+6. The question takes a function that says whether this reader may see an address. It says yes to all until `keep-one-tree` brings rights for a place. It is asked **before** anything is counted, so the rows, how many there are, `next` and what nobody can read all leave out the same. It is no setting.
+7. What goes into the trash loses its line in the transaction that takes in that commit, and gets it again when it comes back.
 
 `crates/app` gets two things for this: the function that says what of a fact is searched, and one that gives the rows for some addresses at a commit, like a list and not like `get` (which adds the words of an approval, and refuses if one cannot be read). `crates/mcp` is given who answers `find`, as it is given the problems of a vault today. The rule stays there, and only the server knows an index.
 
@@ -159,6 +161,8 @@ The groups help only if hardly anything has the word, and never with one or two 
 The file gets larger by about the text of the space. That is the price, and 5.1 measures it with the first building. **Rejected: these texts in memory**, 83 MB for one space, and a server has many. **Rejected: only the places of 2.5 for the search of today.** Then a person waits no longer, but 64 agents share the same 15 answers a second.
 
 **What still reads the whole space:** `check`, because a reason can depend on the time of day and on every source, and `explain`, because it asks who rests on this fact, over all versions. Both take the line and the places of 2.5 now. Later 3.2 can answer who rests on a fact, and 3.3 most of `check`. Reading as of one commit, as in 3 above, would halve both at once, and is tried in 2.8.
+
+**Also not known:** what a person waits while an index is built and 64 agents find over MCP. Each of them reads the whole space then, though never more at once than there are places. 2.8 measures it beside the whole index.
 
 **Not known yet:** whether a row can look different if fewer facts were read beside it. A link to an address where several facts stood is the case to fear. The comparison in 2.7 decides it, and if it finds one, the rows are wrong and not the comparison.
 

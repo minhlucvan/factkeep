@@ -125,6 +125,16 @@ What an agent finds over MCP SHALL be the same with the index and without it: th
 - **WHEN** one commit changes `a` and adds `b` while an agent finds both
 - **THEN** the answer holds the old `a` alone, or the new `a` with `b`
 
+#### Scenario: A page goes into the trash and comes back
+- **GIVEN** a page with a word that nothing else has
+- **WHEN** it goes into the trash, and later comes back
+- **THEN** no answer has it or counts it while it is there, and each has it again after that
+
+#### Scenario: A reader may not see a place
+- **GIVEN** a reader who may not see a place, with facts there that fit and one that nobody can read
+- **WHEN** an agent of theirs finds
+- **THEN** no row, no number, no `next` and no list of what cannot be read tells of them
+
 #### Scenario: An agent finds while the index is built
 - **GIVEN** a space whose index is not whole yet, or damaged
 - **WHEN** an agent finds a fact over MCP
