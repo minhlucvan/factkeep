@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { carry, chooseOnly, duplicate, insert, kindOf, move, placeOf, remove, turnInto, type BlockName, BLOCKS, type Kind } from "./acts.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
+import { unseenIn } from "./schema.ts";
 
 /** So far left of the text is the handle, and so far beside the page may the pointer be. */
 const [LEFT, REACH] = [44, 20];
@@ -145,7 +146,7 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
   };
   const part = menu && doc.maybeChild(menu.at);
   const canTurn = !!part && !part.isAtom && part.type.name !== "table";
-  const first = doc.firstChild?.type.name === "front" ? 1 : 0;
+  const first = unseenIn(doc);
   return (
     <>
       {createPortal(

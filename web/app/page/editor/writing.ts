@@ -8,14 +8,15 @@ import { MOMENT, tellCame } from "./came.ts";
 import { Follow, type Change, type Clash, type Left } from "./follow.ts";
 import { LAID } from "./keys.ts";
 import { asLinks, asWords, type Links } from "./links.ts";
-import { schema } from "./schema.ts";
+import { isUnseen, schema } from "./schema.ts";
+import { asLine, lineOf, withTitle } from "./title.ts";
 
 /** The text of a page as the server has it. Version 0 says that there is no page yet. */
-export type Stored = { version: number; doc: JSONContent; links?: Links };
+export type Stored = { version: number; title: string; doc: JSONContent; links?: Links };
 
 export type Server = {
   /** Gives the server what stands here, and gives back what it has after that. */
-  save: (saw: number, left: Left[]) => Promise<Stored>;
+  save: (saw: number, left: Left[], title?: string) => Promise<Stored>;
   /** What the server has now. */
   read: () => Promise<Stored>;
 };
@@ -25,6 +26,7 @@ export type Told = {
    * said no, and it tries again when the person writes on. */
   is: "saved" | "waits" | "sends" | "away" | "refused";
   why?: unknown;
+  title: string;
   /** Both changed the same part. Nothing is saved until the person chooses. */
   clash?: Clash;
 };
@@ -61,10 +63,18 @@ export class Writing {
   #isOver = false;
   /** So often something of someone else came in. */
   #came = 0;
-  #told: Told = { is: "saved" };
+  /** What the server has, and what this person wrote in its place. */
+  #title: string;
+  /** Where the server has the heading that says the title again. */
+  #line: { at: number; line: JSONContent } | undefined;
+  #typed: string | undefined;
+  #told: Told;
 
   constructor(page: Stored, server: Server, later: Later = soon) {
     const parts = partsOf(page);
+    this.#title = page.title;
+    this.#line = lineIn(parts);
+    this.#told = { is: "saved", title: page.title };
     this.#follow = new Follow(page.version, parts);
     this.#rest = withRoom(EditorState.create({ schema, doc: schema.topNodeType.create(null, parts) }));
     this.#server = server;
@@ -76,6 +86,10 @@ export class Writing {
   }
   get isSaved(): boolean {
     return this.#is === "saved" && !this.#told.clash;
+  }
+  /** The version that the text on the screen begins from. */
+  get version(): number {
+    return this.#follow.version;
   }
   get doc(): Part {
     return this.#state.doc;
@@ -105,6 +119,14 @@ export class Writing {
     this.#tries = 0;
     if (this.#is !== "sends") this.#say("waits");
     this.#wait(PAUSE);
+  }
+
+  /** The person gives the page another title. An empty one is none. */
+  entitle(words: string): void {
+    const title = words.replace(/\s+/g, " ").trim();
+    if (this.#isOver || !title || title === (this.#typed ?? this.#title)) return;
+    this.#typed = title === this.#title ? undefined : title;
+    this.changed();
   }
 
   /** The last key of a letter came. */
@@ -150,7 +172,7 @@ export class Writing {
   /** An empty page has a place to write in, and that is no part of it. */
   #mine(): Part[] {
     const all = this.#state.doc.content.content.slice();
-    const blocks = all.filter(({ type }) => type.name !== "front");
+    const blocks = all.filter((part) => !isUnseen(part));
     return blocks.length === 1 && isEmpty(blocks[0]) ? all.slice(0, -1) : all;
   }
   #look() {
@@ -160,10 +182,16 @@ export class Writing {
   /** Does what waits, unless a letter is being put together, or a save is on its way. Their end calls this again. */
   #go(): void {
     if (this.#isOver || this.#screen?.composing || this.#is === "sends") return;
-    if (this.#news) this.#follow.heard(this.#news.version, partsOf(this.#news));
+    if (this.#news) {
+      const parts = partsOf(this.#news);
+      this.#follow.heard(this.#news.version, parts);
+      this.#title = this.#news.title;
+      this.#line = lineIn(parts);
+    }
     this.#news = undefined;
     const mine = this.#mine();
-    if (!this.#follow.isTouched(mine)) {
+    if (this.#typed === this.#title) this.#typed = undefined;
+    if (!this.#follow.isTouched(mine) && this.#typed === undefined) {
       this.#lay(this.#follow.look(mine).changes);
       this.#wantsSave = false;
       return this.#say("saved");
@@ -176,13 +204,22 @@ export class Writing {
   async #send(sent: Part[], left: Left[]): Promise<void> {
     this.#wantsSave = false;
     this.#say("sends");
+    const title = this.#typed;
+    const line = title === undefined ? undefined : this.#line;
+    // Nobody sees that heading here, so it never clashes: it gets the new title only on its way.
+    const all = left.map((one): Left => (line && title !== undefined && "same" in one && one.same === line.at ? { was: line.at, node: lineOf(line.line, title) } : one));
     try {
       const page = await this.#server.save(
         this.#follow.version,
-        left.map((one) => ("node" in one ? { ...one, node: asWords(one.node) } : one)),
+        all.map((one) => ("node" in one ? { ...one, node: asWords(asLine(one.node)) } : one)),
+        title,
       );
       if (this.#isOver) return;
-      this.#follow.saved(sent, page.version, partsOf(page));
+      const parts = partsOf(page);
+      this.#follow.saved(sent, page.version, parts);
+      this.#title = page.title;
+      this.#line = lineIn(parts);
+      if (this.#typed === title) this.#typed = undefined;
       this.#tries = 0;
       this.#is = "waits";
     } catch (why) {
@@ -231,7 +268,7 @@ export class Writing {
     this.#is = is;
     this.#why = why;
     const clash = this.#isOver ? undefined : this.#look().clashes[0];
-    this.#told = { is, ...(why !== undefined && { why }), ...(clash && { clash }) };
+    this.#told = { is, title: this.#typed ?? this.#title, ...(why !== undefined && { why }), ...(clash && { clash }) };
     for (const tell of [...this.#watchers]) tell();
   }
 
@@ -248,7 +285,7 @@ export class Writing {
       for (const part of parts) came.push({ from: at, to: (at += part.nodeSize), after: tr.steps.length });
     }
     const last = tr.doc.lastChild;
-    if (!last || last.type.name === "front") tr.insert(tr.doc.content.size, schema.nodes["paragraph"]!.create());
+    if (!last || isUnseen(last)) tr.insert(tr.doc.content.size, schema.nodes["paragraph"]!.create());
     tr.setMeta("addToHistory", false).setMeta(LAID, true);
     const turn = ++this.#came;
     tellCame(tr, { turn, came: came.map(({ from, to, after }) => ({ from: tr.mapping.slice(after).map(from), to: tr.mapping.slice(after).map(to, -1) })) });
@@ -263,11 +300,16 @@ export class Writing {
   }
 }
 
-const partsOf = ({ doc, links }: Stored): Part[] => schema.nodeFromJSON(asLinks(doc, links)).content.content.slice();
+const partsOf = ({ doc, links, title }: Stored): Part[] => schema.nodeFromJSON(asLinks(withTitle(doc, title), links)).content.content.slice();
+
+function lineIn(parts: readonly Part[]): { at: number; line: JSONContent } | undefined {
+  const at = parts.findIndex(({ type }) => type.name === "titleLine");
+  return at < 0 ? undefined : { at, line: parts[at]!.attrs["line"] as JSONContent };
+}
 
 /** The same with a place to write in, if there is none. */
 export function withRoom(state: EditorState): EditorState {
   const last = state.doc.lastChild;
-  if (last && last.type.name !== "front") return state;
+  if (last && !isUnseen(last)) return state;
   return state.apply(state.tr.insert(state.doc.content.size, schema.nodes["paragraph"]!.create()));
 }

@@ -4,7 +4,7 @@ import { EditorState, NodeSelection, Selection, TextSelection, type Command, typ
 import { lift, wrapIn } from "@tiptap/pm/commands";
 
 import type { SignName } from "../../../design/signs.tsx";
-import { leafWords, OUTSIDE } from "./schema.ts";
+import { isUnseen, leafWords, OUTSIDE, unseenIn } from "./schema.ts";
 
 /** What a part with words can be. */
 export const KINDS = ["text", "h1", "h2", "h3", "bullets", "numbers", "todo", "quote", "code"] as const;
@@ -274,7 +274,7 @@ export const carry =
   (state, dispatch) => {
     const { doc, tr } = state;
     const part = doc.maybeChild(from);
-    const first = doc.firstChild?.type.name === "front" ? 1 : 0;
+    const first = unseenIn(doc);
     if (!part || from < first || to < first || to > doc.childCount || to === from || to === from + 1) return false;
     const at = placeOf(doc, from);
     tr.delete(at, at + part.nodeSize);
@@ -289,7 +289,7 @@ function chosen({ doc, selection }: EditorState): { first: number; end: number; 
   const { $from, $to } = selection;
   const first = $from.index(0);
   const end = Math.max(first + 1, $to.depth ? $to.index(0) + 1 : $to.index(0));
-  if (first >= doc.childCount || doc.child(first).type.name === "front") return undefined;
+  if (first >= doc.childCount || isUnseen(doc.child(first))) return undefined;
   const from = $from.posAtIndex(first, 0);
   let to = from;
   for (let at = first; at < end; at++) to += doc.child(at).nodeSize;
@@ -302,7 +302,7 @@ export const move =
   (state, dispatch) => {
     const own = chosen(state);
     const other = own && state.doc.maybeChild(by < 0 ? own.first - 1 : own.end);
-    if (!own || !other || other.type.name === "front") return false;
+    if (!own || !other || isUnseen(other)) return false;
     // The other one goes to the other side. So the cursor and what moves stay as they are.
     const { tr } = state;
     if (by < 0) tr.insert(own.to, other).delete(own.from - other.nodeSize, own.from);
@@ -325,7 +325,7 @@ export const remove: Command = (state, dispatch) => {
   const own = chosen(state);
   if (!own) return false;
   const tr = state.tr.delete(own.from, own.to);
-  if (!tr.doc.childCount || tr.doc.lastChild?.type.name === "front") tr.insert(own.from, type(state.schema, "paragraph").create());
+  if (!tr.doc.lastChild || isUnseen(tr.doc.lastChild)) tr.insert(own.from, type(state.schema, "paragraph").create());
   dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(own.from))).scrollIntoView());
   return true;
 };

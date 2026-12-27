@@ -35,12 +35,14 @@ const cell = (name: string, tag: string) =>
 export const OUTSIDE = /^(https?:\/\/|mailto:)/i;
 
 export const PARTS: AnyExtension[] = [
-  Node.create({ name: "doc", topNode: true, content: "front? block*" }),
+  Node.create({ name: "doc", topNode: true, content: "front? titleLine? block*" }),
   // The first one is what the editor makes when it needs an empty part.
   block("paragraph", "p", "inline*", { priority: 1000 }),
   Node.create({ name: "text", group: "inline" }),
   // The properties stand above the text, so here they are only kept.
   asWritten("front", "pre", { renderHTML: () => ["pre", { hidden: "" }] }),
+  // The heading that says the title again. See `title.ts`.
+  Node.create({ name: "titleLine", atom: true, selectable: false, addAttributes: attrs({ line: null }), renderText: () => "", renderHTML: () => ["div", { hidden: "" }] }),
   asWritten("asIs", "pre", { group: "block" }),
   asWritten("asIsWords", "span", { group: "inline", inline: true }),
   block("heading", "h2", "inline*", {
@@ -93,6 +95,11 @@ export const PARTS: AnyExtension[] = [
 ];
 
 export const schema: Schema = getSchema(PARTS);
+
+/** What stands before the text and is not shown in it: the properties, and the title. */
+export const isUnseen = ({ type }: Part): boolean => type.name === "front" || type.name === "titleLine";
+/** How many of these there are. */
+export const unseenIn = (doc: Part): number => [0, 1].filter((at) => at < doc.childCount && isUnseen(doc.child(at))).length;
 
 /** The words of a link that is written as `[[Name|words]]`. */
 export function calledIn(written: string): string {

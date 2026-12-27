@@ -5,7 +5,7 @@ import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-lis
 import { AllSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from "@tiptap/pm/state";
 
 import { around, cellBelow, cellBeside, emptyCells, evenRows, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
-import { schema } from "./schema.ts";
+import { schema, unseenIn } from "./schema.ts";
 import { typed } from "./typed.ts";
 
 const ITEM = schema.nodes["listItem"]!;
@@ -33,23 +33,23 @@ const plainer: Command = (state, dispatch) => {
 
 const turn = (kind: Kind): Command => (state, dispatch) => (kindOf(state) === kind ? true : turnInto(kind)(state, dispatch));
 
-/** The properties stand hidden before the text. */
-const hasFront = ({ doc }: EditorState): boolean => doc.firstChild?.type.name === "front";
-/** All of the text, and not the properties, which nobody sees here. */
+/** All of the text, and not the properties and the title, which nobody sees here. */
 const chooseAll: Command = (state, dispatch) => {
   dispatch?.(state.tr.setSelection(textOnly(state) ?? new AllSelection(state.doc)));
   return true;
 };
-/** The same choice without the properties, or nothing if it has none of them. */
+const sizeOfUnseen = (doc: EditorState["doc"]): number => Array.from({ length: unseenIn(doc) }, (_, at) => doc.child(at).nodeSize).reduce((sum, size) => sum + size, 0);
+/** The same choice without these, or nothing if it has none of them. */
 export function textOnly(state: EditorState): TextSelection | undefined {
   const { doc, selection } = state;
   const isAll = selection.$from.depth > 0 || selection instanceof AllSelection || selection.from === 0;
-  return hasFront(state) && isAll ? (TextSelection.between(doc.resolve(doc.firstChild!.nodeSize), doc.resolve(doc.content.size)) as TextSelection) : undefined;
+  return unseenIn(doc) && isAll ? (TextSelection.between(doc.resolve(sizeOfUnseen(doc)), doc.resolve(doc.content.size)) as TextSelection) : undefined;
 }
 /** Before the first part there is nothing that a person could take away. */
 const isFirst: Command = (state) => {
   const { $from, empty } = state.selection;
-  return hasFront(state) && empty && $from.pos === $from.start() && $from.index(0) === 1 && $from.depth === 1;
+  const before = unseenIn(state.doc);
+  return before > 0 && empty && $from.pos === $from.start() && $from.index(0) === before && $from.depth === 1;
 };
 
 /** The keys of a text. The menu for blocks takes its own before these. */
@@ -140,9 +140,13 @@ export const even = new Plugin({
 /** Marks what others wrote, so that nobody takes it for a key of this person. */
 export const LAID = "laid";
 
-/** Nothing that a person does in the text may touch the properties: they would not see it. */
+/** Nothing that a person does in the text may touch the properties or the title: they would not see it. */
 export const guard = new Plugin({
-  filterTransaction: (tr, state) => !tr.docChanged || tr.getMeta(LAID) === true || !hasFront(state) || tr.doc.firstChild === state.doc.firstChild || tr.doc.firstChild?.eq(state.doc.firstChild!) === true,
+  filterTransaction: (tr, state) => {
+    if (!tr.docChanged || tr.getMeta(LAID) === true) return true;
+    const before = unseenIn(state.doc);
+    return unseenIn(tr.doc) === before && Array.from({ length: before }, (_, at) => at).every((at) => tr.doc.child(at).eq(state.doc.child(at)));
+  },
 });
 
 /** What takes a key before the text does, such as an open menu. Whoever is open sets it. */

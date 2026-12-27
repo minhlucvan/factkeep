@@ -5,13 +5,17 @@ import type { EditorView } from "@tiptap/pm/view";
 import { around } from "./acts.ts";
 import { cellsOf } from "./cells.ts";
 import { textOnly } from "./keys.ts";
-import { schema, wordsOf } from "./schema.ts";
+import { isUnseen, schema, wordsOf } from "./schema.ts";
 
 /** Our own form on the clipboard. Only a page of ours writes it. */
 const OURS = "application/x-factkeep-parts";
 
-/** The properties of one page are not those of another. */
-const withoutFront = (slice: Slice): Slice => (slice.content.firstChild?.type.name === "front" ? new Slice(slice.content.cut(slice.content.firstChild.nodeSize), 0, slice.openEnd) : slice);
+/** The properties and the title of one page are not those of another. */
+function withoutFront(slice: Slice): Slice {
+  const parts = slice.content.content;
+  const seen = parts.filter((part) => !isUnseen(part));
+  return seen.length === parts.length ? slice : new Slice(Fragment.from(seen), 0, slice.openEnd);
+}
 
 type Given = Pick<DataTransfer, "getData" | "types">;
 

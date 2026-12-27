@@ -176,6 +176,42 @@ fn a_new_page_begins_empty() {
     ana.save(None, &json!([{"node": paragraph("Strong")}])).refused(409, "exists");
 }
 
+/// The app makes a page from its title alone, and a person writes in it afterwards. The title and the text go in one save.
+#[test]
+fn a_page_is_made_from_its_title_and_gets_another_one_with_its_text() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let reader = folder.key("acme", "people/cy", "read").1;
+    let server = folder.serve();
+    let (ana, cy) = (Person::new(&server, &key), Person::new(&server, &reader));
+    let send = |who: &Person<'_>, body: Value| {
+        let origin = origin(&server.address);
+        let headers = [("Cookie", who.1.as_str()), origin[0], ("Content-Type", "application/json")];
+        server.ask("POST", "/api/page/save", &headers, body.to_string().as_bytes())
+    };
+    let new = json!({"key": "teas/green", "title": "Green tea", "left": []});
+    send(&cy, new.clone()).refused(403, "forbidden");
+    ana.open("key=teas/green").refused(404, "not_found");
+    let made = send(&ana, new.clone()).is(200).json();
+    assert_eq!((&made["version"], &made["title"]), (&json!(1), &json!("Green tea")));
+    assert_eq!(ana.open("key=teas/green").is(200).json()["doc"]["content"], json!([]));
+    send(&ana, new).refused(409, "exists");
+
+    let heading = |words: &str| json!({"type": "heading", "attrs": {"level": 1}, "content": [{"type": "text", "text": words}]});
+    let first = json!([{"node": heading("Green tea")}, {"node": paragraph("Mild")}]);
+    send(&ana, json!({"key": "teas/green", "saw": 1, "left": first})).is(200);
+    let left = json!([{"was": 0, "node": heading("Sencha")}, {"same": 1}]);
+    let saved =
+        send(&ana, json!({"key": "teas/green", "saw": 2, "title": "Sencha", "left": left})).is(200).json();
+    assert_eq!((&saved["version"], &saved["title"]), (&json!(3), &json!("Sencha")));
+    assert_eq!(text(&stored(&server, &key)), "# Sencha\n\nMild\n");
+    // A title alone is a change too.
+    let both = json!([{"same": 0}, {"same": 1}]);
+    let saved =
+        send(&ana, json!({"key": "teas/green", "saw": 3, "title": "Gyokuro", "left": both})).is(200).json();
+    assert_eq!((&saved["version"], &saved["title"]), (&json!(4), &json!("Gyokuro")));
+}
+
 #[test]
 fn only_who_may_write_writes_and_only_here() {
     let folder = Folder::new();

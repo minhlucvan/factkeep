@@ -24,7 +24,7 @@ function open(words: string, version = 1) {
   const waits: { at: number; run: () => void }[] = [];
   let clock = 0;
   const server = { version, parts: doc(words).content!, sent: [] as { saw: number; left: Left[] }[], refuses: undefined as unknown, holds: undefined as Promise<void> | undefined };
-  const now = (): Stored => ({ version: server.version, doc: { type: "doc", content: server.parts } });
+  const now = (): Stored => ({ version: server.version, title: "Tea", doc: { type: "doc", content: server.parts } });
   const writing = new Writing(
     now(),
     {
@@ -141,7 +141,7 @@ test("news are drawn at once if nothing was written, and undoing does not take t
   writing.heard(now());
   expect(shown()).toBe("a|b2|c");
   expect(writing.isSaved).toBe(true);
-  writing.heard({ version: 1, doc: doc("old") });
+  writing.heard({ version: 1, title: "Tea", doc: doc("old") });
   expect(shown()).toBe("a|b2|c");
 });
 
@@ -237,7 +237,7 @@ test("a new and empty page has room to write, and an empty line is nothing to sa
     expect(server.sent[0]).toMatchObject({ saw: 0, left: words ? [{ same: 0 }, {}] : [{}] });
     expect(writing.told.is).toBe("saved");
     // All is gone again, by someone else.
-    writing.heard({ version: 9, doc: doc(words) });
+    writing.heard({ version: 9, title: "Tea", doc: doc(words) });
     expect(writing.doc.lastChild?.type.name).toBe("paragraph");
     expect(writing.isSaved).toBe(true);
   }
@@ -296,7 +296,7 @@ test("undo takes back only what this person did, also below what others wrote af
 
 test("what came in is marked for a moment, and what this person wrote is not", async () => {
   const { writing, screen, wait, write, other, now } = withKeys("a|b|c|d");
-  const marked = () => cameIn(screen.state).map(({ from, to }) => screen.state.doc.textBetween(from, to));
+  const marked = () => cameIn(screen.state).map(({ from }) => screen.state.doc.nodeAt(from)?.textContent);
   write(1, "mine");
   await wait(1_000);
   expect(marked(), "the server gave it back, and that is no news").toEqual([]);
