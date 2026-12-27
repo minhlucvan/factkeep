@@ -11,6 +11,7 @@ mod commands;
 mod computers;
 mod databases;
 mod day;
+mod described;
 mod edges;
 mod editing;
 mod files;

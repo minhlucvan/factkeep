@@ -75,6 +75,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "rmcp",
             "rusqlite",
             "rustix",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",

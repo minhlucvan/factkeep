@@ -370,6 +370,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | Route | What it does |
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
+| `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it: actions with new names replace them before the first release |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |

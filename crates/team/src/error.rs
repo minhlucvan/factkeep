@@ -7,7 +7,7 @@ use crate::shapes::Role;
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum Error {
     /// The key does not allow this.
-    #[error("your key may {}, and {what} needs {}: ask a person who may", .has.may(), .needs.may())]
+    #[error("your key may {}, and {what} needs {}: ask a person who may", .has.word(), .needs.word())]
     Forbidden {
         /// What was asked.
         what: &'static str,

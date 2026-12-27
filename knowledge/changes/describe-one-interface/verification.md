@@ -60,6 +60,16 @@ test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 395 filtered out
 
 A server that speaks 2 and 3 does not exist yet, so that part is tested on the function that decides, and the real server with the numbers 0 and 2.
 
+**1.4, the table and the description.** `cargo test -p factkeep --test server described::`, and `cargo test -p factkeep-server --lib api::` before the file was written:
+
+```text
+assertion `left == right` failed: HTTP/1.1 401 Unauthorized
+{"code":"no_key","message":"this needs a good key: send `Authorization: Bearer` and your key. …
+test described::a_program_without_a_key_reads_it ... FAILED
+docs/openapi.json does not say what the server does. If this change is meant, write it with `cargo xtask openapi`:
+test api::openapi::tests::it_is_the_stored_one ... FAILED
+```
+
 ## Green
 
 ## Not run
