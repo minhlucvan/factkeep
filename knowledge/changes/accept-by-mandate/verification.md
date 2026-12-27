@@ -56,14 +56,14 @@ On 28 December the disk of the shared computer was nearly full, and builds were 
 
 The scenario "A step asks for a yes" came from the session that leads the release, and was not in the plan that the owner accepted. The requirement now also names the skills, tools and places of an agent, the rules of a collection, and suggested words. All of these follow from "what gives power needs a person". The first four are closed by rules that were there before. **Suggested words have no type in this base:** a test for them waits for the new base. Nothing below `sys/` is ever covered, and the rest is asked of `has_power` alone, so a mandate has no list of its own.
 
-The same session asked for more, also not in the accepted plan: "The yes comes later in the work", "What a yes would mean", and the requirements "A mandate works behind one wall" and "What a mandate did is as closed as its pages" with their ten scenarios.
+The same session asked for more, also not in the accepted plan: "The yes comes later in the work", "What a yes would mean", and the requirements "A mandate works behind one wall" and "What a mandate did is as closed as its pages" with their thirteen scenarios.
 
 ## Open
 
 - **2.5, Today:** the design of the app has no mandates, so the owner was asked how it should look. On 28 December 2026 they said yes to this order: what a mandate left to a person, one line for each mandate that opens all it accepted, and a sample to look at. It stands in a commit of its own and waits for its tests, with the scenarios "A normal day" and "A look afterwards".
-- **The wall for reading:** the ten scenarios of "A mandate works behind one wall" and "What a mandate did is as closed as its pages" wait for `Walls`, `Sight` and `View` of the change `keep-one-tree`. No rule of our own says who sees what.
+- **The wall for reading:** the thirteen scenarios of "A mandate works behind one wall" and "What a mandate did is as closed as its pages" wait for `Walls`, `Sight` and `View` of the change `keep-one-tree`. No rule of our own says who sees what.
 - **What reading the code showed on 28 December:** `mandate try` tells closed keys, counts and values to everybody who may read, without any approved mandate. Leaving out `agrees-with` does not change that. Counts, the limit for a day, `undo` and stored reasons tell something too.
-- **If these ten are not green when 0.1 leaves,** mandates stay out of 0.1, and the owner chooses. To leave out only `agrees-with` is no way out, because `mandate try` and the counts would still tell.
+- **If these thirteen are not green when 0.1 leaves,** mandates stay out of 0.1, and the owner chooses. To leave out only `agrees-with` is no way out, because `mandate try` and the counts would still tell.
 - **A result that waits for a signature** must never be covered. Its type is not in this base, so the test waits for the branch that brings it.
 - **The page of a decision in a browser:** a walk has to open it with an accepted page in its list. Until then it is not known to be mended.
 - **Parts 3 and 4:** "A script is not there", "The change moves on during its check", "Another agent judges", "The author is the judge", "The change talks to the judge", "Twenty of twenty", and the judge in "Someone asks why".

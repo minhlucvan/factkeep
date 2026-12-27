@@ -160,11 +160,27 @@ A mandate SHALL cover, count and compare only behind the wall where its scope li
 - **WHEN** a change of the shared page is written
 - **THEN** it waits, as if there were nothing to compare with
 
-#### Scenario: A wall changes later
-- **GIVEN** an approved mandate that accepted something
-- **WHEN** a place that it covers or compares with gets members
-- **THEN** the mandate stops until a person approves it again, and what it accepted stays accepted
-- **AND** the stored answer to the next change names no other fact, neither in words nor in a link
+#### Scenario: A covered place is closed
+- **GIVEN** an approved mandate for the whole workspace that accepted something in a page at the top
+- **WHEN** that page gets members, and agents go on writing in it and elsewhere
+- **THEN** the mandate goes on without it, what it accepted there stays accepted, and the next change there waits
+- **AND** for who may not read that page, the mandate, its sentence and its numbers are the same as if the page never was
+
+#### Scenario: A closed place is opened
+- **GIVEN** a closed space, and an approved mandate for the whole workspace
+- **WHEN** the space loses its members, so that everybody may read it
+- **THEN** the mandate accepts nothing there until a person approves it again, and goes on everywhere else
+
+#### Scenario: The scope gets another wall
+- **GIVEN** an approved mandate that names a scope
+- **WHEN** the scope comes behind another wall, or the members of its space change
+- **THEN** the mandate stops until a person approves it again, what it accepted stays accepted, and who may read it sees why
+
+#### Scenario: What it compares with is closed later
+- **GIVEN** an approved mandate, and facts that it compares with
+- **WHEN** the place of these facts gets members
+- **THEN** the mandate does not stop, and the next change waits, as if there were nothing to compare with
+- **AND** the stored answer names no other fact, neither in words nor in a link
 - **AND** who may read the mandate and all that it compares with gets one more line that says why, without a number or the name of a fact, worked out when they ask and never stored
 - **AND** the answer for everybody else is the same byte by byte, with and without the closed place
 
