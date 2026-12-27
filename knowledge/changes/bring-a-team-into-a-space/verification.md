@@ -345,6 +345,20 @@ $ cargo test -p factkeep --test server -- --ignored a_link_leads_to_its_page
 the walk `links` failed after `it began`: names and paths between pages are links, and code and pictures are not
 ```
 
+### One look, a calm side, properties and names for people
+
+The server tests failed before the server said it:
+
+```text
+the_properties_of_a_page_are_a_list: left: Null
+a_folder_is_called_as_the_person_wrote_it: left: [Null, Null, Null]
+a_column_without_a_value_says_so: left: (3, []) right: (3, ["tags", "more"])
+```
+
+The walk `look` failed first on a box around the history and on titles at another height. The walk `calm` was written after
+the page it looks at. It found two mistakes in it: the keyboard was lost after "70 more", and a second press on the name
+of an agent showed `[object …]`. What it notices stands under "Broken on purpose".
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -748,6 +762,26 @@ All four were noticed by `how_a_collection_is_shown_is_no_page`: the views are n
 | A name without a page is not told | `a_link_says_where_it_leads_in_this_space_and_nothing_of_others` |
 | A hidden note is taken away, or is not counted. A heading is not found. The app links a picture | the walk `links` |
 | The old name of a page stays in the index | nothing, and it does no harm: each page found there is compared with its names of now |
+
+### One look, a calm side, properties and names for people
+
+Each of these was put into the code alone, and the named test failed.
+
+| What was broken | Noticed by |
+| --- | --- |
+| A comment, or a note behind a value, is left out in silence | `what_is_no_field_is_told_as_it_is_written` |
+| A link in a property leads nowhere | `the_properties_of_a_page_are_a_list` |
+| A place gets the name of a folder that a rule maps to another one | `a_folder_is_called_as_the_person_wrote_it` |
+| An empty list counts as a value | `a_column_without_a_value_says_so` |
+| An agent has no mark, two names become one, a day is torn apart, another one is called "you" | walk `calm` |
+| Places that look the same say nothing more | walk `calm` |
+| An open folder shows all, leaves out the page that is read, or stays open behind the reader | walk `calm` |
+| The side does not follow the reader, or the keyboard is lost after "more" | walk `calm` |
+| Notes beside the fields, or a value of two levels, are not shown | walk `calm` |
+| A table does not say that it goes on, the name moves away, an empty column stands there | walk `calm` |
+
+"The side does not follow" was not noticed at first, because the window of the walk was high enough for all. A step with a
+low window was added.
 
 ## Green
 
@@ -1175,7 +1209,26 @@ About 60 programs `factkeep start next --wait` and two `factkeep folder sync --w
 
 `cargo xtask verify`: 1907 passed, 0 failed, 330 ignored, and no program was left. A first run failed at `a_refusal_does_not_say_whether_there_is_a_space`: the two answers that it compares were one second apart, so their `Date` differed. Nothing was changed for that.
 
+### One look, a calm side, properties and names for people
+
+`cargo xtask verify`: 1,936 passed, 0 failed, 337 ignored, 31 specs passed. The ignored ones need a browser or time.
+
+```text
+walk:: without "thousand": ok. 26 passed; 0 failed
+walk:: with "thousand":    ok. 2 passed; 0 failed
+```
+
+In other walks, words that changed were changed too, such as `Ana` for `people/ana`. Where a walk proves who did
+something, it still compares the name for programs, which a press shows.
+
 ## Not run
+
+### One look, a calm side, properties and names for people
+
+- No person has tried the names and the side with a screen reader.
+- The list "People and agents", and the page of a decision, still show the names for programs. They belong to other parts
+  of this change.
+- A very long name of a folder is cut at the side. Its whole name shows when the pointer rests on it, and on its page.
 
 ### Links between pages, 3.8
 

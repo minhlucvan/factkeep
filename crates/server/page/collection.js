@@ -20,7 +20,7 @@ const viewAddress = (place, name) => `${spacePages.pageAddress(place)}${name ? `
 /** Asks for what is below a place. What the person changed in the view stays, as long as it is the same one. */
 async function askBelow(place, query) {
   const named = query.get("view");
-  if (look?.place !== place || look.named !== named) look = { place, named, view: null, kinds: null, words: "", month: null, shown: new Map(), turn: 0, editing: false, late: false };
+  if (look?.place !== place || look.named !== named) look = { place, named, view: null, kinds: null, words: "", month: null, shown: new Map(), turn: 0, editing: false, late: false, asked: new Set() };
   await load(look);
   return look.got;
 }
@@ -187,12 +187,14 @@ function drawPanel() {
         drawPanel();
         [...panel.querySelectorAll('[data-name="condition field"]')].at(-1).focus();
       })),
-    got.columns.length > 0 && h("fieldset", { class: "columns" }, h("legend", {}, "Properties"), got.columns.map(({ name, kind }) => h("div", { class: "row" },
-      h("label", {}, h("input", { type: "checkbox", "data-name": `show ${name}`, checked: !view.hide?.includes(name), onchange: (event) => {
+    got.columns.length > 0 && h("fieldset", { class: "columns" }, h("legend", {}, "Properties"), got.columns.map(({ name, kind, empty }) => h("div", { class: "row" },
+      h("label", {}, h("input", { type: "checkbox", "data-name": `show ${name}`, checked: !view.hide?.includes(name) && (!empty || look.asked.has(name)), onchange: (event) => {
+        if (event.currentTarget.checked) look.asked.add(name);
+        else look.asked.delete(name);
         const others = (view.hide ?? []).filter((one) => one !== name);
-        view.hide = event.currentTarget.checked ? others : [...others, name];
+        view.hide = event.currentTarget.checked || empty ? others : [...others, name];
         changedView();
-      } }), h("bdi", {}, name)),
+      } }), h("bdi", {}, name), empty && h("span", { class: "soft small" }, " empty")),
       select(`kind ${name}`, KINDS, kind, (value) => { hold(kinds, name, value); }, `What ${plain(name)} holds`)))),
     h("p", { class: "row save" },
       got.writes && button("Save for everybody", save, { class: "button main" }),
@@ -279,6 +281,13 @@ function drawRows() {
   const pressed = place.contains(active) ? [active.closest("[data-key]")?.dataset.key, active.dataset.name] : null;
   place.replaceChildren();
   add(place, got.view.layout === "calendar" ? calendar() : got.groups.map(group));
+  const empty = got.view.layout === "table" && got.total ? emptyColumns().map(({ name }) => name) : [];
+  if (empty.length) place.append(h("p", { class: "soft small empty-columns" }, `${many(empty.length, "property is", "properties are")} empty on every page. `, button(`Show ${empty.map(plain).join(", ")}`, () => {
+    for (const name of empty) look.asked.add(name);
+    drawPanel();
+    drawRows();
+    part("wide").focus();
+  }, { class: "plain", "data-name": "show empty" })));
   if (got.many > got.groups.length) place.append(h("p", { class: "soft" }, `These are the first ${got.groups.length} of ${count(got.many)} groups.`));
   if (!got.total) place.append(h("p", { class: "soft" }, got.all ? "No page fits. Change the words or the conditions." : "There are no pages here."));
   place.dataset.layout = got.view.layout;
@@ -292,7 +301,9 @@ function drawRows() {
 const held = (all, name) => Object.hasOwn(all, name) ? all[name] : null;
 const hold = (all, name, value) => Object.defineProperty(all, name, { value, enumerable: true, configurable: true, writable: true });
 const columnOf = (name) => look.got.columns.find((one) => one.name === name);
-const shownColumns = () => look.got.columns.filter(({ name }) => !look.got.view.hide?.includes(name));
+const shownColumns = () => look.got.columns.filter(({ name, empty }) => !look.got.view.hide?.includes(name) && (!empty || look.asked.has(name)));
+/** Columns that no page fills. They are there for whoever asks, and only for them. */
+const emptyColumns = () => look.got.columns.filter(({ name, empty }) => empty && !look.got.view.hide?.includes(name) && !look.asked.has(name));
 
 /** A value in words. A link to a page is shown by its name. */
 function said(value, kind) {
@@ -363,7 +374,7 @@ async function move(key, from, to) {
 /** Who approved a page, and whether it still is as they approved it. */
 function checked(yes) {
   if (!yes) return null;
-  const who = h("bdi", {}, host.who(yes.by));
+  const who = called.who(yes.by);
   return yes.look ? h("span", { class: "checked moved" }, "Changed since ", who, " approved it") : h("span", { class: "checked" }, "Checked by ", who, ", ", when(yes.at));
 }
 
@@ -384,7 +395,7 @@ function card(row) {
 
 function table(rows) {
   const columns = shownColumns();
-  return h("div", { class: "wide", tabindex: "0", role: "region", "aria-label": "Table" }, h("table", {},
+  return spacePages.wide(h("table", {},
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Page"), columns.map(({ name }) => h("th", { scope: "col" }, h("bdi", {}, name))))),
     h("tbody", {}, rows.map((row) => h("tr", { "data-key": row.key }, h("th", { scope: "row" }, title(row)),
       columns.map((column) => h("td", { class: { number: "to-right", date: "short" }[column.kind] ?? null }, valueIn(row, column))))))));

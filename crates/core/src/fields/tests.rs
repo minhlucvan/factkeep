@@ -148,3 +148,12 @@ fn any_words_can_stand_in_any_field() {
     }
     assert!(written > 1_000, "{written}");
 }
+
+/// Scenario: page-editing: A person reads the properties of a page
+#[test]
+fn what_is_no_field_is_told_as_it_is_written() {
+    assert_eq!(beside_fields(PAGE), ["name: Autumn King   # our own", "# how it sprouts"]);
+    let odd = "---\n- no field\nempty: # later\n\nlist: [a, b] # two\nurl: https://example.com/#a\n---\nText # one\n";
+    assert_eq!(beside_fields(odd), ["- no field", "empty: # later", "list: [a, b] # two"]);
+    assert_eq!(beside_fields("# No fields\n"), [""; 0]);
+}

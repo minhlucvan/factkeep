@@ -32,7 +32,7 @@ pub use editing::{
     Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
     joined, links, parts, saved,
 };
-pub use fields::{Field, FieldValue, Unwritten, fields, with_field};
+pub use fields::{Field, FieldValue, Unwritten, beside_fields, fields, with_field};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,

@@ -44,7 +44,7 @@ function askForm(view) {
   }, { class: "button main" })));
 }
 
-const choices = (names, chosen) => names.map((name) => h("option", { value: name, selected: name === chosen }, name));
+const choices = (names, chosen) => names.map((name) => h("option", { value: name, selected: name === chosen }, called.words(name)));
 
 function drawList() {
   const { questions, total } = now.view.under;
@@ -58,7 +58,7 @@ function row(one) {
   const about = one.about !== view.under.newest && h("span", {}, "about ", link(spacePages.pageAddress(view.key, one.about), `version ${one.about}`));
   const item = h("li", { class: "question-row", id: one.question, tabindex: "-1" },
     h("p", { class: "words asked" }, one.text),
-    h("p", { class: "about soft small" }, h("bdi", {}, host.who(one.asked_by)), " asked ", h("bdi", {}, one.for), when(one.asked_at), about),
+    h("p", { class: "about soft small" }, called.who(one.asked_by), " asked ", called.who(one.for), ", ", when(one.asked_at), about),
     one.answer ? answer(one) : waiting(one),
     view.writes && acts(one));
   return item;

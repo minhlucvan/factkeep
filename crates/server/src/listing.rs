@@ -8,9 +8,10 @@ use std::sync::{Mutex, PoisonError};
 
 use factkeep_app::plain;
 use factkeep_contract::{
-    Artifact, At, Body, CommitId, Dependency, Key, Record, Review, Status, Store, Version, is_views,
+    Artifact, At, Body, CommitId, Dependency, Folder, Key, Part, Record, Review, Status, Store, Version,
+    is_views,
 };
-use factkeep_review::{Field, Leads, Link, Names, field, fields, links};
+use factkeep_review::{Field, Leads, Link, Names, field, fields, links, page_key};
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -106,6 +107,8 @@ pub(crate) struct Line {
     /// Whether it is still as they approved it.
     holds: bool,
     rests_on: Vec<Dependency>,
+    /// The path of its file, if it came from a folder outside.
+    path: Option<String>,
     /// Its title and its text as [`plain`] words.
     words: [String; 2],
     names: Names,
@@ -135,6 +138,7 @@ impl Line {
         let fields = text.as_deref().map(fields).unwrap_or_default();
         let rests_on = record.fact.rests_on.clone();
         let names = Names::new(&record.key, &title, file.as_ref());
+        let path = file.map(|file| file.path);
         Some(Self {
             title,
             fields,
@@ -143,6 +147,7 @@ impl Line {
             yes: None,
             holds: false,
             rests_on,
+            path,
             words,
             names,
         })
@@ -260,6 +265,16 @@ pub(crate) fn leads(caller: &Caller, key: &Key, page: &Artifact, text: &str) -> 
     })
 }
 
+/// What a person called this place, if it is a folder outside and this is a page in it. A rule can give a place another
+/// name than its folder has, and then nobody wrote it.
+fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
+    let below = page.as_str().strip_prefix(place)?.matches('/').count();
+    let name = path.rsplit('/').nth(below)?;
+    let whole = Part { path: Folder::WHOLE.into(), to: Key::parse("x").ok()?, files: 0 };
+    let last = place.rsplit('/').next()?;
+    (page_key(&whole, name, false).as_str() == format!("x/{last}")).then_some(name)
+}
+
 /// What stands directly below a place: pages, and places with pages in them.
 pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let key = |name: &str| {
@@ -269,7 +284,7 @@ pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let (place, after) = (key("in")?, key("after")?);
     caller.workspace.listing.look(caller, |pages| {
         let start = place.as_ref().map_or(0, |place| place.as_str().len() + 1);
-        let mut found: BTreeMap<&str, (Option<&Line>, usize)> = BTreeMap::new();
+        let mut found: BTreeMap<&str, (Option<&Line>, usize, Option<&str>)> = BTreeMap::new();
         let from = place.as_ref().map_or(Bound::Unbounded, Bound::Excluded);
         // Names that only begin alike, such as `teas-old`, may stand between a place and what is below it.
         let begins = |key: &Key| place.as_ref().is_none_or(|place| key.as_str().starts_with(place.as_str()));
@@ -281,14 +296,19 @@ pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
             }
             let end = name[start..].find('/').map_or(name.len(), |end| start + end);
             let entry = found.entry(&name[..end]).or_default();
-            if end == name.len() { entry.0 = Some(line) } else { entry.1 += 1 }
+            if end == name.len() {
+                entry.0 = Some(line);
+            } else {
+                entry.1 += 1;
+                entry.2 = entry.2.or_else(|| written(&name[..end], key, line.path.as_deref()?));
+            }
         }
         let total = found.len();
         let later =
             found.into_iter().filter(|(name, _)| after.as_ref().is_none_or(|after| *name > after.as_str()));
         let places = later
             .take(MOST)
-            .map(|(name, (line, below))| json!({"key": name, "page": line.map(Line::told), "below": below}));
+            .map(|(name, (line, below, written))| json!({"key": name, "page": line.map(Line::told), "below": below, "written": written}));
         json!({"places": places.collect::<Vec<_>>(), "total": total})
     })
 }
