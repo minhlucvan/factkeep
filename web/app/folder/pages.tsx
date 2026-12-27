@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 
-import type { Column, RowGroup, RowOf } from "../../client/shapes.ts";
+import type { Column, Held, RowGroup, RowOf } from "../../client/shapes.ts";
 import { idOf } from "../../client/which.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
@@ -12,8 +12,8 @@ import { addressOf } from "../frame/index.tsx";
 import { lookOf, toneOf } from "../looks.ts";
 import { useGoing, useTelling } from "../using.tsx";
 import { ago, many, nameOf, placeName, whyOf } from "../words.ts";
-import { calledIn, columnOf, held, isChoice, KIND, monthOf, partOf, said, type Rows } from "./asked.ts";
-import { Cell, Value, type Put } from "./cell.tsx";
+import { calledIn, columnOf, held, isChoice, KIND, monthOf, partOf, said, tickWords, isTicked, type Rows } from "./asked.ts";
+import { Cell, Value, Values, type Put } from "./cell.tsx";
 import type { Shown } from "./rows.ts";
 
 type Own = {
@@ -47,7 +47,7 @@ export function Pages(own: Own) {
     );
     if (!isGrouped) return <div key="all">{inside}</div>;
     return (
-      <section key={`${group.name === null} ${group.name}`} className="folder-group" aria-label={titleOf(own, group.name)}>
+      <section key={`${group.name === null} ${group.name}`} className="lst" aria-label={titleOf(own, group.name)}>
         <GroupHead {...own} group={group} />
         {inside}
       </section>
@@ -57,6 +57,7 @@ export function Pages(own: Own) {
 
 const titleOf = ({ rows }: Pick<Own, "rows">, name: string | null): string => {
   const by = columnOf(rows.columns, rows.view.by);
+  if (by?.kind === "check" && name !== null) return tickWords(by, name);
   return name === null ? `Without ${by ? calledIn(by) : "a value"}` : said(name, by?.kind ?? "words");
 };
 
@@ -88,7 +89,7 @@ function Some(own: Own & { group: RowGroup }) {
   if (rows.view.layout === "table") return <AsTable {...own} />;
   if (rows.view.layout === "gallery") {
     return (
-      <ul className="folder-cards" aria-label={title}>
+      <ul className="gal" aria-label={title}>
         {group.rows.map((row) => (
           <Card key={idOf(row)} {...own} row={row} isPicture />
         ))}
@@ -172,14 +173,13 @@ function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }:
   );
 }
 
-/** The values of a page in a card or a line, without what its group says already. In a line they are plain words. */
-function valuesOf({ rows, columns }: Pick<Own, "rows" | "columns">, row: RowOf, isPlain = false): { column: Column; value: ReactNode }[] {
+/** The values of a page in a card or a line, without what its group says already. */
+function valuesOf({ rows, columns }: Pick<Own, "rows" | "columns">, row: RowOf): { column: Column; held: Held | undefined; value: ReactNode }[] {
   const by = columnOf(rows.columns, rows.view.by);
   return columns.flatMap((column) => {
     const value = held(row.fields, column.name);
     if (column === by || said(value, column.kind) === "") return [];
-    // "Yes" alone does not say to what.
-    return [{ column, value: column.kind === "check" ? `${calledIn(column)}: ${said(value, "check")}` : <Value value={value} kind={column.kind} isPlain={isPlain} /> }];
+    return [{ column, held: value, value: <Value value={value} kind={column.kind} /> }];
   });
 }
 
@@ -187,7 +187,10 @@ function valuesOf({ rows, columns }: Pick<Own, "rows" | "columns">, row: RowOf, 
 const IN_A_LINE = 3;
 
 function AsList(own: Own & { pages: readonly RowOf[] }) {
-  const { title, place, pages } = own;
+  const { title, place, pages, rows, columns } = own;
+  // What is ticked stands at the end of the line, in words, and nobody has to wonder to what the tick belongs.
+  const tick = columns.find(({ kind }) => kind === "check");
+  const isAsked = tick !== undefined && tick !== columnOf(rows.columns, rows.view.by);
   const { link } = useGoing();
   return (
     <Lines label={title}>
@@ -199,7 +202,8 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
           {...link(addressOf(row.key, row))}
           beside={
             <>
-              {valuesOf(own, row, true)
+              {valuesOf(own, row)
+                .filter(({ column }) => column.kind !== "check")
                 .slice(0, IN_A_LINE)
                 .map(({ column, value }) => (
                   <span key={column.id} className="soft" title={calledIn(column)}>
@@ -207,6 +211,11 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
                   </span>
                 ))}
               <Beside place={place} row={row} />
+              {tick && (isAsked || isTicked(held(row.fields, tick.name))) && (
+                <span className="soft e">
+                  <span className={isTicked(held(row.fields, tick.name)) ? undefined : "todo"}>{tickWords(tick, held(row.fields, tick.name))}</span>
+                </span>
+              )}
             </>
           }
         />
@@ -226,32 +235,37 @@ function Card({ row, isPicture = false, takesKeyboard = false, onTaken, onDrag, 
     onTaken?.();
   }, [takesKeyboard, onTaken]);
   const values = valuesOf(own, row);
-  return (
-    <li className="folder-card" draggable={!!onDrag} onDragStart={onDrag} onDragEnd={onDragEnd}>
-      {isPicture && <Cover look={lookAt(row)} />}
-      <div>
-        <div className="folder-card-name">
-          {!isPicture && <Tile look={lookAt(row)} />}
-          <a ref={go} {...linked(link(addressOf(row.key, row)))}>
-            <bdi>{row.title}</bdi>
-          </a>
-          {children}
+  const inside = (
+    <>
+      <b>
+        {!isPicture && <Tile look={lookAt(row)} />}
+        <a ref={go} {...linked(link(addressOf(row.key, row)))}>
+          <bdi>{row.title}</bdi>
+        </a>
+      </b>
+      {children}
+      {values.length > 0 && (
+        <div>
+          <Values all={values.map(({ column: { kind }, held: value }) => ({ value, kind }))} />
         </div>
-        {values.length > 0 && (
-          <ul className="folder-values">
-            {values.map(({ column, value }) => (
-              <li key={column.id} title={calledIn(column)}>
-                {value}
-              </li>
-            ))}
-          </ul>
-        )}
-        {hasBeside(own.place, row) && (
-          <p className="folder-beside">
-            <Beside place={own.place} row={row} />
-          </p>
-        )}
-      </div>
+      )}
+      {hasBeside(own.place, row) && (
+        <div className="folder-beside">
+          <Beside place={own.place} row={row} />
+        </div>
+      )}
+    </>
+  );
+  return (
+    <li className="card" draggable={!!onDrag} onDragStart={onDrag} onDragEnd={onDragEnd}>
+      {isPicture ? (
+        <>
+          <Cover look={lookAt(row)} />
+          <section>{inside}</section>
+        </>
+      ) : (
+        inside
+      )}
     </li>
   );
 }
@@ -283,11 +297,11 @@ function Board(own: Own) {
   const columns = rows.groups.map((group, at) => ({ group, at })).filter(({ group }) => group.name !== null || group.count > 0);
   return (
     // It can be wider than the page. Whoever has only keys moves it with the arrows.
-    <div className="folder-board" role="region" aria-label={own.title} tabIndex={0}>
+    <div className="board" role="region" aria-label={own.title} tabIndex={0}>
       {columns.map(({ group, at }) => (
         <section
           key={`${group.name === null} ${group.name}`}
-          className={over === at ? "over" : undefined}
+          className={over === at ? "bcol over" : "bcol"}
           aria-label={titleOf(own, group.name)}
           onDragOver={(event) => {
             if (!dragged) return;
@@ -354,24 +368,26 @@ function Calendar(own: Own) {
   const without = rows.groups.find(({ name }) => name === null);
   return (
     <>
-      <div className="folder-month">
+      <div className="calh">
         <h2 role="status">{month.name}</h2>
-        <Button aria-label="Month before" onClick={() => onMonth(month.last)}>
+        <button type="button" aria-label="Month before" onClick={() => onMonth(month.last)}>
           ‹
-        </Button>
-        <Button onClick={() => onMonth(thisMonth())}>Today</Button>
-        <Button aria-label="Month after" onClick={() => onMonth(month.next)}>
+        </button>
+        <button type="button" onClick={() => onMonth(thisMonth())}>
+          Today
+        </button>
+        <button type="button" aria-label="Month after" onClick={() => onMonth(month.next)}>
           ›
-        </Button>
+        </button>
       </div>
-      <ol className="folder-days" aria-label={month.name}>
+      <div className="cal" role="list" aria-label={month.name}>
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
-          <li key={name} className="head" aria-hidden="true">
+          <div key={name} className="h" aria-hidden="true">
             {name}
-          </li>
+          </div>
         ))}
         {Array.from({ length: month.before }, (_, at) => (
-          <li key={`before ${at}`} className="out" aria-hidden="true" />
+          <div key={`before ${at}`} className="out" aria-hidden="true" />
         ))}
         {month.days.map(({ day, number, week }) => {
           // A value can also hold an hour, so one day can have several groups.
@@ -379,7 +395,7 @@ function Calendar(own: Own) {
           const further = groups.find(({ next }) => next);
           const left = groups.reduce((sum, { count, rows: { length } }) => sum + count - length, 0);
           return (
-            <li key={day}>
+            <div key={day} role="listitem">
               <span className="unseen">{week} </span>
               {number}
               {groups
@@ -394,12 +410,12 @@ function Calendar(own: Own) {
                   {`and ${left.toLocaleString("en-GB")} more`}
                 </button>
               )}
-            </li>
+            </div>
           );
         })}
-      </ol>
+      </div>
       {without && without.count > 0 && (
-        <section className="folder-group" aria-label={titleOf(own, null)}>
+        <section className="lst" aria-label={titleOf(own, null)}>
           <GroupHead {...own} group={without} />
           <AsList {...own} pages={without.rows} />
           <More {...own} of={without} left={without.count - without.rows.length} />
@@ -414,7 +430,7 @@ export function Unclear(own: Own) {
   const { unclear } = own.rows;
   if (!unclear?.count) return null;
   return (
-    <section className="folder-group" aria-label="Not clear">
+    <section className="lst" aria-label="Not clear">
       <h3>
         Not clear <span className="soft">{unclear.count.toLocaleString("en-GB")}</span>
       </h3>

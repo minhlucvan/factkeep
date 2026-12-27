@@ -118,11 +118,11 @@ const toSpace = async () => {
 const finding = () => one("#find, [role=dialog]:has([type=search])");
 const findBox = () => finding()?.querySelector("input");
 const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", findBox), words); };
-const foundTitles = () => all('.found .title, [aria-label="What was found"] .about > a').map((it) => it.textContent);
+const foundTitles = () => all('.found .title, [aria-label="What was found"] b > a').map((it) => it.textContent);
 /** The button that shows what stands below a place at the side. */
 const turnOf = (name) => all("#side button[aria-expanded]").find((it) => [`Pages below ${name}`, `Pages in ${name}`].includes(it.getAttribute("aria-label")));
 /** What moves at the side: the pages, and in a low window all of it. */
-const mover = () => [one("#side .moves"), one("#side")].find((it) => view.getComputedStyle(it).overflowY === "auto");
+const mover = () => one("#side");
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
 const says = (words, name) => words.toLowerCase().includes(name.slice(name.indexOf("/") + 1));
 /** The words of a line without what only a screen reader says about a name. */
@@ -1411,12 +1411,12 @@ async function look(step) {
   gone.artifact._artifact.trashed = true;
   await push("people/di", [gone]);
   await suggest([{ path: "Notes", to: "notes", files: 2 }], [{ path: "Keys", why: "Keys" }], []);
-  const face = () => one("#main .face, #main .tile.large");
+  const face = () => one("#main .face, #main .pic");
   const looks = () => {
     // Where someone still writes the title, it is a box.
     const title = one("#main [data-begins]") ?? one("#main h1");
     const { fontSize, fontWeight, letterSpacing, lineHeight, color } = view.getComputedStyle(title);
-    const holder = title.closest("article, .team, .home-page, .page");
+    const holder = title.closest("article, .team, .home-page, .page, #page");
     // Where the words begin, and how much room they have.
     const { paddingLeft, paddingRight } = view.getComputedStyle(holder);
     const left = holder.getBoundingClientRect().left + parseFloat(paddingLeft);
@@ -1442,7 +1442,7 @@ async function look(step) {
     is("each page at the side has its sign", all("#tree .go").length > 0 && all("#tree .go").every((it) => it.querySelector(".glyph")));
     is("no picture that nobody chose", !one("#main svg:not(.icon)"));
     await load("/pages");
-    is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon, .sign)"));
+    is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon, .i)"));
     await load("/pages/notes/cover");
     const [cover, face] = [one(".cover"), one(".face")].map((it) => it.getBoundingClientRect());
     is(`half over the edge: ${cover.bottom - face.top}`, Math.round(cover.height) === 178 && Math.round(cover.bottom - face.top) === 34 && Math.round(cover.right) === page.documentElement.clientWidth);
@@ -1471,7 +1471,7 @@ async function look(step) {
     const under = (words) => all("#side h2, #side .row").slice(0, all("#side h2, #side .row").indexOf(at(words))).filter((it) => it.tagName === "H2").at(-1).textContent;
     is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["People and agents", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
     is("the handbook once", all("#side .row").filter((it) => it.textContent.trim() === "Handbook").length === 1);
-    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path, .tile path").getAttribute("d"));
+    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
     is("four signs", new Set(signs).size === 4);
   });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
@@ -1498,9 +1498,9 @@ async function look(step) {
     view.scrollTo({ top: 3000, behavior: "instant" });
     const { top, bottom } = one("#side").getBoundingClientRect();
     is(`it fills the height: ${top} to ${bottom}`, view.scrollY > 1000 && Math.round(top) === 0 && Math.round(bottom) === view.innerHeight);
-    is("Today is in sight", named("Today").getBoundingClientRect().top >= 0);
+    is("the side did not move with it", named("Today").getBoundingClientRect().top >= 0);
     const { overflowY, overscrollBehaviorY } = view.getComputedStyle(mover());
-    is("its pages move by themselves", overflowY === "auto" && overscrollBehaviorY === "contain");
+    is("it moves by itself", overflowY === "auto" && overscrollBehaviorY === "contain");
   });
 }
 
@@ -2229,11 +2229,13 @@ async function today(step) {
     await until("the draft", () => row("Needs your yes", "May"));
     is("a sentence of who made it and where it goes", ["May", "writer finished it", "goes to Reports / May"].every((words) => line_(row("Needs your yes", "May")).includes(words)));
     is("the question", row(ASKED, "North").textContent.includes("Which money?"));
-    is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("made the page") && row(NEW, name).querySelector("time")));
+    is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("Made the page") && / ago$|, just now$/.test(row(NEW, name).textContent.trim())));
     is("each in one part", !part(NEW).includes("May") && !part("Needs your yes").includes("Green"));
     is("nothing ran", !ran);
   });
-  await step("a new task is one press away", async () => {
+  await step("a new task is one press away from the tasks, and Today has no button for it", async () => {
+    is("none here", !named("New task"));
+    await click("Tasks");
     await click("New task");
     await until("the page", () => page.location.pathname === "/new" && writes(WHAT));
     is("for nobody yet", named("Given to Anyone"));
@@ -2323,7 +2325,7 @@ async function today(step) {
     const away = (key, title) => { const page_ = document_(key, 1, "Old", title); page_.artifact._artifact.trashed = true; return page_; };
     await push("people/di", [away("old/prices", "Old prices"), away("old/list", "Old list")]);
     await load("/today");
-    await until("under new", () => row(NEW, "Old list")?.textContent.includes("moved it to the trash"));
+    await until("under new", () => row(NEW, "Old list")?.textContent.includes("Moved it to the trash"));
     is("a yes for an approved one", row("Needs your yes", "Old prices").textContent.includes("to the trash"));
     await load("/journal");
     await until("the act", () => lines().some((it) => says(it.textContent, "people/di") && ["moved 2 pages to the trash", "List", "Prices"].every((words) => it.textContent.includes(words))));
@@ -3145,19 +3147,23 @@ async function agent(step) {
   });
   await step("work is given from the page of an agent that does tasks", async () => {
     await load(`/${name}`);
-    is("one that only sees gets none", region("Start it") && !named("New task"));
+    is("one that only sees gets none", region("Start it") && !named("More"));
     await seat("agents/packer", null, "# Role\n\nPacks.\n", 'place = "writes"\n');
     await load("/agents/packer");
-    is("not before the yes", !named("New task"));
+    is("not before the yes", !named("More"));
     await as("people/cy", "/v1/team/review", { key: "agents/packer", saw: 1, act: "approve" });
+    const give = async () => {
+      await click("More");
+      (await until("the menu", () => choices().find((it) => it.textContent.startsWith("Give work")))).click();
+    };
     await load("/agents/packer");
-    await click("New task");
+    await give();
     await until("the page", () => named("Given to packer"));
-    await click("Today");
+    await click("Tasks");
     await click("New task");
     await until("another one is for nobody", () => page.location.pathname === "/new" && !page.location.search && named("Given to Anyone"));
     await load("/agents/packer");
-    await click("New task");
+    await give();
     await until("the page again", () => named("Given to packer"));
     type(writes(WHAT), "Pack the peas");
     begin();
@@ -3402,7 +3408,7 @@ async function journey(step) {
     await until("it stands there", () => asked().textContent.includes("How many grams"));
     const { order } = await go("helps");
     is("admin does not see the question", !order.includes("grams"));
-    const told_ = (await today(NEW)).find((one) => one.words.includes("answered your question"));
+    const told_ = (await today(NEW)).find((one) => one.words.includes("Answered your question"));
     is("Today says so", told_);
     told_.press();
     await until("the newest number", () => page.location.pathname === `${space}/pages/${at}` && asked().textContent.includes("310 grams"));
@@ -3587,7 +3593,7 @@ async function faces(step) {
     const seen = {};
     for (const [name, path] of Object.entries({ page: "/pages/notes/north", folder: "/pages/plants", person: "/pages/people/cy", agent: "/agents/checker", ours: "/pages/plants/p3" })) {
       await load(path);
-      seen[name] = await until(`the face of ${path}`, () => drawn(one("#main .face, #main .tile.large")));
+      seen[name] = await until(`the face of ${path}`, () => drawn(one("#main .face, #main .pic")));
     }
     is(`each kind has its own: ${JSON.stringify(seen)}`, new Set([seen.page, seen.folder, seen.person, seen.agent]).size === 4 && seen.ours === seen.person);
     await load("/pages/plants/p2");
@@ -3703,28 +3709,23 @@ async function faces(step) {
     await click("History");
     is("a history has the whole one", !one(".history time [aria-hidden]") && /, \d\d:\d\d$/.test(text(".history time")));
   });
-  await step("what is for every day stays at the side while the pages move below it", async () => {
+  await step("all of the side moves, and the keyboard is always in sight", async () => {
     await load("/pages/long/n3");
-    frame.style.height = "600px";
-    all("#tree button").find((it) => it.textContent.endsWith(" more")).click();
-    const side = mover();
-    side.scrollTop = 99999;
-    await pause(60);
-    is("it moved", side.scrollTop > 100);
-    for (const name of ["Find or ask", "Today", "Journal", "People and agents", "Trash"]) {
-      const at = named(name).getBoundingClientRect();
-      is(`${name} is in sight at ${at.top}`, at.top >= 0 && page.elementFromPoint(at.left + 30, at.top + at.height / 2)?.closest("a, button") === named(name));
+    for (const height of ["600px", "300px"]) {
+      frame.style.height = height;
+      all("#tree button").find((it) => it.textContent.endsWith(" more"))?.click();
+      const side = mover();
+      side.scrollTop = 99999;
+      await pause(60);
+      is("it moved, and Today with it", side.scrollTop > 100 && named("Today").getBoundingClientRect().bottom < 0);
+      const last = named("Trash").getBoundingClientRect();
+      is(`the end is the trash, at ${last.bottom}`, last.bottom <= view.innerHeight && page.elementFromPoint(last.left + 30, last.top + last.height / 2)?.closest("a") === named("Trash"));
+      // Whoever goes back with the keyboard must see where they are.
+      const first = named("Today");
+      first.focus();
+      const at = first.getBoundingClientRect();
+      is(`the keyboard is in sight at ${at.top}`, at.top >= 0 && page.elementFromPoint(at.left + 30, at.top + at.height / 2)?.closest("a") === first);
     }
-    // Whoever goes back with the keyboard must see where they are.
-    const first = all("#tree a")[0];
-    side.scrollTop += first.getBoundingClientRect().top - 60;
-    is("it is out of sight", first.getBoundingClientRect().top < side.getBoundingClientRect().top);
-    first.focus();
-    is("the keyboard is never below it", page.elementFromPoint(first.getBoundingClientRect().left + 30, first.getBoundingClientRect().top + 8)?.closest("a") === first);
-    frame.style.height = "300px";
-    mover().scrollTop = 99999;
-    await pause(60);
-    is("in a very low window all of it moves", named("Today").getBoundingClientRect().bottom < 0);
   });
   await step("a phone is wide enough for all of it", async () => {
     for (const path of ["/pages/plants/p1", "/pages/plants", "/agents/checker", addressOf(task)]) {

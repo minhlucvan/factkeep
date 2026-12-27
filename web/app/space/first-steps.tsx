@@ -8,6 +8,7 @@ import { Sign } from "../../design/signs.tsx";
 import { Steps, type Step } from "../../design/steps.tsx";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, BEGINNING, startOf } from "../questions.ts";
+import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { lastPart, many, nameOf } from "../words.ts";
 import { LetIn, type Stage } from "./let-in.tsx";
@@ -29,7 +30,7 @@ export function FirstSteps() {
   const hide = () => {
     hideSteps(place.before);
     setHidden(true);
-    document.getElementById("main")?.focus();
+    toPage();
   };
   return <Asked isHidden={isHidden} onHide={hide} />;
 }

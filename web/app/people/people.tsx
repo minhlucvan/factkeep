@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 
-import type { Role } from "../../client/shapes.ts";
+import type { Members, Role } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
+import { Table } from "../../design/table.tsx";
+import { Views } from "../../design/views.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
@@ -15,15 +17,25 @@ import { New } from "./new.tsx";
 import "./people.css";
 
 /** Everyone in the space, what they may do here, and what they do now. */
-export function People() {
+export function People({ isTable }: { isTable: boolean }) {
   const { all, hasAdmin, why } = useEveryone();
   const { me } = useSpace();
   const { link } = useGoing();
   const isManager = me.role === "manage";
   return (
     <Page look={LOOKS.people} title="People and agents" isWide>
-      {all && <New all={all} hasAdmin={hasAdmin} />}
-      {all ? (
+      <div className="coll">
+        <Views
+          all={[
+            { name: "All", sign: "list", isShown: !isTable, ...link("/people") },
+            { name: "Table", sign: "table", isShown: isTable, ...link("/people?view=table") },
+          ]}
+        >
+          {all && <New all={all} hasAdmin={hasAdmin} />}
+        </Views>
+      {all && isTable ? (
+        <AsTable all={all} hasAdmin={hasAdmin} />
+      ) : all ? (
         <Lines label="People and agents">
           {all.map((one) => (
             <Line
@@ -32,14 +44,40 @@ export function People() {
               name={<bdi>{nameOf(one.name)}</bdi>}
               {...link(pageOf(one.name))}
               beside={isAgent(one.name) ? <AboutAgent one={one} hasAdmin={hasAdmin} /> : <AboutPerson one={one} isMe={one.name === me.name} isManager={isManager} />}
-              says={one.line?.job && <p>{one.line.job}</p>}
+              says={one.line?.job && <span className="w">{one.line.job}</span>}
             />
           ))}
         </Lines>
       ) : (
         <Waiting why={why} />
       )}
+      </div>
     </Page>
+  );
+}
+
+/** What each of them is and may do, below each other, so that one can compare. */
+function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) {
+  const { link } = useGoing();
+  const wayTo = (name: string) => link(pageOf(name));
+  return (
+    <Table
+      name="People and agents"
+      first="Name"
+      columns={[
+        { id: "kind", name: "Kind", sign: "choice" },
+        { id: "now", name: "Now", sign: "clock" },
+        { id: "may", name: "May", sign: "text" },
+      ]}
+      rows={all.map((one) => ({
+        id: one.name,
+        look: isAgent(one.name) ? LOOKS.agent : LOOKS.person,
+        name: <bdi>{nameOf(one.name)}</bdi>,
+        href: wayTo(one.name).href,
+        cells: { kind: <span>{isAgent(one.name) ? <Label tone="teal">Agent</Label> : <Label tone="blue">Person</Label>}</span>, now: <span>{isAgent(one.name) && <Standing one={one} hasAdmin={hasAdmin} />}</span>, may: <span>{may(one)}</span> },
+      }))}
+      onOpen={(name, event) => wayTo(name).onOpen(event)}
+    />
   );
 }
 
@@ -47,7 +85,7 @@ function AboutPerson({ one, isMe, isManager }: { one: One; isMe: boolean; isMana
   return (
     <>
       {isMe && <span className="soft">you</span>}
-      {isManager && one.role ? <Right name={one.name} role={one.role} /> : <span className="soft">{may(one)}</span>}
+      {isManager && one.role ? <Right name={one.name} role={one.role} isMe={isMe} /> : <span className="soft">{may(one)}</span>}
     </>
   );
 }
@@ -69,7 +107,8 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
   const [work] = works?.works ?? [];
   if (work && works) {
     return (
-      <span className="running">
+      <span className="run">
+        <i />
         <span>
           Works on{" "}
           <a {...own(link(`/t/${work.task.replace(/^sys\/tasks\//, "")}`))}>
@@ -99,8 +138,9 @@ const own = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) 
 
 const ROLES = Object.keys(MAY) as Role[];
 
-/** What a person may do. A choice alone changes nothing: one wrong key would be enough for that. */
-function Right({ name, role }: { name: string; role: Role }) {
+/** What a person may do. Another choice counts at once, and the sentence about it has the way back. Only about oneself it
+ * asks once more: whoever gave this right away cannot take it back. */
+function Right({ name, role, isMe }: { name: string; role: Role; isMe: boolean }) {
   const space = useSpace();
   const { say, tell } = useTelling();
   const [chosen, setChosen] = useState<Role>();
@@ -112,30 +152,45 @@ function Right({ name, role }: { name: string; role: Role }) {
     own.current?.querySelector("button")?.focus();
     setChosen(undefined);
   };
-  const change = async () => {
+  /** The way back is pressed later, so it asks first what they may do by then. The news do not tell that. */
+  const back = async (from: Role, to: Role) => {
+    try {
+      const { members } = await space.act<Members>("/v1/members", {}, []);
+      if (members.find((one) => one.name === name)?.role === from) return void change(to);
+      space.answers.again(MEMBERS);
+      tell(`Someone changed meanwhile what ${nameOf(name)} may do. Nothing was undone.`);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  const change = async (next: Role, undo?: Role) => {
     setSending(true);
     try {
-      await space.act("/v1/members/role", { name, role: shown }, [MEMBERS]);
+      await space.act("/v1/members/role", { name, role: next }, [MEMBERS]);
       // All of the app was drawn for the old right.
-      if (name === space.me.name) return location.reload();
-      say({ says: `${nameOf(name)} now ${MAY[shown]}.` });
+      if (isMe) return location.reload();
+      say({ says: `${nameOf(name)} now ${MAY[next]}.`, ...(undo && { undo: () => void back(next, undo) }) });
     } catch (error) {
       space.answers.again(MEMBERS);
       tell(whyOf(error));
     }
     setSending(false);
-    end();
+    if (isMe) end();
   };
   return (
     <span ref={own} className="right">
       <Menu
         trigger={<Button kind="quiet" aria-label={`${nameOf(name)} ${MAY[shown]}. Choose what they may do`}>{MAY[shown]}</Button>}
         groups={[{ items: ROLES.map((one) => ({ id: one, name: MAY[one], isChosen: one === shown })) }]}
-        onChoose={(id) => setChosen(id === role ? undefined : (id as Role))}
+        onChoose={(id) => {
+          const next = id as Role;
+          if (isMe) setChosen(next === role ? undefined : next);
+          else if (next !== role && !isSending) void change(next, role);
+        }}
       />
       {chosen && (
         <>
-          <Button kind="main" disabled={isSending} onClick={() => void change()}>
+          <Button kind="main" disabled={isSending} onClick={() => void change(shown)}>
             Change
           </Button>
           <Button kind="quiet" onClick={end}>

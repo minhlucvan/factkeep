@@ -14,6 +14,7 @@ import { MAY, nameOf, whyOf } from "../words.ts";
 
 /** What a person seldom goes to. */
 const SELDOM = [
+  ["/pages", "All pages"],
   ["/start", "Start"],
   ["/", "Board"],
   ["/artifacts", "Artifacts"],
@@ -62,7 +63,7 @@ export function Account() {
         trigger={
           <button ref={button} type="button" className="space" title="Your account, and other places and spaces">
             <Tile look={LOOKS.space} />
-            <span className="name">{me.title}</span>
+            <span>{me.title}</span>
           </button>
         }
         groups={groups}

@@ -71,6 +71,14 @@ export const dayWords = (day: string): string => dayAlone.format(new Date(day));
 
 export const wholeTime = (at: number): string => whole.format(at);
 
+/** The same, and after a day the number of days, as Today says it. */
+export function daysAgo(at: number, now: number): string {
+  const passed = Math.floor((now - at) / DAY);
+  if (!(passed >= 1)) return ago(at, now);
+  if (passed === 1) return "yesterday";
+  return passed < 60 ? `${passed} days ago` : `${Math.round(passed / 30)} months ago`;
+}
+
 /** When something was done, as people say it. */
 export function ago(at: number, now: number): string {
   const passed = now - at;

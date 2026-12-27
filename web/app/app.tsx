@@ -11,6 +11,7 @@ import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { People } from "./people/index.tsx";
+import { toPage, useHeights } from "./heights.ts";
 import { placeIn } from "./questions.ts";
 import { Activity, Logins, Tips } from "./rest/index.tsx";
 import { SpacePage } from "./space/index.tsx";
@@ -25,9 +26,9 @@ function drawn({ path, query }: Place): ReactNode {
   const folder = path === "/pages" || path.startsWith("/pages/") ? placeIn(path, query) : null;
   if (folder) return <Folder key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
-  if (path === "/people") return <People />;
+  if (path === "/people") return <People isTable={query.get("view") === "table"} />;
   if (path === "/today") return <Today />;
-  if (path === "/journal") return <Journal by={query.get("by") || null} />;
+  if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
   if (path === "/tips") return <Tips scope={query.get("scope") ?? ""} />;
   if (path === "/activity") return <Activity />;
   if (path === "/agents") return <Logins />;
@@ -149,23 +150,34 @@ function Alone({ title, children }: { title: string; children: ReactNode }) {
 /** Where one is, and the ways from there. */
 function useWays(onGo: () => void): Going {
   const [place, setPlace] = useState(here);
+  const heights = useHeights();
   useEffect(() => {
-    const back = () => (isOurs(here().path) ? setPlace(here()) : location.reload());
+    const back = () => {
+      if (!isOurs(here().path)) return location.reload();
+      flushSync(() => setPlace(here()));
+      heights.back();
+    };
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
-  }, []);
+  }, [heights]);
   return useMemo(() => {
     const go = (to: string, how: How = "anew") => {
       const address = place.before + to;
       if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
-      if (address !== location.pathname + location.search) history[how === "instead" ? "replaceState" : "pushState"](null, "", address);
+      if (address !== location.pathname + location.search) {
+        heights.keep();
+        if (how === "instead") history.replaceState(history.state, "", address);
+        else history.pushState(heights.fresh(), "", address);
+      }
       onGo();
       // The page has to be there before the keyboard can go to it.
       flushSync(() => setPlace(here()));
       if (how !== "anew") return;
-      scrollTo(0, 0);
+      heights.begin();
       // A page to write in says where that begins.
-      (document.querySelector<HTMLElement>("#main [data-begins]") ?? document.getElementById("main"))?.focus({ preventScroll: true });
+      const begins = document.querySelector<HTMLElement>("#main [data-begins]");
+      if (begins) begins.focus({ preventScroll: true });
+      else toPage();
     };
     const link = (to: string, how?: How) => ({
       href: place.before + to,
@@ -177,7 +189,7 @@ function useWays(onGo: () => void): Going {
     });
     const settle = (space: string) => {
       if (place.before) return;
-      history.replaceState(null, "", `/s/${space}${location.pathname}${location.search}${location.hash}`);
+      history.replaceState(history.state, "", `/s/${space}${location.pathname}${location.search}${location.hash}`);
       setPlace(here());
     };
     return { place, go, link, settle };

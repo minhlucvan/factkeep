@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main li.line').length";
+const ROWS: &str = "document.querySelectorAll('#main .lst > li').length";
 
 /// A shop with one task in each state, and four that belong together. Gives their addresses by title.
 fn some_work(tab: &Tab, address: &str) -> impl Fn(&str) -> String + use<> {
@@ -92,11 +92,11 @@ fn the_tasks_say_what_each_thing_is() {
     assert_eq!(tab.run("document.title"), "Tasks · Factkeep");
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
     assert_eq!(tab.run(marks), json!(["Tasks", "Tasks"]), "the row at the side, and the end of the way");
-    let signs = "[...document.querySelectorAll('svg, .tile, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
+    let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
     // What waits for a person is the first, with its question, and stands there once.
     let rows = tab.run(
-        "[...document.querySelectorAll('#main li.line')].map((it) => it.innerText.replace(/\\s+/g, ' '))",
+        "[...document.querySelectorAll('#main .lst > li')].map((it) => it.innerText.replace(/\\s+/g, ' '))",
     );
     let rows: Vec<&str> = rows.as_array().unwrap().iter().map(|row| row.as_str().unwrap()).collect();
     assert!(
@@ -118,7 +118,7 @@ fn the_tasks_say_what_each_thing_is() {
     }
 
     // A choice is said, stands in the address, and one press takes it away.
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Filter");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 9");
@@ -189,8 +189,7 @@ fn a_task_tells_its_story() {
     assert!(!says.contains("sys/") && !says.contains("agents/") && !says.contains('`'), "{says}");
     assert_eq!(tab.run("document.querySelector('#main code').textContent"), "count");
     // Where one is.
-    let way =
-        "[...document.querySelectorAll('nav[aria-label=\"Where you are\"] li')].map((it) => it.textContent)";
+    let way = "[...document.querySelectorAll('nav[aria-label=\"Where you are\"] :is(a, [aria-current])')].map((it) => it.textContent)";
     assert_eq!(tab.run(way), json!(["Tasks", "Answer a customer about opening hours"]));
 
     // It needs a yes, and until then it is not over.
@@ -218,7 +217,7 @@ fn a_task_tells_its_story() {
     assert!(words.is_empty(), "the button comes right after the box");
     tab.browser.press(&["Enter"]);
     tab.until("!document.querySelector('#main textarea') && document.querySelector('.toast').textContent.includes('open again')");
-    assert_eq!(tab.run("document.activeElement.id"), "main");
+    assert_eq!(tab.run("document.activeElement.id"), "scroll");
     tab.until(&format!("{SAYS}.includes('You answered just now Yes, from today.')"));
 
     // The four that belong together, with their arrows.
@@ -243,7 +242,7 @@ fn a_task_tells_its_story() {
     tab.tab_to("Drop the task");
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{SAYS}.includes('It was dropped: We have enough.')"));
-    assert_eq!(tab.run("document.activeElement.id"), "main");
+    assert_eq!(tab.run("document.activeElement.id"), "scroll");
     tab.ends_clean();
 }
 
@@ -254,7 +253,7 @@ fn a_new_task_is_an_empty_page() {
     let (mut tab, address) = a_shop();
     let _ = some_work(&tab, &address);
     tab.handbook("agents/reporter", "Writes the report of each week.", "", true);
-    tab.go("/today", "[...document.querySelectorAll('#main a')].some((it) => it.textContent === 'New task')");
+    tab.go("/tasks", "[...document.querySelectorAll('#main a')].some((it) => it.textContent === 'New task')");
     tab.run("[...document.querySelectorAll('#main a')].find((it) => it.textContent === 'New task').click()");
     tab.until(
         "location.pathname.endsWith('/new') && document.activeElement.ariaLabel === 'What should be done?'",
