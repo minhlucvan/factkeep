@@ -45,6 +45,7 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `standin/` | A small package that is not Factkeep. `evals.py loads` uses it to prove that a skill counts as read |
 | `tips/` | Do tips help on a second round of like tasks? Rules and harness. Not run yet |
 | `plugins/` | Do agents answer better with a bundle of tools than with a script of their own? Only the rules. Not built and not run yet |
+| `speed/` | How fast a build is, and whether a step made it slower. No model |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
 | `links/` | Five fresh agents with only an address and a login must find one report. Not run yet |
 | `journey/` | The whole journey, from the first link to the journal, with real windows of Claude Code. Rules, script and proof. Not run yet |
