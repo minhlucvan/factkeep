@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Doc } from "../../client/shapes.ts";
 import { coversOf, type Review } from "./covers.ts";
 
-const page = (more: Partial<Review> = {}): Review => ({ kind: "document", title_cut: false, evidence: [], sources: {}, sources_total: 0, terms: { status: "proposed", valid: null, public_at: null, due: null }, ...more });
+const page = (more: Partial<Review> = {}): Review => ({ title_cut: false, evidence: [], sources: {}, sources_total: 0, terms: { status: "proposed", valid: null, public_at: null, due: null }, ...more });
 const doc = (...content: Doc[]): Doc => ({ type: "doc", content });
 const linked = (text: string, href: string, title = ""): Doc => ({ type: "text", text, marks: [{ type: "link", attrs: { href, title } }] });
 const p = (...content: Doc[]): Doc => ({ type: "paragraph", content });

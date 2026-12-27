@@ -15,8 +15,10 @@ export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({
 export const calledOf = (keys: readonly string[]): string | null => (keys.length ? `/v1/ask/names ${JSON.stringify({ keys })}` : null);
 export const placesIn = (place: string, after = ""): string => `/api/pages?${new URLSearchParams({ in: place, after })}`;
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
-/** One page with its text. */
-export const pageOf = (key: string): string => `/api/page?${new URLSearchParams({ key })}`;
+/** One page with its text. Without a version it is the newest. */
+export const pageOf = (key: string, version?: number): string => `/api/page?${new URLSearchParams({ key, ...(version && { version: String(version) }) })}`;
+/** What a yes to this version is about. With `since`, what changed after that one has a mark. */
+export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
 /** Who changed a page, and when. */
 export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */

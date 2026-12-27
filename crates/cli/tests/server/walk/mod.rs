@@ -19,6 +19,7 @@ mod parts;
 mod stand_in;
 mod trial;
 mod work;
+mod writing;
 
 use std::sync::mpsc;
 use std::time::Duration;

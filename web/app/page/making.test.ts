@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { makePage, nameFrom } from "./making.ts";
+import { copyPage, makePage, nameFrom } from "./making.ts";
 
 test("the name in the address comes from the title, and is one that the server takes", () => {
   expect(["Opening the shop", "Đường Zoë", "  A/B: 50%  ", "Straße", "茶", "—", "x".repeat(200), `${"a".repeat(59)} b`].map(nameFrom)).toEqual(["opening-the-shop", "duong-zoe", "a-b-50", "strasse", "page", "page", "x".repeat(60), "a".repeat(59)]);
@@ -30,4 +30,18 @@ test("another no is said, and it does not go on for ever", async () => {
   const { act, space: full } = space(["zhu", ...Array.from({ length: 50 }, (_, at) => `zhu-${at + 2}`)]);
   await expect(makePage(full, "Zhu", "")).rejects.toThrow("exists");
   expect(act).toHaveBeenCalledTimes(20);
+});
+
+test("a copy has the same words under another name, and stands beside the page", async () => {
+  const parts = [{ type: "front", attrs: { text: "price: 2" } }, { type: "paragraph", content: [{ type: "text", text: "Mild\u200B" }] }];
+  const { act, space: one } = space(["teas/zhu-copy"]);
+  Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: parts } }) });
+  expect(await copyPage(one, "teas/zhu")).toEqual({ key: "teas/zhu-copy-2", title: "Zhu copy" });
+  expect(act.mock.lastCall?.[1]).toMatchObject({ left: parts.map((node) => ({ node })) });
+  const heading = (text: string) => ({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text }] });
+  Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: [heading("Zhu"), heading("Other")] } }) });
+  await copyPage(one, "teas/zhu");
+  expect(act.mock.lastCall?.[1]).toMatchObject({ left: [{ node: heading("Zhu copy") }, { node: heading("Other") }] });
+  Object.assign(one, { asStored: async () => ({ title: "Zhu" }) });
+  await expect(copyPage(one, "teas/zhu")).rejects.toThrow("cannot be copied");
 });

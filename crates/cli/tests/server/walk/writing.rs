@@ -1,0 +1,345 @@
+//! A page that a person writes in where they read it: with real keys, on a real server. What a program can hold about it
+//! is held here. Nobody has listened to it with a screen reader, and Safari was not tried.
+
+use serde_json::{Value, json};
+
+use super::frame::Tab;
+use super::parts::has;
+use crate::client::Server;
+
+const TEXT: &str = "document.querySelector('#doc [contenteditable=true]')";
+const PAGE: &str =
+    "---\nprice: 3.20 # euros\nicon: leaf\n---\n# Green tea\n\nMild and light.\n\nKeep it dry.\n";
+
+fn text_of(tab: &Tab, key: &str) -> String {
+    let read = tab.post("/v1/store/get", &json!({"keys": [key], "at": "latest"}));
+    read["records"][0]["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned()
+}
+
+fn version_of(tab: &Tab, key: &str) -> u64 {
+    let read = tab.post("/v1/store/get", &json!({"keys": [key], "at": "latest"}));
+    read["records"][0]["version"].as_u64().unwrap()
+}
+
+/// Someone else puts another text there.
+fn others_write(tab: &Tab, key: &str, text: &str) {
+    let other = tab.door.folder().key(&tab.space(), "people/ben", "work").1;
+    let page = json!({"key": key, "saw": version_of(tab, key), "artifact": {"_artifact": {"title": "Green tea", "body": {"markdown": text}}}});
+    tab.post_as(&other, "/v1/team/push", &json!({"artifacts": [page]}));
+}
+
+fn a_tea() -> Tab {
+    let (tab, address) = Tab::in_a_new_space("Tea shop");
+    let page = json!({"key": "teas/green", "artifact": {"_artifact": {"title": "Green tea", "body": {"markdown": PAGE}}}});
+    tab.post("/v1/team/push", &json!({"artifacts": [page]}));
+    assert_eq!(tab.space(), address);
+    tab
+}
+
+impl Tab {
+    fn space(&self) -> String {
+        let server = self.door.server();
+        let server: &Server = server.as_ref().unwrap();
+        let me = server.with(&self.key, "GET", "/v1/me", b"").is(200).json();
+        me["workspace"].as_str().unwrap().to_owned()
+    }
+
+    #[track_caller]
+    fn opens(&mut self, key: &str) {
+        self.go(&format!("/pages?in={}", key.replace('/', "%2F")), &format!("{TEXT} !== null"));
+    }
+
+    /// Puts the cursor behind the last letter of the part with these words, as a click does.
+    #[track_caller]
+    fn cursor_behind(&mut self, words: &str) {
+        let find = format!("[...{TEXT}.children].find((it) => it.textContent.trim() === {})", json!(words));
+        self.until(&format!("{find} !== undefined"));
+        self.run(&format!(
+            "(() => {{ {TEXT}.focus(); const range = document.createRange(); range.selectNodeContents({find}); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range); }})()"
+        ));
+        self.browser.press(&[]);
+    }
+
+    #[track_caller]
+    fn saved(&mut self, key: &str, wanted: &str) {
+        self.until("document.querySelector('#saved').textContent === 'Saved'");
+        assert_eq!(text_of(self, key), wanted);
+    }
+
+    #[track_caller]
+    fn presses(&mut self, name: &str) {
+        let find = format!(
+            "[...document.querySelectorAll('button, [role=menuitem]')].find((it) => (it.ariaLabel ?? it.innerText).trim().startsWith({}))",
+            json!(name)
+        );
+        self.until(&format!("{find} && !{find}.disabled"));
+        self.run(&format!("{find}.focus()"));
+        self.browser.press(&["Enter"]);
+    }
+
+    #[track_caller]
+    fn sees(&mut self, words: &str) {
+        self.until(&format!("document.querySelector('#main').innerText.includes({})", json!(words)));
+    }
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_writes_where_they_read() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    let heard = tab.browser.heard();
+    for wanted in [
+        "heading \"Green tea\" level=1",
+        "textbox \"Title\"",
+        "textbox \"Text of the page\"",
+        "region \"Properties\"",
+        "button \"Price of Green tea: 3.20\"",
+        "button \"Favourite\"",
+        "button \"Versions\" expanded=false",
+        "button \"More\" hasPopup=\"menu\" expanded=false",
+    ] {
+        has(&heard, wanted);
+    }
+    // How the page looks is drawn, and is no row. It stays in the text.
+    assert_eq!(tab.run("document.querySelectorAll('.prop').length"), 1);
+    assert_eq!(
+        tab.run(&format!("{TEXT}.innerText.includes('Green tea')")),
+        false,
+        "the title stands there once"
+    );
+    tab.cursor_behind("Mild and light.");
+    tab.browser.write(" Good");
+    let after = PAGE.replace("light.", "light. Good");
+    tab.saved("teas/green", &after);
+    assert_eq!(tab.run("window.broken"), json!([]));
+
+    // The title, and with Enter on to the text. Both go in one save.
+    tab.run("document.querySelector('#title').select()");
+    tab.browser.write("Sencha");
+    tab.browser.press(&["Enter"]);
+    assert_eq!(tab.run(&format!("document.activeElement === {TEXT}")), true);
+    tab.saved("teas/green", &after.replace("# Green tea", "# Sencha"));
+    tab.until("document.title === 'Sencha · Factkeep'");
+    let version = version_of(&tab, "teas/green");
+    assert_eq!(version, 3, "each of the two is one save");
+    // It is the same page after a reload.
+    tab.opens("teas/green");
+    assert_eq!(tab.run("document.querySelector('#title').value"), "Sencha");
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn what_others_write_comes_in_and_the_cursor_stays() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.cursor_behind("Mild and light.");
+    others_write(&tab, "teas/green", &PAGE.replace("Keep it dry.", "Keep it cold."));
+    tab.until(&format!("{TEXT}.innerText.includes('Keep it cold.')"));
+    assert_eq!(tab.run("document.querySelector('#doc .came')?.textContent"), "Keep it cold.");
+    tab.browser.write(" Yes");
+    tab.saved("teas/green", &PAGE.replace("dry", "cold").replace("light.", "light. Yes"));
+    // "Undo" takes back one's own words, and never those of others.
+    tab.browser.press(&["Mod+z"]);
+    tab.saved("teas/green", &PAGE.replace("dry", "cold"));
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn a_value_above_the_text_changes_with_a_press_on_it() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.presses("Price of Green tea");
+    tab.until("document.activeElement.matches('.prop input')");
+    tab.browser.press(&["Mod+a"]);
+    tab.browser.write("4.10");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.ariaLabel === 'Price of Green tea: 4.10'");
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("3.20", "4.10"), "every other letter stays");
+    // The text is still the one that a person can go on in.
+    tab.cursor_behind("Keep it dry.");
+    tab.browser.write(" Really.");
+    tab.saved("teas/green", &PAGE.replace("3.20", "4.10").replace("dry.", "dry. Really."));
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn the_first_words_make_the_page() {
+    let mut tab = a_tea();
+    // The place is there, because a page lies in it. Nobody has written in it yet.
+    tab.opens("teas");
+    tab.sees("Green tea");
+    tab.run(&format!("{TEXT}.focus()"));
+    tab.browser.write("All our teas");
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+    // The cursor stays where it was while the page is made.
+    tab.until("document.querySelector('[aria-label=Favourite]') !== null");
+    tab.browser.write(" are here");
+    tab.saved("teas", "All our teas are here\n");
+    assert_eq!(tab.run("document.querySelector('#title').value"), "Teas");
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_says_yes_or_no_to_what_they_read() {
+    let mut tab = a_tea();
+    let said = |tab: &Tab, act: &str, saw: u64| {
+        tab.post("/v1/team/review", &json!({"key": "teas/green", "saw": saw, "act": act}));
+    };
+    said(&tab, "approve", 1);
+    tab.opens("teas/green");
+    tab.sees("Approved by");
+    others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong").replace("3.20", "9.90"));
+    tab.sees("Changed since");
+    has(&tab.browser.heard(), "note \"Look again\"");
+    tab.presses("See the text");
+    tab.until("document.querySelector('.banner .diff').innerText.includes('Strong')");
+    tab.sees("was 3.20, changed");
+    tab.presses("No, something is wrong");
+    tab.until("document.activeElement.ariaLabel === 'What is wrong?'");
+    // Without a reason nobody can mend it.
+    tab.presses("Say no");
+    tab.sees("Say what is wrong first");
+    tab.browser.write("It is mild.");
+    tab.presses("Say no");
+    tab.sees("said no to this version.");
+    tab.sees("It is mild.");
+    assert_eq!(
+        tab.run("document.querySelector('#main').innerText.includes('sys/')"),
+        false,
+        "no inner address"
+    );
+
+    // Now a yes, to the version that stands there. Ben wrote it while the page was open, so it has to be read first.
+    assert_eq!(tab.run("[...document.querySelectorAll('#yes button')].find((it) => it.innerText === 'Yes, this is right')?.disabled ?? true"), true);
+    tab.presses("I read it");
+    tab.presses("Yes, this is right");
+    tab.sees("Approved by");
+    assert_eq!(tab.run("document.querySelector('.banner')"), Value::Null);
+    // A comment is about the words that were chosen.
+    tab.run(&format!(
+        "(() => {{ const words = [...{TEXT}.children].find((it) => it.textContent.startsWith('Strong')).firstChild; getSelection().setBaseAndExtent(words, 0, words, 6); }})()"
+    ));
+    tab.browser.press(&[]);
+    tab.presses("Comment");
+    tab.until("document.activeElement.ariaLabel === 'Comment on these words'");
+    tab.browser.write("Who says so?");
+    tab.presses("Save the comment");
+    // The reason of the no is one too.
+    tab.sees("2 open comments");
+    tab.sees("Who says so?");
+    tab.presses("Settle");
+    tab.sees("1 open comment");
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn an_older_version_and_a_page_in_the_trash_come_back() {
+    let mut tab = a_tea();
+    others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong"));
+    tab.go("/pages?in=teas%2Fgreen&v=1", "document.querySelector('.banner') !== null");
+    tab.sees("This is how the page was then.");
+    tab.sees("Mild and light.");
+    assert_eq!(tab.run(TEXT), Value::Null, "nobody writes in the past");
+    tab.presses("Bring it back");
+    tab.until(&format!("{TEXT}?.innerText.includes('Mild')"));
+    // All of its parts are written anew, so the line between two of them is the usual one.
+    let anew = PAGE.replace("---\n# ", "---\n\n# ");
+    assert_eq!((text_of(&tab, "teas/green"), version_of(&tab, "teas/green")), (anew.clone(), 3));
+
+    tab.presses("More");
+    tab.presses("Move to the trash");
+    tab.sees("This page is in the trash.");
+    assert_eq!(tab.run(TEXT), Value::Null);
+    tab.presses("Bring it back");
+    tab.until(&format!("{TEXT}?.innerText.includes('Mild')"));
+    tab.presses("More");
+    tab.presses("Duplicate");
+    tab.until("document.querySelector('#title').value === 'Green tea copy'");
+    assert_eq!(text_of(&tab, "teas/green-copy"), anew.replace("# Green tea", "# Green tea copy"));
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn who_only_reads_gets_the_same_page_without_a_box() {
+    let mut tab = a_tea();
+    let reader = tab.door.folder().key(&tab.space(), "people/cy", "read").1;
+    tab.door.sign_in_with(&reader);
+    tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#doc') !== null");
+    tab.sees("Mild and light.");
+    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop button').length]"), json!([0, true, 0]));
+    tab.ends_clean();
+}
+
+/// The first agent that is asked is here, and answers as a real one does.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_asks_under_a_page_and_uses_the_answer() {
+    let mut tab = a_tea();
+    let writer = tab.door.folder().key(&tab.space(), "agents/writer", "work").1;
+    tab.handbook("agents/writer", "Writes short texts.", "place = \"writes\"\nwindow = true\n", true);
+    tab.post_as(&writer, "/v1/team/inbox", &json!({}));
+    tab.opens("teas/green");
+    tab.until("document.querySelector('#under .who2')?.innerText === 'writer'");
+    has(&tab.browser.heard(), "textbox \"Your question\"");
+    // Without words nothing is sent, and the box has the keyboard.
+    tab.presses("Ask");
+    tab.until("document.activeElement.ariaLabel === 'Your question'");
+    tab.browser.write("Is it mild?");
+    tab.browser.press(&["Enter"]);
+    tab.sees("Nobody has answered yet. It stays here.");
+    assert_eq!(tab.run("document.querySelector('#under input').value"), "");
+    let held = tab.post_as(&writer, "/v1/team/claim", &json!({}))["held"].clone();
+    tab.sees("writer reads the page");
+    let source = json!([{"key": "teas/green", "version": 1}]);
+    tab.post_as(
+        &writer,
+        "/v1/team/reply",
+        &json!({"held": held, "text": "Yes, it is **mild**.", "rests_on": source}),
+    );
+    tab.sees("Yes, it is mild.");
+    assert_eq!(tab.run("document.querySelector('#under .an strong').textContent"), "mild");
+
+    tab.presses("Put it in the page");
+    tab.sees("It stands in the page now.");
+    tab.until(&format!("{TEXT}.innerText.includes('Yes, it is mild.')"));
+    assert!(text_of(&tab, "teas/green").starts_with(PAGE), "all that stood there stays");
+
+    tab.presses("Make it work for someone");
+    tab.until("document.activeElement.ariaLabel === 'What to do'");
+    tab.browser.write("Say it on the sign");
+    tab.presses("Give it");
+    tab.sees("Work that came of it: Say it on the sign");
+    tab.presses("Done");
+    tab.until("document.querySelector('#under .t1') === null");
+    tab.ends_clean();
+}
+
+/// The file of the editor does not come. All else does.
+#[test]
+#[ignore = "it needs a browser"]
+fn without_the_editor_the_page_is_read_and_gets_its_yes() {
+    let mut tab = a_tea();
+    let writer = tab.door.folder().key(&tab.space(), "agents/writer", "work").1;
+    tab.post("/v1/team/review", &json!({"key": "teas/green", "saw": 1, "act": "approve"}));
+    let page = json!({"key": "teas/green", "saw": 1, "artifact": {"_artifact": {"title": "Green tea", "body": {"markdown": PAGE.replace("Mild", "Strong")}}}});
+    tab.post_as(&writer, "/v1/team/push", &json!({"artifacts": [page]}));
+    tab.browser.call("Network.enable", &json!({}));
+    tab.browser.call("Network.setBlockedURLs", &json!({"urls": ["*/built/editor-*"]}));
+    tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#main [role=alert]') !== null");
+    tab.sees("This page can only be read now.");
+    tab.sees("Strong and light.");
+    tab.sees("Changed since");
+    assert_eq!(tab.run(TEXT), Value::Null);
+    tab.presses("See the text");
+    tab.sees("Mild");
+    tab.presses("Still right");
+    tab.sees("Approved by");
+    tab.ends_clean();
+}

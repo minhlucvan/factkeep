@@ -1,0 +1,12 @@
+import { coming } from "./coming.ts";
+
+/** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can
+ * still be read. */
+const usePart = coming(() => import("./one.tsx"));
+
+export function OnePage(own: { place: string; query: URLSearchParams }) {
+  const { part, why } = usePart(true);
+  if (part) return <part.OnePage {...own} />;
+  if (why !== undefined) return <p role="alert">This part of the app did not come. Load the page again.</p>;
+  return <p className="soft opening">Opening…</p>;
+}

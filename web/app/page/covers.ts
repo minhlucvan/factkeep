@@ -1,18 +1,7 @@
-import type { Doc } from "../../client/shapes.ts";
+import type { Doc, Reviewed } from "../../client/shapes.ts";
 
-/** What stands beside the text of one version, as much of `GET /api/artifact` as a yes needs in words. */
-export type Review = {
-  kind: string;
-  title_cut: boolean;
-  /** What its writer says about it. */
-  text?: string;
-  terms: { status: string; valid: { from?: string; until?: string } | null; public_at: string | null; due: string | null };
-  evidence: readonly { source: string; quote?: string }[];
-  sources: Readonly<Record<string, { key: string; version: number; value?: string | null; missing?: boolean; problem?: string | null }>>;
-  sources_total: number;
-  /** Words of the source that its parts do not show. The server gives 50 of them at most. */
-  left_out?: readonly string[];
-};
+/** What stands beside the text of one version, as much of it as a yes needs in words. */
+export type Review = Pick<Reviewed, "title_cut" | "text" | "evidence" | "sources" | "sources_total" | "left_out"> & { terms: Omit<Reviewed["terms"], "kind"> };
 
 /** One line. Each name stands for itself, so that nobody's words can look like ours. */
 export type Covered = { says: string; names?: readonly { name: string; words?: string }[] };

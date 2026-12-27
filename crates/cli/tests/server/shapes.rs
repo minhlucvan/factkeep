@@ -68,6 +68,7 @@ fn answers(server: &Server, key: &str) -> Value {
         "saved": ask("POST", "/api/page/save", &same).is(200).json(),
         // Before the page changes below.
         "versions": ask("GET", "/v1/page/versions?key=teas/zhu", &Value::Null).is(200).json(),
+        "reviewed": ask("GET", "/api/artifact?key=teas/zhu&version=1", &Value::Null).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })

@@ -72,6 +72,15 @@ export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string
 /** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
 export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
 
+/** Words of a page that come from another one, which has a newer version. Without `now`, nobody can tell. */
+export type NewValue = { cite: number; key: string; title: string | null; name: string | null; was: string; now: string | null; by: Author | null; at: string | null; folder?: string };
+/** A property that someone else changed since this person said that they saw it. */
+export type ChangedField = { name: string; was: Held; now: Held; by: Author; at: string; folder?: string };
+/** The yes that counts for a page, and what is not as it was then. `look` says that a person should look again, `own` that
+ * only whoever asks changed it, and `agents_get` which version agents work by. */
+export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
+export type Standing = "waiting" | "approved" | "refused";
+
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
 export type Page = {
   key: string;
@@ -90,18 +99,80 @@ export type Page = {
   /** Nobody can say yet where they lead. Then `links` is empty. */
   links_unknown?: true;
   from_file: unknown;
-  history: unknown;
+  history: { version: number; from: number; by: Author; at: string; folder?: string }[];
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
-  standing?: unknown;
+  standing?: Standing;
   /** Whether it needs the yes of a person. */
   waits?: boolean;
-  may_approve?: unknown;
-  fields?: unknown;
-  values?: unknown;
-  moved?: unknown;
-  rests_on?: unknown;
-  upto?: unknown;
+  may_approve?: boolean;
+  approved?: ApprovedPage;
+  fields?: ChangedField[];
+  values?: NewValue[];
+  moved?: { key: string; version: number | null }[];
+  rests_on?: string[];
+  /** Up to where this person has seen the page. */
+  upto?: Commit;
+};
+
+/** A comment on a page. `then` is what stood at its place, and `lost` says that it does not stand there any more. */
+export type Comment = {
+  key: string;
+  by: string | null;
+  /** Whether a person wrote it. Nobody confirmed the others. */
+  yours: boolean;
+  words: string;
+  version: number;
+  recorded_at: string;
+  open: boolean;
+  at?: PlaceIn | null;
+  lost?: boolean;
+  then?: string | null;
+};
+/** A place in a text: exact words with a little of what stands around them, a cell of a table, or a part of a drawn page. */
+export type PlaceIn = { passage: { quote: string; before?: string; after?: string } } | { cell: { row: string; column: string; heading?: string } } | { element: string };
+
+/** `GET /api/artifact`: what a yes to one version of a page is about. `shown` names exactly this, and a yes gives it back. */
+export type Reviewed = Comparison & {
+  /** What this app does not use. */
+  by: string;
+  mark: string;
+  recorded_at: string;
+  due: string | null;
+  utc_offset: number;
+  versions: unknown;
+  cites?: unknown;
+  key: string;
+  kind: string;
+  version: number;
+  latest: number;
+  title: string | null;
+  title_cut: boolean;
+  shown: string;
+  standing: Standing;
+  /** The version that counts as long as this one waits. */
+  before: number | null;
+  decision: { act: "approve" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
+  /** Something under it cannot be read, so nobody can say how it stands. */
+  unchecked: boolean;
+  gone: boolean;
+  unreadable?: string;
+  ignored: number;
+  /** What it rests on and changed, and what of that is wrong or in dispute. */
+  moved: string[];
+  weak: string[];
+  problems?: string[];
+  cites_hidden?: number;
+  cannot_read: { key: string; problem: string }[];
+  cannot_read_total: number;
+  made?: { how: "formula" | "query" | "script" | "step"; words?: string; at?: string; commit?: number; file?: string; by?: { key: string; version: number; newer: boolean } };
+  comments: Comment[];
+  comments_hidden: number;
+  text?: string;
+  terms: { kind: string; status: string; valid: { from?: string; until?: string } | null; public_at: string | null; due: string | null };
+  evidence: { source: string; quote?: string }[];
+  sources: Record<string, { key: string; version: number; value?: string | null; missing?: boolean; problem?: string | null }>;
+  sources_total: number;
 };
 
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
@@ -237,7 +308,7 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
 
 /** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
-export type Versions = { versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
+export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
 
 /** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
@@ -417,3 +488,26 @@ export type KeyLine = {
 };
 export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
 export type MadeKey = { commit: Commit; key: KeyLine; secret: string };
+
+/** `/api/page/under`: what stands under a page. `kept` is the version of the page that an answer went into. */
+export type Under = {
+  questions: {
+    question: string;
+    version: number;
+    about: number;
+    text: string;
+    asked_by: string;
+    asked_at: string;
+    for: string;
+    heard_at?: string;
+    quiet: boolean;
+    stage: string;
+    answer?: { text: string; by: string; at: string; rests_on?: PageAt[] };
+    work?: string[];
+    doc?: Doc;
+    links?: Page["links"];
+    kept: number | null;
+  }[];
+  total: number;
+  newest: number | null;
+};

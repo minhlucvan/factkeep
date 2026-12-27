@@ -14,7 +14,7 @@ import { pasting } from "./pasting.ts";
 import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
 
-export { useTold, writingOf } from "./open.ts";
+export { storedAs, useTold, writingOf } from "./open.ts";
 export type { Writing } from "./writing.ts";
 
 const DRAWN = PARTS.map((part) => (part.name === "listItem" ? part.extend({ addNodeView: () => itemView }) : part));

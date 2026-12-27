@@ -107,7 +107,7 @@ fn today_and_the_journal_say_what_each_thing_is() {
     // The work to give stands with the tasks.
     assert!(!before.iter().any(|one| one == "New task"), "{before:#?}");
     // What waits for a yes says its time under the pointer alone, and what is new says who and when.
-    let row = |name: &str| {
+    let mut row = |name: &str| {
         tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main .news li')].find((it) => it.querySelector('a').textContent === '{name}'); return [Boolean(row.querySelector('a').title), row.querySelector('.r')?.textContent.split(',')[0] ?? null]; }})()"))
     };
     assert_eq!(row("Spring offer"), json!([true, null]));

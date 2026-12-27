@@ -93,8 +93,8 @@ export class Space {
 
   /** One page as it is stored, letter by letter. Answers have a mark in the place of what nobody sees, and whoever gives a
    * text back must not write that mark. */
-  async asStored(key: string): Promise<Page> {
-    return (await this.#watched(this.#wire.page(key))).value;
+  async asStored(key: string, version?: number): Promise<Page> {
+    return (await this.#watched(this.#wire.page(key, version))).value;
   }
 
   /** What is saved piece by piece on this page. */

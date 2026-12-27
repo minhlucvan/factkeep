@@ -1,2 +1,4 @@
+export { calledIn, columnOf, isDay, KIND, linkedIn, said, type Rows } from "./asked.ts";
 export { LinkedContext, OneValue, Value } from "./cell.tsx";
-export { Below, Folder } from "./folder.tsx";
+export { Below } from "./folder.tsx";
+export { hasWords, partsOf, Text } from "./text.tsx";

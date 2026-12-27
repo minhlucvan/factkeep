@@ -46,6 +46,8 @@ const letters: Plugin = {
 };
 
 export default defineConfig(({ mode }) => ({
+  // Each part finds the others beside itself, wherever the server has them. Else the styles of a later part are missed.
+  base: "./",
   plugins: [react(), letters],
   build: { app, trial, sample }[mode] ?? app,
   // Otherwise a test reads every file of styles as empty.

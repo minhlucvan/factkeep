@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Called, ChangedCollection, Column, Held, Page as PageShown, PageAt, Places, RowOf } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, PageAt, RowOf } from "../../client/shapes.ts";
 import { idOf, naming } from "../../client/which.ts";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
@@ -8,77 +8,21 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
-import { addressOf as addressAt, Page, Star, Versions, Waiting } from "../frame/index.tsx";
-import { lookOf } from "../looks.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
+import { Waiting } from "../frame/index.tsx";
+import { belowOf, calledOf, folderAddress, rowsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, many, nameOf, parents, placeName, whyOf } from "../words.ts";
+import { ago, many, nameOf, whyOf } from "../words.ts";
 import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
 import { useRows } from "./rows.ts";
-import { hasWords, partsOf, Text } from "./text.tsx";
 import "./folder.css";
 
 /** With so many pages one looks for a word instead of reading all of them. */
 const MANY = 30;
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
-
-/** A page: its sign, its title, its own text, and below that what lies in it. Where nobody has written yet, the text is
- * empty and all else is the same. */
-export function Folder({ place, query }: { place: string; query: URLSearchParams }) {
-  const { value: beside, why } = useAnswer<Places>(besidesOf(place));
-  const own = beside?.places.find(({ key }) => key === place);
-  const isText = own?.page?.opens ?? false;
-  const { value: page, why: whyNot } = useAnswer<PageShown>(isText ? pageOf(place) : null);
-  // Asked for now, so that it does not wait for the text.
-  useAnswer<Rows>(belowOf(place));
-  const above = parents(place);
-  const { value: called } = useAnswer<Called>(calledOf(above));
-  const title = own?.page?.title ?? placeName(place, own?.written);
-  // What lies in it comes with the text above it, so that nothing jumps.
-  const isThere = isText ? page !== undefined || whyNot !== undefined : beside !== undefined || why !== undefined;
-  const tools = (
-    <>
-      <Star key={place} place={place} />
-      {isText ? <Versions key={`of ${place}`} place={place} addressOf={(version) => `/pages/${place}?v=${version}`} now={page?.version} /> : <span className="ib" />}
-      {/* The room of "···", which comes with 2.7. */}
-      <span className="ib" />
-    </>
-  );
-  return (
-    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} tools={tools} isWide>
-      {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
-      {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
-      {isThere && <Below place={place} title={title} query={query} />}
-    </Page>
-  );
-}
-
-/** The text of the page itself. Until it can be written here (tasks 2.6 and 2.7), a line leads to where it can. */
-function Own({ page, title }: { page: PageShown; title: string }) {
-  const parts = page.doc ? partsOf(page.doc, title) : [];
-  const address = `/pages/${page.key}`;
-  return (
-    <>
-      {page.waits && <ToPage address={address}>This text waits for a yes. Read it and decide</ToPage>}
-      {hasWords(parts) && <Text parts={parts} links={page.links} />}
-      {page.doc ? page.writes && <ToPage address={address}>Write in this page</ToPage> : <ToPage address={address}>Read its text</ToPage>}
-    </>
-  );
-}
-
-function ToPage({ address, children }: { address: string; children: string }) {
-  const { link } = useGoing();
-  return (
-    <p className="folder-page">
-      <a {...opened(link(address))}>{children}</a>
-    </p>
-  );
-}
-const opened = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
 
 /** A value that this person changed, until an answer has it. */
 type Change = { id: string; field: string; now: Held; version: number };
