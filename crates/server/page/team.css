@@ -218,3 +218,9 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .mates li > :first-child { min-width: 0; overflow-wrap: anywhere; } .mates li > :last-child { flex: none; }
 .mates strong a { color: inherit; }
 @media (max-width: 900px) { .steps-card { padding: .8rem; } .mates li { flex-wrap: wrap; } }
+
+/* What a person changed after their own yes */
+.own-changes { margin-top: .8rem; overflow-wrap: anywhere; }
+.own-changes summary { width: fit-content; max-width: 100%; cursor: pointer; }
+.own-changes ul { margin: .3rem 0 0; padding-inline-start: 1.6rem; list-style: disc; }
+.own-changes li { padding-block: .15rem; }

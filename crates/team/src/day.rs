@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, Key, Store, Timestamp};
+use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, Key, Store, StoreError, Timestamp};
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -40,14 +40,17 @@ impl<S: Store> Team<S> {
         self.look_up_decisions().await?;
         self.look_up_folders().await?;
         self.look_up_own(who.name.as_str()).await?;
+        self.look_up_new(seen).await?;
         let (now, index) = (self.now(), self.index());
-        let mut yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
+        let yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
         let apart: BTreeSet<Key> = yes.keys().cloned().collect();
-        yes.retain(|_, one| !index.is_all_their_own(one, who.name.as_str()));
+        let (mut own, mut yes): (Vec<_>, Vec<_>) =
+            yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
         news.sort_by_key(|one| std::cmp::Reverse(when(one)));
-        let mut yes: Vec<_> = std::mem::take(&mut yes).into_values().collect();
-        yes.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
+        for all in [&mut own, &mut yes] {
+            all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
+        }
         let (mut questions, mut questions_total) = (Vec::new(), 0);
         for key in index.questions(now) {
             questions_total += 1;
@@ -55,10 +58,37 @@ impl<S: Store> Team<S> {
                 questions.extend(index.line(key, now).map(|shown| shown.line));
             }
         }
-        let (yes_total, news_total) = (yes.len(), news.len());
+        let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
+        own.truncate(SHOWN);
         yes.truncate(SHOWN);
         news.truncate(NEWS);
-        Ok(Today { yes, yes_total, questions, questions_total, news, news_total, upto: index.upto })
+        Ok(Today {
+            yes,
+            yes_total,
+            own,
+            own_total,
+            questions,
+            questions_total,
+            news,
+            news_total,
+            upto: index.upto,
+        })
+    }
+
+    /// Finds out which pages of folders came after this person looked. Each is looked up once.
+    async fn look_up_new(&self, seen: &SeenBy) -> Result<(), Error> {
+        let (upto, unsure) = self.index().maybe_new(seen);
+        for keys in unsure.chunks(SHOWN * 10) {
+            let found = match self.store().get_many(keys, At::Commit(upto)).await {
+                // It counts as one that was here, and is told as a change.
+                Err(StoreError::Unreadable(_)) => continue,
+                found => found?,
+            };
+            for (key, record) in keys.iter().zip(found) {
+                self.index().looked_up_new(key.clone(), upto, record.is_some());
+            }
+        }
+        Ok(())
     }
 
     /// Whether anything goes on only after a person approved this, as Today counts it. Needs `read`.

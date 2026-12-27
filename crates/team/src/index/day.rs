@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Folder, Key, State, Version};
+use factkeep_contract::{CommitId, Dependency, Folder, Key, State, Version};
 use factkeep_core::is_stuck;
 
-use super::{Draft, Entry, Index};
+use super::{Draft, Entry, Index, Page};
 use crate::members::is_an_agent;
 use crate::shapes::{NeedsYes, News, SeenBy, Wants};
 
@@ -157,12 +157,56 @@ impl Index {
         decision.is_some_and(|decision| decision.by.as_deref() == Some(name))
     }
 
+    /// The folder outside that has a file for this page, if a person approved a rule for it.
+    fn file_of<'a>(&self, page: &'a Page) -> Option<&'a Key> {
+        page.file_of
+            .as_ref()
+            .filter(|folder| self.keepers.get(folder).is_some_and(|(_, ever)| !ever.is_empty()))
+    }
+
+    /// The pages of folders after this commit, with whether each was here at it. It is not known for all at first.
+    fn since(&self, upto: CommitId) -> impl Iterator<Item = (&Key, &Page, Option<bool>)> {
+        let after = self.pages_by_age.iter().rev().take_while(move |(commit, _)| *commit > upto);
+        after.filter_map(move |(_, key)| {
+            let page = self.pages.get(key).filter(|page| !page.trashed && self.file_of(page).is_some())?;
+            let (without, with) = self.came.get(key).copied().unwrap_or_default();
+            let was_here = if page.version.0 == 1 || upto == CommitId::default() || without >= Some(upto) {
+                Some(false)
+            } else {
+                with.is_some_and(|with| with <= upto).then_some(true)
+            };
+            Some((key, page, was_here))
+        })
+    }
+
+    /// Up to where a person has seen everything. After a backup the store can be behind that, and then it is nothing.
+    fn looked(&self, seen: &SeenBy) -> CommitId {
+        if seen.upto <= self.upto { seen.upto } else { CommitId::default() }
+    }
+
+    /// The pages of folders that it is not known of whether they are new since this person looked, and that commit.
+    pub fn maybe_new(&self, seen: &SeenBy) -> (CommitId, Vec<Key>) {
+        let upto = self.looked(seen);
+        let unsure = self.since(upto).filter(|(.., was_here)| was_here.is_none());
+        (upto, unsure.map(|(key, ..)| key.clone()).collect())
+    }
+
+    /// Whether this page was here at that commit. That never changes, so nobody looks it up again.
+    pub fn looked_up_new(&mut self, key: Key, upto: CommitId, was_here: bool) {
+        let (without, with) = self.came.entry(key).or_default();
+        if was_here {
+            *with = Some(with.map_or(upto, |with| with.min(upto)));
+        } else {
+            *without = (*without).max(Some(upto));
+        }
+    }
+
     /// The folders outside that someone suggested a rule for, and how many of the pages of each are here.
     pub fn folders(&self) -> BTreeMap<Key, usize> {
         let rules = self.versions.keys().filter(|key| Folder::is_place(key));
         let mut all: BTreeMap<Key, usize> = rules.map(|key| (key.clone(), 0)).collect();
         for page in self.pages.values().filter(|page| !page.trashed) {
-            if let Some(count) = self.came_from(page).and_then(|folder| all.get_mut(folder)) {
+            if let Some(count) = self.file_of(page).and_then(|folder| all.get_mut(folder)) {
                 *count += 1;
             }
         }
@@ -171,8 +215,16 @@ impl Index {
 
     /// What others changed after what this person has seen, without what stands `apart`. All pages that came from one
     /// folder are one line. What this person did or decided themself is no news.
+    ///
+    /// The line of a folder counts all pages that it brought since this person looked, also those that they opened,
+    /// approved or changed meanwhile. Else its number would fall with each page that they read.
     pub fn news(&self, name: &str, seen: &SeenBy, apart: &BTreeSet<Key>) -> Vec<News> {
         let (mut news, mut folders) = (Vec::new(), BTreeMap::new());
+        let new: BTreeSet<&Key> = self
+            .since(self.looked(seen))
+            .filter(|(.., was_here)| *was_here == Some(false))
+            .map(|(key, ..)| key)
+            .collect();
         for (commit, key) in self.pages_by_age.iter().rev() {
             // Nothing older can be new, also not for a page that was seen later.
             if *commit <= seen.upto && seen.upto <= self.upto {
@@ -187,8 +239,10 @@ impl Index {
                 Some(folder) => {
                     let (pages, changed, trashed, _) =
                         folders.entry(folder.clone()).or_insert((0, 0, 0, page.at));
-                    *pages += 1;
-                    *changed += usize::from(page.version.0 > 1 && !page.trashed);
+                    if !new.contains(key) {
+                        *pages += 1;
+                        *changed += usize::from(!page.trashed);
+                    }
                     *trashed += usize::from(page.trashed);
                 }
                 None => news.push(News::Page {
@@ -200,8 +254,13 @@ impl Index {
                 }),
             }
         }
-        let folders = folders.into_iter();
-        news.extend(folders.map(|(folder, (pages, changed, trashed, at))| News::Folder {
+        for key in new {
+            let line = self.file_of(&self.pages[key]).and_then(|folder| folders.get_mut(folder));
+            if let Some((pages, ..)) = line {
+                *pages += 1;
+            }
+        }
+        news.extend(folders.into_iter().map(|(folder, (pages, changed, trashed, at))| News::Folder {
             folder,
             pages,
             at,

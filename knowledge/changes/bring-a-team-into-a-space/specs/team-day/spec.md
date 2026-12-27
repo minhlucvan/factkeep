@@ -15,6 +15,11 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **WHEN** a person opens Today
 - **THEN** it is one line, and none of these pages waits for a yes
 
+#### Scenario: The number of a folder stays the same
+- **GIVEN** a round of the folder that is new to a person
+- **WHEN** this person opens some of its pages, approves one, or changes one, or the folder brings a newer version of one
+- **THEN** the line of the folder still says how many pages the folder brought, as the journal and the steps of a new space do. A page in the trash is not counted. When none of the pages is new to this person any more, the line is gone
+
 #### Scenario: An approved page changed
 - **GIVEN** a page that came from the folder, and that a person approved
 - **WHEN** it changes, here or by the folder

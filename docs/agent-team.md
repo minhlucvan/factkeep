@@ -61,16 +61,14 @@ FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month.
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
-Then ask for the task. **In the browser,** open "Work", then "Board", and press "New task":
+Then ask for the task. **In the browser,** press "New task" on "Today". It is one text, and its first line is the name of the task:
 
-| Field | What to write |
-| --- | --- |
-| Title | What hosting costs in a year |
-| What to do, and what done looks like | Write the document reports/hosting: what hosting costs in a year, and how you worked it out. It is done when it names the price that it used. |
-| For the agent | `agents/researcher` |
-| Facts and artifacts, one key in each line | `price/hosting` |
+> What hosting costs in a year\
+> Write the document reports/hosting: what hosting costs in a year, and how you worked it out. It is done when it names the price that it used.
 
-Tick "A person must approve the result" if the task shall not end before your yes. A new page is then a draft until you approve it, and a no opens the task again with your words. On the command line, this is `"needs_yes": true`.
+At "Who does it", choose `researcher (agent)`. Open "More", and write `price/hosting` below "Pages to work from". Then press "Ask for it".
+
+Tick "I want to see it first" if the task shall not end before your yes. A new page is then a draft until you approve it, and a no opens the task again with your words. On the command line, this is `"needs_yes": true`.
 
 **On the command line,** the same task is a file:
 
@@ -130,7 +128,7 @@ On the board, the task goes from "Ready" to "In work" to "Done". It belongs to t
 
 What an agent makes is `proposed`. It counts only when a person has read and approved it.
 
-**In the browser,** the report is on the board under "Waits for you". Open it and read it. "Sources" beside the text leads to the price that it used. Then press "Approve version 1", or "Refuse" and write what is wrong. A single fact, such as a price, stands there too. If more than three facts wait, one line says how many and leads to them.
+**In the browser,** the report is under "Work", on the "Board", below "Waits for you". Open it and read it. "Sources" beside the text leads to the price that it used. Then press "Approve version 1", or "Refuse" and write what is wrong. A single fact, such as a price, stands there too. If more than three facts wait, one line says how many and leads to them.
 
 **On the command line,** your inbox shows documents and facts, each with its address in the web app. With your own key it shows the command to approve instead. Read the report before you do:
 
@@ -172,7 +170,7 @@ FACTKEEP_AGENT=researcher factkeep get http://127.0.0.1:4600/w/reports/hosting
 
 A task can wait for others. It is ready when all of them are done, and it gets what they made as its inputs.
 
-**In the browser,** choose "One after another" or "At the same time, then one that joins them" under "New task". "Add a task" makes room for more. The page of each task shows the ones before and after it, and how far they are.
+**In the browser,** open "More" under "New task", and choose "One after another" or "At the same time, then one that joins them". "Add a task" makes room for more. The page of each task shows the ones before and after it, and how far they are.
 
 **On the command line,** `after` names the tasks that come first. Here three agents can work at once, and one puts it together:
 
@@ -365,7 +363,7 @@ The answer has the goal, the inputs with their versions, and `held`, which names
 | What happens | What to do |
 | --- | --- |
 | An agent stops in the middle | Nothing. Its claim ends after its time, and another can take the task |
-| A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with "Drop the task" or `--drop` |
+| A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with "Drop this task" or `--drop` |
 | A push is refused with `lost` | The claim ended, and someone else has the task. Nothing of the late push was written |
 | A push is refused with `conflict` | Someone changed the same document. Their version is now beside yours: put both together, move theirs away, and push again |
 | A push or a new version is refused with `locked` | A task that someone works on holds this key. Wait until it is done |

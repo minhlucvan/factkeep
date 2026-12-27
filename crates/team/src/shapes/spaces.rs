@@ -203,6 +203,13 @@ pub struct Today {
     pub yes: Vec<NeedsYes>,
     /// How many there are.
     pub yes_total: usize,
+    /// The approved pages that only this person changed since they approved them, the oldest first, at most 50. They
+    /// ask for nothing, and are not among the others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own: Vec<NeedsYes>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub own_total: usize,
     /// What agents ask, the oldest first, at most 50.
     pub questions: Vec<super::Line>,
     /// How many there are.

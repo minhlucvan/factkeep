@@ -91,6 +91,8 @@ struct Page {
     title: String,
     /// The folder outside whose file this version holds.
     folder: Option<Key>,
+    /// The folder outside that has a file for this page, also if someone changed the page here since.
+    file_of: Option<Key>,
     /// Whether it is in the trash.
     trashed: bool,
 }
@@ -159,6 +161,8 @@ pub(crate) struct Index {
     /// Whether only the person who approved a page changed it since, and wrote its newest version. For the versions of
     /// the page and of the decision at that time.
     own: HashMap<Key, (Version, Version, bool)>,
+    /// When a page came, as far as it was looked up: the last commit without it, and the first with it that is known.
+    came: HashMap<Key, (Option<CommitId>, Option<CommitId>)>,
     /// The newest version of each fact, and below `sys` only of the rules of folders and of drafts.
     versions: HashMap<Key, Version>,
     /// What lies where tips are, whatever it holds.
@@ -423,6 +427,7 @@ impl Index {
         let by = name(by);
         if let Some(Ok(read)) = read {
             let folder = came_from(&read);
+            let file_of = read.from_file.map(|file| file.folder);
             let page = Page {
                 version,
                 commit,
@@ -430,6 +435,7 @@ impl Index {
                 by: by.clone(),
                 title: read.title,
                 folder,
+                file_of,
                 trashed: read.trashed,
             };
             // A draft stands only with its task, and how a collection is shown is no page. So neither is news.
@@ -753,7 +759,7 @@ impl Index {
 
     /// The folders of which pages hold a file, and about which something changed since they were read.
     pub fn folders_to_read(&self) -> Vec<(Key, Seen)> {
-        let folders: BTreeSet<&Key> = self.pages.values().filter_map(|page| page.folder.as_ref()).collect();
+        let folders: BTreeSet<&Key> = self.pages.values().filter_map(|page| page.file_of.as_ref()).collect();
         let all = folders.into_iter().map(|folder| (folder.clone(), self.seen(folder)));
         all.filter(|(folder, seen)| self.keepers.get(folder).is_none_or(|(then, _)| then != seen)).collect()
     }

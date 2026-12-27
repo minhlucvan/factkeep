@@ -91,8 +91,21 @@ function drawToday(view) {
   $("main").replaceChildren(h("div", { class: "team today" }, h("div", { class: "title-row" }, h("h1", {}, "Today"), decides && link("/new", "New task")), h("p", { class: "soft" }, day.format(new Date())),
     firstSteps.reminder(view.steps),
     decides && part("Needs your yes", view.yes_total, yes, "Nothing waits for you."),
+    ownChanges(view),
     part("Agents ask", view.questions_total, questions, "No agent asks anything."),
     part("New", view.news_total, view.news.map((one) => newsRow(one, row)), "Nothing is new since you last looked.", seenAll)));
+}
+
+/** Today is drawn again when something new comes. A list that was opened stays open. */
+let ownIsOpen = false;
+
+/** What this person changed after their own yes. It is only told, and asks for nothing. */
+function ownChanges({ own = [], own_total: total = 0 }) {
+  if (!total) return null;
+  const to = (one) => link(spacePages.pageAddress(one.key), h("bdi", {}, one.title));
+  if (total === 1) return h("p", { class: "own-changes soft small" }, "You changed ", to(own[0]), ", which you had approved, and nobody approved the new version.");
+  return h("details", { class: "own-changes soft small", open: ownIsOpen, ontoggle: (event) => { ownIsOpen = event.target.open; } }, h("summary", {}, `You changed ${many(total, "page")} that you had approved, and nobody approved the new versions`),
+    h("ul", {}, own.map((one) => h("li", {}, to(one)))), total > own.length && h("p", {}, `These are the first ${own.length}.`));
 }
 
 function newsRow(one, row) {

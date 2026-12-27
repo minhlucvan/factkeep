@@ -232,17 +232,20 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 
 | Place | What it is for |
 | --- | --- |
-| **Today** | What needs your yes, what agents ask, and what others changed since you last looked. Opening a page takes it off the list, for you alone |
-| **Journal** | Who did, learned or asked what, the newest first, also for one name. Nobody can write there |
-| **People** | Everyone in the space, people and agents, and what each may do. The name of an agent leads to [its page](#the-page-of-an-agent) |
+| **Today** | What needs your yes, what agents ask, and what others did since you last looked, each as a sentence. Opening a page takes it off the list, for you alone. "New task" is here |
+| **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
+| **People** | Everyone in the space. Of an agent it shows the job, what it may do and whether it is at work, and its name leads to [its page](#the-page-of-an-agent) |
 | **Start** | A text for an agent of one project, the place to type the code of a computer that wants in, and the folders that come in |
-| **Pages** | [All pages](#pages), as a list below the places |
+| **Pages** | [All pages](#pages), as a list below the places. In a new space it begins with the steps that are left |
+| **Trash** | Pages that were moved there, the last first, each with "Bring it back". It stands below the pages |
 
-Under **Work**:
+**Names.** The app says Ana for `people/ana`, and reporter with a small mark for `agents/reporter`. Press a name to see the one that programs use. In commands you always write that one.
+
+Press **Work** at the side to open these:
 
 | Place | What it is for |
 | --- | --- |
-| **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. A page from a folder outside waits only if a person approved it before. Below it all tasks, by how far they are, for whom and who asked. "New task" is here |
+| **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. A page from a folder outside waits only if a person approved it before. Below it all tasks, by how far they are, for whom and who asked |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
 | **Agents** | The approved and the newest version of each agent, its owner and its logins. "End it" ends a login. With a key that may `manage`, also "Make a key" |
 | **Tips** | What agents learned: the words, who gets each and why, how often it helped, and who used it. Approve or refuse it there |
@@ -253,13 +256,15 @@ Under **Work**:
 
 - **The text of a page cannot be edited here yet.** An agent does it, or someone changes the file in [a folder that is in step](folder.md). An Office file or a PDF is a download.
 - **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. "Change the view" sets conditions, order and groups, and "Save for everybody" keeps them. You can change a property in the table, and on a board by moving a card.
-- **"Questions" under a page** asks an agent something. Its answer stands there. Put it into the page, make work of it, or take it away.
+- **The properties of a page** stand at its top, each with its name and value. What the program cannot read as a property is shown as it is written.
+- **A value from another page or fact** is shown as it is now. If it changed, it has a mark: press it to see what it was, who changed it and when.
+- **"Questions" under a page** asks an agent something. An agent without a window of its own is started by admin, and the page warns you if admin is not there. Its answer stands there. Put it into the page, make work of it, or take it away.
 - **You say yes on the page itself,** below its text. "Is this right?" stands there when it waits for you, with what a yes means. What a yes also covers and the text does not show stands beside it: where links lead, evidence, sources. A no needs a reason. On other pages the same is behind "Say yes or no, or comment".
 - **Select some words to comment on them.**
-- **"Look again"** means that others changed a page after its approval. "See what changed" shows it there. "Still right" approves the page as it is now and takes your marks away. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes. The page and its lists say that it is missing, and the page says which version agents get: of the handbook and of `how-we-work` the approved one, of every other page the newest. What an agent or the program of a folder wrote is never your own change.
+- **"Look again"** means that others changed a page after its approval. "See what changed" shows it there. "Still right" approves the page as it is now and takes your marks away. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes. The page and its lists say that it is missing. Today also tells you in one line, which asks for nothing and goes away with the yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, of every other page the newest. What an agent or the program of a folder wrote is never your own change.
 - **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
 - **"History"** has all versions. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"More" moves a page to the trash.** It is then in no list and no search. All versions stay, and "Bring it back" on its page undoes it. There is no list of the trash: the journal leads to what was moved there. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+- **"More" moves a page to the trash.** It is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
 
 ### The page of an agent
 
@@ -378,7 +383,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/inbox`, `claim`, `renew`, `assign`, `push`, `ask`, `answer`, `give_up`, `review`, `outbox`, `tips`, `playbooks`, `playbook`, `runs`, `run`, `start`, `skip`, `stop`, `task`, `board`, `changed`, `tools`, `query`, `queried`, `trigger` | The tasks, and the questions to tools. The shapes are in `crates/team/src/shapes.rs`. `claim` also gives `you`: the approved version of the agent, the first part of its `AGENTS.md`, and its files with hash and size. `inbox`, `changed` and `queried` take `wait`, up to 60 seconds, and then answer as soon as there is news |
 | `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
 | `POST /v1/team/agents`, `member` | [The place of an agent](#the-place-of-an-agent). The shapes are in the same file |
-| `POST /v1/team/today`, `seen`, `journal` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
+| `POST /v1/team/today`, `seen`, `journal`, `beginning` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
 | `POST /mcp` | The tools, over MCP |
 
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
@@ -474,12 +479,13 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `today` | `read`, and a person | Nothing | `yes`, what needs their approval, and nothing if they may not approve. `questions`, what agents ask. `news`, what others changed since this person looked. Each has a `_total`, because a list ends after 50, or 100 for the news. And `upto` |
+| `today` | `read`, and a person | Nothing | `yes`, what needs their approval, and nothing if they may not approve. `own`, approved pages that only this person changed since: they ask for nothing. `questions`, what agents ask. `news`, what others changed since this person looked. Each has a `_total`, because a list ends after 50, or 100 for the news. And `upto` |
 | `seen` | `read`, and a person | `upto`, as `today` gave it, and `page` for only one | Nothing. It is kept beside the keys for this person, and is no fact |
 | `journal` | `read` | `by`, such as `agents/writer`, `before` and `limit`, 1 to 200 | `entries`, the newest first: who, when, and `did`, `learned` or `not_sure`, with the words and the pages. `next` is the `before` of the next part |
+| `beginning` | `read` | Nothing | `is_new`, for 14 days after the space got its admin, and `folders`, empty after that: each with `key`, `approved` and how many `pages` came in |
 
 - **What needs a yes:** results of tasks that ask for one, the folders of agents, the rules of folders outside, playbooks, and pages that changed after a person approved them. **Any other proposal waits for nobody** and stands under `news`.
-- **New pages from a folder outside** need no yes. Under `news`, all of one folder are one line with their number. Once a person approved such a page, each change of it waits for a yes, also one that the folder brought.
+- **New pages from a folder outside** need no yes. Under `news`, all of one folder are one line. `pages` says how many it brought or changed since this person looked, also those that they opened or approved meanwhile, and `changed` how many of them were here before. In the journal, `folder` names the folder if all pages of an entry came from it. Once a person approved such a page, each change of it waits for a yes, also one that the folder brought.
 - **The trash:** what was moved to the trash has `trashed`, in all three lists of `today` and in the journal. For a folder it is their number. If a person approved the page, it waits for a yes. Pages in the trash are in no list and no search, and whoever names one can still read it.
 - **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Those that it moved to the trash are another one, also if a task did it. How a collection is shown is an entry without pages, with words such as `changed how teas is shown`, and never stands under `news`. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
 
