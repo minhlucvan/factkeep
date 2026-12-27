@@ -53,7 +53,8 @@ function put(view: EditorView, data: DataTransfer): "whole" | "words" | "nothing
       return "whole";
     }
   }
-  const lines = words.split(/\n+/).filter(Boolean);
+  // Only code keeps a tab. Elsewhere it would look different before and after saving.
+  const lines = words.replace(/\t+/g, " ").split(/\n+/).filter(Boolean);
   const parts = lines.map((line) => paragraph.create(null, schema.text(line)));
   view.dispatch(tr.replaceSelection(new Slice(Fragment.from(parts), 1, 1)).scrollIntoView());
   return data.types.includes("text/html") ? "words" : "whole";
@@ -164,6 +165,7 @@ function Page() {
       trial: {
         open: (doc: JSONContent) => {
           editor.destroy();
+          asked = null;
           ({ editor, opened, sharing } = begin({ version: 1, doc }));
         },
         left: () => sharing.look().left,

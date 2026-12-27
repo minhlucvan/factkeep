@@ -9,7 +9,7 @@
 - [x] 0.3 The menu and the search box with keys only, at 375 pixels, and what the browser would tell a screen reader. Files: `web/trial/parts*`. The same command
 - [x] 0.4 The page: the set for bytes, one part changed, undo, an input method, pasting, leaving with keys. Files: `web/trial/page*`. The same command. **Beside 0.3**
 - [x] 0.5 Sizes, and what failed, go into `verification.md`. The budget gets real numbers. **Nobody listened with a screen reader, and nobody tried Safari.** Both moved to 3.5
-- [ ] 0.6 **Before 2.6:** news, and then a save, while a letter is put together; and cells copied from a spreadsheet, which become a table. Files: `web/trial/page*`, `crates/cli/tests/server/walk/trial.rs`. The same command as 0.4
+- [x] 0.6 **Before 2.6:** news, and then a save, while a letter is put together; and cells copied from a spreadsheet, which become a table. Files: `web/trial/page*`, `crates/cli/tests/server/walk/trial.rs`. The same command as 0.4
 
 ## 1. The ground. 1.1 first, then the others beside each other
 

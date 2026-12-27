@@ -417,10 +417,6 @@ fn letters_from_several_keys_arrive_once() {
     for (word, steps) in WORDS {
         for step in steps {
             compose(&mut page, step);
-            page.browser.call(
-                "Input.imeSetComposition",
-                &json!({"text": step, "selectionStart": end, "selectionEnd": end}),
-            );
         }
         page.browser.call("Input.insertText", &json!({"text": word}));
         page.press(&[" "]);

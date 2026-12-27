@@ -398,9 +398,13 @@ The page keeps two states: what the screen and the server had in common, and wha
 
 **Faults on purpose:** eight, one at a time. Six were caught at first. The script then learned the clash and the two saves, and all eight were caught.
 
-**Not run yet:** the same tries as walks, in `walk/trial.rs`, with the real reader and writer of pages and our own headers. So 0.6 is not done.
+**Green, as walks,** with the real reader and writer of pages and our own headers: `cargo test -p factkeep --test server walk::trial -- --ignored --test-threads=1`: 15 passed, 0 failed. One of the 15 waits for a person who listens, and does nothing unless it is asked to. 1,000 rows of 8 cells took 38 ms.
 
-**Limits:** Chrome's own commands played the input method. No real one, no phone and no Safari was tried. In a cell of a table, pasted cells become words. Cells without any word in the first column stay words with tabs, because lines of a program look the same.
+The first run of the walks was red twice: "| Ta	b c	dea |", because cells that are pasted into a cell kept their tabs, and a clash that seemed to be saved. The second was a request of the round before, which the trial page still held. Both are mended.
+
+**Faults on purpose, with the walks:** ten, one at a time. Nine were caught. The tenth, a line break inside a cell, changes nothing in the stored page, because the server writes a space there. A unit test asks for it.
+
+**Limits:** Chrome's own commands played the input method. No real one, no phone and no Safari was tried. In a cell of a table, pasted cells become words. Cells without any word in the first column stay words with spaces between them, because lines of a program look the same.
 
 ## The editor, what needs no browser (2.6, a part)
 
@@ -448,6 +452,6 @@ The `/` menu, the bar over chosen words, and the handle beside a part. They have
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
 - **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.
-- Not tried in the editor: news or a save while a letter is put together, moving a part with keys, a table from a spreadsheet, marks for old values, and the end of a page that is emptied.
+- Not tried in the editor: moving a part with keys, marks for old values, and the end of a page that is emptied.
 - Built only on a Mac. Whether Linux and Windows build the same bytes is not known.
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.
