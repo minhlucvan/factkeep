@@ -25,6 +25,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
+- [[D-approve-ahead-of-time]]: A person may accept a kind of change ahead of time, and it is never called an approval (active)
 - [[D-beside-the-teams-tools]]: Knowstrata stands beside the tools of a team and replaces none (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
@@ -46,9 +47,11 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)
 - [[D-schemas-help-pages]]: A schema helps with pages and is a wall only for facts (proposed)
+- [[D-scripts-in-a-box]]: Small scripts run in a box that reaches nothing, and only after cheaper steps (proposed)
 - [[D-search-is-a-copy-of-the-ledger]]: Every way to find something is a copy of the ledger, and only the ledger says what can be trusted (proposed)
 - [[D-shapes-from-the-types]]: The Rust types describe themselves, with schemars (active)
 - [[D-small-core-many-outside]]: A small core, and most contributions outside it (active)
+- [[D-sources-come-in-rounds]]: Information from outside comes in rounds, and its raw content stays out of the store (proposed)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
 - [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
 - [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
@@ -103,7 +106,9 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
+- [[changes/accept-by-mandate/proposal|accept-by-mandate]]
 - [[changes/add-second-secret/proposal|add-second-secret]]
+- [[changes/add-sources/proposal|add-sources]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
@@ -117,6 +122,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
+- [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
 - [[changes/save-the-index/proposal|save-the-index]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 
