@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,7 +10,7 @@ use crate::reserved::{ARTIFACT, REVIEW, REVIEWS};
 use crate::{Dependency, Fact, FromFile, Key, Record, Version};
 
 /// Something an agent made from facts. It is the value of a fact, under the single name `_artifact`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Artifact {
     /// What a person calls it.
@@ -29,7 +30,7 @@ pub struct Artifact {
 }
 
 /// What an artifact holds.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Body {
     /// A document in Markdown. HTML in it is read as plain words.
@@ -50,7 +51,7 @@ pub enum Body {
 }
 
 /// A file that is kept outside the store.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileRef {
     /// The SHA-256 of the bytes, as 64 lower case hex digits.
@@ -60,7 +61,7 @@ pub struct FileRef {
 }
 
 /// Rows under named columns. The first cell of a row is its name.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Table {
     /// The column names.
@@ -70,7 +71,7 @@ pub struct Table {
 }
 
 /// A file with its type.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     /// Its name, for a download. It never decides where bytes are read.
@@ -94,7 +95,7 @@ pub fn document_type(name: &str) -> Option<&'static str> {
 }
 
 /// The bytes of a file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Bytes {
     /// A small file, kept in the fact.
@@ -109,7 +110,7 @@ pub enum Bytes {
 }
 
 /// One place in an artifact, and the fact it comes from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cite {
     /// The place.
@@ -119,7 +120,7 @@ pub struct Cite {
 }
 
 /// A place in an artifact, named so that it can be found again in a later version.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Place {
     /// Exact words in one paragraph, heading or list item.
@@ -150,7 +151,7 @@ pub enum Place {
 /// What a person or an agent said about one version of a fact, under the single name `_review`.
 ///
 /// The fact that holds it rests on that version, and its `text` holds the words.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Review {
     /// What was done.
@@ -166,7 +167,7 @@ pub struct Review {
 }
 
 /// What a review does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Act {
     /// Says something. It is open while its fact is proposed.

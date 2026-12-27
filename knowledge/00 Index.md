@@ -44,6 +44,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)
 - [[D-schemas-help-pages]]: A schema helps with pages and is a wall only for facts (proposed)
+||||||| 1c6f9e1
+- [[D-shapes-from-the-types]]: The Rust types describe themselves, with schemars (active)
 - [[D-small-core-many-outside]]: A small core, and most contributions outside it (active)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
 - [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
@@ -100,6 +102,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/describe-properties/proposal|describe-properties]]
+||||||| 1c6f9e1
+- [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/learn-tips/proposal|learn-tips]]

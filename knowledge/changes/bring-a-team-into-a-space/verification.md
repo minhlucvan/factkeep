@@ -1264,6 +1264,10 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 
 **Where the app had no page.** At first the walk called the route for six things: Today, the journal, questions under a page, the text that starts an agent, the trial of an agent, and the yes that a new task needs. Each has a page now (3.6), and the walk presses there. Four pages were not enough: the rule of a folder was JSON, a handbook showed only hashes, a draft did not say where it goes, and the board counted 152 pages of the folder when Today said that nothing waits. The walks `agent` and `the_whole_journey` check all four.
 
+### Pages of the handbook that have no words, 4.2
+
+`cargo xtask verify`, with the mended test below: 1830 passed, 0 failed, 305 ignored. The walks in a browser were not run for this.
+
 ### The test that kills a writer at any moment
 
 `a_kill_at_any_moment_leaves_whole_commits` failed in two full runs here, with 24 and 26 commits where it wants more than 30. It now makes up to 60 more turns of the same kind until there are enough. The 30 turns, their waiting times and every check stay.

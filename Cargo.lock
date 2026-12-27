@@ -420,7 +420,9 @@ dependencies = [
 name = "factkeep-contract"
 version = "0.0.0"
 dependencies = [
+ "factkeep-conformance",
  "jiff 0.2.46",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror",
