@@ -138,7 +138,7 @@ A mandate MUST NOT cover what a task or a step of a run gives, as long as that t
 - **THEN** no mandate accepts it, and what a step gives after that yes is accepted again
 
 ### Requirement: A mandate works behind one wall
-A mandate SHALL cover, count and compare only behind the wall where its scope lies. One for the whole workspace MUST NOT reach into a closed space or a desk. An address behind another wall MUST be treated as if nothing were there, and that is asked of the address before anything is read. For a page that is shared, everybody who may read or write it MUST be able to read what it is compared with.
+A mandate SHALL cover, count and compare only behind the wall where its scope lies. One for the whole workspace MUST NOT reach into a closed space or a desk. It MUST cover a page only if no other wall stood around that page at any time since the yes. An address behind another wall MUST be treated as if nothing were there, and that is asked of the address before anything is read. For a page that is shared, everybody who may read or write it MUST be able to read what it is compared with.
 
 #### Scenario: A mandate for the whole workspace
 - **GIVEN** an approved mandate without a scope, and a closed space
@@ -170,6 +170,17 @@ A mandate SHALL cover, count and compare only behind the wall where its scope li
 - **GIVEN** a closed space, and an approved mandate for the whole workspace
 - **WHEN** the space loses its members, so that everybody may read it
 - **THEN** the mandate accepts nothing there until a person approves it again, and goes on everywhere else
+- **AND** a person who may approve and sees the place reads in one line that it is outside of the mandate, and why
+
+#### Scenario: A page is moved out of a closed space
+- **GIVEN** an approved mandate for the whole workspace, and a page in a closed space
+- **WHEN** a person moves the page to an open place, and an agent writes a new version of it
+- **THEN** that version waits, until a person approves the mandate again
+
+#### Scenario: A place is closed for a moment
+- **GIVEN** an approved mandate for the whole workspace, and an open page
+- **WHEN** the page gets members and loses them again before the next change
+- **THEN** the next change there waits, and nothing had to be stored about it
 
 #### Scenario: The scope gets another wall
 - **GIVEN** an approved mandate that names a scope
