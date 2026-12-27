@@ -375,6 +375,33 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 - One was not caught at first: a new key that stays in memory and stands there again when "Add a person" opens the next time. The walk now opens it twice, and catches it.
 - One is not caught and is no gap: a press that does not ask for the new state itself. The open line of the news brings it to the page anyway.
 
+## Before the editor: a letter in the middle, and cells (0.6)
+
+The page keeps two states: what the screen and the server had in common, and what the server has now (`web/trial/page-follow.ts`). From these it works out what to send, what can be laid in, and where both changed the same part. A save sends along what others changed, also before the person looked at it.
+
+**Red:** the test by chance found that only the first of two changes at one place was sent: `expected [ 't1162-3', 'o1', 'o2', …(2) ] to include 't1162-2'`.
+
+**Green, without the server:** `pnpm --dir web test`: 131 passed, 0 failed. Among them are 5,000 pages that two people change by chance: no word of either is lost, or the person is asked.
+
+**Green, in Chrome, by a script that is not in the repository.** It plays the server in a simple form and has a policy like ours, not our own headers:
+
+| Tried | Result |
+| --- | --- |
+| News and a save after each key of "đường" and "Zoë" | Both wait for the end of the word. The words arrive once |
+| The answer to a save, and more news, in the middle of the next letter | The same. The change of the other person is offered and not laid in |
+| Undoing after that | Takes back only what this person wrote |
+| News while nobody writes | The page takes them by itself, and the cursor stays in its word |
+| A space at the end, which the server does not keep | It stays on the screen |
+| Both changed one part | Nothing is saved until the person chooses |
+| Two saves | The second waits for the answer to the first |
+| Cells of a spreadsheet | A table, and undone in one step. 1,000 rows of 8 cells took 38 and 50 ms |
+
+**Faults on purpose:** eight, one at a time. Six were caught at first. The script then learned the clash and the two saves, and all eight were caught.
+
+**Not run yet:** the same tries as walks, in `walk/trial.rs`, with the real reader and writer of pages and our own headers. So 0.6 is not done.
+
+**Limits:** Chrome's own commands played the input method. No real one, no phone and no Safari was tried. In a cell of a table, pasted cells become words. Cells without any word in the first column stay words with tabs, because lines of a program look the same.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
