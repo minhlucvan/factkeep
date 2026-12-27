@@ -96,4 +96,20 @@ $ cargo clippy -p factkeep-contract -p factkeep-core -p factkeep-team --all-targ
 no warning
 ```
 
-The server, the command line and `cargo xtask verify` did not run yet. They come with part 3 and 4.3.
+
+### On the second join, `e726e20`
+
+```text
+$ cargo test -p factkeep-team
+862 passed, 0 failed, and 380 over the vault. One rule of another change was still in the code and had one test in each store.
+$ cargo test -p factkeep-store-vault
+160 passed, 0 failed, 6 ignored
+$ cargo test -p factkeep-contract -p factkeep-core
+413 passed, 0 failed
+$ cargo test -p factkeep-server -p factkeep
+771 passed, 2 failed, 100 ignored
+```
+
+The two are `people_actions::a_page_is_kept_at_hand_by_its_id`, which heard "the lists of this space are being prepared", and `news::sleepers_hold_up_neither_others_nor_the_end`. Other builds ran at that time. Alone, each passed five times out of five.
+
+The first build of the server found that a claim over MCP did not pass on what an agent tries. It does now. No test shows that yet, because nothing can be suggested over the server before part 3.
