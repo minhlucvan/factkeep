@@ -56,6 +56,10 @@ fn answers(server: &Server, key: &str) -> Value {
     let all = [&begun["events"], &news(Some(&json!("another.acme:1:approve")))["events"], &told["events"]];
     let all: Vec<Value> = all.iter().flat_map(|events| events.as_array().unwrap().clone()).collect();
     told["events"] = json!(all);
+    for one in [json!({"font": "serif"}), json!({"locked": true})] {
+        let change = json!({"in": "teas/zhu", "what": {"page": one}});
+        server.post(key, "/v1/do/collection.change", &change).is(200);
+    }
     let set = |was: &str, now: &str| {
         ask("POST", "/api/page/field", &json!({"key": "teas/zhu", "name": "kind", "was": was, "now": now}))
     };

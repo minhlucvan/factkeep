@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_contract::{Act, Key, Version};
+use factkeep_contract::{Act, Key, Version, views_of};
 use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
-    Judge, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment, ShowPage,
-    StillRight, TurnPage,
+    Judge, LockedPage, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment,
+    ShowPage, StillRight, TurnPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -59,8 +59,9 @@ pub(crate) async fn save(
         };
         let Saved { record, written, joined, .. } =
             editor::saved(caller, &key, saw, title.as_deref(), &now_there)?;
+        let locked = told_locked(caller, record.now(), written)?;
         let page = PageAt { id: record.id, key: record.key, version: record.version };
-        Ok(SavedPage { page, written, joined })
+        Ok(SavedPage { page, written, joined, locked })
     })
     .await
 }
@@ -82,7 +83,17 @@ fn edit(
     let push = Push { edits: vec![EditedPage { key: key.clone(), saw, edits }], ..Push::default() };
     let pushed = block_on(caller.workspace.team.push(&caller.who, &push))?;
     let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;
-    Ok(SavedPage { page: told(caller, key, version), written: version != saw, joined: false })
+    let written = version != saw;
+    let locked = told_locked(caller, &key, written)?;
+    Ok(SavedPage { page: told(caller, key, version), written, joined: false, locked })
+}
+
+/// Who locked a page that an agent wrote. A person sees it in the app before they write.
+fn told_locked(caller: &Caller, key: &Key, written: bool) -> Result<Option<LockedPage>, Refused> {
+    if !written || !caller.key.is_agent() {
+        return Ok(None);
+    }
+    Ok(LockedPage::read(key, &editor::history(caller, &views_of(Some(key)))?))
 }
 
 pub(crate) async fn decide(

@@ -72,6 +72,13 @@ export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string
 /** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
 export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
 
+/** How a page is shown to everybody. What is missing is as in the rest of the app. */
+export type Frame = { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
+/** Who locked a page, and when. The server refuses nothing for it. */
+export type LockedPage = { key: string; by: Author; at: string };
+/** The change of one setting of a page, as `what` of `/v1/do/collection.change` with the page as `in`. Only for a person. */
+export type FrameChange = { page: { font: "serif" | "mono" | null } | { wide: boolean } | { small: boolean } | { locked: boolean } };
+
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
 export type Page = {
   key: string;
@@ -85,6 +92,9 @@ export type Page = {
   writes: boolean;
   /** What somebody chose for this page. None of it is a property. */
   look: Face;
+  /** As it is now, also for an old version. */
+  frame: Frame;
+  locked?: LockedPage;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;
