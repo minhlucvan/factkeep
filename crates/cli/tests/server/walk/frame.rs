@@ -439,7 +439,8 @@ fn a_right_changes_only_after_a_second_press() {
     tab.browser.press(&["Enter"]);
     has(&tab.browser.heard(), "menuitem \"sees , chosen\"");
     tab.browser.press(&["ArrowDown", "ArrowDown", "Enter"]);
-    assert_eq!(tab.here(), "Bo says yes. Choose what they may do");
+    // The button says the old right until the server has the new one.
+    tab.until(&format!("({HERE}) === 'Bo says yes. Choose what they may do'"));
     tab.until("document.querySelector('.toast').innerText.includes('Bo now says yes.')");
     assert_eq!(role(&tab, "people/bo"), "approve");
     assert_eq!(tab.here(), "Bo says yes. Choose what they may do", "the keyboard stays where it was");
