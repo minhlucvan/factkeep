@@ -160,6 +160,7 @@ struct Ruled {
     version: Version,
     /// The version of the fact that it is about.
     about: Option<Version>,
+    at: Timestamp,
     ruling: Ruling,
 }
 

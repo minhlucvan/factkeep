@@ -6,6 +6,7 @@
 mod artifact;
 mod asking;
 mod claiming;
+mod control;
 mod day;
 mod editing;
 mod error;

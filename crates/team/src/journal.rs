@@ -5,8 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, State, Store, StoreError, Task,
-    Timestamp, Tip, is_views, place_of_views,
+    Act, Artifact, At, CommitId, Dependency, Folder, Key, Mandate, Record, Review, State, Store, StoreError,
+    Task, Timestamp, Tip, is_views, place_of_views,
 };
 
 use crate::Error;
@@ -215,7 +215,11 @@ impl<S: Store> Team<S> {
 
 /// Whether the journal tells about this fact.
 fn counts(key: &Key) -> bool {
-    !is_ours(key) || is_below(key, Task::SCOPE) || Review::is_review_key(key) || Folder::is_place(key)
+    !is_ours(key)
+        || is_below(key, Task::SCOPE)
+        || Review::is_review_key(key)
+        || Folder::is_place(key)
+        || Mandate::is_place(key)
 }
 
 fn at(record: &Record) -> Dependency {

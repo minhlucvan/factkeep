@@ -10,7 +10,7 @@ use std::sync::Arc;
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
     At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Pause, Record, Review, Ruling, Says,
-    Status, Stopped, StoppedBy, Store, StoreError, Tally, Timestamp, Version, Write,
+    Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Offered, Other, Past, checked, compares_with, covers, day_of, is_corrected, kept_by_a_person,
@@ -156,6 +156,16 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let given = self.mandates_given().await?;
         if given.is_empty() {
+            return Ok(none);
+        }
+        // A task that ends in this commit can ask for a yes only now, because its agent is on trial.
+        let ends: Vec<Task> = writes.iter().filter_map(|write| Task::read(&write.fact)).collect();
+        let is_asked = |key: &Key| {
+            ends.iter().any(|task| task.needs_yes && task.outputs.iter().any(|gave| gave.key == *key))
+                || self.index().asks_a_person_about(key)
+        };
+        let asked: Vec<&Write> = asked.into_iter().filter(|write| !is_asked(&write.key)).collect();
+        if asked.is_empty() {
             return Ok(none);
         }
         let candidates = self.candidates(asked).await?;
@@ -522,7 +532,7 @@ fn counted(count: &mut Count, ruling: &Ruling, about: &Dependency) {
 }
 
 /// Why nobody should rely on this fact, if so.
-fn doubt(seen: &SeenFact) -> Option<String> {
+pub(crate) fn doubt(seen: &SeenFact) -> Option<String> {
     match seen.record.fact.status {
         Status::Wrong => return Some("is marked wrong".into()),
         Status::Superseded => return Some("is superseded".into()),

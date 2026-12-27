@@ -2,16 +2,19 @@
 
 use std::sync::Arc;
 
-use factkeep_contract::{Dependency, Key, Record, Ruling, Version};
+use factkeep_contract::{Dependency, Key, Record, Ruling, State, Timestamp, Version};
 
-use super::{Index, Ruled, Seen};
+use super::{Entry, Index, Ruled, Seen};
 use crate::mandates::Given;
+use crate::shapes::AcceptedFact;
 
 impl Index {
     pub(super) fn take_ruling(&mut self, of: Key, record: &Record) {
         let about = self.names.about(&of, &record.fact.rests_on).map(|about| about.version);
         match Ruling::read(&record.fact) {
-            Some(ruling) => self.ruled.insert(of, Ruled { version: record.version, about, ruling }),
+            Some(ruling) => self
+                .ruled
+                .insert(of, Ruled { version: record.version, about, at: record.recorded_at, ruling }),
             None => self.ruled.remove(&of),
         };
     }
@@ -66,5 +69,61 @@ impl Index {
 
     pub fn is_corrected(&self, one: &Dependency) -> bool {
         self.corrected.get(one).is_some_and(|(_, is_one)| *is_one)
+    }
+
+    /// Every address at which something stands.
+    pub fn keys(&self) -> impl Iterator<Item = &Key> {
+        self.versions.keys()
+    }
+
+    /// What a person calls it.
+    fn title(&self, key: &Key) -> String {
+        let name = || key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
+        self.pages.get(key).map_or_else(name, |page| page.title.clone())
+    }
+
+    /// The facts about which this mandate can have said something, in order. Only the newest answers are known here.
+    pub fn ever_ruled(&self, mandate: &Key) -> Vec<Key> {
+        let can_be =
+            |ruled: &Ruled| ruled.version.0 > 1 || self.names.link(&ruled.ruling.mandate).key == *mandate;
+        let mut keys: Vec<Key> =
+            self.ruled.iter().filter(|(_, ruled)| can_be(ruled)).map(|(key, _)| key.clone()).collect();
+        keys.sort();
+        keys
+    }
+
+    /// The accepted versions that stand there, each with its answer. One that a person refused since is none.
+    fn accepted_now(&self) -> impl Iterator<Item = (&Key, Version, &Ruled)> {
+        self.ruled.iter().filter_map(|(key, ruled)| {
+            let version = ruled.about.filter(|about| self.newest(key) == Some(*about))?;
+            let decision = self.decided.get(key).filter(|decision| decision.about == Some(version));
+            let is_refused = decision.is_some_and(|decision| !decision.approves);
+            (ruled.ruling.accepted && !is_refused).then_some((key, version, ruled))
+        })
+    }
+
+    pub fn accepted_under(&self, mandate: &Key, since: Option<Timestamp>) -> Vec<AcceptedFact> {
+        let is_one = |ruled: &Ruled| {
+            ruled.ruling.mandate.key == *mandate && since.is_none_or(|since| ruled.at >= since)
+        };
+        let found = self.accepted_now().filter(|(.., ruled)| is_one(ruled));
+        found
+            .map(|(key, version, ruled)| AcceptedFact {
+                what: Dependency { key: key.clone(), version },
+                title: self.title(key),
+                at: ruled.at,
+                checks: ruled.ruling.checks.clone(),
+            })
+            .collect()
+    }
+
+    /// Whether a task or a step of a run gives this and wants the yes of a person for it, who has not said it yet.
+    pub fn asks_a_person_about(&self, key: &Key) -> bool {
+        let asks = |entry: &Entry| entry.needs_yes || entry.step.as_ref().is_some_and(|step| step.needs_yes);
+        self.tasks.values().filter(|entry| asks(entry)).any(|entry| match entry.state {
+            State::Dropped(_) => false,
+            State::Done => self.waits_for_yes(entry).iter().any(|gave| gave.key == *key),
+            _ => entry.promised().any(|promised| promised == key),
+        })
     }
 }
