@@ -291,6 +291,43 @@ The walk `today` holds the rest, and that the keyboard goes on with the first ne
 - **Green:** all three. A handbook has the place "People and agents".
 - **Not mended, because the server does not give it:** what changed in a page ("Price 1.50, was 1.20"), and "Soon".
 
+## Tasks, a task, New task (2.4)
+
+`/tasks` is new, and `/new` and `/t/…` come from the new app now. The old board stays at `/` until 2.9, because other old pages lead to what waits there. The first load is 165,080 bytes packed, of 200,000.
+
+**Red:**
+
+- `asked.test.ts`, `chain.test.ts` and `says.test.ts` failed with "Cannot find module" before the words, the picture and the form were written.
+- The four walks in `walk/work.rs` failed on the old pages: "this never came: document.querySelector('#main summary')".
+- The shapes: `tasks`, `task`, `assigned`, `answered` and `called` failed until the browser knew them.
+- An answer stood in "What happened" together with the question and with "people/ana answered". The test of the words failed on that first.
+
+**Four faults of the new pages came out on the way,** three in the older walks and the last in a picture:
+
+- "Show more" brought nothing. The second part asked without the names, and a cursor belongs to one question. The walks `together` and `scopes` stopped at 50 of 64 tasks.
+- On a phone the keyboard went back to "Filter", and the bar covered it (`narrow`).
+- A text box had no mark when Tab reached it. It has one now, and none for whoever begins to write at once (`narrow`).
+- The hint of an empty title was cut at 375 pixels. A new walk failed on it before it was mended.
+
+**Green:** all walks together, trial included: 73 passed, 0 failed, and the two with 5,000 pages and 10,000 tasks: 2 passed, 0 failed. The four walks hold name, role and state on the three pages, the order of the keyboard and where it is afterwards, 4.5 to 1 for each word in light and dark, at 1130 and 375 pixels, also with letters twice as large.
+
+`cargo xtask verify`, with the built files of this branch: "verify passed", 2499 passed, 0 failed, 437 ignored, specs "37 passed, 0 failed".
+
+**What the older walks ask is the same,** with the new words and at `/tasks`. Four differences:
+
+- `look` allows a line around the work of a task and around each step in it. The approved design has them. For all other parts the rule stays.
+- `restarted` expects more: the new app hides the space when the login ends, and brings the page and the typed words back after signing in in another tab. The walk also sends them then.
+- `output` reads the exact version from the address and from the page that it opens. The link itself does not name it.
+- `many` measures `/tasks`. Nothing measures the old board with 10,000 tasks any more.
+
+The sample of a task has no arrows: the check of imports reads the name `from` in quotes as an import. The Rust test looks at the three parts of an arrow by itself.
+
+**Faults on purpose:** 26, one at a time, and all were caught in the end: names and roles that are missing, the keyboard lost after an answer, words lost when someone was faster or the server refused, a link to the newest version, a mark that is missing. One was not noticed at first, a second line that is hidden, and the walk looks at the hint now too. Another did nothing as it was written, and was put in again in another way.
+
+**Known differences from the approved design** stand beside the pictures. The largest: one list for the whole space and not one in each, no views and no "Put it somewhere" before 2.8 and 2.7, and a picture with arrows where tasks belong together.
+
+**A door that forgot its rooms:** 29 programs `factkeep start next --wait` ran for hours after old walks. The walk held the folder and the server, so the programs waited for a server that they still found. The test forgot them, not the program: `a_door_that_is_closed_leaves_nothing` failed first, and holds it now.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

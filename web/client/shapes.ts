@@ -184,6 +184,61 @@ export type JournalEntry = Named & { at: string; by: string; act: "did" | "learn
 /** `/v1/journal`: a part of it, the newest first. */
 export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
 
+/** Who works on a task, in which of their windows, and until when. */
+export type Claimed = { by: string; instance: string; until: string; agent?: PageAt | null };
+export type TaskState = "open" | { claimed: Claimed } | { waiting: string } | "done" | { dropped: string };
+export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "dropped";
+
+/** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
+export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown };
+
+/** `/v1/tasks`: a part of them, the newest first. Only the first part has the names, with how many tasks each has. */
+export type Tasks = { lines: (TaskLine & { stage: Stage })[]; total: number; counts: Partial<Record<Stage, number>>; agents?: Record<string, number>; askers?: Record<string, number>; scopes?: Record<string, number>; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
+
+/** What stands in a task. A claim fixes `inputs` and the pages in `applies`. A draft waits in `drafts` until a yes puts it
+ * at its `place`, and then it `stands` there. */
+export type Task = {
+  title: string;
+  goal: string;
+  state: TaskState;
+  asked_by: string;
+  asked_at: string;
+  for?: string | null;
+  scope?: string | null;
+  reason?: string | null;
+  note?: string;
+  tries: number;
+  needs_yes?: boolean;
+  inputs?: { key: string; version?: number | null; newest?: boolean }[];
+  outputs?: PageAt[];
+  drafts?: { key: string; place: string; stands?: PageAt | null }[];
+  applies?: (PageAt & { approved: boolean })[];
+  locks?: string[];
+  asked: number;
+  depth: number;
+  after?: string[];
+  given?: unknown;
+  gives?: unknown;
+  held_by?: unknown;
+  number?: unknown;
+  tips?: unknown;
+  earlier?: unknown;
+  parent?: unknown;
+};
+
+/** One version of a task. */
+export type TaskStep = { version: number; at: string; by: Author; state: TaskState; note?: string };
+
+/** `/v1/task`: one task with all that comes before and after it. */
+export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: TaskStep[]; above: TaskLine[]; below: TaskLine[]; beside: TaskLine[]; beside_more: number; arrows: { from: string; to: string; asked: boolean }[]; cut: boolean };
+
+/** `POST /v1/do/task.assign` takes several of these, and makes all or none. */
+export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
+export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; held?: unknown };
+
+/** `POST /v1/ask/names`: what people call these things. */
+export type Called = { names: Record<string, string> };
+
 /** Any refusal. `code` never changes, and `message` says what to do. */
 export type Refused = { code: string; message: string };
 

@@ -56,5 +56,6 @@ export const LOOKS = {
   person: { sign: "person", tone: "blue" },
   agent: { sign: "agent", tone: "teal" },
   journal: { sign: "pen", tone: "grey" },
+  tasks: { sign: "list", tone: "grey" },
   found: { sign: "find", tone: "grey" },
 } as const satisfies Record<string, Look>;

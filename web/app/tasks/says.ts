@@ -1,0 +1,117 @@
+import type { Stage, Task, TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
+import type { Tone } from "../../design/tile.tsx";
+import { whoDid } from "../journal/index.tsx";
+import { many, nameOf, wholeTime } from "../words.ts";
+
+const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
+/** On the same day the hour is enough. */
+export const until = (at: number, now: number): string => (new Date(at).toDateString() === new Date(now).toDateString() ? hours.format(at) : wholeTime(at));
+
+export type Said = { words: string; tone: Tone };
+
+/** How far a task can be, in the order in which one chooses it. */
+export const STAGES = {
+  ready: { words: "Ready", tone: "grey" },
+  blocked: { words: "Blocked", tone: "grey" },
+  claimed: { words: "In work", tone: "blue" },
+  waiting: { words: "Waits for a person", tone: "yellow" },
+  done: { words: "Done", tone: "green" },
+  dropped: { words: "Dropped", tone: "grey" },
+} as const satisfies Record<Stage, Said>;
+
+export const isStage = (word: string | null): word is Stage => word !== null && Object.hasOwn(STAGES, word);
+
+/** A line of a chain does not say how far it is. */
+export function stageOf({ state, blocked_by = [] }: TaskLine): Stage {
+  if (state === "done") return "done";
+  if (state === "open") return blocked_by.length ? "blocked" : "ready";
+  return "claimed" in state ? "claimed" : "waiting" in state ? "waiting" : "dropped";
+}
+
+/** What stands on its label. Work that is done and that nobody said yes to is not over. */
+export const labelOf = (line: TaskLine): Said => (line.state === "done" && line.decide?.length ? { words: "Needs a yes", tone: "yellow" } : STAGES[stageOf(line)]);
+
+export const holderOf = ({ state }: Pick<TaskLine, "state">) => (typeof state === "object" && "claimed" in state ? state.claimed : undefined);
+export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);
+export const droppedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "dropped" in state ? state.dropped : undefined);
+
+const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
+/** What stands between two backticks is code. */
+export const codeIn = (text: string): (string | { code: string })[] => text.split(CODE).map((part, at) => (at % 2 ? { code: part } : part)).filter((part) => part !== "");
+/** The same where only text can stand, such as the name of the window. */
+export const plainTitle = (title: string): string => title.split(CODE).join("");
+
+export type TaskRow = { id: string; name: string; label: Said; says: string[]; asks: string; at: string };
+
+/** One task in the list. */
+export function rowOf(line: TaskLine, me: string): TaskRow {
+  const holder = holderOf(line);
+  const by = whoDid(line.asked_by, me);
+  const before = stageOf(line) === "blocked" ? (line.blocked_by?.length ?? 0) : 0;
+  return {
+    id: line.key,
+    name: line.title,
+    label: labelOf(line),
+    says: [
+      holder ? `${nameOf(holder.by)} works on it` : `for ${line.for ? nameOf(line.for) : "anyone"}`,
+      line.scope ? `in ${line.scope}` : "",
+      before ? `after ${many(before, "task")}` : "",
+      `asked by ${by === "You" ? "you" : by}`,
+    ].filter(Boolean),
+    asks: askedIn(line) ?? "",
+    at: line.changed_at,
+  };
+}
+
+export type Happened = { id: number; who: string; did: string; words: string; at: string; window: string };
+
+/** An answer is stored behind the words that were there before it, with the name of whoever gave it. */
+function answerIn(note: string, by = ""): string {
+  const mark = `${by} answered: `;
+  const at = note.lastIndexOf(mark);
+  return at < 0 ? note : note.slice(at + mark.length);
+}
+
+/** Each version of a task, the oldest first, as one tells it. */
+export function happened(steps: readonly TaskStep[], me: string): Happened[] {
+  return steps.map(({ version, at, by, state, note = "" }, place) => {
+    const before = steps[place - 1];
+    const name = by.agent ?? by.person;
+    // The words of a task go on from version to version, and here each stands with whoever wrote them.
+    const own = note === before?.note ? "" : note;
+    const goes = (words: string) => ({ did: words, words: own });
+    const said = (): { did: string; words: string } => {
+      if (state === "done") return goes("finished it");
+      if (state !== "open") {
+        if ("claimed" in state) return goes(before && holderOf(before)?.instance === state.claimed.instance && holderOf(before)?.by === state.claimed.by ? "goes on with it" : "took it");
+        return "waiting" in state ? { did: "asked", words: state.waiting } : { did: "dropped it", words: state.dropped };
+      }
+      if (!before) return goes("started it");
+      if (askedIn(before) !== undefined) return { did: "answered", words: answerIn(own, by.person) };
+      return goes(holderOf(before) && by.agent ? "gave it back" : "opened it again");
+    };
+    return { id: version, who: whoDid(name, me), ...said(), at, window: by.agent ? (by.session ?? "") : "" };
+  });
+}
+
+export type Box = { id: string; name: string; who: string; state: "done" | "now" | "later" };
+
+/** The steps of a task that stands alone: the work, and the yes if it needs one. */
+export function boxesOf({ line, task }: Pick<TaskStory, "line" | "task">): Box[] {
+  const { stage } = line;
+  const isOver = stage === "dropped";
+  const who = holderOf(line)?.by ?? line.for;
+  const work: Box = { id: "work", name: plainTitle(line.title), who: who ? nameOf(who) : "Anyone", state: stage === "done" ? "done" : isOver ? "later" : "now" };
+  if (!task.needs_yes) return [work];
+  return [work, { id: "yes", name: "Reads it and says yes", who: nameOf(line.asked_by), state: stage !== "done" ? "later" : line.decide?.length ? "now" : "done" }];
+}
+
+/** What stands on the page below the title, without the title. */
+export function textOf({ title, goal }: Pick<Task, "title" | "goal">): string {
+  const lines = goal.split("\n");
+  const first = lines.findIndex((line) => line.trim());
+  const isTitle = lines[first]?.replace(/^[\s#>*-]+/, "").trim() === title;
+  return (isTitle ? lines.slice(first + 1).join("\n") : goal).trim();
+}
+
+export const countOf = (total: number): string => (total ? many(total, "task") : "No tasks");

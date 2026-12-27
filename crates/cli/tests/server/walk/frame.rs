@@ -254,6 +254,7 @@ fn the_keyboard_never_gets_lost() {
         "Pages in Teas",
         "Teas",
         "People and agents",
+        "Tasks",
         "Journal",
         "Trash",
         "Menu",
@@ -261,7 +262,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(order, wanted);
 
     // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
-    tab.browser.press(&["Shift+Tab"; 12]);
+    tab.browser.press(&["Shift+Tab"; 13]);
     assert_eq!(tab.here(), "acme");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
