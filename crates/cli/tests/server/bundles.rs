@@ -16,7 +16,7 @@ use super::commands::{Someone, err, text};
 
 pub const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
 pub const BUNDLE: &str = "shop/plugins/sales";
-const TOOL: &str = "shop/plugins/sales/lines";
+pub const TOOL: &str = "shop/plugins/sales/lines";
 pub const PASSWORD: &str = "invented-Pass%2Fword\"42";
 
 /// Says which month sold best.

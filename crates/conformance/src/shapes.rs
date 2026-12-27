@@ -150,8 +150,18 @@ impl Shape<'_> {
                     list(says).iter().try_for_each(|one| self.misfit(one, value, at))?;
                     true
                 }
+                "minItems" => value.as_array().is_none_or(|items| Some(items.len() as u64) >= says.as_u64()),
+                "maxItems" => value.as_array().is_none_or(|items| Some(items.len() as u64) <= says.as_u64()),
+                "prefixItems" => {
+                    let items = value.as_array().into_iter().flatten();
+                    for (index, (inner, item)) in list(says).iter().zip(items).enumerate() {
+                        self.misfit(inner, item, &format!("{at}/{index}"))?;
+                    }
+                    true
+                }
                 "items" => {
-                    for (index, item) in value.as_array().into_iter().flatten().enumerate() {
+                    let before = words.get("prefixItems").map_or(0, |first| list(first).len());
+                    for (index, item) in value.as_array().into_iter().flatten().enumerate().skip(before) {
                         self.misfit(says, item, &format!("{at}/{index}"))?;
                     }
                     true
@@ -270,6 +280,10 @@ mod tests {
                 "at": {"type": ["string", "null"], "format": "date-time"},
                 "many": {"type": "array", "items": {"type": "integer", "minimum": 0}},
                 "one": {"oneOf": [{"const": "a"}, {"const": "b"}]},
+                "pair": {
+                    "type": "array", "prefixItems": [{"type": "integer"}, {"type": "string"}], "minItems": 2,
+                    "maxItems": 2,
+                },
             },
             "$defs": {"Key": {"type": "string", "pattern": Key::PATTERN}},
         });
@@ -277,6 +291,7 @@ mod tests {
             json!({"key": "a/b"}),
             json!({"key": "a", "at": null, "many": [], "one": "b"}),
             json!({"key": "a", "at": "2026-12-25T09:30:00Z", "many": [0, 7]}),
+            json!({"key": "a", "pair": [1, "x"]}),
         ] {
             assert_eq!(misfit(&schema, &good), None, "{good}");
         }
@@ -288,6 +303,9 @@ mod tests {
             (json!({"key": "a", "many": [1, -1]}), "/many/1"),
             (json!({"key": "a", "one": "c"}), "/one"),
             (json!({"key": "a", "new": 1}), "/new"),
+            (json!({"key": "a", "pair": [1]}), "`minItems`"),
+            (json!({"key": "a", "pair": [1, "x", 2]}), "`maxItems`"),
+            (json!({"key": "a", "pair": ["x", 1]}), "/pair/0"),
         ] {
             let said = misfit(&schema, &bad).unwrap_or_default();
             assert!(said.contains(why), "{bad}: {said:?}");

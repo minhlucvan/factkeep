@@ -474,6 +474,7 @@ dependencies = [
  "hmac",
  "pollster",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

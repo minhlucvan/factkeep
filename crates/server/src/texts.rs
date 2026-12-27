@@ -368,7 +368,7 @@ impl Page<'_> {
         let own = list(&view["versions"]).iter().find(|one| one["version"] == view["version"]);
         lines.push(format!("made by: {}", own.map_or("someone".into(), |one| wrote(&one["wrote"]))));
         lines.push(format!("recorded: {}", word(&view["recorded_at"])));
-        let made = app::made(self.caller, &format!("key={}", encoded(key)))?;
+        let made = json!(app::made(self.caller, &app::key(key)?)?);
         if let Some(made) = list(&made["made"]).iter().find(|one| one["version"] == view["version"]) {
             let task = page_of(word(&made["task"]));
             let (title, by) = (short(word(&made["title"])), name(word(&made["by"])));

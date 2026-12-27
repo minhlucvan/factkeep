@@ -18,12 +18,14 @@ use crate::seal::{Trust, digest, secret};
 /// A request that cannot be answered, in words for the person.
 #[derive(Debug)]
 pub struct Refusal {
+    /// The status of HTTP.
     pub status: u16,
+    /// What is wrong, and what to do.
     pub problem: String,
 }
 
 impl Refusal {
-    pub fn new(status: u16, problem: impl Into<String>) -> Self {
+    pub(crate) fn new(status: u16, problem: impl Into<String>) -> Self {
         Self { status, problem: problem.into() }
     }
 }

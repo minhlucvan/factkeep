@@ -143,6 +143,48 @@ test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 402 filtered out
 
 A first form of this test failed too, before and after the change, because it measured something else: each request of an agent took 7 ms, so all of them were done while the page was saved. Now each one takes a second.
 
+**3.1 Actions.** `cargo test -p factkeep --test server actions::`, before there was any code:
+
+```text
+test actions::a_claim_needs_the_name_of_a_program ... FAILED
+test actions::a_role_is_looked_at_before_anything_else ... FAILED
+test actions::an_action_that_does_not_exist ... FAILED
+test actions::a_task_from_its_beginning_to_its_end ... FAILED
+test actions::a_run_is_started_skipped_and_stopped ... FAILED
+test actions::a_tool_is_asked ... FAILED
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+Two of them had a mistake of their own, mended since. The one about roles asked for an agent with the role `approve`, which no key can have, so it stopped there and never showed its own red. The one about names sent a name.
+
+**3.2 Reads of tasks and people, with the mark.** `cargo test -p factkeep --test server reads::`, before there was any code:
+
+```text
+test reads::every_read_has_a_mark_and_refuses_what_it_does_not_know ... FAILED
+only 0 reads are described
+test reads::the_tasks_are_read ... FAILED
+test reads::a_read_that_brings_nothing_new_is_empty ... FAILED
+test reads::the_people_and_their_keys_are_read ... FAILED
+test reads::a_good_mark_opens_nothing ... FAILED
+test reads::the_runs_and_playbooks_are_read ... FAILED
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+**3.2 Reads of pages.** The same command, before there was any code for them:
+
+```text
+test reads::what_a_page_was_and_who_made_it_is_read ... FAILED
+test reads::names_and_favourites_are_read ... FAILED
+test reads::a_page_is_read_and_a_yes_changes_its_mark ... FAILED
+test reads::what_waits_and_one_file_are_read ... FAILED
+test starting::no_agent_comes_in_before_a_yes ... FAILED
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+The check of the answers did not know lists of a fixed length (`prefixItems`, `minItems`, `maxItems`), and said so. It learned them with a test of its own.
+
+`protocol::a_new_field_disturbs_nobody` failed once with `Connection reset by peer`: its stand-in for a server closed before it had read the whole request. Now it reads all of it.
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
@@ -159,9 +201,19 @@ xtask exit 0 17 passed 0 failed 0 ignored
 factkeep exit 0 511 passed 0 failed 33 ignored
 ```
 
+3.1, and 3.2 without `id`, on 27 December 2026, after `add-past-views` (8251294) was merged in. `cargo clippy --offline --workspace --all-targets -- -D warnings` said nothing, and `cargo xtask check` had no failure. `cargo test --offline --no-fail-fast -p NAME` for each crate that changed:
+
+```text
+factkeep-conformance 3 passed 0 failed
+factkeep-review 94 passed 0 failed
+factkeep-server 32 passed 0 failed
+factkeep 530 passed 0 failed
+xtask 34 passed 0 failed
+```
+
 ## Not run
 
-- Parts 3, 4, 5 and 7, and 6.3: they are not built.
+- The pages by `id` in 3.2, from 3.3 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
 - The walks in a real browser, which are among the ignored tests.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

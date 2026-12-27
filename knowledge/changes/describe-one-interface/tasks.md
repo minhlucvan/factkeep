@@ -20,8 +20,8 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 
 ## 3. Reads and actions
 
-- [ ] 3.1 The way of an action: role, content, answer, refusal. With it the actions of tasks, runs and tools, which only call the team. Files: `crates/server/src/api/actions.rs`, `crates/server/src/api/actions/work.rs`, `crates/server/src/api/table.rs`. Test: `actions::`
-- [ ] 3.2 Reads of pages, tasks and people, with `ETag`, `id` and `key`. Files: `crates/server/src/api/reads.rs`, `crates/server/src/api/reads/*`, `crates/server/src/api/mark.rs`, `crates/server/src/api/table.rs`. Test: `reads::`
+- [x] 3.1 The way of an action: role, content, answer, refusal. With it the actions of tasks, runs and tools, which only call the team. Files: `crates/server/src/api/actions.rs`, `crates/server/src/api/actions/work.rs`, `crates/server/src/api/table.rs`. Test: `actions::`
+- [ ] 3.2 Reads of pages, tasks and people, with `ETag`, `id` and `key`. Files: `crates/server/src/api/reads.rs`, `crates/server/src/api/reads/*`, `crates/server/src/api/mark.rs`, `crates/server/src/api/table.rs`. Test: `reads::`. Done without `id`, which waits for `keep-identity`. `rows` and `ask/rows` are lists and come with 3.3
 - [ ] 3.3 `complete`, `next`, `upto` and `unreadable`, for every list. Files: `crates/server/src/api/lists.rs`, `crates/server/src/listing.rs`, `crates/server/src/trash.rs`, `crates/server/src/day.rs`. Test: `lists::`, with a change between any two parts
 - [ ] 3.4 The nearest right name. The rule itself, `nearest`, comes with `describe-properties`. Files: `crates/server/src/refused.rs`. Test: `names::`, with a second space
 - [ ] 3.5 The other actions: pages, questions, views, keys, joining, members. Files: `crates/server/src/api/actions/pages.rs`, `crates/server/src/api/actions/people.rs`, `crates/server/src/api/table.rs`. Test: `actions::`, the same change in four ways

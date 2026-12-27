@@ -9,9 +9,10 @@ use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::routing::post;
-use factkeep_contract::{Artifact, At, Author, Key, MAX_NAME, Review};
+use factkeep_contract::{Artifact, At, Author, Key, MAX_NAME, Review, Timestamp};
 use factkeep_team::approved_version;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
@@ -201,24 +202,66 @@ fn theirs(server: &Server, caller: &Caller) -> Result<Vec<KeyLine>, Refused> {
     Ok(lines)
 }
 
-/// The computers and agents of whoever asks, with the agents of a computer below it.
+/// The computers and agents of whoever asks.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Logins {
+    /// Each computer, with the agents that logged in there.
+    logins: Vec<ComputerLogin>,
+    /// The agents that logged in without a computer.
+    agents: Vec<AgentLogin>,
+}
+
+/// The login of one computer.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ComputerLogin {
+    /// Names the login, such as to end it.
+    id: String,
+    /// `computer`, or `person` for a key of one's own.
+    kind: &'static str,
+    /// The person.
+    name: Key,
+    /// What the computer calls itself.
+    computer: Option<String>,
+    made_at: Timestamp,
+    /// When it ends by itself.
+    ends_at: Option<Timestamp>,
+    agents: Vec<AgentLogin>,
+}
+
+/// The login of one agent.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AgentLogin {
+    /// Names the login, such as to end it.
+    id: String,
+    /// Such as `agents/writer`.
+    name: Key,
+    made_at: Timestamp,
+}
+
 pub(crate) fn logins(server: &Server, caller: &Caller) -> Result<Value, Refused> {
+    Ok(json!(login_list(server, caller)?))
+}
+
+pub(crate) fn login_list(server: &Server, caller: &Caller) -> Result<Logins, Refused> {
     let (agents, computers): (Vec<_>, Vec<_>) =
         theirs(server, caller)?.into_iter().partition(KeyLine::is_agent);
-    let shown = |of: &dyn Fn(&KeyLine) -> bool| -> Vec<Value> {
+    let shown = |of: &dyn Fn(&KeyLine) -> bool| -> Vec<AgentLogin> {
         let own = agents.iter().filter(|line| of(line));
-        own.map(|line| json!({"id": line.id, "name": line.name, "made_at": line.made_at})).collect()
+        own.map(|line| AgentLogin { id: line.id.clone(), name: line.name.clone(), made_at: line.made_at })
+            .collect()
     };
     let is_below = |line: &KeyLine, computer: &KeyLine| line.parent.as_ref() == Some(&computer.id);
     let direct = shown(&|line| !computers.iter().any(|computer| is_below(line, computer)));
-    let logins = computers.iter().map(|computer| {
-        json!({
-            "id": computer.id, "kind": computer.kind(), "name": computer.name, "computer": computer.computer,
-            "made_at": computer.made_at, "ends_at": computer.ends_at,
-            "agents": shown(&|line| is_below(line, computer)),
-        })
+    let logins = computers.iter().map(|computer| ComputerLogin {
+        id: computer.id.clone(),
+        kind: computer.kind(),
+        name: computer.name.clone(),
+        computer: computer.computer.clone(),
+        made_at: computer.made_at,
+        ends_at: computer.ends_at,
+        agents: shown(&|line| is_below(line, computer)),
     });
-    Ok(json!({"logins": logins.collect::<Vec<_>>(), "agents": direct}))
+    Ok(Logins { logins: logins.collect(), agents: direct })
 }
 
 #[derive(Deserialize)]

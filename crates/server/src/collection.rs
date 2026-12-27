@@ -8,7 +8,8 @@ use factkeep_review::{
     Column, Field, FieldValue, Group, PageRow, arranged, columns, fields, repeats, with_field,
 };
 use factkeep_team::shapes::Role;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::caller::Caller;
@@ -106,7 +107,7 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
         let most = if many == 1 && groups[0].name.is_none() { MOST_IN_ONE } else { MOST_ROWS };
         let hide = |field: &str| view.hide.iter().any(|hidden| hidden == field);
         let told = |row: &PageRow<'_>| {
-            let mut told = pages.get(row.key).map(Line::told).unwrap_or_default();
+            let mut told = json!(pages.get(row.key).map(Line::told));
             told["key"] = json!(row.key);
             told["fields"] = values(row.fields.iter().filter(|field| !hide(&field.name)));
             told
@@ -165,15 +166,29 @@ fn told_column(column: &Column, empty: bool) -> Value {
 }
 
 fn values<'a>(fields: impl Iterator<Item = &'a Field>) -> Value {
-    fields.map(|field| (field.name.clone(), told(&field.held))).collect::<Map<_, _>>().into()
+    fields.map(|field| (field.name.clone(), json!(told(&field.held)))).collect::<Map<_, _>>().into()
 }
 
-pub(crate) fn told(held: &FieldValue) -> Value {
+/// What a property holds.
+#[derive(JsonSchema, PartialEq, Serialize)]
+#[serde(untagged)]
+pub(crate) enum PropertyValue {
+    Nothing(()),
+    One(String),
+    Many(Vec<String>),
+    /// Something that only the text of the page can say.
+    AsIs {
+        /// As it is written.
+        as_is: String,
+    },
+}
+
+pub(crate) fn told(held: &FieldValue) -> PropertyValue {
     match held {
-        FieldValue::Nothing => Value::Null,
-        FieldValue::One(word) => json!(word),
-        FieldValue::Many(words) => json!(words),
-        FieldValue::AsIs(text) => json!({"as_is": text}),
+        FieldValue::Nothing => PropertyValue::Nothing(()),
+        FieldValue::One(word) => PropertyValue::One(word.clone()),
+        FieldValue::Many(words) => PropertyValue::Many(words.clone()),
+        FieldValue::AsIs(text) => PropertyValue::AsIs { as_is: text.clone() },
     }
 }
 
@@ -284,7 +299,7 @@ pub(crate) fn set_field(
             with_field(&text, name, &wanted).map_err(|problem| Refused::invalid(problem.to_string()))?;
         let mut version = Some(record.version);
         if held != wanted {
-            let stands = told(&held);
+            let stands = json!(told(&held));
             if stands != *was {
                 let message =
                     "someone else changed this value while you did: look at theirs, and choose again";

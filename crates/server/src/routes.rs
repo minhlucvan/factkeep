@@ -16,12 +16,12 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, post};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, PROTOCOL, Records, Scan, Since};
-use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError, Timestamp, document_type};
+use factkeep_contract::{At, CommitId, Key, Page, Store, Timestamp, document_type};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, Claimed, CloseQuestion, ForPerson, GiveUp,
-    Held, Inbox, Judge, Keep, MakeWork, PlaybooksAsk, Push, Queried, Query, Reply, Role, RunsAsk, Skip,
-    Start, Stop, TipsAsk, TriggerAsk, Who,
+    Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, CloseQuestion, ForPerson, GiveUp, Inbox,
+    Judge, Keep, MakeWork, PlaybooksAsk, Push, Queried, Query, Reply, Role, RunsAsk, Skip, Start, Stop,
+    TipsAsk, TriggerAsk, Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -32,10 +32,10 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
+use crate::api::actions::work;
 use crate::api::table;
 use crate::caller::{Caller, enter};
 use crate::load::Place;
-use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
 use crate::{Server, app, body, day, log, login, members, protocol, space, web};
@@ -186,7 +186,7 @@ async fn start_text(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Value> {
+) -> Answered<app::StartText> {
     let address = space::address(&server, request.headers(), &caller.key.workspace);
     let ask = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
@@ -428,10 +428,12 @@ where
     Ok(Json(caller.run(&server, move |caller| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
 }
 
-#[derive(Default, Deserialize)]
+/// Asks for the inbox.
+#[derive(Default, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
-struct InboxAsk {
-    wait: u64,
+pub(crate) struct InboxAsk {
+    /// For how many seconds to wait until a task is ready, 60 at most.
+    pub(crate) wait: u64,
 }
 
 async fn inbox(
@@ -440,13 +442,18 @@ async fn inbox(
     request: Request,
 ) -> Answered<Inbox> {
     let InboxAsk { wait } = body::json(request.into_body()).await?;
-    let mut inbox = inbox_after(&server, &caller, wait).await?;
+    Ok(Json(inbox_of(&server, &caller, wait).await?))
+}
+
+/// The inbox, and for the login of a computer what waits for its person.
+pub(crate) async fn inbox_of(server: &Arc<Server>, caller: &Caller, wait: u64) -> Result<Inbox, Refused> {
+    let mut inbox = inbox_after(server, caller, wait).await?;
     if caller.key.kind() == "computer" {
-        let own = Arc::clone(&server);
-        inbox.person = caller.run(&server, move |caller| waits_for_the_person(&own, caller)).await?;
+        let own = Arc::clone(server);
+        inbox.person = caller.run(server, move |caller| waits_for_the_person(&own, caller)).await?;
         inbox.decide_at = inbox.person.is_some().then(|| "/".into());
     }
-    Ok(Json(inbox))
+    Ok(inbox)
 }
 
 /// The login of a computer decides nothing, but its person may, on the page.
@@ -536,44 +543,19 @@ async fn news<T: Send + 'static>(
     }
 }
 
-/// A claim, and for an agent the approved version that it works as.
-#[derive(Serialize)]
-struct Yours {
-    #[serde(flatten)]
-    claimed: Claimed,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    you: Option<Own>,
-}
-
 async fn claim(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Option<Yours>> {
-    if !caller.named {
-        return Err(Refused::invalid(
-            "a claim needs the name of your program, or another one with the same key could take it: send the header \
-             `X-Factkeep-Instance` with a name that each run chooses once, such as `run-7f3a`",
-        ));
-    }
+) -> Answered<Option<work::Yours>> {
+    work::has_a_name(&caller)?;
     let asks = caller.clone();
-    let claimed = team(server, asks, request, |space, who, ask: ClaimAsk| {
-        let claimed = block_on(space.team.claim(who, &ask))?;
-        Ok(claimed.map(|claimed| Yours { you: Own::of(space, &claimed.task), claimed }))
-    })
-    .await?;
+    let claimed =
+        team(server, asks, request, |space, who, ask: ClaimAsk| work::take(space, who, &ask)).await?;
     if claimed.0.is_some() {
         caller.took().await;
     }
     Ok(claimed)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RenewAsk {
-    held: Held,
-    #[serde(default)]
-    minutes: Option<u32>,
 }
 
 async fn renew(
@@ -581,7 +563,7 @@ async fn renew(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> impl IntoResponse {
-    team(server, caller, request, |space, who, RenewAsk { held, minutes }| {
+    team(server, caller, request, |space, who, work::RenewAsk { held, minutes }| {
         block_on(space.team.renew(who, &held, minutes))
     })
     .await
@@ -592,11 +574,7 @@ async fn assign(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> impl IntoResponse {
-    team(server, caller, request, |space, who, ask: Assign| {
-        few_tasks(ask.tasks.len())?;
-        block_on(space.team.assign(who, &ask))
-    })
-    .await
+    team(server, caller, request, |space, who, ask: Assign| work::make(space, who, &ask)).await
 }
 
 async fn push(
@@ -604,22 +582,7 @@ async fn push(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> impl IntoResponse {
-    team(server, caller, request, |space, who, ask: Push| {
-        few_parts(&ask)?;
-        // The engine would make a proposal of it and say yes. Whoever asks for more must hear no, as everywhere else.
-        let more = |fact: &&Value| fact["set"]["status"].as_str().is_some_and(|status| status != "proposed");
-        if who.role < Role::Approve
-            && let Some(fact) = ask.facts.iter().find(more)
-        {
-            return Err(StoreError::NotAllowed(format!(
-                "your key may only propose, so leave the status of {} out",
-                fact["key"]
-            ))
-            .into());
-        }
-        block_on(space.team.push(who, &ask))
-    })
-    .await
+    team(server, caller, request, |space, who, ask: Push| work::take_in(space, who, &ask)).await
 }
 
 async fn ask(
@@ -724,10 +687,12 @@ async fn playbooks(
         .await
 }
 
-#[derive(Deserialize)]
+/// Names one.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct PlaybookAsk {
-    key: Key,
+pub(crate) struct PlaybookAsk {
+    /// Its key, such as `sales/playbooks/win`.
+    pub(crate) key: Key,
 }
 
 async fn playbook(
@@ -747,10 +712,12 @@ async fn runs(
     team(server, caller, request, |space, who, ask: RunsAsk| block_on(space.team.runs(who, &ask))).await
 }
 
-#[derive(Deserialize)]
+/// Names one.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct RunAsk {
-    run: Key,
+pub(crate) struct RunAsk {
+    /// The run.
+    pub(crate) run: Key,
 }
 
 async fn run(
@@ -801,12 +768,15 @@ async fn query(
     team(server, caller, request, |space, who, ask: Query| block_on(space.team.query(who, &ask))).await
 }
 
-#[derive(Deserialize)]
+/// Asks how far a question to a tool is.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct QueriedAsk {
-    task: Key,
+pub(crate) struct QueriedAsk {
+    /// The task that the question got.
+    pub(crate) task: Key,
+    /// For how many seconds to wait until it is over, 60 at most.
     #[serde(default)]
-    wait: u64,
+    pub(crate) wait: u64,
 }
 
 /// Asks what the triggers of some bundles ask, as the one who calls. The server never does so by itself, because only a
@@ -839,10 +809,12 @@ pub(crate) async fn queried_after(
     news(server, caller, wait, Queried::is_over, look).await
 }
 
-#[derive(Deserialize)]
+/// Names one.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct TaskAsk {
-    task: Key,
+pub(crate) struct TaskAsk {
+    /// The task.
+    pub(crate) task: Key,
 }
 
 async fn task(

@@ -36,8 +36,8 @@ An action has an address of its own, and not one address for all with the action
 | `changes`: `since`, `limit`: what changed, by whom | the lists in `/v1/team/changed` and `/api/activity` | `routes.rs`, `app.rs` |
 | `links`, `stale`: by `id` or `key` | nothing | `save-the-index` |
 | `tasks`, `task`, `inbox` | `/v1/team/board`, `/v1/team/task`, `/api/chain`, `/v1/team/inbox` | `routes.rs`, `app.rs` |
-| `agents`, `members` | `/v1/team/agents`, `/api/agents`, `/v1/members` | `members.rs`, `app.rs` |
-| `tips` | `/v1/team/tips`, `/api/tips`, `/api/doubts` | `app.rs` |
+| `agents`, `members` | `/v1/team/agents`, `/api/agents`, `/v1/members` | `members.rs`, `app.rs`. What an agent works on now is in `tasks` with the stage `claimed` |
+| `tips`, with `doubted` | `/v1/team/tips`, `/api/tips`, `/api/doubts` | `app.rs`. Whose an agent is stands in `agents`, and a version that waits is read by its number |
 | `playbooks`, `playbook`, `runs`, `run` | the same four below `/v1/team/`: `/v1/team/playbooks`, `/v1/team/playbook`, `/v1/team/runs`, `/v1/team/run` | `routes.rs` |
 | `plugins`, `tools`, `tool-answer`: `task`, `wait` | `/api/plugins`, `/v1/team/tools`, `/v1/team/queried` | `app.rs`, `routes.rs` |
 | `favourites`: only for a person with their own key or browser | `/api/favourites` | `favourites.rs` |
@@ -87,7 +87,8 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 
 ## Answers
 
-- **An action answers shortly:** `commit`, and for each page `id`, `key`, `version`. Then what this action alone has to say, such as `joined` or `suggested`. The content is read with a read. So an answer stays below 64 KB and can be kept.
+- **An action answers shortly:** `commit`, and for each page `id`, `key`, `version`. Then what this action alone has to say, such as `joined` or `suggested`. The content is read with a read. So an answer stays below 64 KB and can be kept. `commit` is the newest commit of the space, and what the action wrote is in it or before it.
+- **One action gives content:** `task.claim` hands over the task with its tips and the instructions of the agent, because no read has these, and a second question would cost each agent a round. With instructions of 40,000 characters it can be larger than 64 KB, so 4.2 must keep it in another way.
 - **A page** is always `id`, `key`, and `version` where one is meant. `moved_from` comes only if a read used an older address. A change by an older address is refused, as `keep-identity` says, because the rights hang on the address. The refusal is `moved`, with the `id` and the new `key`. With an `id`, the server finds the address of now first and then checks the rights there. If a new page took the older address, that address means the new page.
 - **An `id`** looks like `F1042-3-K9F2`. The capital shows that it is no key. Each fact has one, except an edit in a vault that is not committed yet, so it can be missing. In `rests_on` it is worked out for the answer: only key and version are stored.
 - **In a past view,** `key`, `rests_on` and `moved_from` are those of that date. Nothing tells of a later move.
@@ -101,11 +102,16 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 - **An unknown name** gives `unknown_name` with `name`, `kind` and `nearest`. Near means: the same after folding capitals and accents, or at most two letters away and at most a third of the word. Two letters that changed places count as one. It is one pure function, `nearest` in `crates/core`, and it comes from `describe-properties`. An unknown field of a request goes the same way, with the fields that the type has.
 - A property that a page does not have is a hint, and no refusal: see `describe-properties`.
 
+- **`page` has two parts:** `review` for any fact, with all that a person needs to judge one version, and `text` for a page in Markdown, with its words as they are stored, the form for the editor and what of it still holds. Both are made for the same version. The older pages had an address for each.
+- **`waiting`** gives what waits for a person, and in `yours` what became of the work of whoever asks.
+
 ## Marks for reads
 
 The `ETag` is a hash of the answer. The version of the page is not enough: a yes, a comment, a new title of a linked page and a moved source all change the answer and not the version.
 
 So this saves the way over the line and not the work. The hash is made from the answer each time. Nobody remembers it for a commit, because an answer also depends on the role and on the time, such as a day to look again. If measuring shows that this costs too much, we look again.
+
+A read refuses a name behind `?` that it does not have, like an action. Only `me` and `spaces`, which are older than the table, pass over it as before.
 
 `Cache-Control: no-store` stays. The other way, `no-cache`, asks each time too, but lets the browser write the page to its disk. So the client keeps answer and mark in memory, and sends the mark itself.
 
