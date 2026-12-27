@@ -13,6 +13,7 @@ mod day;
 mod door;
 mod folder;
 mod frame;
+mod holding;
 mod journey;
 mod news;
 mod parts;

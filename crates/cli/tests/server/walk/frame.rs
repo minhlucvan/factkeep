@@ -91,7 +91,7 @@ impl Tab {
 
     /// What admin suggests from the folder of the shop, and after a yes its pages.
     #[track_caller]
-    fn folder(&self, address: &str, is_approved: bool) -> String {
+    pub(super) fn folder(&self, address: &str, is_approved: bool) -> String {
         let admin = self.door.folder().key(address, "agents/admin", "work").1;
         let parts = json!([{"path": "buying", "to": "buying", "files": 1}]);
         let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": parts}});

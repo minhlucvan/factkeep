@@ -11,18 +11,18 @@ pub(super) const TEXT: &str = "document.querySelector('#doc [contenteditable=tru
 const PAGE: &str =
     "---\nprice: 3.20 # euros\nicon: leaf\n---\n# Green tea\n\nMild and light.\n\nKeep it dry.\n";
 
-fn text_of(tab: &Tab, key: &str) -> String {
+pub(super) fn text_of(tab: &Tab, key: &str) -> String {
     let read = tab.post("/v1/store/get", &json!({"keys": [key], "at": "latest"}));
     read["records"][0]["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned()
 }
 
-fn version_of(tab: &Tab, key: &str) -> u64 {
+pub(super) fn version_of(tab: &Tab, key: &str) -> u64 {
     let read = tab.post("/v1/store/get", &json!({"keys": [key], "at": "latest"}));
     read["records"][0]["version"].as_u64().unwrap()
 }
 
 /// Someone else puts another text there.
-fn others_write(tab: &Tab, key: &str, text: &str) {
+pub(super) fn others_write(tab: &Tab, key: &str, text: &str) {
     let other = tab.door.folder().key(&tab.space(), "people/ben", "work").1;
     let page = json!({"key": key, "saw": version_of(tab, key), "artifact": {"_artifact": {"title": "Green tea", "body": {"markdown": text}}}});
     tab.post_as(&other, "/v1/team/push", &json!({"artifacts": [page]}));
@@ -30,7 +30,7 @@ fn others_write(tab: &Tab, key: &str, text: &str) {
 
 /// Letters stand out from their ground, and what one presses is large enough, on a wide window and on a phone.
 #[track_caller]
-fn can_be_read(tab: &mut Tab) {
+pub(super) fn can_be_read(tab: &mut Tab) {
     for scheme in ["light", "dark"] {
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
@@ -52,7 +52,7 @@ fn a_tea() -> Tab {
 }
 
 impl Tab {
-    fn space(&self) -> String {
+    pub(super) fn space(&self) -> String {
         let server = self.door.server();
         let server: &Server = server.as_ref().unwrap();
         let me = server.with(&self.key, "GET", "/v1/me", b"").is(200).json();
@@ -60,13 +60,13 @@ impl Tab {
     }
 
     #[track_caller]
-    fn opens(&mut self, key: &str) {
+    pub(super) fn opens(&mut self, key: &str) {
         self.go(&format!("/pages?in={}", key.replace('/', "%2F")), &format!("{TEXT} !== null"));
     }
 
     /// Puts the cursor behind the last letter of the part with these words, as a click does.
     #[track_caller]
-    fn cursor_behind(&mut self, words: &str) {
+    pub(super) fn cursor_behind(&mut self, words: &str) {
         let find = format!("[...{TEXT}.children].find((it) => it.textContent.trim() === {})", json!(words));
         self.until(&format!("{find} !== undefined"));
         self.run(&format!(
@@ -76,13 +76,13 @@ impl Tab {
     }
 
     #[track_caller]
-    fn saved(&mut self, key: &str, wanted: &str) {
+    pub(super) fn saved(&mut self, key: &str, wanted: &str) {
         self.until("document.querySelector('#saved').textContent === 'Saved'");
         assert_eq!(text_of(self, key), wanted);
     }
 
     #[track_caller]
-    fn presses(&mut self, name: &str) {
+    pub(super) fn presses(&mut self, name: &str) {
         // The side has buttons of the same kind for each page.
         let find = format!(
             "[...document.querySelectorAll('#main button, [role=menuitem]')].find((it) => (it.ariaLabel ?? it.innerText).trim().startsWith({}))",
@@ -94,7 +94,7 @@ impl Tab {
     }
 
     #[track_caller]
-    fn sees(&mut self, words: &str) {
+    pub(super) fn sees(&mut self, words: &str) {
         self.until(&format!("document.querySelector('#main').innerText.includes({})", json!(words)));
     }
 }
