@@ -173,10 +173,48 @@ export type Block = { n?: number | null; text: string; marks: Mark[] } & (
   | { shape: "code"; problem?: string | null }
   | { shape: "table"; heading: string | null; columns: string[]; rows: string[][] }
   | { shape: "chart"; label: string; value: string; table: number; points: [string, number][]; line: boolean }
-);
+) &
+  Partial<Changes>;
+
+/** A part of a text, from one place in it to another. */
+export type Part = [from: number, to: number];
+/** What became of a block since an older version, as the server compared the two. One that is the same says nothing. */
+export type Changes = {
+  change: "new" | "gone" | "changed";
+  /** Of a text: what is new in it, and how it was with what is gone from it. */
+  ins: Part[];
+  was: { text: string; marks: Mark[]; del: Part[] };
+  /** Of a table: each cell that changed by its row and column, with what stood there. */
+  cells: [row: number, column: number, was: string][];
+  new_rows: number[];
+  gone_rows: string[][];
+  new_columns: number[];
+  gone_columns: string[];
+  reordered: string | null;
+  /** Of a chart. */
+  other_table: boolean;
+  drawn_before: string | null;
+};
+/** What a comparison of two versions says, in the answer about a page and in that about a file of one. */
+export type Comparison = {
+  blocks?: Block[] | null;
+  /** Why not everything that changed has a mark. */
+  not_compared?: string | null;
+  /** What the source says and the blocks do not. */
+  left_out?: string[] | null;
+  /** What changed besides the text. */
+  also?: { name: string; was: string; now: string }[] | null;
+  /** The first lines that changed in the source of a page that is drawn in a frame. */
+  source?: { lines: Block[]; total: number } | null;
+  too_large?: boolean | number | null;
+  /** Of a file: what became of all of it. */
+  change?: Changes["change"] | null;
+  /** The older version. Without one, nothing was compared. */
+  since?: number | null;
+};
 
 /** `GET /v1/page/file`: one file of a page that is a folder. `left_out` is what the source says and the blocks do not. */
-export type TextFile = { path: string; show: string; size?: number; too_large?: boolean; left_out?: string[]; blocks?: Block[]; change?: unknown; source?: unknown; not_compared?: unknown };
+export type TextFile = { path: string; show: string; size?: number; too_large?: boolean; left_out?: string[]; blocks?: Block[] } & Pick<Comparison, "change" | "source" | "not_compared">;
 
 /** `POST /v1/do/key.add`: a key for a person. `secret` stands only here. */
 export type KeyMade = { secret: string };

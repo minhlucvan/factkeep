@@ -210,12 +210,23 @@ fn of_the_rest() -> Value {
     let laptop = server.post(&ana, "/v1/login/computer", &json!({"computer": "laptop"})).is(200).json();
     let laptop = laptop["secret"].as_str().unwrap();
     server.post(laptop, "/v1/login/agent", &json!({"as": "agents/helper"})).is(200);
+    let logins = ask(&server, "/v1/logins");
+    for (saw, text, price) in [(Value::Null, "short", "1.20"), (json!(1), "long", "1.50")] {
+        let role =
+            format!("# Role\n\nWrites {text} texts.\n\n| Tea | Price |\n| --- | --- |\n| Zhu | {price} |\n");
+        let files = json!({"AGENTS.md": keep(&server, &ana, &role)});
+        let handbook = json!({"_artifact": {"title": "The writer", "body": {"folder": files}}});
+        let one = json!({"key": "agents/writer", "saw": saw, "artifact": handbook});
+        server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+    }
+    let compared = ask(&server, "/v1/page/file?key=agents/writer&version=2&since=1&path=AGENTS.md");
     json!({
         "keys": keys,
         "made_key": made_key,
         "activity": activity,
         "tips": ask(&server, "/api/tips?scope="),
-        "logins": ask(&server, "/v1/logins"),
+        "compared": compared,
+        "logins": logins,
     })
 }
 

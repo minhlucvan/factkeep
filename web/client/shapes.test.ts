@@ -86,6 +86,21 @@ const samples = /* samples */ {
       { "n": 1, "shape": "paragraph", "text": "Writes short texts.", "marks": [] }
     ]
   },
+  "compared": {
+    "path": "AGENTS.md", "size": 1, "change": "changed", "left_out": [], "show": "text", "not_compared": null,
+    "blocks": [
+      { "n": 0, "shape": "heading", "level": 1, "text": "Role", "marks": [] },
+      {
+        "n": 1, "shape": "paragraph", "text": "Writes long texts.", "marks": [], "change": "changed", "ins": [[7, 11]],
+        "was": { "text": "Writes short texts.", "marks": [], "del": [[7, 12]] }
+      },
+      {
+        "n": 2, "shape": "table", "text": "", "marks": [], "heading": "Role", "columns": ["Tea", "Price"],
+        "rows": [["Zhu", "1.50"]], "change": "changed", "cells": [[0, 1, "1.20"]], "new_rows": [], "gone_rows": [],
+        "new_columns": [], "gone_columns": [], "reordered": null
+      }
+    ]
+  },
   "start": { "agent": "agents/writer", "text": "Be the agent writer." },
   "computer": { "computer": "laptop", "ends_at": "2026-02-06T09:10:00Z" },
   "nameless": { "computer": null, "ends_at": "2026-02-06T09:10:00Z" },
@@ -518,6 +533,7 @@ const samples = /* samples */ {
   at_work: AtWork;
   beginning: Beginning;
   book: TextFile;
+  compared: TextFile;
   start: StartText;
   computer: Computer;
   nameless: Computer;
