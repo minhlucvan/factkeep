@@ -40,6 +40,7 @@
 .steps .mates li {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 4px 12px;
   padding: 9px 0;
   overflow-wrap: anywhere;
