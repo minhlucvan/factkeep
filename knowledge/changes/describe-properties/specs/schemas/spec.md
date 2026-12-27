@@ -42,6 +42,14 @@ An approved rule SHALL be able to name properties that a page needs before a yes
 - **WHEN** the rule comes after the yes
 - **THEN** the page is still approved, and the next version needs the property
 
+### Requirement: A move is no way around a gate
+An approved page that moves to a place whose rule it does not fulfil SHALL keep its yes, and MUST say what is missing. The person SHALL be told before the move. An agent MUST NOT make such a move.
+
+#### Scenario: An approved page comes into a place with a rule
+- **GIVEN** a page that was approved without a supplier, and a folder whose rule asks for one
+- **WHEN** an agent, and then a person, moves the page there, alone and with the folder around it
+- **THEN** the agent is refused with the reason. The person is told what is missing, and after the move the page is approved, says so, and its next version needs the supplier
+
 ### Requirement: A type can ask for properties before a yes
 The approved rule of a type SHALL count for all its pages. If the folder has one too, both SHALL count. The page MUST show beside the yes which type it has, where from, and whether that differs from the last yes.
 

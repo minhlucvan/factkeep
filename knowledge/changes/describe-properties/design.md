@@ -234,9 +234,12 @@ A model with 100,000 random numbers in five ways of writing gave no false alarm,
 | The name of a property, its order, a limit | Stays | |
 | The unit, the kind, the word of a choice, or which word a property has | Stays, because the page is the same | **"This was approved as 1.50 EUR and reads 1.50 USD now"** |
 | The type of the page by its folder or by a move | Stays | "This was approved as a product" |
-| The gate of the type | Stays. The next version needs it | |
+| The gate of the type or the folder | Stays. The next version needs it | |
+| An approved page moves to a place whose gate it does not fulfil | Stays, as for a gate that comes later | "Approved before it came here. A supplier is missing" |
 
 For the fourth line the page is read with the type as of the yes, and with the type of now. It is worked out when one page is opened, and not in lists. Without it, anyone who may write could turn an approved price into another one, and no page would show a new version. This is true for the properties of folders today.
+
+**A move is no way around a gate.** A person may move an approved page to such a place, and is told before what is missing. An agent is refused: else it could have a page approved where nobody asks for a supplier, and then put it where everyone trusts that one is there. In a place with power the move asks for a new yes anyway, and that one meets the gate.
 
 **A gate of a type is no wall against an agent.** An agent can write another word into `type`, and then the gate of that type counts. The person who says yes sees the type, where it comes from, and what it was at the last yes. Whoever wants a wall puts the gate on the folder: it holds for all pages in it, whatever their type is. If both have one, both count.
 
@@ -252,15 +255,13 @@ The numbers in TYPES.md compare two ways in SQL. Neither was compared with the l
 
 ## 13. Who writes which file
 
-Proposed to the session of `keep-one-tree` and not answered yet.
+Agreed with the session of `keep-one-tree`. The list has one home, section 9 of the design there. In short: the tree, the ids, power and links between facts are theirs. Properties, collections, rules, types, ties, numbers and links in words are ours. In `lib.rs` of both crates and in `shapes.rs` each adds its own lines.
 
-| | Files |
-| --- | --- |
-| `keep-one-tree` | `crates/contract/src/{tree,access,address,store,fact,wire,review,moves}.rs`, `crates/core/src/{sources,staleness,past,surface,power,scopes}.rs`, `crates/core/src/artifact/standing.rs` |
-| This change | `crates/contract/src/{property,collection,rules,types}.rs`, `crates/core/src/{fields,hints,nearest,shape,collections,types,ties,numbers}.rs` with their folders, `crates/core/src/editing/links.rs` |
-| Both, one line at a time in a commit of its own | `lib.rs` of both crates, `crates/contract/tests/shapes.rs` |
-
-Its task 3.2 names `collection.rs`, and the word `types` belongs into `power.rs`. One of us does each, and never both. The rule for the type of a page takes "what does this address mean" as an argument, so part 7 and 8 wait for no store.
+- They put `types/` among the places with power, in their 1.5. We need no change there.
+- A reference to a type is their pointer to an item without a version, from their 1.4. Until it is there, 7.1 waits with `to` and `gives`, and with nothing else.
+- `Tree` says what an address means, and who else stood there. We take that as an argument, so 7.2 waits for no store.
+- We write the call in the try of a move that says what happens to types and gates, after their 3.4.
+- There a folder is a page with others below it, maybe without words of its own. "Folder" here means the same.
 
 ## Risks / Trade-offs
 
