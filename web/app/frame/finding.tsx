@@ -3,9 +3,9 @@ import { createContext, useContext, useEffect, useState, type MouseEvent } from 
 import type { Found } from "../../client/shapes.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { askHere, takesQuestions } from "../ask-here.ts";
-import { foundBy, placeIn } from "../questions.ts";
-import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { useAskable } from "../asking.ts";
+import { foundBy } from "../questions.ts";
+import { useAnswer, useGoing } from "../using.tsx";
 import { many, whyOf } from "../words.ts";
 import { FoundLines } from "./found-lines.tsx";
 
@@ -29,13 +29,12 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
   // The last list stays until the next one is here, or it would jump with each letter.
   const [last, setLast] = useState<{ asked: string; found: Found }>();
   if (value && last?.found !== value) setLast({ asked, found: value });
-  const { link, place } = useGoing();
-  const space = useSpace();
-  const page = placeIn(place.path, place.query);
+  const { link } = useGoing();
+  const page = useAskable();
   const ask = () => {
     onOpen(false);
     // The box to find gives the keyboard back when it closes.
-    if (page) setTimeout(() => askHere(space, page, words.trim()));
+    if (page) setTimeout(() => page.take(words));
   };
   const all = link(`/pages?${new URLSearchParams({ find: asked })}`);
   const away = (onOpenLink: (event: MouseEvent) => void) => (event: MouseEvent) => {
@@ -59,7 +58,7 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
               {shown.total > MOST ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
             </a>
           )}
-          {page && words.trim() && takesQuestions() ? (
+          {page && words.trim() ? (
             <button type="button" onClick={ask}>
               <Sign name="ask" />
               Ask this under the open page

@@ -8,7 +8,7 @@ import { partsOf, Text } from "../folder/index.tsx";
 import { AGENTS, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
-import { ASK } from "../ask-here.ts";
+import { joined, offer } from "../asking.ts";
 import { Press } from "./above.tsx";
 import { answerers, named, underOf, waitsFor } from "./asked.ts";
 import { To, When } from "./parts.tsx";
@@ -62,6 +62,18 @@ function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Do
   const box = useRef<HTMLInputElement>(null);
   const { tell } = useTelling();
   const who = all.find(({ agent }) => agent === to) ?? all[0];
+  const canAsk = who !== undefined;
+  const space = useSpace();
+  const { key, title } = page;
+  useEffect(() => {
+    if (!canAsk) return undefined;
+    const take = (more: string) => {
+      space.words.type(key, "question", joined(space.words.at(key, "question"), more));
+      box.current?.focus();
+      box.current?.scrollIntoView({ block: "center" });
+    };
+    return offer({ title, take });
+  }, [canAsk, space, key, title]);
   if (!who)
     return (
       <p className="soft">
@@ -84,7 +96,7 @@ function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Do
   return (
     <form onSubmit={(event) => void ask(event)}>
       <Who all={all} chosen={who.agent} name="Choose who answers" title="Who should answer?" onChoose={(agent) => { setTo(agent); setWords(words.replace(/@[\w-]*$/, "")); box.current?.focus(); }} />
-      <input ref={box} id={ASK} aria-label="Your question" placeholder="Ask about this page. Write @ and a name to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
+      <input ref={box} id="ask-here" aria-label="Your question" placeholder="Ask about this page. Write @ and a name to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
       <button type="submit" className="line">
         Ask
       </button>
