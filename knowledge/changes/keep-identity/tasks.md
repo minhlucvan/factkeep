@@ -1,6 +1,6 @@
 # Tasks
 
-Nothing starts before the owner says go. Each task is one sitting: the failing test first, breaks on purpose, then green. The red and green runs go into `verification.md`. The files of a task are named, so that two tasks at the same time never write the same one.
+The owner said go on 27 December 2026. After 3 the lead reviews and merges before 4 begins. Each task is one sitting: the failing test first, breaks on purpose, then green. The red and green runs go into `verification.md`. The files of a task are named, so that two tasks at the same time never write the same one.
 
 **Order:** 1 → 2 → 3 (four at the same time) → 4 → 5, 6, 7 and 8 at the same time → 9.
 
@@ -8,12 +8,12 @@ Nothing starts before the owner says go. Each task is one sitting: the failing t
 
 This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, because both write `wire.rs`. Every new type gets `JsonSchema`, the id by hand with a pattern of its own, as `Key` has. The new fields go into the samples of `crates/contract/tests/shapes.rs`, and the pattern into the checker in `crates/conformance/src/shapes.rs`.
 
-- [ ] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, and the one function that says which page a link means. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/address.rs`. `cargo test -p factkeep-contract`
+- [ ] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, `before` in `Record`, and the functions that say which page a link means and who stands at an address. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/{address,moves}.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.2 The recipe and its limits. `Write` and `Record` get the field in 1.1, so this comes after it. File: new `crates/contract/src/recipe.rs`. `cargo test -p factkeep-contract`
 
 ## 2. The shared suite
 
-- [ ] 2.1 Behaviours for the id, the move, the old address, the address that was given away, a read before a move, news of a move, two movers at once, and the recipe. A place with 10,000 pages in one commit, with its time. Red in all four stores. Files: new `crates/conformance/src/moving.rs`, `crates/conformance/src/{lib,behaviours}.rs`. `cargo test -p factkeep-conformance`
+- [ ] 2.1 Behaviours for the id, the move, the old address, the address that was given away, a read before a move, news of a move, two movers at once, `before`, and the recipe. A place with 10,000 pages in one commit, with its time. Red in all four stores. Files: new `crates/conformance/src/moving.rs`, `crates/conformance/src/{lib,behaviours}.rs`. `cargo test -p factkeep-conformance`
 
 ## 3. The stores, each by itself
 
@@ -28,6 +28,7 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 - [ ] 4.1 Staleness and past views by page. Files: `crates/core/src/{staleness,past,spread,testing}.rs`. `cargo test -p factkeep-core`
 - [ ] 4.2 The yes after a move, and places with power. Files: `crates/core/src/artifact/standing.rs`, `crates/core/src/{review,scopes}.rs`, new `crates/core/src/power.rs`. `cargo test -p factkeep-core`
 - [ ] 4.3 A check that nobody compares the key of a link outside the contract, with the list of places that still do. The list gets shorter in 5 to 8 and is empty in 9. File: new `xtask/src/links.rs`, `xtask/src/main.rs`. `cargo xtask check`
+- [ ] 4.4 A recipe that holds a login is refused wherever a writer hands one in, by the rule of `crates/core/src/folder/keys.rs`. A store itself checks only the form and the length. Files: `crates/core/src/{lib,scopes}.rs`. `cargo test -p factkeep-core`
 
 ## 5. Moving by command
 
@@ -58,6 +59,8 @@ The address of the move in `/v1`, its number and its tool for agents belong to `
 - [ ] 9.3 Words in the [Glossary](../../Glossary.md), and the state of the decision notes
 
 ## What the owner decides
+
+Until then we build on the recommended answers: see 13 in the design.
 
 1. **An agent may not move a page that has a yes.** It asks a person. Recommended.
 2. **An existing page may not take the address of a page that left,** in 0.1. A new page may. Recommended, because the other way costs the yes of the page that comes.
