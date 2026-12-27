@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Versions } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Trust, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -269,6 +269,30 @@ const samples = /* samples */ {
         "reach": "proven",
         "tip": { "do": "Wait.", "ends_if": "It is cold.", "title": "Water", "when": "You brew.", "why": "It burns." },
         "used_by": [], "version": 1, "waits": 2
+      }
+    ]
+  },
+  "trust": {
+    "approvers": ["people/ana"],
+    "complete": true,
+    "more": 0,
+    "policies": [
+      {
+        "approved_at": "2026-02-06T09:00:00Z", "approved_by": "people/ana", "from": "2020-01-01", "key": "policies/travel",
+        "look": { "icon": "leaf" }, "newer_waits": true, "only_for": ["sales"], "stands": "now", "title": "Travel",
+        "unclear": ["until"], "version": 1
+      },
+      {
+        "approved_at": "2026-02-06T09:00:00Z", "approved_by": "people/ana", "key": "policies/old", "only_for": [],
+        "stands": "ended", "title": "Old", "until": "2020-05-31", "version": 1
+      }
+    ],
+    "rules": [{ "about": "decided", "needs": "a person who may approve", "words": "approving or refusing a version" }],
+    "upto": 5,
+    "waiting": [
+      {
+        "at": "2026-02-06T09:00:00Z", "by": "agents/writer", "is_newer": true, "key": "policies/travel",
+        "look": { "icon": "leaf" }, "title": "Travel", "version": 2
       }
     ]
   },
@@ -551,6 +575,7 @@ const samples = /* samples */ {
   changes: Journal;
   activity: Head;
   tips: Tips;
+  trust: Trust;
   logins: Logins;
   made_key: MadeKey;
   keys: Keys;

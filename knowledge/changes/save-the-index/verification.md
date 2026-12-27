@@ -75,6 +75,16 @@ a_page_that_changes_during_the_first_look_is_in_the_trash ... FAILED
 
 This is mended without the saved index, in `read_news` of `crates/server/src/api/lists.rs`: a look ends where an answer reaches its own end.
 
+### Someone who sleeps longer than the server waits
+
+`news::sleepers_hold_up_neither_others_nor_the_end` failed on a busy computer. With 35 seconds of sleep before the first look, which are not in the suite, it fails each time, because the server cuts whoever takes nothing for 30 seconds.
+
+```text
+$ cargo test -p factkeep --test server -- news::sleepers
+panicked at crates/cli/tests/server/news.rs:74:47: UnexpectedEof, "failed to fill whole buffer"
+test result: FAILED. 0 passed; 1 failed; finished in 81.28s
+```
+
 ## Green
 
 ### Words, from 1.2
@@ -411,6 +421,17 @@ test result: ok. 15 passed; 0 failed; 0 ignored
 ```
 
 13 breaks on purpose, in what was written for the merge. The tests caught 12. "What is seen after a backup counts" was not caught, and has a test of its own now, so there are 115 tests of the server crate.
+
+### Whoever was cut asks again
+
+With the same 35 seconds the test passes: whoever was cut asks again with its mark, and hears the last change in fewer than 30 messages. An end before the 30 seconds is still a failure.
+
+```text
+$ cargo test -p factkeep --test server -- news::sleepers
+test result: ok. 1 passed; 0 failed; finished in 56.54s
+$ cargo test -p factkeep --test server -- news::
+test result: ok. 16 passed; 0 failed; 3 ignored
+```
 
 ## Not run
 

@@ -106,8 +106,7 @@ fn an_agent_finds_the_same_with_the_index_and_without() {
     fs::create_dir(&file).unwrap();
     let server = folder.serve();
     let without = ask(&server);
-    let header = format!("Bearer {scout}");
-    server.ask("GET", "/v1/find?words=leaf", &[("Authorization", &header)], b"").refused(503, "behind");
+    server.get_once(&scout, "/v1/find?words=leaf").refused(503, "behind");
     for ((question, with), without) in questions.iter().zip(&with).zip(&without) {
         assert_eq!(with, without, "{question}");
     }

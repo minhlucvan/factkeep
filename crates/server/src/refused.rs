@@ -6,6 +6,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{CommitId, StoreError};
+use factkeep_review::OnlyPeople;
 use factkeep_team::files::FilesError;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -65,6 +66,12 @@ impl Refused {
             "you have no login for a space at this address: look for a wrong letter, or ask a person who looks after \
              it to let you in",
         )
+    }
+
+    /// Something that always needs a person, in the words of the list of these rules, and what to do now.
+    pub(crate) fn only_people(rule: OnlyPeople, next: &str) -> Self {
+        let message = format!("{} needs {}: {next}", rule.words(), rule.needs().words());
+        Self::new(StatusCode::FORBIDDEN, "forbidden", message)
     }
 
     /// Whether it is the one with this word.

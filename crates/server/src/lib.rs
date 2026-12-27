@@ -45,6 +45,7 @@ mod start;
 mod texts;
 mod tools;
 mod trash;
+mod trust;
 mod web;
 mod workspace;
 

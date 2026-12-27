@@ -6,7 +6,7 @@ use factkeep_contract::{
     Act, Edge, Expected, FactId, Folder, Key, Record, Review, Store, StoreError, Version, Write,
     belongs_to_tasks, check_move, place_of_views, views_of,
 };
-use factkeep_core::has_power;
+use factkeep_core::{OnlyPeople, power_of};
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -101,20 +101,21 @@ impl<S: Store> Team<S> {
         if role(who) >= Role::Approve {
             return Ok(());
         }
-        let refuse = |from: &Key, to: &Key, why: String| {
+        let refuse = |from: &Key, to: &Key, what: &'static str, why: String| {
             if !is_agent(who) {
-                return self.may(who, Role::Approve, "moving a page with a yes, or one that agents work by");
+                return self.may(who, Role::Approve, what);
             }
             Err(StoreError::NotAllowed(format!(
-                "`{from}` {why}, so an agent does not move it. Nothing moved. Say in words what should go where, and \
-                 ask a person to run `factkeep mv {from} {to}`"
+                "{what} needs a person who may approve: `{from}` {why}. Nothing moved. Say in words what should go \
+                 where, and ask a person to run `factkeep mv {from} {to}`"
             ))
             .into())
         };
         for (from, to) in went {
-            if let Some(place) = [*from, *to].into_iter().find(|key| has_power(key)) {
+            if let Some((place, power)) = [*from, *to].into_iter().find_map(|key| Some((key, power_of(key)?)))
+            {
                 let why = format!("would leave or enter `{place}`, a place that agents work by");
-                return refuse(from, to, why);
+                return refuse(from, to, power.words(), why);
             }
         }
         // Also an older version that a person approved: it is the one that others still get.
@@ -124,7 +125,9 @@ impl<S: Store> Team<S> {
             Review::read(&record.fact).and_then(Result::ok).is_some_and(|said| said.act == Act::Approve)
         };
         match went.iter().zip(said).find(|(_, said)| said.iter().any(is_yes)) {
-            Some(((from, to), _)) => refuse(from, to, "has the yes of a person".into()),
+            Some(((from, to), _)) => {
+                refuse(from, to, OnlyPeople::MoveApproved.words(), "has the yes of a person".into())
+            }
             None => Ok(()),
         }
     }

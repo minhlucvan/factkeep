@@ -25,6 +25,7 @@
 - [x] 3.2 `map` over MCP and HTTP, of a fixed size. Test: `cargo test -p factkeep --test server map::`
 - [ ] 3.5 `map` on the command line, and the sources with their last round, which need `add-sources`
 - [x] 3.3 The rules come with a claim over MCP. Test: `cargo test -p factkeep --test server map::`
+- [ ] 3.6 **Before 0.1:** the map and the rules of a claim go over the view of `keep-one-tree` 5.5, so that they count and name nothing from a place that their reader may not see. The failing test first, with a closed space inside one workspace. Waits for that task. Files: `crates/server/src/map.rs`. Test: `cargo test -p factkeep --test server map::`
 - [ ] 3.4 The test of part 1 again, all numbers into the design. Test: `python3 evals/find/find.py show`
 
 ## 4. Meaning, only after the test and a second go

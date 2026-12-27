@@ -190,8 +190,7 @@ fn pages_open_and_are_saved_without_an_index() {
     fs::create_dir(&place).unwrap();
     fs::write(place.join("mine.txt"), "mine").unwrap();
     let server = folder.serve();
-    let header = format!("Bearer {ana}");
-    let ask = |path: &str| server.ask("GET", path, &[("Authorization", &header)], b"");
+    let ask = |path: &str| server.get_once(&ana, path);
     for path in ["/v1/find?words=see", "/v1/pages", "/v1/trash", "/v1/rows"] {
         let answer = ask(path);
         answer.refused(503, "behind");
@@ -276,11 +275,11 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
     let writers = [behind(&folder, "acme", &server, &ana), behind(&folder, "beta", &server, &bob)];
 
     let search = |key: &str, at: usize| match at % 5 {
-        0 => server.with(key, "GET", "/v1/find?words=bark", b""),
+        0 => server.get_once(key, "/v1/find?words=bark"),
         1 => server.post(key, "/v1/ask/rows", &json!({"words": "bark"})),
-        2 => server.with(key, "GET", "/api/pages/find?words=bark", b""),
+        2 => server.get_once(key, "/api/pages/find?words=bark"),
         3 => server.post(key, "/api/collection", &json!({"words": "bark"})),
-        _ => server.with(key, "GET", "/v1/rows", b""),
+        _ => server.get_once(key, "/v1/rows"),
     };
     // Those who wait take no place from what the same agent asks for besides.
     let open = |when: &str| {
@@ -361,7 +360,7 @@ fn a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches() {
     thread::scope(|scope| {
         for _ in 0..MANY {
             scope.spawn(|| {
-                let answer = server.with(&agents[0], "GET", "/v1/find?words=bark", b"");
+                let answer = server.get_once(&agents[0], "/v1/find?words=bark");
                 assert!([200, 503].contains(&answer.status), "{}", answer.text());
                 ended.fetch_add(1, Ordering::SeqCst);
             });
@@ -446,7 +445,7 @@ fn the_searches_of_one_space_do_not_hold_up_those_of_another() {
         for at in 0..MANY {
             let (agent, ended, server) = (&agents[at % agents.len()], &ended, &server);
             scope.spawn(move || {
-                let answer = server.with(agent, "GET", "/v1/find?words=bark", b"");
+                let answer = server.get_once(agent, "/v1/find?words=bark");
                 assert!([200, 503].contains(&answer.status), "{}", answer.text());
                 ended.fetch_add(1, Ordering::SeqCst);
             });

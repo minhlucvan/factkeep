@@ -63,4 +63,5 @@ mod team;
 mod tips;
 mod tools;
 mod trash;
+mod trust;
 mod walk;

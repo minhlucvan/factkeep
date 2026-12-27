@@ -52,18 +52,17 @@ pub fn holds_now(
     today: &str,
     is_place: impl Fn(&Key) -> bool,
 ) -> Holds {
-    let (first, last) = (day(fields, "from"), day(fields, "until"));
-    if matches!(&last, Ok(Some(last)) if last.as_str() < today) {
-        return Holds::Ended;
+    let days = days(fields, today);
+    match days.stands {
+        Stands::Ended => return Holds::Ended,
+        Stands::Later => return Holds::NotYet,
+        Stands::Now => {}
     }
-    if matches!(&first, Ok(Some(first)) if first.as_str() > today) {
-        return Holds::NotYet;
-    }
-    if let Some(unclear) = first.err().or(last.err()) {
+    if let Some(unclear) = days.unclear.first() {
         return Holds::Unclear(unclear);
     }
-    let words = words(fields, "holds_for");
-    if words.iter().any(|word| word.eq_ignore_ascii_case(EVERYONE)) {
+    let words = for_whom(fields);
+    if words.is_empty() {
         return Holds::Yes { only_for: Vec::new(), for_all: true };
     }
     let place = |word: &String| Key::parse(word).ok().filter(|key| is_place(key));
@@ -71,13 +70,57 @@ pub fn holds_now(
     if words.iter().filter_map(place).any(is_here) {
         return Holds::Yes { only_for: Vec::new(), for_all: false };
     }
-    let (is_for_some, all) = (!words.is_empty(), words.into_iter());
-    let only_for: Vec<_> = all.filter(|word| scope.is_none() || place(word).is_none()).collect();
-    if is_for_some && only_for.is_empty() {
-        Holds::Elsewhere
+    let only_for: Vec<_> =
+        words.into_iter().filter(|word| scope.is_none() || place(word).is_none()).collect();
+    if only_for.is_empty() { Holds::Elsewhere } else { Holds::Yes { only_for, for_all: false } }
+}
+
+/// Where a rule stands between its first and its last day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stands {
+    /// It holds now, as far as anyone can tell.
+    Now,
+    /// Its first day is still to come.
+    Later,
+    /// Its last day is over.
+    Ended,
+}
+
+/// The first and the last day of a rule, as they can be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Days {
+    /// Where it stands.
+    pub stands: Stands,
+    /// Its first day, such as `2026-06-01`.
+    pub from: Option<String>,
+    /// Its last day. It still holds then.
+    pub until: Option<String>,
+    /// The properties that are no day.
+    pub unclear: Vec<&'static str>,
+}
+
+/// The days of a rule, seen on this day. One that nobody can read is told, and does not hide the rule.
+#[must_use]
+pub fn days(fields: &[Field], today: &str) -> Days {
+    let (from, until) = (day(fields, "from"), day(fields, "until"));
+    let unclear = [&from, &until].into_iter().filter_map(|day| day.as_ref().err().copied()).collect();
+    let (from, until) = (from.unwrap_or_default(), until.unwrap_or_default());
+    // What has ended for sure has ended, whatever the other day says.
+    let stands = if until.as_deref().is_some_and(|last| last < today) {
+        Stands::Ended
+    } else if from.as_deref().is_some_and(|first| first > today) {
+        Stands::Later
     } else {
-        Holds::Yes { only_for, for_all: !is_for_some }
-    }
+        Stands::Now
+    };
+    Days { stands, from, until, unclear }
+}
+
+/// For whom a rule is, in its own words. None means everyone.
+#[must_use]
+pub fn for_whom(fields: &[Field]) -> Vec<String> {
+    let words = words(fields, "holds_for");
+    if words.iter().any(|word| word.eq_ignore_ascii_case(EVERYONE)) { Vec::new() } else { words }
 }
 
 /// The words of a property. Nothing and no words are the same here.
@@ -193,6 +236,36 @@ mod tests {
         assert_eq!(holds("until:", Some("sales"), "2026-06-01"), ALL);
         // What has ended for sure has ended, whatever the other day says.
         assert_eq!(holds("from: soon\nuntil: 2026-05-31", Some("sales"), "2026-06-01"), Holds::Ended);
+    }
+
+    /// Scenario: trust-page: A policy begins later
+    /// Scenario: trust-page: A policy has ended
+    #[test]
+    fn a_rule_stands_before_within_or_after_its_days() {
+        let on = |today| days(&fields("---\nfrom: 2026-02-01\nuntil: 2026-05-31\n---\n"), today);
+        let stands = |today| on(today).stands;
+        assert_eq!([stands("2026-01-31"), stands("2026-02-01")], [Stands::Later, Stands::Now]);
+        assert_eq!([stands("2026-05-31"), stands("2026-06-01")], [Stands::Now, Stands::Ended]);
+        let (from, until) = (Some("2026-02-01".to_owned()), Some("2026-05-31".to_owned()));
+        assert_eq!(on("2026-06-01"), Days { stands: Stands::Ended, from, until, unclear: Vec::new() });
+    }
+
+    /// Scenario: trust-page: A date is wrong
+    #[test]
+    fn a_rule_whose_day_nobody_can_read_is_still_there() {
+        let told = days(&fields("---\nfrom: 2026-02-01\nuntil: soon\n---\n"), "2026-03-01");
+        assert_eq!((told.stands, told.until, told.unclear), (Stands::Now, None, vec!["until"]));
+        let told = days(&fields("---\nfrom: soon\nuntil: 2026-02-01\n---\n"), "2026-03-01");
+        assert_eq!((told.stands, told.unclear), (Stands::Ended, vec!["from"]));
+    }
+
+    #[test]
+    fn a_rule_says_for_whom_it_is() {
+        let whom = |front: &str| for_whom(&fields(&format!("---\n{front}\n---\n")));
+        assert_eq!(whom("holds_for: [sales, Drivers]"), ["sales", "Drivers"]);
+        for all in ["type: policy", "holds_for: Everyone", "holds_for: [sales, everyone]"] {
+            assert!(whom(all).is_empty(), "{all}");
+        }
     }
 
     /// Scenario: space-map: A place says nothing about itself
