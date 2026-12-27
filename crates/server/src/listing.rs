@@ -105,11 +105,11 @@ impl Follower {
         for part in pages.chunks(HISTORIES) {
             let decisions: Vec<Key> = part.iter().map(Review::decision_key).collect();
             let histories = block_on(store.history(part, At::Latest))?;
-            for (history, decisions) in histories.iter().zip(block_on(store.history(&decisions, At::Latest))?)
-            {
+            let decisions = block_on(store.history(&decisions, At::Latest))?;
+            for ((key, history), decisions) in part.iter().zip(&histories).zip(decisions) {
                 let (yes, is_refused) = holds::yes(history, &decisions);
-                let line = history.last().and_then(|record| next.pages.get_mut(&record.key));
-                if let Some(line) = line {
+                // A record of the history has the address where it was written, and the page may have moved since.
+                if let Some(line) = next.pages.get_mut(key) {
                     line.yes = yes.filter(|_| !is_refused).map(Arc::new);
                 }
             }

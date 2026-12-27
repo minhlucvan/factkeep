@@ -60,3 +60,19 @@ fn a_page_that_moved_stands_in_each_list_once() {
     server.post(&ana, "/v1/store/commit", &next).is(200);
     assert_eq!(all()[0], ["teas/ash", "far/away/ash"].map(String::from));
 }
+
+/// Scenario: identity: A page moves
+#[test]
+fn a_page_that_moved_can_be_approved_and_the_list_says_so() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    server.post(&ana, "/v1/store/commit", &commit("teas/ash", &page("Ash"), "proposed")).is(200);
+    rename(&server, &ana, ("teas/ash", 1), "trees/ash", &page("Ash"));
+    let approve = json!({"key": "trees/ash", "saw": 1, "act": "approve"});
+    server.post(&ana, "/v1/team/review", &approve).is(200);
+    let header = format!("Bearer {ana}");
+    let told = server.ask("GET", "/v1/find?words=leaf", &[("Authorization", &header)], b"").is(200).json();
+    let checked = &told["found"][0]["checked"];
+    assert_eq!((&checked["by"], &checked["look"]), (&json!("people/ana"), &json!(false)), "{told}");
+}
