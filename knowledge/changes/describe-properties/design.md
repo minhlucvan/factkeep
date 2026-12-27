@@ -431,6 +431,16 @@ Added on 28 December 2026, by the lead. No page stands behind these three lists,
 
 - **Only views.** Properties, an order, a type and a font are refused there.
 - **A column is named by its word, `field:asked_by`,** and never gets an id. A collection gives each word that a view names an entry of its own when it is saved. That must not happen here, or the list would have properties. The words of each list have one home in `contract`, and a guard compares them with the app.
+
+| List | Its words, as the app shows them on 28 December 2026 |
+| --- | --- |
+| People | `kind` (person, agent), `now`, `may` (read, write, approve, manage) |
+| Tasks | `state` (ready, blocked, claimed, waiting, done, dropped), `for`, `asked_by`, `scope` |
+| Journal | `kind` (did, learned, not_sure), `by`, `space` |
+
+- **`now` can only be shown or hidden.** The app makes it from several answers, so no view filters, sorts or groups by it before one place says what it means.
+- **What only the design has is not taken yet:** `looked_after_by` of people, `about` and `answer` of the journal. Each is one more line when its field is there. A view that names one is refused until then, and not kept as a question that nobody can answer.
+- **The first views come from the app** and are not stored: "All" as a list, and "Table", "Board" by `state` and "By kind". The file is there only once somebody keeps a view.
 - **The app asks,** as it does today for these lists. The server only keeps the views. So a view cannot show more than the list has for its reader.
 - **For the wall for reading:** the three are about nothing, so everybody in the space reads them. A condition can name a page that a reader may not see. The answer then says "a page that you cannot see", and not its name.
 - **One way to write,** the action, as for Today. The calls of a store are refused.
@@ -438,7 +448,7 @@ Added on 28 December 2026, by the lead. No page stands behind these three lists,
 ### A new property, no groups, and "Undo"
 
 - **A new property:** `collection.change` gets `add`, with a name and a kind. The word in the pages is made from the name, as a new page gets its address. A word that is there is refused, and not joined in silence.
-- **"No groups" needs nothing new:** a view without `by` has one group, over HTTP and in what is kept. It gets a test of its own.
+- **"No groups" needs nothing:** a view without `by` has one group, and works-app misses nothing for a table, a list or cards. For a board, a test says what the server answers.
 - **"Undo" for what was seen:** `page.seen` answers with `was`: the mark for everything and those of single pages that it took away. Sent back as `back`, they are put in again, only where nothing newer stands. It is about the marks of this person alone, so nobody can learn anything from it.
 
 ## 17. One form for everything in a text
