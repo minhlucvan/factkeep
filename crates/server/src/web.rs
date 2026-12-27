@@ -43,6 +43,7 @@ const NEW: &[&str] = &[
     "/tasks",
     "/tips",
     "/today",
+    "/trust",
 ];
 /// Where the files of the new app are.
 const BUILT: &str = "/built/";
@@ -247,6 +248,7 @@ fn is_page(path: &str) -> bool {
             | "/artifacts"
             | "/agents"
             | "/tips"
+            | "/trust"
             | "/plugins"
             | "/activity"
             | "/new"

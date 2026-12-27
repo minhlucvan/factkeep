@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { Places as Answer, Page as PageShown, PageAt } from "../../client/shapes.ts";
 import { Deep, Row } from "../../design/row.tsx";
-import { lookOf } from "../looks.ts";
+import { LOOKS, lookOf } from "../looks.ts";
 import { belowOf, besidesOf, FAVOURITES, folderAddress, pageOf, placeIn, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, whyOf } from "../words.ts";
@@ -141,16 +141,21 @@ export function Skills() {
   return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={place.query.get("in") === SKILLS} />;
 }
 
+/** What holds for everybody: the handbook, as soon as there is one, and the policies with what always needs a person. */
 export function Handbook() {
+  const { place, link } = useGoing();
   const { value } = useAnswer<Answer>(placesIn(""));
   const one = value?.places.find(({ key }) => key === COMPANY);
-  if (!one || !value) return null;
+  if (!value) return null;
   return (
     <>
       <h2>Company</h2>
-      <ul>
-        <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
-      </ul>
+      {one && (
+        <ul>
+          <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
+        </ul>
+      )}
+      <Row look={LOOKS.trust} name="Policies" {...link("/trust")} isHere={place.path === "/trust"} />
     </>
   );
 }

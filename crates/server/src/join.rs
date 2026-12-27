@@ -11,6 +11,7 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use factkeep_contract::{Author, Clock, Key, MAX_NAME, Timestamp};
+use factkeep_review::OnlyPeople;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -328,9 +329,8 @@ fn person(caller: &Caller) -> Result<&KeyLine, Refused> {
     if caller.key.is_own() {
         return Ok(&caller.key);
     }
-    let help =
-        "only a person lets a computer in: sign in to the page with your own key, and type the code there";
-    Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help))
+    let next = "sign in to the page with your own key, and type the code there";
+    Err(Refused::only_people(OnlyPeople::LetComputerIn, next))
 }
 
 /// Shows which computer waits with this code. It lets nobody in.

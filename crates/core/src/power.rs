@@ -42,7 +42,7 @@ impl Power {
             Self::Tips => "moving a tip",
             Self::Types => "moving a type",
             Self::Rules => "moving the rules of a place",
-            Self::Agents => "moving an agent, or something that belongs to it",
+            Self::Agents => "moving an agent or something that belongs to it",
             Self::Plugins => "moving a plugin",
         }
     }

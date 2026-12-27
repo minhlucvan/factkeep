@@ -6,10 +6,10 @@ The owner asked for these pages on 28 December 2026. After the drawing the owner
 
 Waits only for the second join, with `find-and-explore`. It needs nothing of mandates and can ship alone.
 
-- [ ] 1.1 Contract of the answer: policies, fixed rules, and who may approve. A failing test for each scenario about policies and fixed rules, with the red run in `verification.md`. `cargo test -p factkeep --test server`
+- [x] 1.1 Contract of the answer: policies, fixed rules, and who may approve. A failing test for each scenario about policies and fixed rules, with the red run in `verification.md`. `cargo test -p factkeep --test server`
 - [x] 1.2 Core: one list of the fixed rules, each beside the code that applies it, and a test that fails if one has no words. `cargo test -p factkeep-core`
-- [ ] 1.3 Team and server: the policies that the reader may read, and those that wait. `cargo test -p factkeep-team` and `cargo test -p factkeep --test server`
-- [ ] 1.4 The page in `web/app/trust` with "Waits for you", "Our policies" and "What always needs a person", and the entry below "Handbook", called "Policies". `pnpm test`
+- [x] 1.3 Team and server: the policies that the reader may read, and those that wait. `cargo test -p factkeep-team` and `cargo test -p factkeep --test server`
+- [x] 1.4 The page in `web/app/trust` with "Waits for you", "Our policies" and "What always needs a person", and the entry below "Handbook", called "Policies". `pnpm test`
 - [ ] 1.5 The wall for this part. This part may join before task 5.5 of the wall between spaces, but does not ship before both are green: two servers, one with a policy in a closed space, and the same answers for someone who is no member. `cargo test -p factkeep --test server`
 
 ## 2. Mandates on the page
