@@ -4,6 +4,7 @@ mod boundaries;
 mod checks;
 mod notes;
 mod scenarios;
+mod web;
 
 use std::env;
 use std::path::{Path, PathBuf};

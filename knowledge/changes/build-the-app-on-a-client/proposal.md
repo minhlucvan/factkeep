@@ -26,6 +26,7 @@ This ends "no framework and no build step" of the changes `add-review-app` and `
 
 - `web-client`: what the browser knows, sends and forgets
 - `web-editor`: writing in a page, pasting, and where one may comment
+- `web-pages`: the page of an agent, the line that asks for a new look, and a page that moves
 - `web-look`: themes, and parts that work for everyone
 - `web-build`: packages, the built files, their size, and old beside new
 

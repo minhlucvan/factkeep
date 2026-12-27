@@ -16,6 +16,8 @@ What was found by reading the source of the packages, before any trial:
 | Base UI writes `<style>` for some lists and scroll areas | its page on content policies | Its own switch, `disableStyleElements` |
 | React uses `innerHTML` only for a script or if one asks for it | `react-dom`, two places | The check refuses both in `web/` |
 
+Tried in Chrome under our own headers, without any package: the browser refuses the rule that ProseMirror makes, reading HTML with `DOMParser`, and a shared worker. It allows setting styles one by one, a lock and a `BroadcastChannel`. The tests are in `crates/cli/tests/server/walk/trial.rs`.
+
 ### What makes it fail
 
 | Asked | It fails if | Then |
@@ -43,7 +45,7 @@ web/
   design/   tokens, themes and parts. React and Base UI
   app/      frame/ page/ folder/ today/ journal/ tasks/ people/ agents/ start/ review/
   sample/   each part beside its picture of the prototype. Never in the program
-  packages.toml   what may be used, its licence and why
+  packages.json   what may be used, its licence and why
 crates/review/built/   the built files, in the repository
 ```
 
@@ -54,7 +56,8 @@ crates/review/built/   the built files, in the repository
 | `design` | nothing | react, react-dom, @base-ui/react |
 | `app` | all three | react, react-dom. Only `app/page/editor` uses @tiptap |
 
-- **The check stands in `xtask/src/web.rs`** and reads the imports as text. It runs without Node, so also in the tests on Windows. TypeScript helps: `views` is compiled without the words of a browser, so a page or an element does not exist there.
+- **The check stands in `xtask/src/web.rs`** and reads the files as text, comments too: a check that knows what a comment is can be fooled about where one ends. It runs without Node, so also in the tests on Windows.
+- **Two files have a right that no other has:** `client/wire.ts` asks the server, and `client/kept.ts` keeps choices in the browser. TypeScript helps: `views` is compiled without the words of a browser, so a page or an element does not exist there.
 - **One package and not four.** Nobody else uses `client` yet. When a second program does, the folder becomes a package as it is.
 - **Shapes** in `client/shapes` are made from the Rust types by `describe-one-interface`. Until then they are written by hand for the few answers in use, and a Rust test compares each with a real answer.
 - **All asking is in `client/wire.ts`.** It speaks to `/api` and `/v1` as they are now. When the described `/v1` is there, only this file changes.
@@ -135,10 +138,10 @@ type Place = { page: Id; version: number; part: number; words: string; before: s
 
 | Group | Pages | Why there |
 | --- | --- | --- |
-| 1 | The frame (side, bar, search), and People and agents | A small page that has everything once: a list, a right that is changed, news. **The owner looks here before more is built** |
+| 1 | The frame (side, bar, search), the page of the space, and People and agents | The space is what a person sees first, and its look is what the owner missed. People and agents has everything once: a list, a right that is changed, news. **app-design judges the pictures, then the owner looks, before more is built** |
 | 2 | Today, the journal | They read much and write little |
 | 3 | Tasks, a task, New task, an agent, Start | Forms, codes and long waits |
-| 4 | A page with its yes, questions, history and the editor. Folders with their views, the page of the space, the trash | One address `/pages/…` is a page or a folder, so they change together |
+| 4 | A page with its yes, questions, history and the editor. Folders with their views, the trash | One address `/pages/…` is a page or a folder, so they change together |
 | 5 | `/w/…`, tips, plugins, activity, keys | What is left of the server's old app |
 | 6 | The local app of `factkeep review` | Then the old files go |
 
