@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -9,7 +10,7 @@ use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
 /// One use of a playbook in one scope. It is the value of a fact below `sys/runs/`, under the name `_run`.
 ///
 /// It does not say how far it is. That is worked out from its tasks and from what people decided.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Run {
     /// The playbook, at the version that a person had approved when it started.
@@ -37,7 +38,7 @@ pub struct Run {
 }
 
 /// What a person said about a run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Said {
     /// Who.
@@ -51,7 +52,7 @@ pub struct Said {
 /// The step of a run that a task is, or that it is a part of.
 ///
 /// What the playbook says of the step is copied from the version that the run names, which never changes.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StepOf {
     /// The run.
@@ -82,7 +83,7 @@ pub struct StepOf {
 }
 
 /// An artifact in which a step had nothing to change.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stays {
     /// The artifact.

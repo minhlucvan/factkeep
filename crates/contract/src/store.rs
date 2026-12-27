@@ -1,5 +1,6 @@
 use std::future::Future;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::author::MAX_NAME;
@@ -7,12 +8,14 @@ use crate::reserved;
 use crate::{Author, Fact, Key, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize,
+)]
 #[serde(transparent)]
 pub struct CommitId(pub u64);
 
 /// Which past to read.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum At {
     /// Everything recorded so far.
@@ -36,7 +39,7 @@ pub const MAX_KEY: usize = 500;
 pub const MAX_PART: usize = 240;
 
 /// One fact to add a version of.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Write {
     /// The fact's name.
@@ -46,6 +49,11 @@ pub struct Write {
 }
 
 impl Write {
+    /// One version to add. The way to make one, so that a new field changes no other place.
+    pub fn new(key: Key, fact: Fact) -> Self {
+        Self { key, fact }
+    }
+
     /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
     pub fn check(&self) -> Result<(), StoreError> {
         let length = self.key.as_str().len();
@@ -74,7 +82,7 @@ fn fits(value: &serde_json::Value, levels: usize) -> bool {
 /// The version the author saw. `None` means the key had no fact.
 ///
 /// It may name keys that are only read, so a derived fact can require that its sources have not moved.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Expected {
     /// The key that was read.
@@ -84,7 +92,7 @@ pub struct Expected {
 }
 
 /// The result of a commit.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Committed {
     /// The new commit.
     pub commit: CommitId,
@@ -95,7 +103,7 @@ pub struct Committed {
 }
 
 /// What changed after a commit.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Changed {
     /// The newest version of each fact that changed, the oldest change first.
     pub records: Vec<Record>,
@@ -109,7 +117,7 @@ pub struct Changed {
 }
 
 /// Which part of a listing to return.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Page {
     /// Return only keys after this one.
@@ -119,7 +127,7 @@ pub struct Page {
 }
 
 /// Why a store refused or failed.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StoreError {
     /// Someone else wrote first.
@@ -231,7 +239,7 @@ pub enum StoreError {
 }
 
 /// A fact that is in the store but cannot be read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Unreadable {
     /// The fact.
     pub key: Key,

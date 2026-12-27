@@ -386,7 +386,7 @@ impl<S: Store> Team<S> {
             task.state = State::Dropped(why.clone());
             task.note.clone_from(&why);
             expected.push(Expected { key: key.clone(), version: Some(record.version) });
-            writes.push(Write { key, fact: task.fact() });
+            writes.push(Write::new(key, task.fact()));
         }
         Ok((writes, expected))
     }

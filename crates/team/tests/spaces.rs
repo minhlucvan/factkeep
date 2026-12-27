@@ -29,7 +29,7 @@ fn write<S: Store>(
     value: serde_json::Value,
     status: Status,
 ) -> Result<(), Error> {
-    let write = Write { key: key(at), fact: Fact::new(value, Kind::Asserted, status) };
+    let write = Write::new(key(at), Fact::new(value, Kind::Asserted, status));
     let expected = Expected { key: key(at), version: None };
     block_on(world.team.write(who, vec![write], vec![expected])).map(|_| ())
 }
@@ -88,10 +88,8 @@ fn of_file(name: &str, saw: Option<u64>, text: &str, folder: &str, path: &str) -
 /// Writes it in every way there is. All must agree, and with a refusal nothing was written.
 fn refused_everywhere<S: Store>(world: &World<S>, who: &Who, made: &Made, says: &str) {
     let before = world.last();
-    let write = Write {
-        key: made.key.clone(),
-        fact: Fact::new(made.artifact.clone(), Kind::Derived, Status::Proposed),
-    };
+    let write =
+        Write::new(made.key.clone(), Fact::new(made.artifact.clone(), Kind::Derived, Status::Proposed));
     let saw = made.saw;
     let expected = vec![Expected { key: made.key.clone(), version: saw }];
     let written = block_on(world.team.write(who, vec![write.clone()], expected)).unwrap_err().to_string();
@@ -158,7 +156,7 @@ fn write_over<S: Store>(
     value: serde_json::Value,
 ) -> Result<(), Error> {
     let at = key("notes/weekly");
-    let write = Write { key: at.clone(), fact: Fact::new(value, Kind::Derived, Status::Proposed) };
+    let write = Write::new(at.clone(), Fact::new(value, Kind::Derived, Status::Proposed));
     let expected = Expected { key: at, version: Some(Version(saw)) };
     block_on(world.team.write(who, vec![write], vec![expected])).map(|_| ())
 }

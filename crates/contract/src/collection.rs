@@ -1,13 +1,15 @@
 //! A folder of pages as a collection: how it is looked at, and where that is kept.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, Key};
+use crate::{Artifact, Body, Fact, InvalidShape, Key, Property};
 
-/// What a person set for one collection. It is the data of an artifact, so it has versions like any page.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Views {
     /// The kinds that a person set. Any other field has the kind that its values suggest.
@@ -29,7 +31,7 @@ impl Views {
 }
 
 /// One way to look at a collection.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct View {
     /// What a person calls it.
@@ -51,7 +53,7 @@ pub struct View {
 }
 
 /// How a view is drawn.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Layout {
     /// Rows and columns.
@@ -67,7 +69,7 @@ pub enum Layout {
 }
 
 /// A condition on one field.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Only {
     /// The field.
@@ -80,7 +82,7 @@ pub struct Only {
 }
 
 /// What a condition asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Test {
     /// The same, or one of several.
@@ -91,8 +93,12 @@ pub enum Test {
     Has,
     /// Something stands there.
     Filled,
-    /// Nothing stands there.
+    /// Nothing stands there, or the property is not there at all.
     Empty,
+    /// The property is not there at all, so nobody ever said.
+    Missing,
+    /// What stands there is no value of the type.
+    Unfit,
     /// More, or later.
     Over,
     /// Less, or earlier.
@@ -100,7 +106,7 @@ pub enum Test {
 }
 
 /// The order of a view.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sort {
     /// The field, or nothing for the title.
@@ -112,7 +118,7 @@ pub struct Sort {
 }
 
 /// What the values of a field are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldKind {
     /// Any words.
@@ -129,6 +135,295 @@ pub enum FieldKind {
     Many,
     /// A link to a page, such as `[[suppliers/Saltwater]]`.
     Page,
+    /// One of a few that say how far something is.
+    Status,
+    /// A day with a time, such as `2026-02-06 14:30`.
+    DateTime,
+    /// A person or an agent, such as `people/ana`.
+    Who,
+    /// The path of a file.
+    File,
+}
+
+/// How the pages of one place are looked at, and what their properties mean. It is the data of an artifact, so it has
+/// versions like any page.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Collection {
+    /// Always [`Collection::FORMAT`]. A program refuses one that it does not know.
+    pub format: u64,
+    /// What the fields of the pages mean. A field without an entry is shown as it is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub properties: Vec<Property>,
+    /// The views, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub views: Vec<SavedView>,
+}
+
+impl Default for Collection {
+    fn default() -> Self {
+        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new() }
+    }
+}
+
+/// One way to look at a collection. It names properties by their ids, so a new name changes nothing here.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedView {
+    /// Never changes. It is empty in a view of the first format.
+    pub id: String,
+    /// What a person calls it.
+    pub name: String,
+    /// How it is drawn.
+    pub layout: Layout,
+    /// The property that makes the groups, or the days of a calendar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// Which pages are in it. Without it, all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only: Option<Condition>,
+    /// The order. The second one counts where the first says that two pages are alike.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sort: Vec<Order>,
+    /// The properties that are not shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hide: Vec<String>,
+    /// The properties that come first, in this order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<String>,
+}
+
+/// Which pages are in a view.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Condition {
+    /// Each of these holds.
+    All(Vec<Condition>),
+    /// At least one of these holds.
+    Any(Vec<Condition>),
+    /// This does not hold.
+    Not(Box<Condition>),
+    /// One property is as wanted.
+    #[serde(untagged)]
+    One(Ask),
+}
+
+/// What one property shall be.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    /// The id of the property.
+    pub property: String,
+    /// What must hold.
+    pub test: Test,
+    /// What it is compared with, if the test needs something.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub value: String,
+    /// The id of the choice that it is compared with, instead of a value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<String>,
+}
+
+/// One part of the order of a view.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Order {
+    /// The id of the property, or nothing for the title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub property: Option<String>,
+    /// Whether the largest comes first.
+    #[serde(default)]
+    pub down: bool,
+}
+
+impl Collection {
+    /// The format that this program writes.
+    pub const FORMAT: u64 = 2;
+    /// The most conditions in one view.
+    pub const MOST_ASKED: usize = 50;
+    /// How deep "and", "or" and "not" may stand in each other.
+    pub const MOST_LEVELS: usize = 4;
+
+    /// Reads the views in a fact, also those of the first format. `None` means that the fact holds no data of this kind.
+    /// Two properties with one id are read, because a person may have written them. See [`Self::clash`].
+    ///
+    /// # Errors
+    ///
+    /// If a newer program wrote it, a view asks for too much, or it has another shape.
+    #[must_use]
+    pub fn read(fact: &Fact) -> Option<Result<Self, InvalidShape>> {
+        let Body::Json(data) = Artifact::read(fact)?.ok()?.body else { return None };
+        Some(Self::from_data(data).map_err(|problem| InvalidShape { mark: VIEWS, problem }))
+    }
+
+    fn from_data(data: Value) -> Result<Self, String> {
+        let read = match data.get("format") {
+            None => serde_json::from_value::<Views>(data).map(Self::from),
+            Some(format) if *format == Self::FORMAT => serde_json::from_value(data),
+            Some(format) => {
+                return Err(format!(
+                    "it has the format {format}, and this program knows only {} and the one before: update Factkeep",
+                    Self::FORMAT
+                ));
+            }
+        };
+        let read = read.map_err(|error| error.to_string())?;
+        read.problem().map_or(Ok(read), Err)
+    }
+
+    /// Why a view cannot be asked, or nothing.
+    #[must_use]
+    pub fn problem(&self) -> Option<String> {
+        self.views.iter().find_map(|view| {
+            let size = view.only.as_ref()?.size();
+            let why = if size.asked > Self::MOST_ASKED {
+                format!("has {} conditions, and at most {} can be asked", size.asked, Self::MOST_ASKED)
+            } else if size.levels > Self::MOST_LEVELS {
+                format!(
+                    "has {} levels of \"and\", \"or\" and \"not\", and at most {} are possible",
+                    size.levels,
+                    Self::MOST_LEVELS
+                )
+            } else if size.has_empty {
+                "has a group without a condition: fill it or take it out".into()
+            } else {
+                return None;
+            };
+            Some(format!("the view `{}` {why}", view.name))
+        })
+    }
+
+    /// Why nobody can say which property, choice or view is meant, or nothing. Whoever writes refuses it.
+    ///
+    /// What was removed keeps its id for ever, and gives its words free.
+    #[must_use]
+    pub fn clash(&self) -> Option<String> {
+        let twice = |what: &str, ids: Vec<&str>| {
+            let mut seen = BTreeSet::new();
+            let twice = ids.into_iter().find(|id| !seen.insert(*id))?;
+            Some(format!("{what} `{twice}` is there twice: give one of them another"))
+        };
+        fn words<'a>(first: &'a str, was: &'a [String]) -> impl Iterator<Item = &'a str> {
+            std::iter::once(first).chain(was.iter().map(String::as_str))
+        }
+        let used = self.properties.iter().filter(|one| !one.removed);
+        twice("the id of a property", self.properties.iter().map(|one| one.id.as_str()).collect())
+            .or_else(|| twice("the field", used.flat_map(|one| words(&one.field, &one.was)).collect()))
+            .or_else(|| twice("the id of a view", self.views.iter().map(|one| one.id.as_str()).collect()))
+            .or_else(|| {
+                self.properties.iter().find_map(|property| {
+                    let all = &property.choices;
+                    let used = all.iter().filter(|one| !one.removed);
+                    twice("the id of a choice", all.iter().map(|one| one.id.as_str()).collect()).or_else(
+                        || twice("the choice", used.flat_map(|one| words(&one.word, &one.was)).collect()),
+                    )
+                })
+            })
+    }
+
+    /// Gives an entry and an id to each field that a view names by its word, and an id to each view without one.
+    /// `new_id` makes ids that were never used.
+    pub fn describe(&mut self, mut new_id: impl FnMut() -> String) {
+        let Self { properties, views, .. } = self;
+        for property in properties.iter_mut().filter(|one| Property::word_in(&one.id).is_some()) {
+            property.id = new_id();
+        }
+        for view in views {
+            if view.id.is_empty() {
+                view.id = new_id();
+            }
+            view.each_property(&mut |id| {
+                let Some(word) = Property::word_in(id) else { return };
+                let known = properties.iter().find(|one| !one.removed && one.has(word));
+                *id = known.map(|one| one.id.clone()).unwrap_or_else(|| {
+                    let property = Property { id: new_id(), ..Property::by_word(word) };
+                    properties.push(property.clone());
+                    property.id
+                });
+            });
+        }
+    }
+}
+
+impl SavedView {
+    /// Does this with the id of each property that the view names.
+    fn each_property(&mut self, change: &mut impl FnMut(&mut String)) {
+        self.by.iter_mut().for_each(&mut *change);
+        if let Some(only) = &mut self.only {
+            only.each_property(change);
+        }
+        self.sort.iter_mut().filter_map(|one| one.property.as_mut()).for_each(&mut *change);
+        self.hide.iter_mut().chain(&mut self.order).for_each(change);
+    }
+}
+
+/// How much a condition asks.
+#[derive(Default)]
+struct Size {
+    asked: usize,
+    levels: usize,
+    /// Whether a group is there that says nothing.
+    has_empty: bool,
+}
+
+impl Condition {
+    fn each_property(&mut self, change: &mut impl FnMut(&mut String)) {
+        match self {
+            Self::All(inner) | Self::Any(inner) => {
+                inner.iter_mut().for_each(|one| one.each_property(change));
+            }
+            Self::Not(inner) => inner.each_property(change),
+            Self::One(ask) => change(&mut ask.property),
+        }
+    }
+
+    fn size(&self) -> Size {
+        let inner = match self {
+            Self::One(_) => return Size { asked: 1, ..Size::default() },
+            Self::All(inner) | Self::Any(inner) => inner.as_slice(),
+            Self::Not(inner) => std::slice::from_ref(&**inner),
+        };
+        let start = Size { has_empty: inner.is_empty(), ..Size::default() };
+        let all = inner.iter().map(Self::size).fold(start, |all, one| Size {
+            asked: all.asked + one.asked,
+            levels: all.levels.max(one.levels),
+            has_empty: all.has_empty || one.has_empty,
+        });
+        Size { levels: all.levels + 1, ..all }
+    }
+}
+
+/// The first format names a field by its word, and so does the result, until [`Collection::describe`] gives ids.
+impl From<Views> for Collection {
+    fn from(Views { kinds, views }: Views) -> Self {
+        let id = |word: String| Property::by_word(&word).id;
+        let ask = |Only { field, test, value }| {
+            Condition::One(Ask { property: id(field), test, value, choice: None })
+        };
+        let view = |View { name, layout, by, only, sort, hide }| {
+            let mut only: Vec<Condition> = only.into_iter().map(ask).collect();
+            SavedView {
+                id: String::new(),
+                name,
+                layout,
+                by: by.map(id),
+                only: if only.len() > 1 { Some(Condition::All(only)) } else { only.pop() },
+                sort: sort
+                    .map(|Sort { field, down }| Order { property: field.map(id), down })
+                    .into_iter()
+                    .collect(),
+                hide: hide.into_iter().map(id).collect(),
+                order: Vec::new(),
+            }
+        };
+        let properties =
+            kinds.into_iter().map(|(field, kind)| Property { kind: Some(kind), ..Property::by_word(&field) });
+        Self {
+            properties: properties.collect(),
+            views: views.into_iter().map(view).collect(),
+            ..Self::default()
+        }
+    }
 }
 
 /// The last part of the key.
@@ -154,21 +449,4 @@ pub fn is_views(key: &Key) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn views_are_no_page() {
-        let key = |text: &str| Key::parse(text).unwrap();
-        assert_eq!(views_of(Some(&key("teas/black"))), key("teas/black/collection.views"));
-        assert_eq!(views_of(None), key("collection.views"));
-        for place in [None, Some(key("teas"))] {
-            let views = views_of(place.as_ref());
-            assert!(is_views(&views));
-            assert_eq!(place_of_views(&views), place);
-        }
-        for page in ["teas", "teas/collection.views/x", "teas/my-collection.views", "teas/collection"] {
-            assert!(!is_views(&key(page)), "{page}");
-        }
-    }
-}
+mod tests;

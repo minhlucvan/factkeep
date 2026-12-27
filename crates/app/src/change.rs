@@ -279,7 +279,7 @@ impl Plan {
         let version = Version(now.map_or(0, |now| now.version.0) + u64::from(changed));
         self.expect(key.clone(), now.map(|now| now.version));
         self.facts.push(WrittenFact { key: key.clone(), version, changed });
-        self.writes.push(Write { key, fact });
+        self.writes.push(Write::new(key, fact));
     }
 
     fn expect(&mut self, key: Key, version: Option<Version>) {

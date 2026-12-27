@@ -25,32 +25,6 @@ const field = (name, control, hint) => h("label", { class: "field" }, h("span", 
 
 // ---- Names for people ----
 
-/** Drawings of 24 by 24, each one line. */
-const ICONS = {
-  day: "M12 4v1.5M12 18.5V20M4 12h1.5M18.5 12H20M6.3 6.3l1.1 1.1M16.6 16.6l1.1 1.1M17.7 6.3l-1.1 1.1M7.4 16.6l-1.1 1.1M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0",
-  journal: "M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1M5 18a2 2 0 0 1 2-2h11M9 8h5",
-  people: "M12 8.5a3 3 0 1 1-6 0a3 3 0 0 1 6 0M3.5 19c0-3 2.4-5 5.5-5s5.5 2 5.5 5M15.5 5.8a3 3 0 0 1 0 5.4M17 14.4c2.1.6 3.5 2.3 3.5 4.6",
-  start: "M7 5l11 7l-11 7z",
-  work: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
-  pages: "M8 4h11v13H8zM8 7H5v13h11v-3",
-  page: "M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h4",
-  folder: "M3.5 18.5v-13h6l2 2.5h9v10.5z",
-  trash: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5",
-  agent: "M5 9h14v10H5zM12 9V5.5M9.5 13v1.5M14.5 13v1.5M2.5 13v3M21.5 13v3",
-  table: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 10v9",
-};
-/** One sign that a font has, such as an emoji. Letters are words, and words are no sign. */
-const isSign = (text) => typeof text === "string" && text.length <= 16 && [...new Intl.Segmenter().segment(text)].length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{S}]/u.test(text);
-/** What a page looks like: the sign that its field `icon` names, or else one for what it is. */
-function signOf(name, { icon: own, table } = {}) {
-  if (isSign(own)) return h("span", { class: "sign", "aria-hidden": "true" }, own);
-  return icon(Object.hasOwn(ICONS, own ?? "") ? own : table ? "table" : name.startsWith("agents/") ? "agent" : name.startsWith("people/") ? "people" : "page");
-}
-/** The sign above a title. The title says all, so no reader hears it. */
-const face = (sign) => h("div", { class: "face", "aria-hidden": "true" }, sign);
-
-const icon = (name) => svg("svg", { viewBox: "0 0 24 24", class: "icon", "aria-hidden": "true" }, svg("path", { d: ICONS[name] }));
-
 /** What people call someone or something that has a name for programs. Two names that differ never look the same: the
     names have no capitals and no spaces, so both can be put in, and whatever would become unclear stays as it is. */
 const called = (() => {
@@ -131,11 +105,6 @@ const called = (() => {
       };
       return { words, within, draw };
     },
-    /** The name for programs, for whoever asks. */
-    exactly(name) {
-      const it = h("button", { type: "button", class: "plain soft small", onclick: () => it.replaceWith(key(name)) }, "Its name for programs");
-      return it;
-    },
     /** Which of these names look the same, so that each of them has to say more. */
     alike(names) {
       const looks = (name) => plain(name).normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
@@ -147,12 +116,10 @@ const called = (() => {
 
 /** A short word that many pages have, such as `for sale`, has a quiet color. The same word always has the same one, and
     the word itself always stands there. */
-const TONES = 8;
 const MOST_TONED = 24;
 function toned(word) {
   if ([...word].length > MOST_TONED || /^\s*$|\n|\[\[/.test(word)) return h("bdi", {}, word);
-  const sum = [...word.normalize("NFKC").trim().toLowerCase()].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7);
-  return h("bdi", { class: `tone tone-${(sum ^ (sum >>> 7)) % TONES}` }, word);
+  return h("bdi", { class: `tone tone-${TONES[steady(word, TONES.length)]}` }, word);
 }
 
 /** What stands between two backticks is drawn as code. */
@@ -194,7 +161,8 @@ Object.assign(host, {
   // People of one team sit in many places, so each reads the clock of their own computer.
   offset: (date) => -date.getTimezoneOffset(),
   who: called.words,
-  nav,
+  bar,
+  above: () => face(PLACE_LOOKS.artifacts),
   // Without it the artifact can still be read, so a failure here is no failure of the page.
   also: (name) => ask(`/api/made?${new URLSearchParams({ key: name })}`).catch(() => null),
   cards: (view) => [doubtCard(view), madeCard(view)],
@@ -210,13 +178,62 @@ Object.assign(host, {
   },
 });
 
-function nav() {
-  // The names of all places stand at the side, with the pages.
-  spacePages.showSide(pathHere());
+/** Where each place lies that is no page of the space. */
+const WAYS = {
+  "/": ["Board"], "/today": ["Today"], "/journal": ["Journal"], "/people": ["People and agents"], "/start": ["Start"], "/artifacts": ["Artifacts"], "/agents": ["Agents"],
+  "/tips": ["Tips"], "/plugins": ["Plugins"], "/activity": ["Activity"], "/trash": ["Trash"], "/new": [["/", "Board"], "New task"],
+};
+
+/** The way to what is open, each part with its address, and last its own name. */
+function wayTo(path, name) {
+  if (Object.hasOwn(WAYS, path)) return WAYS[path];
+  if (path.startsWith("/t/")) return [["/", "Board"], name];
+  if (/^\/(w\/)?agents\/[^/]+$/.test(path)) return [["/people", "People and agents"], name];
+  if (path.startsWith("/w/sys/drafts/")) return [["/today", "Today"], name];
+  if (path.startsWith("/w/") && !path.startsWith("/w/sys/")) return [["/artifacts", "Artifacts"], name];
+  return [name];
+}
+
+/** The one line above every page: the list of pages, where the reader is, and what they can do with it. A page says
+    what more there is: `way` to it, its `past`, and what is in `more`. */
+function bar(name, { way = wayTo(pathHere(), name), past, more } = {}) {
+  const here = pathHere();
+  spacePages.showSide(here);
+  const steps = way.filter(Boolean);
+  // A name can be long. The whole one stands in the title of the page.
+  const words = (step) => h("bdi", {}, start(plain(step), 40));
+  const thing = /^\/(?:w|pages)\/(.+)|^\/(agents\/[^/]+)$/.exec(here);
+  const name_ = thing?.[1] ?? thing?.[2];
   return [
-    h("span", { class: "me" }, h("span", {}, called.who(me.name, false), " in ", h("bdi", {}, me.workspace)), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
+    h("button", { type: "button", id: "all-pages", class: "ib", "aria-label": "Menu", title: "Show or hide the list of pages", "aria-controls": "side", "aria-expanded": String(spacePages.isSideOpen()), onclick: () => spacePages.toggleSide() }, icon("side")),
+    h("nav", { class: "crumbs", "aria-label": "Where you are" }, steps.map((step, at) => [at > 0 && h("span", { "aria-hidden": "true" }, "/"),
+      Array.isArray(step) ? h("a", { href: step[0], title: plain(step[1]), onclick: follow }, words(step[1])) : h("span", { "aria-current": "page" }, words(step))])),
+    h("span", { class: "room" }),
+    name_ && !name_.startsWith("sys/") && spacePages.star(name_), past,
+    more ?? (name_ ? moreOf(nameForPrograms(name_)) : here.startsWith("/t/") && moreOf(nameForPrograms(TASKS + here.slice(3)))),
   ];
 }
+
+/** What a person seldom needs stands behind three dots. */
+const moreOf = (...children) => h("details", { class: "more-of", onkeydown: closeWithEscape }, h("summary", { class: "ib", "aria-label": "More" }, icon("dots")), h("div", { class: "menu" }, children));
+const nameForPrograms = (name) => h("p", { class: "small" }, "Its name for programs is ", key(name), ".");
+
+function closeWithEscape(event) {
+  if (event.key !== "Escape" || !event.currentTarget.open) return;
+  event.stopPropagation();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector("summary").focus();
+}
+// A menu closes when someone presses beside it.
+document.addEventListener("pointerdown", (event) => {
+  for (const menu of document.querySelectorAll("details:is(.more-of, .space)[open]")) if (!menu.contains(event.target)) menu.open = false;
+  if (document.body.classList.contains("side-open") && !event.target.closest("#side, #all-pages")) spacePages.toggleSide();
+});
+
+// And when the keyboard goes on to what lies behind it.
+document.addEventListener("focusin", (event) => {
+  for (const menu of document.querySelectorAll("details:is(.more-of, .space)[open]")) if (!menu.contains(event.target)) menu.open = false;
+});
 
 async function signOut() {
   await fetch(inside("/sign-out"), { method: "POST" }).catch(() => null);
@@ -405,7 +422,7 @@ function drawBoard(view) {
   header();
   const query = new URLSearchParams(location.search);
   $("main").replaceChildren(h("div", { class: "team" },
-    h("div", { class: "title-row" }, h("h1", {}, "Board"), decides && link("/new", "New task")),
+    face(PLACE_LOOKS.board), h("div", { class: "title-row" }, h("h1", {}, "Board"), decides && link("/new", "New task")),
     cannotRead(view.home, "An artifact that waits may be missing here."),
     waitingPart(view), tasksPart(view, query)));
 }
@@ -564,8 +581,8 @@ function drawTask(view) {
     ? h("ul", { class: "plain-list" }, task.applies.map((page) => h("li", {}, exact(page), h("span", { class: "soft small" }, page.approved ? " (approved at the claim)" : " (not approved at the claim)"))))
     : h("p", { class: "soft" }, steps.some((step) => step.state.claimed) ? "No page said how work is done there." : "The claim fixes the pages that say how work is done there.");
   $("main").replaceChildren(h("div", { class: "team task" },
-    h("h1", {}, withCode(task.title)),
-    h("p", { class: "about" }, stage(line.stage), called.exactly(line.key)),
+    face(PLACE_LOOKS.task), h("h1", {}, withCode(task.title)),
+    h("p", { class: "about" }, stage(line.stage)),
     waiting && h("div", { class: "alert question" }, h("strong", {}, "It waits for a person: "), h("bdi", { class: "words" }, waiting)),
     dropped !== undefined && h("div", { class: "alert bad" }, h("strong", {}, "It was dropped: "), h("bdi", { class: "words" }, dropped)),
     decides && acts(line),
@@ -769,7 +786,7 @@ function drawNew(view) {
     field(shape === "one" ? "Pages to work from, one address in each line" : "Pages to work from, for the first ones, one address in each line", inputs, "It gets the newest version of each."),
     field("Where it may write", scope, "Such as prices. It then writes only there and below it, and gets the pages that say how work is done there."));
   $("main").replaceChildren(h("form", { class: "team new", onsubmit: (event) => { event.preventDefault(); make(event, shown); } },
-    h("h1", {}, "New task"), shown.map(block),
+    face(PLACE_LOOKS.task), h("h1", {}, "New task"), shown.map(block),
     shape !== "one" && h("p", {}, button("Add a task", add_, { "data-name": "add" })),
     seeFirst(yes),
     h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, shown.length === 1 ? "Ask for it" : `Ask for these ${shown.length} tasks`)), more,
@@ -824,7 +841,7 @@ function drawAgents(view) {
     grow(holder, found, (one) => agentCard(one, keys.get(one.key) ?? [], view), 40);
     return h("section", { "aria-label": name }, h("h2", {}, name), found.length ? holder : h("p", { class: "soft" }, none));
   };
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Agents"),
+  $("main").replaceChildren(h("div", { class: "team" }, face(PLACE_LOOKS.agents), h("h1", {}, "Agents"),
     secret && secretCard(), manages && keyForm(view), loginsPart(view.mine),
     part("Agents", false, "No agent yet. An agent needs a key, and what it is stands in an artifact below agents/."), part("People", true)));
 }
@@ -1005,7 +1022,7 @@ function drawTips(view) {
   } }, h("option", { value: "" }, "Anywhere"), known.map(([scope, count]) => h("option", { value: scope, selected: scope === chosen }, `${scope} (${count})`)));
   const cards = h("div", { class: "cards" });
   grow(cards, view.tips, tipCard, 40);
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Tips"),
+  $("main").replaceChildren(h("div", { class: "team" }, face(PLACE_LOOKS.tips), h("h1", {}, "Tips"),
     h("p", { class: "soft" }, "What agents learned while they worked. When an agent claims a task, it gets those that fit."),
     h("div", { class: "choices" }, field("In the scope", choice)),
     view.tips.length ? cards : h("p", { class: "empty" }, chosen ? "Nobody has learned anything here yet." : "No agent has written a tip yet.")));
@@ -1075,7 +1092,7 @@ function drawPlugins(view) {
   state.view = view;
   const cards = h("div", { class: "cards" });
   grow(cards, view.plugins, pluginCard, 40);
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Plugins"),
+  $("main").replaceChildren(h("div", { class: "team" }, face(PLACE_LOOKS.plugins), h("h1", {}, "Plugins"),
     h("p", { class: "soft" }, "Tools that the team added. Only the version that a person approved answers, and only on a computer where a person allowed it."),
     view.plugins.length ? cards : h("p", { class: "empty" }, "Nobody has added a tool yet.")));
 }
@@ -1171,7 +1188,7 @@ function drawActivity(view) {
   header();
   state.view = view;
   const rows = h("ol", { class: "rows activity", id: "changes" }, view.changed.map(changeRow));
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Activity"),
+  $("main").replaceChildren(h("div", { class: "team" }, face(PLACE_LOOKS.activity), h("h1", {}, "Activity"),
     h("p", { class: "soft" }, "The last change of each thing, the newest first. New ones appear by themselves."),
     view.changed.length ? rows : h("p", { class: "empty" }, "Nothing has happened yet."),
     view.total > view.changed.length && h("p", { class: "soft small" }, `The newest ${view.changed.length} of ${view.total} are shown.`)));

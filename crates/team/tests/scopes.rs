@@ -70,7 +70,7 @@ fn put<S: Store>(held: Option<&Held>, world: &World<S>, who: &Who, keys: &[&str]
 /// Writes facts as a server does for a program that knows no tasks.
 fn plain<S: Store>(team: &Team<S>, who: &Who, keys: &[&str]) -> Result<Committed, Error> {
     let fact = Fact::new(1, Kind::Observed, Status::Proposed);
-    let writes = keys.iter().map(|name| Write { key: key(name), fact: fact.clone() }).collect();
+    let writes = keys.iter().map(|name| Write::new(key(name), fact.clone())).collect();
     let expected = keys.iter().map(|name| Expected { key: key(name), version: None }).collect();
     block_on(team.write(who, writes, expected))
 }

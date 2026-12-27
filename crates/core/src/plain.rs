@@ -34,6 +34,25 @@ pub fn visible_json(json: &str) -> String {
     out
 }
 
+/// The most letters of a word from a page that a message shows.
+const MOST_SHOWN: usize = 100;
+
+/// Words that someone wrote, on one line and short enough for a message.
+pub(crate) fn short(text: &str) -> String {
+    // Nobody waits for a text of megabytes of which a line is shown.
+    let start = text.split_whitespace().take(MOST_SHOWN).map(|word| word.chars().take(MOST_SHOWN + 1));
+    let line = visible(&start.map(Iterator::collect::<String>).collect::<Vec<_>>().join(" "));
+    if line.chars().count() <= MOST_SHOWN {
+        return line;
+    }
+    line.chars().take(MOST_SHOWN - 1).chain(['…']).collect()
+}
+
+/// The same between signs that show it as data, whatever it says.
+pub(crate) fn quoted(text: &str) -> String {
+    code(&short(text))
+}
+
 /// One line of Markdown that reads as this text. A word that Markdown would act on is shown as code and not escaped,
 /// so that whoever copies it copies it exactly.
 pub fn markdown(text: &str) -> String {
@@ -91,6 +110,48 @@ pub fn cell(text: &str) -> String {
     }
     let line = safe;
     if line.contains([',', '"', ';']) { format!("\"{}\"", line.replace('"', "\"\"")) } else { line }
+}
+
+/// Lower case, without the accents of Latin letters.
+pub fn plain(text: &str) -> String {
+    let marks = '\u{300}'..='\u{36f}';
+    text.chars().flat_map(char::to_lowercase).filter(|letter| !marks.contains(letter)).map(base).collect()
+}
+
+/// Made from the Unicode data for U+00C0 to U+024F and U+1E00 to U+1EFF, which includes all of Vietnamese.
+#[rustfmt::skip]
+fn base(letter: char) -> char {
+    const LETTERS: [(char, &str); 25] = [
+        ('a', "àáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ"),
+        ('b', "ḃḅḇ"),
+        ('c', "çćĉċčḉ"),
+        ('d', "ďđḋḍḏḑḓ"),
+        ('e', "èéêëēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ"),
+        ('f', "ḟ"),
+        ('g', "ĝğġģǧǵḡ"),
+        ('h', "ĥħȟḣḥḧḩḫẖ"),
+        ('i', "ìíîïĩīĭįıǐȉȋḭḯỉị"),
+        ('j', "ĵǰ"),
+        ('k', "ķǩḱḳḵ"),
+        ('l', "ĺļľłḷḹḻḽ"),
+        ('m', "ḿṁṃ"),
+        ('n', "ñńņňǹṅṇṉṋ"),
+        ('o', "òóôõöøōŏőơǒǫǭǿȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ"),
+        ('p', "ṕṗ"),
+        ('r', "ŕŗřȑȓṙṛṝṟ"),
+        ('s', "śŝşšșṡṣṥṧṩ"),
+        ('t', "ţťŧțṫṭṯṱẗ"),
+        ('u', "ùúûüũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự"),
+        ('v', "ṽṿ"),
+        ('w', "ŵẁẃẅẇẉẘ"),
+        ('x', "ẋẍ"),
+        ('y', "ýÿŷȳẏẙỳỵỷỹ"),
+        ('z', "źżžẑẓẕ"),
+    ];
+    if letter.is_ascii() || letter > '\u{1eff}' {
+        return letter;
+    }
+    LETTERS.iter().find(|(_, accented)| accented.contains(letter)).map_or(letter, |(plain, _)| *plain)
 }
 
 #[cfg(test)]

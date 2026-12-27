@@ -118,7 +118,7 @@ fn one_that_only_sees_changes_nothing<S: Store>(world: World<S>) {
     assert_eq!(code(world.claim_named(&reader, &plain)), "only_sees");
     assert_eq!(code(world.try_assign(&reader, vec![new("more")], None)), "only_sees");
     let fact = Fact::new(json!(1), Kind::Asserted, Status::Proposed);
-    let write = Write { key: key("notes/number"), fact };
+    let write = Write::new(key("notes/number"), fact);
     assert_eq!(code(block_on(team.write(&reader, vec![write], Vec::new()))), "only_sees");
     let says = Judge {
         key: key(PAGE),
@@ -298,7 +298,6 @@ fn only_a_person_who_may_approve_decides<S: Store>(world: World<S>) {
     assert_eq!(set(&bo, "agents/writer", Stands::Team), "forbidden");
     assert_eq!(set(&ana(), "people/bo", Stands::Out), "invalid");
     assert_eq!(set(&ana(), "agents/writer", Stands::Trial { results: 0 }), "invalid");
-    let member =
-        Write { key: key("sys/agents/writer"), fact: Fact::new(json!(1), Kind::Asserted, Status::Supported) };
+    let member = Write::new(key("sys/agents/writer"), Fact::new(json!(1), Kind::Asserted, Status::Supported));
     assert!(block_on(world.team.write(&ana(), vec![member], Vec::new())).is_err());
 }

@@ -23,7 +23,7 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 6] = [
+const STEPS: [&str; 7] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -39,6 +39,10 @@ const STEPS: [&str; 6] = [
     ) STRICT, WITHOUT ROWID",
     "CREATE TABLE seen (
         workspace TEXT NOT NULL, name TEXT NOT NULL, page TEXT NOT NULL, upto INTEGER NOT NULL,
+        PRIMARY KEY (workspace, name, page)
+    ) STRICT, WITHOUT ROWID",
+    "CREATE TABLE favourites (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, page TEXT NOT NULL, place INTEGER NOT NULL,
         PRIMARY KEY (workspace, name, page)
     ) STRICT, WITHOUT ROWID",
 ];

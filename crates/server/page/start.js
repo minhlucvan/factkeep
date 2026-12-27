@@ -56,7 +56,7 @@ function drawStart(view) {
   const way = view.ways.find(({ name }) => name === begin.way) ?? view.ways[0];
   const text = h("pre", { class: "paste", tabindex: "0", "aria-label": "The text to paste", "data-name": "paste" });
   const more = morePart(view, way, text);
-  $("main").replaceChildren(h("div", { class: "team start" }, h("h1", {}, "Start"),
+  $("main").replaceChildren(h("div", { class: "team start" }, face(PLACE_LOOKS.start), h("h1", {}, "Start"),
     h("section", { id: "join", class: "card", "aria-label": "Let a computer in" }, joinPart()),
     adminPart(view.admin),
     h("section", { class: "card", "aria-label": "Let an agent work in a project" }, h("h2", {}, "Let an agent work in a project"),

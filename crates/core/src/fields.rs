@@ -5,6 +5,11 @@ use std::ops::Range;
 
 use crate::editing::{Kind, parts};
 
+mod properties;
+
+pub(crate) use properties::is_empty;
+pub use properties::{Said, fits, said_of};
+
 /// What a field holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FieldValue {

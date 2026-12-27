@@ -137,7 +137,7 @@ pub async fn suggest<S: Store>(
     let before = store.get_many(std::slice::from_ref(&key), At::Latest).await?.pop().flatten();
     let fact = Fact::new(rule.to_value(), Kind::Asserted, Status::Proposed);
     let expected = Expected { key: key.clone(), version: before.map(|record| record.version) };
-    let done = store.commit(vec![Write { key, fact }], vec![expected], by).await?;
+    let done = store.commit(vec![Write::new(key, fact)], vec![expected], by).await?;
     let version = done.versions.first().copied();
     let version = version.ok_or_else(|| Error::Wrong("the space gave no answer".into()))?;
     Ok((version, rule, look))

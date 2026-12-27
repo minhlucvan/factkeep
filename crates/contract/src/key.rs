@@ -1,5 +1,7 @@
+use std::borrow::Cow;
 use std::fmt;
 
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 
 /// The name of a fact: segments joined by `/`, such as `team/research/spend.pace`.
@@ -17,6 +19,9 @@ pub struct Key(String);
 pub struct InvalidKey(String);
 
 impl Key {
+    /// The same rule as in [`Key::parse`], as a pattern for programs in other languages.
+    pub const PATTERN: &str = "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$";
+
     /// Checks `text` and returns it as a key.
     pub fn parse(text: &str) -> Result<Self, InvalidKey> {
         let segment_ok = |segment: &str| {
@@ -46,6 +51,20 @@ impl Key {
     /// Whether this key is `scope` or sits below it. `team/a` does not contain `team/ab`.
     pub fn is_within(&self, scope: &Key) -> bool {
         self.0.strip_prefix(&scope.0).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+}
+
+/// By hand, because serde reads it from a text and would say no more than that.
+impl JsonSchema for Key {
+    fn schema_name() -> Cow<'static, str> {
+        "Key".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string", "pattern": Self::PATTERN,
+            "description": "The name of a fact: segments joined by `/`, such as `team/research/spend.pace`.",
+        })
     }
 }
 

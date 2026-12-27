@@ -151,7 +151,7 @@ impl Store for MemoryStore {
         let commit = CommitId(history.last());
         let versions = writes
             .into_iter()
-            .map(|Write { key, fact }| {
+            .map(|Write { key, fact, .. }| {
                 let version = match history.latest(&key) {
                     Some(record) if record.fact == fact => return record.version,
                     Some(record) => Version(record.version.0 + 1),

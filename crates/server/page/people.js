@@ -14,10 +14,13 @@ const known = { spaces: null, made: null };
 
 // ---- The choice of a space ----
 
-/** Stands above the list of pages. It is made once and stays, so that a person can type while the page is drawn anew. */
-function chooser() {
+/** The name of the space, and behind it what a person seldom goes to: who they are, the other places and spaces. It is
+    made once and stays, so that a person can type while the page is drawn anew. */
+function chooser(seldom) {
   const list = h("div", { class: "spaces" });
-  const box = h("details", { class: "space" }, h("summary", {}, h("bdi", {}, me.workspace)), list);
+  const box = h("details", { class: "space", onkeydown: closeWithEscape }, h("summary", { title: "Your account, and other places and spaces" }, glyph(PLACE_LOOKS.space), h("bdi", { class: "name" }, me.workspace)), h("div", { class: "menu" },
+    h("p", { class: "me" }, h("span", {}, called.who(me.name, false), " in ", h("bdi", {}, me.workspace)), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
+    seldom, h("h3", {}, "Spaces"), list));
   const load = async () => {
     known.spaces = (await ask("/v1/spaces")).spaces;
     draw();
@@ -101,7 +104,7 @@ function drawPeople({ members, hasAdmin }) {
   header();
   document.title = "People · Factkeep";
   const part = (name, items) => items.length > 0 && h("section", { "aria-label": name }, h("h2", {}, name), h("ul", { class: "rows people" }, items.map((one) => row(one, hasAdmin))));
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "People and agents"),
+  $("main").replaceChildren(h("div", { class: "team wide-page" }, face(PLACE_LOOKS.people), h("h1", {}, "People and agents"),
     h("p", { class: "soft" }, "Everyone in ", h("bdi", {}, me.workspace), ", what they may do here, and what they do now."),
     part("People", members.filter((one) => !isAgent(one.name))), part("Agents", members.filter((one) => isAgent(one.name))),
     manages && h("p", { class: "small" }, "To let someone in, ", link("/agents", "make a key for them"), ".")));
@@ -112,6 +115,18 @@ function row({ name, role, line, works }, hasAdmin) {
   return h("li", {}, h("span", { class: "who-is" }, h("strong", {}, link(agentPages.agentAddress(name) ?? address(name), called.inLink(name))), line?.job && h("bdi", { class: "job soft small" }, line.job)),
     // What an agent may do stands in its handbook, and a person approves that. A key can only take from it.
     h("span", { class: "may" }, role === "read" || line?.seat.place === "sees" ? MAY.read : MAY.work), h("span", { class: "is" }, standing(line, works, hasAdmin)));
+}
+
+const MOST_LABELS = 8;
+
+/** Who is in the space, each as a small label with what they may do. The people stand first. */
+function labels(members) {
+  const all = [...members].sort((one, two) => isAgent(one.name) - isAgent(two.name)).slice(0, MOST_LABELS);
+  return h("ul", { class: "members", "aria-label": "Who is here" }, all.map(({ name, role, line }) => {
+    const may = isAgent(name) ? (role === "read" || line?.seat.place === "sees" ? MAY.read : MAY.work) : (MAY[role] ?? role).replace(" it", "");
+    const inside_ = [icon(isAgent(name) ? "agent" : "person"), h("bdi", {}, called.words(name, false).replace(" (agent)", "")), isAgent(name) && h("span", { class: "unseen" }, " (agent)"), h("span", { class: "soft" }, ` ${may}`)];
+    return h("li", {}, isAgent(name) ? h("a", { class: "is-agent", href: agentPages.agentAddress(name) ?? address(name), onclick: follow }, inside_) : h("a", { href: inside(`/journal?${new URLSearchParams({ by: name })}`), title: "What they did", onclick: follow }, inside_));
+  }), h("li", {}, link("/people", members.length > all.length ? `All ${members.length}` : "Members")));
 }
 
 /** How an agent stands now, and what it works on. */
@@ -154,5 +169,5 @@ async function change(event, name, box, before) {
 /** Who works and on what changes all the time. A choice that someone has yet to confirm stays as it is. */
 const fresh = async () => { if (!document.querySelector(".people .choice button")) await again(); };
 
-return { chooser, askPeople, drawPeople, fresh };
+return { labels, chooser, askPeople, drawPeople, fresh };
 })();

@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::StoreError;
@@ -7,7 +8,7 @@ pub const MAX_NAME: usize = 200;
 
 /// Who wrote a commit, as far as they said. It helps to trace a change and proves nothing: never decide what
 /// someone may see or approve from it.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Author {
     /// The program that wrote, such as `claude-code` or `nightly-import`.

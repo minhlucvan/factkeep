@@ -44,7 +44,7 @@ pub async fn keeps_a_long_part_readable(store: impl Store, name: &str) {
     let mut fact = found.fact;
     fact.text = "Something new.".into();
     let expected = vec![Expected { key: old.clone(), version: Some(Version(1)) }];
-    let refused = store.commit(vec![Write { key: old, fact }], expected, Author::default()).await;
+    let refused = store.commit(vec![Write::new(old, fact)], expected, Author::default()).await;
     assert!(matches!(refused, Err(StoreError::LongPart { .. })), "{refused:?}");
 }
 

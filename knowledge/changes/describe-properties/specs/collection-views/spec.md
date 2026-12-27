@@ -1,0 +1,54 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A view can ask with and, or and not
+A view SHALL be able to join conditions with "and", "or" and "not", and to sort by several properties. It SHALL have at most 50 conditions in four levels. More MUST be refused with the limit.
+
+#### Scenario: A question has several parts
+- **GIVEN** pages with a status, a stock and a grower
+- **WHEN** a view asks for those that are for sale, and have less than 100 or no stock said, and not from one grower
+- **THEN** exactly these pages are there, sorted by the grower and then by the stock, the same in the app and in an answer to an agent
+
+#### Scenario: A question without end
+- **WHEN** someone saves a view with 51 conditions, or with five levels
+- **THEN** it is refused, the message names the limit, and the view of before still works
+
+### Requirement: A view never looks empty by mistake
+If a view asks for a property or a choice that is gone, it SHALL say so by name, and MUST NOT show an empty or a full table as its answer.
+
+#### Scenario: A property was removed
+- **GIVEN** a view that filters by "Stock left"
+- **WHEN** a person removes this property, and another opens the view
+- **THEN** the view names the property and who removed it, and shows the pages without this condition only after a press
+
+#### Scenario: An agent asks such a view
+- **WHEN** an agent asks for the rows of the view
+- **THEN** it gets a refusal with the name of the property and what to do, and no rows
+
+### Requirement: A view is shared, personal or in the address
+A view SHALL be for everybody, for one person, or only in the address of the page. A person's own view MUST NOT change what others see. An address MUST NOT hold a view that its reader may not ask.
+
+#### Scenario: Someone has a view of their own
+- **WHEN** a person hides two columns for themself
+- **THEN** another person sees all columns, the collection has no new version, and the first person finds their view on another computer
+
+#### Scenario: A view is sent as a link
+- **WHEN** a person changes a filter and sends the address
+- **THEN** another person with a login for this space sees the same filter, and one without a login sees nothing of it
+
+### Requirement: A yes covers the question and not the rows
+A page MAY show a view inside its text. A yes SHALL cover the words of the page and the exact version of the question. The page MUST say beside the yes that the rows are not covered.
+
+#### Scenario: Rows change
+- **GIVEN** an approved page with a view inside
+- **WHEN** a page in the view changes
+- **THEN** the table shows it, and the page is still approved
+
+#### Scenario: The question changes
+- **WHEN** someone changes the filter of that view
+- **THEN** the page asks for a new look and says which view changed. A change of another view of the same place asks for nothing
+
+#### Scenario: A person says yes to such a page
+- **WHEN** it asks for a yes
+- **THEN** the question stands beside the yes in words, with the line that its rows can change

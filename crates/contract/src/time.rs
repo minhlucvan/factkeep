@@ -1,9 +1,11 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 
 use jiff::civil::Date;
 use jiff::tz::Offset;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 
 /// A moment in UTC, to the millisecond. As text it is RFC 3339, such as `2026-12-25T09:30:00Z`.
@@ -45,6 +47,20 @@ impl Timestamp {
         let offset = minutes_ahead.checked_mul(60).and_then(|seconds| Offset::from_seconds(seconds).ok());
         let last = offset.ok_or_else(invalid)?.to_timestamp(date.at(23, 59, 59, 999_000_000));
         Self::from_millis(last.map_err(|_| invalid())?.as_millisecond()).map_err(|_| invalid())
+    }
+}
+
+/// By hand, because serde reads it from a text and would say no more than that.
+impl JsonSchema for Timestamp {
+    fn schema_name() -> Cow<'static, str> {
+        "Timestamp".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string", "format": "date-time",
+            "description": "A moment in UTC, to the millisecond, such as `2026-12-25T09:30:00Z`.",
+        })
     }
 }
 
