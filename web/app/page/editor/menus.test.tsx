@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 
 import { addressFrom, BLOCKS, carry, choose, chooseOnly, link, linkOf, remove, tick } from "./acts.ts";
 import { turns } from "./bubble.tsx";
-import { gapAt, linesFor, partAt } from "./grip.tsx";
+import { gapAt, linesFor, partAt, tones } from "./grip.tsx";
 import { looks } from "./looks.ts";
 import { Choices, goal, Offers, optionId, spotFor } from "./menu.tsx";
 import { schema, wordsOf } from "./schema.ts";
@@ -124,7 +124,11 @@ test("the menu of a part offers only what can be done", () => {
   expect(names(3, 1, 0, true)).toEqual(["Turn into", "Duplicate", "Move up", "Move down", "-", "Delete"]);
   expect(names(3, 1, 1, false)).toEqual(["Duplicate", "Move down", "-", "Delete"]);
   expect(names(1, 0, 0, true)).toEqual(["Turn into", "Duplicate", "-", "Delete"]);
-  expect(turns.map(({ name }) => name)).toEqual(["Text", "Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "To-do list", "Quote", "Code"]);
+  expect(names(1, 0, 0, true, "teal")).toEqual(["Turn into", "Colour", "Duplicate", "-", "Delete"]);
+  const colors = tones("teal").filter((line) => line !== "between");
+  expect(colors.map(({ name }) => name)).toEqual(["None", "Grey", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Pink"]);
+  expect(colors.filter(({ isChosen }) => isChosen).map(({ name }) => name)).toEqual(["Teal"]);
+  expect(turns.map(({ name }) => name)).toEqual(["Text", "Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "To-do list", "Toggle", "Quote", "Callout", "Code"]);
 });
 
 test("the menus have the elements of the design, and say what they are", () => {
@@ -135,4 +139,15 @@ test("the menus have the elements of the design, and say what they are", () => {
   expect(offers.match(/aria-selected="true"/g)).toHaveLength(1);
   const menu = renderToStaticMarkup(<Choices name="This block" lines={[{ id: "a", name: "A" }, "between"]} spot={spot} onChoose={() => {}} onClose={() => {}} />);
   expect(menu).toBe('<div class="menu"><div class="l" role="menu" aria-label="This block"><button type="button" role="menuitem" tabindex="-1"><span>A</span></button><hr/></div></div>');
+});
+
+test("a box and a part that opens have the elements of the design", () => {
+  const spec = (node: Json) => {
+    const own = schema.nodeFromJSON(node);
+    return own.type.spec.toDOM!(own);
+  };
+  const box = (type: string, word: string, tone: string | null): Json => ({ type, attrs: { word, tone, fold: null, next: null }, content: [{ type: "boxTitle" }] });
+  expect(spec(box("callout", "warning", "orange"))).toEqual(["div", { class: "callout", "data-callout": "", "data-tone": "orange", role: "note", "aria-label": "Warning" }, 0]);
+  expect(spec(box("toggle", "note", null))).toEqual(["div", { "data-type": "details" }, ["div", 0]]);
+  expect(spec({ type: "boxTitle" })).toEqual(["summary", 0]);
 });

@@ -1,3 +1,4 @@
+import { isColor } from "../../design/tile.tsx";
 import type { Doc, Reviewed } from "../../client/shapes.ts";
 
 /** What stands beside the text of one version, as much of it as a yes needs in words. */
@@ -19,11 +20,13 @@ const day = (at: string): string => at.slice(0, 10);
 export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>): Covered[] {
   const { terms, evidence, sources } = review;
   const all: Covered[] = [];
-  const { led, titles, code } = unseenIn(doc);
+  const { led, titles, code, words, closed } = unseenIn(doc);
   const outside = [...led].filter(([to]) => !Object.hasOwn(links, to));
   if (outside.length) all.push({ says: "Links that lead to", names: outside.map(([name, words]) => named(name, start(words.trim()))) });
   if (titles.size) all.push({ says: "Words that show only when the mouse rests on a link:", names: [...titles].map((name) => ({ name })) });
   if (code.size) all.push({ says: "Words beside its code:", names: [...code].map((name) => ({ name })) });
+  if (words.size) all.push({ says: "Words that only the source of a box has:", names: [...words].map((name) => ({ name })) });
+  if (closed.length) all.push({ says: closed.length === 1 ? "A part that is closed, and has more words in it:" : "Parts that are closed, and have more words in them:", names: closed.map((name) => ({ name })) });
   if (!doc && review.left_out?.length) all.push({ says: `Words in its source that are not shown: ${review.left_out.join(" ")}${review.left_out.length >= MOST_LEFT_OUT ? " and maybe more" : ""}` });
   if (review.title_cut) all.push({ says: "The title is longer than it is shown." });
   if (review.text) all.push({ says: `What its writer says about it: ${review.text}` });
@@ -44,9 +47,15 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
 
 const named = (name: string, words: string) => ({ name, ...(words && { words }) });
 
-/** Where links lead, their titles, and names beside code. */
+/** What others write for the kind of a box. Its colour says as much to a person, and any other word they have to see. */
+const KINDS = "note info todo abstract summary tldr tip hint important success check done question help faq warning caution attention danger error bug failure fail missing example quote cite".split(" ");
+
+const saidIn = (node: Doc | undefined): string => node?.text ?? (node?.content ?? []).map(saidIn).join("");
+
+/** Where links lead, their titles, names beside code, the words of boxes, and the titles of closed parts. */
 function unseenIn(doc: Doc | undefined) {
   const [led, titles, code] = [new Map<string, string>(), new Set<string>(), new Set<string>()];
+  const [boxes, closed] = [new Set<string>(), [] as string[]];
   const walk = ({ type, text, attrs, marks, content }: Doc): void => {
     const words = text ?? String(attrs?.["text"] ?? "");
     for (const { type, attrs } of marks ?? []) {
@@ -58,8 +67,12 @@ function unseenIn(doc: Doc | undefined) {
     const language = type === "codeBlock" ? String(attrs?.["language"] ?? "") : "";
     // The name of a language says nothing to a person, and anything else does.
     if (language && !/^[a-z]{1,12}$/.test(language)) code.add(language);
+    const box = type === "callout" || type === "toggle" ? String(attrs?.["word"] ?? "") : "";
+    const [kind = "", ...more] = box.toLowerCase().split("|");
+    if (box && !(KINDS.includes(kind) && more.every((one) => isColor(one)))) boxes.add(box);
+    if (attrs?.["fold"] === "closed") closed.push(saidIn(content?.[0]) || "without a title");
     content?.forEach(walk);
   };
   if (doc) walk(doc);
-  return { led, titles, code };
+  return { led, titles, code, words: boxes, closed };
 }

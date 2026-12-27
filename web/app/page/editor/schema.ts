@@ -1,6 +1,9 @@
 import { getSchema, Mark, Node, type AnyExtension } from "@tiptap/core";
 import type { Node as Part, Schema } from "@tiptap/pm/model";
 
+import { calledBox } from "../../words.ts";
+import type { Boxed } from "./boxes.ts";
+
 /** What the server gives and takes. The names are those of `crates/review/src/editor.rs`. */
 const attrs = (named: Record<string, unknown>) => () =>
   Object.fromEntries(Object.entries(named).map(([name, value]) => [name, { default: value, rendered: false }]));
@@ -20,6 +23,11 @@ const asWritten = (name: string, tag: string, more: object = {}) =>
     renderHTML: ({ node }: Own) => [tag, { class: "as-is" }, String(node.attrs["text"])],
     ...more,
   });
+
+const BOXED: Record<keyof Boxed, null | string> = { word: "note", tone: null, fold: null, next: null };
+const groundOf = ({ attrs }: Part): Record<string, string> => (attrs["tone"] === null ? {} : { "data-tone": String(attrs["tone"]) });
+/** The attributes of a part that opens. Its button is drawn in `looks.ts`. */
+export const ofToggle = (node: Part): Record<string, string> => ({ "data-type": "details", ...groundOf(node) });
 
 const SIDES = ["left", "center", "right"];
 const cell = (name: string, tag: string) =>
@@ -52,6 +60,14 @@ export const PARTS: AnyExtension[] = [
     renderHTML: ({ node }: Own) => [`h${Math.min(Number(node.attrs["level"]), 3)}`, { "aria-level": Math.min(Number(node.attrs["level"]) + 1, 6) }, 0],
   }),
   block("blockquote", "blockquote", "block*", { defining: true }),
+  block("callout", "div", "boxTitle? block*", {
+    defining: true,
+    addAttributes: attrs(BOXED),
+    renderHTML: ({ node }: Own) => ["div", { class: "callout", "data-callout": "", ...groundOf(node), role: "note", "aria-label": calledBox(String(node.attrs["word"])) }, 0],
+  }),
+  // Its first line is always seen, and the others only while it is open. See `opened.ts`.
+  block("toggle", "div", "boxTitle block*", { defining: true, addAttributes: attrs(BOXED), renderHTML: ({ node }: Own) => ["div", ofToggle(node), ["div", 0]] }),
+  Node.create({ name: "boxTitle", content: "inline*", defining: true, renderHTML: () => ["summary", 0] }),
   block("horizontalRule", "hr", "", { renderHTML: () => ["hr"] }),
   block("codeBlock", "pre", "text*", { marks: "", code: true, defining: true, addAttributes: attrs({ language: "" }), renderHTML: () => ["pre", ["code", 0]] }),
   block("bulletList", "ul", "listItem+"),

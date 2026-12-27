@@ -4,7 +4,8 @@ import { keymap } from "@tiptap/pm/keymap";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
 import { AllSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from "@tiptap/pm/state";
 
-import { around, cellBelow, cellBeside, emptyCells, evenRows, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
+import { cellBelow, cellBeside, emptyCells, evenRows, fromTitle, holder, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
+import { flip, opened } from "./opened.ts";
 import { schema, unseenIn } from "./schema.ts";
 import { typed } from "./typed.ts";
 
@@ -13,8 +14,8 @@ const look = (name: string): Command => toggleMark(schema.marks[name]!);
 
 /** The next item of a list, or the end of the list if this one is empty. A new to-do is not done. */
 const nextItem: Command = (state, dispatch) => {
-  const item = around(state.selection.$from, "listItem");
-  if (!item || state.selection.$from.parent.type.name !== "paragraph") return false;
+  const item = holder(state.selection.$from);
+  if (item?.node.type.name !== "listItem" || state.selection.$from.parent.type.name !== "paragraph") return false;
   if (!item.node.textContent && item.node.childCount === 1 && !item.node.firstChild?.childCount) return liftListItem(ITEM)(state, dispatch);
   return splitListItem(ITEM, { done: item.node.attrs["done"] === null ? null : false })(state, dispatch);
 };
@@ -25,13 +26,19 @@ const plainer: Command = (state, dispatch) => {
   if (!empty || $from.parentOffset > 0) return false;
   const kind = kindOf(state);
   if (!kind || kind === "text") return false;
-  const box = around($from, "listItem", "blockquote");
-  // The second paragraph of an item joins the first one.
+  const box = holder($from);
+  // The second paragraph of an item or a box joins the first one.
   if (box && $from.index(box.depth) > 0) return false;
   return turnInto(kind)(state, dispatch);
 };
 
 const turn = (kind: Kind): Command => (state, dispatch) => (kindOf(state) === kind ? true : turnInto(kind)(state, dispatch));
+
+/** Opens the part with this title, or closes it. */
+const flipHere: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  return $from.parent.type.name === "boxTitle" && flip($from.before(-1), true)(state, dispatch);
+};
 
 /** All of the text, and not the properties and the title, which nobody sees here. */
 const chooseAll: Command = (state, dispatch) => {
@@ -55,9 +62,9 @@ const isFirst: Command = (state) => {
 /** The keys of a text. The menu for blocks takes its own before these. */
 export const KEYS: Record<string, Command> = {
   ...baseKeymap,
-  Enter: chainCommands(cellBelow, nextItem, baseKeymap["Enter"]!),
+  Enter: chainCommands(cellBelow, fromTitle, nextItem, baseKeymap["Enter"]!),
   "Shift-Enter": chainCommands(lineBreak, baseKeymap["Enter"]!),
-  "Mod-Enter": chainCommands(tick, exitCode, cellBelow),
+  "Mod-Enter": chainCommands(flipHere, tick, exitCode, cellBelow),
   Backspace: chainCommands(emptyCells, plainer, isFirst, baseKeymap["Backspace"]!),
   Delete: chainCommands(emptyCells, baseKeymap["Delete"]!),
   Tab: chainCommands(cellBeside(1), sinkListItem(ITEM)),
@@ -154,8 +161,9 @@ export type First = { current: ((event: KeyboardEvent) => boolean) | undefined }
 const before = (first: First): Plugin => new Plugin({ props: { handleKeyDown: (_, event) => !event.isComposing && (first.current?.(event) ?? false) } });
 
 /** All that answers to keys, in the order in which it is asked. */
-export const plugins = (first: First): Plugin[] => [
+export const plugins = (first: First, opensAll: () => boolean = () => false): Plugin[] => [
   before(first),
+  opened(opensAll),
   leaving,
   signs,
   even,

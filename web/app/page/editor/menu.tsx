@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { Sign, type SignName } from "../../../design/signs.tsx";
-import { Tile, type Look } from "../../../design/tile.tsx";
+import { Tile, type Color, type Look } from "../../../design/tile.tsx";
 
 /** One line of a menu. The elements and classes in this file are those of the approved design. */
-export type Line = { id: string; name: string; sign?: SignName; look?: Look; says?: string } | "between";
+export type Line = { id: string; name: string; sign?: SignName; look?: Look; swatch?: Color; says?: string; isChosen?: boolean } | "between";
 export type Spot = { left: number; top: number; bottom: number };
 
 /** So far from the edge of the window, and from what it belongs to. */
@@ -32,11 +32,20 @@ export function useSpot(box: RefObject<HTMLElement | null>, spot: Spot): void {
 function Inside({ line }: { line: Exclude<Line, "between"> }) {
   return (
     <>
+      {line.swatch && <span className={`sw tone-${line.swatch}`} />}
       {line.look ? <Tile look={line.look} /> : line.sign && <Sign name={line.sign} />}
       <span>
         {line.name}
         {line.says && <small>{line.says}</small>}
       </span>
+      {line.isChosen && (
+        <>
+          <span className="unseen">, chosen</span>
+          <span className="on">
+            <Sign name="check" />
+          </span>
+        </>
+      )}
     </>
   );
 }

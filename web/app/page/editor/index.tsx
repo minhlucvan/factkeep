@@ -1,4 +1,4 @@
-import { Editor } from "@tiptap/core";
+import { Editor, type NodeViewRenderer } from "@tiptap/core";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -8,7 +8,7 @@ import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
 import { LAID, plugins, type First } from "./keys.ts";
 import { came } from "./came.ts";
-import { drawn, itemView } from "./looks.ts";
+import { drawn, itemView, toggleView } from "./looks.ts";
 import { useTold } from "./open.ts";
 import { pasting } from "./pasting.ts";
 import { PARTS, schema } from "./schema.ts";
@@ -17,19 +17,25 @@ import type { Writing } from "./writing.ts";
 export { storedAs, useTold, writingOf } from "./open.ts";
 export type { Writing } from "./writing.ts";
 
-const DRAWN = PARTS.map((part) => (part.name === "listItem" ? part.extend({ addNodeView: () => itemView }) : part));
+const VIEWS: Record<string, NodeViewRenderer> = { listItem: itemView, toggle: toggleView };
+const DRAWN = PARTS.map((part) => {
+  const view = VIEWS[part.name];
+  return view ? part.extend({ addNodeView: () => view }) : part;
+});
 
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
- * as `[[Name]]` means. */
-export function PageText({ writing, writes, say, onMake, onOpen, onAsk }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void }) {
+ * as `[[Name]]` means. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
+export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll = false }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void; opensAll?: boolean }) {
   const { clash } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
+  const isAll = useRef(opensAll);
   useEffect(() => {
     speak.current = say;
     opener.current = onOpen;
+    isAll.current = opensAll;
   });
   const place = useRef<HTMLDivElement>(null);
   const first = useRef<First>({ current: undefined }).current;
@@ -68,7 +74,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk }: { writ
     });
     made.registerPlugin(drawn(() => made.isEditable));
     made.registerPlugin(came);
-    for (const plugin of plugins(first)) made.registerPlugin(plugin);
+    for (const plugin of plugins(first, () => isAll.current)) made.registerPlugin(plugin);
     made.registerPlugin(pasting((words) => speak.current(words)));
     const hide = writing.show({
       get state() {
@@ -101,7 +107,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk }: { writ
       <div id="doc" ref={place} />
       {writes && (
         <p id={help} className="unseen">
-          Escape and then Tab leaves the text. Alt and Enter opens the menu of a part.
+          Escape and then Tab leaves the text. Alt and Enter opens the menu of a part. Control or Command and Enter ticks a to-do, and opens or closes a part in whose title you are.
         </p>
       )}
       {/* Beside the page and not in it: else the page counts as touched while the mouse is on a menu. */}

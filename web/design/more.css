@@ -472,7 +472,7 @@ main:has(> #news:not(:empty)) {
 }
 /* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
 @media (forced-colors: active) {
-  :is(.glyph, .pic, .tag) {
+  :is(.glyph, .pic, .tag, .callout) {
     border: 1px solid;
   }
   .row.on {
@@ -532,6 +532,12 @@ main:has(> #news:not(:empty)) {
   gap: 9px;
 }
 
+/* What is inside a part that is closed. In the design the editing library hides it. On paper all of it is seen. */
+@media not print {
+  .tiptap [data-type="details"]:not(.is-open) > div > :not(summary) {
+    display: none;
+  }
+}
 /* The covers to choose from, as large as in the design. */
 .menu .picture {
   display: block;

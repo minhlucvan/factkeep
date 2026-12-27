@@ -7,7 +7,7 @@ use factkeep_contract::{Body, Cite, Place};
 use factkeep_core::{Block, Grid, Shape, Spot, find};
 use serde_json::{Value, json};
 
-use crate::editor::{from_editor, to_editor};
+use crate::editor::{from_editor, unboxed, with_boxes};
 
 /// A new value for the words of one citation.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,7 +21,7 @@ pub struct New {
 /// The words of each citation, or nothing where they cannot be found.
 #[must_use]
 pub fn quoted(text: &str, cites: &[Cite]) -> Vec<Option<String>> {
-    let lines = Lines::of(&to_editor(text));
+    let lines = Lines::of(&unboxed(text));
     let words = |cite| lines.spot(cite).map(|at| lines.texts[at.line][at.range].to_owned());
     cites.iter().map(words).collect()
 }
@@ -30,7 +30,7 @@ pub fn quoted(text: &str, cites: &[Cite]) -> Vec<Option<String>> {
 /// words that are stored. Also says which citations have such a mark.
 #[must_use]
 pub fn with_new(text: &str, cites: &[Cite], news: &[New]) -> (Value, Vec<usize>) {
-    let mut doc = to_editor(text);
+    let mut doc = unboxed(text);
     let lines = Lines::of(&doc);
     let mut shown = Vec::new();
     let mut taken: Vec<At> = Vec::new();
@@ -56,7 +56,7 @@ pub fn with_new(text: &str, cites: &[Cite], news: &[New]) -> (Value, Vec<usize>)
         }
     }
     shown.sort_unstable();
-    (doc, shown)
+    (with_boxes(doc), shown)
 }
 
 /// The stored text with the new values in it, and the citations that go with it. Every other
@@ -64,7 +64,7 @@ pub fn with_new(text: &str, cites: &[Cite], news: &[New]) -> (Value, Vec<usize>)
 /// of them cannot be written, or a citation would lose its place.
 #[must_use]
 pub fn renew(text: &str, cites: &[Cite], news: &[New]) -> Option<(String, Vec<Cite>)> {
-    let before = to_editor(text);
+    let before = unboxed(text);
     let lines = Lines::of(&before);
     let mut changes: Vec<(At, String)> = Vec::new();
     for New { cite, now } in news {

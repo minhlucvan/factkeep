@@ -1,13 +1,14 @@
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 
 import type { Doc, LeadsTo } from "../../client/shapes.ts";
+import { isColor } from "../../design/tile.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
-import { many } from "../words.ts";
+import { calledBox, many } from "../words.ts";
 import { held } from "./asked.ts";
 
 type Link = (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link };
+type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean };
 
 const same = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -24,10 +25,10 @@ export function partsOf(doc: Doc, title: string): readonly Doc[] {
 /** An empty line is a part too, and says nothing. */
 export const hasWords = (parts: readonly Doc[]): boolean => parts.some(({ type, content }) => type !== "paragraph" || !!content?.length);
 
-/** The text of a page to read. The editor takes its place (task 2.6). */
-export function Text({ parts, links }: { parts: readonly Doc[]; links: Leads["links"] }) {
+/** The text of a page to read. The editor takes its place (task 2.6). With `opensAll` no part is closed at first. */
+export function Text({ parts, links, opensAll = false }: { parts: readonly Doc[]; links: Leads["links"]; opensAll?: boolean }) {
   const { link } = useGoing();
-  return <Drawn parts={parts} links={links} link={link} />;
+  return <Drawn parts={parts} links={links} link={link} opensAll={opensAll} />;
 }
 
 /** Whatever someone wrote only ever becomes words. */
@@ -41,6 +42,7 @@ export function Drawn({ parts, ...leads }: { parts: readonly Doc[] } & Leads) {
 
 const Parts = ({ all = [], ...leads }: { all?: readonly Doc[] | undefined } & Leads) => all.map((one, at) => <Part key={at} one={one} {...leads} />);
 
+const groundOf = ({ tone }: Record<string, unknown>): string | undefined => (typeof tone === "string" && isColor(tone) ? `tone-${tone}` : undefined);
 const writtenIn = ({ attrs }: Doc): string => String(attrs?.["text"] ?? "");
 
 function Part({ one, ...leads }: { one: Doc } & Leads) {
@@ -57,6 +59,29 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
     }
     case "blockquote":
       return <blockquote>{inside}</blockquote>;
+    case "callout":
+      return (
+        <div className={["callout", groundOf(attrs)].filter(Boolean).join(" ")} role="note" aria-label={calledBox(String(attrs["word"]))}>
+          {inside}
+        </div>
+      );
+    case "toggle": {
+      const [title, ...below] = content ?? [];
+      return (
+        <details className={groundOf(attrs)} open={leads.opensAll === true || attrs["fold"] === "open"}>
+          <summary>
+            <Line all={title?.content} {...leads} />
+          </summary>
+          <Parts all={below} {...leads} />
+        </details>
+      );
+    }
+    case "boxTitle":
+      return (
+        <p>
+          <b>{words}</b>
+        </p>
+      );
     case "horizontalRule":
       return <hr />;
     case "codeBlock":

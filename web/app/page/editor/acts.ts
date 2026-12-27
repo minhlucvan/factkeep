@@ -1,13 +1,16 @@
-import type { Node as Part, NodeType, ResolvedPos, Schema } from "@tiptap/pm/model";
+import { Fragment, NodeRange, type Node as Part, type NodeType, type ResolvedPos, type Schema } from "@tiptap/pm/model";
 import { liftListItem, wrapInList } from "@tiptap/pm/schema-list";
 import { EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from "@tiptap/pm/state";
 import { lift, wrapIn } from "@tiptap/pm/commands";
 
 import type { SignName } from "../../../design/signs.tsx";
+import type { Color } from "../../../design/tile.tsx";
+import { colored, NEW } from "./boxes.ts";
+import { isOpenAt } from "./opened.ts";
 import { isUnseen, leafWords, OUTSIDE, unseenIn } from "./schema.ts";
 
 /** What a part with words can be. */
-export const KINDS = ["text", "h1", "h2", "h3", "bullets", "numbers", "todo", "quote", "code"] as const;
+export const KINDS = ["text", "h1", "h2", "h3", "bullets", "numbers", "todo", "toggle", "quote", "callout", "code"] as const;
 export type Kind = (typeof KINDS)[number];
 /** What can be put into a page. */
 export type BlockName = Kind | "line" | "table";
@@ -22,7 +25,9 @@ export const BLOCKS: readonly Block[] = [
   { id: "bullets", sign: "bullet", name: "Bullet list", also: "points" },
   { id: "numbers", sign: "ordered", name: "Numbered list", also: "ordered steps" },
   { id: "todo", sign: "tick", name: "To-do list", also: "checkbox tick task" },
+  { id: "toggle", sign: "toggle", name: "Toggle", says: "Hides what is inside", also: "details open close" },
   { id: "quote", sign: "quote", name: "Quote", also: "citation" },
+  { id: "callout", sign: "call", name: "Callout", says: "A box that stands out", also: "note tip warning" },
   { id: "code", sign: "code", name: "Code", also: "program" },
   { id: "line", sign: "line", name: "Line", says: "Separates two parts", also: "divider rule" },
   { id: "table", sign: "table", name: "Table", says: "A simple one, for words", also: "grid rows columns" },
@@ -37,15 +42,21 @@ export function around($at: ResolvedPos, ...names: string[]): { node: Part; dept
   return undefined;
 }
 
+/** The innermost part around a place that holds other parts. */
+export const holder = ($at: ResolvedPos) => around($at, "listItem", "blockquote", "callout", "toggle");
+
 /** What the part with the cursor is. Nothing for a table and for what stands as it is written. */
 export function kindOf({ selection: { $from } }: EditorState): Kind | undefined {
   if (!$from.depth || around($from, "table")) return undefined;
   const { parent } = $from;
   if (parent.type.name === "codeBlock") return "code";
   if (parent.type.name === "heading") return `h${Math.min(Number(parent.attrs["level"]), 3)}` as Kind;
-  const box = around($from, "listItem", "blockquote");
-  if (!box) return "text";
-  if (box.node.type.name === "blockquote") return "quote";
+  const box = holder($from);
+  const name = box?.node.type.name;
+  // In a part that opens only the title is what turns. All else in it is as anywhere in the page.
+  if (!box || (name === "toggle" && parent.type.name !== "boxTitle")) return "text";
+  if (name === "toggle" || name === "callout") return name;
+  if (name === "blockquote") return "quote";
   if (box.node.attrs["done"] !== null) return "todo";
   return $from.node(box.depth - 1).type.name === "orderedList" ? "numbers" : "bullets";
 }
@@ -96,6 +107,8 @@ function textParts({ doc, selection: { from, to } }: EditorState): number[] | un
   return stays || !places.length ? undefined : places;
 }
 
+const ONE_LINE = ["heading", "boxTitle"];
+
 /** Gives a part another type. A break, or something that stands as it is written, becomes what the new one can hold. */
 function retype(all: Several, at: number, name: string, attrs: object = {}): void {
   const { schema, doc } = all.now;
@@ -104,6 +117,7 @@ function retype(all: Several, at: number, name: string, attrs: object = {}): voi
   const next = type(schema, name);
   const was = part.type.spec.code === true;
   const isCode = next.spec.code === true;
+  const isLine = ONE_LINE.includes(name);
   if (part.type === next && !next.spec.attrs) return;
   const swap = (from: number, to: number, words: string | null, marks: Part["marks"] = []) => {
     const start = tr.mapping.map(at + 1 + from);
@@ -111,10 +125,10 @@ function retype(all: Several, at: number, name: string, attrs: object = {}): voi
   };
   part.forEach((inner, from) => {
     if (was && !isCode) {
-      for (const { index } of (inner.text ?? "").matchAll(/\n/g)) swap(from + index, from + index + 1, name === "heading" ? " " : null);
-    } else if (inner.isLeaf && !inner.isText && (isCode || (name === "heading" && inner.type.name === "hardBreak"))) {
+      for (const { index } of (inner.text ?? "").matchAll(/\n/g)) swap(from + index, from + index + 1, isLine ? " " : null);
+    } else if (inner.isLeaf && !inner.isText && (isCode || (isLine && inner.type.name === "hardBreak"))) {
       const words = leafWords(inner);
-      if (words) swap(from, from + inner.nodeSize, name === "heading" ? " " : words, inner.marks);
+      if (words) swap(from, from + inner.nodeSize, isLine ? " " : words, inner.marks);
       else tr.delete(tr.mapping.map(at + 1 + from), tr.mapping.map(at + 1 + from + inner.nodeSize));
     }
   });
@@ -122,13 +136,41 @@ function retype(all: Several, at: number, name: string, attrs: object = {}): voi
   all.add(tr.setNodeMarkup(at, next, attrs));
 }
 
-/** Takes a part out of every list and quotation. */
-function takeOut(all: Several, at: number): void {
+/** Takes a box away, and leaves all that was in it. Its title is a paragraph then. */
+function unbox(all: Several, at: number): void {
+  const { tr, schema } = all.now;
+  const box = tr.doc.nodeAt(at)!;
+  // Each step leaves a page that can stand, and every place in it can still be found.
+  if (box.type.name === "toggle") tr.setNodeMarkup(at, type(schema, "callout"));
+  if (box.firstChild?.type.name === "boxTitle") tr.setNodeMarkup(at + 1, type(schema, "paragraph"));
+  const range = new NodeRange(tr.doc.resolve(at + 1), tr.doc.resolve(at + box.nodeSize - 1), tr.doc.resolve(at).depth + 1);
+  all.add(tr.lift(range, range.depth - 1));
+}
+
+/** Puts a new box around what is chosen. What opens has the first part as its title. */
+function box(all: Several, name: "callout" | "toggle"): void {
+  all.run(wrapIn(type(all.now.schema, "callout"), NEW[name]));
+  if (name === "callout") return;
+  const { $from } = all.now.selection;
+  const at = $from.before(around($from, "callout")!.depth);
+  retype(all, at + 1, "boxTitle");
+  all.add(all.now.tr.setNodeMarkup(at, type(all.now.schema, "toggle"), NEW[name]));
+}
+
+/** Takes a part out of every list and quotation. It stays in a box, unless it is the title or `leaves` it. */
+function takeOut(all: Several, at: number, leaves: boolean): void {
   for (;;) {
     all.select(at + 1);
     const { $from } = all.now.selection;
-    const box = around($from, "listItem", "blockquote");
+    const box = holder($from);
     if (!box) return;
+    if (box.node.type.name === "callout" || box.node.type.name === "toggle") {
+      if ($from.parent.type.name !== "boxTitle" && !(leaves && box.node.type.name === "callout")) return;
+      unbox(all, $from.before(box.depth));
+      at -= 1;
+      leaves = false;
+      continue;
+    }
     const before = all.tr.steps.length;
     const act = box.node.type.name === "listItem" ? liftListItem(box.node.type) : lift;
     if (!all.run(act) || all.tr.steps.length === before) return;
@@ -150,7 +192,7 @@ export const turnInto =
     const list = { bullets: "bulletList", todo: "bulletList", numbers: "orderedList" }[kind as string];
     const lists = parts.map((at) => {
       const $at = doc.resolve(at + 1);
-      const own = around($at, ...LISTS);
+      const own = holder($at)?.node.type.name === "listItem" ? around($at, ...LISTS) : undefined;
       return own && $at.parent.type.name === "paragraph" ? $at.before(own.depth) : undefined;
     });
     if (list && !lists.includes(undefined)) {
@@ -158,11 +200,15 @@ export const turnInto =
       for (const at of new Set(lists as number[])) asList(all, at, list, kind === "todo");
     } else {
       // From the last one, so that what is taken out does not move the others.
-      for (const at of parts.toReversed()) takeOut(all, place(at));
+      const leaves = kind === "text" || kind === "callout" || kind === "toggle";
+      for (const at of parts.toReversed()) takeOut(all, place(at), leaves);
       const level = /^h(\d)$/.exec(kind)?.[1];
       const name = level ? "heading" : kind === "code" ? "codeBlock" : "paragraph";
       for (const at of parts) retype(all, place(at), name, level ? { level: Number(level) } : {});
-      if (list || kind === "quote") {
+      if (kind === "callout" || kind === "toggle") {
+        all.select(place(parts[0]!) + 1, place(parts.at(-1)!) + 1);
+        box(all, kind);
+      } else if (list || kind === "quote") {
         all.select(place(parts[0]!) + 1, place(parts.at(-1)!) + 1);
         all.run(list ? wrapInList(type(schema, list)) : wrapIn(type(schema, "blockquote")));
         const own = around(all.now.selection.$from, ...LISTS);
@@ -237,6 +283,35 @@ export const tick: Command = (state, dispatch) => {
   const item = around($from, "listItem");
   if (!item || item.node.attrs["done"] === null) return false;
   dispatch?.(state.tr.setNodeAttribute($from.before(item.depth), "done", !item.node.attrs["done"]));
+  return true;
+};
+
+/** Gives the box with this number another colour. */
+export const setTone =
+  (number: number, color: Color): Command =>
+  (state, dispatch) => {
+    const part = state.doc.maybeChild(number);
+    if (part?.type.name !== "callout") return false;
+    const at = placeOf(state.doc, number);
+    dispatch?.(state.tr.setNodeAttribute(at, "word", colored(String(part.attrs["word"]), color)).setNodeAttribute(at, "tone", color));
+    return true;
+  };
+
+/** From the title, one goes on in the part. Nothing is written where nobody sees it: below a closed part, the words behind
+ * the cursor stand below it. */
+export const fromTitle: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  if ($from.parent.type.name !== "boxTitle" || !$from.sameParent($to)) return false;
+  const box = $from.node(-1);
+  const at = $from.before(-1);
+  if (!$from.parent.content.size && box.childCount === 1) return turnInto(kindOf(state)!)(state, dispatch);
+  const goesIn = box.type.name === "callout" || box.childCount === 1 || isOpenAt(state, at);
+  const { tr } = state;
+  const line = type(state.schema, "paragraph").create(null, $from.parent.content.cut($to.parentOffset));
+  tr.delete($from.pos, $from.end());
+  const place = goesIn ? tr.mapping.map($from.after()) : tr.mapping.map(at + box.nodeSize);
+  tr.insert(place, Fragment.from(line));
+  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, place + 1)).scrollIntoView());
   return true;
 };
 
@@ -485,10 +560,10 @@ export const cellBelow: Command = (state, dispatch) => {
   return true;
 };
 
-/** A new line in the same part. A heading and a cell have only one line, so nothing happens there. */
+/** A new line in the same part. A heading, a title and a cell have only one line, so nothing happens there. */
 export const lineBreak: Command = (state, dispatch) => {
   const { $from } = state.selection;
-  if ($from.parent.type.name === "heading" || around($from, "table")) return true;
+  if (ONE_LINE.includes($from.parent.type.name) || around($from, "table")) return true;
   if (!$from.parent.isTextblock || $from.parent.type.spec.code) return false;
   dispatch?.(state.tr.replaceSelectionWith(type(state.schema, "hardBreak").create()).scrollIntoView());
   return true;

@@ -20,7 +20,7 @@ const MOST = 4_000_000;
 
 const isSame = (one: Part, other: Part): boolean => one === other || one.eq(other);
 const words = (part: Part): string => part.textBetween(0, part.content.size, "", ({ attrs }) => String(attrs["text"] ?? "")).replace(/\s+/g, "");
-const isSaid = ({ part, isOwn }: Known, other: Part): boolean => isSame(part, other) || (isOwn && part.type === other.type && words(part) === words(other));
+const isSaid = ({ part, isOwn }: Known, other: Part): boolean => isSame(part, other) || (isOwn && part.type === other.type && part.attrs["word"] === other.attrs["word"] && words(part) === words(other));
 
 /** For each part of the first list, where it stands in the second. In order, so a part that moved is not found. */
 function pairs<A, B>(one: readonly A[], two: readonly B[], is: (a: A, b: B) => boolean): (number | undefined)[] {

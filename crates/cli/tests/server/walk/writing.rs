@@ -243,6 +243,45 @@ fn a_page_gets_another_sign_and_a_colour() {
     tab.ends_clean();
 }
 
+/// A part that opens and a box are written with the menu, and stand in the page as others write them. Looking changes
+/// nothing.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_part_that_opens_and_a_box() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.run("(() => { const range = getSelection(); range.selectAllChildren(document.querySelector('#doc [contenteditable=true] p')); range.collapseToEnd() })()");
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("/tog");
+    tab.until("document.querySelector('#sug [aria-selected=true]')?.innerText.startsWith('Toggle')");
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("Hours");
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("9 to 5");
+    tab.browser.press(&["Enter", "Enter"]);
+    tab.browser.write("/call");
+    tab.until("document.querySelector('#sug [aria-selected=true]')?.innerText.startsWith('Callout')");
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("Not too hot.");
+    let written = "light.\n\n> [!note]- Hours\n> 9 to 5\n\n> [!note|grey]\n> Not too hot.";
+    tab.saved("teas/green", &PAGE.replace("light.", written));
+    let saved = version_of(&tab, "teas/green");
+    tab.run("location.reload()");
+    tab.until("document.querySelector('#doc [contenteditable=true] [data-type=details]')");
+    // It is closed as it is written. The button says so, and a press shows what is inside.
+    let is_seen = "!!document.querySelector('#doc [data-type=details] p').offsetParent";
+    assert_eq!(tab.run(is_seen), false);
+    let heard = tab.browser.heard();
+    has(&heard, "button \"What is inside\"");
+    has(&heard, "note \"Note\"");
+    tab.presses("What is inside");
+    tab.until(is_seen);
+    assert_eq!(tab.run("document.querySelector('#doc [data-type=details] button').ariaExpanded"), "true");
+    can_be_read(&mut tab);
+    assert_eq!(version_of(&tab, "teas/green"), saved);
+    tab.ends_clean();
+}
+
 /// How it is shown is no part of the page, so it gets no version for it. Locked, it can only be read until it is unlocked.
 #[test]
 #[ignore = "it needs a browser"]

@@ -97,3 +97,9 @@ export function ago(at: number, now: number): string {
 export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
 /** A title where only text can stand, such as the name of the window or a sentence. */
 export const plainTitle = (title: string): string => title.split(CODE).join("");
+
+/** What a screen reader says for a box, because its colour says it to nobody else. */
+export function calledBox(word: string): string {
+  const name = word.split("|")[0]!.trim().toLowerCase();
+  return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
+}

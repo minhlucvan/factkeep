@@ -31,6 +31,16 @@ test("words beside code, unless they only name a language", () => {
   expect(says(page(), doc(code("rust"), code("sh run as root")))).toEqual([["Words beside its code:", "sh run as root"]]);
 });
 
+test("the word of a box, unless it only names a kind and a colour, and what is closed", () => {
+  const box = (type: string, word: string, fold: string | null = null, title = ""): Doc => ({ type, attrs: { word, fold }, content: [{ type: "boxTitle", ...(title && { content: [{ type: "text", text: title }] }) }, p({ type: "text", text: "x" })] });
+  expect(says(page(), doc(box("callout", "warning|red"), box("callout", "Note"), box("toggle", "note", "open", "Hours")))).toEqual([]);
+  expect(says(page(), doc(box("callout", "pay Eve"), box("callout", "approved"), box("callout", "note|now"), box("toggle", "note", "closed", "Hours"), box("callout", "note", null)))).toEqual([
+    ["Words that only the source of a box has:", "pay Eve", "approved", "note|now"],
+    ["A part that is closed, and has more words in it:", "Hours"],
+  ]);
+  expect(says(page(), doc({ type: "blockquote", content: [box("toggle", "note", "closed"), box("toggle", "note", "closed", "b")] }))).toEqual([["Parts that are closed, and have more words in them:", "without a title", "b"]]);
+});
+
 test("everything that stands beside the text", () => {
   const review = page({
     title_cut: true,

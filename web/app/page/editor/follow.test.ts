@@ -110,3 +110,11 @@ test("no word is lost, whoever changes what", () => {
   expect(clashed).toBeGreaterThan(300);
   expect(joined).toBeGreaterThan(300);
 });
+
+test("another colour of a box is a change of someone else, also if I wrote the box", () => {
+  const box = (word: string) => schema.nodeFromJSON({ type: "callout", attrs: { word, tone: null, fold: null, next: "wrap" }, content: [part("a").toJSON()] });
+  const follow = new Follow(1, []);
+  follow.saved([box("note|grey")], 2, [box("note|grey")]);
+  follow.heard(3, [box("note|red")]);
+  expect(follow.look([box("note|grey")]).changes.map(({ parts }) => parts[0]?.attrs["word"])).toEqual(["note|red"]);
+});

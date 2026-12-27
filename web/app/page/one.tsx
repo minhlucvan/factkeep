@@ -203,6 +203,8 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
       {!adding && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
     </>
   );
+  // Nobody is asked for a yes about words that they do not see.
+  const isAsked = page.waits === true || page.approved?.own === true;
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
@@ -232,13 +234,13 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
       <Judged page={page} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
         <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
         {writing && editor ? (
-          <editor.PageText writing={writing} writes say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
+          <editor.PageText writing={writing} writes opensAll={isAsked} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
         ) : (
           <>
             {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
             {hasWords(parts) && (
               <div id="doc">
-                <Text parts={parts} links={page.links} />
+                <Text parts={parts} links={page.links} opensAll={isAsked || isOld} />
               </div>
             )}
           </>

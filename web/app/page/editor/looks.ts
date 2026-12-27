@@ -1,14 +1,22 @@
 import type { NodeViewRenderer } from "@tiptap/core";
+import type { ResolvedPos } from "@tiptap/pm/model";
 import { Plugin, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { hiddenIn } from "../../../client/plain.ts";
 import { around } from "./acts.ts";
 import type { Spot } from "./menu.tsx";
+import { flip } from "./opened.ts";
+import { ofToggle } from "./schema.ts";
 import { slash } from "./slash.ts";
 
 /** What a part says while nobody wrote in it. */
 const EMPTY = "Write, or type / for blocks";
+const emptyIn = ($at: ResolvedPos): string | undefined => {
+  const { parent } = $at;
+  if (parent.type.name === "boxTitle") return $at.node(-1).type.name === "toggle" ? "Toggle" : "Title";
+  return { heading: "Heading", paragraph: EMPTY }[parent.type.name];
+};
 
 /** What the page draws beside its own parts, as the design does: which lists are to-dos, and what an empty part says. */
 export function looks(state: EditorState, writes: boolean): Decoration[] {
@@ -29,9 +37,8 @@ export function looks(state: EditorState, writes: boolean): Decoration[] {
     return true;
   });
   const { parent } = $from;
-  if (writes && $from.depth && !parent.content.size && ["paragraph", "heading"].includes(parent.type.name) && !around($from, "table")) {
-    all.push(Decoration.node($from.before(), $from.after(), { class: "is-empty", "data-placeholder": parent.type.name === "heading" ? "Heading" : EMPTY }));
-  }
+  const empty = writes && $from.depth > 0 && !parent.content.size && !around($from, "table") ? emptyIn($from) : undefined;
+  if (empty) all.push(Decoration.node($from.before(), $from.after(), { class: "is-empty", "data-placeholder": empty }));
   const asked = writes && slash(state);
   if (asked) all.push(Decoration.inline(asked.from, asked.to, { nodeName: "span", class: "suggestion" }));
   return all;
@@ -84,5 +91,42 @@ export const itemView: NodeViewRenderer = ({ node, editor, getPos }) => {
     },
     ignoreMutation: (change) => change.type !== "selection" && !words.contains(change.target),
     stopEvent: (event) => label.contains(event.target as Node),
+  };
+};
+
+/** A part that opens. Its button says so, and changes nothing in the page. */
+export const toggleView: NodeViewRenderer = ({ node, editor, getPos, decorations }) => {
+  const dom = document.createElement("div");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.contentEditable = "false";
+  // While one writes, the Tab key is for the text, and a key opens it from the title.
+  if (editor.isEditable) button.tabIndex = -1;
+  button.setAttribute("aria-label", "What is inside");
+  const inside = document.createElement("div");
+  dom.append(button, inside);
+  const isOpen = (all: readonly { spec?: Record<string, unknown> }[]) => all.some(({ spec }) => spec?.["isOpen"] === true);
+  const show = (now: typeof node, all: Parameters<typeof isOpen>[0]) => {
+    for (const [name, value] of Object.entries(ofToggle(now))) dom.setAttribute(name, value);
+    if (now.attrs["tone"] === null) dom.removeAttribute("data-tone");
+    button.setAttribute("aria-expanded", String(isOpen(all)));
+  };
+  show(node, decorations);
+  // Else the browser would put the cursor beside the button.
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    const at = getPos();
+    if (at !== undefined) flip(at, editor.isEditable)(editor.state, editor.view.dispatch);
+  });
+  return {
+    dom,
+    contentDOM: inside,
+    update(next, all) {
+      if (next.type !== node.type) return false;
+      show(next, all);
+      return true;
+    },
+    ignoreMutation: (change) => change.type !== "selection" && !inside.contains(change.target),
+    stopEvent: (event) => button.contains(event.target as Node),
   };
 };

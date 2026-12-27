@@ -33,6 +33,18 @@ test("parts and looks", () => {
   expect(drawn([{ type: "later", content: [line(words("a"))] }])).toBe("<div><p>a</p></div>");
 });
 
+test("a box, and a part that opens", () => {
+  const title: Doc = { type: "boxTitle", content: [words("Hours")] };
+  const box = (type: string, attrs: object, ...content: Doc[]): Doc => ({ type, attrs: { word: "note", tone: null, fold: null, ...attrs }, content });
+  expect(drawn([box("callout", { word: "warning", tone: "orange" }, title, line(words("a")))])).toBe('<div class="callout tone-orange" role="note" aria-label="Warning"><p><b>Hours</b></p><p>a</p></div>');
+  const closed = box("toggle", { fold: "closed" }, title, line(words("a")));
+  expect(drawn([closed])).toBe("<details><summary>Hours</summary><p>a</p></details>");
+  expect(drawn([box("toggle", { fold: "open" }, title)])).toContain("<details open");
+  // Nobody is asked about words that they do not see.
+  expect(renderToStaticMarkup(<Drawn parts={[closed]} links={{}} link={link} opensAll />)).toContain("<details open");
+  expect(drawn([box("callout", { tone: "x onclick=y" }, line(words("a")))])).toContain('class="callout"');
+});
+
 test("only what the server knows and safe addresses are links", () => {
   for (const bad of ["javascript:alert(1)", " javascript:alert(1)", "//evil.example", "constructor", "other.md"]) {
     expect(drawn([line(words("press", to(bad)))]), bad).not.toContain("<a");

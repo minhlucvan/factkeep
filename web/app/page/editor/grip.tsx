@@ -3,7 +3,9 @@ import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Pressed } from "react";
 import { createPortal } from "react-dom";
 
-import { carry, chooseOnly, duplicate, insert, kindOf, move, placeOf, remove, turnInto, type BlockName, BLOCKS, type Kind } from "./acts.ts";
+import { carry, chooseOnly, duplicate, insert, kindOf, move, placeOf, remove, setTone, turnInto, type BlockName, BLOCKS, type Kind } from "./acts.ts";
+import { isColor, type Color } from "../../../design/tile.tsx";
+import { COLORS } from "../icon.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
 import { unseenIn } from "./schema.ts";
@@ -24,10 +26,11 @@ export function gapAt(rows: readonly { top: number; bottom: number }[], y: numbe
   return at < 0 ? rows.length : at;
 }
 
-/** What can be done to the part with this number. */
-export function linesFor(count: number, at: number, first: number, canTurn: boolean): Line[] {
+/** What can be done to the part with this number. `tone` is the colour of a box. */
+export function linesFor(count: number, at: number, first: number, canTurn: boolean, tone?: Color): Line[] {
   return [
     ...(canTurn ? [{ id: "turn", name: "Turn into", sign: "text" as const }] : []),
+    ...(tone ? [{ id: "tone", name: "Colour", swatch: tone }] : []),
     { id: "double", name: "Duplicate", sign: "doc" },
     ...(at > first ? [{ id: "up", name: "Move up" }] : []),
     ...(at < count - 1 ? [{ id: "down", name: "Move down" }] : []),
@@ -36,7 +39,10 @@ export function linesFor(count: number, at: number, first: number, canTurn: bool
   ];
 }
 
-type Opened = { at: number; spot: Spot; step?: "turn" | undefined };
+/** The colours of a box. None is the grey ground that it has by itself. */
+export const tones = (now: Color): Line[] => [{ id: "grey", name: "None" }, ...Object.entries(COLORS).map(([id, name]) => ({ id: `tone:${id}`, name, swatch: id as Color, isChosen: id === now }))];
+
+type Opened = { at: number; spot: Spot; step?: "turn" | "tone" | undefined };
 
 /** The handle beside a part: a press opens its menu, dragging moves it, and the plus puts something below it.
  * `opens` is the number of a part whose menu a key asks for. */
@@ -136,8 +142,13 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
   };
   const act = (id: string) => {
     if (!menu) return;
-    if (id === "turn") return setMenu({ ...menu, step: "turn" });
+    if (id === "turn" || id === "tone") return setMenu({ ...menu, step: id });
     setMenu(undefined);
+    if (menu.step === "tone") {
+      const color = id.replace("tone:", "");
+      if (isColor(color)) setTone(menu.at, color)(editor.state, dispatch);
+      return view.focus();
+    }
     chooseOnly(menu.at)(editor.state, dispatch);
     const all = { double: duplicate, up: move(-1), down: move(1), remove }[id];
     if (all) all(editor.state, dispatch);
@@ -146,6 +157,7 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
   };
   const part = menu && doc.maybeChild(menu.at);
   const canTurn = !!part && !part.isAtom && part.type.name !== "table";
+  const tone = part?.type.name === "callout" ? (part.attrs["tone"] as Color) : undefined;
   const first = unseenIn(doc);
   return (
     <>
@@ -169,8 +181,8 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
       )}
       {menu && (
         <Choices
-          name={menu.step ? "Turn into" : "This block"}
-          lines={menu.step ? turns : linesFor(doc.childCount, menu.at, first, canTurn)}
+          name={{ turn: "Turn into", tone: "Colour", none: "This block" }[menu.step ?? "none"]}
+          lines={menu.step === "turn" ? turns : menu.step && tone ? tones(tone) : linesFor(doc.childCount, menu.at, first, canTurn, tone)}
           spot={menu.spot}
           onChoose={act}
           onClose={() => {
