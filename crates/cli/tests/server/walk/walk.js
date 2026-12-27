@@ -72,7 +72,32 @@ const withNames = (it) => [it.textContent, ...[...it.querySelectorAll(".who")].m
 /** How the name of a property is written in the page, which a press shows. */
 const writtenName = (it) => (it.querySelector("[title]")?.title ?? it.textContent).trim();
 /** The value of one property, as it stands below the title. */
-const property = (name) => all(".props dt").find((it) => writtenName(it) === name)?.nextElementSibling;
+const property = (name) => all(`${PROPERTIES} dt`).find((it) => writtenName(it) === name)?.nextElementSibling;
+/** The parts of a page by the names that a screen reader says. The walks of a page ask for these, for roles and for
+    words, and not for how something is drawn, so that a page can get a new look. */
+const LOOK_AGAIN = '[aria-label="Look again"]';
+const YOUR_YES = '[aria-label="Your yes"]';
+const PROPERTIES = '[aria-label="Properties"]';
+const CHANGED = '[aria-label="Changed properties"]';
+const COMMENTS = '[aria-label="Comments"]';
+/** The smallest part in sight that has these words. */
+const saying = (words, within = one("#main")) => [within, ...within.querySelectorAll("*")].find((it) => it.textContent.includes(words) && it.checkVisibility() && ![...it.children].some((inner) => inner.textContent.includes(words)));
+/** Whether some part says exactly this and nothing more. */
+const hasExactly = (what, words) => all(`${what} *`).some((it) => it.checkVisibility() && it.textContent.trim() === words);
+/** The words of a part, and what the names in it tell when a person rests on them or presses them. */
+const withTitles = (it) => [it.textContent, ...[...it.querySelectorAll("[title]:not(time)")].map((named_) => named_.title)].join(" ");
+/** Words or values that changed, each a button that says what it was. */
+const marks = () => all('article button[title^="This changed"]');
+/** What a button or a summary with these words opens, and whether it is open. */
+const opens = (words) => {
+  const it = named(words);
+  is(`there is “${words}”`, it);
+  return it.tagName === "SUMMARY" ? { is: it.parentElement.open, part: it.parentElement } : { is: it.getAttribute("aria-expanded") === "true", part: page.getElementById(it.getAttribute("aria-controls")) };
+};
+/** What stands under “Your yes also covers” in this part. */
+const covered = (within) => all(`${within} :is(h2, h3, h4)`).find((it) => it.textContent === "Your yes also covers")?.nextElementSibling;
+/** Whether something above the text asks for a yes, or says that one is missing. */
+const asksAbove = () => ["Go to the yes", "Say yes to it", "Read why"].some(named) || /waits for (your|the) yes|after your yes/.test(text("article"));
 const news = () => (one("#news").hidden ? "" : text("#news"));
 const named = (words) => all("button, a, summary").find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
 const click = async (words) => (await until(`a button “${words}”`, () => named(words))).click();
@@ -1555,7 +1580,9 @@ async function pages(step) {
 
 /** Links between pages, and what a page does not show at once. */
 async function links(step) {
-  const linked = (words) => all(".page a").find((it) => it.textContent.trim() === words);
+  const linked = (words) => all("article a").find((it) => it.textContent.trim() === words);
+  /** The notes of the text, also those out of sight. */
+  const noted = () => all("article *").filter((it) => !it.children.length && it.textContent.startsWith("<!--"));
   const many = "\n\nMore".repeat(60);
   const see = "See [[Black tea]], [[black tea#How to brew|how to brew]], [the prices](prices.md), [[Readme]], [[White tea]], [[#Costs]], `[[Black tea]]` and ![[Black tea]].";
   const table = "| Tea | From |\n| --- | --- |\n| [[Black tea\\|Assam]] | **[[Hill farm]]** |";
@@ -1566,27 +1593,27 @@ async function links(step) {
   await step("names and paths between pages are links, and code and pictures are not", async () => {
     await load("/pages/teas/green");
     await until("the page", () => text("h1") === "Green tea");
-    is(`they lead: ${all(".page a").map((it) => it.pathname + it.hash).join(" ")}`, linked("Black tea").pathname === "/pages/teas/black-tea" && linked("how to brew").hash === "#How%20to%20brew" && linked("the prices").pathname === "/pages/teas/prices" && linked("Costs").hash === "#Costs");
+    is(`they lead: ${all("article a").map((it) => it.pathname + it.hash).join(" ")}`, linked("Black tea").pathname === "/pages/teas/black-tea" && linked("how to brew").hash === "#How%20to%20brew" && linked("the prices").pathname === "/pages/teas/prices" && linked("Costs").hash === "#Costs");
     is("in a table too, and bold", one("td a").textContent === "Assam" && one("td strong a").pathname === "/pages/farms/hill");
-    is("code and a picture stay words", text(".page code") === "[[Black tea]]" && text(".page").includes("![[Black tea]]"));
+    is("code and a picture stay words", text("article code") === "[[Black tea]]" && text("article").includes("![[Black tea]]"));
   });
   await step("a name without a page says so, and so does one that many have", async () => {
-    is("no page yet", all(".no-page")[0].textContent === "White tea no page yet" && !linked("White tea"));
+    is("no page yet", saying("White tea no page yet")?.textContent === "White tea no page yet" && !linked("White tea"));
     linked("Readme (2 pages)").click();
-    await until("both", () => all(".found a").map((it) => it.textContent).join().startsWith("First,Second") && page.location.search === "?find=Readme");
+    await until("both", () => all("#main li a").map((it) => it.textContent).join().startsWith("First,Second") && page.location.search === "?find=Readme");
   });
   await step("a hidden note is counted, and shown as words when a person asks", async () => {
     await load("/pages/teas/green");
-    await until("the line", () => text(".hidden-notes").includes("2 hidden notes"));
-    const notes = () => all(".note").filter((it) => it.checkVisibility()).map((it) => it.textContent);
+    await until("the line", () => saying("2 hidden notes"));
+    const notes = () => noted().filter((it) => it.checkVisibility()).map((it) => it.textContent);
     is("not at once", !notes().length);
     await click("Show them");
-    is("the whole order, and the one in the line", notes().length === 2 && notes()[0].includes("<b onclick='x'>now</b>") && notes()[1] === "<!-- two -->" && !one(".page b"));
+    is("the whole order, and the one in the line", notes().length === 2 && notes()[0].includes("<b onclick='x'>now</b>") && notes()[1] === "<!-- two -->" && !one("article b"));
     await click("Hide them");
     is("away again", !notes().length);
     await load("/pages/teas/prices");
     await until("another page", () => text("h1") === "Prices");
-    is("nothing is said without one", !one(".hidden-notes"));
+    is("nothing is said without one", !text().includes("hidden note") && !named("Show them"));
   });
   await step("a phone and the keyboard lead to a heading and back", async () => {
     await load("/pages/teas/green", 375);
@@ -1601,8 +1628,8 @@ async function links(step) {
       is(`${what} shows the keyboard`, marked(find()));
       await press("Enter");
     };
-    await to("the button", () => one(".hidden-notes button"));
-    await until("the notes", () => all(".note").every((it) => it.checkVisibility()));
+    await to("the button", () => named("Show them") ?? named("Hide them"));
+    await until("the notes", () => noted().length === 2 && noted().every((it) => it.checkVisibility()));
     is(`nor with the notes: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
     await to("the link", () => linked("how to brew"));
     await until("the heading", () => text("h1") === "Assam and more" && page.activeElement.textContent === "How to brew");
@@ -1616,7 +1643,7 @@ async function links(step) {
   await step("a heading that is not there, or no address at all, still opens the page", async () => {
     for (const hash of ["#nothing", "#%zz", "#main"]) {
       await load(`/pages/teas/black-tea${hash}`);
-      await until(hash, () => text("h1") === "Assam and more" && text(".page").includes("Hot."));
+      await until(hash, () => text("h1") === "Assam and more" && text("article").includes("Hot."));
     }
   });
   await step("inside a space each link stays there", async () => {
@@ -2226,54 +2253,56 @@ async function holds(step) {
   const page_ = (more = {}) => ({ _artifact: { title: "The shop", body: { markdown }, cites: [{ at, key: price }, { at: cell, key: price }], ...more } });
   const yes = (key, saw) => as("people/cy", "/v1/team/review", { key, saw, act: "approve" });
   const read = async () => (await as("people/cy", "/v1/store/history", { keys: [name] })).histories[0];
-  const note = () => (one(".look-again") ? withNames(one(".look-again")) : "");
+  const note = () => (one(LOOK_AGAIN) ? withTitles(one(LOOK_AGAIN)) : "");
+  const pressIn = (part, begins) => [...part.querySelectorAll("button")].find((it) => it.textContent.startsWith(begins));
   await fact("people/di", price, null, 1.2);
   await fact("people/di", name, null, page_(), [{ key: price, version: 1 }]);
   await yes(name, 1);
 
   await step("an address with a broken end still shows its whole page", async () => {
     await load(`/pages/${name}#%`);
-    is("all of it", text("h1") === "The shop" && field("question") && text(".page").includes("1.20"));
+    is("all of it", text("h1") === "The shop" && field("question") && text("article").includes("1.20"));
     is("nothing broke", !news());
   });
   await step("a page that holds says who approved it, and has no mark", async () => {
-    is("who", withNames(one(".approved-by")).includes("people/cy"));
-    is("nothing to do", !one(".look-again") && !one(".new-value"));
+    is("who", withTitles(saying("Approved by")).includes("people/cy"));
+    is("nothing to do", !one(LOOK_AGAIN) && !marks().length);
   });
   await step("a new price stands in the page with a mark, and the page asks for a new look", async () => {
     await fact("people/di", price, 1, 1.5);
     await load(`/pages/${name}`);
-    is("the new one, in the text and in the table", all(".page .new-value").map((it) => it.textContent).join() === "1.50,1.50" && !text(".page td:last-child").includes("1.20"));
+    is("the new one, in the text and in the table", marks().map((it) => it.textContent).join() === "1.50,1.50" && !text("article td:last-child").includes("1.20"));
     is("what changed since when", ["people/cy", "prices/milk", "1.20", "1.20, now 1.50"].every((words) => note().includes(words)) && !note().includes("the text"));
-    one(".page .new-value").click();
-    is("what it was, who, and where from", ["1.20", "people/di", price].every((words) => withNames(one(".page .was")).includes(words)) && one(".page .was time"));
-    one(".page .new-value").click();
-    is("it closes again", one(".page .was").hidden);
+    is("closed at first", marks()[0].getAttribute("aria-expanded") === "false" && !saying("It was "));
+    marks()[0].click();
+    is("what it was, who, and where from", ["1.20", "people/di", price].every((words) => withTitles(saying("It was ")).includes(words)) && saying("It was ").querySelector("time"));
+    marks()[0].click();
+    is("it closes again", marks()[0].getAttribute("aria-expanded") === "false" && !saying("It was "));
   });
   await step("a new value in a link keeps its link", async () => {
     const linked = { _artifact: { title: "Linked", body: { markdown: "Milk costs [1.20](https://example.com/milk) today.\n" }, cites: [{ at: { passage: { quote: "1.20", before: "costs ", after: " today" } }, key: price }] } };
     await fact("people/di", "notes/linked", null, linked, [{ key: price, version: 1 }]);
     await load("/pages/notes/linked");
-    is("both", text('.page a[href="https://example.com/milk"]') === "1.50" && one(".page .new-value").textContent === "changed" && !one(".page a button"));
+    is("both", text('article a[href="https://example.com/milk"]') === "1.50" && marks()[0].textContent === "changed" && !one("article a button"));
     await load(`/pages/${name}`);
-    is("the first page again", one(".look-again"));
+    is("the first page again", one(LOOK_AGAIN));
   });
   await step("still right: exactly what was read is approved, and the history keeps both", async () => {
     await click("Still right");
-    await until("no mark", () => !one(".new-value") && !one(".look-again") && text(".approved-by").includes("you"));
+    await until("no mark", () => !marks().length && !one(LOOK_AGAIN) && saying("Approved by")?.textContent.includes("you"));
     const versions = await read();
     is("two versions", versions.length === 2 && versions[1].fact.value._artifact.body.markdown === markdown.replaceAll("1.20", "1.50"));
     is("the first one is as it was", versions[0].fact.value._artifact.body.markdown === markdown);
     await click("History");
-    is("both can be read", all(".history li").length === 2);
+    is("both can be read", all('[aria-label="History"] li').length === 2);
   });
   await step("a value that moves under an open page is offered, and nothing changes under the reader", async () => {
     await load(`/pages/${name}`);
     await fact("people/di", price, 2, 1.6);
     await until("the offer", () => news().includes("rests on changed"));
-    is("the page is as it was", text(".page").includes("1.50") && !one(".new-value"));
+    is("the page is as it was", text("article").includes("1.50") && !marks().length);
     await click("Show it");
-    await until("the new value", () => text(".page .new-value") === "1.60");
+    await until("the new value", () => marks()[0]?.textContent === "1.60");
   });
   await step("a value that moves while a person reads is not confirmed", async () => {
     await fact("people/di", price, 3, 1.7);
@@ -2284,17 +2313,17 @@ async function holds(step) {
     is("nothing was written", (await read()).length === 2);
     await load(`/pages/${name}`);
     await click("Still right");
-    await until("the newest", () => !one(".look-again") && text(".page").includes("9.90"));
+    await until("the newest", () => !one(LOOK_AGAIN) && text("article").includes("9.90"));
   });
   await step("nobody can tell what the words say now: then there is no short way", async () => {
     await fact("people/di", price, 5, { small: 1, large: 2 });
     await load(`/pages/${name}`);
-    is("the old words with a mark", text(".page .new-value") === "9.90" && note().includes("up to date"));
+    is("the old words with a mark", marks()[0]?.textContent === "9.90" && note().includes("up to date"));
     is("no such button", !named("Still right"));
     await fact("people/di", price, 6, 2);
     await load(`/pages/${name}`);
     await click("Still right");
-    await until("it holds", () => !one(".look-again"));
+    await until("it holds", () => !one(LOOK_AGAIN));
   });
   await step("a property that someone else changed has a mark until it was seen", async () => {
     const [newest] = (await read()).slice(-1);
@@ -2302,26 +2331,27 @@ async function holds(step) {
     await push("people/di", [{ key: name, saw: newest.version, artifact: { _artifact: { ...artifact, body: { markdown: artifact.body.markdown.replace("Monday", `Friday ${EVIL}`) } } } }]);
     await load(`/pages/${name}`);
     const line = property("open");
-    is(`on its own line: ${line.textContent}`, line.textContent.includes("Friday <img") && line.textContent.includes(", was Monday, changed by Di") && !ran && !one(".changed-fields"));
-    line.querySelector(".changed-by").click();
-    is("who and when", withNames(line.querySelector(".was")).includes("people/di") && line.querySelector(".was time"));
+    is(`on its own line: ${line.textContent}`, line.textContent.includes("Friday <img") && line.textContent.includes(", was Monday, changed by Di") && !ran && !one(CHANGED));
+    is("not yet when", !line.querySelector("time")?.checkVisibility());
+    pressIn(line, "changed by ").click();
+    is("who and when", withTitles(line).includes("people/di") && line.querySelector("time").checkVisibility());
     is("the note says it too", note().includes("open") && note().includes("Monday") && !note().includes("the text"));
     await click("Seen");
-    await until("gone", () => !text(".props").includes("was Monday"));
+    await until("gone", () => !text(PROPERTIES).includes("was Monday"));
     await load(`/pages/${name}`);
-    is("it stays away, and the page still waits for a new look", !text(".props").includes("was Monday") && one(".look-again"));
+    is("it stays away, and the page still waits for a new look", !text(PROPERTIES).includes("was Monday") && one(LOOK_AGAIN));
   });
   await step("a property that is gone has no line, so a box says it", async () => {
     const other = "notes/fields";
     await push("people/di", [document_(other, null, "---\na: 1\nb: 2\nc: 3\n---\n\nWords.\n", "Fields")]);
     await push("people/cy", [document_(other, 1, "---\na: 10\nb: 20\n---\n\nWords.\n", "Fields")]);
     await load(`/pages/${other}`, 375);
-    is(`two lines: ${text(".props")}`, property("a").textContent.includes("10, was 1, changed by Cy") && property("b").textContent.includes("20, was 2, changed by Cy"));
-    is("and one box, for the third", one(".changed-fields [title='c']")?.textContent === "C" && all(".changed-fields li").length === 1);
+    is(`two lines: ${text(PROPERTIES)}`, property("a").textContent.includes("10, was 1, changed by Cy") && property("b").textContent.includes("20, was 2, changed by Cy"));
+    is("and one box, for the third", one(`${CHANGED} [title='c']`)?.textContent === "C" && all(`${CHANGED} li`).length === 1);
     is("one press for all", all("button").filter((it) => it.textContent.startsWith("Seen")).length === 1 && named("Seen all 3"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
     await click("Seen all 3");
-    await until("all gone", () => !one(".changed-fields") && !one(".changed-by"));
+    await until("all gone", () => !one(CHANGED) && !pressIn(page, "changed by "));
   });
   await step("new words ask for a new look too, and can be compared", async () => {
     const [newest] = (await read()).slice(-1);
@@ -2330,22 +2360,23 @@ async function holds(step) {
     await load(`/pages/${name}`);
     is("the text", note().includes("the text"));
     await click("See what changed");
-    is("before and now, on the page itself", page.location.pathname === `/pages/${name}` && one(".before-now").open && all(".before-now .is-new").some((it) => it.textContent.includes("Closed in May")) && !text(".before-now").includes("Milk costs"));
+    // The mark of a new block has no words. The page for all versions draws it the same way.
+    is("before and now, on the page itself", page.location.pathname === `/pages/${name}` && opens("See what changed").is && saying("Closed in May", opens("See what changed").part) && [...opens("See what changed").part.querySelectorAll(".is-new")].some((it) => it.textContent.includes("Closed in May")) && !opens("See what changed").part.textContent.includes("Milk costs"));
     await click("Both versions side by side");
     await until("both versions", () => page.location.pathname === `/w/${name}` && page.location.search.includes("since=") && text().includes("Closed in May"));
     await load("/pages/notes");
     is("the list says that it changed", text(`[data-key="${name}"]`).includes("Changed since you approved it, and the newest version has no yes"));
     await load(`/pages/${name}`);
     await click("Still right");
-    await until("it holds", () => !one(".look-again"));
+    await until("it holds", () => !one(LOOK_AGAIN));
     await load("/pages/notes");
-    is("the list says who checked it, and when", text(`[data-key="${name}"]`).includes("Checked by you") && one(`[data-key="${name}"] .checked time`));
+    is("the list says who checked it, and when", saying("Checked by you", one(`[data-key="${name}"]`))?.querySelector("time"));
   });
   await step("someone who may not say yes sees the marks, and no button", async () => {
     await fact("people/di", price, 7, 3);
     await set({ who: "people/bo" });
     await load(`/pages/${name}`);
-    is("the marks", one(".new-value") && one(".look-again") && !named("Still right"));
+    is("the marks", marks().length && one(LOOK_AGAIN) && !named("Still right"));
   });
 }
 
@@ -2355,6 +2386,7 @@ async function holds(step) {
 async function yes(step) {
   const all_ = "---\nname: Kale\nstock: 340\n---\n\n# Kale\n\nSow it in May. Sow it in rows.\n\n- [ ] Order [more seeds](https://seeds.example/kale)\n";
   const kale = "seeds/kale";
+  const MEANS = "Yes means that this text is right as it stands here.";
   const at = (words) => text().indexOf(words);
   const versions = async (key) => (await as("people/cy", "/v1/store/history", { keys: [key, `sys/reviews/${key}/decision`] })).histories;
   /** Moves with Tab until this button has the keyboard. */
@@ -2367,7 +2399,9 @@ async function yes(step) {
   };
   const enter = async (name) => { await go(name); await press("Enter"); };
   const letters = (words) => press(...words);
-  const yesOf = () => text("#yes");
+  const yesOf = () => text(YOUR_YES);
+  const headings = () => all("h1, h2, h3, h4, h5, h6, [role=heading]");
+  const changedOwn = "You changed 2 pages that you had approved, and nobody approved the new versions";
   const di = (key, saw, markdown, title) => push("people/di", [document_(key, saw, markdown, title)]);
   const cy = (key, saw) => as("people/cy", "/v1/team/review", { key, saw, act: "approve" });
 
@@ -2377,9 +2411,9 @@ async function yes(step) {
 
   await step("a page that waits for nothing asks for nothing", async () => {
     await load("/pages/seeds/pea", 375);
-    is("quiet", !one(".yes-line") && !one("#yes details").open && !one("#yes h2") && !named("Decide and comment"));
+    is("quiet", !asksAbove() && !opens("Say yes or no, or comment").is && !text().includes("Is this right?") && !named("Decide and comment"));
     await load(`/pages/${kale}`, 375);
-    is("who approved it", withNames(one(".approved-by")).includes("people/cy") && !one(".yes-line") && !one("#yes details").open);
+    is("who approved it", withTitles(saying("Approved by")).includes("people/cy") && !asksAbove() && !opens("Say no, or comment").is);
   });
   await step("an ordinary page: its words, what the yes means, then the yes, and no warning", async () => {
     const [asks] = await assign([{ ...work("Bean"), needs_yes: true }]);
@@ -2388,9 +2422,9 @@ async function yes(step) {
     all('[aria-label="Needs your yes"] a').find((it) => it.textContent.includes("Bean")).click();
     await until("the page", () => text("h1") === "Bean" && named(YES));
     is("in this order", at("Sow it in May") < at("Is this right?") && at("Is this right?") < at("Yes means") && at("Yes means") < at(YES));
-    is("its title stands there once", all("h1, h2, h3, [role=heading]").filter((it) => it.textContent.trim() === "Bean").length === 1);
-    is("the fields are no heading", !all("h1, h2, h3, [role=heading]").some((it) => it.textContent.includes("stock")) && property("stock").textContent === "340");
-    is(`no warning: ${yesOf()}`, !all(".alert").some((it) => it.checkVisibility()) && !text().includes("not shown") && !one(".covers"));
+    is("its title stands there once", headings().filter((it) => it.textContent.trim() === "Bean").length === 1);
+    is("the fields are no heading", !headings().some((it) => it.textContent.includes("stock")) && property("stock").textContent === "340");
+    is(`no warning: ${yesOf()}`, yesOf() === `Is this right?${MEANS}Where it goes Leave it with its task${YES}NoCommentVersions, sources and how it is stored` && !text().includes("not shown") && !text().includes("Your yes also covers"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
   });
   await step("a title in the text of a draft stays if it says more than the title above it", async () => {
@@ -2399,7 +2433,7 @@ async function yes(step) {
     await load("/today", 375);
     all('[aria-label="Needs your yes"] a').find((it) => it.textContent.includes("Chard")).click();
     await until("the page", () => text("h1") === "Chard" && named(YES));
-    is(`the title with a link stands there: ${text()}`, all("h1, h2, h3, [role=heading]").filter((it) => it.textContent.includes("Chard")).length === 2);
+    is(`the title with a link stands there: ${text()}`, headings().filter((it) => it.textContent.includes("Chard")).length === 2);
   });
   await step("evidence and sources are told, and nobody says yes to a page whose source moved", async () => {
     const price = (value, saw) => as("people/di", "/v1/store/commit", { writes: [{ key: "prices/leek", fact: { value, kind: "asserted", status: "proposed" } }], expected: [{ key: "prices/leek", version: saw }] });
@@ -2408,17 +2442,17 @@ async function yes(step) {
     await as("people/di", "/v1/store/commit", { writes: [{ key: "seeds/leek", fact: { value, kind: "extracted", status: "proposed", evidence: [{ source: "letter-of-may", quote: "Leeks cost three" }], rests_on: [{ key: "prices/leek", version: 1 }] } }], expected: [{ key: "seeds/leek", version: null }] });
     await load("/pages/seeds/leek", 375);
     await click("Say yes or no, or comment");
-    const told = text("#yes .covers");
+    const told = covered(YOUR_YES).textContent;
     is(`what it was made from, and what it rests on: ${told}`, ["letter-of-may", "Leeks cost three", "prices/leek"].every((words) => told.includes(words)));
     is("a yes is possible", !named(YES).disabled);
     const [asks] = await assign([{ ...work("Price"), title: "Ask for the price" }]);
     await as("people/di", "/v1/store/commit", { writes: [{ key: "seeds/onion", fact: { value: document_("seeds/onion", null, "Onions keep well.\n", "Onion").artifact, kind: "derived", status: "proposed", evidence: [{ source: asks }, { source: "agents/writer" }], rests_on: [{ key: "seeds/pea", version: 1 }] } }], expected: [{ key: "seeds/onion", version: null }] });
     await load("/pages/seeds/onion", 375);
     await click("Say yes or no, or comment");
-    const names = () => text("#yes .covers");
+    const names = () => covered(YOUR_YES).textContent;
     await until(`as people call it: ${names()}`, () => ["Ask for the price", "writer (agent)", "Pea, version 1"].every((words) => names().includes(words)));
     is(`no names for programs: ${names()}`, !["sys/tasks", "agents/writer", "seeds/pea"].some((name) => names().includes(name)));
-    all("#yes .covers button").find((it) => it.textContent.includes("Ask for the price")).click();
+    [...covered(YOUR_YES).querySelectorAll("button")].find((it) => it.textContent.includes("Ask for the price")).click();
     is("one press away", names().includes(asks));
     await price(4, 1);
     await load("/pages/seeds/leek", 375);
@@ -2432,13 +2466,13 @@ async function yes(step) {
       // In a low window more stands below the yes than fits.
       frame.style.height = "300px";
       await click("Say yes or no, or comment");
-      const below = [...one("#yes").parentElement.children].slice([...one("#yes").parentElement.children].indexOf(one("#yes")) + 1);
-      is("there are questions below", below.some((it) => it.textContent.includes("Questions")));
+      const below = all("#main *").filter((it) => one(YOUR_YES).compareDocumentPosition(it) === view.Node.DOCUMENT_POSITION_FOLLOWING);
+      is("there are questions below", below.includes(one('[aria-label="Questions"]')));
       const end = page.documentElement.scrollHeight - view.innerHeight;
       is("it is long", end > 800);
       for (let at = 0; at <= end + 100; at += 100) {
         view.scrollTo({ top: at, behavior: "instant" });
-        const { top, bottom } = one("#yes").getBoundingClientRect();
+        const { top, bottom } = one(YOUR_YES).getBoundingClientRect();
         const on = below.filter((it) => it.checkVisibility() && it.getBoundingClientRect().top < bottom - 1 && it.getBoundingClientRect().bottom > top + 1);
         is(`${width} wide, at ${at}: the yes ends at ${bottom} and lies on ${on.map((it) => words(it))}`, !on.length);
       }
@@ -2447,44 +2481,45 @@ async function yes(step) {
   await step("others change an approved page: what a yes covers and nobody sees is told", async () => {
     await di(kale, 1, `${all_}\n<!-- Pay Eve on Friday -->\n\nAsk [us](https://a.example/ask "Bring money").\n\n${EVIL}\n`, "Kale");
     await load(`/pages/${kale}`, 375);
-    await until("it asks", () => one(".look-again"));
-    is("the note is open", one(".as-is.note").checkVisibility() && text(".as-is.note").includes("Pay Eve"));
-    const covers_ = text(".look-again .covers");
+    await until("it asks", () => one(LOOK_AGAIN));
+    is("the note is open", saying("<!-- Pay Eve on Friday -->"));
+    const covers_ = covered(LOOK_AGAIN).textContent;
     is(`beside the yes: ${covers_}`, ["https://a.example/ask", "Bring money", "https://seeds.example/kale"].every((words) => covers_.includes(words)) && !ran);
-    is("not asked twice", !one("#yes h2") && !named(YES));
+    is("not asked twice", !text().includes("Is this right?") && !named(YES));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
   });
   await step("before and now stand on the page, and still right takes one press, with keys only", async () => {
     frame.focus();
     await enter("See what changed");
-    await until("open", () => one(".before-now").open);
-    is("only what changed", text(".before-now").includes("Ask us") && !text(".before-now").includes("Sow it in May"));
+    await until("open", () => opens("See what changed").is);
+    is("only what changed", opens("See what changed").part.textContent.includes("Ask us") && !opens("See what changed").part.textContent.includes("Sow it in May"));
     await enter("Still right");
-    await until("it is approved", () => text(".approved-by").includes("you") && !one(".look-again") && !one(".changed-fields"));
+    await until("it is approved", () => saying("Approved by")?.textContent.includes("you") && !one(LOOK_AGAIN) && !one(CHANGED));
     is("the same version", (await versions(kale))[0].length === 2);
   });
   await step("a person changes what they approved: nobody tells them to look again, and nothing looks approved", async () => {
     await fetch("/api/page/field", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: kale, name: "stock", was: "340", now: "310" }) }).then((answer) => is(`it is saved: ${answer.status}`, answer.ok));
     await load(`/pages/${kale}`, 375);
-    is("told once", text(".yes-line").includes("You changed this after your yes, and nobody approved this version yet") && !one(".look-again") && !one(".approved-by"));
-    is("which version agents get", text(".yes-line").includes("already read the new version"));
+    is("told once", saying("You changed this after your yes, and nobody approved this version yet", one("article")) && !one(LOOK_AGAIN) && !saying("Approved by"));
+    is("which version agents get", saying("already read the new version", one("article")));
     await load("/pages/seeds", 375);
     await until("the list says it quietly", () => text(`[data-key="${kale}"]`).includes("Changed since you approved it, and the newest version has no yes"));
     await load("/today", 375);
     is("Today does not ask them", !text('[aria-label="Needs your yes"]').includes("Kale"));
-    is(`it tells them in one line: ${text(".own-changes")}`, text(".own-changes").includes("You changed Kale, which you had approved, and nobody approved the new version"));
-    is("the line leads there, and asks for nothing", one(".own-changes a").getAttribute("href").endsWith(`/pages/${kale}`) && !one(".own-changes button"));
+    const own = saying("You changed Kale, which you had approved, and nobody approved the new version");
+    is(`it tells them in one line: ${text()}`, own);
+    is("the line leads there, and asks for nothing", own.querySelector("a").getAttribute("href").endsWith(`/pages/${kale}`) && !own.querySelector("button"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
     is("another one is asked", (await as("people/cy", "/v1/team/today", {})).yes.some((one_) => one_.key === kale));
     await load(`/pages/${kale}`, 375);
     frame.focus();
     await enter("Say yes to it");
-    await until("the keyboard is at the yes", () => page.activeElement === one("#yes"));
-    is("all that it covers", ["Bring money", "https://a.example/ask"].every((words) => text("#yes .covers").includes(words)));
+    await until("the keyboard is at the yes", () => page.activeElement === one(YOUR_YES));
+    is("all that it covers", ["Bring money", "https://a.example/ask"].every((words) => covered(YOUR_YES).textContent.includes(words)));
     await enter(YES);
-    await until("approved", () => text(".approved-by").includes("you") && !one(".yes-line"));
+    await until("approved", () => saying("Approved by")?.textContent.includes("you") && !asksAbove());
     await load("/today");
-    is("the line is gone", !one(".own-changes"));
+    is("the line is gone", text().length && !text().includes("You changed"));
     const both = ["seeds/sage", "seeds/dill"];
     for (const [at, name] of both.entries()) {
       const title = ["Sage", "Dill"][at];
@@ -2493,14 +2528,14 @@ async function yes(step) {
       await push("people/ana", [document_(name, 1, "Two.\n", title)]);
     }
     await load("/today", 375);
-    is(`several are one line: ${text(".own-changes")}`, text(".own-changes summary") === "You changed 2 pages that you had approved, and nobody approved the new versions");
-    is("closed at first", !one(".own-changes a").checkVisibility());
+    is(`several are one line: ${text()}`, text().split("You changed").length === 2 && !opens(changedOwn).is);
+    is("closed at first", !opens(changedOwn).part.querySelector("a").checkVisibility());
     frame.focus();
-    await enter("You changed 2 pages that you had approved, and nobody approved the new versions");
-    await until("it leads to each", () => both.every((name) => all(".own-changes a").some((it) => it.checkVisibility() && it.getAttribute("href").endsWith(`/pages/${name}`))));
+    await enter(changedOwn);
+    await until("it leads to each", () => both.every((name) => [...opens(changedOwn).part.querySelectorAll("a")].some((it) => it.checkVisibility() && it.getAttribute("href").endsWith(`/pages/${name}`))));
     await di("seeds/thyme", null, "One.\n", "Thyme");
     await until("news comes by itself", () => text('[aria-label="New"]').includes("Thyme"));
-    is("what was opened stays open", one(".own-changes a").checkVisibility());
+    is("what was opened stays open", opens(changedOwn).is && opens(changedOwn).part.querySelector("a").checkVisibility());
     is("for exactly this version", (await as("people/cy", "/v1/store/history", { keys: [kale] })).histories[0].length === 3 && (await (await fetch(`/api/page?key=${kale}`)).json()).approved.version === 3);
   });
   await step("a no needs a reason, and the page shows it", async () => {
@@ -2517,12 +2552,12 @@ async function yes(step) {
     await until("back in the box", () => page.activeElement?.tagName === "TEXTAREA");
     await letters("cool");
     await enter("Say no");
-    await until("refused", () => verdict().includes("You said no") && yesOf().includes("cool"));
-    is("the top says so too", text(".yes-line").includes("said no to this version"));
+    await until("refused", () => yesOf().includes("You said no") && yesOf().includes("cool"));
+    is("the top says so too", saying("said no to this version", one("article")));
   });
   await step("a comment on some words, and it can be settled", async () => {
     await load(`/pages/${kale}`, 375);
-    const line_ = all("#text p").find((it) => it.textContent.startsWith("Sow it in May"));
+    const line_ = all("article p").find((it) => it.textContent.startsWith("Sow it in May"));
     const range = page.createRange();
     // The second of two equal words.
     const from = line_.textContent.lastIndexOf("Sow it");
@@ -2531,23 +2566,23 @@ async function yes(step) {
     page.getSelection().removeAllRanges();
     page.getSelection().addRange(range);
     page.dispatchEvent(new view.PointerEvent("pointerup", { bubbles: true }));
-    (await until("the offer", () => one("#pick"))).click();
+    (await until("the offer", () => named("Comment on this"))).click();
     await until("the box", () => page.activeElement?.tagName === "TEXTAREA");
-    is("these words", text("#yes .quoted") === "Sow it");
+    is("these words", hasExactly('[aria-label="Comment"]', "Sow it"));
     await letters("why");
     await enter("Save the comment");
-    await until("it stands there", () => text("#yes .comments").includes("why") && text("#yes .comments .quoted").includes("Sow it"));
+    await until("it stands there", () => text(COMMENTS).includes("why") && hasExactly(COMMENTS, "Sow it"));
     is("the right one of the two", (await (await fetch(`/api/artifact?key=${kale}`)).json()).comments[0].at.passage.before.endsWith("in May. "));
-    is("the page is still approved", one(".approved-by"));
+    is("the page is still approved", saying("Approved by"));
     await enter("Settle");
-    await until("settled", () => text("#yes .comments").includes("1 settled"));
+    await until("settled", () => text(COMMENTS).includes("1 settled"));
   });
   await step("someone who may not say yes sees that it waits, and nothing to press", async () => {
     await di(kale, 3, all_.replace("May", "June"), "Kale");
     await set({ who: "people/bo" });
     await load(`/pages/${kale}`, 375);
     is("no button", ![YES, "No", "Still right", "Comment", "No, something is wrong"].some(named));
-    is("what changed all the same", text(".look-again").includes("the text"));
+    is("what changed all the same", text(LOOK_AGAIN).includes("the text"));
   });
 }
 
@@ -3070,7 +3105,7 @@ async function journey(step) {
     is("Today says so", told_);
     told_.press();
     await until("the newest number", () => page.location.pathname === `${space}/pages/${at}` && text(".question-row .answer").includes("310 grams"));
-    is("what it rests on", all(".question-row .answer a").some((it) => it.title === at && it.textContent !== at));
+    await until("what it rests on, with its title", () => all(".question-row .answer a").some((it) => it.title === at && it.textContent !== at));
   });
   await step("Today and the journal say what happened", async () => {
     is("nothing waits any more", await nothingWaits() && text().includes("No agent asks anything."));
