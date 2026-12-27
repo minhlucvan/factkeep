@@ -156,7 +156,7 @@ The server asks views in the first format today: one list of conditions and one 
 
 - **A walk for the 14 parts,** with keys only: role, name and state of each, the order of the keyboard, what is said when a list changes, and where the keyboard is after a menu, a dialog or a choice. On 1130 and 375 pixels.
 - **Words can be read:** the page measures each word against its ground, in light and dark, on 1130 and 375 pixels, with the menu open, with letters twice as large, and with an accent that has the colour of the page. All have 4.5 to 1 or more, and no page is wider than its window. `theme.ts` alone was tried with 4,455 themes.
-- **28 faults on purpose,** one at a time. 27 were noticed: 26 by the walk and one by the test of `theme.ts`. The count that is said after a choice was not looked at before, and now is. The one that is still not noticed: without the setting of Base UI against its own styles nothing breaks, because no part here writes one. It stays for the next part.
+- **27 faults on purpose,** one at a time. 26 were noticed: 25 by the walk and one by the test of `theme.ts`. The count that is said after a choice was not looked at before, and now is. The one that is still not noticed: without the setting of Base UI against its own styles nothing breaks, because no part here writes one. It stays for the next part.
 - **Red:** a test read `base.css` as empty, because Vitest leaves out styles unless it is told not to. The expected words of the walk were written before the first run, and seven of them were wrong about the order or a space, not about what is there.
 - **Beside the approved design** in pictures, in light and dark: tile, label, person, row, table, properties, card with steps, yellow line, menu. Whether they are the same is for app-design and the owner to say. The dialog, the search box and the box have no picture of their own in the design; they use its sizes.
 - One difference is wanted: letters are in `rem`, so they follow the size that a person set in the browser. At the usual size they are the same.
@@ -164,7 +164,7 @@ The server asks views in the first format today: one list of conditions and one 
 
 ## Not run
 
-- **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran before that merge: 30 passed.
+- **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran again after it, on 287d161: 30 passed, 0 failed.
 - `client` has not met a real server yet. `wire.ts` and the comparison of its shapes with real answers are missing.
 - When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
 - No browser has opened a built page yet. No address leads there before task 2.1.
