@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use factkeep_app::Facts;
 use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
-    StoreError, Task, Timestamp, Unreadable, Version, Write,
+    StoreError, Task, Timestamp, Unreadable, Version, Write, is_today,
 };
 use factkeep_core::{Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -312,10 +312,13 @@ impl<S: Store> Team<S> {
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
         let more = news.records.len() + news.unreadable.len() >= limit;
+        // The Today of a person is for them alone, so nobody hears of it here, not even that it is broken.
+        let unreadable = news.unreadable.into_iter().filter(|one| !is_today(&one.key)).collect();
         let shown = news
             .records
             .into_iter()
-            .filter(|record| ![Lock::SCOPE, Marks::SCOPE].iter().any(|place| is_below(&record.key, place)));
+            .filter(|record| ![Lock::SCOPE, Marks::SCOPE].iter().any(|place| is_below(&record.key, place)))
+            .filter(|record| !is_today(&record.key));
         let changed = shown.map(|record| ChangedFact {
             id: record.id,
             key: record.key,
@@ -325,7 +328,7 @@ impl<S: Store> Team<S> {
             at: record.recorded_at,
             by: record.by,
         });
-        Ok(Changes { changed: changed.collect(), unreadable: news.unreadable, upto: news.upto, more })
+        Ok(Changes { changed: changed.collect(), unreadable, upto: news.upto, more })
     }
 
     /// Refuses whoever may not write. An agent that only sees is one of them, whatever its key allows.

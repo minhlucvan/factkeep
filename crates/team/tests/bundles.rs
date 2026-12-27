@@ -479,7 +479,8 @@ fn one_failure_ends_the_question<S: Store>(world: World<S>) {
 /// The question says where its answer belongs, and whoever asked looks there. So it is no draft, and waits for a yes.
 fn a_runner_on_trial_answers_at_its_place<S: Store>(world: World<S>) {
     let shop = shop(world).approved();
-    let trial = SetMember { agent: agent("runner").name, stands: Stands::Trial { results: 5 } };
+    let trial =
+        SetMember { agent: agent("runner").name, stands: Some(Stands::Trial { results: 5 }), undo: None };
     block_on(shop.world.team.set_member(&ana(), &trial)).unwrap();
     let task = shop.ask(&agent("writer")).unwrap().task;
     let claimed = shop.take(&agent("runner"), &task).unwrap();

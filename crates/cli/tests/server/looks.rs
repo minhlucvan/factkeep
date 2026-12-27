@@ -380,4 +380,15 @@ fn an_agent_hears_of_a_lock_on_every_way() {
     let push = json!({"held": held, "documents": documents, "note": "Written", "done": true});
     let pushed = server.tool(&agent, "push", &push).unwrap();
     assert!(pushed["locked"].as_str().unwrap().contains(words), "{pushed}");
+
+    // From a work folder.
+    let task = json!({"name": "again", "title": "Again", "goal": "Write it again.", "inputs": [{"key": "teas/ash"}]});
+    server.tool(&agent, "assign", &json!({"tasks": [task]})).unwrap();
+    types.json(&["pull", "--into", "again"]);
+    let folder = types.work.join("again");
+    std::fs::create_dir_all(folder.join("outputs/teas")).unwrap();
+    std::fs::write(folder.join("outputs/teas/ash.md"), "# Ash\n\nFive.\n").unwrap();
+    let output = types.run_in(&folder, &["push", "--done"]);
+    let said = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(output.status.success() && said.contains(words), "{said}{}", err(&output));
 }

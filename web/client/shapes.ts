@@ -140,6 +140,8 @@ export type Agents = {
     /** The first sentence of its handbook. */
     job?: string;
     stands: Stands;
+    /** The version of the newest decision about that. `member.place` takes it as `undo`. */
+    decided?: number;
     /** `decide` says that enough of its results were read. */
     trial?: { results: number; good: number; sent_back?: number; decide?: boolean };
     heard_at?: string;

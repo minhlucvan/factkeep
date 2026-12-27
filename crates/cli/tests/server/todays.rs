@@ -36,6 +36,8 @@ impl Who<'_> {
             "journal",
             "today",
             "waiting",
+            "changes?since=0",
+            "trust",
         ];
         let read = |what: &&str| {
             let mut told = look(self.0, &self.1, what).is(200).json();
@@ -77,6 +79,10 @@ fn the_first_change_begins_it_and_no_list_shows_it() {
     ana.open(ANA).refused(404, "not_found");
     ana.open(ANA).refused(404, "not_found");
     ana.cover(ANA, &json!({}), &json!({})).refused(404, "not_found");
+    ana.act("page.save", &json!({"key": ANA, "text": ""})).refused(404, "not_found");
+    let nothing = json!({"key": ANA, "name": "mood", "was": null, "now": null});
+    ana.act("page.set", &nothing).refused(404, "not_found");
+    look(&server, &ana.1, &format!("page/versions?key={ANA}")).refused(404, "not_found");
     let first = ana.cover(ANA, &json!({}), &json!({"cover": "sea"})).is(200).json();
     assert_eq!((&first["key"], &first["version"]), (&json!(ANA), &json!(1)));
 
@@ -85,7 +91,7 @@ fn the_first_change_begins_it_and_no_list_shows_it() {
     assert_eq!((&text["look"], &text["title"]), (&json!({"cover": "sea"}), &json!("Today")), "{opened}");
     assert_eq!(text["history"].as_array().unwrap().len(), 1);
     assert_eq!(
-        look(&server, &ana.1, &format!("versions?key={ANA}")).is(200).json()["versions"][0]["version"],
+        look(&server, &ana.1, &format!("page/versions?key={ANA}")).is(200).json()["versions"][0]["version"],
         1
     );
 
@@ -97,7 +103,12 @@ fn the_first_change_begins_it_and_no_list_shows_it() {
     let opened = ana.open(ANA).is(200).json();
     assert_eq!(opened["text"]["properties"]["list"][0]["name"], "mood", "{opened}");
 
-    assert_eq!((ana.sees(), ben.sees()), before, "no list, search, count, news or journal has it");
+    let after = (ana.sees(), ben.sees());
+    for (after, before) in [(after.0, before.0), (after.1, before.1)] {
+        for (after, before) in after.iter().zip(&before) {
+            assert_eq!(after, before, "no list, search, count, news or journal has it");
+        }
+    }
 }
 
 /// Scenario: today-page: The first change
@@ -129,7 +140,7 @@ fn it_has_a_star_that_only_its_person_sees() {
     );
     ana.cover(ANA, &json!({}), &json!({"cover": "sea"})).is(200);
     assert_eq!(kept(&ana), [ash.clone(), (ANA.into(), json!("sea")), elm.clone()]);
-    assert_eq!(keep(&ben, ANA, true).is(404).json()["error"]["code"], "unknown_name");
+    assert_eq!(keep(&ben, ANA, true).is(404).json()["code"], "unknown_name");
     assert!(kept(&ben).is_empty());
     keep(&ana, ANA, false).is(200);
     assert_eq!(kept(&ana), [ash, elm]);
@@ -170,11 +181,13 @@ fn it_is_not_there_for_anybody_else() {
     let login = login["secret"].as_str().unwrap().to_owned();
     let others = [Who(&server, other), Who(&server, agent), Who(&server, login)];
     let asks = |who: &Who<'_>| {
-        let reads = ["page", "versions", "made", "content"].map(|read| {
-            let answer = look(&server, &who.1, &format!("{read}?key={ANA}"));
-            assert!(answer.json()["error"].is_object(), "{read}: {}", answer.text());
-            (read, answer.json())
-        });
+        let reads = ["page", "page/versions", "page/made", "page/content", "page/file", "page/questions"]
+            .map(|read| {
+                let rest = if read == "page/file" { "&path=AGENTS.md" } else { "" };
+                let answer = look(&server, &who.1, &format!("{read}?key={ANA}{rest}"));
+                assert!(answer.json()["code"].is_string(), "{read}: {}", answer.text());
+                (read, answer.json())
+            });
         let changes = [
             ("page.look", json!({"key": ANA, "was": {}, "now": {"cover": "sea"}})),
             ("page.set", json!({"key": ANA, "name": "mood", "was": null, "now": "calm"})),
@@ -186,7 +199,7 @@ fn it_is_not_there_for_anybody_else() {
         ];
         let changes = changes.map(|(name, ask)| {
             let answer = who.act(name, &ask);
-            assert!(answer.json()["error"].is_object(), "{name}: {}", answer.text());
+            assert!(answer.json()["code"].is_string(), "{name}: {}", answer.text());
             (name, answer.json())
         });
         (reads, changes)
@@ -200,7 +213,7 @@ fn it_is_not_there_for_anybody_else() {
     let id = first["id"].as_str().unwrap();
     for who in &others {
         let told = look(&server, &who.1, &format!("page?id={id}"));
-        assert!(told.json()["error"].is_object() && !told.text().contains("people/ana"), "{}", told.text());
+        assert!(told.json()["code"].is_string() && !told.text().contains("people/ana"), "{}", told.text());
     }
     assert_eq!(ana.open(ANA).is(200).json()["version"], 1);
     // Ana can do what this page is for, and no more.
@@ -208,7 +221,7 @@ fn it_is_not_there_for_anybody_else() {
         ("page.trash", json!({"key": ANA, "saw": 1})),
         ("page.comment", json!({"key": ANA, "saw": 1, "text": "Hm."})),
     ] {
-        assert!(ana.act(name, &ask).json()["error"].is_object(), "{name}");
+        assert!(ana.act(name, &ask).json()["code"].is_string(), "{name}");
     }
     assert_eq!(ana.open(ANA).is(200).json()["version"], 1);
 }
@@ -250,4 +263,29 @@ fn whoever_gives_out_a_used_name_is_told() {
         told.as_str().is_some_and(|told| told.contains("Today") && told.contains("`people/ben`")),
         "{told}"
     );
+}
+
+/// Scenario: today-page: Somebody else tries
+#[test]
+fn only_its_person_hears_that_it_changed() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let other = folder.key("acme", "people/ben", "manage").1;
+    let server = folder.serve();
+    let login = server.post(&key, "/v1/login/computer", &json!({})).is(200).json();
+    let login = login["secret"].as_str().unwrap().to_owned();
+    let ana = Who(&server, key.clone());
+    let news = |who: &str, ask: &Value| server.post(who, "/v1/ask/news", ask).is(200).json();
+    let everyone = [key, other, login];
+    let marks = everyone.each_ref().map(|who| news(who, &json!({}))["mark"].clone());
+    ana.cover(ANA, &json!({}), &json!({"cover": "sea"})).is(200);
+    let heard = |of: usize| {
+        let told = news(&everyone[of], &json!({"from": marks[of]}));
+        (told["events"].as_array().unwrap().len(), told.to_string().contains(ANA))
+    };
+    assert_eq!(heard(0), (1, true), "their other window shows it");
+    assert_eq!([heard(1), heard(2)], [(0, false); 2]);
+    // What changes beside it is told as before.
+    server.write(&ana.1, "teas/ash", &page("Ash", "Words."), "proposed").is(200);
+    assert_eq!([heard(1), heard(2)], [(1, false); 2]);
 }

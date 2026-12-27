@@ -150,7 +150,20 @@ fn a_person_reads_the_first_results() {
         .post(&ana, "/v1/team/review", &json!({"key": draft, "saw": 1, "act": "approve", "text": ""}))
         .is(200);
     assert!(found().contains("notes/plan"), "{}", found());
-    assert_eq!(line()["trial"], json!({"results": 1, "good": 1, "sent_back": 0, "decide": true}));
+    let one_of_one = json!({"results": 1, "good": 1, "sent_back": 0, "decide": true});
+    assert_eq!(line()["trial"], one_of_one);
+
+    // It is taken in, and this is undone: the count is where it was.
+    let place = |who: &str, ask: Value| crate::actions::act(&server, who, "member.place", &ask);
+    let taken = place(&ana, json!({"agent": "agents/writer", "stands": "team"})).is(200).json();
+    assert_eq!((&taken["decided"], &taken["trial"]), (&json!(2), &Value::Null), "{taken}");
+    let undo = json!({"agent": "agents/writer", "undo": 2});
+    place(&writer, undo.clone()).refused(403, "forbidden");
+    place(&ana, json!({"agent": "agents/writer", "undo": 2, "good": 1})).refused(400, "unknown_name");
+    let back = place(&ana, undo.clone()).is(200).json();
+    assert_eq!((&back["decided"], &back["trial"]), (&json!(3), &one_of_one), "{back}");
+    place(&ana, undo).refused(409, "conflict");
+    assert_eq!(line()["trial"], one_of_one);
 }
 
 /// Scenario: page-questions: Nobody is there

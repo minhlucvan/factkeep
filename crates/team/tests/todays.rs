@@ -15,6 +15,7 @@ over_both! {
     nobody_else_writes_there_in_any_way
     whoever_was_faster_is_not_overwritten
     only_a_text_stands_there
+    a_team_asks_nobody_about_it
 }
 
 const ANA: &str = "sys/today/people/ana";
@@ -118,4 +119,28 @@ fn only_a_text_stands_there<S: Store>(world: World<S>) {
     assert_eq!(place("agents/writer"), None);
     assert_eq!(place("agents"), None);
     assert!(is_today(&key(ANA)));
+}
+
+/// Scenario: today-page: The first change
+fn a_team_asks_nobody_about_it<S: Store>(world: World<S>) {
+    let boss = who("people/ben", Role::Manage, "ben-1");
+    let told = || {
+        let team = &world.team;
+        let journal =
+            |who| block_on(team.journal(who, &factkeep_team::shapes::JournalAsk::default())).unwrap().entries;
+        let changed = block_on(team.changed(&boss, factkeep_contract::CommitId(0), 100)).unwrap();
+        (
+            changed.changed,
+            block_on(team.waits_for_people()).unwrap(),
+            [&ana(), &boss].map(|who| {
+                let today = block_on(team.today(who, &Default::default())).unwrap();
+                (block_on(team.outbox(who)).unwrap(), today.yes, today.own, today.news, journal(who))
+            }),
+        )
+    };
+    let before = told();
+    for saw in [None, Some(1)] {
+        write(&world, &ana(), saw, &format!("after {saw:?}")).unwrap();
+        assert_eq!(told(), before, "nothing waits, and nothing is news");
+    }
 }

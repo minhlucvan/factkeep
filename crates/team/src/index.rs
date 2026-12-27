@@ -10,7 +10,7 @@ use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Address, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder, Key,
     Lock, Marks, Member, Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Suggestion,
-    Task, Timestamp, Tip, Unreadable, Version, is_views,
+    Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -548,6 +548,10 @@ impl Index {
     fn take_fact(&mut self, record: Record) {
         let Record { key, id, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
+        // The Today of a person is for them alone: it waits for nobody, and it is news for nobody.
+        if is_today(&key) {
+            return;
+        }
         if Tip::is_place(&key) {
             self.books.insert(key.clone());
         }
