@@ -95,16 +95,16 @@ fn as_new(News { cite, renewed, .. }: &News) -> New {
 }
 
 /// The page without the fields above it.
-fn body(text: &str) -> &str {
+pub(crate) fn body(text: &str) -> &str {
     let is_front = |part: &factkeep_review::Part| matches!(part.kind, factkeep_review::Kind::Front(_));
     let front = factkeep_review::parts(text).into_iter().next().filter(is_front);
     front.map_or(text, |front| &text[front.at.end..])
 }
 
 /// One field, and what it held before and after.
-type Change = (String, FieldValue, FieldValue);
+pub(crate) type Change = (String, FieldValue, FieldValue);
 
-fn changes(before: &str, after: &str) -> Vec<Change> {
+pub(crate) fn changes(before: &str, after: &str) -> Vec<Change> {
     let (mut old, new) = (fields(before), fields(after));
     let mut found = Vec::new();
     for field in new {
@@ -228,7 +228,7 @@ pub(crate) struct ApprovedPage {
     /// Whether the words changed.
     words: bool,
     /// The properties that changed.
-    fields: Vec<SinceYes>,
+    fields: Vec<ValueChange>,
     /// Whether a person should look again.
     look: bool,
     /// Whether only whoever asks changed it.
@@ -237,12 +237,18 @@ pub(crate) struct ApprovedPage {
     agents_get: Version,
 }
 
-/// A property that is another since the approval.
+/// A property, with what it held before and what it holds after.
 #[derive(JsonSchema, Serialize)]
-pub(crate) struct SinceYes {
+pub(crate) struct ValueChange {
     name: String,
     was: PropertyValue,
     now: PropertyValue,
+}
+
+impl From<Change> for ValueChange {
+    fn from((name, was, now): Change) -> Self {
+        Self { name, was: told(&was), now: told(&now) }
+    }
 }
 
 /// Says what still holds. The text gets the values as they are now, each with a mark.
@@ -303,14 +309,12 @@ pub(crate) fn add(
         let words = title.as_ref() != Some(&artifact.title)
             || is_other(&before, &text)
             || fields.is_empty() && before != text;
-        let fields =
-            fields.into_iter().map(|(name, was, now)| SinceYes { name, was: told(&was), now: told(&now) });
         Ok(ApprovedPage {
             version: yes.version,
             by: yes.by,
             at: yes.at,
             words,
-            fields: fields.collect(),
+            fields: fields.into_iter().map(ValueChange::from).collect(),
             look,
             own: own && !is_refused,
             agents_get: if works_by_approved(&newest.key) { yes.version } else { newest.version },
@@ -337,6 +341,11 @@ pub(crate) fn add(
     }))
 }
 
+/// Whether this author is whoever asks.
+pub(crate) fn is_own(caller: &Caller, by: &Author) -> bool {
+    by.agent.as_deref().or(by.person.as_deref()) == Some(caller.key.name.as_str())
+}
+
 /// The fields of the page that someone else changed last. A mark goes when the person has seen it, or after a week if no
 /// approval of a version up to `since` waits for a new look.
 fn marks(
@@ -360,10 +369,9 @@ fn marks(
         }
         before = Some(text);
     }
-    let own = |by: &Author| by.agent.as_deref().or(by.person.as_deref()) == Some(caller.key.name.as_str());
     let is_marked = |record: &Record| {
         let is_new = now.abs_diff(record.recorded_at.as_millis()) < MARKED;
-        record.commit > seen && !own(&record.by) && (is_new || record.version > since)
+        record.commit > seen && !is_own(caller, &record.by) && (is_new || record.version > since)
     };
     let marks = last.iter().filter(|(_, (.., record))| is_marked(record));
     let marks = marks.map(|(name, (was, now, record))| ChangedField {

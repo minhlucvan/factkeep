@@ -369,6 +369,7 @@ impl Log {
             under: None,
             judged: None,
             trashed: false,
+            wrote: false,
         };
         Some(match &entry.what {
             What::Ended(at) => {
@@ -387,8 +388,15 @@ impl Log {
                         (task.note, pages)
                     }
                 };
-                let task_key = Some(at.key.clone());
-                JournalEntry { words: cut(words), pages, task: task_key, under, ..new(Did::Did, task.title) }
+                let (task_key, wrote) = (Some(at.key.clone()), under.is_none());
+                JournalEntry {
+                    words: cut(words),
+                    pages,
+                    task: task_key,
+                    under,
+                    wrote,
+                    ..new(Did::Did, task.title)
+                }
             }
             What::Asked(at) => {
                 let record = read(at)?;
@@ -408,7 +416,7 @@ impl Log {
                     self.left(entry.commit, all).map(|change| change.at.clone()).collect();
                 let record = read(pages.first()?)?;
                 let title = title(record);
-                JournalEntry { pages, ..new(Did::Did, title) }
+                JournalEntry { pages, wrote: true, ..new(Did::Did, title) }
             }
             What::Views(at) => {
                 let title =

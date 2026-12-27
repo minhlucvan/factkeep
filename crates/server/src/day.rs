@@ -71,6 +71,24 @@ impl Keys {
         Ok(CommitId(upto.map_err(failed)?.unwrap_or_default().unsigned_abs()))
     }
 
+    /// The same for each page whose values this person has seen by themselves, such as with a yes.
+    pub(crate) fn all_values_seen(
+        &self,
+        workspace: &str,
+        name: &Key,
+    ) -> Result<BTreeMap<Key, CommitId>, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached("SELECT page, upto FROM seen WHERE workspace = ?1 AND name = ?2")
+            .map_err(failed)?;
+        let rows = query.query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?)));
+        let rows = rows.map_err(failed)?.collect::<Result<Vec<(String, i64)>, _>>().map_err(failed)?;
+        let pages = rows.into_iter().filter_map(|(page, upto)| {
+            Some((Key::parse(page.strip_prefix(VALUES)?).ok()?, CommitId(upto.unsigned_abs())))
+        });
+        Ok(pages.collect())
+    }
+
     pub(crate) fn see_values(
         &self,
         workspace: &str,

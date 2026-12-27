@@ -154,7 +154,8 @@ impl News {
 impl SeenBy {
     /// Up to where this person has seen a page. After a backup the store can be behind what they saw, and then nothing
     /// counts as seen, or they would miss what comes next.
-    pub(crate) fn of(&self, page: &Key, newest: CommitId) -> CommitId {
+    #[must_use]
+    pub fn of(&self, page: &Key, newest: CommitId) -> CommitId {
         let all = [Some(self.upto), self.pages.get(page).copied()].into_iter().flatten();
         all.filter(|upto| *upto <= newest).max().unwrap_or_default()
     }
