@@ -7,12 +7,15 @@ use std::ops::Bound;
 use std::sync::{Mutex, PoisonError};
 
 use factkeep_app::plain;
-use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Status, Store, is_views};
+use factkeep_contract::{
+    Artifact, At, Body, CommitId, Dependency, Key, Record, Review, Status, Store, Version, is_views,
+};
 use factkeep_review::{Field, field, fields};
 use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
+use crate::holds::{self, Yes};
 use crate::refused::Refused;
 
 /// How many facts are read at once.
@@ -30,11 +33,65 @@ pub(crate) struct Listing(Mutex<Known>);
 struct Known {
     upto: CommitId,
     pages: BTreeMap<Key, Line>,
+    /// The newest version of everything, also of what is no page, to know what moved under one.
+    versions: BTreeMap<Key, Version>,
+    /// What someone decided about.
+    decided: BTreeSet<Key>,
+    /// The ones of these that have to be read again.
+    unread: BTreeSet<Key>,
 }
 
 impl Default for Known {
     fn default() -> Self {
-        Self { upto: CommitId(0), pages: BTreeMap::new() }
+        Self {
+            upto: CommitId(0),
+            pages: BTreeMap::new(),
+            versions: BTreeMap::new(),
+            decided: BTreeSet::new(),
+            unread: BTreeSet::new(),
+        }
+    }
+}
+
+impl Known {
+    fn hear(&mut self, record: Record) {
+        self.versions.insert(record.key.clone(), record.version);
+        if let Some(of) = Review::decides(&record.key) {
+            self.unread.insert(of.clone());
+            self.decided.insert(of);
+        } else if self.decided.contains(&record.key) {
+            self.unread.insert(record.key.clone());
+        }
+        match Line::new(&record) {
+            Some(line) => self.pages.insert(record.key, line),
+            None => self.pages.remove(&record.key),
+        };
+    }
+
+    /// Finds who approved the pages that changed, and whether each approved page still is as they approved it.
+    fn check(&mut self, caller: &Caller) -> Result<(), Refused> {
+        let pages: Vec<Key> =
+            self.unread.iter().filter(|key| self.pages.contains_key(*key)).cloned().collect();
+        for part in pages.chunks(PART) {
+            let decisions: Vec<Key> = part.iter().map(Review::decision_key).collect();
+            let store = caller.store();
+            let histories = store.read_history(part, At::Latest)?;
+            for (history, decisions) in histories.iter().zip(store.read_history(&decisions, At::Latest)?) {
+                let (yes, is_refused) = holds::yes(history, &decisions);
+                let line = history.last().and_then(|record| self.pages.get_mut(&record.key));
+                if let Some(line) = line {
+                    line.yes = yes.filter(|_| !is_refused);
+                }
+            }
+        }
+        self.unread.clear();
+        for (key, line) in self.pages.iter_mut().filter(|(_, line)| line.yes.is_some()) {
+            let is_newest = |key: &Key, version: Version| self.versions.get(key) == Some(&version);
+            let approved = line.yes.as_ref().is_some_and(|yes| is_newest(key, yes.version));
+            line.holds =
+                approved && line.rests_on.iter().all(|source| is_newest(&source.key, source.version));
+        }
+        Ok(())
     }
 }
 
@@ -44,6 +101,11 @@ pub(crate) struct Line {
     /// Whether the editor can open it.
     opens: bool,
     shown: Value,
+    /// Who approved it, if that counts.
+    yes: Option<Yes>,
+    /// Whether it is still as they approved it.
+    holds: bool,
+    rests_on: Vec<Dependency>,
     /// Its title and its text as [`plain`] words.
     words: [String; 2],
 }
@@ -68,7 +130,8 @@ impl Line {
         let shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
         let words = [plain(&title), plain(text.as_deref().unwrap_or_default())];
         let fields = text.as_deref().map(fields).unwrap_or_default();
-        Some(Self { title, fields, opens: text.is_some(), shown, words })
+        let rests_on = record.fact.rests_on.clone();
+        Some(Self { title, fields, opens: text.is_some(), shown, yes: None, holds: false, rests_on, words })
     }
 
     /// Whether each of these [`plain`] words is in its name, its title or its text.
@@ -81,6 +144,9 @@ impl Line {
         let mut told = self.shown.clone();
         told["title"] = self.title.as_str().into();
         told["opens"] = self.opens.into();
+        if let Some(yes) = &self.yes {
+            told["checked"] = json!({"by": yes.by, "at": yes.at, "look": !self.holds});
+        }
         told
     }
 }
@@ -95,19 +161,21 @@ impl Listing {
         let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let store = &caller.workspace.store;
         let mut goal = None;
+        let mut changed = false;
         loop {
             let news = block_on(store.changed(known.upto, PART))?;
-            for record in news.records {
-                match Line::new(&record) {
-                    Some(line) => known.pages.insert(record.key, line),
-                    None => known.pages.remove(&record.key),
-                };
-            }
+            let is_new = !news.records.is_empty();
+            news.records.into_iter().for_each(|record| known.hear(record));
             // What others write meanwhile is for the next look, or this one may never end.
             let goal = *goal.get_or_insert(news.last);
             let stands = news.upto == known.upto;
             known.upto = news.upto;
+            // A page changes only with a commit, so without one nothing is to do.
+            changed |= is_new;
             if stands || news.upto >= goal {
+                if changed || !known.unread.is_empty() {
+                    known.check(caller)?;
+                }
                 return Ok(answer(&known.pages));
             }
         }

@@ -23,6 +23,9 @@ use crate::{Server, body};
 
 /// Stands for all pages in the table. No page has this key.
 const ALL: &str = "";
+/// Stands before the key of a page, for its values that changed. To open a page takes no mark away from them. No page has
+/// such a key.
+const VALUES: &str = "values ";
 
 pub(crate) fn router() -> Router<Arc<Server>> {
     Router::new()
@@ -42,12 +45,42 @@ impl Keys {
         let mut seen = SeenBy::default();
         for (page, upto) in rows {
             let upto = CommitId(upto.unsigned_abs());
+            if page.starts_with(VALUES) {
+                continue;
+            }
             match Key::parse(&page) {
                 Ok(page) => _ = seen.pages.insert(page, upto),
                 Err(_) => seen.upto = upto,
             }
         }
         Ok(seen)
+    }
+
+    /// Up to where this person has seen the values of a page that changed.
+    pub(crate) fn values_seen(&self, workspace: &str, name: &Key, page: &Key) -> Result<CommitId, Error> {
+        let connection = self.lock();
+        let upto = connection.query_row(
+            "SELECT max(upto) FROM seen WHERE workspace = ?1 AND name = ?2 AND page IN (?3, ?4)",
+            params![workspace, name.as_str(), ALL, format!("{VALUES}{page}")],
+            |row| row.get::<_, Option<i64>>(0),
+        );
+        Ok(CommitId(upto.map_err(failed)?.unwrap_or_default().unsigned_abs()))
+    }
+
+    pub(crate) fn see_values(
+        &self,
+        workspace: &str,
+        name: &Key,
+        page: &Key,
+        upto: CommitId,
+    ) -> Result<(), Error> {
+        let upto = i64::try_from(upto.0).unwrap_or(i64::MAX);
+        let done = self.lock().execute(
+            "INSERT INTO seen (workspace, name, page, upto) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (workspace, name, page) DO UPDATE SET upto = excluded.upto",
+            params![workspace, name.as_str(), format!("{VALUES}{page}"), upto],
+        );
+        done.map(|_| ()).map_err(failed)
     }
 
     /// Remembers what someone has seen. Whoever has seen everything up to a commit needs no single pages before it.
@@ -125,5 +158,6 @@ mod tests {
     #[test]
     fn no_page_can_stand_for_all() {
         assert!(Key::parse(ALL).is_err());
+        assert!(Key::parse(&format!("{VALUES}teas/green")).is_err());
     }
 }

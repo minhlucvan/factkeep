@@ -64,6 +64,16 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .page span.as-is { font: .87em var(--code); color: var(--soft); }
 .page pre.as-is { color: var(--soft); }
 .page .front { color: var(--soft); font-size: 14px; }
+.new-value { padding: 0 .2rem; border: 0; border-bottom: 2px solid var(--act); border-radius: 3px 3px 0 0; background: var(--act-soft); color: inherit; font: inherit; text-align: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.was { display: inline-block; margin: .1rem .4rem; padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 14px; line-height: 1.45; }
+.was[hidden] { display: none; }
+.look-again, .changed-fields { padding: .7rem .9rem; border-radius: 8px; font-size: 15px; line-height: 1.5; }
+.look-again { background: var(--warn-soft); }
+.changed-fields { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; border: 1px solid var(--line); }
+.page .changed-fields ul { list-style: none; padding: 0; min-width: 0; }
+.look-again .row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-top: .6rem; }
+.checked { font-size: 13px; font-weight: 400; color: var(--soft); }
+.checked.moved { color: inherit; padding: 0 .35rem; border-radius: 4px; background: var(--warn-soft); }
 .elsewhere { text-decoration: underline dotted; text-underline-offset: 3px; }
 .below li, .found li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .below li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }

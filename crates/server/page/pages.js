@@ -256,6 +256,7 @@ function drawPage(view) {
     history.hidden = !history.hidden;
     event.currentTarget.setAttribute("aria-expanded", String(!history.hidden));
   };
+  newValues = new Map((view.values ?? []).map((one) => [one.cite, one]));
   // `add` leaves out what is not there, and `replaceChildren` would write “false”.
   $("main").replaceChildren();
   add($("main"), [
@@ -272,13 +273,87 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc)),
+    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), holdsBox(view), changedFields(view), partsOf(view.doc)),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
     view.under && underPage.box(view)]);
   // An address can name a question, as the ones of Today do.
-  const named = view.under && location.hash.length > 1 ? $(decodeURIComponent(location.hash.slice(1))) : null;
+  const named = view.under && partNamed();
   if (named) setTimeout(() => named.focus());
+}
+
+/** The part of the page that its address names. Anyone can write an address, also one that nobody can read. */
+function partNamed() {
+  try {
+    return $(decodeURIComponent(location.hash.slice(1)));
+  } catch {
+    return null;
+  }
+}
+
+// ---- What still holds ----
+
+/** The values of the page that is drawn now, by the number of their citation. */
+let newValues = new Map();
+
+/** A value that changed. A press says what it was, who changed it and when. */
+function changed(shown, words, told) {
+  let was = null;
+  const mark = h("button", { type: "button", class: "new-value", "aria-expanded": "false", title: "This changed. Press to see what it was.", onclick: () => {
+    if (was) was.hidden = !was.hidden;
+    else mark.after(was = h("span", { class: "was" }, told()));
+    mark.setAttribute("aria-expanded", String(!was.hidden));
+  } }, words);
+  return shown ? [shown, " ", mark] : mark;
+}
+
+const said = (value) => value === null ? "nothing" : typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : value.as_is;
+const wasBy = (one) => [h("span", { class: "soft" }, "Changed by "), h("bdi", {}, byWhom(one.by)), ", ", one.at && when(one.at)];
+const sourceOf = (one) => h("a", { href: address(one.key), onclick: follow }, h("bdi", {}, one.title ?? one.key));
+
+const toldValue = (one) => [one.now === null ? "Nobody can tell what these words say now. " : ["It was ", h("strong", {}, h("bdi", {}, one.was)), ". "],
+  "It comes from ", sourceOf(one), one.name && [", ", h("bdi", {}, one.name)], ". ", wasBy(one)];
+
+/** Everything that is not as it was approved, each once. */
+function sinceThen({ values, fields, words, moved, only }) {
+  const fromTo = (name, one) => h("li", {}, name, one.now === undefined ? null : [": ", h("bdi", {}, said(one.was)), ", now ", h("strong", {}, h("bdi", {}, said(one.now)))]);
+  const known = new Map(values.map((one) => [JSON.stringify([one.key, one.name, one.was, one.now]), one]));
+  const list = [
+    ...[...known.values()].map((one) => fromTo([sourceOf(one), one.name && [", ", h("bdi", {}, one.name)]], one.now === null ? {} : one)),
+    ...moved.filter(({ key: name }) => !values.some((one) => one.key === name)).map(({ key: name }) => h("li", {}, sourceOf({ key: name }), ", which it rests on")),
+    ...fields.map((one) => fromTo(h("bdi", {}, one.name), one)),
+    words && h("li", {}, "the text"),
+  ].filter(Boolean);
+  return list.length || !only ? list : [h("li", {}, "what it rests on")];
+}
+
+/** What a person has to know before they trust the page: who approved it, and what changed since. */
+function holdsBox(view) {
+  const { approved: yes, may_approve: may } = view;
+  if (!yes) return null;
+  const who = h("bdi", {}, host.who(yes.by));
+  if (!yes.look) return yes.version === view.version && h("p", { class: "approved-by soft small" }, "Approved by ", who, ", ", when(yes.at));
+  const lost = view.values.some((one) => one.now === null) || view.moved.some((one) => one.version === null);
+  const still = button("Still right", async (event) => {
+    if (await send(event, "/api/page/still", { key: view.key, saw: view.version, moved: view.moved })) await open(false, () => $("main"));
+  });
+  return h("section", { class: "look-again", "aria-label": "Look again" },
+    h("p", {}, h("strong", {}, "Look again. "), "Changed since ", who, " approved it, ", when(yes.at), ":"),
+    h("ul", {}, sinceThen({ ...yes, values: view.values, moved: view.moved, only: yes.version !== view.version })),
+    lost && h("p", {}, "Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to."),
+    h("div", { class: "row" }, may && !lost && still,
+      yes.version !== view.version && h("a", { href: `${address(view.key)}?since=${yes.version}`, onclick: follow }, "See what changed")));
+}
+
+/** Properties that someone else changed. The marks stay until this person says that they saw them. */
+function changedFields(view) {
+  if (!view.fields?.length) return null;
+  return h("section", { class: "changed-fields", "aria-label": "Changed properties" },
+    h("ul", {}, view.fields.map((one) => h("li", {}, h("span", { class: "soft" }, h("bdi", {}, one.name), " "),
+      changed(null, h("bdi", {}, said(one.now)), () => ["It was ", h("strong", {}, h("bdi", {}, said(one.was))), ". ", wasBy(one)])))),
+    button("Seen", async (event) => {
+      if (await send(event, "/api/page/seen", { key: view.key, upto: view.upto })) await open(false, () => $("main"));
+    }));
 }
 
 /** The text never changes under the reader. The list may. */
@@ -291,11 +366,15 @@ async function freshPage(name, found) {
   }
   if (view.under && (!found.length || found.some((one) => isTask(one.key)))) await underPage.refresh();
   if (!view.doc) return found.some((one) => one.key === name) ? again() : undefined;
-  if (found.length && !found.some((one) => one.key === name)) return;
-  const { newest } = await api("page", { key: name });
-  if (turn !== state.turn || newest === view.newest) return;
+  if (found.length && !found.some((one) => one.key === name || view.rests_on?.includes(one.key))) return;
+  const { newest, moved } = await api("page", { key: name });
+  // Whoever pressed a button meanwhile has a new page, and maybe a reason to read.
+  if (turn !== state.turn || view !== state.view) return;
+  const isNew = newest !== view.newest;
+  if (!isNew && (!view.moved || JSON.stringify(moved) === JSON.stringify(view.told ?? view.moved))) return;
   view.newest = newest;
-  news("There is a newer version of this page.", "Show it", () => {
+  view.told = moved;
+  news(isNew ? "There is a newer version of this page." : "Something that this page rests on changed.", "Show it", () => {
     window.history.pushState(null, "", inside(pageAddress(name)));
     open(false, () => $("main"));
   });
@@ -343,6 +422,12 @@ function line(node) {
       else if (type === "code") shown = h("code", {}, shown);
       else if (type === "link" && OUTSIDE.test(attrs.href)) shown = h("a", { href: attrs.href, target: "_blank", rel: "noopener noreferrer", title: plain(attrs.href) }, shown);
       else if (type === "link") shown = h("span", { class: "elsewhere", title: plain(attrs.href) }, shown);
+    }
+    const value = newValues.get((word.marks ?? []).find(({ type }) => type === "value")?.attrs.cite);
+    if (value) {
+      // A link cannot hold a button.
+      const isLink = word.marks.some(({ type }) => type === "link");
+      shown = changed(isLink && shown, isLink ? "changed" : shown, () => toldValue(value));
     }
     return shown;
   });

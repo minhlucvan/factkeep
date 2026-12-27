@@ -9,6 +9,7 @@ mod folder;
 mod past;
 mod plain;
 mod playbooks;
+mod renewed;
 mod review;
 mod runs;
 mod scopes;
@@ -39,6 +40,7 @@ pub use folder::{
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};
 pub use playbooks::playbook_problem;
+pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
 pub use runs::{
     RunStage, StepRecord, StepStage, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on,

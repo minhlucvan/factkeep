@@ -211,19 +211,25 @@ fn line(nodes: &[Value]) -> Result<Line, String> {
     let words = nodes.iter().map(|node| {
         let mut look = Look::default();
         let mut code = false;
+        let mut stored = None;
         for mark in node["marks"].as_array().map_or(&[][..], Vec::as_slice) {
             match name(mark) {
                 "bold" => look.strong = true,
                 "italic" => look.emphasis = true,
                 "strike" => look.struck = true,
                 "code" => code = true,
+                // A value that is shown as it is now. If nobody touched it, the page keeps the words that it has.
+                "value" => {
+                    stored =
+                        (node["text"] == mark["attrs"]["shown"]).then(|| attr(mark, "stored").to_owned());
+                }
                 "link" => look.link = Some((attr(mark, "href").to_owned(), attr(mark, "title").to_owned())),
                 _ => return Err(unknown(mark, "as a look")),
             }
         }
         let says = match name(node) {
             "text" => {
-                let text = node["text"].as_str().unwrap_or_default().to_owned();
+                let text = stored.unwrap_or_else(|| node["text"].as_str().unwrap_or_default().to_owned());
                 if code { Says::Code(text) } else { Says::Text(text) }
             }
             "wrap" => Says::Wrap,

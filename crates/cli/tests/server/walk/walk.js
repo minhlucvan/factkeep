@@ -1163,7 +1163,14 @@ async function narrow(step) {
 
   await seat("agents/buyer", null, `# Role\n\n${long}\n`, `[tools]\n${long} = "no"\n`);
   await suggest([{ path: long, to: `notes/${long}`, files: 1 }], [{ path: long, why: long }]);
-  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/today", "/journal", "/people", "/start", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", `/pages/${report}`, `/w/${draft}`, `/w/${report}`, `/w/${report}?since=1&side=1`];
+  // An approved page whose value moved, and whose property someone else changed.
+  const shop = (open) => ({ _artifact: { title: long, body: { markdown: `---\n${long}: ${open}\n---\nMilk costs ${long} today.\n` }, cites: [{ at: { passage: { quote: long, before: "costs ", after: " today" } }, key: "prices/milk" }] } });
+  await fact("people/di", "prices/milk", null, long);
+  await fact("people/di", "shops/north", null, shop("Monday"), [{ key: "prices/milk", version: 1 }]);
+  await as("people/cy", "/v1/team/review", { key: "shops/north", saw: 1, act: "approve" });
+  await fact("people/di", "prices/milk", 1, `${long}${long}`);
+  await push("people/di", [{ key: "shops/north", saw: 1, artifact: shop(long) }]);
+  const pages = ["/", "/new", "/pages/shops/north", "/pages/shops", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/today", "/journal", "/people", "/start", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", `/pages/${report}`, `/w/${draft}`, `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -1934,6 +1941,269 @@ async function questions(step) {
   });
 }
 
+// ---- Whether a page still holds ----
+
+/** Someone who may say yes writes a fact, so that it counts. */
+const fact = (who, key, saw, value, rests_on = []) => as(who, "/v1/store/commit", { writes: [{ key, fact: { value, kind: "asserted", status: "proposed", rests_on } }], expected: [{ key, version: saw }] });
+
+async function holds(step) {
+  const [name, price] = ["notes/shop", "prices/milk"];
+  const at = { passage: { quote: "1.20", before: "costs ", after: " euros" } };
+  const cell = { cell: { row: "Milk", column: "Price" } };
+  const markdown = "---\nopen: Monday\n---\n# Shop\n\nMilk costs **1.20** euros.\n\n| Name | Price |\n|---|---:|\n| Milk | 1.20 |\n";
+  const page_ = (more = {}) => ({ _artifact: { title: "The shop", body: { markdown }, cites: [{ at, key: price }, { at: cell, key: price }], ...more } });
+  const yes = (key, saw) => as("people/cy", "/v1/team/review", { key, saw, act: "approve" });
+  const read = async () => (await as("people/cy", "/v1/store/history", { keys: [name] })).histories[0];
+  const note = () => text(".look-again");
+  await fact("people/di", price, null, 1.2);
+  await fact("people/di", name, null, page_(), [{ key: price, version: 1 }]);
+  await yes(name, 1);
+
+  await step("an address with a broken end still shows its whole page", async () => {
+    await load(`/pages/${name}#%`);
+    is("all of it", text("h1") === "The shop" && field("question") && text(".page").includes("1.20"));
+    is("nothing broke", !news());
+  });
+  await step("a page that holds says who approved it, and has no mark", async () => {
+    is("who", text(".approved-by").includes("people/cy"));
+    is("nothing to do", !one(".look-again") && !one(".new-value"));
+  });
+  await step("a new price stands in the page with a mark, and the page asks for a new look", async () => {
+    await fact("people/di", price, 1, 1.5);
+    await load(`/pages/${name}`);
+    is("the new one, in the text and in the table", all(".page .new-value").map((it) => it.textContent).join() === "1.50,1.50" && !text(".page td:last-child").includes("1.20"));
+    is("what changed since when", ["people/cy", "prices/milk", "1.20", "1.20, now 1.50"].every((words) => note().includes(words)) && !note().includes("the text"));
+    one(".page .new-value").click();
+    is("what it was, who, and where from", ["1.20", "people/di", price].every((words) => text(".page .was").includes(words)) && one(".page .was time"));
+    one(".page .new-value").click();
+    is("it closes again", one(".page .was").hidden);
+  });
+  await step("a new value in a link keeps its link", async () => {
+    const linked = { _artifact: { title: "Linked", body: { markdown: "Milk costs [1.20](https://example.com/milk) today.\n" }, cites: [{ at: { passage: { quote: "1.20", before: "costs ", after: " today" } }, key: price }] } };
+    await fact("people/di", "notes/linked", null, linked, [{ key: price, version: 1 }]);
+    await load("/pages/notes/linked");
+    is("both", text('.page a[href="https://example.com/milk"]') === "1.50" && one(".page .new-value").textContent === "changed" && !one(".page a button"));
+    await load(`/pages/${name}`);
+    is("the first page again", one(".look-again"));
+  });
+  await step("still right: exactly what was read is approved, and the history keeps both", async () => {
+    await click("Still right");
+    await until("no mark", () => !one(".new-value") && !one(".look-again") && text(".approved-by").includes("you"));
+    const versions = await read();
+    is("two versions", versions.length === 2 && versions[1].fact.value._artifact.body.markdown === markdown.replaceAll("1.20", "1.50"));
+    is("the first one is as it was", versions[0].fact.value._artifact.body.markdown === markdown);
+    await click("History");
+    is("both can be read", all(".history li").length === 2);
+  });
+  await step("a value that moves under an open page is offered, and nothing changes under the reader", async () => {
+    await load(`/pages/${name}`);
+    await fact("people/di", price, 2, 1.6);
+    await until("the offer", () => news().includes("rests on changed"));
+    is("the page is as it was", text(".page").includes("1.50") && !one(".new-value"));
+    await click("Show it");
+    await until("the new value", () => text(".page .new-value") === "1.60");
+  });
+  await step("a value that moves while a person reads is not confirmed", async () => {
+    await fact("people/di", price, 3, 1.7);
+    await load(`/pages/${name}`);
+    await fact("people/di", price, 4, 9.9);
+    await click("Still right");
+    await until("the reason", () => told.some((words) => words.includes("changed while you read")));
+    is("nothing was written", (await read()).length === 2);
+    await load(`/pages/${name}`);
+    await click("Still right");
+    await until("the newest", () => !one(".look-again") && text(".page").includes("9.90"));
+  });
+  await step("nobody can tell what the words say now: then there is no short way", async () => {
+    await fact("people/di", price, 5, { small: 1, large: 2 });
+    await load(`/pages/${name}`);
+    is("the old words with a mark", text(".page .new-value") === "9.90" && note().includes("up to date"));
+    is("no such button", !named("Still right"));
+    await fact("people/di", price, 6, 2);
+    await load(`/pages/${name}`);
+    await click("Still right");
+    await until("it holds", () => !one(".look-again"));
+  });
+  await step("a property that someone else changed has a mark until it was seen", async () => {
+    const [newest] = (await read()).slice(-1);
+    const artifact = newest.fact.value._artifact;
+    await push("people/di", [{ key: name, saw: newest.version, artifact: { _artifact: { ...artifact, body: { markdown: artifact.body.markdown.replace("Monday", `Friday ${EVIL}`) } } } }]);
+    await load(`/pages/${name}`);
+    const mark = one(".changed-fields .new-value");
+    is("its new value, as text", mark.textContent.includes("Friday <img") && !ran);
+    mark.click();
+    is("what it was", ["Monday", "people/di"].every((words) => text(".changed-fields .was").includes(words)));
+    is("the note says it too", note().includes("open") && note().includes("Monday") && !note().includes("the text"));
+    await click("Seen");
+    await until("gone", () => !one(".changed-fields"));
+    await load(`/pages/${name}`);
+    is("it stays away, and the page still waits for a new look", !one(".changed-fields") && one(".look-again"));
+  });
+  await step("new words ask for a new look too, and can be compared", async () => {
+    const [newest] = (await read()).slice(-1);
+    const artifact = newest.fact.value._artifact;
+    await push("people/di", [{ key: name, saw: newest.version, artifact: { _artifact: { ...artifact, body: { markdown: `${artifact.body.markdown}\nClosed in May.\n` } } } }]);
+    await load(`/pages/${name}`);
+    is("the text", note().includes("the text"));
+    await click("See what changed");
+    await until("both versions", () => page.location.pathname === `/w/${name}` && page.location.search.includes("since=") && text().includes("Closed in May"));
+    await load("/pages/notes");
+    is("the list says that it changed", text(`[data-key="${name}"]`).includes("Changed since you approved it"));
+    await load(`/pages/${name}`);
+    await click("Still right");
+    await until("it holds", () => !one(".look-again"));
+    await load("/pages/notes");
+    is("the list says who checked it, and when", text(`[data-key="${name}"]`).includes("Checked by you") && one(`[data-key="${name}"] .checked time`));
+  });
+  await step("someone who may not say yes sees the marks, and no button", async () => {
+    await fact("people/di", price, 7, 3);
+    await set({ who: "people/bo" });
+    await load(`/pages/${name}`);
+    is("the marks", one(".new-value") && one(".look-again") && !named("Still right"));
+  });
+}
+
+// ---- What others wrote can do nothing ----
+
+const elsewhere = async () => (await fetch("/walk/elsewhere")).json();
+
+/** What stands in a page and could act, or ask another address. Every element that the app makes is known, so anything
+    else came out of a text. */
+function couldAct() {
+  const never = "script:not([src^='/']), iframe, frame, object, embed, img, picture, video, audio, style, base, svg script, svg image, svg foreignObject, link:not([href^='/']), meta[http-equiv], form[action]:not([action='/sign-in']), [formaction], [style], [srcdoc], [ping], [background]";
+  const found = all(never).map((it) => it.outerHTML);
+  for (const it of all("*")) {
+    for (const { name, value } of it.attributes) {
+      if (name.startsWith("on")) found.push(it.outerHTML);
+      if (/^(src|href|xlink:href|data|action|poster)$/.test(name) && /^[\s\0-\x1f]*(javascript|data|vbscript|blob):/i.test(value)) found.push(it.outerHTML);
+      // Only a link that a person presses leads away, and what opens there knows nothing of this page.
+      if (/^(src|href)$/.test(name) && new URL(value, page.baseURI).origin !== view.location.origin && !(it.matches("a[href][target=_blank][rel~=noopener]") || value.startsWith("claude-"))) found.push(it.outerHTML);
+    }
+  }
+  return found.map((one) => one.slice(0, 200));
+}
+
+async function attacks(step) {
+  const { address } = await elsewhere();
+  const [away, run] = [`http://${address}`, "top.postMessage(1,'*')"];
+  // One line, for everything that is a name, a title or a word.
+  const bad = `"'><img src="${away}/i" onerror="${run}"><script>${run}</script><svg onload="${run}">\u202eevil`;
+  const short = `"><img src=x onerror="parent.postMessage(1,'*')">`;
+  const links = ["javascript:", "JaVaScRiPt:", " javascript:", "java\tscript:", "&#106;avascript:", "javascript&colon;", "vbscript:", "data:text/html,<script>"].map((how, at) => `[one${at}](<${how}${run}>)`);
+  const markdown = [`# ${bad}`, ...links, `<javascript:${run}>`, `[later]\n\n[later]: javascript:${run}`, `![a picture](${away}/p.png "${bad}")`, `[![both](${away}/q.png)](javascript:${run})`, `[across](//${address}/a)`, `[out](${away}/out "x\" onmouseover=\"${run}")`,
+    `<script src="${away}/s.js"></script>`, `<script>${run}</script>`, `<style>@import "${away}/c.css"; * { background: url(${away}/b) }</style>`, `<link rel="stylesheet" href="${away}/l.css">`, `<base href="${away}/">`, `<meta http-equiv="refresh" content="0;url=${away}/m">`,
+    `<iframe src="javascript:${run}"></iframe>`, `<object data="${away}/o"></object>`, `<video autoplay src="${away}/v" onerror="${run}"></video>`, `<details open ontoggle="${run}">x</details>`, `<form action="${away}/f"><button formaction="javascript:${run}">Press</button></form>`, `<a href="javascript:${run}" style="position:fixed;inset:0">Everywhere</a>`,
+    `\`\`\`"><img src=${away}/lang onerror=${run}>\n${bad}\n\`\`\``, `| ${bad.replaceAll("|", "")} | b |\n|---|---|\n| ${links[0]} | \`${bad}\` |`, `- [ ] ${bad}\n- [x] ${links[1]}`, `> ${bad}`, `*${links[0]}* **${bad}**`].join("\n\n");
+  // Names that every object of a script has already.
+  const odd = (more) => `---\nconstructor: ${JSON.stringify(bad)}\n__proto__: ${JSON.stringify(bad)}\ntoString: 1\n${JSON.stringify(bad)}: ${JSON.stringify(bad)}\nday: 2026-03-04\n${more}---\n`;
+  const [evil, plainPage] = ["notes/evil", "notes/constructor"];
+  const own = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (answer) => { if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`); return answer.json(); });
+
+  await step("the walk would notice: a page without our rules asks elsewhere, and is seen to act", async () => {
+    await fetch(`${away}/proof`, { mode: "no-cors" }).catch(() => null);
+    is("it was heard", (await elsewhere()).asked.some((line) => line.includes("/proof")));
+    await load("/pages");
+    one("#main").insertAdjacentElement("beforeend", page.createElement("img")).setAttribute("src", `${away}/seen`);
+    is("it was seen", couldAct().length === 2);
+    await pause(200);
+    is("and our rules stop it", !(await elsewhere()).asked.some((line) => line.includes("/seen")));
+  });
+  const before = (await elsewhere()).asked.length;
+
+  const cite = { at: { cell: { row: "Milk", column: "Price" } }, key: "prices/evil" };
+  const shop = (price, more = "") => ({ _artifact: { title: bad, body: { markdown: `---\nopen: ${JSON.stringify(price + bad)}\n---\n| Name | Price |\n|---|---|\n| Milk | ${price} |\n${more}` }, cites: [cite] } });
+  let draft, question, task;
+  await step("everyone writes as badly as they can, in every place that takes words", async () => {
+    await push("people/di", [document_(evil, null, odd("") + markdown, bad), document_(plainPage, null, "---\nday: 2026-03-05\n---\nPlain", "Plain")]);
+    await push("people/di", [document_(evil, 1, `${odd("more: 1\n")}${markdown}\n\n${bad}\n`, bad)]);
+    await fact("people/di", "prices/evil", null, "old");
+    await fact("people/di", "notes/shop", null, shop("old"), [{ key: "prices/evil", version: 1 }]);
+    await as("people/cy", "/v1/team/review", { key: "notes/shop", saw: 1, act: "approve", text: bad });
+    await fact("people/di", "prices/evil", 1, bad);
+    await push("people/di", [{ key: "notes/shop", saw: 1, artifact: shop("old", bad) }]);
+    const view_ = (layout, more = {}) => ({ name: `${layout} ${short}`, layout, ...more });
+    await own("/api/collection/save", { in: "notes", saw: null, views: { kinds: { constructor: "check", [bad]: "words" }, views: [view_("table"), view_("board", { by: "constructor" }), view_("gallery"), view_("list"), view_("calendar", { by: "day" })] } });
+    const [drafting] = await assign([{ ...work("Draft"), title: bad, goal: bad, needs_yes: true }]);
+    task = drafting;
+    draft = (await push("agents/writer", [document_("reports/constructor/evil", null, markdown, bad)], { held: await claim(drafting), done: true, note: bad })).written[0].key;
+    const { question: first } = await as("people/cy", "/v1/team/ask_page", { page: { key: evil, version: 2 }, for: "agents/writer", question: bad });
+    question = first;
+    const { held } = await as("agents/writer", "/v1/team/claim", { task: first });
+    await as("agents/writer", "/v1/team/reply", { held, text: markdown, rests_on: [{ key: evil, version: 1 }] });
+    await as("people/cy", "/v1/team/ask_page", { page: { key: evil, version: 2 }, for: "agents/constructor", question: markdown });
+    await push("agents/writer", [{ key: "agents/constructor", saw: null, artifact: { _artifact: { title: bad, body: { folder: { "AGENTS.md": await file(markdown), "agent.toml": await file(`place = "sees"\nwindow = true\n[tools]\n${JSON.stringify(bad)} = "asks"\nconstructor = "no"\n`) } } } } }]);
+    // A path cannot hold these signs, so what is left are the ones that only look like them.
+    const refused = await suggest([{ path: bad, to: "notes/evil", files: 1 }], []).then(() => "", (error) => error.message);
+    is("such a path is refused", refused.includes("some computers do not allow"));
+    const path = "&lt;img src=x onerror=top.postMessage(1,1)&gt; 'javascript&colon;";
+    await suggest([{ path, to: "notes/evil", files: 1 }], [{ path: `a ${path}`, why: bad }]);
+    await as("people/ana", "/v1/login/computer", { computer: bad });
+  });
+
+  /** Opens all that a person can open on a page, so that nothing stays unseen. */
+  const openAll = async () => {
+    all("details").forEach((it) => { it.open = true; });
+    for (const it of all(".new-value")) it.click();
+    if (named("History")) named("History").click();
+    for (const it of all("a, button, td, li").slice(0, 80)) it.dispatchEvent(new view.MouseEvent("mouseover", { bubbles: true }));
+    await pause(30);
+  };
+  const look = async (path, says) => {
+    await load(path);
+    await openAll();
+    const could = couldAct();
+    is(`nothing in ${path} can act: ${could.slice(0, 3).join(" | ")}`, !could.length);
+    is(`no code of the app shows in ${path}`, !text("body").includes("[native code]"));
+    is(`the words are there, as words: ${text().slice(0, 300)}`, !says || text().includes("<img src="));
+    is("nothing ran", !ran);
+  };
+  const views = ["table", "board", "gallery", "list", "calendar"].map((layout) => `/pages/notes?view=${encodeURIComponent(`${layout} ${short}`)}`);
+  const wrote = [`/pages/${evil}`, `/pages/${evil}?v=1`, `/pages/notes/shop`, "/pages/notes", ...views, `/pages?find=onerror`, `/w/${evil}`, `/w/${evil}?since=1`, `/w/${evil}?since=1&side=1`, `/w/notes/shop?since=1`, `/w/${draft}`, addressOf(task), addressOf(question), "/", "/today", "/journal", "/journal?by=agents%2Fwriter", "/artifacts", "/people", "/start", "/agents/constructor", "/w/agents/constructor", "/w/sys/folders/shop"];
+  for (const path of wrote) await step(`what others wrote stays words in ${path.slice(0, 60)}`, () => look(path, !["/people", "/start", "/journal?by=agents%2Fwriter"].includes(path)));
+  const typed = encodeURIComponent(bad);
+  for (const path of [`/pages/${evil}#${typed}`, `/pages/${evil}#<img src=x onerror=${run}>`, `/pages/${evil}#%`, `/pages/${evil}#__proto__`, `/pages/${evil}#main`, `/pages/${evil}?v=${typed}`, `/pages/${typed}`, `/pages/constructor`, `/pages?find=${typed}`, `/pages/notes?view=${typed}`, `/pages/notes?month=${typed}`, `/w/${typed}`, `/w/${evil}?since=${typed}`, `/w/${evil}?side=${typed}&v=${typed}`, `/t/${typed}`, `/agents/${typed}`, `/journal?by=${typed}`, `/start?agent=${typed}#${typed}`, `/s/${typed}/pages`, `/pages/%2F%2F${address}/x`])
+    await step(`an address that someone sends does nothing: ${path.slice(0, 60)}`, async () => {
+      if (!path.startsWith("/s/") && !path.includes("%2F%2F")) return look(path, false);
+      // Another page of the server answers here, which has a style of its own.
+      await show(path);
+      await pause(200);
+      is(`nothing: ${JSON.stringify(couldAct())}`, !ran && !couldAct().filter((one) => !one.startsWith("<style>")).length);
+    });
+
+  await step("a name that every script knows is a name like any other", async () => {
+    await load("/pages/notes");
+    const row = await until("the plain page", () => one(`tr[data-key="${plainPage}"]`));
+    const heads = all(".collection thead th").map((it) => it.textContent.trim());
+    is(`the columns are all there: ${heads.join()}`, ["constructor", "__proto__", "toString", "day"].every((name) => heads.includes(name)));
+    is(`it has no such property: ${row.textContent}`, row.textContent.replace("Plain", "").replaceAll("-", "").includes("2026") && !row.textContent.includes("function") && !row.textContent.includes("object"));
+  });
+  await step("a person changes a property of such a page, and only that property changes", async () => {
+    const cells = [...one(`tr[data-key="${plainPage}"]`).querySelectorAll("td")];
+    const heads = all(".collection thead th").map((it) => it.textContent.trim());
+    const at = heads.indexOf("toString") - 1;
+    cells[at].querySelector("button").click();
+    const box = await until("a field", () => one(".collection td input"));
+    put(box, "2");
+    strike(box, "Enter");
+    await until("it is there", () => one(`tr[data-key="${plainPage}"]`).textContent.includes("2") && !one(".collection td input"));
+    const { records: [record] } = await as("people/cy", "/v1/store/get", { keys: [plainPage], at: "latest" });
+    is("the text", record.fact.value._artifact.body.markdown === "---\nday: 2026-03-05\ntoString: 2\n---\nPlain");
+  });
+  await step("a yes to a bad value writes it as words too", async () => {
+    await load("/pages/notes/shop");
+    is("it is asked for", text(".look-again").includes("<img src=") && one(".look-again bdi"));
+    await click("Still right");
+    await until("an answer", () => told.length || !one(".look-again"));
+    await openAll();
+    is(`nothing can act: ${couldAct()[0]}`, !couldAct().length && !ran);
+  });
+  await step("nothing ran, and no other address was asked for anything", async () => {
+    await pause(500);
+    const { asked } = await elsewhere();
+    is(`nobody asked: ${asked.slice(before).join(", ")}`, asked.length === before && !ran);
+  });
+}
+
 // ---- One agent ----
 
 const seat = async (name, saw, book, settings) => (await push("agents/writer", [{ key: name, saw, artifact: { _artifact: { title: "The buyer", body: { folder: { "AGENTS.md": await file(book), "agent.toml": await file(settings) } } } } }])).written[0];
@@ -2204,7 +2474,7 @@ async function journey(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages, today, questions, agent, journey };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages, today, questions, holds, attacks, agent, journey };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

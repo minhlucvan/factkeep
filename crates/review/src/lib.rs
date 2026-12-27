@@ -14,6 +14,7 @@ mod editor;
 mod files;
 mod folder;
 mod http;
+mod quoted;
 mod seal;
 mod server;
 mod view;
@@ -31,11 +32,12 @@ use desk::Refusal;
 pub use desk::{Desk, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
-    Clash, Column, Field, FieldValue, Group, PageRow, arranged, below, columns, fields, joined, repeats,
-    with_field,
+    Approval, Clash, Column, Field, FieldValue, Group, Kind, PageRow, Part, Renewed, approval, arranged,
+    below, by_a_person, columns, fields, joined, parts, renewed, repeats, verdicts, with_field,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;
+pub use quoted::{New, quoted, renew, with_new};
 pub use seal::SealError;
 use seal::{Seal, Trust};
 use server::Door;

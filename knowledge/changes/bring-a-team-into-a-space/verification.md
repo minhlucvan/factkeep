@@ -236,6 +236,19 @@ The walk `the_whole_journey` was red for each step that changed from `noPage` to
 - `never: under new`: Today and the journal did not say what went to the trash.
 - `not: whose rights those are`: beside a newer version of a handbook, nobody said that it can change what the agent may do.
 
+### Values that changed, and the new look at an approved page, 3.5
+
+The two rules without a server were written together with their tests. That these tests can fail is shown under "Broken on purpose". What was red before its code:
+
+- `an address with a broken end still shows its whole page — not: all of it`. An address that ended in `#%` stopped the page in the middle.
+- `a_confirmed_value_changes_only_its_own_part`: my first test asked for more than the editor promises. It writes the whole line anew that holds the value, so `_Milk_` became `*Milk*`. Nothing else changes, and the test says so now.
+- `what_cannot_be_checked_is_not_confirmed`: a page with 1,001 citations was approved, though only 1,000 of them are followed.
+- `never: the reason`: the news that a source had moved wrote over the reason why "Still right" was refused.
+
+### Attacks with stored text, 3.7
+
+- `what others wrote stays words in /pages/notes — not: no code of the app shows in /pages/notes`. A page with a property named `constructor` made every other row of its folder show `function Object() { [native code] }`. Nothing ran.
+
 ### The folder, 1.5
 
 Four attacks on a round, and all four worked:
@@ -538,6 +551,48 @@ One break was not noticed: without its check of the role, the route for the tras
 | What stays out of a folder is left out | the walk `agent` |
 
 Two were not noticed at first: the links at the side, and a trial of no results. The walks look closer now.
+
+### Values that changed, and the new look at an approved page, 3.5
+
+| Broken | Noticed by |
+| --- | --- |
+| A value that stands twice in the words is taken anyway | `a_new_price_stands_where_the_old_one_stood` |
+| A piece of a longer word is a value | the same |
+| A new price loses its zeros | the same |
+| Opening and saving writes the new value | `a_new_value_is_shown_with_a_mark_and_not_written` |
+| Two citations of one place may say different things | `what_cannot_be_written_surely_is_not_written` |
+| A place beside a new value is lost | `a_confirmed_value_changes_only_its_own_part` |
+| A page that changed meanwhile is confirmed | `new_words_ask_for_a_new_look_and_a_yes_writes_no_version` |
+| A value that nobody read is confirmed | `what_moved_while_someone_read_is_not_confirmed` |
+| A wrong source is confirmed | the same |
+| Words that nobody can tell are confirmed | the same |
+| A page that nobody approved gets a short way | `new_words_ask_for_a_new_look_and_a_yes_writes_no_version` |
+| Who only suggests writes a new version | `a_new_price_shows_at_once_and_a_person_says_that_the_page_is_still_right` |
+| The page still rests on the old price | the same |
+| One's own changes have a mark | `a_property_that_someone_else_changed_has_a_mark_until_it_was_seen` |
+| Marks never go away | the same |
+| Citations that are not followed are confirmed | `what_cannot_be_checked_is_not_confirmed` |
+| The list does not see that a source moved | `a_list_says_who_checked_a_page_and_whether_it_changed_since` |
+| A refused page asks for a yes in the list | the same |
+| A malformed hash stops the page | the walk `holds` |
+| A new value has no mark | the walk `holds` |
+| A value in a link loses its link | the walk `holds` |
+| The button stands where nobody can tell the value | the walk `holds` |
+| A reader sees the button | the walk `holds` |
+| A source that moves under an open page is not said | the walk `holds` |
+| The list does not say who checked | the walk `holds` |
+| Long values are cut off on a phone | the walk `narrow` |
+
+Two were not noticed at first: a page that changed meanwhile, and words that nobody can tell. A second check stopped both. The tests now look at each check by itself.
+
+### Attacks with stored text, 3.7
+
+| Broken | Noticed by |
+| --- | --- |
+| Any link of a text leads somewhere, also `javascript:` | the walk `attacks` |
+| A picture from a text is drawn | the walk `attacks` |
+| The rules of the server allow pictures from elsewhere | the walk `attacks` |
+| Names that a script knows show its code | the walk `attacks` |
 
 ### The folder, 1.5, and the trash
 
@@ -868,6 +923,19 @@ The walks `today` with 11 steps and `questions` with 8, and two more steps in th
 
 The walk `agent` with 6 steps, and one more step in the walk `today`. The walk `narrow` now also goes through the page of an agent, its folder, the rule of a folder and Start, at 375 pixels and with Tab. `the_whole_journey` calls no route in place of a page any more.
 
+### Values that changed, and the new look at an approved page, 3.5
+
+The walk `holds` with 11 steps, and two more pages in the walk `narrow`, at 375 pixels and with Tab. On the server seven tests in `holds.rs`. Without a server `renewed.rs` (which value moved) and `quoted.rs` (where it stands in the text, and how it gets there). The rule that no artifact is approved whose sources moved is as strict as it was: "Still right" first writes a version that rests on the new values, and then approves that one with the same checks as everywhere.
+
+### Attacks with stored text, 3.7
+
+The walk `attacks` with 53 steps. It stores hostile text wherever words are taken: texts, titles, names and values of properties, names of views, the title and the goal of a task, the title of a draft, a note, a question, an answer, a handbook, the names of its tools, the paths and reasons in the rule of a folder, the name of a computer, and a value that someone confirms. In the texts are scripts, event attributes, `javascript:` links written in eight ways, styles, frames, forms, a new base address, and pictures from elsewhere. Then it opens 27 pages with all that can be opened on them, and 20 hostile addresses.
+
+- **Nothing ran.** Each attack would have sent a message to the walk.
+- **No other address was asked.** A second address on this computer counts who comes. The walk first asks it itself, to see that it counts.
+- **No page held anything that could act:** no event attribute, no picture, frame, script or style that is not of the app, and no link that leads anywhere but to `http`, `https` and `mailto`.
+- Keys, and so the names of agents and the places of drafts, can hold only small letters, digits and `._-`. Paths of a folder cannot hold `<`, `>` or `"`. So there the walk uses `constructor`, a name that every script knows, and signs that only look like the others.
+
 ### The whole journey, 5.1
 
 The walk `the_whole_journey` in a real browser, 13 steps in about 28 seconds, with the invented company as the folder and a server that begins with `factkeep server new`. The person is the script in the browser. The agents are stand-ins without a model. A stand-in can run only a command that stands word for word in a text it was given, with its own words where the text names a place for them. So an order that is not enough stops the walk.
@@ -949,9 +1017,17 @@ verify passed
 
 ## Not run
 
-### Collections and the trash, 3.4
+### Values that changed, and the new look at an approved page, 3.5
 
-No list on a page says who checked it: that comes with 3.5.
+- **That a mark goes after a week.** No test turns the clock of the server.
+- **A source that moves between the check and the write.** The write names the versions that it expects, and every store must refuse it then (`crates/conformance`). No test here hits that moment.
+- **Today does not name an approved page when only a value under it moved.** The page and the list do. It would need a change in `crates/team`.
+- **Marks while someone edits.** The editor in the browser is not there yet. That marks do not get into the text is tested without it.
+
+### Attacks with stored text, 3.7
+
+- **Attacks while someone edits, and by paste.** The editor in the browser is not there yet. A property of an attacked folder is changed in the walk.
+- **Another browser than Chrome.**
 
 ### Today, the journal, questions under a page and the trash by hand, 3.6
 

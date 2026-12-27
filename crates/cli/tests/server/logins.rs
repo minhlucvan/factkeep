@@ -229,6 +229,8 @@ impl World<'_> {
             ),
             ("POST", "/api/page/trash", json!({"key": "teas/none", "saw": 1}), 404),
             ("POST", "/api/page/back", json!({"key": "teas/none", "saw": 1}), 404),
+            ("POST", "/api/page/still", json!({"key": report, "saw": 1, "moved": []}), 403),
+            ("POST", "/api/page/seen", json!({"key": "teas/none", "upto": 0}), 404),
             ("POST", "/api/page/field", json!({"key": "teas/none", "name": "a", "now": "b"}), 404),
             (
                 "POST",

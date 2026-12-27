@@ -171,6 +171,21 @@ fn a_person_asks_under_a_page() {
     walk("questions");
 }
 
+/// Scenario: page-editing: A price moves below an approved page
+/// Scenario: page-editing: Still right
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_says_that_a_page_is_still_right() {
+    walk("holds");
+}
+
+/// Scenario: page-editing: A page tries to act
+#[test]
+#[ignore = "it needs a browser"]
+fn what_others_wrote_does_nothing() {
+    walk("attacks");
+}
+
 /// Scenario: agent-onboarding: A person reads the tools
 #[test]
 #[ignore = "it needs a browser"]
