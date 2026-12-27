@@ -146,8 +146,8 @@ function SetUp({ title, steps, folder, pages }: { title: string; steps: readonly
     </Steps>
   ) : (
     <p className="soft set-up">
-      <Sign name="folder" />
       <span>
+        <Sign name="folder" />
         In step with the folder{" "}
         <strong>
           <bdi>{lastPart(folder)}</bdi>

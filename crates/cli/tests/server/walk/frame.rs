@@ -313,7 +313,7 @@ fn the_way_back_leads_to_the_same_place() {
         tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
     }
     let space = format!("/s/{address}");
-    let there = "document.querySelectorAll('#main .lines .line').length > 50";
+    let there = "document.querySelectorAll('#main .lines .line').length === 50";
     tab.go(&format!("{space}/pages"), there);
     let press = |name: &str| {
         format!(
@@ -596,6 +596,10 @@ fn admin_starts_where_the_steps_are() {
         ask(tab, "join/wait", &json!({"secret": which["secret"]}))["state"].clone()
     };
     tab.go("/pages", "document.querySelector('.steps .paste')");
+    tab.until("document.querySelector('.pages-here')");
+    // The handbook stands under Company at the side, and is no page of this space.
+    let below = "[...document.querySelector('.pages-here').parentElement.children].slice(-2).map((it) => it.innerText)";
+    assert_eq!(tab.run(below), json!(["Pages", "There are no pages yet."]));
     let words = tab.run("document.body.innerText").to_string();
     assert!(!words.contains("stranger") && !words.contains(one["code"].as_str().unwrap()), "{words}");
 
@@ -708,6 +712,13 @@ fn an_agent_goes_on_in_its_own_row() {
     tab.until("document.querySelector('.set-up') && !document.querySelector('.steps')");
     let line = tab.run("document.querySelector('.set-up').innerText").to_string();
     assert!(line.contains("In step with the folder shop, 1 page."), "{line}");
+    // On a phone the sign of the folder stands before the first word, and not above it.
+    sized(&mut tab.browser, 375, 900);
+    let ends = "(() => { const words = document.createRange(); words.selectNodeContents(document.querySelector('.set-up strong').parentElement); \
+                const first = [...words.getClientRects()].find((it) => it.width > 40), sign = document.querySelector('.set-up .sign').getBoundingClientRect(); \
+                return [sign.right <= first.left, sign.bottom > first.top && sign.top < first.bottom]; })()";
+    assert_eq!(tab.run(ends), json!([true, true]));
+    sized(&mut tab.browser, 1130, 900);
     tab.tab_to("How it was set up");
     tab.browser.press(&["Enter"]);
     assert_eq!(tab.run("document.querySelectorAll('.steps ol > li.done').length"), 4);
@@ -743,7 +754,11 @@ fn forty_agents_push_nothing_away() {
         assert_eq!(tab.run(READ)["wrong"], json!([]), "{width}");
     }
     let named = "[...document.querySelectorAll('.lines .about a')].map((it) => it.innerText)";
-    assert_eq!(tab.run(named), json!(["Buying", "Handbook"]));
+    assert_eq!(tab.run(named), json!(["Buying"]));
+    // The signs stand on one line with the heading.
+    let lefts = "['.pages-here', '.pages-here + .lines .tile'].map((it) => document.querySelector(it).getBoundingClientRect().left)";
+    let lefts = tab.run(lefts);
+    assert_eq!(lefts[0], lefts[1]);
     has(&tab.browser.heard(), "heading \"Pages\"");
     sized(&mut tab.browser, 1130, 900);
     tab.go("/pages", "document.querySelectorAll('#tree .row').length === 3");
@@ -821,7 +836,7 @@ fn pictures_of_the_frame() {
     let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
     let (mut tab, _) = a_shop();
     let (mut begun, address) = Tab::in_a_new_space("Corner shop");
-    let mut later =
+    let later =
         [("choose", false, 0), ("agents", true, 3), ("all-done", true, 2)].map(|(name, is_in, most)| {
             let (tab, address) = Tab::in_a_new_space("Corner shop");
             tab.folder(&address, is_in);
@@ -840,6 +855,12 @@ fn pictures_of_the_frame() {
             }
             (name, tab)
         });
+    let (many, full) = Tab::in_a_new_space("Corner shop");
+    many.folder(&full, true);
+    for at in 10..50 {
+        many.handbook(&format!("agents/helper-{at}"), "Helps.", WINDOW, at != 49);
+    }
+    let mut later: Vec<_> = later.into_iter().chain([("forty", many)]).collect();
     for (look, width, scheme) in [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")] {
         for tab in [&mut tab, &mut begun] {
             sized(&mut tab.browser, width, 900);

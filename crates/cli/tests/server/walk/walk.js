@@ -3143,7 +3143,7 @@ async function journey(step) {
   /** The steps on the page of the space: which are done, and the words of all. */
   const steps = async () => {
     await load(`${space}/pages`);
-    await until("the pages", () => one('[aria-label="Who is here"]') && one('[aria-label="Pages"]'));
+    await until("the pages", () => one('[aria-label="Who is here"]') && one(".pages-here"));
     // When all of them are done the card is gone, and nothing says that it does not come.
     await until("the steps", () => setUp().length, 1500).catch(() => null);
     return { done: setUp().map((it) => isDone(it)).map(Number).join(""), words: setUp().map((it) => it.textContent).join(" ") };

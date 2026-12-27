@@ -67,9 +67,10 @@
   font-size: 0.90625rem;
 }
 .set-up .sign {
-  flex: none;
   width: 16px;
   height: 16px;
+  margin-inline-end: 9px;
+  vertical-align: -3px;
 }
 .set-up > span {
   overflow-wrap: anywhere;
@@ -83,6 +84,10 @@
 .pages-here {
   margin: 24px 0 4px;
   font-size: 0.9375rem;
+}
+/* The signs stand below the heading, and only the ground under the mouse goes further out. */
+.pages-here + .lines {
+  margin-inline: -8px;
 }
 @media (max-width: 800px) {
   .steps .mates li {

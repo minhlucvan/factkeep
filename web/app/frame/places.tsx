@@ -12,11 +12,10 @@ type Listed = Answer["places"][number];
 /** What is no text, such as a table or an image, has a page of its own. */
 export const addressOf = (key: string, page: { opens: boolean } | null): string => (page && !page.opens ? `/w/${key}` : `/pages/${key}`);
 
-/** The pages that hold for everybody stand apart from the others. */
+/** The pages that hold for everybody. */
 const COMPANY = "handbook";
-/** Handbooks of agents are no pages of the team: they stand under "People and agents". */
-export const isOfAgents = (key: string): boolean => key === "agents";
-const isApart = (key: string): boolean => key === COMPANY || isOfAgents(key);
+/** What is no page of the space: "Company" has a place of its own at the side, and agents stand under "People and agents". */
+export const isApart = (key: string): boolean => key === COMPANY || key === "agents";
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */

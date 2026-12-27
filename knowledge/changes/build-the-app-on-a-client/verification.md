@@ -230,6 +230,13 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 
 **The full check on 938b281:** `cargo xtask verify` ended with `verify passed`, 2,252 tests of Rust and 0 failed.
 
+### After the yes of app-design
+
+- **Red:** the list of pages held "Handbook" in `forty_agents_push_nothing_away`, and the sign of the folder stood above its words on a phone in `an_agent_goes_on_in_its_own_row`.
+- **Green:** both. The handbook stands only under "Company", the signs stand on one line with the heading "Pages", and the sign of the folder stands before the first word. A space with no page of its own keeps the heading.
+- **Faults on purpose:** 4, one at a time, and all were caught.
+- **Two walks counted the handbook in that list.** `the_way_back_leads_to_the_same_place` waits for the 50 pages now, and the whole journey for the heading.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
