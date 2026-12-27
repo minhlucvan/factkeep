@@ -17,6 +17,7 @@ use crate::disk::{Disk, Walk, Wrote, hash};
 use crate::error::failed;
 use crate::ignored::Ignored;
 use crate::index::{Kept, Known, Recent, Seen, What};
+use crate::moving::There;
 use crate::page::{Content, Files, is_a_text, is_gone, path_of};
 use crate::rule::{Approved, approved, rule_key};
 use crate::send::{Coming, Goes, PAGES};
@@ -70,6 +71,8 @@ pub struct Round {
     pub pages_away: Vec<String>,
     /// Files that went to the trash of this computer, because their pages are in the trash.
     pub files_away: Vec<String>,
+    /// Files that have another path now, because their pages moved: the old path and the new one.
+    pub files_moved: Vec<(String, String)>,
     /// Texts that a stopped round had left beside a file. They are in the trash of this computer now, because one could
     /// be the last thing that a person typed.
     pub saved: Vec<String>,
@@ -95,6 +98,7 @@ impl Round {
         [&self.sent, &self.written, &self.joined, &self.pages_away, &self.files_away]
             .iter()
             .any(|paths| !paths.is_empty())
+            || !self.files_moved.is_empty()
     }
 }
 
@@ -251,7 +255,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             }
         }
         let there = read_all(&self.disk, &walk, &mut self.round.held);
-        let unreadable = self.news().await?;
+        let unreadable = self.news(&there).await?;
+        self.moved_before(&walk, &there);
         self.joined_before();
         self.round.held.extend(walk.held.clone());
         self.same_names(&walk);
@@ -266,6 +271,16 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 continue;
             }
             let known = self.kept.index.files.get(&path);
+            if let Some(out) = known.and_then(|known| known.out.as_ref()) {
+                let part = part_of(&self.rule, &path).map(|part| format!(" at or below `{}`", part.to));
+                let why = format!(
+                    "its page stands at `{out}` now, where this part of the folder has no page. Neither was touched: move \
+                     the page back to a place{}",
+                    part.unwrap_or_default()
+                );
+                self.wait(&path, &why);
+                continue;
+            }
             let page = known.and_then(|known| known.page.as_ref());
             let both = known.and_then(|known| known.both.as_ref());
             let sha256 = |seen: &'_ Seen| seen.sha256.clone();
@@ -293,13 +308,18 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             }
         }
         let orders = orders(&self.disk, &self.rule, &walk);
+        let mut moving = self.moving(&walk, &there, &orders);
+        let mut leaving: Vec<String> = moving.keys().cloned().collect();
         let lists = [
             (What::PageAway, &mut pages_away),
             (What::FileAway, &mut files_away),
+            (What::FileAway, &mut leaving),
             (What::Text, &mut write),
             (What::Text, &mut join),
         ];
         self.stop_if_many(lists, &orders)?;
+        let moving =
+            leaving.into_iter().filter_map(|path| moving.remove(&path).map(|to| (path, to))).collect();
         if self.how.dry {
             let (back, not) = write.into_iter().partition(|path| may_write(path, &orders));
             self.round.written = back;
@@ -307,6 +327,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             self.join(join, &orders).await?;
             self.round.sent = send;
             (self.round.pages_away, self.round.files_away) = (pages_away, files_away);
+            self.round.files_moved = moving;
         } else {
             self.send(send, Goes::New).await?;
             self.send(pages_away, Goes::Away).await?;
@@ -315,6 +336,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             self.kept.save()?;
             self.take_away(files_away, &orders)?;
             self.write(write, &orders).await?;
+            // What is in them is right by now, and written down.
+            self.move_files(moving)?;
         }
         let is_in_step = |known: &&Known| known.both.is_some() && known.page == known.both;
         self.round.in_step = self.kept.index.files.values().filter(is_in_step).count();
@@ -322,7 +345,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     }
 
     /// Reads what changed in the space since the last round. Gives the paths of pages that nobody can read.
-    async fn news(&mut self) -> Result<BTreeSet<String>, Error> {
+    async fn news(&mut self, there: &There) -> Result<BTreeSet<String>, Error> {
         let (index, rule) = (&mut self.kept.index, &self.rule);
         index
             .files
@@ -331,6 +354,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             index.files.iter().map(|(path, known)| (known.key.clone(), path.clone())).collect();
         let mut upto = index.upto;
         let mut unreadable = BTreeSet::new();
+        // New pages where the page of a file stood that is still there.
+        let mut early: Vec<Record> = Vec::new();
         loop {
             let part = self.store.changed(upto, PAGES).await?;
             for bad in part.unreadable {
@@ -340,15 +365,22 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 }
             }
             for record in part.records {
+                self.went(&record, &mut by_key, there);
                 let is_inside = self.rule.parts.iter().any(|part| record.key.is_within(&part.to));
                 // How people look at a collection is no page, so nobody hears about it either.
-                if is_inside && !is_views(&record.key) {
-                    self.hear(&record, &mut by_key);
+                if is_inside && !is_views(&record.key) && !self.hear(&record, &mut by_key, there) {
+                    early.push(record);
                 }
             }
             upto = part.upto;
             if part.upto >= part.last {
                 break;
+            }
+        }
+        for record in early {
+            if !self.hear(&record, &mut by_key, there) {
+                // The next round hears of it again, when the file has moved.
+                upto = upto.min(CommitId(record.commit.0.saturating_sub(1)));
             }
         }
         self.kept.index.upto = upto;
@@ -358,21 +390,32 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         Ok(unreadable)
     }
 
-    /// Takes in the newest version of one page.
-    fn hear(&mut self, record: &Record, by_key: &mut BTreeMap<Key, String>) {
+    /// Takes in the newest version of one page. Gives `false` if its file still belongs to a page that moved away.
+    fn hear(&mut self, record: &Record, by_key: &mut BTreeMap<Key, String>, there: &There) -> bool {
+        if self.is_of_another(record, by_key) {
+            return false;
+        }
+        // Its file lies in another part, and the round names it there.
+        if !record.addresses.is_empty()
+            && self.kept.index.files.values().any(|known| known.out.as_ref() == Some(&record.key))
+        {
+            return true;
+        }
         self.kept.index.refused.remove(&record.key);
         let (content, gone) = (Content::of(&record.fact), is_gone(&record.fact));
         let is_page = content.is_some();
         let seen = content.map(|content| Seen { version: record.version, sha256: content.sha256() });
         let says = path_of(&self.rule_key, &record.fact);
+        let was_its = says.as_ref().is_some_and(|says| self.was_its(record, says));
         if let Some(path) = by_key.get(&record.key) {
             if let Some(known) = self.kept.index.files.get_mut(path) {
                 known.version = Some(record.version);
+                known.out = None;
                 known.trouble = if !is_page {
                     Some("its page is no page any more. Nothing was touched: bring the page back".into())
                 } else {
                     // Only its case can differ, if a person wrote the name of the file in another way.
-                    says.filter(|says| says != path && twins([&**path, &**says]).is_empty()).map(|says| {
+                    says.filter(|says| !was_its && says != path && twins([&**path, &**says]).is_empty()).map(|says| {
                         format!(
                             "its page says now that it is the file {says:?}. Nothing was written: bring back an older \
                              version of the page, or change the file"
@@ -381,7 +424,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 };
                 known.page = seen.filter(|_| !gone);
             }
-            return;
+            return true;
         }
         let Some(seen) = seen else {
             // Such as one that names a file with `..`. It has no path that could be shown.
@@ -389,12 +432,15 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 let why = format!("nothing was written: its page cannot be read: {problem}");
                 self.refuse(record.key.clone(), record.key.as_str(), &why);
             }
-            return;
+            return true;
         };
         let mut known = Known::new(record.key.clone(), Some(record.version));
         // If the file here is what the page had before the trash, it goes there too.
         *(if gone { &mut known.both } else { &mut known.page }) = Some(seen);
-        let Some((path, is_first)) = self.path_for(record, gone) else { return };
+        let Some((path, is_first)) = self.path_for(record, gone, there) else { return true };
+        if self.is_leaving(&path) {
+            return false;
+        }
         let other = self.kept.index.files.get(&path).map(|other| (other.key.clone(), other.both.is_some()));
         if let Some((other, is_in_step)) = other {
             let is_ours = is_in_step || !is_first;
@@ -403,12 +449,13 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 self.refuse(loser, &path, "another page has this file already, so this one has none");
             }
             if is_ours {
-                return;
+                return true;
             }
             by_key.remove(&other);
         }
         by_key.insert(record.key.clone(), path.clone());
         self.kept.index.files.insert(path, known);
+        true
     }
 
     fn refuse(&mut self, key: Key, path: &str, why: &str) {
@@ -418,10 +465,14 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     /// Where the file of a page would be, and whether a file with this path would choose this key first. The rule and the
     /// key decide that: what the page says of itself only tells capitals, spaces and the like. Without a place that the
     /// rule allows, it gets none.
-    fn path_for(&mut self, record: &Record, is_gone: bool) -> Option<(String, bool)> {
+    fn path_for(&mut self, record: &Record, is_gone: bool, there: &There) -> Option<(String, bool)> {
         let part = self.rule.parts.iter().find(|part| record.key.is_within(&part.to))?;
         let says = path_of(&self.rule_key, &record.fact);
-        let path = match says {
+        let moved =
+            says.as_ref().filter(|says| !is_page_of(part, &record.key, says) && self.was_its(record, says));
+        let path_now = moved.and_then(|says| self.path_after(record, says, there));
+        let has_moved = path_now.is_some();
+        let path = match path_now.or(says) {
             Some(path) => path,
             None => page_path(part, &record.key, is_a_text(&record.fact))?,
         };
@@ -431,7 +482,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             Some("its name looks like a key".into())
         } else if part_of(&self.rule, &path) != Some(part) {
             Some("its file would lie outside the part of the folder that its place belongs to".into())
-        } else if !is_page_of(part, &record.key, &path) {
+        } else if !has_moved && !is_page_of(part, &record.key, &path) {
             Some("the page says that it is this file, and its place is that of another one".into())
         } else {
             None
@@ -490,7 +541,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     /// happens before a person says so. What happened within a day counts too, else small steps would never be asked.
     fn stop_if_many(
         &mut self,
-        lists: [(What, &mut Vec<String>); 4],
+        lists: [(What, &mut Vec<String>); 5],
         orders: &BTreeSet<String>,
     ) -> Result<(), Error> {
         let since = self.how.now.as_millis().saturating_sub(DAY);

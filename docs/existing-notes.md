@@ -297,7 +297,7 @@ One line changed. Your other fields, comments, line order and text stay as they 
 
 - A field that the note did not have is added at the end of the front matter.
 - A list on several lines becomes a list on one line, if that field changes.
-- `mv` writes a new note and leaves a short one in the old place. See below.
+- `mv` moves the note to another file. See [below](#move-a-fact).
 
 Factkeep does not write to a note with changes that are not in Git, so your edit is not lost. Your edit already counts as version 3, but the fact cannot be set until you commit it:
 

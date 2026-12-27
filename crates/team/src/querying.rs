@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Record, Review,
-    State, Status, Store, StoreError, Task, Tool, Version, Write,
+    Act, Artifact, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Ran, Recipe,
+    Record, Review, State, Status, Store, StoreError, Task, Tool, Version, Write,
 };
 use factkeep_core::{about, bundle_problem};
 use serde_json::{Value, json};
@@ -392,6 +392,34 @@ impl<S: Store> Team<S> {
             writes.push(Write::new(key, task.fact()));
         }
         Ok((writes, expected))
+    }
+
+    /// How the answer to this question is made. The tool got its facts when the task was claimed, so what came later,
+    /// also while the claim was renewed, is not in it. A tool that needs a setting reads a source outside.
+    pub(crate) async fn made_by_query(
+        &self,
+        key: &Key,
+        task: &Task,
+        question: &Question,
+    ) -> Result<Option<Recipe>, Error> {
+        let history = self.history(std::slice::from_ref(key)).await?.pop().unwrap_or_default();
+        let is_this_claim = |record: &&Record| {
+            Task::read(&record.fact)
+                .is_some_and(|then| matches!(then.state, State::Claimed(_)) && then.tries == task.tries)
+        };
+        let Some(claimed) = history.iter().rev().take_while(is_this_claim).last() else { return Ok(None) };
+        // Someone may have taken back the yes since. The answer can come all the same, and is made as it was.
+        let Dependency { key, version } = self.index().names.link(&question.bundle);
+        let versions = self.history(std::slice::from_ref(&key)).await?.pop().unwrap_or_default();
+        let record = versions.iter().find(|record| record.version == version);
+        let bundle = record
+            .and_then(|record| read_bundle(&key, &record.fact.value, |sha256| self.small_file(sha256)).ok());
+        let Some(tool) = bundle.and_then(|(mut bundle, _)| bundle.tools.remove(&question.tool)) else {
+            return Ok(None);
+        };
+        let ran =
+            if tool.env.is_empty() { Ran::Commit(claimed.commit) } else { Ran::Time(claimed.recorded_at) };
+        Ok(Some(Recipe::Query { words: task.goal.clone(), ran }))
     }
 
     /// How far a question is, and its answer. Needs `read`.

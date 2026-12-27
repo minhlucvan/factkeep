@@ -86,12 +86,58 @@ impl Default for Turns {
 impl Turns {
     /// A place for whoever this load is of, after waiting for it.
     pub(crate) async fn take(&self, load: &Load) -> Option<OwnedSemaphorePermit> {
-        let own = if load.alone.is_some() { &self.people } else { &self.programs };
+        let own = if load.is_person() { &self.people } else { &self.programs };
         tokio::select! {
             biased;
             place = Arc::clone(own).acquire_owned() => place.ok(),
             place = Arc::clone(&self.all).acquire_owned() => place.ok(),
         }
+    }
+}
+
+/// How many cores the searches of programs leave to everyone else.
+const LEFT: usize = 2;
+
+/// The most searches of programs that one space brings to the places for all. It leaves some of its own places to their
+/// other requests.
+const OF_ONE_SPACE: usize = 16;
+
+/// How many searches and tables of programs work at once. All spaces share one processor: more at once give no more
+/// answers, and slow down every page and every save.
+fn searches() -> usize {
+    // If the system does not say how many cores there are, one at a time is safe.
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    cores.saturating_sub(LEFT).max(1)
+}
+
+/// The places for the searches of programs in all spaces together. Whoever takes one works at once and waits for nothing
+/// else, or one busy space would hold up all others.
+pub(crate) struct Searches(Arc<Semaphore>);
+
+impl Default for Searches {
+    fn default() -> Self {
+        Self(Arc::new(Semaphore::new(searches())))
+    }
+}
+
+/// The line of one space in front of them. So however many wait here, few of them stand before those of another space.
+pub(crate) struct Line(Arc<Semaphore>);
+
+impl Default for Line {
+    fn default() -> Self {
+        Self(Arc::new(Semaphore::new(searches().min(OF_ONE_SPACE))))
+    }
+}
+
+impl Searches {
+    pub(crate) async fn take(&self) -> Option<OwnedSemaphorePermit> {
+        Arc::clone(&self.0).acquire_owned().await.ok()
+    }
+}
+
+impl Line {
+    pub(crate) async fn take(&self) -> Option<OwnedSemaphorePermit> {
+        Arc::clone(&self.0).acquire_owned().await.ok()
     }
 }
 
@@ -135,6 +181,11 @@ pub(crate) async fn role_of(
 }
 
 impl Load {
+    /// Whether a person asks, and no program of theirs.
+    pub(crate) fn is_person(&self) -> bool {
+        self.alone.is_some()
+    }
+
     fn all(&self) -> impl Iterator<Item = &Arc<Places>> {
         // Everyone takes the place of the name first, so nobody waits for someone who waits for them.
         [Some(&self.name), self.person.as_ref()].into_iter().flatten()

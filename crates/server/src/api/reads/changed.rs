@@ -1,14 +1,17 @@
 //! What changed in the page that a line is about.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use factkeep_contract::{Artifact, At, Body, CommitId, Dependency, Key, Record, Store, StoreError};
+use factkeep_team::shapes::SeenBy;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::caller::Caller;
 use crate::holds::{ValueChange, body, changes, is_own};
+use crate::kept;
 use crate::refused::Refused;
 
 /// So many values stand in one line.
@@ -33,10 +36,27 @@ pub(crate) struct Wrote {
 
 /// With which version to compare it.
 pub(crate) enum Before {
-    /// The last one that whoever asks saw: up to this commit, or of their own.
-    Seen(CommitId),
+    /// The last one that whoever asks saw, or of their own.
+    Seen(Rc<Seen>),
     /// The one before the act. All that a task wrote until then is one act.
     Act(Option<Key>),
+}
+
+/// What a person has seen. A page stands in it by what it is, so only its record says up to where that is.
+pub(crate) struct Seen {
+    pub(crate) pages: SeenBy,
+    /// The same for the values of a page by themselves, such as with a yes.
+    pub(crate) values: BTreeMap<Key, CommitId>,
+    /// After a backup the store can be behind what they saw, and then that does not count.
+    pub(crate) newest: CommitId,
+}
+
+impl Seen {
+    fn of(&self, page: &Record) -> CommitId {
+        let (key, id) = (page.now(), page.id.as_ref());
+        let values = self.values.get(&kept::name(id, key)).copied().filter(|upto| *upto <= self.newest);
+        self.pages.of(key, id, self.newest).max(values.unwrap_or_default())
+    }
 }
 
 /// Tells it for each of these lines, which are those that are shown. All versions come in one call.
@@ -81,7 +101,10 @@ fn both<'a>(caller: &Caller, wrote: &Wrote, versions: &'a [Record]) -> Option<(&
     let place = versions.iter().position(|one| one.version == wrote.page.version)?;
     let (older, now) = (&versions[..place], &versions[place]);
     let before = match &wrote.before {
-        Before::Seen(upto) => older.iter().rfind(|one| one.commit <= *upto || is_own(caller, &one.by)),
+        Before::Seen(seen) => {
+            let upto = seen.of(versions.last()?);
+            older.iter().rfind(|one| one.commit <= upto || is_own(caller, &one.by))
+        }
         Before::Act(None) => older.last(),
         Before::Act(Some(task)) => older.iter().rfind(|one| !is_made_for(one, task)),
     };
@@ -110,4 +133,35 @@ fn compare(before: &Record, now: &Record) -> Option<ChangedPage> {
     values.truncate(SHOWN);
     let values: Vec<ValueChange> = values.into_iter().map(ValueChange::from).collect();
     (text || !values.is_empty()).then_some(ChangedPage { values, more, text })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use factkeep_contract::{Author, Fact, FactId, Kind, Status, Timestamp, Value, Version};
+
+    #[test]
+    fn what_was_seen_after_a_backup_does_not_count() {
+        let at = Timestamp::from_millis(0).unwrap();
+        let id = FactId::of(CommitId(1), 1, at);
+        let page = Record {
+            id: Some(id.clone()),
+            key: Key::parse("teas/green").unwrap(),
+            version: Version(1),
+            commit: CommitId(1),
+            recorded_at: at,
+            by: Author::default(),
+            made: None,
+            addresses: Vec::new(),
+            before: Vec::new(),
+            fact: Fact::new(Value::Null, Kind::Asserted, Status::Proposed),
+        };
+        let upto = |pages: u64, values: u64| {
+            let pages = BTreeMap::from([(id.address(), CommitId(pages))]);
+            let values = BTreeMap::from([(id.address(), CommitId(values))]);
+            Seen { pages: SeenBy { upto: CommitId(2), pages }, values, newest: CommitId(5) }.of(&page).0
+        };
+        assert_eq!([upto(3, 4), upto(4, 3)], [4, 4], "the later one counts");
+        assert_eq!([upto(3, 9), upto(9, 3), upto(9, 9)], [3, 3, 2], "9 is not there any more");
+    }
 }

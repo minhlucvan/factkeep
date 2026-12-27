@@ -1,6 +1,7 @@
 //! The pages and folders that a person keeps at the side, for them alone.
 //!
-//! They stand beside what this person has seen, and like that they are no fact.
+//! They stand beside what this person has seen, and like that they are no fact. A page is kept by what it is, and a folder
+//! by its address: see `kept`.
 
 use axum::http::StatusCode;
 use factkeep_app::Error;
@@ -11,7 +12,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Server;
+use crate::api::reads::named::named;
 use crate::caller::Caller;
+use crate::kept;
 use crate::keys::{Keys, failed};
 use crate::listing::{self, AtHand};
 use crate::refused::Refused;
@@ -41,12 +44,13 @@ impl Keys {
         done.map(|_| ()).map_err(failed)
     }
 
-    fn let_go(&self, workspace: &str, name: &Key, page: &Key) -> Result<(), Error> {
+    /// Says whether it was kept.
+    fn let_go(&self, workspace: &str, name: &Key, page: &Key) -> Result<bool, Error> {
         let done = self.lock().execute(
             "DELETE FROM favourites WHERE workspace = ?1 AND name = ?2 AND page = ?3",
             params![workspace, name.as_str(), page.as_str()],
         );
-        done.map(|_| ()).map_err(failed)
+        done.map(|many| many > 0).map_err(failed)
     }
 }
 
@@ -83,19 +87,29 @@ pub(crate) fn keep(server: &Server, caller: &Caller, ask: &Keep) -> Result<Value
     own(caller)?;
     let (keys, workspace, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
     if !ask.keep {
-        keys.let_go(workspace, name, &ask.key)?;
+        // A folder. If a page stands there too, both are at hand as one line.
+        let was_folder = keys.let_go(workspace, name, &ask.key)?;
+        let page = named(caller, None, Some(&ask.key))?;
+        // A page that left this address is meant only if nothing else was.
+        if page.key == ask.key || !was_folder {
+            keys.let_go(workspace, name, &kept::name(page.id.as_ref(), &page.key))?;
+        }
         return Ok(json!({}));
     }
-    if listing::lines(caller, std::slice::from_ref(&ask.key))?.is_empty() {
+    let Some(at_hand) = listing::lines(caller, std::slice::from_ref(&ask.key))?.pop() else {
         let help = format!("there is no page or folder `{}` in this space", ask.key);
         return Err(Refused::new(StatusCode::NOT_FOUND, "not_found", help));
-    }
+    };
+    let page = at_hand.name();
     let kept = keys.favourites(workspace, name)?;
-    if kept.len() >= MOST && !kept.contains(&ask.key) {
+    if kept.contains(&ask.key) {
+        return Ok(json!({}));
+    }
+    if kept.len() >= MOST && !kept.contains(&page) {
         return Err(Refused::invalid(format!(
             "you have {MOST} favourites, and no more fit: take one away first"
         )));
     }
-    keys.keep(workspace, name, &ask.key)?;
+    keys.keep(workspace, name, &page)?;
     Ok(json!({}))
 }

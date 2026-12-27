@@ -76,4 +76,10 @@ CREATE VIRTUAL TABLE inside USING fts5 (
     word, content = 'terms', content_rowid = 'id', tokenize = 'trigram case_sensitive 1'
 );
 
-CREATE TABLE unreadable (key TEXT PRIMARY KEY, problem TEXT NOT NULL) STRICT, WITHOUT ROWID;
+-- What nobody can read, and why.
+CREATE TABLE unreadable (
+    key TEXT PRIMARY KEY,
+    problem TEXT NOT NULL,
+    -- A commit that is not before the one that wrote it.
+    heard INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;

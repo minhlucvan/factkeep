@@ -6,8 +6,8 @@ mod common;
 use common::{World, block_on, found, get, given, key, noon, scope, stale};
 use factkeep_app::{Change, Error, Place, Reason, Source, Written};
 use factkeep_contract::{
-    Act, At, Dependency, Fact, Kind, Lock, Page, Review, Status, Store, StoreError, Timestamp, Version,
-    views_of,
+    Act, Artifact, At, Body, Dependency, Fact, Folder, FromFile, Kind, Lock, Page, Part, Review, Status,
+    Store, StoreError, Timestamp, Version, views_of,
 };
 use serde_json::{Value, json};
 
@@ -588,4 +588,89 @@ fn any_order_of_moves_keeps_every_link() {
             }
         }
     }
+}
+
+/// Scenario: recipes: The script became public later
+#[test]
+fn a_past_view_names_no_script_that_it_does_not_show() {
+    let world = World::new();
+    world.on("06-01").add(
+        "tools/sum",
+        json!({"value": 1, "kind": "extracted", "status": "supported", "public_at": "2026-05-02"}),
+    );
+    let set = json!({"value": 5, "kind": "extracted", "status": "supported", "public_at": "2026-03-02"});
+    let made = json!({"how": "script", "script": {"fact": {"key": "tools/sum", "version": 1}}});
+    apply(&world, &json!([{"key": "total", "set": set, "made": made}])).unwrap();
+    let told = |facts, name| {
+        let record = get(&facts, name).unwrap().record;
+        serde_json::to_value(record.made).unwrap()
+    };
+    assert_eq!(told(world.public_by("04-01"), "total"), json!({"how": "hidden", "was": "script"}));
+    // Whoever asks for the value alone gets the same answer as for all.
+    assert_eq!(told(world.public_by("05-10"), "total"), made);
+    assert_eq!(told(world.as_of("06-01"), "total"), made);
+    assert_eq!(get(&world.public_by("04-01"), "tools/sum"), None);
+
+    // A run is a fact of the team, and has no public date.
+    let run = "sys/runs/count";
+    world.on("06-05").put(run, Fact::new(1, Kind::Asserted, Status::Supported));
+    let playbook = json!({"key": "tools/sum", "version": 1});
+    let made = json!({"how": "step", "playbook": playbook, "step": "count", "run": run});
+    apply(&world, &json!([{"key": "result", "set": set, "made": made}])).unwrap();
+    assert_eq!(told(world.public_by("06-04"), "result"), json!({"how": "hidden", "was": "step"}));
+    assert_eq!(told(world.public_by("06-05"), "result"), made);
+}
+
+/// Scenario: folder-sync: The page would leave its part
+#[test]
+fn a_page_that_is_a_file_stays_in_its_part() {
+    let world = World::new();
+    let rule = "sys/folders/shop";
+    let part = |path: &str, to: &str| Part { path: path.into(), to: key(to), files: 1 };
+    let parts = vec![part("Notes", "wiki/notes"), part("Tips", "wiki/tips")];
+    let folder = Folder { parts, out: Vec::new(), held: None, kept_by: key("agents/admin") };
+    let folder = Fact::new(folder.to_value(), Kind::Derived, Status::Proposed);
+    let file = |path: &str| {
+        let from = FromFile { folder: key(rule), path: path.into(), sha256: "0f".repeat(32) };
+        let body = Body::Markdown("Words".into());
+        let page = Artifact {
+            title: "A page".into(),
+            body,
+            cites: Vec::new(),
+            from_file: Some(from),
+            trashed: false,
+        };
+        Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
+    };
+    let pages = vec![
+        (rule, None, folder),
+        ("wiki/notes/plan", None, file("Notes/The Plan.md")),
+        ("wiki/notes/claude", None, file("Notes/CLAUDE.md")),
+        ("wiki/notes/deep/a", None, file("Notes/Deep/a.md")),
+    ];
+    world.put_by("agents/admin", pages);
+    // Nobody said yes to the rule, so no file follows, and nobody is in the way.
+    assert!(world.go("wiki/notes/plan", "elsewhere/plan").files.is_empty());
+    approve(&world, rule, 1);
+    // It can come back from there, and nowhere else.
+    for (from, to, says) in [
+        ("elsewhere/plan", "other/plan", "at or below `wiki/notes`"),
+        ("elsewhere/plan", "wiki/tips/plan", "at or below `wiki/notes`"),
+        ("elsewhere/plan", "wiki/notes", "at or below `wiki/notes`"),
+        ("wiki/notes/claude", "wiki/notes/deep/claude", "an order"),
+        ("wiki/notes/deep/a", "wiki/a", "at or below `wiki/notes`"),
+    ] {
+        for dry_run in [true, false] {
+            let refused = block_on(world.facts.rename(&key(from), &key(to), false, dry_run)).unwrap_err();
+            assert!(refused.to_string().contains(says), "{from} {to}: {refused}");
+        }
+    }
+    // It is said before that a file goes along, and which.
+    let look =
+        block_on(world.facts.rename(&key("elsewhere/plan"), &key("wiki/notes/deep/plan"), false, true));
+    assert_eq!(look.unwrap().files, ["Notes/The Plan.md"]);
+    assert_eq!(world.go("elsewhere/plan", "wiki/notes/deep/plan").files, ["Notes/The Plan.md"]);
+    let moved =
+        block_on(world.facts.rename(&key("wiki/notes/deep"), &key("wiki/notes/old"), true, false)).unwrap();
+    assert_eq!(moved.files, ["Notes/Deep/a.md", "Notes/The Plan.md"]);
 }

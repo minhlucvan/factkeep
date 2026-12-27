@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, InvalidShape, Key, Property};
+use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Property};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -145,6 +145,26 @@ pub enum FieldKind {
     File,
 }
 
+impl FieldKind {
+    /// The word for it in the file.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Words => "words",
+            Self::Number => "number",
+            Self::Date => "date",
+            Self::Check => "check",
+            Self::Choice => "choice",
+            Self::Many => "many",
+            Self::Page => "page",
+            Self::Status => "status",
+            Self::DateTime => "date_time",
+            Self::Who => "who",
+            Self::File => "file",
+        }
+    }
+}
+
 /// How the pages of one place are looked at, and what their properties mean. It is the data of an artifact, so it has
 /// versions like any page.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -158,11 +178,15 @@ pub struct Collection {
     /// The views, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub views: Vec<SavedView>,
+    /// The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no
+    /// id of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<String>,
 }
 
 impl Default for Collection {
     fn default() -> Self {
-        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new() }
+        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new(), pages: Vec::new() }
     }
 }
 
@@ -244,6 +268,8 @@ impl Collection {
     pub const MOST_ASKED: usize = 50;
     /// How deep "and", "or" and "not" may stand in each other.
     pub const MOST_LEVELS: usize = 4;
+    /// The most pages that an order names.
+    pub const MOST_PAGES: usize = 1_000;
 
     /// Reads the views in a fact, also those of the first format. `None` means that the fact holds no data of this kind.
     /// Two properties with one id are read, because a person may have written them. See [`Self::clash`].
@@ -320,6 +346,58 @@ impl Collection {
                     )
                 })
             })
+            .or_else(|| self.unclear_meaning())
+            .or_else(|| {
+                let many = self.pages.len();
+                (many > Self::MOST_PAGES).then(|| {
+                    format!(
+                        "the order names {many} pages, and at most {} can have a place of their own: put pages nearer to the top",
+                        Self::MOST_PAGES
+                    )
+                })
+            })
+    }
+
+    fn unclear_meaning(&self) -> Option<String> {
+        let mut seen: BTreeMap<Means, &Property> = BTreeMap::new();
+        for property in self.properties.iter().filter(|one| !one.removed) {
+            let Some(means) = property.means else { continue };
+            let (word, field) = (means.word(), &property.field);
+            if !property.does_mean(means) {
+                let kinds: Vec<String> =
+                    means.kinds().iter().map(|kind| format!("`{}`", kind.word())).collect();
+                return Some(format!(
+                    "the property `{field}` cannot mean `{word}`: give it the type {}",
+                    kinds.join(" or ")
+                ));
+            }
+            if let Some(first) = seen.insert(means, property) {
+                return Some(format!(
+                    "`{}` and `{field}` both mean `{word}`: take it from one of them",
+                    first.field
+                ));
+            }
+        }
+        None
+    }
+
+    /// The property with this meaning. `None` also if two have it, or if its kind does not fit: then nobody can say what
+    /// counts.
+    #[must_use]
+    pub fn meaning(&self, means: Means) -> Option<&Property> {
+        let mut all = self.properties.iter().filter(|one| !one.removed && one.means == Some(means));
+        all.next().filter(|one| all.next().is_none() && one.does_mean(means))
+    }
+
+    /// Whether a word in the pages is a property here: somebody described it, or a view asks for it by its word.
+    #[must_use]
+    pub fn takes(&self, word: &str) -> bool {
+        let is_asked = |view: &SavedView| {
+            let mut found = false;
+            view.clone().each_property(&mut |id| found |= Property::word_in(id) == Some(word));
+            found
+        };
+        self.properties.iter().any(|one| !one.removed && one.has(word)) || self.views.iter().any(is_asked)
     }
 
     /// Gives an entry and an id to each field that a view names by its word, and an id to each view without one.
@@ -447,6 +525,12 @@ pub fn place_of_views(key: &Key) -> Option<Key> {
 #[must_use]
 pub fn is_views(key: &Key) -> bool {
     key.as_str().rsplit('/').next() == Some(VIEWS)
+}
+
+/// Whether this is no page but one of the two files beside one, its views or its rule.
+#[must_use]
+pub fn is_beside(key: &Key) -> bool {
+    is_views(key) || crate::is_rules(key)
 }
 
 #[cfg(test)]

@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Dependency, Expected, Input, Key, Lock, Record, Review, Run, State, Stays, StepOf, Store, Task,
-    Version, Write,
+    Act, Dependency, Expected, Input, Key, Lock, Recipe, Record, Review, Run, State, Stays, StepOf, Store,
+    Task, Version, Write,
 };
 use factkeep_core::{Verdicts, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on, verdicts};
 
@@ -76,6 +76,16 @@ impl<S: Store> Team<S> {
             Some((key, Judged { said, newest: last(versions), decision }))
         };
         Ok(keys.into_iter().zip(histories.chunks(2)).filter_map(judged).collect())
+    }
+
+    /// How the results of this step are made: by the playbook in the version that its run follows.
+    pub(crate) async fn made_by_step(&self, step: &StepOf) -> Result<Option<Recipe>, Error> {
+        let run = self.runs_at([step.run.clone()].into()).await?.remove(&step.run);
+        Ok(run.map(|(_, run)| Recipe::Step {
+            playbook: self.index().names.link(&run.playbook),
+            step: step.name.clone(),
+            run: step.run.clone(),
+        }))
     }
 
     async fn runs_at(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, (Version, Run)>, Error> {

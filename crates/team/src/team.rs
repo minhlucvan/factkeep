@@ -232,6 +232,7 @@ impl<S: Store> Team<S> {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
                 || (ask.questions && entry.question.is_none())
+                || (ask.needs_yes && index.waits_for_yes(entry).is_empty())
                 || ask
                     .scope
                     .as_ref()

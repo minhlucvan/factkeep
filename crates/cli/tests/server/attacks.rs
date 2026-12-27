@@ -450,7 +450,7 @@ fn a_move_goes_around_no_right() {
     let agent = folder.key("acme", "agents/writer", "work").1;
     let other = folder.key("beta", "people/bo", "approve").1;
     let server = folder.serve();
-    for name in ["handbook/prices", "plan", "good"] {
+    for name in ["handbook/prices", "plan", "good", "bad"] {
         server.write(&person, name, &json!(name), "proposed").is(200);
     }
     server.write(&other, "secret", &json!("zebra"), "proposed").is(200);
@@ -460,6 +460,7 @@ fn a_move_goes_around_no_right() {
     };
     judge("plan", "comment");
     judge("good", "approve");
+    judge("bad", "refuse");
     let fact = |key: &str, name: &str| {
         let found = server.post(key, "/v1/store/get", &json!({"keys": [name]})).is(200).json();
         let fact = found["records"][0]["fact"].clone();
@@ -478,7 +479,7 @@ fn a_move_goes_around_no_right() {
     let said = "sys/reviews/plan/c1";
     for moves in [
         &[("handbook/prices", "prices")][..],
-        &[("good", "bad"), ("sys/reviews/good/decision", "sys/reviews/bad/decision")],
+        &[("good", "best"), ("sys/reviews/good/decision", "sys/reviews/best/decision")],
         &[("plan", "handbook/plan"), (said, "sys/reviews/handbook/plan/c1")],
         &[("plan", "agents/seller/plan"), (said, "sys/reviews/agents/seller/plan/c1")],
         &[("sys/reviews/good/decision", "sys/reviews/plan/decision")],
@@ -487,6 +488,33 @@ fn a_move_goes_around_no_right() {
     ] {
         commit(&agent, moves).refused(403, "forbidden");
         assert_eq!(state(), before, "{moves:?}");
+    }
+    // What was said cannot say something else on the way, whoever carries it.
+    let changed = |key: &str, from: &str, to: &str, last: &str, change: &dyn Fn(&mut Value)| {
+        let mut said = fact(&person, &format!("sys/reviews/{from}/{last}"));
+        change(&mut said);
+        let (old, new) = (format!("sys/reviews/{from}/{last}"), format!("sys/reviews/{to}/{last}"));
+        let writes = json!([{"key": to, "from": from, "fact": fact(&person, from)},
+            {"key": new, "from": old, "fact": said}]);
+        let expected =
+            json!([{"key": from, "version": 1}, {"key": to}, {"key": old, "version": 1}, {"key": new}]);
+        server.post(key, "/v1/store/commit", &json!({"writes": writes, "expected": expected}))
+    };
+    let approves = |said: &mut Value| said["value"]["_review"]["act"] = json!("approve");
+    let speaks = |said: &mut Value| said["text"] = json!("I agree");
+    for key in [&agent, &person] {
+        for refused in [
+            changed(key, "plan", "old/plan", "c1", &speaks),
+            changed(key, "plan", "old/plan", "c1", &approves),
+            changed(key, "bad", "fine", "decision", &approves),
+        ] {
+            assert!(
+                refused.status >= 400 && refused.text().contains("must say what it said"),
+                "{}",
+                refused.text()
+            );
+        }
+        assert_eq!(state(), before);
     }
     // Nobody leaves behind what was said.
     for key in [&agent, &person] {

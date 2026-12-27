@@ -27,7 +27,24 @@ pub(crate) struct Says {
     pub(crate) yes: Option<Yes>,
     /// Whether something that it rests on has another version now.
     pub(crate) has_moved: bool,
-    pub(crate) names: Names,
+    names: Names,
+    /// The names that it had at each address that it left, the first one first.
+    left: Vec<Names>,
+}
+
+impl Says {
+    /// Under which words it is looked for: by its names of now, and by those that it had where it stood before.
+    fn called(&self) -> BTreeSet<String> {
+        std::iter::once(&self.names).chain(&self.left).flat_map(Names::index).collect()
+    }
+
+    /// From where the links on it are read: from where these words were written. Someone can have written them after a
+    /// move and left a link as it was, so then from where it stood before.
+    pub(crate) fn froms(&self) -> Vec<Names> {
+        let written_at = self.small.left.iter().position(|(_, last)| *last == self.version);
+        let written = written_at.map(|at| &self.left[at]);
+        written.into_iter().chain([&self.names]).chain(self.left.iter().rev()).cloned().collect()
+    }
 }
 
 impl Deref for Line {
@@ -94,7 +111,7 @@ impl Known {
             self.trash.remove(key);
             let Some(before) = self.pages.remove(key) else { continue };
             let next = changed.lines.get(key).filter(|line| !line.trashed);
-            if next.is_none_or(|line| line.names.index() != before.names.index()) {
+            if next.is_none_or(|line| line.called() != before.called()) {
                 self.uncall(key, &before);
             }
         }
@@ -111,7 +128,7 @@ impl Known {
             self.trash.insert(key, line);
             return;
         }
-        let names = line.names.index();
+        let names = line.called();
         if names.iter().any(|name| self.called.get(name).is_none_or(|keys| !keys.contains(&key))) {
             let called = Arc::make_mut(&mut self.called);
             for name in names {
@@ -123,7 +140,7 @@ impl Known {
 
     fn uncall(&mut self, key: &Key, before: &Line) {
         let called = Arc::make_mut(&mut self.called);
-        for name in before.names.index() {
+        for name in before.called() {
             if let Some(keys) = called.get_mut(&name) {
                 keys.remove(key);
                 if keys.is_empty() {
@@ -133,12 +150,20 @@ impl Known {
         }
     }
 
-    /// Where a link leads that stands on the page with these names.
-    pub(crate) fn leads(&self, link: &Link, from: &Names) -> Leads<'_> {
+    /// Where a link leads that stands on the page with these names, the first of them that lead anywhere.
+    pub(crate) fn leads(&self, link: &Link, froms: &[Names]) -> Leads<'_> {
+        let mut all = froms.iter().map(|from| self.leads_from(link, from));
+        all.find(|to| *to != Leads::Nowhere).unwrap_or(Leads::Nowhere)
+    }
+
+    fn leads_from(&self, link: &Link, from: &Names) -> Leads<'_> {
         let wanted = link.wanted(from);
         let keys: BTreeSet<&Key> = wanted.iter().filter_map(|name| self.called.get(name)).flatten().collect();
-        let found: Vec<(&Key, &Names)> =
-            keys.into_iter().filter_map(|key| Some((key, &self.pages.get(key)?.names))).collect();
+        let pages = keys.into_iter().filter_map(|key| self.pages.get_key_value(key));
+        let mut found: Vec<(&Key, &Names)> = Vec::new();
+        for (key, line) in pages {
+            found.extend(std::iter::once(&line.names).chain(&line.left).map(|names| (key, names)));
+        }
         link.leads(from, &found)
     }
 
@@ -179,7 +204,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<(Key, Line)> {
     let small: Small = parsed(row, 4, |small| serde_json::from_str(small))?;
     let yes = row.get_ref(5)?.as_str_or_null()?;
     let yes = yes.map(serde_json::from_str).transpose().map_err(|error| bad(5, error))?;
-    let names = small.names(&key);
+    let (names, left) = (small.names(&key), small.left_names());
     let says = Says {
         id: parsed(row, 0, FactId::parse)?,
         version: Version(row.get::<_, i64>(2)?.cast_unsigned()),
@@ -188,6 +213,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<(Key, Line)> {
         yes,
         has_moved: row.get(6)?,
         names,
+        left,
     };
     Ok((key, Line(Arc::new(says))))
 }

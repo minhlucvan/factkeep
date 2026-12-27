@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use factkeep_contract::{Dependency, FactId, Key, Meant, Record};
+use factkeep_contract::{Dependency, Fact, FactId, Key, Kind, Meant, Record, Status, Version};
 
 /// Finds the fact that a link means among these, wherever it stands now.
 ///
@@ -48,5 +49,38 @@ impl<'a> Sources<'a> {
 
     fn at(&self, link: &Dependency) -> impl Iterator<Item = usize> {
         self.by_key.get(&link.key).into_iter().flatten().copied()
+    }
+}
+
+/// The newest version of everything, for who hears of one fact after the other and asks often. It has no words.
+#[derive(Debug, Default)]
+pub struct Newest {
+    stands: BTreeMap<Key, (Option<FactId>, Version)>,
+    /// The ones that left an address, each by every address that it left.
+    left: BTreeMap<Key, BTreeMap<FactId, Arc<Record>>>,
+}
+
+impl Newest {
+    /// Takes in the newest version of a fact. It no longer stands at the addresses that it left, and whatever stands there
+    /// now stays, whichever of the two was heard of first.
+    pub fn take(&mut self, record: &Record) {
+        self.stands.insert(record.key.clone(), (record.id.clone(), record.version));
+        let Some(id) = record.id.as_ref().filter(|_| !record.addresses.is_empty()) else { return };
+        let nothing = Fact::new(false, Kind::Asserted, Status::Supported);
+        let light = Arc::new(Record { fact: nothing, made: None, ..record.clone() });
+        for left in record.addresses.iter().filter(|left| left.key != record.key) {
+            self.left.entry(left.key.clone()).or_default().insert(id.clone(), Arc::clone(&light));
+            if self.stands.get(&left.key).is_some_and(|(there, _)| there.as_ref() == Some(id)) {
+                self.stands.remove(&left.key);
+            }
+        }
+    }
+
+    /// Whether a link names the newest version of its fact, wherever that stands now.
+    pub fn has(&self, link: &Dependency) -> bool {
+        // A new fact at a left address goes on above the last version there, so a version is one of the two at most.
+        let stands = self.stands.get(&link.key).is_some_and(|(_, version)| *version == link.version);
+        let mut left = self.left.get(&link.key).into_iter().flat_map(BTreeMap::values);
+        stands || left.any(|one| one.version == link.version && one.meant_by(link) == Meant::This)
     }
 }

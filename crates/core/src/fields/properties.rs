@@ -4,6 +4,7 @@ use factkeep_contract::{FieldKind, Key, Property};
 
 use super::{Field, FieldValue};
 use crate::collections::{is_day, number, words};
+use crate::numbers::Digits;
 
 /// What a page says of one property.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +70,23 @@ fn is_one(property: &Property, kind: FieldKind, word: &str) -> bool {
             property.choices.iter().all(|choice| choice.removed)
                 || property.choice(word).is_some_and(|choice| !choice.removed)
         }
+    }
+}
+
+/// Whether two pages have the same value of a property that only one may have. Numbers are compared as numbers, all else
+/// as it is written, and nothing is no value.
+#[must_use]
+pub fn is_same_value(property: &Property, one: &FieldValue, two: &FieldValue) -> bool {
+    if is_empty(one) || is_empty(two) {
+        return false;
+    }
+    let number = |held: &FieldValue| match held {
+        FieldValue::One(word) if property.kind == Some(FieldKind::Number) => Digits::held(word),
+        _ => None,
+    };
+    match (number(one), number(two)) {
+        (Some(one), Some(two)) => one == two,
+        _ => one == two,
     }
 }
 

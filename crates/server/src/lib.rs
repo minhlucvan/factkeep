@@ -19,6 +19,7 @@ mod heard;
 mod holds;
 mod index;
 mod join;
+mod kept;
 mod keys;
 mod line;
 mod listing;
@@ -52,7 +53,7 @@ use factkeep_contract::Clock;
 use tokio::sync::watch;
 
 use crate::join::Joins;
-use crate::load::Loads;
+use crate::load::{Loads, Searches};
 use crate::news::line::Lines;
 use crate::page::Sessions;
 use crate::refused::Refused;
@@ -77,6 +78,7 @@ pub(crate) struct Server {
     lines: Lines,
     /// A word that is another one after each start. See [`news`].
     run: String,
+    searches: Searches,
     sessions: Sessions,
     joins: Joins,
     /// How the first space is made. Without it nobody can make one here.
@@ -122,6 +124,7 @@ impl Server {
         }
         let workspace =
             Arc::new(Workspace::open(&self.folder.workspace(name), &space::place(name), self.clock())?);
+        kept::name_pages(self.folder.keys(), name, &*workspace.store)?;
         *place = Some(Arc::clone(&workspace));
         Ok(workspace)
     }
