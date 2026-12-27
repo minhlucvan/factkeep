@@ -79,10 +79,11 @@ impl<S: Store> Team<S> {
         writes: &[Write],
         expected: &[Expected],
     ) -> Result<Vec<Expected>, Error> {
+        // A page that moves is compared with what it was where it stood.
         let writes: BTreeMap<&Key, &Fact> = writes
             .iter()
             .filter(|write| !is_ours(&write.key) || is_draft(&write.key))
-            .map(|write| (&write.key, &write.fact))
+            .map(|write| (write.from.as_ref().unwrap_or(&write.key), &write.fact))
             .collect();
         let (known, unreadable) = self.readable(writes.keys().map(|key| (*key).clone()).collect()).await?;
         let mut keepers = BTreeMap::new();

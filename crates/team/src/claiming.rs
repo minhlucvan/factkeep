@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
-    Applied, Artifact, At, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State,
-    Status, Store, StoreError, Task, Timestamp, Version, Write,
+    Applied, Artifact, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State, Status,
+    Store, StoreError, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Approval, LONGEST_CLAIM, Turn, applied, approval, artifacts, holds, inputs, pages, turn,
@@ -164,11 +164,8 @@ impl<S: Store> Team<S> {
             let why = cannot_be_read(&bad.key, &bad.problem);
             return Err(not_ready(format!("{why}. A person must repair it, or drop the task")));
         }
-        let before: BTreeMap<Key, Task> = task
-            .after
-            .iter()
-            .filter_map(|key| Some((key.clone(), Task::read(&known.get(key)?.fact)?)))
-            .collect();
+        let before: BTreeMap<Key, Task> =
+            task.after.iter().filter_map(|key| Some((key.clone(), self.task_in(known.get(key)?)?))).collect();
         let first = self.first(&before).await?;
         let locks: Vec<Option<Lock>> =
             lock_keys.iter().map(|key| Lock::read(&known.get(key)?.fact)).collect();
@@ -316,7 +313,7 @@ impl<S: Store> Team<S> {
         };
         let keys: Vec<Key> =
             pages(scope).into_iter().flat_map(|page| [Review::decision_key(&page), page]).collect();
-        let histories = match self.store().history(&keys, At::Latest).await {
+        let histories = match self.history(&keys).await {
             Err(StoreError::Unreadable(bad)) => {
                 self.index().damaged(&bad);
                 let page = bad.iter().find(|one| keys.contains(&one.key));
@@ -430,7 +427,7 @@ impl<S: Store> Team<S> {
             let before: BTreeMap<Key, Task> = task
                 .after
                 .iter()
-                .filter_map(|key| Some((key.clone(), Task::read(&known.get(key)?.fact)?)))
+                .filter_map(|key| Some((key.clone(), self.task_in(known.get(key)?)?)))
                 .collect();
             let over = matches!(task.state, State::Done | State::Dropped(_));
             if let Some(bad) = unreadable.first().filter(|_| !over && !answer.drop) {
@@ -572,7 +569,7 @@ impl<S: Store> Team<S> {
         let approval = match known {
             Some(approval) => approval,
             None => {
-                let histories = self.store().history(&[name.clone(), decision.clone()], At::Latest).await?;
+                let histories = self.history(&[name.clone(), decision.clone()]).await?;
                 let [versions, decisions] = histories.as_slice() else { return Ok(WorkingAs::default()) };
                 let versions = artifacts(versions);
                 let approval = approval(&versions, decisions, by_a_person);

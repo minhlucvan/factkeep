@@ -8,13 +8,14 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, Holder, Key, Lock, Marks, Member,
-    Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable,
-    Version, is_views,
+    Act, Address, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder, Key,
+    Lock, Marks, Member, Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Task,
+    Timestamp, Tip, Unreadable, Version, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
-    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, holds, needs_a_yes, outcome, pages, turn, verdicts,
+    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, about, came_to_power, holds, needs_a_yes, outcome, pages,
+    turn, verdicts,
 };
 
 use crate::asking::is_agent;
@@ -25,7 +26,10 @@ use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
+pub(crate) mod names;
 mod runs;
+
+use names::Names;
 
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
@@ -49,10 +53,13 @@ pub(crate) struct Entry {
     pub title: String,
     pub agent: Option<Key>,
     pub scope: Option<Key>,
+    /// As it was asked. The place of the answer follows from it.
     pub question: Option<Question>,
+    /// The bundle that it asks, where that stands now.
+    pub bundle: Option<Dependency>,
     pub step: Option<StepOf>,
     /// The page that it is a question about, until someone closes it.
-    under: Option<Key>,
+    under: Option<Dependency>,
     /// Whether it is such a question, also after that.
     is_under: bool,
     pub asked_by: String,
@@ -96,6 +103,8 @@ struct Page {
     folder: Option<Key>,
     /// The folder outside that has a file for this page, also if someone changed the page here since.
     file_of: Option<Key>,
+    /// What it is, if another page stood here, or if it stood somewhere else.
+    id: Option<FactId>,
     /// Whether it is in the trash.
     trashed: bool,
 }
@@ -109,6 +118,17 @@ impl Entry {
     fn promised(&self) -> impl Iterator<Item = &Key> {
         let gave = self.outputs.iter().filter(|_| self.needs_yes).map(|output| &output.key);
         self.step.iter().flat_map(|step| &step.gives).chain(gave)
+    }
+
+    /// Whether it names one of these addresses.
+    fn names(&self, left: &BTreeSet<Key>) -> bool {
+        let links = self.used.iter().chain(&self.outputs).chain(&self.under).chain(&self.bundle);
+        let links = links.chain(self.answered.iter().map(|(page, ..)| page)).map(|link| &link.key);
+        let step = self.step.iter().flat_map(|step| step.gives.iter().chain(&step.reads));
+        let stays = self.step.iter().flat_map(|step| &step.stays).map(|stays| &stays.key);
+        let earlier = self.step.iter().flat_map(|step| &step.earlier).map(|link| &link.key);
+        let keys = self.inputs.iter().chain(&self.locks).chain(&self.missing);
+        links.chain(step).chain(stays).chain(earlier).chain(keys).any(|key| left.contains(key))
     }
 }
 
@@ -136,6 +156,10 @@ struct Draft {
 #[derive(Default)]
 pub(crate) struct Index {
     pub upto: CommitId,
+    /// Where the pages stand that moved. All that is kept here names them there.
+    pub names: Names,
+    /// The addresses that pages left since the tasks and runs were last led on.
+    just_left: BTreeSet<Key>,
     tasks: HashMap<Key, Entry>,
     /// Every task, the newest request first.
     all: BTreeSet<Newest>,
@@ -218,10 +242,10 @@ impl Known {
         };
         let books = Arc::new(versions.iter().filter_map(book).collect());
         let written = versions.iter().map(|record| (record.version, record.recorded_at)).collect();
-        let of = versions.first().map(|record| &record.key);
+        let newest = versions.last();
         let about = |decision: &Record| {
             let counts = by_a_person(decision) && decides(decision);
-            Some((Review::version_of(decision, of?).filter(|_| counts)?, decision.recorded_at))
+            Some((about(decision, newest?).filter(|_| counts)?, decision.recorded_at))
         };
         let decided = decisions.iter().filter_map(about).collect();
         Self { said: verdicts(versions, decisions, by_a_person), books, written, decided }
@@ -234,9 +258,7 @@ impl Index {
         if from != self.upto {
             return;
         }
-        for record in news.records {
-            self.take(record);
-        }
+        self.take_all(news.records);
         for bad in &news.unreadable {
             self.forget(&bad.key);
         }
@@ -244,8 +266,99 @@ impl Index {
         self.upto = news.upto;
     }
 
-    /// Takes in the newest version of a fact.
-    pub fn take(&mut self, record: Record) {
+    /// Takes in the newest versions of these facts.
+    pub fn take_all(&mut self, records: Vec<Record>) {
+        // First of all where each page stands, because the tasks and decisions among them name the pages.
+        for record in &records {
+            for address in self.names.learn(record) {
+                self.leave(&address, &record.key);
+                self.just_left.insert(address.key);
+            }
+        }
+        for record in records {
+            self.take(record);
+        }
+    }
+
+    /// The tasks and runs that name an address which a page left since the last time. They must be read again, because
+    /// what is kept here does not tell all that they said.
+    pub fn behind(&mut self) -> BTreeSet<Key> {
+        let left = std::mem::take(&mut self.just_left);
+        if left.is_empty() {
+            return BTreeSet::new();
+        }
+        let tasks = self.tasks.iter().filter(|(_, entry)| entry.names(&left)).map(|(key, _)| key);
+        let names =
+            |run: &Run| run.works_on.values().chain([&run.playbook.key]).any(|key| left.contains(key));
+        let runs = self.runs.iter().filter(|(_, run)| names(run)).map(|(key, _)| key);
+        tasks.chain(runs).cloned().collect()
+    }
+
+    /// A page went from here to where it stands now. What is known of it by its versions alone goes along.
+    fn leave(&mut self, address: &Address, now: &Key) {
+        // Whether a yes counts can depend on when the page came to its place.
+        for key in [&address.key, now] {
+            self.forget_judged(key);
+        }
+        let Address { key, version: last, .. } = address;
+        if key == now {
+            return;
+        }
+        if let Some(of) = Review::decides(key) {
+            if self.decided.get(&of).is_some_and(|decision| decision.version <= *last) {
+                self.decided.remove(&of);
+            }
+            return;
+        }
+        // The task that made it is read again, and then tells it of the address of now.
+        if self.made.get(key).is_some_and(|(version, _)| version <= last) {
+            self.made.remove(key);
+        }
+        // Another page can stand here already. Its versions are later ones.
+        if self.versions.get(key).is_none_or(|version| version > last) {
+            return;
+        }
+        self.forget(key);
+        self.versions.remove(key);
+        for places in [&mut self.books, &mut self.bundles, &mut self.playbooks] {
+            places.remove(key);
+        }
+        if let Some(came) = self.came.remove(key) {
+            self.came.insert(now.clone(), came);
+        }
+    }
+
+    fn forget_judged(&mut self, key: &Key) {
+        self.looked_up.remove(key);
+        self.own.remove(key);
+        self.read.remove(key);
+        self.approved.remove(key);
+        self.handbooks.remove(key);
+    }
+
+    /// The task with each page where it stands now, given the commit that wrote this version of it.
+    pub fn task_now(&self, task: Task, commit: CommitId) -> Task {
+        self.names.task(task, commit)
+    }
+
+    /// Where the page stands that was at this address, if it left and nothing stands there now.
+    pub fn went(&self, key: &Key) -> Option<&Key> {
+        if self.versions.contains_key(key) { None } else { self.names.went(key).map(|page| &page.key) }
+    }
+
+    /// Where the answer to this question stands.
+    pub fn answer_to(&self, task: &Key) -> Option<Key> {
+        let question = self.tasks.get(task)?.question.as_ref()?;
+        Some(self.place_now(&question.answer(task)))
+    }
+
+    /// The same key, or where the page went that left it.
+    pub fn place_now(&self, key: &Key) -> Key {
+        self.went(key).unwrap_or(key).clone()
+    }
+
+    /// Takes in the newest version of a fact. Where it stands is known.
+    fn take(&mut self, record: Record) {
         self.forget(&record.key);
         if is_below(&record.key, Task::SCOPE) {
             if let Some(task) = Task::read(&record.fact) {
@@ -259,7 +372,7 @@ impl Index {
             self.take_decision(&record);
         } else if is_below(&record.key, Run::SCOPE) {
             if let Some(run) = Run::read(&record.fact) {
-                self.runs.insert(record.key, run);
+                self.runs.insert(record.key, self.names.run(run, record.commit));
             }
         } else if is_below(&record.key, Member::SCOPE) {
             let agent = record.key.as_str().strip_prefix("sys/").and_then(|name| Key::parse(name).ok());
@@ -300,7 +413,7 @@ impl Index {
         if let Some(asked) = self.asked_by.get_mut(&entry.asked_by) {
             asked.remove(&newest);
         }
-        if let Some(under) = entry.under.as_ref().and_then(|page| self.under.get_mut(page)) {
+        if let Some(under) = entry.under.as_ref().and_then(|page| self.under.get_mut(&page.key)) {
             under.remove(&newest);
         }
         if let Some(steps) = entry.step.as_ref().and_then(|step| self.steps.get_mut(&step.run)) {
@@ -325,6 +438,7 @@ impl Index {
 
     fn take_task(&mut self, record: Record, task: Task) {
         let Record { key, version, recorded_at, commit, .. } = record;
+        let task = self.task_now(task, commit);
         let age = (task.asked_at, task.number, key.clone());
         let newest = (Reverse(task.asked_at), task.number, key.clone());
         let over = matches!(task.state, State::Done | State::Dropped(_));
@@ -348,9 +462,9 @@ impl Index {
             let answer = under.answer.as_ref()?;
             Some((under.page.clone(), answer.by.clone(), answer.at, commit))
         });
-        let under = under.map(|under| under.page.key);
+        let under = under.map(|under| under.page);
         if let Some(page) = &under {
-            self.under.entry(page.clone()).or_default().insert(newest.clone());
+            self.under.entry(page.key.clone()).or_default().insert(newest.clone());
         }
         self.all.insert(newest);
         for Holder { by, instance, at } in &task.held_by {
@@ -383,6 +497,7 @@ impl Index {
             title: task.title,
             agent: task.agent,
             scope: task.scope,
+            bundle: task.question.as_ref().map(|question| self.names.link(&question.bundle)),
             question: task.question,
             step: task.step,
             under,
@@ -411,7 +526,8 @@ impl Index {
         let of = record.key.as_str().strip_prefix(REVIEWS).and_then(|rest| rest.strip_suffix("/decision"));
         let Some(of) = of.and_then(|of| Key::parse(of).ok()) else { return };
         let counts = by_a_person(record) && decides(record);
-        let about = Review::version_of(record, &of).filter(|_| counts);
+        let about =
+            self.names.about(&of, &record.fact.rests_on).filter(|_| counts).map(|about| about.version);
         let said = Review::read(&record.fact).and_then(Result::ok);
         let approves = counts && said.is_some_and(|said| said.act == Act::Approve);
         let by = record.by.person.clone();
@@ -420,6 +536,7 @@ impl Index {
     }
 
     fn take_fact(&mut self, record: Record) {
+        let id = record.id.filter(|_| !record.addresses.is_empty() || !record.before.is_empty());
         let Record { key, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
         if Tip::is_place(&key) {
@@ -446,6 +563,7 @@ impl Index {
                 folder,
                 file_of,
                 trashed: read.trashed,
+                id,
             };
             // A draft stands only with its task, and how a collection is shown is no page. So neither is news.
             if !is_draft(&key) && !is_views(&key) {
@@ -706,7 +824,7 @@ impl Index {
         let above =
             std::iter::successors(self.tasks.get(task), |entry| self.tasks.get(entry.parent.as_ref()?));
         // Each parent is older than its child, but a store can be changed by hand.
-        above.take(MOST_DEPTH as usize + 2).find_map(|entry| Some(&entry.question.as_ref()?.bundle.key))
+        above.take(MOST_DEPTH as usize + 2).find_map(|entry| Some(&entry.bundle.as_ref()?.key))
     }
 
     /// The newest version of a fact, as far as this was read.
@@ -717,6 +835,11 @@ impl Index {
     /// `None` if the newest decision does not tell, because an older one can be about this draft.
     fn is_decided(&self, key: &Key, draft: &Draft) -> Option<bool> {
         let Some(decision) = self.decided.get(key) else { return Some(false) };
+        // Agents work by what stands here, and the yes is from before it came.
+        let came = self.names.page(key).and_then(came_to_power);
+        if decision.approves && came.is_some_and(|came| decision.commit <= came) {
+            return Some(false);
+        }
         if decision.about == Some(draft.version) {
             return Some(true);
         }

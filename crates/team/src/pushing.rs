@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
     Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Stands, State, Status,
-    Store, Task, Tip, Version, Write, mark,
+    Store, StoreError, Task, Tip, Version, Write, mark,
 };
 use serde_json::Value;
 
@@ -27,6 +27,7 @@ impl<S: Store> Team<S> {
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
+        let push = &self.led_on(push).await?;
         let edited;
         let (push, changes) = if push.edits.is_empty() {
             (push, Vec::new())
@@ -51,6 +52,58 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// The same push with each page of its task at the address of now.
+    ///
+    /// Whoever took the task before a page moved knows only the address from then. All else is refused at an address that
+    /// a page left, or the work would land in a place that nobody looked at.
+    async fn led_on(&self, push: &Push) -> Result<Push, Error> {
+        let mut push = push.clone();
+        let held = match &push.held {
+            Some(held) => self.newest([held.task.clone()].into()).await?.remove(&held.task),
+            None => None,
+        };
+        let index = self.index();
+        let task = held.and_then(|record| Some((Task::read(&record.fact)?, record.commit)));
+        let task = task.map(|(task, commit)| (index.task_now(task.clone(), commit), task));
+        let now = |key: &Key| -> Result<Key, Error> {
+            if let Some((now, then)) = &task {
+                let is_place = |draft: &Drafted| draft.stands.is_none() && draft.place == *key;
+                if now.drafts.iter().any(is_place) {
+                    return Ok(key.clone());
+                }
+                if index.newest(key).is_some() && names(then, key) && !names(now, key) {
+                    return Err(Error::Invalid(format!(
+                        "the page that this task is about left `{key}`, and another one stands there now: nothing was \
+                         written. Read the task again, and name the page that you mean by its address of now"
+                    )));
+                }
+            }
+            match index.went(key) {
+                None => Ok(key.clone()),
+                Some(to) if task.as_ref().is_some_and(|(now, _)| names(now, to)) => Ok(to.clone()),
+                Some(to) => Err(StoreError::Moved { from: key.clone(), to: to.clone() }.into()),
+            }
+        };
+        for made in &mut push.artifacts {
+            made.key = now(&made.key)?;
+        }
+        for page in &mut push.edits {
+            page.key = now(&page.key)?;
+        }
+        for fact in &mut push.facts {
+            let key = fact.get("key").and_then(Value::as_str).and_then(|key| Key::parse(key).ok());
+            if let Some(key) = key {
+                fact["key"] = Value::from(now(&key)?.as_str());
+            }
+        }
+        for used in &mut push.used {
+            *used = index.names.link(used);
+        }
+        let stays = std::mem::take(&mut push.stays).into_iter();
+        push.stays = stays.map(|(key, why)| Ok((now(&key)?, why))).collect::<Result<_, Error>>()?;
+        Ok(push)
     }
 
     /// Checks what can be checked without the store, and reads the facts.
@@ -322,6 +375,15 @@ impl<S: Store> Team<S> {
         let existed = self.existing(&making.known).await?;
         Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, held }))
     }
+}
+
+/// Whether a task takes in this page, locks it, or has given or promised it.
+fn names(task: &Task, page: &Key) -> bool {
+    let step = task.step.iter().flat_map(|step| step.reads.iter().chain(&step.gives));
+    let keys = task.inputs.iter().map(|input| &input.key).chain(&task.locks).chain(step);
+    let keys = keys.chain(task.gives.iter().map(|wanted| &wanted.key));
+    let links = task.outputs.iter().chain(&task.earlier).chain(&task.tips.learned);
+    keys.chain(links.map(|link| &link.key)).any(|key| key == page)
 }
 
 /// Refuses the end of a task while a result is missing that whoever asked had named, unless the note speaks of it. A note

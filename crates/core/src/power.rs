@@ -21,7 +21,7 @@ pub fn has_power(key: &Key) -> bool {
 
 /// The commit that brought a fact to the place with power where it stands now. A yes from then or before does not count
 /// there. `newest` is its newest version.
-pub(crate) fn came_to_power(newest: &Record) -> Option<CommitId> {
+pub fn came_to_power(newest: &Record) -> Option<CommitId> {
     let last = newest.addresses.last()?;
     has_power(&last.to).then_some(last.commit)
 }

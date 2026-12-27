@@ -141,6 +141,37 @@ The one that passes says that facts of an earlier program stay as they are. The 
 test result: FAILED. 14 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.05s
 ```
 
+**7.1, moves in a team.** The new tests against the team that refused every move, `cargo test -p factkeep-team --test moving memory`. Each said "moves a fact, and a team does not let that through yet":
+
+```text
+test a_decision_does_not_move_alone::memory ... ok
+test a_claim_locks_the_page_where_it_stands::memory ... FAILED
+test a_new_task_names_a_page_by_an_old_address::memory ... FAILED
+test a_page_moves_with_all_that_belongs_to_it::memory ... FAILED
+test a_new_page_gets_no_yes_of_the_old_one::memory ... FAILED
+test a_page_that_left_the_scope_is_outside::memory ... FAILED
+test a_move_needs_the_right_at_both_addresses::memory ... FAILED
+test a_draft_does_not_replace_a_page_that_moved::memory ... FAILED
+test a_no_after_the_move_opens_the_task::memory ... FAILED
+test a_moved_no_opens_nothing_again::memory ... FAILED
+test a_question_stays_under_its_page::memory ... FAILED
+test a_result_comes_back_after_the_move::memory ... FAILED
+test a_result_waits_for_its_yes_after_the_move::memory ... FAILED
+test a_task_holds_its_page::memory ... FAILED
+test a_task_means_the_page_of_its_time::memory ... FAILED
+test a_task_works_on_the_page_where_it_stands::memory ... FAILED
+test a_tip_keeps_what_it_did::memory ... FAILED
+test a_write_to_an_old_address_names_the_new_one::memory ... FAILED
+test an_agent_moves_only_its_own_proposals::memory ... FAILED
+test nobody_without_a_yes_takes_a_rule_away::memory ... FAILED
+test the_journal_names_the_page_of_now::memory ... FAILED
+test what_belongs_to_a_page_is_not_left_behind::memory ... FAILED
+test what_belongs_to_the_team_does_not_move::memory ... ok
+test result: FAILED. 2 passed; 21 failed; 0 ignored; 0 measured; 46 filtered out; finished in 0.47s
+```
+
+The two that pass ask only for refusals. The breaks below show what they hold. The tests for a run of a playbook, for a bundle and over HTTP were written after the code, so they have no red run.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -214,7 +245,7 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | --- | --- |
 | A step along the moves goes past the view, in the common rules or in SQLite | At first by no test in SQLite, and in memory only by a read by id. Now by `says_in_a_history_where_a_fact_went`, which reads by the oldest name between two moves |
 | A step back along the moves goes past the view | the same: a view of before named an address that came later |
-| A move, a left address or a recipe comes in from outside | `no_key_moves_a_page`, for each of the three |
+| A move, a left address or a recipe comes in from outside | `no_key_moves_a_page`, for each of the three, until 7.1. Now `a_move_goes_around_no_right` for a move, and `no_key_brings_a_recipe` |
 | A copy to an edge looks only at the key of now, or only at those of before | `a_page_that_moved_stops_the_copy`, until 7.4 took its place |
 
 **Moving by command.** 23 breaks in `crates/app`, one at a time. 19 were noticed at once: comments that stay behind or go along from the page below, an agent that moves into or out of a place with power or a page with a yes, a move that does not say what needs a new yes or is still stale, a place that moves into itself, a lock that nobody looks at, a write that leads on, an address taken without the word, a source kept under an old name, a needless version for a new spelling, an old name that finds nothing, a public view that forgets who stood there or shows later versions, `explain` by the key, and `init` that switches renames on always or never. The others now have a test:
@@ -231,6 +262,27 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | Broken | Noticed by |
 | --- | --- |
 | The recipe of a version stays behind | `a_copy_takes_every_move_along`, after two of its pages got a recipe |
+
+**Moves in a team, 7.1.** 56 breaks in `crates/team`, one at a time. 39 were noticed at once: an agent or a person without `approve` that moves a page with a yes or a rule, comments and views that stay behind, a decision that moves alone, to another page or with other words, locks that hold only one address, tasks, runs, tips, questions and the journal that name the old address, a yes that counts for the new page, a page judged where it is not, a draft that replaces the page that moved, and a push that leads on where it must not. Nine more now have a test:
+
+| Broken | Noticed by |
+| --- | --- |
+| A comment comes at the moment of the move and stays behind | `a_comment_that_comes_during_a_move_goes_along`, before each call to the store in turn |
+| A result that was refused has its old address | `a_no_after_the_move_opens_the_task`, after a second move |
+| A draft that stands is named at its old place | `a_draft_that_stands_is_named_where_it_went`, new |
+| An old yes counts for the inbox once the page is in the handbook | `a_yes_from_before_waits_again_among_the_rules`, new |
+| A key where nothing stands leads on to the page that left, or the store hears that nothing ever stood there | `a_second_page_leaves_the_address_too`, new, for both |
+| A push reaches the page that stands there now | `a_result_for_an_address_that_was_given_away_is_refused`, new |
+| A run starts with the old name of a page | `a_run_goes_on_after_a_move` |
+| The file that a page is counts as a new one after a move | `only_the_keeper_says_which_file_a_page_is` |
+
+Eight break nothing that a test of the team can see:
+
+- A recipe that passes is noticed over HTTP, by `no_key_brings_a_recipe`.
+- Two hold because a decision that moves names its page at the old address, so no rule for a new decision finds it.
+- Two hold because a second check refuses the same: what belongs to Factkeep does not move, and a comment is not settled where it is not. The first one only says it better.
+- A page never comes back to an address that another one took, so its first and its last departure lead to the same page.
+- The task that made a page is read again after a move. The code that carried it over did nothing and is gone. So is a second check that an agent has no right to approve.
 
 ## Green
 
@@ -266,7 +318,7 @@ Totals: 35 passed, 0 failed (35 items)
 verify passed
 ```
 
-**Moves and the team.** Until part 7, a team and a server refuse every write that moves a fact, takes an address that was left, or brings a recipe. `stays` in `crates/team/src/writing.rs` names each field of a write, so a new field does not compile before someone has decided about it. The same holds in `crates/app/src/change.rs`.
+**Moves and the team.** Until 7.1, a team and a server refused every write that moves a fact, takes an address that was left, or brings a recipe. `stays` in `crates/team/src/writing.rs` named each field of a write, so a new field does not compile before someone has decided about it. The same holds in `crates/app/src/change.rs`.
 
 **Files of the program before.** A program built from `c0e629b` wrote a SQLite file and a vault: 10 commits, 150 facts in one of them, a renamed fact, a page, public dates, and in the vault a note by hand that nobody committed. That program and this one then answered the same 136 questions about each, also as of a date and public by a date. Nothing differed but the id. The vault has the same commits after it. The program before refuses the new SQLite file and says to update.
 
@@ -286,7 +338,17 @@ The check `page links` has 42 lines left in 19 files. They are in the app, the r
 
 A copy refuses, before it writes anything, a page that was new at an address outside the scope which another page had left. It begins with a version above 1 there, and no store takes that number without the page before it.
 
+**7.1.** `cargo test -p factkeep-team --test moving`: 28 tests, each over memory, SQLite and a vault, all pass. After each move, a team that followed along says the same as one that begins now: the board, the day, the tips, the journal and what waits for people. Over HTTP, `a_move_goes_around_no_right` tries seven moves with the key of an agent, and one of a page in another space.
+
+- A page that ever got a yes, or that stands where agents work by it, moves only with the right to approve. That holds for a person too.
+- The place that a draft asked for can have been left by another page since. Then a person names a place, and nothing is replaced.
+- Six lines in `page links` compare addresses after both were led on. They have a list of their own, `OF_NOW`. The other list has no line of the team any more.
+
+With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 423 ignored. The one is `a_vault_with_a_folder_sys_can_be_used`. Since part 5 a vault takes a move that the scenario "A vault already has a folder sys" says it refuses. The scenario waits for an answer. Clippy and `cargo xtask check` pass.
+
 ## Not run
 
+- `cargo xtask verify` as a whole and the walks were not run after 7.1.
+- A claim, or the first comment on a page, can come at the very moment of a move, after its own look at the page. The store follows a key that is only read, so it does not refuse. No test covers that order.
 - Nothing here ran on Linux or Windows.
 - An edge does not notice if a page that is outside its scope now cannot be read at the ledger.

@@ -206,7 +206,8 @@ impl<S: Store> Team<S> {
         let (now, index) = (self.now(), self.index());
         let missing = || Error::NotFound(key.clone());
         let line = index.line(key, now).ok_or_else(missing)?;
-        let task = versions.into_iter().next_back().ok_or_else(missing)?.1;
+        let (record, task) = versions.into_iter().next_back().ok_or_else(missing)?;
+        let task = index.task_now(task, record.commit);
         let lines = |keys: Vec<Key>| -> Vec<Line> {
             keys.iter().filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
         };
@@ -381,13 +382,12 @@ impl<S: Store> Team<S> {
             }
         }
         // A file that gets its old text back is no change, so nothing else would tell.
-        let lost = self.index().unreadable();
-        if !lost.is_empty() {
-            let (found, _) = self.readable(lost).await?;
-            let mut index = self.index();
-            for record in found.into_values() {
-                index.take(record);
-            }
+        let mut again = self.index().unreadable();
+        // Nor does a task change when a page moves that it names.
+        again.extend(self.index().behind());
+        if !again.is_empty() {
+            let (found, _) = self.readable(again).await?;
+            self.index().take_all(found.into_values().collect());
         }
         // Whether the next step is ready depends on what people decided about the artifacts of this one.
         let judged = self.index().judged();
@@ -470,7 +470,27 @@ impl<S: Store> Team<S> {
     pub(crate) async fn newest(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Record>, Error> {
         let keys: Vec<Key> = keys.into_iter().collect();
         let found = self.store.get_many(&keys, At::Latest).await?;
-        Ok(found.into_iter().flatten().map(|record| (record.key.clone(), record)).collect())
+        let found = keys.into_iter().zip(found).filter_map(|(key, record)| Some((key, record?)));
+        Ok(found.filter(|(key, record)| record.key == *key).collect())
+    }
+
+    /// Every version of what stands at each of these addresses. A page that left one is not there any more, although a
+    /// store leads on to it: nobody here may take it for what they asked for.
+    pub(crate) async fn history(&self, keys: &[Key]) -> Result<Vec<Vec<Record>>, StoreError> {
+        let mut histories = self.store.history(keys, At::Latest).await?;
+        for (key, versions) in keys.iter().zip(&mut histories) {
+            if versions.last().is_some_and(|newest| newest.now() != key) {
+                versions.clear();
+            }
+            // A store names each version by the address where it was written.
+            versions.iter_mut().for_each(|record| record.key.clone_from(key));
+        }
+        Ok(histories)
+    }
+
+    /// The task that a record holds, with each page where it stands now.
+    pub(crate) fn task_in(&self, record: &Record) -> Option<Task> {
+        Task::read(&record.fact).map(|task| self.index().task_now(task, record.commit))
     }
 
     /// The same, without those that nobody can read, which are named.
@@ -494,9 +514,10 @@ impl<S: Store> Team<S> {
     }
 
     pub(crate) async fn read_task(&self, key: &Key) -> Result<(Version, Task), Error> {
+        self.refresh().await?;
         let found = self.newest([key.clone()].into()).await?.remove(key);
         let task = found.filter(|record| is_below(&record.key, Task::SCOPE));
-        let task = task.and_then(|record| Task::read(&record.fact).map(|task| (record.version, task)));
+        let task = task.and_then(|record| Some((record.version, self.task_in(&record)?)));
         task.ok_or_else(|| Error::NotFound(key.clone()))
     }
 
@@ -506,6 +527,18 @@ impl<S: Store> Team<S> {
         line.map(|shown| shown.line).ok_or_else(|| Error::NotFound(key.clone()))
     }
 
+    /// The same expectations in the words of a store. Where a page left an address, nothing stands for a team, and a
+    /// store still names the version of that page, unless something is written there.
+    pub(crate) fn as_the_store_sees(&self, writes: &[Write], mut expected: Vec<Expected>) -> Vec<Expected> {
+        let index = self.index();
+        for one in expected.iter_mut().filter(|one| one.version.is_none()) {
+            if !writes.iter().any(|write| write.key == one.key) {
+                one.version = index.names.went(&one.key).map(|page| page.version);
+            }
+        }
+        expected
+    }
+
     /// Writes all of it, or gives `None` if something moved since it was read.
     pub(crate) async fn commit(
         &self,
@@ -513,6 +546,7 @@ impl<S: Store> Team<S> {
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Option<Committed>, Error> {
+        let expected = self.as_the_store_sees(&writes, expected);
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),
             done => Ok(Some(done?)),

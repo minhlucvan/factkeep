@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{CommitId, Dependency, Folder, Key, State, Version};
+use factkeep_contract::{CommitId, Dependency, FactId, Folder, Key, State, Version};
 use factkeep_core::is_stuck;
 
 use super::{Draft, Entry, Index, Page};
@@ -189,6 +189,12 @@ impl Index {
         let upto = self.looked(seen);
         let unsure = self.since(upto).filter(|(.., was_here)| was_here.is_none());
         (upto, unsure.map(|(key, ..)| key.clone()).collect())
+    }
+
+    /// What to read to learn whether this page was here at an earlier commit. Its address can have been that of another one.
+    pub fn at_any_time(&self, key: &Key) -> Key {
+        let id = self.pages.get(key).and_then(|page| page.id.as_ref());
+        id.map_or_else(|| key.clone(), FactId::address)
     }
 
     /// Whether this page was here at that commit. That never changes, so nobody looks it up again.

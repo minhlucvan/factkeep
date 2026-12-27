@@ -12,6 +12,7 @@ use factkeep_contract::{
 use crate::Error;
 use crate::day::came_from;
 use crate::index::is_below;
+use crate::index::names::Names;
 use crate::placing::is_draft;
 use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, Who};
 use crate::team::{Team, is_ours};
@@ -76,6 +77,33 @@ struct Change {
     folder: Option<Key>,
 }
 
+impl Entry {
+    /// The same act with each page at its address of now.
+    fn now(&self, names: &Names) -> Self {
+        let link = |at: &Dependency| names.link(at);
+        let all = |all: &[Change]| {
+            let now = |change: &Change| Change {
+                at: link(&change.at),
+                task: change.task.clone(),
+                folder: change.folder.clone(),
+            };
+            all.iter().map(now).collect()
+        };
+        let what = match &self.what {
+            What::Ended(at) => What::Ended(at.clone()),
+            What::Asked(at) => What::Asked(at.clone()),
+            What::Learned(at) => What::Learned(link(at)),
+            What::Changed(changes) => What::Changed(all(changes)),
+            What::Trashed(changes) => What::Trashed(all(changes)),
+            What::Views(at) => What::Views(link(at)),
+            What::Said { about, act, words } => {
+                What::Said { about: link(about), act: *act, words: words.as_ref().map(link) }
+            }
+        };
+        Self { commit: self.commit, place: self.place, at: self.at, by: self.by.clone(), what }
+    }
+}
+
 /// What one commit did, sorted by what it is.
 struct Commit {
     at: Timestamp,
@@ -97,6 +125,8 @@ impl<S: Store> Team<S> {
             return Err(Error::Invalid(format!("a limit of {limit} cannot be used: give 1 to {MOST}")));
         }
         let before = ask.before.as_deref().map(place).transpose()?;
+        // Before the log, which then names each page as the index does.
+        self.refresh().await?;
         let mut log = self.log.lock().await;
         self.go_on(&mut log).await?;
         let is_wanted = |entry: &&Entry| {
@@ -108,6 +138,11 @@ impl<S: Store> Team<S> {
         let has_more = shown.len() > limit;
         shown.truncate(limit);
         let next = shown.last().filter(|_| has_more).map(|last| format!("{}-{}", last.commit.0, last.place));
+        // A page can have moved since the log named it.
+        let shown: Vec<Entry> = {
+            let index = self.index();
+            shown.into_iter().map(|entry| entry.now(&index.names)).collect()
+        };
         let named: BTreeSet<Key> =
             shown.iter().flat_map(|entry| log.reads(entry)).map(|at| at.key.clone()).collect();
         let versions = self.versions_of(named).await?;
@@ -117,10 +152,11 @@ impl<S: Store> Team<S> {
                 keepers.insert(folder.clone(), self.ever_kept(folder).await?);
             }
         }
-        let entries = shown.into_iter().filter_map(|entry| {
+        let index = self.index();
+        let entries = shown.iter().filter_map(|entry| {
             // Anyone can write the same bytes again. Only who keeps the folder brings them from there.
             let folder = log.folder(entry).filter(|folder| keepers[*folder].contains(&entry.by)).cloned();
-            Some(JournalEntry { folder, ..log.in_words(entry, &versions)? })
+            Some(JournalEntry { folder, ..log.in_words(entry, &versions, &index.names)? })
         });
         let entries = entries.collect();
         Ok(Journal { entries, next })
@@ -131,7 +167,9 @@ impl<S: Store> Team<S> {
         let (news, upto) = self.news(log.upto, |record| counts(&record.key)).await?;
         let keys = news.into_iter().map(|record| record.key).collect();
         let mut commits: BTreeMap<CommitId, Commit> = BTreeMap::new();
-        for versions in self.versions_of(keys).await?.values() {
+        let all = self.versions_of(keys).await?;
+        let index = self.index();
+        for versions in all.values() {
             let mut before = None;
             for record in versions {
                 // What came after this reading is for the next one.
@@ -139,6 +177,7 @@ impl<S: Store> Team<S> {
                     commits.entry(record.commit).or_insert_with(|| Commit::of(record)).take(
                         record,
                         before,
+                        &index.names,
                         &mut log.ended,
                     );
                 }
@@ -203,7 +242,13 @@ impl Commit {
         }
     }
 
-    fn take(&mut self, record: &Record, before: Option<&Record>, ended: &mut HashMap<Key, CommitId>) {
+    fn take(
+        &mut self,
+        record: &Record,
+        before: Option<&Record>,
+        names: &Names,
+        ended: &mut HashMap<Key, CommitId>,
+    ) {
         if is_below(&record.key, Task::SCOPE) {
             let Some(task) = Task::read(&record.fact) else { return };
             let state = before.and_then(|before| Task::read(&before.fact)).map(|task| task.state);
@@ -220,7 +265,7 @@ impl Commit {
         } else if Review::is_review_key(&record.key) {
             let Some(Ok(said)) = Review::read(&record.fact) else { return };
             let Some(about) = record.fact.rests_on.first() else { return };
-            let known = self.said.entry(about.clone()).or_default();
+            let known = self.said.entry(names.link(about)).or_default();
             match said.act {
                 // A comment that someone settled has a new version, and says nothing new.
                 Act::Comment if before.is_some() => {}
@@ -304,7 +349,12 @@ impl Log {
         }
     }
 
-    fn in_words(&self, entry: &Entry, versions: &BTreeMap<Key, Vec<Record>>) -> Option<JournalEntry> {
+    fn in_words(
+        &self,
+        entry: &Entry,
+        versions: &BTreeMap<Key, Vec<Record>>,
+        names: &Names,
+    ) -> Option<JournalEntry> {
         let read =
             |at: &Dependency| versions.get(&at.key)?.iter().find(|record| record.version == at.version);
         let new = |act, title| JournalEntry {
@@ -323,7 +373,7 @@ impl Log {
         Some(match &entry.what {
             What::Ended(at) => {
                 let record = read(at)?;
-                let task = Task::read(&record.fact)?;
+                let task = names.task(Task::read(&record.fact)?, record.commit);
                 let under = task.under.as_ref().map(|under| under.page.key.clone());
                 let answered = task.under.and_then(|under| Some((under.page, under.answer?)));
                 let (words, pages) = match answered {
@@ -342,7 +392,7 @@ impl Log {
             }
             What::Asked(at) => {
                 let record = read(at)?;
-                let task = Task::read(&record.fact)?;
+                let task = names.task(Task::read(&record.fact)?, record.commit);
                 let State::Waiting(question) = task.state else { return None };
                 let pages = task.outputs;
                 let task_key = Some(at.key.clone());

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Wanted, Write,
+    Dependency, Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Wanted, Write,
 };
 use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
 use serde_json::Value;
@@ -150,6 +150,8 @@ impl<S: Store> Team<S> {
         origin: Option<Origin>,
         belongs: Option<&Key>,
     ) -> Result<Making, Error> {
+        self.refresh().await?;
+        let new = &self.all_led_on(new);
         let now = self.now();
         let keys =
             keys(who, new, origin.as_ref().and_then(|origin| origin.key.as_ref()), now, self.next_request())?;
@@ -305,6 +307,23 @@ impl<S: Store> Team<S> {
             )));
         }
         Ok(making)
+    }
+
+    /// The same tasks with each page at its address of now. Whoever asks may know it by an earlier one.
+    fn all_led_on(&self, new: &[NewTask]) -> Vec<NewTask> {
+        let index = self.index();
+        let mut new = new.to_vec();
+        for task in &mut new {
+            for input in &mut task.inputs {
+                input.key = match input.version {
+                    Some(version) => index.names.link(&Dependency { key: input.key.clone(), version }).key,
+                    None => index.place_now(&input.key),
+                };
+            }
+            let gives = task.gives.iter_mut().map(|wanted| &mut wanted.key);
+            gives.chain(&mut task.locks).for_each(|key| *key = index.place_now(key));
+        }
+        new
     }
 
     /// Where the tasks that existed before stand now.

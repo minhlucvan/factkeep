@@ -125,56 +125,43 @@ fn an_agent_only_proposes() {
     server.tool(&person, "write", &changes).unwrap();
 }
 
-/// Until the server looks at the rights at both addresses, no key moves a page.
+/// Until the server looks at what a recipe holds, no key brings one: it could hold a login. A move is in `attacks.rs`.
 #[test]
-fn no_key_moves_a_page() {
+fn no_key_brings_a_recipe() {
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    server.write(&person, "rules/house", &json!(1), "supported").is(200);
-    let mut to = commit("desk/house", &json!(1), "proposed");
-    to["writes"][0]["from"] = json!("rules/house");
-    to["expected"].as_array_mut().unwrap().push(json!({"key": "rules/house", "version": 1}));
-    for key in [&agent, &person] {
-        server.post(key, "/v1/store/commit", &to).is(403).refused(403, "forbidden");
-    }
-    let found = server.post(&person, "/v1/store/get", &json!({"keys": ["rules/house", "desk/house"]})).json();
-    assert_eq!(found["records"][0]["key"], "rules/house", "{found}");
-    assert_eq!(found["records"][1], Value::Null, "{found}");
-    // Nor does one bring a recipe, which could hold a login, or take an address that another page left.
-    let recipe = json!({"how": "query", "words": "password=invented", "ran": {"commit": 1}});
-    let more = [("from", json!("desk/own")), ("anew", json!(true)), ("made", recipe)];
     server.write(&agent, "desk/own", &json!(1), "proposed").is(200);
-    for (field, value) in &more {
-        let mut to = commit("desk/new", &json!(1), "proposed");
-        to["writes"][0][field] = value.clone();
-        if *field == "from" {
-            to["expected"].as_array_mut().unwrap().push(json!({"key": "desk/own", "version": 1}));
-        }
-        for key in [&agent, &person] {
+    let recipe = json!({"how": "query", "words": "password=invented", "ran": {"commit": 1}});
+    for key in [&agent, &person] {
+        for from in [None, Some("desk/own")] {
+            let mut to = commit("desk/new", &json!(1), "proposed");
+            to["writes"][0]["made"] = recipe.clone();
+            if let Some(from) = from {
+                to["writes"][0]["from"] = json!(from);
+                to["expected"].as_array_mut().unwrap().push(json!({"key": from, "version": 1}));
+            }
             let answer = server.post(key, "/v1/store/commit", &to);
-            assert!((400..500).contains(&answer.status), "{field}: {}", answer.text());
-            assert!(
-                answer.text().contains("yet"),
-                "{field} was refused for another reason: {}",
-                answer.text()
-            );
-            // The tool has no such field, in the change or beside its value.
+            assert!((400..500).contains(&answer.status), "{}", answer.text());
+            assert!(answer.text().contains("recipe"), "refused for another reason: {}", answer.text());
+            assert!(!answer.text().contains("password"), "{}", answer.text());
+        }
+        // The tool has no such field, in the change or beside its value. Nor one that moves a page.
+        for (field, value) in [("made", recipe.clone()), ("from", json!("desk/own")), ("anew", json!(true))] {
             let mut flat = json!({"key": "desk/new", "value": 1, "kind": "observed"});
             flat[field] = value.clone();
             let mut deep = json!({"key": "desk/new", "value": 1, "kind": "observed", "set": {}});
-            deep["set"][field] = value.clone();
+            deep["set"][field] = value;
             for change in [flat, deep] {
                 let refused = server.tool(key, "write", &json!({"changes": [change]})).unwrap_err();
                 assert!(!refused.to_string().contains("password"), "{field}: {refused}");
             }
         }
-        let keys = json!({"keys": ["desk/own", "desk/new"]});
-        let found = server.post(&person, "/v1/store/get", &keys).json();
-        assert_eq!(found["records"][0]["key"], "desk/own", "{field}: {found}");
-        assert_eq!(found["records"][1], Value::Null, "{field}: {found}");
     }
+    let found = server.post(&person, "/v1/store/get", &json!({"keys": ["desk/own", "desk/new"]})).json();
+    assert_eq!(found["records"][0]["key"], "desk/own", "{found}");
+    assert_eq!(found["records"][1], Value::Null, "{found}");
 }
 
 /// Scenario: server: Someone writes under another name

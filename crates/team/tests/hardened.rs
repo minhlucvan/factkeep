@@ -27,7 +27,7 @@ over_both! {
     a_circle_of_full_keys
     past_a_lock
     a_plain_write
-    a_plain_move
+    an_id_leads_around_nothing
     dropped_while_working
     answered_while_late
     the_third_claim_ended
@@ -209,9 +209,8 @@ fn a_plain_write<S: Store>(world: World<S>) {
     assert!(refused.unwrap_err().to_string().contains("the file is missing"));
 }
 
-/// Until the team looks at both addresses of a move, it lets none through. Else an agent takes a page out of a place that
-/// it may not touch, or from under the lock of another.
-fn a_plain_move<S: Store>(world: World<S>) {
+/// The id of a page is no way around the scope of a task or a lock. What a move may do stands in `moving.rs`.
+fn an_id_leads_around_nothing<S: Store>(world: World<S>) {
     for name in ["rules/house", "report"] {
         let write = Write::new(key(name), fact(json!(1), Status::Proposed));
         let expected = vec![Expected { key: key(name), version: None }];
@@ -222,26 +221,6 @@ fn a_plain_move<S: Store>(world: World<S>) {
     let me = agent("writer");
     world.claim(&me).unwrap();
     let before = world.last();
-    let move_it = |from: &str, to: &str| {
-        let write = Write::new(key(to), world.get(from).unwrap().fact).moved_from(key(from));
-        let expected = [(from, Some(Version(1))), (to, None)];
-        let expected = expected.map(|(name, version)| Expected { key: key(name), version }).to_vec();
-        (vec![write], expected)
-    };
-    // The new address is in the scope of the task, and the old one is not. The next page is locked.
-    for (who, from, to) in
-        [(&me, "rules/house", "desk/house"), (&other(), "report", "free"), (&ana(), "report", "free")]
-    {
-        let (writes, expected) = move_it(from, to);
-        let refused = block_on(world.team.write(who, writes, expected));
-        assert!(matches!(refused, Err(Error::Invalid(_))), "{from}: {refused:?}");
-    }
-    let (writes, expected) = move_it("report", "free");
-    let by = Author { person: Some("ana".into()), ..Author::default() };
-    let refused = block_on(world.team.write_sealed(&ana(), writes, expected, by));
-    assert!(matches!(refused, Err(Error::Invalid(_))), "{refused:?}");
-
-    // Nor does the id lead around the scope or the lock.
     for (who, name) in [(&me, "rules/house"), (&other(), "report"), (&ana(), "report")] {
         let id = world.get(name).unwrap().id.unwrap().address();
         for write in [
@@ -553,7 +532,7 @@ fn without_the_team<S: Store>(world: World<S>) {
         for refused in [
             block_on(facts.set(key("report"), Version(1), two(), dry_run)).map(drop_it),
             block_on(facts.add(key("fresh"), two(), dry_run)).map(drop_it),
-            block_on(facts.rename(&key("report"), &key("moved"), dry_run)).map(drop_it),
+            block_on(facts.rename(&key("report"), &key("moved"), false, dry_run)).map(drop_it),
         ] {
             let refused = refused.unwrap_err();
             assert_eq!(refused.report().code, "locked");

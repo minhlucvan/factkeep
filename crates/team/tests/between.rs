@@ -1007,3 +1007,37 @@ fn a_no_to_a_plain_task_never_crosses() {
         open,
     );
 }
+
+/// Scenario: identity: A page with comments moves
+#[test]
+fn a_comment_that_comes_during_a_move_goes_along() {
+    let say = |act| Judge {
+        key: key("plan"),
+        saw: Version(1),
+        act,
+        text: "June is missing".into(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    for act in [Judged::Comment, Judged::Approve] {
+        at_every_call(
+            |world| {
+                let push = Push { artifacts: vec![made("plan", None, "one")], ..nothing(None) };
+                world.push(&agent("writer"), &push).unwrap();
+                world.plan("plan", "archive/plan")
+            },
+            |team, (writes, expected)| {
+                drop(block_on(team.write(&common::ana(), writes.clone(), expected.clone())));
+            },
+            move |world, _| drop(block_on(world.team.review(&common::ana(), &say(act))).unwrap()),
+            |world, _| {
+                let now = world.get("plan").unwrap().key;
+                let other = if now == key("plan") { "archive/plan" } else { "plan" };
+                assert_eq!(world.beside(other).len(), 0, "the page is at `{now}`");
+                assert!(!world.beside(now.as_str()).is_empty());
+            },
+        );
+    }
+}

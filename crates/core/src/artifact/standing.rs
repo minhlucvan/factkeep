@@ -97,7 +97,7 @@ fn decided(decision: &Record, of: &Record) -> Option<(Act, Version)> {
 
 /// The version of a fact that a decision or a comment is about, wherever the fact stood when someone wrote it. `newest` is
 /// the newest version of the fact that is known. One above it is named too: someone knew more.
-pub(crate) fn about(review: &Record, newest: &Record) -> Option<Version> {
+pub fn about(review: &Record, newest: &Record) -> Option<Version> {
     let is_later = |link: &&Dependency| link.key == *newest.now() && link.version > newest.version;
     let mut links = review.fact.rests_on.iter();
     links.find(|link| newest.meant_by(link) == Meant::This || is_later(link)).map(|link| link.version)

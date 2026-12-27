@@ -1,9 +1,11 @@
 //! The rules for every write that is no push: who may write what, and what is locked.
 
+use std::collections::BTreeSet;
+
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Fact, Folder, Key, Lock, Review, Status, Store,
-    StoreError, Tip, Write, belongs_to_tasks, mark,
+    Act, Artifact, Author, Committed, Edge, Expected, Folder, Key, Lock, Review, Status, Store, StoreError,
+    Tip, Write, belongs_to_tasks, mark,
 };
 
 use crate::Error;
@@ -39,8 +41,7 @@ impl<S: Store> Team<S> {
         let by = Author { session: Some(session.to_owned()), ..author(who) };
         self.may_work(who, "writing a fact").await?;
         for write in &writes {
-            let (key, fact) = stays(write)?;
-            self.may_write(who, key, fact)?;
+            no_recipe(write)?;
         }
         if let Some(lock) = expected.iter().find(|one| is_below(&one.key, Lock::SCOPE)) {
             return Err(Error::Invalid(format!(
@@ -48,9 +49,20 @@ impl<S: Store> Team<S> {
                 lock.key
             )));
         }
-        let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
+            let moves = self.moves(who, &writes).await?;
+            for write in &writes {
+                self.may_write(who, write, moves.same.contains(&write.key))?;
+            }
+            // What goes along with a page is in no scope of its own, and its page is.
+            let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
+            let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
+            let keys: BTreeSet<Key> = keys.chain(moves.places.iter().cloned()).collect();
+            let keys: Vec<Key> = keys.into_iter().collect();
+            all.extend(
+                moves.unmoved.into_iter().filter(|one| !expected.iter().any(|own| own.key == one.key)),
+            );
             let grips = self.in_scope(who, &keys, None).await?;
             // Whoever wrote this may expect another version of the task, and must hear if it moved.
             let grips = grips.into_iter().filter(|grip| !expected.iter().any(|one| one.key == grip.key));
@@ -73,9 +85,13 @@ impl<S: Store> Team<S> {
         by: Author,
     ) -> Result<Committed, Error> {
         self.may(who, Role::Approve, "writing a decision")?;
-        writes.iter().try_for_each(|write| stays(write).map(|_| ()))?;
+        writes.iter().try_for_each(no_recipe)?;
         for _ in 0..ROUNDS {
-            if let Some(done) = self.with_noes(who, &writes, &expected, expected.clone(), &by).await? {
+            let mut all = expected.clone();
+            let moves = self.moves(who, &writes).await?;
+            let more = self.unlocked(&moves.places, None).await?.into_iter().chain(moves.unmoved);
+            all.extend(more.filter(|one| !expected.iter().any(|own| own.key == one.key)));
+            if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
                 return Ok(done);
             }
         }
@@ -98,7 +114,10 @@ impl<S: Store> Team<S> {
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let placed = self.placed_by(who, writes).await?;
         all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
-        let both = writes.iter().cloned().chain(opened).chain(placed.writes).collect();
+        let both: Vec<Write> = writes.iter().cloned().chain(opened).chain(placed.writes).collect();
+        // The caller speaks for itself. The rest is how the team sees it.
+        let own = all.split_off(expected.len());
+        all.extend(self.as_the_store_sees(&both, own));
         match self.store().commit(both, all, by.clone()).await {
             // Someone locked or freed one of them at the same moment, or a claim or a page changed.
             Err(StoreError::Conflict { key, .. }) if !known(&key) => Ok(None),
@@ -113,27 +132,31 @@ impl<S: Store> Team<S> {
     /// What the refusals among these writes do to the steps of runs.
     async fn noes(&self, who: &Who, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
         let (mut opened, mut unmoved) = (Vec::new(), Vec::new());
-        for write in writes {
-            let (key, fact) = stays(write)?;
+        // A decision that goes along with its page is no new one.
+        for Write { key, fact, .. } in writes.iter().filter(|write| write.from.is_none()) {
             let said = Review::read(fact).and_then(Result::ok);
             let Some(of) = Review::decides(key).filter(|_| said.is_some_and(|said| said.act == Act::Refuse))
             else {
                 continue;
             };
-            let Some(about) = fact.rests_on.iter().find(|one| one.key == of) else { continue };
+            self.refresh().await?;
+            let Some(about) = self.index().names.about(&of, &fact.rests_on) else { continue };
             // What the person said may be a comment beside the decision.
+            let is_about = |one: &Write| self.index().names.about(&of, &one.fact.rests_on);
             let comment = writes.iter().find(|one| {
                 let said = Review::read(&one.fact).and_then(Result::ok);
-                said.is_some_and(|said| said.act == Act::Comment) && one.fact.rests_on.contains(about)
+                said.is_some_and(|said| said.act == Act::Comment) && is_about(one).as_ref() == Some(&about)
             });
-            let no = self.no(who, about, &comment.map_or(fact, |one| &one.fact).text).await?;
+            let no = self.no(who, &about, &comment.map_or(fact, |one| &one.fact).text).await?;
             opened.extend(no.writes);
             unmoved.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
         }
         Ok((opened, unmoved))
     }
 
-    fn may_write(&self, who: &Who, key: &Key, fact: &Fact) -> Result<(), Error> {
+    /// `is_same` says that the write only moves this fact, so whoever makes it says nothing new.
+    fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
+        let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
@@ -141,7 +164,7 @@ impl<S: Store> Team<S> {
         if *key == Edge::key() {
             return invalid(format!("`{key}` says what a copy holds, and a server holds the original"));
         }
-        if role(who) < Role::Approve {
+        if role(who) < Role::Approve && !is_same {
             if Review::is_review_key(key) {
                 return self.may(who, Role::Approve, "writing a decision");
             }
@@ -213,20 +236,13 @@ impl<S: Store> Team<S> {
     }
 }
 
-/// The key and the fact of a write that does nothing else.
-///
-/// Every rule here looks at one address. So a write that moves a fact, takes an address that another fact left, or
-/// brings a recipe is refused until the rules look at all of it. The names stand here one by one, so that a new field
-/// of [`Write`] does not compile before someone has decided about it.
-pub(crate) fn stays(write: &Write) -> Result<(&Key, &Fact), Error> {
-    let Write { key, fact, from, anew, made } = write;
-    let more = match () {
-        () if from.is_some() => "moves a fact",
-        () if *anew => "takes an address that another fact left",
-        () if made.is_some() => "brings a recipe",
-        () => return Ok((key, fact)),
-    };
+/// Refuses a recipe, until the rules of a server look at one too.
+fn no_recipe(write: &Write) -> Result<(), Error> {
+    if write.made.is_none() {
+        return Ok(());
+    }
     Err(Error::Invalid(format!(
-        "the write of `{key}` {more}, and a team does not let that through yet: write the fact without it"
+        "the write of `{}` brings a recipe, and a team does not let that through yet: write the fact without it",
+        write.key
     )))
 }
