@@ -555,6 +555,9 @@
                     "asserted"
                   ]
                 },
+                "made": {
+                  "description": "How it was made, such as {\"how\": \"formula\", \"words\": \"spend / days\"}. Never put a login in"
+                },
                 "public_at": {
                   "description": "When anyone could have known it, such as 2026-12-25, if the source says so: never guess",
                   "type": "string"

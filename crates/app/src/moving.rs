@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, Expected, Folder, Key, Record, Review, Store, StoreError, Unreadable, Version, Write,
-    check_move, place_of_views,
+    Act, Artifact, At, Expected, Folder, FromFile, Key, Record, Review, Store, StoreError, Unreadable,
+    Version, Write, check_move, place_of_views,
 };
-use factkeep_core::{Sources, has_power};
+use factkeep_core::{Sources, has_power, rule_that_counts, takes_its_file_along};
 
 use crate::change::Plan;
 use crate::load::{Loaded, Wanted};
@@ -39,6 +39,7 @@ impl<S: Store> Facts<S> {
             is_free(&loaded, one)?;
         }
         self.may_move(&pages, &went).await?;
+        let files = self.files_along(&pages, &went).await?;
 
         let of: BTreeMap<&Key, &Key> = went.iter().map(|one| (&one.from, &one.to)).collect();
         let along = along(&loaded, &of)?;
@@ -60,7 +61,30 @@ impl<S: Store> Facts<S> {
         let needs_yes =
             needs_yes.filter(|(page, now)| approved(page) && (now.changed || has_power(&now.key)));
         let needs_yes = needs_yes.map(|(_, now)| now.key.clone()).collect();
-        Ok(Moved { along: along.len(), needs_yes, still_stale, written, went })
+        Ok(Moved { along: along.len(), needs_yes, still_stale, files, written, went })
+    }
+
+    /// The files outside that go along. Refuses a move that one of them could not follow.
+    async fn files_along(&self, pages: &[&Seen], went: &[Went]) -> Result<Vec<String>, Error> {
+        let mut rules: BTreeMap<Key, Option<Folder>> = BTreeMap::new();
+        let mut files = Vec::new();
+        for (page, Went { from, to }) in pages.iter().zip(went) {
+            let page = Artifact::read(&page.record.fact).and_then(Result::ok);
+            let Some(FromFile { folder, path, .. }) = page.and_then(|page| page.from_file) else { continue };
+            if !rules.contains_key(&folder) {
+                let both = [folder.clone(), Review::decision_key(&folder)];
+                let said = self.store.history(&both, At::Latest).await?;
+                let rule =
+                    said.first().zip(said.get(1)).and_then(|(rule, said)| rule_that_counts(rule, said));
+                rules.insert(folder.clone(), rule);
+            }
+            let Some(rule) = &rules[&folder] else { continue };
+            let goes = takes_its_file_along(rule, &path, to);
+            if goes.map_err(|why| Error::Invalid(format!("`{from}` does not move to `{to}`: {why}")))? {
+                files.push(path);
+            }
+        }
+        Ok(files)
     }
 
     /// An agent moves nothing that a person approved, and nothing out of or into a place that agents work by. Else it could

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_contract::{
     Artifact, Author, Body, Dependency, FactId, FromFile, Key, Record, Status, Timestamp, Version,
 };
-use factkeep_review::{Field, FieldValue, Names, fields, links};
+use factkeep_review::{Field, FieldValue, Link, Names, fields, links};
 use serde::{Deserialize, Serialize};
 
 use super::words::cut;
@@ -13,7 +13,7 @@ use crate::listing::is_listed;
 
 /// Goes up whenever the lines of [`Derived`] change for a record that stayed the same, also if only a rule in the core
 /// did. An index with another number is built anew.
-pub(crate) const FORMAT: u32 = 1;
+pub(crate) const FORMAT: u32 = 2;
 
 /// The lines of one fact.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
@@ -55,12 +55,15 @@ pub(crate) struct Small {
     /// Whether it is in the trash, and in no other list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) trashed: bool,
+    /// The addresses that it left, the first one first, each with its last version there. A link can still name one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) left: Vec<(Key, Version)>,
 }
 
 impl Derived {
     /// Works out the lines of a fact from its newest record.
     pub(crate) fn of(record: &Record) -> Self {
-        let earlier = record.addresses.iter().map(|left| (left.key.clone(), left.version)).collect();
+        let earlier: Vec<_> = record.addresses.iter().map(|left| (left.key.clone(), left.version)).collect();
         let rests_on = record.fact.rests_on.clone();
         let mut derived = Self { id: record.id.clone(), earlier, rests_on, ..Self::default() };
         if !is_listed(&record.key) || matches!(record.fact.status, Status::Wrong | Status::Superseded) {
@@ -83,13 +86,18 @@ impl Derived {
             at: record.recorded_at,
             file,
             trashed,
+            left: derived.earlier.clone(),
         };
         if !trashed {
-            let (text, from) = (text.unwrap_or_default(), small.names(&record.key));
+            let text = text.unwrap_or_default();
+            // Its links can have been written where it stood before. See `Says::froms`.
+            let mut from = small.left_names();
+            from.push(small.names(&record.key));
+            let wanted = |link: &Link| from.iter().flat_map(|from| link.wanted(from)).collect();
             let links = links(text).into_iter();
             // One without a path leads to a heading of the same page.
             let away = links.filter(|(_, link)| !link.place().1.is_empty());
-            derived.links = away.map(|(written, link)| (written, link.wanted(&from))).collect();
+            derived.links = away.map(|(written, link)| (written, wanted(&link))).collect();
             derived.words = Some([cut(&small.title), cut(name), cut(text)]);
         }
         derived.small = Some(small);
@@ -101,6 +109,11 @@ impl Small {
     /// What the page can be called by, for a link that looks for it.
     pub(crate) fn names(&self, key: &Key) -> Names {
         Names::new(key, &self.title, self.file.as_ref())
+    }
+
+    /// The same at each address that it left, the first one first.
+    pub(crate) fn left_names(&self) -> Vec<Names> {
+        self.left.iter().map(|(key, _)| self.names(key)).collect()
     }
 }
 

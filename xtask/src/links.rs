@@ -25,20 +25,16 @@ const NAMES: &[&str] = &["about", "link", "source"];
 /// It looks for the key of a page in a decision.
 const OLD_WAY: &str = "Review::version_of(";
 
-/// How many such lines each file still has. A number only gets smaller, and a file goes when it has none. The change
-/// `keep-identity` ends with an empty list.
-const LEFT: &[(&str, usize)] = &[
+/// How many such lines each file has where that is right. A new line needs a look at where its link comes from before it
+/// goes in here.
+const RIGHT: &[(&str, usize)] = &[
+    // `Names` there leads each source of a batch on to the address of now, before one is compared. An older link that a
+    // fact keeps has a version below all those that can be written at its address.
     ("crates/app/src/change.rs", 4),
+    // It finds the record that is asked which page the link means.
     ("crates/app/src/load.rs", 1),
-    ("crates/review/src/act.rs", 2),
-    ("crates/review/src/desk.rs", 3),
-    ("crates/review/src/view.rs", 6),
-    ("crates/server/src/holds.rs", 1),
-];
-
-/// Lines where both sides are the address of now, because `Names` in `crates/team/src/index/names.rs` led them on when
-/// the task or the decision was read. A new line needs a look at where its link comes from before it goes in here.
-const OF_NOW: &[(&str, usize)] = &[
+    // Both sides are the address of now, because `Names` in `crates/team/src/index/names.rs` led them on when the task or
+    // the decision was read.
     ("crates/team/src/index/names.rs", 1),
     ("crates/team/src/index/runs.rs", 1),
     ("crates/team/src/journal.rs", 1),
@@ -56,7 +52,7 @@ pub fn by_the_page(root: &Path) -> io::Result<Vec<Finding>> {
             found.push((name, by_key(&std::fs::read_to_string(&file)?)));
         }
     }
-    Ok(judge(&found, &[LEFT, OF_NOW].concat()))
+    Ok(judge(&found, RIGHT))
 }
 
 fn judge(found: &[(String, Vec<usize>)], left: &[(&str, usize)]) -> Vec<Finding> {
@@ -82,7 +78,7 @@ fn judge(found: &[(String, Vec<usize>)], left: &[(&str, usize)]) -> Vec<Finding>
             findings.push(Finding::new(
                 *file,
                 format!("the list says {most} lines, and only {now} are left"),
-                "lower the number in LEFT or OF_NOW in xtask/src/links.rs, or take the file out if there is none",
+                "lower the number in RIGHT in xtask/src/links.rs, or take the file out if there is none",
             ));
         }
     }

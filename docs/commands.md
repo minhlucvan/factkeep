@@ -906,7 +906,7 @@ In a dry run, `commit` and `recorded_at` are `null`.
 | `explain` | `fact`, `rests_on`, `used_by`, and `unreadable` if there are any |
 | `history` | `versions` |
 | `add`, `set`, `link`, `apply` | `commit`, `recorded_at`, `facts`, and `warnings` if there are any |
-| `mv` | The same, and `still_stale` |
+| `mv` | The same, and `still_stale`, and `files` if files of a folder go along |
 | `due` | `findings` |
 | `check` | `checked`, `findings`, `problems`, which is `null` if no notes were looked at, and `files` if any do not follow the facts |
 | `build` | `files`, `dry_run`, and `problems` if it left files alone |

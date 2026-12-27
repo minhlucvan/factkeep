@@ -6,7 +6,11 @@ One word for each thing, in code, specs and talk.
 | --- | --- | --- |
 | Fact | A value with its kind, status and what it rests on | memory, entry |
 | Record | One stored version of a fact | row |
-| Key | The name of a fact | id, path |
+| Key | The name of a fact, and its address: where it stands now. A fact can move to another one | id, path |
+| Id | What a fact keeps when it moves. The store works it out from the first commit, and nobody chooses it | key, number |
+| Move | A commit that gives a fact another address. It adds no version | rename, copy |
+| Old address | A key that a fact left. It leads on to the fact. If a new fact stands there, only a link to an older version still means the one that left | redirect, alias |
+| Recipe | How a version was made: by a formula, a query, a script or a step. It is a claim of the writer | provenance, lineage |
 | Scope | A key and everything below it | namespace, folder |
 | Version | The count of a key's records, from 1 | revision |
 | Commit | One all-or-nothing write to a store | transaction, save |

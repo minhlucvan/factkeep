@@ -51,7 +51,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         for some in wanted.chunks(PAGES) {
             let keys: Vec<Key> = some.iter().map(|(_, key, _)| key.clone()).collect();
             let found = self.store.get_many(&keys, At::Latest).await?;
-            taken.extend(found.into_iter().flatten().map(|record| record.key));
+            // A key that a page left is taken too. A new page there would make every old link lead to one of two.
+            taken.extend(keys.into_iter().zip(found).filter_map(|(key, found)| found.map(|_| key)));
         }
         let mut keys = BTreeMap::new();
         for (path, key, other) in wanted {
@@ -144,7 +145,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             writes.push(Write::new(one.key.clone(), fact));
         }
         let done = match self.store.commit(writes, expected, self.by.clone()).await {
-            Err(StoreError::Conflict { .. }) => return Ok(false),
+            // Someone changed or moved one of them at the same moment.
+            Err(StoreError::Conflict { .. } | StoreError::Moved { .. }) => return Ok(false),
             done => done?,
         };
         for (one, version) in batch.iter().zip(done.versions) {

@@ -49,7 +49,7 @@ pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Property};
-pub use recipe::{MAX_RECIPE, Ran, Recipe, Script};
+pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 pub use run::{Run, Said, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.

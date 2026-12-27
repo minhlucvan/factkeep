@@ -197,6 +197,7 @@ button.who:hover { text-decoration: underline; text-decoration-color: var(--soft
 .checked.moved { color: inherit; padding: 0 .35rem; border-radius: 4px; background: var(--warn-soft); }
 .page :is(h2, h3, h4, h5, h6) { scroll-margin-top: 5rem; }
 .page :is(.no-page, .unclear) small { color: var(--soft); font-size: .8em; }
+.can-mean + .can-mean::before { content: ", or "; }
 .no-page { text-decoration: underline dotted; text-underline-offset: 3px; }
 .elsewhere { text-decoration: underline dotted; text-underline-offset: 3px; }
 /* The side takes its room from the page, so what stands beside an artifact gets less. */

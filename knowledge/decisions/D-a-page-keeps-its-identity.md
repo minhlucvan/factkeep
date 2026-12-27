@@ -2,7 +2,7 @@
 id: D-a-page-keeps-its-identity
 type: decision
 date: 2026-12-27
-status: proposed
+status: active
 title: The key is an address, and the id is the page
 ---
 

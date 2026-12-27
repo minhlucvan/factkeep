@@ -527,6 +527,7 @@ What the server protects, and what it leaves to you, is in [Security](../SECURIT
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
 - **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
 - **People do not wait for agents.** In each space 32 requests work at once. 8 of these places are only for people, 8 only for programs, and 16 for whoever comes. A person has 16 places with all agents and computers together, and 4 more alone. A person is whoever comes with their own key or a signed-in browser. A computer that logged in counts as a program.
+- **Searches of agents leave room on the processor.** In all spaces together, as many searches and tables of agents and computers work at once as the server has cores, less two, and at least one. The others wait for their turn, each space in a line of its own, so that a busy space does not hold up the others. A person's own searches do not wait for them.
 - **When all places are taken,** the server closes the client that has waited longest without a good key, so that a new one gets in.
 - **No limit for a workspace.** Each file has a limit, but many files can fill the disk. Watch it.
 - **No sign-in through another service.** Programs that need OAuth, such as a connector on claude.ai, cannot use it.

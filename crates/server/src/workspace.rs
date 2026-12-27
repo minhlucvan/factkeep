@@ -3,7 +3,7 @@
 use std::io::{self, Read as _};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
@@ -23,7 +23,7 @@ use tokio::sync::watch;
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::index::{Bell, Follower};
-use crate::load::Turns;
+use crate::load::{Line, Turns};
 use crate::news::ring::Feed;
 use crate::refused::Refused;
 
@@ -34,7 +34,7 @@ const MOST_ANSWER: usize = 64 * 1024 * 1024;
 
 /// The facts, files and tasks behind one kind of key.
 pub(crate) struct Workspace {
-    pub store: Arc<Told>,
+    pub store: Arc<ReadOnly>,
     pub files: Arc<Files>,
     pub team: Team<Told>,
     /// What the lists and the search read.
@@ -47,6 +47,8 @@ pub(crate) struct Workspace {
     pub(crate) feed: Feed,
     /// Bounds the threads that one team can hold.
     pub(crate) turns: Turns,
+    /// Where the searches of its agents wait.
+    pub(crate) line: Line,
 }
 
 impl Workspace {
@@ -96,7 +98,7 @@ impl Workspace {
         let index = Follower::start(bell, path.to_owned(), Arc::clone(&store), say)
             .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
         Ok(Self {
-            store,
+            store: Arc::new(ReadOnly(store)),
             files,
             team,
             index,
@@ -104,6 +106,7 @@ impl Workspace {
             seen: AtomicU64::new(0),
             feed: Feed::new(CommitId(last)),
             turns: Turns::default(),
+            line: Line::default(),
         })
     }
 }
@@ -129,14 +132,45 @@ pub(crate) struct Told {
     still: RwLock<()>,
 }
 
-impl Told {
+/// The store of a space for all of this server but the team. The rules about who may write what are those of the team, so
+/// nothing here can write past it.
+pub(crate) struct ReadOnly(Arc<Told>);
+
+impl ReadOnly {
     pub(crate) fn news(&self) -> watch::Receiver<u64> {
-        self.news.subscribe()
+        self.0.news.subscribe()
     }
 
     /// The newest commit. Only one server runs on a folder, so nobody else adds one.
     pub(crate) fn last(&self) -> CommitId {
-        CommitId(self.last.load(Ordering::SeqCst))
+        CommitId(self.0.last.load(Ordering::SeqCst))
+    }
+
+    /// Held by whoever reads in parts, so that all parts are of one moment.
+    fn still(&self) -> RwLockReadGuard<'_, ()> {
+        self.0.still.read().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Store for ReadOnly {
+    async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.0.get_many(keys, at).await
+    }
+
+    async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.0.history(keys, at).await
+    }
+
+    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        self.0.scan(scope, page, at).await
+    }
+
+    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+        Err(StoreError::NotAllowed("nothing in the server writes past the team: use `Caller::store`".into()))
+    }
+
+    async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
+        self.0.changed(after, limit).await
     }
 }
 
@@ -203,7 +237,7 @@ impl Guarded {
         keys: &[Key],
         read: impl Fn(&[Key]) -> Result<Vec<T>, StoreError>,
     ) -> Result<Vec<T>, Refused> {
-        let _still = self.space.store.still.read().unwrap_or_else(PoisonError::into_inner);
+        let _still = self.space.store.still();
         let (mut found, mut room) = (Vec::with_capacity(keys.len()), MOST_ANSWER);
         for part in keys.chunks(PART) {
             for one in read(part)? {
@@ -216,7 +250,7 @@ impl Guarded {
 
     /// What changed, up to `limit` facts or as many as fit into an answer.
     pub(crate) fn read_changed(&self, after: CommitId, limit: usize) -> Result<Changed, Refused> {
-        let _still = self.space.store.still.read().unwrap_or_else(PoisonError::into_inner);
+        let _still = self.space.store.still();
         let ask = |from, room: usize| block_on(self.space.store.changed(from, PART.min(room)));
         // `last` stays that of the first part. Whoever reads on stops there, so it must be the end of all parts.
         let mut all = ask(after, limit)?;
@@ -322,5 +356,30 @@ impl Store for Guarded {
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
         self.space.store.changed(after, limit).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+    use factkeep_contract::{Fact, Kind, Status, Timestamp};
+
+    use super::*;
+
+    /// Only [`Guarded`] writes, and that goes through the team.
+    #[test]
+    fn nothing_in_the_server_writes_past_the_team() {
+        let name = format!("factkeep-workspace-{}", crate::keys::random().unwrap());
+        let folder = std::env::temp_dir().join(name);
+        std::fs::create_dir(&folder).unwrap();
+        let clock: Clock = Arc::new(|| Timestamp::from_millis(0).unwrap());
+        let space = Workspace::open(&folder, "", &clock).unwrap();
+        let write = Write::new(Key::parse("a").unwrap(), Fact::new(1, Kind::Asserted, Status::Proposed));
+        let refused = block_on(space.store.commit(vec![write], Vec::new(), Author::default()));
+        assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{refused:?}");
+        assert_eq!(block_on(space.store.changed(CommitId(0), 10)).unwrap().records, []);
+        drop(space);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

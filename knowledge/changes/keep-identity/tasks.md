@@ -28,7 +28,7 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 - [x] 4.1 Staleness and past views by page. Files: `crates/core/src/{staleness,past,surface,testing}.rs`, new `crates/core/src/sources.rs`. `cargo test -p factkeep-core`
 - [x] 4.2 The yes after a move, and places with power. Files: `crates/core/src/artifact/standing.rs`, `crates/core/src/{review,scopes}.rs`, new `crates/core/src/power.rs`. `cargo test -p factkeep-core`
 - [x] 4.3 A check that nobody compares the key of a link outside the contract, with the list of places that still do. The list gets shorter in 5 to 8 and is empty in 9. File: new `xtask/src/links.rs`, `xtask/src/main.rs`. `cargo xtask check`
-- [ ] 4.4 A recipe that holds a login is refused wherever a writer hands one in, by the rule of `crates/core/src/folder/keys.rs`. A store itself checks only the form and the length. So the check also stands on the server for `/v1/store/commit` and the tool `write`, or a program with a key goes around it. A test sends a login over HTTP both ways, and looks for it in the answer, the log and the store. Files: `crates/core/src/{lib,scopes}.rs`, `crates/app/src/change.rs`, `crates/server/src/{routes,tools}.rs`, new `crates/cli/tests/server/recipes.rs`. After 5.1. `cargo test -p factkeep-core`, and `cargo test -p factkeep --test server recipes::`
+- [x] 4.4 A recipe that holds a login is refused wherever a writer hands one in, by the rule of `crates/core/src/folder/keys.rs`. A store itself checks only the form and the length. So the check also stands on the server for `/v1/store/commit` and the tool `write`, or a program with a key goes around it. A test sends a login over HTTP both ways, and looks for it in the answer, the log and the store. Files: `crates/core/src/{lib,scopes}.rs`, `crates/app/src/change.rs`, `crates/server/src/{routes,tools}.rs`, new `crates/cli/tests/server/recipes.rs`. After 5.1. `cargo test -p factkeep-core`, and `cargo test -p factkeep --test server recipes::`
 
 ## 5. Moving by command
 
@@ -38,13 +38,13 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 
 ## 6. The yes and the seal
 
-- [ ] 6.1 A decision and its seal after a move, and the recipe beside the yes. Files: `crates/review/src/{desk,act,view,seal}.rs`, `crates/review/tests`. `cargo test -p factkeep-review`
+- [x] 6.1 A decision and its seal after a move, and the recipe beside the yes. Files: `crates/review/src/{desk,act,view,seal}.rs`, `crates/review/tests`. `cargo test -p factkeep-review`
 
 ## 7. Teams and the server
 
 - [x] 7.1 Tasks, locks, drafts and places after a move. The rights at both addresses, over every way in. Files: `crates/team/src/{claiming,pushing,placing,reviewing,writing,under,index,index/runs,journal,members,plugins,triggering}.rs`, `crates/team/tests`. `cargo test -p factkeep-team`
-- [ ] 7.2 Links in words, the list of a space, and favourites and what was seen after a move. Files: `crates/server/src/{listing,holds,editor,favourites,day,keys}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. The kept list of `listing.rs` holds a page under its key, so when the news name a page at its new key, the line at the old one goes. A test for it, also for a page that moved twice between two looks. The place is `Follower`
-- [ ] 7.3 A step of a playbook fills in the recipe, and so does a tool that ran a query. Files: `crates/team/src/{steps,querying}.rs`. `cargo test -p factkeep-team`
+- [x] 7.2 Links in words, the list of a space, and favourites and what was seen after a move. Files: `crates/server/src/{listing,holds,editor,favourites,day,keys}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. The kept list of `listing.rs` holds a page under its key, so when the news name a page at its new key, the line at the old one goes. A test for it, also for a page that moved twice between two looks. The place is `Follower`
+- [x] 7.3 A step of a playbook fills in the recipe, and so does a tool that ran a query. Files: `crates/team/src/{steps,querying}.rs`. `cargo test -p factkeep-team`
 - [x] 7.4 The copy of a scope to an edge takes a move along as a move: within the scope, into it, out of it, and with an address that was given away. Until then it refused. **Before 7.1 takes away the refusal in `stays`.** Files: `crates/app/src/edge.rs`, `crates/app/tests/edge.rs`, `knowledge/changes/keep-identity/specs/edge-stores/spec.md` with its scenario first. `cargo test -p factkeep-app --test edge`
 
 The address of the move in `/v1`, its number and its tool for agents belong to `describe-one-interface`. The menu in the page belongs to `build-the-app-on-a-client`.
@@ -52,13 +52,13 @@ The address of the move in `/v1`, its number and its tool for agents belong to `
 ## 8. The folder
 
 - [ ] 8.1 A file that was renamed: one that fits, two that fit, renamed and changed, among the rules, killed at every call. Files: `crates/sync/src/{round,send,index}.rs`, `crates/sync/tests`. `cargo test -p factkeep-sync`
-- [ ] 8.2 A page that moved takes its file along. After 8.1. Files: `crates/sync/src/{round,disk,page}.rs`, `crates/core/src/folder/keys.rs`. `cargo test -p factkeep-sync`
+- [x] 8.2 A page that moved takes its file along. After 8.1. Files: `crates/sync/src/{round,disk,page}.rs`, `crates/core/src/folder/keys.rs`. `cargo test -p factkeep-sync`
 
 ## 9. Prove it
 
 - [ ] 9.1 Move every page of the example, then run all its tests and walks again. Attack: an agent takes a rule away, an address of another space, two movers, a page that takes the place of an approved one. The list of 4.3 is empty. `cargo xtask verify`
-- [ ] 9.2 Before and after with the benchmark of `measure-every-step`: open, list, search and save with no move, and with 1,000
-- [ ] 9.3 Words in the [Glossary](../../Glossary.md), and the state of the decision notes
+- [x] 9.2 Before and after with the benchmark of `measure-every-step`: open, list, search and save with no move, and with 1,000
+- [x] 9.3 Words in the [Glossary](../../Glossary.md), and the state of the decision notes
 
 ## What the owner decides
 

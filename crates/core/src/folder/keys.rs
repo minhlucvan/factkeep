@@ -1,6 +1,8 @@
 //! What looks like a key in a text. It finds the usual ones and no more: a password in the middle of a sentence is not
 //! noticed.
 
+use factkeep_contract::{Recipe, StoreError, Write};
+
 /// How keys of well known services begin, and how many letters follow at least.
 const STARTS: &[(&str, usize)] = &[
     ("sk-ant-", 20),
@@ -81,6 +83,22 @@ pub fn looks_like_a_key(text: &str) -> bool {
         || begins(text, "://", names_a_login)
         || is_of_telegram(text)
         || text.lines().any(has_a_label)
+}
+
+/// Refuses a write whose recipe holds what looks like a key or a login. It names the field, and never repeats what stands
+/// there. No store looks for this, so whoever takes a write in asks here first.
+pub fn no_key_in_a_recipe(write: &Write) -> Result<(), StoreError> {
+    let texts = write.made.iter().flat_map(Recipe::texts);
+    match texts.into_iter().find(|(_, text)| looks_like_a_key(text)) {
+        None => Ok(()),
+        Some((field, _)) => Err(StoreError::WrongRecipe {
+            key: write.key.clone(),
+            problem: format!(
+                "`{field}` holds what looks like a key or a login, and nothing was written: leave that out, and \
+                 say only which source it was"
+            ),
+        }),
+    }
 }
 
 /// Whether the text has this start of a word, and the rest of it is right.

@@ -58,8 +58,8 @@ impl<S: Store> Step<'_, S> {
         for bad in &self.news.unreadable {
             self.lose(&bad.key)?;
             self.run(
-                "INSERT OR REPLACE INTO unreadable VALUES (?1, ?2)",
-                params![bad.key.as_str(), bad.problem],
+                "INSERT OR REPLACE INTO unreadable VALUES (?1, ?2, ?3)",
+                params![bad.key.as_str(), bad.problem, self.news.upto.0.cast_signed()],
             )?;
         }
         let (mut sources, mut pages) = (BTreeSet::new(), BTreeSet::new());
@@ -157,6 +157,11 @@ impl<S: Store> Step<'_, S> {
         self.changes.borrow_mut().things.insert(thing);
         self.clear(thing)?;
         self.run("DELETE FROM unreadable WHERE key = ?1", [record.key.as_str()])?;
+        for left in &record.addresses {
+            // If it left after that, it was the one that nobody could read, or came after it.
+            let line = params![left.key.as_str(), left.commit.0.cast_signed()];
+            self.run("DELETE FROM unreadable WHERE key = ?1 AND heard < ?2", line)?;
+        }
         let query = "UPDATE rests SET moved = version <> ?2 WHERE source = ?1 AND moved <> (version <> ?2)
             RETURNING thing";
         self.shift(query, [thing, version])?;

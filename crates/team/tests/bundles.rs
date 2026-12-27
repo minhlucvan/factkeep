@@ -7,7 +7,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
-use factkeep_contract::{Act, Fact, Key, Kind, Stands, State, Status, Store, Version};
+use factkeep_contract::{Act, Fact, Key, Kind, Ran, Recipe, Stands, State, Status, Store, Version};
 use factkeep_team::files::Files;
 use factkeep_team::shapes::{
     BoardAsk, ClaimAsk, Claimed, GiveUp, Made, NewTask, PluginLine, Push, Queried, Query, Role, SetMember,
@@ -20,6 +20,7 @@ over_both! {
     a_bundle_is_checked_when_it_comes
     only_an_approved_version_answers
     one_answer_from_two_runners
+    an_answer_says_what_was_asked_and_when
     only_a_runner_takes_a_question
     a_tool_writes_only_below_its_bundle
     a_bundle_that_was_refused_answers_no_more
@@ -183,6 +184,65 @@ fn answer(claimed: &Claimed, text: &str) -> Push {
             {"value": 410, "kind": "derived", "rests_on": ["shop/orders/may@1"]}})],
         ..common::done(&claimed.held)
     }
+}
+
+/// The answer of a script is the result of a query: of the facts that it got, or of a source outside at a moment.
+fn an_answer_says_what_was_asked_and_when<S: Store>(world: World<S>) {
+    let shop = shop(world).approved();
+    let made = |place: &str| shop.world.get(place).unwrap().made;
+    let words = "What sold best?".to_owned();
+    let asked = shop.ask(&ana()).unwrap().task;
+    let claimed = shop.take(&agent("runner"), &asked).unwrap();
+    let saw = shop.world.get(asked.as_str()).unwrap().commit;
+    // This came after the script got its facts.
+    shop.world.put("shop/orders/july", Fact::new(500, Kind::Observed, Status::Supported));
+    // A longer claim gives it no newer ones.
+    let claimed = block_on(shop.world.team.renew(&agent("runner"), &claimed.held, Some(9))).unwrap();
+    shop.world.push(&agent("runner"), &answer(&claimed, "May")).unwrap();
+    let place = claimed.task.question.as_ref().unwrap().answer(&asked);
+    let recipe = Recipe::Query { words: words.clone(), ran: Ran::Commit(saw) };
+    assert_eq!(made(place.as_str()), Some(recipe.clone()));
+    assert_eq!(made(&format!("{place}/best")), Some(recipe));
+
+    // The first claim ends without an answer. The second one gets what is there by then.
+    let asked = shop.ask(&ana()).unwrap().task;
+    shop.take(&agent("runner"), &asked).unwrap();
+    shop.world.put("shop/orders/august", Fact::new(300, Kind::Observed, Status::Supported));
+    shop.world.later(5);
+    let claimed = shop.take(&agent("runner"), &asked).unwrap();
+    let saw = shop.world.get(asked.as_str()).unwrap().commit;
+    shop.world.push(&agent("runner"), &answer(&claimed, "August")).unwrap();
+    let place = claimed.task.question.as_ref().unwrap().answer(&asked);
+    assert_eq!(made(place.as_str()), Some(Recipe::Query { words: words.clone(), ran: Ran::Commit(saw) }));
+
+    // One that needs a setting reads something outside.
+    let outside = SALES.replace("reads = [\"shop/orders\"]", "env = [\"SHOP_DB\"]");
+    shop.hand_in(Some(1), &outside).unwrap();
+    shop.world.judge("shop/plugins/sales", 2, Act::Approve);
+    let ask = |question: &str| {
+        let ask = Query { tool: key("shop/plugins/sales/lines"), question: question.into(), event: None };
+        let asked = block_on(shop.world.team.query(&ana(), &ask)).unwrap().task;
+        let claimed = shop.take(&agent("runner"), &asked).unwrap();
+        let answer = Push { facts: Vec::new(), ..answer(&claimed, "June") };
+        shop.world.later(1);
+        shop.world.push(&agent("runner"), &answer).unwrap();
+        let place = claimed.task.question.as_ref().unwrap().answer(&asked);
+        made(place.as_str())
+    };
+    let now = (shop.world.clock)();
+    assert_eq!(ask(&words), Some(Recipe::Query { words, ran: Ran::Time(now) }));
+    // Someone takes back the yes while it runs.
+    let asked = shop.ask(&ana()).unwrap().task;
+    let claimed = shop.take(&agent("runner"), &asked).unwrap();
+    shop.world.judge("shop/plugins/sales", 2, Act::Refuse);
+    shop.world.push(&agent("runner"), &Push { facts: Vec::new(), ..answer(&claimed, "July") }).unwrap();
+    let place = claimed.task.question.as_ref().unwrap().answer(&asked);
+    assert!(matches!(made(place.as_str()), Some(Recipe::Query { ran: Ran::Time(_), .. })));
+    shop.world.judge("shop/plugins/sales", 2, Act::Approve);
+    // The answer comes all the same if the question cannot stand in a recipe, which nobody wrote.
+    assert_eq!(ask(&"tea ".repeat(1_001)), None);
+    let login = ["postgres://ana:", "Tr0ub4dor-7311", "@db.shop.test/sales"].concat();
+    assert_eq!(ask(&format!("Read {login}")), None);
 }
 
 /// Scenario: plugin-bundles: Someone proposes a bundle

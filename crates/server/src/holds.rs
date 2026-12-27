@@ -1,12 +1,12 @@
 //! Whether a page still holds: which of its values others changed, what changed since a person approved it, and the
 //! word of a person that it is still right.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Record, Review, Status, Store,
-    StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Meant, Record, Review, Status,
+    Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_review::{
     Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, Stood, approval, artifacts, by_a_person,
@@ -23,6 +23,7 @@ use crate::app;
 use crate::caller::Caller;
 use crate::collection::{PropertyValue, told};
 use crate::editor::{Opened, at, gone, history, opened, page, stands};
+use crate::kept;
 use crate::refused::Refused;
 use crate::routes::is_here;
 use crate::workspace::Guarded;
@@ -34,10 +35,24 @@ const MOST_CITES: usize = 1_000;
 
 /// Something that a page rests on, and that has a newer version than the page used.
 struct Moved {
+    /// The address in the link and in the citations of the page.
     key: Key,
+    /// The version in the link.
+    version: Version,
     used: Option<Record>,
     /// Nothing, if it was taken out of the store.
     newest: Option<Record>,
+}
+
+impl Moved {
+    /// Where it stands now.
+    fn now(&self) -> &Key {
+        self.newest.as_ref().map_or(&self.key, |newest| &newest.key)
+    }
+
+    fn is_of(&self, link: &Dependency) -> bool {
+        (&link.key, link.version) == (&self.key, self.version)
+    }
 }
 
 /// What became of the words that come from such a source.
@@ -49,23 +64,38 @@ struct News {
     renewed: Renewed,
 }
 
-fn moved(caller: &Caller, record: &Record) -> Result<Vec<Moved>, Refused> {
-    let sources: BTreeMap<&Key, Version> =
-        record.fact.rests_on.iter().map(|source| (&source.key, source.version)).collect();
-    let keys: Vec<Key> = sources.keys().map(|&key| key.clone()).collect();
-    let newest = caller.store().read(&keys, At::Latest)?;
-    let changed: Vec<_> = keys
-        .into_iter()
-        .zip(newest)
-        .filter(|(key, newest)| newest.as_ref().map(|record| record.version) != sources.get(key).copied())
-        .collect();
-    let names: Vec<Key> = changed.iter().map(|(key, _)| key.clone()).collect();
-    let histories = caller.store().read_history(&names, At::Latest)?;
-    let with_used = changed.into_iter().zip(histories).map(|((key, newest), mut history)| {
-        let used = history.iter().position(|record| Some(&record.version) == sources.get(&key));
-        Moved { used: used.map(|used| history.swap_remove(used)), key, newest }
+/// What of the sources of this page has another version now, and where all of them stand.
+fn moved(caller: &Caller, record: &Record) -> Result<(Vec<Moved>, Vec<Key>), Refused> {
+    let links = &record.fact.rests_on;
+    let names: Vec<Key> = links.iter().map(|link| link.key.clone()).collect();
+    let mut there = caller.store().read(&names, At::Latest)?;
+    // Another page can stand at that address now. The link still means the one that left it.
+    let others = links.iter().zip(&there).enumerate().filter_map(|(at, (link, now))| {
+        match now.as_ref()?.meant_by(link) {
+            Meant::Other(id) => Some((at, id.address())),
+            _ => None,
+        }
     });
-    Ok(with_used.collect())
+    let (places, ids): (Vec<usize>, Vec<Key>) = others.unzip();
+    for (at, other) in places.into_iter().zip(caller.store().read(&ids, At::Latest)?) {
+        there[at] = other;
+    }
+    let changed = links.iter().zip(there).map(|(link, newest)| Moved {
+        key: link.key.clone(),
+        version: link.version,
+        used: None,
+        newest,
+    });
+    let all: Vec<Moved> = changed.collect();
+    let stand = all.iter().map(|one| one.now().clone()).collect();
+    let is_same = |one: &Moved| one.newest.as_ref().is_some_and(|newest| newest.version == one.version);
+    let mut changed: Vec<Moved> = all.into_iter().filter(|one| !is_same(one)).collect();
+    let names: Vec<Key> = changed.iter().map(|one| one.now().clone()).collect();
+    let histories = caller.store().read_history(&names, At::Latest)?;
+    for (one, history) in changed.iter_mut().zip(histories) {
+        one.used = history.into_iter().find(|record| record.version == one.version);
+    }
+    Ok((changed, stand))
 }
 
 /// The words of this page whose source says something else now, or can.
@@ -261,7 +291,7 @@ pub(crate) fn add(
 ) -> Result<Option<Holds>, Refused> {
     let Some(newest) = history.last() else { return Ok(None) };
     let (artifact, text) = page(newest)?;
-    let moved = moved(caller, newest)?;
+    let (moved, rests_on) = moved(caller, newest)?;
     let news = news(&artifact, &text, &moved);
     let decisions = decisions(caller, newest)?;
     let (yes, is_refused) = yes(history, &decisions);
@@ -285,14 +315,17 @@ pub(crate) fn add(
         };
         NewValue {
             cite: one.cite,
-            key: one.key.clone(),
+            key: source.map_or(&one.key, Moved::now).clone(),
             title,
             name: name.map(ToString::to_string),
             was: was.to_owned(),
             now: now.map(ToString::to_string),
             by: newest.map(|record| record.by.clone()),
             at: newest.map(|record| record.recorded_at),
-            folder: from.get(&one.key).and_then(|brought| brought.values().next()).cloned(),
+            folder: newest
+                .and_then(|newest| from.get(&newest.key))
+                .and_then(|brought| brought.values().next())
+                .cloned(),
         }
     };
     let since = yes.as_ref().map_or(Version(0), |yes| yes.version);
@@ -321,10 +354,10 @@ pub(crate) fn add(
         })
     });
     let source =
-        |one: &Moved| MovedTo { key: one.key.clone(), version: one.newest.as_ref().map(|one| one.version) };
+        |one: &Moved| MovedTo { key: one.now().clone(), version: one.newest.as_ref().map(|one| one.version) };
     Ok(Some(Holds {
         values: news.iter().filter(|one| shown.contains(&one.cite)).map(value).collect(),
-        rests_on: newest.fact.rests_on.iter().map(|source| source.key.clone()).collect(),
+        rests_on,
         moved: moved.iter().map(source).collect(),
         fields: marks(server, caller, history, brought, if waits { since } else { newest.version })?,
         standing: if is_refused {
@@ -355,7 +388,8 @@ fn marks(
     brought: &BTreeMap<Version, Key>,
     since: Version,
 ) -> Result<Vec<ChangedField>, Refused> {
-    let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &history[0].key)?;
+    let name = kept_as(history);
+    let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &name)?;
     let now = (server.clock())().as_millis();
     let mut last: BTreeMap<String, (FieldValue, FieldValue, &Record)> = BTreeMap::new();
     let mut before: Option<String> = None;
@@ -390,6 +424,12 @@ pub(crate) fn folders(caller: &Caller, versions: &[Record]) -> Result<BTreeMap<V
     Ok(block_on(caller.workspace.team.brought(versions))?)
 }
 
+/// What this page, which has versions, is called where it stands what a person has seen.
+fn kept_as(history: &[Record]) -> Key {
+    let one = &history[0];
+    kept::name(one.id.as_ref(), &one.key)
+}
+
 /// What the page sends with a yes or a no, as far as it matters here.
 #[derive(Deserialize)]
 struct Decided {
@@ -416,7 +456,8 @@ pub(crate) fn take_marks(server: &Server, caller: &Caller, key: &Key, version: V
 }
 
 fn read_until(server: &Server, caller: &Caller, key: &Key, version: Version) -> Result<(), Refused> {
-    let upto = at(&history(caller, key)?, version)?.commit;
+    let history = history(caller, key)?;
+    let (upto, key) = (at(&history, version)?.commit, &kept_as(&history));
     let (keys, workspace, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
     if keys.values_seen(workspace, name, key)? < upto {
         keys.see_values(workspace, name, key, upto)?;
@@ -434,12 +475,13 @@ pub(crate) struct SeenAsk {
 
 /// Takes the marks away from the values of a page, for this person alone.
 pub(crate) fn seen(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<Value, Refused> {
-    history(caller, &ask.key)?.first().ok_or_else(|| gone(&ask.key))?;
+    let history = history(caller, &ask.key)?;
+    history.first().ok_or_else(|| gone(&ask.key))?;
     is_here(caller, ask.upto)?;
     if caller.key.is_agent() {
         return Err(Refused::invalid("only for a person is it kept what they have seen"));
     }
-    server.folder.keys().see_values(&caller.key.workspace, &caller.key.name, &ask.key, ask.upto)?;
+    server.folder.keys().see_values(&caller.key.workspace, &caller.key.name, &kept_as(&history), ask.upto)?;
     Ok(json!({}))
 }
 
@@ -495,10 +537,10 @@ pub(crate) fn confirmed(
         );
         return Err(Refused::invalid_as("not_approved", &help));
     }
-    let moved = moved(caller, newest)?;
+    let (moved, _) = moved(caller, newest)?;
     let now: Option<Vec<Dependency>> = moved
         .iter()
-        .map(|one| Some(Dependency { key: one.key.clone(), version: one.newest.as_ref()?.version }))
+        .map(|one| Some(Dependency { key: one.now().clone(), version: one.newest.as_ref()?.version }))
         .collect();
     let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
     if now != read {
@@ -541,15 +583,24 @@ fn renew_page(
         return Err(cannot("nobody can tell what some of its words say now"));
     }
     let changes: Vec<New> = news.iter().map(as_new).collect();
-    let (text, cites) = renew(text, &artifact.cites, &changes)
+    let (text, mut cites) = renew(text, &artifact.cites, &changes)
         .ok_or_else(|| cannot("a new value cannot stand where the old one stood"))?;
-    let mut fact = newest.fact.clone();
-    fact.value = Artifact { body: Body::Markdown(text), cites, ..artifact }.to_value();
-    for source in &mut fact.rests_on {
-        if let Some(now) = now.iter().find(|now| now.key == source.key) {
-            source.version = now.version;
+    // Each link gets the address of now, because the new version was never at another one. Its citations follow it.
+    for cite in &mut cites {
+        if let Some(source) = moved.iter().find(|one| one.key == cite.key) {
+            cite.key = source.now().clone();
         }
     }
+    let mut fact = newest.fact.clone();
+    fact.value = Artifact { body: Body::Markdown(text), cites, ..artifact }.to_value();
+    for link in &mut fact.rests_on {
+        if let Some(at) = moved.iter().position(|one| one.is_of(link)) {
+            *link = now[at].clone();
+        }
+    }
+    // Two links can have meant one page, by its old address and its new one.
+    let mut known = BTreeSet::new();
+    fact.rests_on.retain(|link| known.insert(link.clone()));
     let as_read = |one: &Dependency| Expected { key: one.key.clone(), version: Some(one.version) };
     let mut expected: Vec<Expected> = now.iter().map(as_read).collect();
     expected.push(Expected { key: newest.key.clone(), version: Some(newest.version) });

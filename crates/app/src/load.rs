@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, CommitId, Dependency, Edge, Fact, FactId, Key, Kind, Meant, Page, Record, Review, Status, Store,
-    StoreError, Unreadable, Value, Version, is_kept,
+    Act, At, CommitId, Dependency, Edge, Fact, FactId, Key, Kind, Meant, Page, Recipe, Record, Review,
+    Status, Store, StoreError, Unreadable, Value, Version, is_kept,
 };
 use factkeep_core::{Sources, Standing, review, standing, versions_public_by};
 
@@ -184,7 +184,15 @@ impl<S: Store> Facts<S> {
                 Err(error) => return Err(error.into()),
             }
             let unseen = |name: &Key| !found.names.contains_key(name) && !found.unreadable.contains_key(name);
-            for link in found.versions.values().flatten().flat_map(|record| &record.fact.rests_on) {
+            // Such a view names in a recipe only what it shows, so it must know of that too.
+            let recipes = || {
+                found.versions.values().flatten().filter_map(|one| one.made.as_ref()).filter(|_| is_public)
+            };
+            let runs = recipes()
+                .filter_map(|made| if let Recipe::Step { run, .. } = made { Some(run) } else { None });
+            next.extend(runs.filter(|run| unseen(run)).cloned());
+            let links = found.versions.values().flatten().flat_map(|record| &record.fact.rests_on);
+            for link in links.chain(recipes().filter_map(Recipe::names)) {
                 let there = found.names.get(&link.key).and_then(Option::as_ref);
                 let newest = there.and_then(|now| found.versions.get(now)?.last());
                 let name = match newest.map(|newest| newest.meant_by(link)) {

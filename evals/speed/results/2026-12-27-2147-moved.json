@@ -1,0 +1,233 @@
+{
+ "format": 2,
+ "what": "moved",
+ "commit": "a29ceec and the mends of part 9",
+ "at": "2026-12-27T14:48:00Z",
+ "system": "Darwin 27.0.0 arm64",
+ "cores": 10,
+ "note": "other programs kept 5 to 9 cores busy",
+ "two spaces": {
+  "pages": 5000,
+  "moves": 1000,
+  "move of 100 pages in one commit, ms": {
+   "n": 10,
+   "p50": 19.8,
+   "max": 26.3
+  },
+  "memory_mb": {
+   "without": 92,
+   "with": 96
+  },
+  "ms, the middle of each round": {
+   "start": {
+    "without": [
+     35.1,
+     25.6,
+     26.3,
+     17.5,
+     17.3
+    ],
+    "with": [
+     25.8,
+     25.9,
+     24.1,
+     17.6,
+     17.6
+    ]
+   },
+   "first table": {
+    "without": [
+     402.8,
+     353.4,
+     332.9,
+     242.4,
+     209.2
+    ],
+    "with": [
+     690.9,
+     445.5,
+     511.5,
+     357.0,
+     233.3
+    ]
+   },
+   "open one that moved": {
+    "without": [
+     7.4,
+     3.2,
+     11.1,
+     3.5,
+     2.7
+    ],
+    "with": [
+     8.0,
+     3.2,
+     5.8,
+     3.1,
+     2.7
+    ]
+   },
+   "open another": {
+    "without": [
+     7.2,
+     9.1,
+     7.2,
+     6.2,
+     6.0
+    ],
+    "with": [
+     7.5,
+     10.3,
+     9.9,
+     7.1,
+     6.2
+    ]
+   },
+   "table": {
+    "without": [
+     7.1,
+     6.9,
+     6.9,
+     4.7,
+     3.7
+    ],
+    "with": [
+     8.9,
+     7.4,
+     8.7,
+     5.1,
+     3.8
+    ]
+   },
+   "search": {
+    "without": [
+     9.6,
+     9.3,
+     9.6,
+     6.8,
+     5.0
+    ],
+    "with": [
+     9.0,
+     7.9,
+     14.9,
+     8.4,
+     5.2
+    ]
+   },
+   "save one that moved": {
+    "without": [
+     4.8,
+     5.2,
+     5.6,
+     4.0,
+     3.9
+    ],
+    "with": [
+     4.9,
+     6.7,
+     4.9,
+     3.9,
+     3.9
+    ]
+   },
+   "save another": {
+    "without": [
+     4.8,
+     4.8,
+     5.0,
+     4.0,
+     4.0
+    ],
+    "with": [
+     4.8,
+     5.6,
+     5.9,
+     4.0,
+     4.0
+    ]
+   },
+   "table after a save": {
+    "without": [
+     10.6,
+     10.6,
+     6.9,
+     5.0,
+     4.3
+    ],
+    "with": [
+     10.5,
+     10.3,
+     11.5,
+     4.9,
+     4.5
+    ]
+   }
+  }
+ },
+ "one folder": [
+  {
+   "pages": 10,
+   "entries": 10,
+   "commits": 1,
+   "memory_mb": 20,
+   "move, ms": {
+    "n": 6,
+    "p50": 5.8,
+    "max": 6.5
+   },
+   "first list after it, ms": {
+    "n": 6,
+    "p50": 2.3,
+    "max": 2.7
+   },
+   "the same list again, ms": {
+    "n": 6,
+    "p50": 0.8,
+    "max": 1.0
+   }
+  },
+  {
+   "pages": 1000,
+   "entries": 1000,
+   "commits": 2,
+   "memory_mb": 72,
+   "move, ms": {
+    "n": 6,
+    "p50": 161.4,
+    "max": 177.8
+   },
+   "first list after it, ms": {
+    "n": 6,
+    "p50": 73.5,
+    "max": 94.9
+   },
+   "the same list again, ms": {
+    "n": 6,
+    "p50": 1.3,
+    "max": 1.6
+   }
+  },
+  {
+   "pages": 10000,
+   "entries": 10000,
+   "commits": 20,
+   "memory_mb": 304,
+   "move, ms": {
+    "n": 6,
+    "p50": 1710.2,
+    "max": 2044.5
+   },
+   "first list after it, ms": {
+    "n": 6,
+    "p50": 873.2,
+    "max": 936.8
+   },
+   "the same list again, ms": {
+    "n": 6,
+    "p50": 4.8,
+    "max": 4.9
+   }
+  }
+ ]
+}

@@ -1,7 +1,9 @@
 //! Does what a tool was called for. Everything here may block.
 
 use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View, nearest};
-use factkeep_contract::{Artifact, Author, Fact, Key, Kind, Review, Status, Store, StoreError, Version};
+use factkeep_contract::{
+    Artifact, Author, Fact, Key, Kind, Recipe, Review, Status, Store, StoreError, Version,
+};
 use pollster::block_on;
 use rmcp::model::JsonObject;
 use schemars::JsonSchema;
@@ -138,6 +140,9 @@ struct Flat {
     public_at: Option<String>,
     /// When to look again
     due: Option<String>,
+    /// How it was made, such as {"how": "formula", "words": "spend / days"}. Never put a login in
+    #[schemars(with = "Option<Value>")]
+    made: Option<Recipe>,
 }
 
 // Any other name in these two is refused, which is not worth saying in every session.
@@ -450,11 +455,12 @@ pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
     let name = key.as_str().unwrap_or("a change without a key").to_owned();
     let wrong = |problem: String| Error::Invalid(format!("`{name}`: {problem}"));
     let saw = set.remove("saw").unwrap_or(Value::Null);
+    let made = set.remove("made").unwrap_or(Value::Null);
     if let Some(unknown) = set.keys().find(|field| !FIELDS.iter().chain(&ALSO).any(|name| name == field)) {
-        let near = nearest(unknown, ["key", "saw"].into_iter().chain(FIELDS));
+        let near = nearest(unknown, ["key", "saw", "made"].into_iter().chain(FIELDS));
         let near = near.map(|near| format!(": did you mean `{near}`?")).unwrap_or_default();
         return Err(wrong(format!(
-            "a change has no `{unknown}`{near}. It has `key`, `saw` (the version you read) and `{}`",
+            "a change has no `{unknown}`{near}. It has `key`, `saw` (the version you read), `made` and `{}`",
             FIELDS.join("`, `")
         )));
     }
@@ -466,7 +472,7 @@ pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
             return Err(StoreError::NotAllowed(refusal).into());
         }
     }
-    Ok(json!({"key": key, "saw": saw, "set": set}))
+    Ok(json!({"key": key, "saw": saw, "set": set, "made": made}))
 }
 
 #[cfg(test)]
@@ -479,7 +485,7 @@ mod tests {
     fn a_change_is_described_as_it_is_read() {
         let told = Value::from(takes::<Flat>());
         let told: Vec<&String> = told["properties"].as_object().unwrap().keys().collect();
-        let mut taken = [&["key", "saw"], &FIELDS[..]].concat();
+        let mut taken = [&["key", "saw", "made"], &FIELDS[..]].concat();
         taken.sort_unstable();
         assert_eq!(told, taken);
         for name in taken {
