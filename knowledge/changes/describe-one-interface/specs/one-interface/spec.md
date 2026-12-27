@@ -119,6 +119,14 @@ A line of Today or of the journal about one page that changed SHALL say which pr
 - **WHEN** someone makes a page, says yes to it, comments on it or moves it to the trash
 - **THEN** the line says nothing of changed values
 
+### Requirement: Tasks can be asked for by what they wait for
+The list of tasks SHALL be able to give only those that are done and gave something that a person has yet to say yes to. A part of this list SHALL say how many there are in all.
+
+#### Scenario: Someone looks for what waits for a yes
+- **GIVEN** four tasks that are done and whose pages wait for a yes, a task that comes after one of them, one that is done and needs no yes, and one that needs a yes and is not done
+- **WHEN** a person asks for the tasks that wait for a yes, in parts, and then says yes to one
+- **THEN** exactly the four come, the newest first, and afterwards three
+
 ### Requirement: What changed is told against the right version
 Today MUST compare with the version that this person saw last, and the journal with the version before the act. A version that the person wrote, or whose values they have seen, counts as seen. If there is no such version, or it cannot be read, the line stays and says nothing of this. No line may tell something that is later than the version it is about.
 

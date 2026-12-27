@@ -123,7 +123,7 @@ fn handing_in() {
 fn seeing_where_work_stands() {
     agrees::<BoardAsk>(&[json!({
         "stage": "ready", "for": "agents/writer", "scope": "prices/", "asked_by": "ana", "questions": true, "names": true,
-        "after": "sys/tasks/1", "limit": 5,
+        "needs_yes": true, "after": "sys/tasks/1", "limit": 5,
     })]);
     agrees::<Board>(&[json!({
         "counts": {"ready": 2, "done": 1}, "lines": [board_line()], "total": 3, "next": "sys/tasks/1", "upto": 9,
