@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main :is(.line, .news li)').length";
+const ROWS: &str = "document.querySelectorAll('#main :is(.lst > li, .news li)').length";
 
 fn page(title: &str, icon: &str, words: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": format!("---\nicon: {icon}\n---\n\n{words}\n")}}})
@@ -135,7 +135,7 @@ fn today_and_the_journal_say_what_each_thing_is() {
     tab.browser.write("stock");
     tab.browser.press(&["Enter"]);
     tab.until("location.search === '?by=agents%2Fstock-watcher' && !document.querySelector('[role=menu]')");
-    tab.until("[...document.querySelectorAll('#main .line')].length > 0 && [...document.querySelectorAll('#main .line .about > a:first-child')].every((it) => it.textContent.startsWith('stock-watcher'))");
+    tab.until("[...document.querySelectorAll('#main .lst > li')].length > 0 && [...document.querySelectorAll('#main .lst b > a')].every((it) => it.textContent.startsWith('stock-watcher'))");
     has(&tab.browser.heard(), "button \"Only stock-watcher (agent). Choose whose acts are shown\"");
     assert_eq!(tab.run("document.activeElement !== document.body"), true, "the keyboard is somewhere");
     tab.ends_clean();
@@ -165,7 +165,7 @@ fn a_line_says_what_changed_in_a_page() {
     write(&tab, json!(1), "price: 1.50\nleft: 4\nnote: <img src=x onerror=window.broken.push(1)>");
     let says = "Note <img src=x onerror=window.broken.push(1)>\nPrice 1.50, was 1.20";
     tab.until(&format!("document.querySelector('#main').innerText.includes({})", json!(says)));
-    tab.go("/journal", "document.querySelector('#main .line')");
+    tab.go("/journal", "document.querySelector('#main .lst > li')");
     tab.until("document.querySelector('#main').innerText.includes('; changed Price to 1.50, it was 1.20')");
     assert_eq!(tab.run("document.querySelectorAll('#main img').length"), 0);
     tab.ends_clean();
@@ -245,7 +245,7 @@ fn pictures_of_a_day() {
         let more =
             "[...document.querySelectorAll('button')].some((it) => /^Show \\d+ more$/.test(it.textContent))";
         shot(&mut tab, &folder, "today-more", look, "/today", more, "0");
-        let learned = "[...document.querySelectorAll('.label')].some((it) => it.textContent === 'Learned')";
+        let learned = "[...document.querySelectorAll('.tag')].some((it) => it.textContent === 'Learned')";
         shot(&mut tab, &folder, "journal-learned", look, "/journal", learned, "0");
     }
 }

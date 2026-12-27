@@ -201,10 +201,10 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const none = view.layout === "table" && rows && total ? rows.columns.filter((one) => one.empty && !asked.has(one.id) && !view.hide?.some((id) => isOf(id, one))) : [];
   const isLong = base.all > MANY && view.layout !== "calendar";
   return (
-    <section className="folder" aria-label={`Pages in ${title}`}>
+    <section className="coll" aria-label={`Pages in ${title}`}>
       <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} onSave={() => void save()} />
       <Asked view={view} saved={saved} isChanged={isChanged} columns={columns} writes={writes} onView={turn} onSave={() => void save()} />
-      <div className={isLong || (total !== null && total < whole) ? "folder-find" : "unseen"}>
+      <div className={isLong || (total !== null && total < whole) ? "lfind" : "unseen"}>
         {isLong && <input type="search" value={words} placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} onChange={(event) => setWords(event.target.value)} />}
         <p className="soft" role="status">
           {total === null ? "" : total < whole ? `${total.toLocaleString("en-GB")} of ${many(whole, "page")}` : many(whole, "page")}

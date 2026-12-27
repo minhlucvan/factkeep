@@ -7,17 +7,17 @@
 .journal-bar .button {
   min-height: 36px;
 }
-.acts-done .line p {
+.acts-done .lst p {
   margin-top: 2px;
 }
-.acts-done .line p a {
+.acts-done .lst p a {
   padding-block: 3px;
   color: inherit;
   text-decoration: none;
 }
-.acts-done .line p a:hover {
+.acts-done .lst p a:hover {
   text-decoration: underline;
 }
-.acts-done .label {
+.acts-done .tag {
   font-weight: 400;
 }

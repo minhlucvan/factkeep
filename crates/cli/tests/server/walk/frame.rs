@@ -172,7 +172,7 @@ impl Tab {
 /// A list row whose name begins so.
 pub(super) fn line(name: &str) -> String {
     format!(
-        "[...document.querySelectorAll('#main :is(.line, .news li)')].find((it) => it.innerText.startsWith('{name}'))"
+        "[...document.querySelectorAll('#main :is(.lst > li, .news li)')].find((it) => it.innerText.startsWith('{name}'))"
     )
 }
 
@@ -217,7 +217,7 @@ fn the_frame_says_what_each_thing_is() {
     let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
 
-    tab.go("/people", "document.querySelectorAll('#main .line').length === 6");
+    tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
     let heard = tab.browser.heard();
     for wanted in [
         "list \"People and agents\"",
@@ -233,7 +233,7 @@ fn the_frame_says_what_each_thing_is() {
         json!(["writer", "Agent", "Not started yet", "writes", "Writes short texts."])
     );
     let names =
-        "[...document.querySelectorAll('#main .line')].map((it) => it.querySelector('a').textContent)";
+        "[...document.querySelectorAll('#main .lst > li')].map((it) => it.querySelector('a').textContent)";
     assert_eq!(tab.run(names), json!(["Ana", "Bo", "Cy", "Di", "checker", "writer"]));
     tab.ends_clean();
 }
@@ -298,7 +298,7 @@ fn the_keyboard_never_gets_lost() {
     tab.run("window.isSame = true");
     tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'People and agents').focus()");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelectorAll('#main .line').length === 6");
+    tab.until("document.querySelectorAll('#main .lst > li').length === 6");
     assert_eq!(
         tab.run("[window.isSame, location.pathname, document.title, document.activeElement.id, document.activeElement.scrollTop]"),
         json!([true, "/people", "People and agents · Factkeep", "scroll", 0])
@@ -319,7 +319,7 @@ fn the_way_back_leads_to_the_same_place() {
         tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
     }
     let space = format!("/s/{address}");
-    let there = "document.querySelectorAll('#main .lines .line').length === 50";
+    let there = "document.querySelectorAll('#main .lst > li').length === 50";
     tab.go(&format!("{space}/pages"), there);
     let press = |name: &str| {
         format!(
@@ -339,7 +339,7 @@ fn the_way_back_leads_to_the_same_place() {
     assert_eq!(tab.run("location.pathname"), format!("{space}/trash"));
     assert_eq!(tab.run("document.querySelector('#side').textContent.includes('Corner shop')"), true);
     tab.run(&press("People and agents"));
-    tab.until("document.getElementById('app') && document.querySelector('#main .line')");
+    tab.until("document.getElementById('app') && document.querySelector('#main .lst > li')");
     tab.run("history.back()");
     tab.until("document.querySelector('h1')?.textContent === 'Trash'");
     tab.run("history.go(-1)");
@@ -355,7 +355,7 @@ fn a_page_is_found_from_anywhere() {
     for at in 0..12 {
         tab.page(&format!("teas/tea-{at}"), &format!("Tea {at}"), "leaf");
     }
-    tab.go("/people", "document.querySelectorAll('#main .line').length === 6");
+    tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
     tab.browser.press(&["Tab", "Tab", "Tab"]);
     assert_eq!(tab.here(), "Find or ask");
     tab.browser.press(&["Mod+k"]);
@@ -363,10 +363,10 @@ fn a_page_is_found_from_anywhere() {
     has(&tab.browser.heard(), "searchbox \"Find a page, or ask\" focused=true");
     tab.browser.write("tea");
     tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
-    assert_eq!(tab.run("document.querySelectorAll('.finder .line').length"), 7);
+    assert_eq!(tab.run("document.querySelectorAll('.finder .lst > li').length"), 7);
     has(&tab.browser.heard(), "status \"\" live=\"polite\"");
     tab.browser.press(&["ArrowDown", "ArrowDown", "ArrowUp"]);
-    let first = tab.run("document.querySelector('.finder .line a').textContent");
+    let first = tab.run("document.querySelector('.finder .lst > li a').textContent");
     assert_eq!(json!(tab.here()), first);
     tab.browser.press(&["ArrowUp", "ArrowUp"]);
     assert_eq!(tab.here(), "Show all 12", "from the box the way up leads to the end");
@@ -381,7 +381,7 @@ fn a_page_is_found_from_anywhere() {
     tab.browser.write("tea");
     tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
     tab.browser.press(&["ArrowUp", "Enter"]);
-    tab.until("document.querySelectorAll('#main .line').length === 12");
+    tab.until("document.querySelectorAll('#main .lst > li').length === 12");
     assert_eq!(
         tab.run("[location.search, !!document.querySelector('.finder'), document.activeElement.id]"),
         json!(["?find=tea", false, "scroll"])
@@ -394,7 +394,7 @@ fn a_page_is_found_from_anywhere() {
 #[ignore = "it needs a browser"]
 fn a_right_changes_only_after_a_second_press() {
     let mut tab = Tab::new();
-    tab.go("/people", "document.querySelectorAll('#main .line').length === 6");
+    tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
     let role = |tab: &Tab, who: &str| {
         let all = tab.post("/v1/members", &json!({}));
         all["members"].as_array().unwrap().iter().find(|one| one["name"] == who).unwrap()["role"].clone()
@@ -432,7 +432,7 @@ fn the_page_keeps_up_with_the_server() {
     tab.page("teas/zhu", "Zhu", "leaf");
     tab.go("/pages", &format!("{LISTED} && document.querySelector('.people')"));
     tab.page("coffee", "Coffee", "cup");
-    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Coffee') && document.querySelector('#main .lines').innerText.includes('Coffee')");
+    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Coffee') && document.querySelector('#main .lst').innerText.includes('Coffee')");
     tab.door.set(&json!({"away": true}));
     tab.until("document.getElementById('news').innerText.includes('The server does not answer')");
     assert_eq!(tab.run("document.querySelector('h1').textContent"), "acme", "what was read stays");
@@ -462,7 +462,7 @@ fn eight_pages_are_open_at_once() {
     tab.run("for (let at = 0; at < 8; at++) document.body.append(Object.assign(document.createElement('iframe'), { src: '/pages' }))");
     let all = |words: &str| {
         format!(
-            "Array.from(frames, (it) => it).filter((it) => [...it.document.querySelectorAll('#main .line a')].some((one) => one.textContent === '{words}')).length === 8"
+            "Array.from(frames, (it) => it).filter((it) => [...it.document.querySelectorAll('#main .lst > li a')].some((one) => one.textContent === '{words}')).length === 8"
         )
     };
     tab.until(&all("Teas"));
@@ -471,7 +471,7 @@ fn eight_pages_are_open_at_once() {
     tab.until(&all("Coffee"));
     assert!(begun.elapsed().as_secs() < 5, "it took {:?}", begun.elapsed());
     tab.run("frames[0].document.querySelector('.people .all').click()");
-    tab.until("frames[0].document.querySelectorAll('#main .line').length === 6");
+    tab.until("frames[0].document.querySelectorAll('#main .lst > li').length === 6");
     tab.ends_clean();
 }
 
@@ -510,7 +510,7 @@ fn a_phone_is_wide_enough() {
     let (mut tab, _) = Tab::in_a_new_space(long);
     tab.page("teas/zhu", "Zhu", "leaf");
     sized(&mut tab.browser, 375, 700);
-    tab.go("/pages?find=zhu", "document.querySelector('#main .line')");
+    tab.go("/pages?find=zhu", "document.querySelector('#main .lst > li')");
     // The part that does not fit ends in "…", and all of it is there for a screen reader. The page itself is whole.
     let way = "[...document.querySelectorAll('.crumbs :is(a, [aria-current])')].map((it) => [it.scrollWidth > it.clientWidth, getComputedStyle(it).textOverflow, it.getBoundingClientRect().right <= innerWidth])";
     assert_eq!(tab.run(way), json!([[true, "ellipsis", true], [false, "ellipsis", true]]));
@@ -670,8 +670,8 @@ fn each_word_can_be_read() {
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for (path, wanted) in [
             ("/pages", "document.querySelector('.steps .paste')"),
-            ("/people", "document.querySelectorAll('#main .line').length > 5"),
-            ("/pages?find=shop", "document.querySelectorAll('#main .line').length > 2"),
+            ("/people", "document.querySelectorAll('#main .lst > li').length > 5"),
+            ("/pages?find=shop", "document.querySelectorAll('#main .lst > li').length > 2"),
         ] {
             tab.go(path, wanted);
             for size in ["", "200%"] {
@@ -751,7 +751,7 @@ fn forty_agents_push_nothing_away() {
     }
     for (width, most) in [(1130, 120), (375, 200)] {
         sized(&mut tab.browser, width, 900);
-        tab.go("/pages", "document.querySelector('.steps .mates') && document.querySelector('.lines')");
+        tab.go("/pages", "document.querySelector('.steps .mates') && document.querySelector('.lst')");
         let people = "[...document.querySelectorAll('.people > li')]";
         assert_eq!(tab.run(&format!("[{people}.length, {people}.at(-1).innerText]")), json!([9, "All 42"]));
         let tall = tab.run("document.querySelector('.people').offsetHeight").as_i64().unwrap();
@@ -764,10 +764,10 @@ fn forty_agents_push_nothing_away() {
         assert_eq!(tab.run("document.querySelector('.steps .more-mates').innerText"), "All 40");
         assert_eq!(tab.run(READ)["wrong"], json!([]), "{width}");
     }
-    let named = "[...document.querySelectorAll('.lines .about a')].map((it) => it.innerText)";
+    let named = "[...document.querySelectorAll('.lst b > a')].map((it) => it.innerText)";
     assert_eq!(tab.run(named), json!(["Buying"]));
     // The signs stand on one line with the heading.
-    let lefts = "['.pages-here', '.pages-here + .lines .glyph'].map((it) => document.querySelector(it).getBoundingClientRect().left)";
+    let lefts = "['.pages-here', '.pages-here + .lst .glyph'].map((it) => document.querySelector(it).getBoundingClientRect().left)";
     let lefts = tab.run(lefts);
     assert_eq!(lefts[0], lefts[1]);
     has(&tab.browser.heard(), "heading \"Pages\"");
@@ -795,10 +795,13 @@ fn forty_agents_push_nothing_away() {
     // Enter opens the first that is found, so that one looks chosen.
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("helper");
-    tab.until("document.querySelectorAll('.finder .line').length > 1");
-    let grounds = "new Set([...document.querySelectorAll('.finder .line')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
+    tab.until("document.querySelectorAll('.finder .lst > li').length > 1");
+    let grounds = "new Set([...document.querySelectorAll('.finder .lst > li')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
     assert_eq!(tab.run(grounds), 2);
-    assert_eq!(tab.run("document.querySelector('.finder .line').innerText.split('\\n').at(-1)"), "in Agents");
+    assert_eq!(
+        tab.run("document.querySelector('.finder .lst > li').innerText.split('\\n').at(-1)"),
+        "in Agents"
+    );
     tab.ends_clean();
 }
 
@@ -910,11 +913,11 @@ fn pictures_of_the_frame() {
         }
         for (name, path, wanted, open) in [
             ("space", "/pages", "document.querySelector('.people') && document.querySelector('.steps')", "0"),
-            ("people", "/people", "document.querySelectorAll('#main .line').length > 5", "0"),
+            ("people", "/people", "document.querySelectorAll('#main .lst > li').length > 5", "0"),
             (
                 "side",
                 "/people",
-                "document.querySelectorAll('#main .line').length > 5",
+                "document.querySelectorAll('#main .lst > li').length > 5",
                 "document.querySelector('#side') || document.querySelector('#bar button').click(); for (const it of document.querySelectorAll('#tree .tw[aria-expanded=false]')) it.click(); 0",
             ),
             (
@@ -926,17 +929,17 @@ fn pictures_of_the_frame() {
             (
                 "right",
                 "/people",
-                "document.querySelectorAll('#main .line').length > 5",
+                "document.querySelectorAll('#main .lst > li').length > 5",
                 "document.querySelectorAll('#main .right button')[1].click()",
             ),
-            ("found", "/pages?find=offer", "document.querySelector('#main .line')", "0"),
+            ("found", "/pages?find=offer", "document.querySelector('#main .lst > li')", "0"),
         ] {
             shot(&mut tab, &folder, name, look, path, wanted, open);
         }
-        tab.go("/people", "document.querySelectorAll('#main .line').length > 5");
+        tab.go("/people", "document.querySelectorAll('#main .lst > li').length > 5");
         tab.browser.press(&["Mod+k"]);
         tab.browser.write("shop");
-        tab.until("document.querySelector('.finder .line')");
+        tab.until("document.querySelector('.finder .lst > li')");
         shot(&mut tab, &folder, "find", look, "", "true", "0");
         assert_eq!(tab.run("window.broken"), json!([]));
     }

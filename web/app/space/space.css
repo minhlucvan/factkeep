@@ -4,7 +4,7 @@
 #page > .steps {
   margin: 18px 0;
 }
-.lines > .rest {
+.lst > .rest {
   padding: 8px;
 }
 .steps .paste {
@@ -76,7 +76,7 @@
   font-size: 0.9375rem;
 }
 /* The signs stand below the heading, and only the ground under the mouse goes further out. */
-.pages-here + .lines {
+.pages-here + .lst {
   margin-inline: -8px;
 }
 @media (max-width: 800px) {

@@ -1,8 +1,3 @@
-/* Sizes and distances of the approved design. */
-.folder {
-  margin-top: 8px;
-  font-size: 0.90625rem;
-}
 /* The own text of a page. The sizes are those of the approved design, and of `web/app/reading`. */
 .page-text {
   margin-bottom: 8px;
@@ -88,107 +83,13 @@
   margin-bottom: 8px;
   font-size: 0.90625rem;
 }
-.folder-day {
-  white-space: nowrap;
-}
 .folder-page a {
   color: var(--soft);
   text-underline-offset: 3px;
   display: inline-block;
   padding-block: 4px;
 }
-.folder-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-/* On a phone its views and the buttons share the lines. */
-.folder-bar nav {
-  display: contents;
-}
-/* An open menu puts more elements beside its button, so these stand in a box of their own. */
-.folder-bar > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-inline-start: auto;
-}
-.folder-bar nav :is(a, button) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 8px;
-  color: var(--soft);
-  text-decoration: none;
-}
-.folder-bar nav :is(a, button):hover {
-  color: var(--ink);
-}
-.folder-bar nav .i {
-  width: 16px;
-  height: 16px;
-}
-.folder-bar nav [aria-current] {
-  border-radius: 0;
-  box-shadow: 0 2px 0 var(--ink);
-  color: var(--ink);
-  font-weight: 600;
-}
-.folder-bar > div > .button {
-  min-height: 36px;
-}
-.folder-asked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.folder-asked > button {
-  padding: 2px 11px;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  font-size: 0.84375rem;
-  overflow-wrap: anywhere;
-}
-.folder-asked > button:hover {
-  background: var(--hover);
-}
-.folder-asked > p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.folder-asked .button.line {
-  min-height: 28px;
-  padding: 2px 11px;
-}
-.folder-find {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.folder-find input {
-  flex: 0 1 280px;
-  min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  font-size: 1rem;
-}
-.folder-find p {
-  white-space: nowrap;
-}
-.folder-find input::placeholder {
-  color: var(--soft);
-  opacity: 1;
-}
-.folder-says {
+.coll > :is(.soft:not(.unseen, .small), .folder-says) {
   padding: 8px;
 }
 .folder-gone {
@@ -208,12 +109,8 @@
   display: block;
   text-align: inherit;
 }
-.folder .held {
-  width: calc(100% + 18px);
-  min-height: 36px;
-  margin: -6px -9px;
-  padding: 6px 9px;
-  border-radius: 0;
+.grid2 .held {
+  display: inline-block;
 }
 .held:hover {
   background: var(--hover);
@@ -230,182 +127,6 @@
   font-size: 0.8125rem;
   font-weight: 400;
 }
-.folder th .folder-beside {
+.grid2 .folder-beside {
   padding: 0 9px 6px 39px;
-}
-
-.folder-group > h3,
-.folder-board h3 {
-  font-size: 0.875rem;
-}
-.folder-group > h3 {
-  margin: 14px 0 4px;
-  padding: 0 8px;
-}
-.folder-group > p {
-  padding: 0 8px;
-}
-
-.folder-board {
-  display: flex;
-  gap: 12px;
-  padding-bottom: 6px;
-  overflow-x: auto;
-}
-.folder-board > section {
-  flex: 1 0 190px;
-  padding: 8px;
-  border-radius: 9px;
-  background: var(--side);
-}
-.folder-board > .over {
-  outline: 2px solid var(--act);
-  outline-offset: -2px;
-}
-.folder-board h3 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 7px;
-  font-weight: 500;
-}
-.folder-board > section > ul {
-  min-height: 40px;
-}
-.folder-card {
-  position: relative;
-  padding: 9px 11px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--bg);
-}
-.folder-board .folder-card {
-  margin-bottom: 7px;
-}
-.folder-card:hover {
-  border-color: var(--soft);
-}
-.folder-card[draggable="true"] {
-  cursor: grab;
-}
-.folder-card-name {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.folder-card a {
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-/* All of the card can be pressed, and its menu lies above that. */
-.folder-card a::after {
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  content: "";
-}
-.folder-card a:focus-visible {
-  outline: 0;
-}
-.folder-card a:focus-visible::after {
-  outline: 2px solid var(--act);
-  outline-offset: -2px;
-}
-.folder-card .button {
-  position: relative;
-  z-index: 1;
-  width: 24px;
-  height: 24px;
-  margin-inline-end: -5px;
-  color: var(--soft);
-}
-.folder-values {
-  margin-top: 4px;
-  color: var(--soft);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-.folder-values li {
-  display: inline;
-}
-.folder-values li + li::before {
-  content: " · ";
-}
-.folder-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-}
-.folder-cards .folder-card {
-  padding: 0;
-}
-.folder-cards .folder-card > div {
-  padding: 9px 11px;
-}
-
-.folder-month {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-bottom: 6px;
-}
-.folder-month h2 {
-  flex: 1;
-  font-size: 0.90625rem;
-  font-weight: 600;
-}
-.folder-month .button {
-  min-height: 30px;
-  padding: 3px 11px;
-}
-.folder-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  border-inline-start: 1px solid var(--line);
-  font-size: 0.8125rem;
-}
-.folder-days > li {
-  min-height: 76px;
-  padding: 4px;
-  border-bottom: 1px solid var(--line);
-  border-inline-end: 1px solid var(--line);
-}
-.folder-days > .head {
-  min-height: 0;
-  color: var(--soft);
-}
-.folder-days > .out {
-  background: var(--side);
-}
-.folder-days a {
-  display: block;
-  margin-top: 3px;
-  padding: 2px 6px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--blue);
-  color: var(--ink);
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.folder-days button {
-  margin-top: 3px;
-  font-size: 0.8125rem;
-}
-@media (max-width: 800px) {
-  .folder-days > li:not(.head) {
-    min-height: 54px;
-  }
-}
-@media (forced-colors: active) {
-  .folder-bar nav [aria-current] {
-    border-bottom: 2px solid;
-  }
 }

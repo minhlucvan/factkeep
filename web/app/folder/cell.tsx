@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Column, Held, RowOf } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -16,11 +16,48 @@ const isAsIs = (value: Held | undefined): value is { as_is: string } => typeof v
 /** What the pages are called to which the values lead. */
 export const LinkedContext = createContext<Readonly<Record<string, string>>>({});
 
-/** A value as it stands on a page. Each choice has its own colour, unless it is to be plain words. */
-export function Value({ value, kind, isPlain = false }: { value: Held | undefined; kind: Column["kind"]; isPlain?: boolean }) {
+/** Words of a script that goes from right to left. They must not turn what stands beside them. */
+const isTurned = (words: string): boolean => /[\u0590-\u08ff\ufb1d-\ufefc]/.test(words);
+
+/** Several values in one line. What is plain text becomes one piece, so that the letters stand as close as in the design. */
+export function Values({ all }: { all: readonly { value: Held | undefined; kind: Column["kind"] }[] }) {
   const called = useContext(LinkedContext);
-  if (kind === "date" || kind === "date_time") return <span className="folder-day">{said(value, kind)}</span>;
-  if (isPlain || !isChoice(kind) || !value || isAsIs(value)) return <bdi>{said(value, kind, called)}</bdi>;
+  const pieces: ReactNode[] = [];
+  const add = (one: ReactNode) => {
+    const last = pieces.at(-1);
+    if (typeof one === "string" && typeof last === "string") pieces[pieces.length - 1] = last + one;
+    else pieces.push(one);
+  };
+  for (const [at, { value, kind }] of all.entries()) {
+    if (at > 0) add(" · ");
+    add(plain(value, kind, called) ?? <Value key={at} value={value} kind={kind} />);
+  }
+  return pieces;
+}
+
+/** The value as text, if text says all of it. */
+function plain(value: Held | undefined, kind: Column["kind"], called: Readonly<Record<string, string>>): string | undefined {
+  const words = said(value, kind, called);
+  const isDrawn = (isChoice(kind) && value && !isAsIs(value)) || (kind === "check" && (value === "true" || value === "false"));
+  if (isDrawn || isTurned(words)) return undefined;
+  return kind === "date" || kind === "date_time" ? words.replaceAll(" ", "\u00a0") : words;
+}
+
+/** A value as it stands on a page. Each choice has its own colour. */
+export function Value({ value, kind }: { value: Held | undefined; kind: Column["kind"] }) {
+  const called = useContext(LinkedContext);
+  const text = plain(value, kind, called);
+  if (text !== undefined) return text;
+  if (kind === "check" && (value === "true" || value === "false")) {
+    return (
+      <span className="tick">
+        {/* Whoever may change it presses the cell around it. */}
+        <input type="checkbox" checked={value === "true"} readOnly tabIndex={-1} aria-hidden="true" />
+        <span className="unseen">{said(value, kind)}</span>
+      </span>
+    );
+  }
+  if (!isChoice(kind) || !value || isAsIs(value)) return <bdi>{said(value, kind, called)}</bdi>;
   return (
     <span className="several">
       {[value].flat().map((word) => (

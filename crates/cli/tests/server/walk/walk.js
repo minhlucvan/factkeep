@@ -118,7 +118,7 @@ const toSpace = async () => {
 const finding = () => one("#find, [role=dialog]:has([type=search])");
 const findBox = () => finding()?.querySelector("input");
 const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", findBox), words); };
-const foundTitles = () => all('.found .title, [aria-label="What was found"] .about > a').map((it) => it.textContent);
+const foundTitles = () => all('.found .title, [aria-label="What was found"] b > a').map((it) => it.textContent);
 /** The button that shows what stands below a place at the side. */
 const turnOf = (name) => all("#side button[aria-expanded]").find((it) => [`Pages below ${name}`, `Pages in ${name}`].includes(it.getAttribute("aria-label")));
 /** What moves at the side: the pages, and in a low window all of it. */

@@ -77,11 +77,17 @@ export const columnOf = (columns: readonly Column[], id: string | undefined): Co
 /** What people read above it. */
 export const calledIn = ({ called, name }: Column): string => (called === name ? nameInWords(name) : called);
 
-/** Stands there only when somebody asks for it: a property that no page fills, and the name of a sign, because the sign
- * itself stands before the name of the page. */
-export const isQuiet = ({ name, empty }: Column): boolean => !!empty || name === "icon";
-/** Those by which someone filters, sorts or groups. The sign before a name is none of them. */
-export const asksAbout = (columns: readonly Column[]): readonly Column[] => columns.filter(({ name }) => name !== "icon");
+/** What says how a page looks. Its sign and its colour stand before its name, and its picture above its title. */
+const LOOKS = new Map([
+  ["icon", "The sign before the name"],
+  ["color", "The colour of the sign"],
+  ["cover", "The picture above the title"],
+]);
+/** Stands there only when somebody asks for it: a property that no page fills, and what one sees at the page anyway. */
+export const isQuiet = ({ name, empty }: Column): boolean => !!empty || LOOKS.has(name);
+export const whyQuiet = ({ name, empty }: Column): string | undefined => (empty ? "Empty on every page" : LOOKS.get(name));
+/** Those by which someone filters, sorts or groups. How a page looks is none of them. */
+export const asksAbout = (columns: readonly Column[]): readonly Column[] => columns.filter(({ name }) => !LOOKS.has(name));
 
 /** Whether nothing lies in this page and nobody said how to show it. Then there is nothing to draw below its text. */
 export const isBare = ({ all, collection: { views = [], properties = [] }, problem, unreadable = [] }: Rows): boolean =>
@@ -132,6 +138,13 @@ export function said(value: Held | undefined, kind: Kind, called: Readonly<Recor
   if (kind === "who") return nameOf(value);
   return value;
 }
+
+export const isTicked = (value: Held | undefined): boolean => value === "true";
+/** "Checked", or "Not checked yet". */
+export const tickWords = (column: Column, value: Held | undefined): string => {
+  const name = calledIn(column);
+  return isTicked(value) ? name : `Not ${name.slice(0, 1).toLowerCase()}${name.slice(1)} yet`;
+};
 
 /** So many lines of each group stand in a list at first. */
 const IN_A_GROUP = 10;

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main li.line').length";
+const ROWS: &str = "document.querySelectorAll('#main .lst > li').length";
 
 /// A shop with one task in each state, and four that belong together. Gives their addresses by title.
 fn some_work(tab: &Tab, address: &str) -> impl Fn(&str) -> String + use<> {
@@ -96,7 +96,7 @@ fn the_tasks_say_what_each_thing_is() {
     assert_eq!(tab.run(signs), true);
     // What waits for a person is the first, with its question, and stands there once.
     let rows = tab.run(
-        "[...document.querySelectorAll('#main li.line')].map((it) => it.innerText.replace(/\\s+/g, ' '))",
+        "[...document.querySelectorAll('#main .lst > li')].map((it) => it.innerText.replace(/\\s+/g, ' '))",
     );
     let rows: Vec<&str> = rows.as_array().unwrap().iter().map(|row| row.as_str().unwrap()).collect();
     assert!(

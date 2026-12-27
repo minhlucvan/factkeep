@@ -120,7 +120,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     tab.until("[...document.querySelectorAll('#main [role=status]')].some((it) => /copied|selected/.test(it.textContent))");
 
     // It was at work.
-    tab.go("/agents/writer", &format!("{} && document.querySelector('#main .lines')", there("writer")));
+    tab.go("/agents/writer", &format!("{} && document.querySelector('#main .lst')", there("writer")));
     let parts =
         ["Handbook", "Works on now", "What it did last", "What it may do", "Start it in another window"];
     assert_eq!(tab.run(PARTS), json!(parts));
@@ -257,7 +257,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.until("document.querySelector('[role=dialog]')");
     tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'Let it go').focus()");
     tab.browser.press(&["Enter"]);
-    tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .label')].some((it) => it.textContent === 'Let go')");
+    tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .tag')].some((it) => it.textContent === 'Let go')");
     assert_eq!(stands(&tab), json!("out"));
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
@@ -313,7 +313,7 @@ fn who_only_reads_and_an_agent_that_is_quiet() {
 #[ignore = "it needs a browser"]
 fn someone_new_comes_in() {
     let (mut tab, address) = a_team();
-    let list = "document.querySelectorAll('#main .line').length > 4";
+    let list = "document.querySelectorAll('#main .lst > li').length > 4";
     tab.go("/people", list);
     has(&tab.browser.heard(), "button \"New\" hasPopup=\"menu\" expanded=false");
     tab.run("document.querySelector('#scroll').focus()");
@@ -350,7 +350,7 @@ fn someone_new_comes_in() {
     tab.browser.press(&["Escape"]);
     assert_eq!(tab.run("document.querySelector('[role=dialog]') !== null"), true, "nobody can see it again");
     tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'I have it').click()");
-    tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .line')].some((it) => it.textContent.includes('Zoe long') && it.textContent.includes('sees'))");
+    tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .lst > li')].some((it) => it.textContent.includes('Zoe long') && it.textContent.includes('sees'))");
     assert_eq!(tab.here(), "New");
     assert_eq!(tab.run(&format!("document.documentElement.outerHTML.includes('{key}')")), false);
     choose(&mut tab, "Add a person");

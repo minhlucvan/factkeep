@@ -13,7 +13,7 @@ export type Look = { sign: PageSign; tone: Color; own?: string };
 /** The picture part of a card: the sign of the page on its colour. */
 export function Cover({ look: { sign, tone, own } }: { look: Look }) {
   return (
-    <span className={`cover tone-${tone}`} aria-hidden="true">
+    <span className={`g tone-${tone}`} aria-hidden="true">
       {own ?? <Sign name={sign} />}
     </span>
   );

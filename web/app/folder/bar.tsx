@@ -8,7 +8,7 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { LAYOUTS, type Ask, type Layout, type Test, type View } from "../../views/view.ts";
 import { useGoing } from "../using.tsx";
-import { asksAbout, addressOf, calledIn, columnOf, groupers, hidden, inWords, isOf, isQuiet, KIND, LAYOUT, needsNothing, offersOf, pillsOf, sorted, testInWords, testsOf, withGroups, withLayout, withPills } from "./asked.ts";
+import { asksAbout, addressOf, calledIn, columnOf, groupers, hidden, inWords, isOf, isQuiet, KIND, LAYOUT, needsNothing, offersOf, pillsOf, sorted, testInWords, testsOf, whyQuiet, withGroups, withLayout, withPills } from "./asked.ts";
 
 type Own = {
   place: string;
@@ -29,7 +29,7 @@ type Own = {
   onSave: () => void;
 };
 
-const quiet = (name: string): ReactElement => <Button kind="quiet">{name}</Button>;
+const plain = (name: string): ReactElement => <button type="button">{name}</button>;
 const asLayout = (id: string): Layout | undefined => LAYOUTS.find((one) => one === id);
 
 /** The one row above the pages: the views, and what one can change about this one. */
@@ -50,7 +50,7 @@ export function Bar(own: Own) {
     onView(hidden(view, column, !isOn && !isQuiet(column)));
   };
   return (
-    <div className="folder-bar">
+    <div className="vbar">
       <nav aria-label="Views">
         {views.map((one) =>
           one === saved ? (
@@ -70,10 +70,10 @@ export function Bar(own: Own) {
           />
         )}
       </nav>
-      <div>
+      <div className="acts">
         <Filter view={view} columns={columns} onView={onView} />
         <Menu
-          trigger={quiet("Sort")}
+          trigger={plain("Sort")}
           groups={[
             {
               name: "Sort by",
@@ -82,10 +82,10 @@ export function Bar(own: Own) {
           ]}
           onChoose={(id) => onView(sorted(view, id === "title" ? undefined : id.slice(3)))}
         />
-        {view.layout === "list" && <Menu trigger={quiet("Group")} groups={[groupsFor(view, columns)]} onChoose={(id) => onView(withGroups(view, id === "by" ? undefined : id.slice(3)))} />}
+        {view.layout === "list" && <Menu trigger={plain("Group")} groups={[groupsFor(view, columns)]} onChoose={(id) => onView(withGroups(view, id === "by" ? undefined : id.slice(3)))} />}
         <Menu
-          trigger={quiet("Properties")}
-          groups={[{ name: "Shown in this view", items: columns.length ? columns.map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, isChosen: isShown(one), ...(isQuiet(one) && { says: one.empty ? "Empty on every page" : "The sign before the name" }) })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]}
+          trigger={plain("Properties")}
+          groups={[{ name: "Shown in this view", items: columns.length ? columns.map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, isChosen: isShown(one), ...(isQuiet(one) && { says: whyQuiet(one) }) })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]}
           onChoose={show}
         />
       </div>
@@ -212,9 +212,9 @@ function Filter({ view, columns, onView }: Pick<Own, "view" | "columns" | "onVie
     <>
       <Menu
         trigger={
-          <Button ref={button} kind="quiet">
+          <button ref={button} type="button" className="sp">
             Filter
-          </Button>
+          </button>
         }
         step={step}
         groups={groups}
@@ -252,7 +252,7 @@ export function Asked({ view, saved, isChanged, columns, writes, onView, onSave 
     onView(left.length ? { ...rest, sort: left } : rest);
   };
   return (
-    <div className="folder-asked">
+    <div className="fbar">
       {pills.map((one, at) => {
         const words = inWords(one, columns);
         return (
@@ -263,9 +263,9 @@ export function Asked({ view, saved, isChanged, columns, writes, onView, onSave 
       })}
       {sort.map(({ property, down }, at) => {
         const column = columnOf(columns, property);
-        const words = `Sorted by ${column ? calledIn(column) : (property ?? "Name")}, ${down ? "largest" : "smallest"} first`;
+        const words = `Sorted by ${column ? calledIn(column) : (property ?? "Name")} ${down ? "down" : "up"}`;
         return (
-          <button type="button" key={words} aria-label={`${words}. Take this away`} onClick={() => without(at)}>
+          <button type="button" key={words} aria-label={`${words}, ${down ? "largest" : "smallest"} first. Take this away`} onClick={() => without(at)}>
             <bdi>{words}</bdi> ×
           </button>
         );
