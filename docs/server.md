@@ -521,6 +521,18 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 
 It is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, which is the only key below `sys` that this takes, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
 
+**Whether a page is the same as its file** only that login knows, so it tells after each round that ended: `/v1/do/folder.round` with `folder`, `rule` (the version that counts), `upto` (the commit that it had read) and `apart`, the addresses of up to 1,000 pages that are not the same. With more it leaves `apart` empty and says `cut`. Everyone else gets the same refusal as for a folder that is not there. What was told is no fact and makes no commit.
+
+The newest version of a page of text then has `round`, with `at`, when that was told, and `is`:
+
+| `is` | Meaning |
+| --- | --- |
+| `same` | The page and its file were the same when the round ended |
+| `apart` | They were not. `factkeep folder status NAME` says why, on the computer of the folder |
+| `changed` | The page changed or moved after the round |
+
+`silent` stands there too if that is more than an hour ago. There is no `round` if nobody told of one by the rule that counts now, if it was `cut`, or if the rule does not name this file any more.
+
 ## Limits
 
 What the server protects, and what it leaves to you, is in [Security](../SECURITY.md#what-the-server-protects).

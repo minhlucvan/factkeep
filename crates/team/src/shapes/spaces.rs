@@ -1,6 +1,6 @@
 //! Questions under a page, the members of a team, and what happened there.
 
-use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version};
+use factkeep_contract::{CommitId, Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,26 @@ pub struct AskPage {
     pub agent: Key,
     /// The question.
     pub question: String,
+}
+
+/// Tells that a round of the program that keeps a folder outside in step has ended. Only the login that the rule names may
+/// say so.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FolderRound {
+    /// The rule of the folder, such as `sys/folders/shop`.
+    pub folder: Key,
+    /// The version of the rule that the round went by. It must be the one that counts.
+    pub rule: Version,
+    /// The commit up to which the round had read the space.
+    pub upto: CommitId,
+    /// Where the pages stood at `upto` that are not the same as their file, and those that the round itself made since.
+    /// At most 1,000. What names no page is left out.
+    #[serde(default)]
+    pub apart: Vec<Key>,
+    /// Whether there are more than fit into `apart`. Then no page of this folder says whether it is in step.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
 }
 
 /// The task of a question that was asked.

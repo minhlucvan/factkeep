@@ -18,6 +18,7 @@ mod files;
 mod folder;
 mod heard;
 mod holds;
+mod in_step;
 mod index;
 mod join;
 mod kept;

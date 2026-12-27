@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_team::shapes::{AgentLine, KeepAtHand, SetMember};
+use factkeep_team::shapes::{AgentLine, FolderRound, KeepAtHand, SetMember};
 
 use crate::Server;
 use crate::api::actions::{Did, It, act_as};
@@ -14,6 +14,7 @@ use crate::api::reads::named::{named_or_today, no_page, unmoved};
 use crate::app::{self, EndKey, EndedKey, MadeKey, NewKey, NewRole};
 use crate::caller::Caller;
 use crate::favourites::{self, Keep};
+use crate::in_step;
 use crate::join::{self, AtTheDoor, Typed};
 use crate::login::{self, AgentAsk, ComputerAsk, EndLogin, EndedLogins, NewLogin};
 use crate::members;
@@ -56,6 +57,16 @@ pub(crate) async fn place(
 ) -> Answered<Did<AgentLine>> {
     let own = Arc::clone(&server);
     act_as(&server, &caller, request, move |caller, ask: SetMember| members::placed(&own, caller, &ask)).await
+}
+
+pub(crate) async fn round_ended(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<It>> {
+    let own = Arc::clone(&server);
+    let tell = move |caller: &Caller, ask: FolderRound| in_step::tell(&own, caller, &ask).map(|()| It {});
+    act_as(&server, &caller, request, tell).await
 }
 
 pub(crate) async fn end_login(

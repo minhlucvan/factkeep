@@ -480,6 +480,23 @@ test result: FAILED. 0 passed; 4 failed; 2 ignored
 
 The first one stopped at a mistake in the test, before it came to the undo: it asked for the line of an agent that nobody knew yet. So only the breaks show that it notices a wrong count.
 
+### Whether a page is in step, 4.6
+
+The list in the round had its names, and nothing in it:
+
+```text
+$ cargo test -p factkeep-sync --test round
+a_file_changes_while_its_page_is_made: left: [], right: ["wiki/notes/a"]
+a_page_that_left_is_named_where_it_stands: left: [], right: ["elsewhere/a"]
+a_round_names_what_is_not_the_same: left: CommitId(0), right: CommitId(3)
+what_waits_for_a_yes_is_not_the_same: left: 0, right: 30
+test result: FAILED. 57 passed; 4 failed
+```
+
+**The server and the program have no red run from before their code.** Their tests were written first, and first ran when the code was there. Several failed then, by mistakes in the tests: a wrong field, the wrong part of the answer, a hash that was not that of the text, and a move that no store allows. So only the breaks below show that these tests notice something.
+
+The first form of the list named the page of `odd.md` too, because another page said that it is that file. The page counts now, and not the path.
+
 ## Broken on purpose
 
 ### The faults that the video showed
@@ -998,6 +1015,31 @@ the walk look for them now.
 | The line of an agent does not name its newest decision | the same |
 | An older decision can be undone too | `an_undo_that_does_not_fit_changes_nothing` |
 | The first decision can be undone | the same |
+
+### Whether a page is in step, 4.6
+
+36 breaks, each alone, with the tests of `crates/sync` or `folders::in_step`.
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| The round leaves out a page that differs, one that is held back, only suggested or refused, or one behind a held folder | `a_round_names_what_is_not_the_same`, `what_waits_for_a_yes_is_not_the_same`, `what_lies_behind_a_link_is_not_the_same` |
+| It leaves out a page that waits although the text is the same, or names it where it stood before | `a_page_that_left_is_named_where_it_stands` |
+| It does not look again at a file that it had just sent | `a_file_changes_while_its_page_is_made` |
+| It says a wrong commit | `a_round_names_what_is_not_the_same` |
+| Another login may tell, one that only reads, or one by another version of the rule | `nobody_else_tells_of_a_round` |
+| More than 1,000 are taken, or a commit that is not there yet | the same |
+| The server reads the addresses as of now, takes one that a page has left, or not what the round made, or that of anybody else | `a_page_that_was_apart_moves`, `a_page_that_the_round_made_is_apart` |
+| A page that moved or changed is not `changed`, or one that the folder wrote is, or one that it wrote after it told is not | `a_page_that_changed_later_says_so`, `a_page_that_was_apart_moves` |
+| `apart` is called `same`, or an old version says something | `a_page_says_whether_it_is_in_step` |
+| A page says something by a rule that does not count now | `nobody_else_tells_of_a_round` |
+| A page says something after `cut`, in the trash, or outside the rule | `what_nobody_knows_is_not_said` |
+| `silent` comes too late | `a_folder_that_was_not_heard_from_is_silent` |
+| A round that only tries is told | `only_a_round_that_ended_is_told` |
+| An idle folder tells each time, or news waits | `a_program_that_watches_tells_what_is_new` |
+| An old server is asked again | `an_old_server_is_asked_once` |
+| A failure is said each time, or never | `a_round_that_nobody_hears_of_is_still_good` |
+
+Five were not noticed at first. Three got a test: a page that waits, a page behind a link, and the key that only reads. Two were conditions that changed nothing, and they are gone.
 
 ## Green
 
@@ -1531,6 +1573,16 @@ $ cargo test -p factkeep-team --test members --test todays --test frames -- --ig
 9 passed, 0 failed
 ```
 
+### Whether a page is in step, 4.6
+
+```text
+$ cargo test -p factkeep -p factkeep-server -p factkeep-mcp -p factkeep-team -p factkeep-app -p factkeep-contract -p factkeep-core -p factkeep-sync
+2320 passed, 1 failed, 504 ignored
+kept::what_an_older_program_kept_leads_on: it makes a file of keys as an older program left it, and that one had the new table already
+$ cargo test -p factkeep --test server (after the test takes that table out too)
+554 passed, 0 failed, 100 ignored
+```
+
 ## Not run
 
 ### The look of the design, and favourites
@@ -1640,7 +1692,6 @@ $ cargo test -p factkeep-team --test members --test todays --test frames -- --ig
 
 ### The folder, 1.1 to 1.4
 
-- **"Nobody runs the program any more"** in `folder-sync` has no test. The page can say it only with task 2.4 and the app
 - A real agent that does all of this by itself
 - Linux and Windows. Only macOS was tried
 
@@ -1651,3 +1702,11 @@ $ cargo test -p factkeep-team --test members --test todays --test frames -- --ig
 ### The undo of a decision about an agent, 4.5
 
 - "Undo" in the app. It takes `decided` from the answer, and sends it as `undo`.
+
+### Whether a page is in step, 4.6
+
+- **That an idle folder is told of every five minutes.** The test waits eleven seconds. It shows that nothing is told sooner.
+- **The words in the app.** The page gets `round`, and shows nothing of it yet.
+- **A page in a closed place.** There are no closed places yet. A test shows that the answer names no other page, and has only the time and the word.
+- **Two computers with one folder.** Each tells, and the last one counts.
+- **A page without text,** such as a picture from a folder. Like `from_file`, `round` stands only with a text.

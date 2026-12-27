@@ -86,6 +86,9 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried with invented folders, and with a copy of one real folder of about 5,000 files.
+- **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
+- **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
+- **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.
 - **A picture inside a note is not shown in the app.** `![[teapot.png]]` stays as these words, and so does another note that is put into a page this way. A link to a heading that is not there opens the page at its top.
 
 ## The review app

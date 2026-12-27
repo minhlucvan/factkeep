@@ -118,6 +118,10 @@ If many files are gone, a disk may be missing. If many pages change, move or go 
 
 Two computers can keep the same pages in step, each with its own folder and its own record. Do not copy the record to another computer. If it is lost or copied, the next round begins as the first one did, and overwrites nothing.
 
+### What a page says about it
+
+With each round the program tells the server which pages are not the same as their file. It sends no path and no reason, only where these pages stand. So a page can say whether it is in step, and when that was looked at. If nothing was heard for an hour, it also says that. A folder in which nothing happens is told of every five minutes. An older server is not asked a second time, and if the server cannot be told, the round is good all the same.
+
 ## What never leaves the folder
 
 Also if the rule names it:

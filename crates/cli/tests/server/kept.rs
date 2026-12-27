@@ -208,7 +208,7 @@ fn what_an_older_program_kept_leads_on() {
         "INSERT INTO favourites VALUES ('acme', 'people/ana', 'plan', 1), ('acme', 'people/ana', 'teas', 2),
             ('acme', 'people/ana', 'trees', 3), ('acme', 'people/ana', 'nowhere', 4);
          INSERT INTO seen VALUES ('acme', 'people/ana', 'plan', 5), ('acme', 'people/ana', 'values plan', 5);
-         DROP TABLE by_address; PRAGMA user_version = 7;",
+         DROP TABLE by_address; DROP TABLE rounds; PRAGMA user_version = 7;",
     );
     assert_eq!(all.kept(), ["plan", "teas", "trees"]);
     assert_eq!(all.open("plan")["fields"], json!([]));

@@ -5756,6 +5756,42 @@
         ],
         "type": "object"
       },
+      "FolderRound": {
+        "additionalProperties": false,
+        "description": "Tells that a round of the program that keeps a folder outside in step has ended. Only the login that the rule names may\nsay so.",
+        "properties": {
+          "apart": {
+            "default": [],
+            "description": "Where the pages stood at `upto` that are not the same as their file, and those that the round itself made since.\nAt most 1,000. What names no page is left out.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "cut": {
+            "description": "Whether there are more than fit into `apart`. Then no page of this folder says whether it is in step.",
+            "type": "boolean"
+          },
+          "folder": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The rule of the folder, such as `sys/folders/shop`."
+          },
+          "rule": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the rule that the round went by. It must be the one that counts."
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit up to which the round had read the space."
+          }
+        },
+        "required": [
+          "folder",
+          "rule",
+          "upto"
+        ],
+        "type": "object"
+      },
       "FolderSoFar": {
         "description": "A folder outside, on its way into a space.",
         "properties": {
@@ -6489,6 +6525,26 @@
           {
             "const": "step",
             "description": "A step of a playbook.",
+            "type": "string"
+          }
+        ]
+      },
+      "InStep": {
+        "description": "Whether a page and its file are the same.",
+        "oneOf": [
+          {
+            "const": "same",
+            "description": "They were the same when the round ended.",
+            "type": "string"
+          },
+          {
+            "const": "apart",
+            "description": "They were not. `factkeep folder status NAME` says why, on the computer of the folder.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "The page changed or moved since the round.",
             "type": "string"
           }
         ]
@@ -9419,6 +9475,27 @@
         ],
         "type": "object"
       },
+      "PageRound": {
+        "description": "What the last round of the folder says about this page.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the round was told of. What changed in the folder since then is not known here."
+          },
+          "is": {
+            "$ref": "#/components/schemas/InStep"
+          },
+          "silent": {
+            "description": "Whether that is more than an hour ago, so that the program seems to have stopped.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "is"
+        ],
+        "type": "object"
+      },
       "PageText": {
         "description": "A page in Markdown, open to be read and changed.",
         "properties": {
@@ -9535,6 +9612,17 @@
               "$ref": "#/components/schemas/Key"
             },
             "type": "array"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageRound"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the newest version is the same as the file that it came from, by the last round of its folder that ended.\nNothing, if nobody told of one."
           },
           "standing": {
             "$ref": "#/components/schemas/Stood",
@@ -17705,6 +17793,158 @@
           }
         },
         "summary": "Keeps a page or a folder at hand, or lets it go.",
+        "x-role": "read"
+      }
+    },
+    "/v1/do/folder.round": {
+      "post": {
+        "operationId": "folder_round",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRound"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidIt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Tells which pages of a folder outside are not the same as their file, after a round of its program ended.",
         "x-role": "read"
       }
     },

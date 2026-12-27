@@ -1900,3 +1900,111 @@ fn a_file_with_the_right_to_run_does_not_move() {
     assert_eq!(world.paths(), ["notes/a.md"]);
     assert!(why(&round, "notes/a.md").contains("right to run"), "{round:?}");
 }
+
+impl World {
+    /// The pages that this round says are not the same as their file.
+    fn apart(&self) -> Vec<String> {
+        self.round().apart.iter().map(ToString::to_string).collect()
+    }
+}
+
+/// Scenario: folder-sync: One file is not the same
+#[test]
+fn a_round_names_what_is_not_the_same() {
+    let files = ["both", "held", "same", "odd", "gone"]
+        .map(|name| (format!("notes/{name}.md"), format!("the text of {name}")));
+    let files: Vec<(&str, &[u8])> = files.iter().map(|(path, text)| (&**path, text.as_bytes())).collect();
+    let world = World::new(&files);
+    world.save("notes/CLAUDE.md", "an order");
+    let first = world.round();
+    assert!(first.apart.is_empty(), "{first:?}");
+    assert_eq!(first.upto, world.commits(), "it read all that there is, and wrote the rest");
+
+    // Both changed, a key came into a file, an order gets another text in the space, and one side is gone.
+    world.save("notes/both.md", "from the folder");
+    world.edit("wiki/notes/both", "from the space");
+    world.save("notes/held.md", a_key());
+    world.edit("wiki/notes/claude", "another order");
+    world.edit("wiki/notes/gone", "newer");
+    fs::remove_file(world.root().join("notes/gone.md")).unwrap();
+    // Its page says that it is the file of another one, so it gets none.
+    let own = world.versions("wiki/notes/odd").pop().unwrap().fact;
+    world.write("wiki/notes/second", own);
+    let names = ["both", "claude", "gone", "held", "second"].map(|name| format!("wiki/notes/{name}"));
+    assert_eq!(world.apart(), names);
+    // It is said each time, and not only when it is news.
+    assert_eq!(world.apart(), names);
+
+    // One that was held was the same once, and the number of those still has it.
+    let round = world.round();
+    assert!(round.in_step > 2 && round.held.contains_key("notes/held.md"), "{round:?}");
+    world.save("notes/held.md", "the text of held");
+    world.save("notes/both.md", "from the space");
+    assert_eq!(world.apart(), ["claude", "gone", "second"].map(|name| format!("wiki/notes/{name}")));
+}
+
+/// Scenario: folder-sync: A page that the round made waits already
+#[test]
+fn a_file_changes_while_its_page_is_made() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    let typing = world.root().join("notes/a.md");
+    // After the file was read, and before the page is there.
+    *world.space.writing.lock().unwrap() = Some(Box::new(move |_| fs::write(&typing, "typed").unwrap()));
+    let round = world.round();
+    assert_eq!(round.sent.len(), 2);
+    assert_eq!(round.apart.iter().map(Key::as_str).collect::<Vec<_>>(), ["wiki/notes/a"]);
+    *world.space.writing.lock().unwrap() = None;
+    assert!(world.apart().is_empty());
+
+    // The same for a file that the round was about to write.
+    world.edit("wiki/notes/a", "from the space");
+    let typing = world.root().join("notes/a.md");
+    *world.space.reading.lock().unwrap() = Some(Box::new(move |_| fs::write(&typing, "again").unwrap()));
+    let round = world.round();
+    assert_eq!((round.again.len(), round.apart.len()), (1, 1), "{round:?}");
+}
+
+/// A page whose file cannot follow it is named where it stands now.
+///
+/// Scenario: folder-sync: One file is not the same
+#[test]
+fn a_page_that_left_is_named_where_it_stands() {
+    let world =
+        World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two"), ("notes/CLAUDE.md", b"an order")]);
+    world.round();
+    world.go("wiki/notes/a", "elsewhere/a");
+    // An order has the same text on both sides, and stays where it is all the same.
+    world.go("wiki/notes/claude", "wiki/notes/deep/orders");
+    assert_eq!(world.apart(), ["elsewhere/a", "wiki/notes/deep/orders"]);
+}
+
+/// Nobody can look into a folder that became a link, so nobody knows what its files have now.
+///
+/// Scenario: folder-sync: One file is not the same
+#[cfg(unix)]
+#[test]
+fn what_lies_behind_a_link_is_not_the_same() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/deep/b.md", b"two")]);
+    world.round();
+    let deep = world.root().join("notes/deep");
+    fs::rename(&deep, world.home.path().join("moved")).unwrap();
+    std::os::unix::fs::symlink(world.home.path().join("moved"), &deep).unwrap();
+    assert_eq!(world.apart(), ["wiki/notes/deep/b"]);
+}
+
+/// Many texts wait for a person, and each of their pages is named.
+///
+/// Scenario: folder-sync: One file is not the same
+#[test]
+fn what_waits_for_a_yes_is_not_the_same() {
+    let names: Vec<String> = (0..30).map(|n| format!("notes/{n}.md")).collect();
+    let files: Vec<(&str, &[u8])> = names.iter().map(|name| (&**name, &b"text"[..])).collect();
+    let world = World::new(&files);
+    world.round();
+    for n in 0..30 {
+        world.edit(&format!("wiki/notes/{n}"), "harm");
+    }
+    let round = world.round();
+    assert_eq!(round.many_changed, Some(30));
+    assert_eq!(round.apart.len(), 30, "{round:?}");
+}

@@ -35,9 +35,9 @@ pub use playbooks::{
 };
 
 pub use spaces::{
-    AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderSoFar, Journal,
-    JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember, Today,
-    TrialCount, Under, UnderAsk, UnderPage, Wants,
+    AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderRound, FolderSoFar,
+    Journal, JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember,
+    Today, TrialCount, Under, UnderAsk, UnderPage, Wants,
 };
 pub use suggestions::{
     BeginTry, DecideTry, NameResult, OwnTry, TriedWords, Tries, TriesAsk, TryDid, TryResult, TryShown,

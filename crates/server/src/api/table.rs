@@ -17,9 +17,9 @@ use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
     AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning, ChangeCollection,
     ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
-    DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList,
-    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment,
+    DecidedPage, FolderRound, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt,
+    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine,
+    RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment,
     ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage,
     Under,
 };
@@ -937,6 +937,19 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action("/v1/do/member.role", "member_role", "Says what a person may do from now on.", || {
             post(actions::people::set_role)
         })
+    },
+    Route {
+        // Whoever may not is told the same as if there were no such folder, so the table does not refuse them first.
+        needs: Needs::Role(Role::Read),
+        takes: json::<FolderRound>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::action(
+            "/v1/do/folder.round",
+            "folder_round",
+            "Tells which pages of a folder outside are not the same as their file, after a round of its program ended.",
+            || post(actions::people::round_ended),
+        )
     },
     Route {
         needs: Needs::Role(Role::Read),
