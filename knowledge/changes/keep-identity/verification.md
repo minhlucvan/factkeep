@@ -56,6 +56,15 @@ Three passed in a store that cannot move anything. Two of them ask for a refusal
 
 **3.1 to 3.5, tests of one store alone.** The tests of the old file, of the triggers and of what a move does to the files of a vault were written together with the code, so they have no red run. What shows that they can fail is below, in "Broken on purpose". One of them did fail and found a mistake: a move into a new folder below one with capital letters was refused on a disk that ignores them.
 
+**A move past the rights of a team.** The stores could move a page before the team looked at both addresses. So an agent whose task is limited to `desk` took a page out of `rules`, and a server let the same through over HTTP. `cargo test -p factkeep-team --test hardened plain`, and a request to `/v1/store/commit`:
+
+```text
+rules/house: Ok(Committed { commit: CommitId(5), recorded_at: Timestamp(1772355600000), versions: [Version(1)] })
+test a_plain_move::memory ... FAILED
+test a_plain_move::sqlite ... FAILED
+test keys::no_key_moves_a_page ... FAILED
+```
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -140,6 +149,10 @@ After that, `cargo xtask verify` on the same commit but for this paragraph:
 Totals: 35 passed, 0 failed (35 items)
 verify passed
 ```
+
+**Moves and the team.** Until part 7, a team and a server refuse every write that moves a fact, takes an address that was left, or brings a recipe. `stays` in `crates/team/src/writing.rs` names each field of a write, so a new field does not compile before someone has decided about it. The same holds in `crates/app/src/change.rs`.
+
+**Files of the program before.** A program built from `c0e629b` wrote a SQLite file and a vault: 10 commits, 150 facts in one of them, a renamed fact, a page, public dates, and in the vault a note by hand that nobody committed. That program and this one then answered the same 136 questions about each, also as of a date and public by a date. Nothing differed but the id. The vault has the same commits after it. The program before refuses the new SQLite file and says to update.
 
 ## Not run
 

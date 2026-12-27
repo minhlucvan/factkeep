@@ -125,6 +125,25 @@ fn an_agent_only_proposes() {
     server.tool(&person, "write", &changes).unwrap();
 }
 
+/// Until the server looks at the rights at both addresses, no key moves a page.
+#[test]
+fn no_key_moves_a_page() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    server.write(&person, "rules/house", &json!(1), "supported").is(200);
+    let mut to = commit("desk/house", &json!(1), "proposed");
+    to["writes"][0]["from"] = json!("rules/house");
+    to["expected"].as_array_mut().unwrap().push(json!({"key": "rules/house", "version": 1}));
+    for key in [&agent, &person] {
+        server.post(key, "/v1/store/commit", &to).is(403).refused(403, "forbidden");
+    }
+    let found = server.post(&person, "/v1/store/get", &json!({"keys": ["rules/house", "desk/house"]})).json();
+    assert_eq!(found["records"][0]["key"], "rules/house", "{found}");
+    assert_eq!(found["records"][1], Value::Null, "{found}");
+}
+
 /// Scenario: server: Someone writes under another name
 #[test]
 fn the_key_says_who_wrote() {

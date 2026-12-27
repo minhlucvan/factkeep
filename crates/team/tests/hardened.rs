@@ -27,6 +27,7 @@ over_both! {
     a_circle_of_full_keys
     past_a_lock
     a_plain_write
+    a_plain_move
     dropped_while_working
     answered_while_late
     the_third_claim_ended
@@ -206,6 +207,55 @@ fn a_plain_write<S: Store>(world: World<S>) {
     let expected = vec![Expected { key: key("b"), version: None }];
     let refused = block_on(strict.write(&me, vec![artifact], expected));
     assert!(refused.unwrap_err().to_string().contains("the file is missing"));
+}
+
+/// Until the team looks at both addresses of a move, it lets none through. Else an agent takes a page out of a place that
+/// it may not touch, or from under the lock of another.
+fn a_plain_move<S: Store>(world: World<S>) {
+    for name in ["rules/house", "report"] {
+        let write = Write::new(key(name), fact(json!(1), Status::Proposed));
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.team.write(&agent("writer"), vec![write], expected)).unwrap();
+    }
+    let locked = NewTask { scope: Some(key("desk")), locks: vec![key("report")], ..new("locked") };
+    world.assign(vec![locked]);
+    let me = agent("writer");
+    world.claim(&me).unwrap();
+    let before = world.last();
+    let move_it = |from: &str, to: &str| {
+        let write = Write::new(key(to), world.get(from).unwrap().fact).moved_from(key(from));
+        let expected = [(from, Some(Version(1))), (to, None)];
+        let expected = expected.map(|(name, version)| Expected { key: key(name), version }).to_vec();
+        (vec![write], expected)
+    };
+    // The new address is in the scope of the task, and the old one is not. The next page is locked.
+    for (who, from, to) in
+        [(&me, "rules/house", "desk/house"), (&other(), "report", "free"), (&ana(), "report", "free")]
+    {
+        let (writes, expected) = move_it(from, to);
+        let refused = block_on(world.team.write(who, writes, expected));
+        assert!(matches!(refused, Err(Error::Invalid(_))), "{from}: {refused:?}");
+    }
+    let (writes, expected) = move_it("report", "free");
+    let by = Author { person: Some("ana".into()), ..Author::default() };
+    let refused = block_on(world.team.write_sealed(&ana(), writes, expected, by));
+    assert!(matches!(refused, Err(Error::Invalid(_))), "{refused:?}");
+
+    // Nor does the id lead around the scope or the lock.
+    for (who, name) in [(&me, "rules/house"), (&other(), "report"), (&ana(), "report")] {
+        let id = world.get(name).unwrap().id.unwrap().address();
+        for write in [
+            Write::new(id.clone(), fact(json!(2), Status::Proposed)),
+            Write::new(id.clone(), fact(json!(2), Status::Proposed)).anew(),
+        ] {
+            for version in [None, Some(Version(1))] {
+                let expected = vec![Expected { key: id.clone(), version }];
+                let refused = block_on(world.team.write(who, vec![write.clone()], expected));
+                assert!(refused.is_err(), "{name}: {refused:?}");
+            }
+        }
+    }
+    assert_eq!(world.last(), before);
 }
 
 /// Scenario: agent-tasks: A person drops a task that someone works on
