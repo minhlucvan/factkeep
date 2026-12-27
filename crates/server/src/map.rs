@@ -7,7 +7,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Artifact, At, Body, Key, Record, Store, Timestamp, Version};
+use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Review, Store, Timestamp, Version};
 use factkeep_review::{
     Field, FieldValue, HOW_WE_WORK, Holds, fields, first_sentence, holds_now, is_rule_for,
 };
@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::caller::Caller;
+use crate::holds::yes;
 use crate::index::{Known, Line};
 use crate::listing::known;
 use crate::refused::Refused;
@@ -219,20 +220,33 @@ fn rules(
 ) -> Result<(Vec<RuleOnMap>, usize), Refused> {
     let today = &now.to_string()[..10];
     let store = &caller.workspace.store;
-    let approved = known.pages.iter().filter_map(|(key, line)| Some((key, line, line.yes.as_ref()?.version)));
-    let mut approved: Vec<_> =
-        approved.filter(|(key, ..)| is_rule_for(key, place) && is_wanted(key)).collect();
+    // Whoever puts a rule into the trash only suggests that. It holds until a person says yes to it.
+    let all = known.pages.iter().chain(&known.trash);
+    let mut approved = Vec::new();
+    for (key, line) in all.filter(|(key, _)| is_rule_for(key, place) && is_wanted(key)) {
+        let version = match &line.yes {
+            Some(yes) => Some(yes.version),
+            // The list forgets the yes to an earlier version when a person refuses the newest. The rule still holds.
+            None if line.version > Version(1) => yes_before(caller, key, known.upto)?,
+            None => None,
+        };
+        approved.extend(version.map(|version| (key, line, version)));
+    }
     // The nearest page about how work is done, up to that of the space, and then the handbook.
     let depth = |key: &Key| key.as_str().matches('/').count();
     let is_near = |key: &Key| key.as_str().rsplit('/').next() == Some(HOW_WE_WORK);
     approved.sort_by_key(|(key, ..)| (!is_near(key), Reverse(if is_near(key) { depth(key) } else { 0 })));
     // For most rules, the newest version is the approved one, and the list knows its properties.
-    let older: Vec<Key> =
-        approved.iter().filter(|(_, line, _)| newer_waits(line)).map(|(key, ..)| (*key).clone()).collect();
-    let mut texts = BTreeMap::new();
+    let older: Vec<Key> = approved
+        .iter()
+        .filter(|(_, line, version)| line.version != *version)
+        .map(|(key, ..)| (*key).clone())
+        .collect();
+    let (mut texts, mut older_ones) = (BTreeMap::new(), BTreeMap::new());
     for (key, versions) in older.iter().zip(block_on(store.history(&older, At::Commit(known.upto)))?) {
-        let version = known.pages.get(key).and_then(|line| line.yes.as_ref()).map(|yes| yes.version);
+        let version = approved.iter().find(|(one, ..)| *one == key).map(|(.., version)| *version);
         if let Some(record) = versions.iter().find(|record| Some(record.version) == version) {
+            older_ones.insert(key.clone(), Artifact::read(&record.fact).and_then(Result::ok));
             texts.insert(key.clone(), text_of(record));
         }
     }
@@ -242,6 +256,11 @@ fn rules(
     };
     let mut holding = Vec::new();
     for (key, line, version) in approved {
+        let older = older_ones.get(key).and_then(Option::as_ref);
+        // A person said that it goes, and someone else took it out again.
+        if older.map_or(line.trashed, |older| older.trashed) {
+            continue;
+        }
         let own = texts.get(key).map(|text| fields(text));
         let (only_for, unclear, for_all) =
             match holds_now(own.as_deref().unwrap_or(&line.fields), place, today, is_place) {
@@ -256,7 +275,7 @@ fn rules(
             RuleOnMap {
                 key: key.clone(),
                 version,
-                title: short(&line.title),
+                title: short(older.map_or(&line.title, |older| &older.title)),
                 about: None,
                 newer_waits: newer_waits(line),
                 stale: line.has_moved,
@@ -270,13 +289,22 @@ fn rules(
     let more = holding.len().saturating_sub(RULES);
     holding.truncate(RULES);
     let plain: Vec<Key> =
-        holding.iter().filter(|rule| !rule.newer_waits).map(|rule| rule.key.clone()).collect();
+        holding.iter().filter(|rule| !texts.contains_key(&rule.key)).map(|rule| rule.key.clone()).collect();
     let records = block_on(store.get_many(&plain, At::Commit(known.upto)))?;
     texts.extend(plain.into_iter().zip(records).filter_map(|(key, record)| Some((key, text_of(&record?)))));
     for rule in &mut holding {
         rule.about = texts.get(&rule.key).and_then(|text| first_sentence(text));
     }
     Ok((holding, more))
+}
+
+/// The version that a person approved, though the newest one was refused.
+fn yes_before(caller: &Caller, key: &Key, upto: CommitId) -> Result<Option<Version>, Refused> {
+    let both = [key.clone(), Review::decision_key(key)];
+    let mut histories = block_on(caller.workspace.store.history(&both, At::Commit(upto)))?;
+    let decisions = histories.pop().unwrap_or_default();
+    let versions = histories.pop().unwrap_or_default();
+    Ok(yes(&versions, &decisions).0.map(|yes| yes.version))
 }
 
 /// The word that a page has as its type.
