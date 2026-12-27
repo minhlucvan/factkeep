@@ -1,11 +1,13 @@
 /* The pages of a space: a list at the side, and a page to read. Colors come from the style of the review app. */
 #all-pages { display: none; }
-body.sided { display: grid; grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100dvh; }
-body.sided > #top, body.sided > #news { grid-column: 1 / -1; }
+html { scrollbar-gutter: stable; }
+body.sided { display: grid; grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100dvh; background: var(--sheet); }
+body.sided > #top, body.sided > #news { grid-column: 2; }
+body.sided > #top { border-bottom: 0; }
 body.sided > #main { grid-column: 2; grid-row: 3; width: 100%; }
-body.paged { background: var(--sheet); }
-body.paged > #main { padding: 1rem 1.5rem 6rem; max-width: none; margin: 0; }
-#side { grid-column: 1; grid-row: 3; padding: .8rem .6rem 3rem; background: var(--paper); border-inline-end: 1px solid var(--line); font-size: 14px; min-width: 0; }
+body.sided > #main:not(:has(.artifact-page)) { padding: 1rem 1.5rem 6rem; max-width: none; margin: 0; }
+/* It stays while the page moves, and moves by itself. */
+#side { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: .8rem .6rem 3rem; background: var(--paper); border-inline-end: 1px solid var(--line); font-size: 14px; min-width: 0; }
 #side input { width: 100%; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); margin-bottom: .7rem; }
 #side ul ul { padding-inline-start: .9rem; }
 .places { display: grid; margin-bottom: .5rem; }
@@ -41,8 +43,9 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .history [aria-current] { font-weight: 650; }
 
 .page { max-width: 46rem; margin: 1.6rem auto 0; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.page:first-child { margin-top: calc(1.6rem + 21px); }
 .page > * + * { margin-top: .75rem; }
-.page h1 { font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 1.2rem; }
+.page h1 { font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -.022em; margin-bottom: .6rem; }
 .page h2 { font-size: 26px; line-height: 1.25; margin-top: 1.9rem; }
 .page h3 { font-size: 21px; line-height: 1.3; margin-top: 1.5rem; }
 .page :is(h4, h5, h6) { font-size: 17px; margin: 1.2rem 0 0; }
@@ -87,22 +90,23 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 /* The side takes its room from the page, so what stands beside an artifact gets less. */
 @media (min-width: 901px) and (max-width: 1240px) {
   body.sided { grid-template-columns: 13rem minmax(0, 1fr); }
-  body.sided:not(.paged) > #main { padding: 1.2rem 1rem; }
   body.sided .artifact-page { grid-template-columns: minmax(0, 1fr) 290px; gap: 1rem; }
 }
 @media (max-width: 900px) {
   body.sided { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; }
   body.sided #all-pages { display: block; justify-self: start; margin: .5rem .75rem 0; min-height: 2.5rem; }
   body.sided > #main { grid-column: 1; grid-row: 5; }
-  body.paged > #main { padding: .5rem .75rem 5rem; }
+  body.sided > #main:not(:has(.artifact-page)) { padding: .5rem .75rem 5rem; }
+  body.sided > #top, body.sided > #news { grid-column: 1; }
+  body.sided > #top { border-bottom: 1px solid var(--line); }
   body.sided > #all-pages { grid-row: 3; }
   #side :is(.places a, .all-of-them), .behind-it > summary { padding-block: .6rem; }
-  #side { grid-row: 4; display: none; border: 0; border-block: 1px solid var(--line); }
+  #side { grid-row: 4; display: none; position: static; height: auto; overflow: visible; border: 0; border-block: 1px solid var(--line); }
   body.side-open #side { display: block; }
   .place-row a { padding-block: .55rem; }
   .turn { width: 2.5rem; height: 2.5rem; }
   #side input { font-size: 16px; padding: .6rem; }
-  .page h1 { font-size: 28px; }
+  .page h1, .team h1, .home-page h1 { font-size: 31px; }
 }
 
 .space { margin-bottom: .7rem; }
