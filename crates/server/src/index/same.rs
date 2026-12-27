@@ -22,7 +22,15 @@ fn told(known: &Known) -> (Lines, Lines) {
         let fields: Vec<_> = line.fields.iter().map(|one| format!("{one:?}")).collect();
         (
             key.to_string(),
-            json!([line.told(factkeep_contract::Face::default()), line.commit, line.trashed, file, fields]),
+            json!([
+                line.told(factkeep_contract::Face::default()),
+                line.yes,
+                line.is_refused,
+                line.commit,
+                line.trashed,
+                file,
+                fields
+            ]),
         )
     };
     (known.pages.iter().map(line).collect(), known.trash.iter().map(line).collect())
@@ -40,7 +48,6 @@ fn by_hand(shelf: &Shelf) -> (Lines, Lines) {
         let history = |key| block_on(shelf.history(&[key], At::Latest)).unwrap().remove(0);
         let (yes, is_refused) =
             holds::yes(&history(at.clone()), &history(factkeep_contract::Review::decision_key(at)));
-        let yes = yes.filter(|_| !is_refused);
         let stands = |source: &factkeep_contract::Dependency| {
             let now =
                 block_on(shelf.get_many(std::slice::from_ref(&source.key), At::Latest)).unwrap().remove(0);
@@ -51,14 +58,18 @@ fn by_hand(shelf: &Shelf) -> (Lines, Lines) {
             "id": record.id, "version": record.version, "by": record.by, "at": record.recorded_at,
             "title": small.title, "opens": small.opens,
         });
-        if let Some(yes) = yes {
+        let said = json!(yes);
+        if let Some(yes) = yes.filter(|_| !is_refused) {
             let is_older = yes.version != record.version;
             line["checked"] =
                 json!({"by": yes.by, "at": yes.at, "look": is_older || has_moved, "no_yes": is_older});
         }
         let fields: Vec<_> = small.fields.iter().map(|one| format!("{one:?}")).collect();
         let list = if small.trashed { &mut all.1 } else { &mut all.0 };
-        list.insert(at.to_string(), json!([line, record.commit, small.trashed, null, fields]));
+        list.insert(
+            at.to_string(),
+            json!([line, said, is_refused, record.commit, small.trashed, null, fields]),
+        );
     }
     all
 }

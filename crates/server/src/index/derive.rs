@@ -14,7 +14,7 @@ use crate::listing::is_listed;
 
 /// Goes up whenever the lines of [`Derived`] change for a record that stayed the same, also if only a rule in the core
 /// did. An index with another number is built anew.
-pub(crate) const FORMAT: u32 = 3;
+pub(crate) const FORMAT: u32 = 4;
 
 /// The lines of one fact.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]

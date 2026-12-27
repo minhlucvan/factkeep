@@ -10,6 +10,7 @@ use factkeep_contract::{
 use factkeep_store_sqlite::SqliteStore;
 use pollster::block_on;
 
+use super::super::lines::Known;
 use super::*;
 use crate::folder::FACTS;
 use crate::keys::random;
@@ -410,7 +411,13 @@ fn a_yes_belongs_to_the_version_that_a_person_saw() {
     assert_eq!(yes(&index).unwrap(), first, "the yes is still for the first version");
     shelf.decide("teas/ash", Act::Refuse);
     fill(&mut index, &shelf, 500);
-    assert_eq!(yes(&index), None);
+    assert_eq!(yes(&index).unwrap(), first, "a no to a change takes no earlier yes away");
+    let line = |index: &Index| Known::all(index).unwrap().pages[&key("teas/ash")].clone();
+    assert!(line(&index).is_refused);
+    shelf.save("teas/ash", page("Ash", "root"));
+    fill(&mut index, &shelf, 500);
+    assert!(!line(&index).is_refused, "nobody has said anything about this one yet");
+    assert_eq!(yes(&index).unwrap(), first);
 }
 
 #[test]

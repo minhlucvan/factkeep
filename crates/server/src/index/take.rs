@@ -139,7 +139,8 @@ impl<S: Store> Step<'_, S> {
             "INSERT INTO things (page, key, version, commit_id, heard, title, small)
             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
             ON CONFLICT (page) DO UPDATE SET key = excluded.key, version = excluded.version,
-                commit_id = excluded.commit_id, heard = excluded.heard, title = excluded.title, small = excluded.small, yes = NULL
+                commit_id = excluded.commit_id, heard = excluded.heard, title = excluded.title, small = excluded.small, yes = NULL,
+                refused = 0
             RETURNING id";
         let title = derived.small.as_ref().map(|small| plain(&small.title));
         let version = record.version.0.cast_signed();
@@ -269,10 +270,10 @@ impl<S: Store> Step<'_, S> {
             let keys: Vec<Key> = part.iter().map(|(key, _)| key.clone()).collect();
             for ((key, decisions), history) in part.iter().zip(each(&keys, history)?) {
                 let (yes, is_refused) = holds::yes(&history.unwrap_or_default(), decisions);
-                let yes = yes.filter(|_| !is_refused).map(|yes| json!(yes).to_string());
+                let yes = yes.map(|yes| json!(yes).to_string());
                 self.shift(
-                    "UPDATE things SET yes = ?2 WHERE key = ?1 RETURNING id",
-                    params![key.as_str(), yes],
+                    "UPDATE things SET yes = ?2, refused = ?3 WHERE key = ?1 RETURNING id",
+                    params![key.as_str(), yes, is_refused],
                 )?;
             }
         }

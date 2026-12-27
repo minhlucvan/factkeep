@@ -136,7 +136,8 @@ pub(crate) fn is_listed(key: &Key) -> bool {
 impl Line {
     /// See [`Collections::line`] for its look.
     pub(crate) fn told(&self, look: Face) -> PageLine {
-        let checked = self.yes.as_ref().map(|yes| {
+        // After a no nobody is asked for a yes, so a list says nothing of one.
+        let checked = self.yes.as_ref().filter(|_| !self.is_refused).map(|yes| {
             let no_yes = yes.version != self.version;
             CheckedBy { by: yes.by.clone(), at: yes.at, look: no_yes || self.has_moved, no_yes }
         });

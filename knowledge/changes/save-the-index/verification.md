@@ -362,6 +362,31 @@ The other two tests in `mcp_find.rs` passed before too, because answers may not 
 
 The measurements stand in the design, with the two that are not good.
 
+### A no to a change takes no earlier yes away
+
+Found by the session of `find-and-explore`: after a no to a newer version, the index forgot the yes to the earlier one. The map then left out a rule that still holds. Red, with the new column there and not filled:
+
+```text
+index::take::tests::a_yes_belongs_to_the_version_that_a_person_saw ... FAILED
+called `Option::unwrap()` on a `None` value
+index::same::the_lines_in_memory_are_those_of_the_store ... FAILED
+the store says something else
+```
+
+The test for the map, `a_no_to_a_change_takes_no_earlier_yes_away`, first stopped at a mistake in its own helper, so it has no red run from before. The first break below is the old code, and it fails there.
+
+`a_yes_belongs_to_the_version_that_a_person_saw` expected no yes in the index after a no. It now expects the yes to version 1, and beside it that the newest version was refused.
+
+6 breaks on purpose, all caught: the yes goes away as before, the no stays on a new version, the no is never kept, a refused version waits, a place shows refused words as approved, a rule has the refused words.
+
+**A list still shows no yes after a no.** `a_list_says_who_checked_a_page_and_whether_it_changed_since` asks for that with the words "a refused page does not ask for a yes". Whether that should change is a question for the owner.
+
+### The server tests on a busy Mac
+
+After the second join, five full runs of the server tests had 3 to 8 failures each. One of all these was real, the list above. One was a connection that ended in the middle of an answer, in `sleepers_hold_up_neither_others_nor_the_end`. Every other one that was looked at was 503, "the lists of this space are being prepared": the index of a new space was not there within 2 seconds. Each of those tests passed 3 of 3 times alone where that was tried. With four tests at a time (`RUST_TEST_THREADS=4`) the whole run is green: 521 passed, 0 failed, 99 ignored, in 455 seconds. No test and no limit was changed for it.
+
+Two suspects in how the index file is made were tried with timers, on 64 tests. Without the forced write to the disk a new space still took up to 2.3 seconds. The rename took 26 ms at most. The same code took 235 ms in one round and 491 ms in the next, so the state of the Mac decides, and nothing was changed.
+
 ### Pages that move, joined with the index
 
 `c0cbeba` changed the lists of before, which 2.3 had replaced. Its six new tests of those lists ask the lines of the index now, in `index/lines/tests.rs`, and `moved.rs`, `after_a_move.rs` and `kept.rs` came over as they were. None is dropped.

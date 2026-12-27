@@ -27,8 +27,10 @@ CREATE TABLE things (
     title TEXT,
     -- What lists say, as JSON. Nothing for what no list shows.
     small TEXT,
-    -- Who approved it, as JSON.
-    yes TEXT
+    -- Who approved it last, and which version, as JSON.
+    yes TEXT,
+    -- Whether a person refused this version. That takes no yes to an earlier one away.
+    refused INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE INDEX things_by_key ON things (key);
 CREATE INDEX things_by_heard ON things (heard);

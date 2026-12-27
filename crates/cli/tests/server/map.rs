@@ -66,6 +66,48 @@ fn a_map_tells_what_is_there_and_how_much_is_approved() {
     missing.refused(404, "not_found");
 }
 
+/// Scenario: saved-index: A person refuses a change to an approved page
+#[test]
+fn a_no_to_a_change_takes_no_earlier_yes_away() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let scout = folder.key("acme", "agents/scout", "work").1;
+    let server = folder.serve();
+    let refuse = |at: &str, saw: u64| {
+        let no = json!({"key": at, "saw": saw, "act": "refuse", "text": "Too much."});
+        server.post(&ana, "/v1/team/review", &no).is(200);
+    };
+    let line = |at: &str| {
+        let place = at.rsplit_once('/').map_or(String::new(), |(place, _)| format!("?in={place}"));
+        let list = server.with(&scout, "GET", &format!("/v1/pages{place}"), b"").is(200).json();
+        let found = list["places"].as_array().unwrap().iter().find(|one| one["key"] == at).cloned();
+        found.unwrap_or_else(|| panic!("no {at} in {list}"))["page"].clone()
+    };
+    for (at, words) in [("policies", "What holds here."), ("policies/travel", "Up to 80 a night.")] {
+        save(&server, &ana, at, None, words);
+        decide(&server, &ana, at, 1);
+        save(&server, &scout, at, Some(1), "Up to 800 a night.");
+        assert_eq!(map(&server, &scout, None)["newer_waits"], 1);
+        refuse(at, 2);
+        assert!(line(at)["checked"].is_null(), "a list asks nobody for a yes after a no");
+    }
+    // A page that nobody ever approved gets no yes by a no.
+    save(&server, &scout, "policies/gifts", None, "Any.");
+    refuse("policies/gifts", 1);
+    assert!(line("policies/gifts")["checked"].is_null());
+
+    let told = map(&server, &scout, None);
+    assert_eq!((&told["approved"], &told["newer_waits"]), (&json!(2), &json!(0)), "{told}");
+    assert_eq!(told["places"][0]["about_is_open"], true, "nobody approved these words: {told}");
+    assert_eq!(names(&told, "rules"), ["policies", "policies/travel"], "{told}");
+    for (rule, words) in
+        told["rules"].as_array().unwrap().iter().zip(["What holds here.", "Up to 80 a night."])
+    {
+        assert_eq!((&rule["version"], &rule["about"]), (&json!(1), &json!(words)), "{told}");
+        assert!(rule["newer_waits"].is_null(), "nothing waits after a no: {told}");
+    }
+}
+
 /// Scenario: space-map: There are more places than fit
 #[test]
 fn a_map_says_what_it_leaves_out() {
