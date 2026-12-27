@@ -483,20 +483,43 @@ pub async fn returns_every_version_across_a_move(store: impl Store, _: TestClock
 pub async fn says_in_a_history_where_a_fact_went(store: impl Store, _: TestClock) {
     put(&store, "spend", 1, None).await;
     put(&store, "spend", 2, Some(1)).await;
-    go(&store, "spend", "costs/spend").await;
-    go(&store, "costs/spend", "archive/spend").await;
+    let first = go(&store, "spend", "costs/spend").await.commit;
+    let second = go(&store, "costs/spend", "archive/spend").await.commit;
     let all = store.history(&[key("archive/spend")], At::Latest).await.unwrap().remove(0);
     let written: Vec<_> = all.iter().map(|one| (one.key.as_str(), one.version.0)).collect();
     assert_eq!(written, [("spend", 1), ("spend", 2)]);
     let (last, now) = (all.last().unwrap(), read(&store, "archive/spend").await.unwrap());
     for one in [last, &now] {
-        let went: Vec<_> = one.addresses.iter().map(|one| (one.key.as_str(), one.to.as_str())).collect();
-        assert_eq!(went, [("spend", "costs/spend"), ("costs/spend", "archive/spend")]);
+        assert_eq!(went(one), [("spend", "costs/spend"), ("costs/spend", "archive/spend")]);
         for name in ["spend", "costs/spend", "archive/spend"] {
             let link = Dependency { key: key(name), version: Version(2) };
             assert_eq!(one.meant_by(&link), Meant::This, "{name}");
         }
     }
+    // A view of before names no address that came later.
+    let past = |name: &'static str, commit| {
+        let store = &store;
+        async move { store.history(&[key(name)], At::Commit(commit)).await.unwrap().remove(0).pop() }
+    };
+    let between = past("costs/spend", first).await.unwrap();
+    assert_eq!(went(&between), [("spend", "costs/spend")]);
+    assert_eq!(between.now(), &key("costs/spend"));
+    assert_eq!(past("archive/spend", first).await, None);
+    let before = past("spend", CommitId(first.0 - 1)).await.unwrap();
+    assert_eq!((went(&before), before.now()), (vec![], &key("spend")));
+    // It comes back to where it was written, so only the moves say that it was away.
+    go(&store, "archive/spend", "spend").await;
+    let back = store.history(&[key("spend")], At::Latest).await.unwrap().remove(0);
+    let last = back.last().unwrap();
+    assert_eq!((back.len(), &last.key, last.now()), (2, &key("spend"), &key("spend")));
+    let all = [("spend", "costs/spend"), ("costs/spend", "archive/spend"), ("archive/spend", "spend")];
+    assert_eq!(went(last), all);
+    assert_eq!(went(&past("archive/spend", second).await.unwrap()), all[..2]);
+}
+
+/// Each address that a fact left, and where it went from there.
+fn went(record: &Record) -> Vec<(&str, &str)> {
+    record.addresses.iter().map(|one| (one.key.as_str(), one.to.as_str())).collect()
 }
 
 /// Scenario: store: A fact only moved

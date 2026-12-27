@@ -44,6 +44,7 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 - [ ] 7.1 Tasks, locks, drafts and places after a move. The rights at both addresses, over every way in. Files: `crates/team/src/{claiming,pushing,placing,reviewing,writing,under,index,index/runs,journal,members,plugins,triggering}.rs`, `crates/team/tests`. `cargo test -p factkeep-team`
 - [ ] 7.2 Links in words, the list of a space, and favourites and what was seen after a move. Files: `crates/server/src/{listing,holds,editor,favourites,day,keys}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. If `save-the-index` is built first, it takes the part about the list
 - [ ] 7.3 A step of a playbook fills in the recipe, and so does a tool that ran a query. Files: `crates/team/src/{steps,querying}.rs`. `cargo test -p factkeep-team`
+- [ ] 7.4 The copy of a scope to an edge takes a move along as a move: within the scope, into it, out of it, and with an address that was given away. Until then it refuses, which `a_page_that_moved_stops_the_copy` checks. **Before 7.1 takes away the refusal in `stays`.** Files: `crates/app/src/edge.rs`, `crates/app/tests/edge.rs`, `knowledge/changes/keep-identity/specs/edge-stores/spec.md` with its scenario first. `cargo test -p factkeep-app --test edge`
 
 The address of the move in `/v1`, its number and its tool for agents belong to `describe-one-interface`. The menu in the page belongs to `build-the-app-on-a-client`.
 
