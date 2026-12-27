@@ -126,6 +126,9 @@ mod tests {
             StoreError::WrongFolder { key: key.clone(), problem: "it names no part".into() },
             StoreError::ReservedKey(key.clone()),
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
+            StoreError::Moved { from: key.clone(), to: key.clone() },
+            StoreError::WrongMove { key: key.clone(), problem: "a page stands there".into() },
+            StoreError::WrongRecipe { key: key.clone(), problem: "`words` is empty".into() },
             StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
             StoreError::WrongName("agent".into()),
             StoreError::LongKey { start: "team/".into(), length: 501 },
@@ -147,6 +150,9 @@ mod tests {
                 | StoreError::WrongFolder { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
+                | StoreError::Moved { .. }
+                | StoreError::WrongMove { .. }
+                | StoreError::WrongRecipe { .. }
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }

@@ -1,2 +1,4 @@
 # The same bytes on every computer. Else Git on Windows changes the line ends, also of files that are built in.
 * text=auto eol=lf
+# `cargo xtask app` writes these. After a merge, run it again.
+crates/review/built/* -text -diff linguist-generated

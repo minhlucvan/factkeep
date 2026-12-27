@@ -114,10 +114,49 @@ pub fn write(path: &Path, old: Option<&[u8]>, new: &[u8]) -> Result<(), StoreErr
     placed
 }
 
+/// Gives a file a second name, without another copy of what is in it. `false` if this file system cannot.
+fn link(from: &Path, to: &Path) -> Result<bool, StoreError> {
+    match fs::hard_link(from, to) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(failed(format!(
+            "{} is already there and is not this fact: move it or use another key",
+            to.display()
+        ))),
+        Err(_) => Ok(false),
+    }
+}
+
+/// Removes a file if it still holds this. It is taken aside first, so an edit at the same moment is not lost.
+fn take_away(path: &Path, content: &[u8]) -> Result<(), StoreError> {
+    let shown = path.display();
+    let stuck = |error: std::io::Error| failed(format!("{shown} cannot be moved: {error}"));
+    let aside = temporary(path);
+    fs::rename(path, &aside).map_err(stuck)?;
+    if read(&aside)?.as_deref() == Some(content) {
+        return fs::remove_file(&aside).map_err(stuck);
+    }
+    // Linking never replaces a file that appeared meanwhile. Then both stay.
+    if link(&aside, path).is_ok_and(|linked| linked) {
+        fs::remove_file(&aside).ok();
+    } else if !path.exists() {
+        fs::rename(&aside, path).map_err(stuck)?;
+    }
+    Err(failed(format!("{shown} was edited just now: commit the edit, then try again")))
+}
+
+/// A file as a commit found it and as it left it. `None` where there was none.
+struct Done {
+    path: PathBuf,
+    old: Option<Vec<u8>>,
+    new: Option<Vec<u8>>,
+    /// Who may do what with a file that was taken away.
+    permissions: Option<fs::Permissions>,
+}
+
 /// Remembers what a commit did to the files, so that all of it can be undone.
 #[derive(Default)]
 pub struct Undo {
-    files: Vec<(PathBuf, Option<Vec<u8>>, Vec<u8>)>,
+    files: Vec<Done>,
     folders: Vec<PathBuf>,
 }
 
@@ -130,6 +169,54 @@ impl Undo {
         new: &[u8],
     ) -> Result<(), StoreError> {
         let full = root.join(path);
+        self.make_folders(root, &full)?;
+        write(&full, old, new)?;
+        self.files.push(Done {
+            path: full,
+            old: old.map(<[u8]>::to_vec),
+            new: Some(new.to_vec()),
+            permissions: None,
+        });
+        Ok(())
+    }
+
+    /// Gives the file with a note another name, and never writes over one that is there.
+    pub fn rename(
+        &mut self,
+        root: &Path,
+        (from, to): (&str, &str),
+        old: &[u8],
+        new: &[u8],
+    ) -> Result<(), StoreError> {
+        let (from, full) = (root.join(from), root.join(to));
+        self.make_folders(root, &full)?;
+        let about = fs::symlink_metadata(&from)
+            .map_err(|error| failed(format!("{} cannot be moved: {error}", from.display())))?;
+        let permissions = about.permissions();
+        if old != new && permissions.readonly() {
+            return Err(failed(format!("{} is read-only: allow writing to it first", from.display())));
+        }
+        if old != new || !link(&from, &full)? {
+            write(&full, None, new)?;
+            // Who may read it is no part of the words, so a system without it goes on.
+            fs::set_permissions(&full, permissions.clone()).ok();
+        }
+        self.files.push(Done { path: full, old: None, new: Some(new.to_vec()), permissions: None });
+        take_away(&from, old)?;
+        let permissions = Some(permissions);
+        self.files.push(Done { path: from, old: Some(old.to_vec()), new: None, permissions });
+        Ok(())
+    }
+
+    /// The commit is made. A folder that a note left goes if nothing else is in it.
+    pub fn keep(self, root: &Path) {
+        for file in self.files.iter().filter(|file| file.new.is_none()) {
+            let above = file.path.ancestors().skip(1).take_while(|folder| *folder != root);
+            above.take_while(|folder| fs::remove_dir(folder).is_ok()).for_each(drop);
+        }
+    }
+
+    fn make_folders(&mut self, root: &Path, full: &Path) -> Result<(), StoreError> {
         let missing: Vec<_> =
             full.ancestors().skip(1).take_while(|folder| *folder != root && !folder.exists()).collect();
         for folder in missing.into_iter().rev() {
@@ -139,8 +226,6 @@ impl Undo {
                 Err(error) => return Err(failed(format!("{} cannot be made: {error}", folder.display()))),
             }
         }
-        write(&full, old, new)?;
-        self.files.push((full, old.map(<[u8]>::to_vec), new.to_vec()));
         Ok(())
     }
 
@@ -148,17 +233,20 @@ impl Undo {
     pub fn back(self, git: &Git) -> Result<Vec<PathBuf>, StoreError> {
         let mut kept = Vec::new();
         let mut failure = None;
-        for (path, old, new) in self.files.into_iter().rev() {
-            let mut restore = || {
+        for Done { path, old, new, permissions } in self.files.into_iter().rev() {
+            let restore = || {
                 let now = read(&path)?;
-                if let Some(now) = now.as_ref().filter(|now| **now != new) {
+                if let Some(now) = now.as_ref().filter(|now| new.as_ref() != Some(*now)) {
                     kept.push(keep(git, &path, now)?);
                 }
                 let failure = |error| failed(format!("{} could not be put back: {error}", path.display()));
                 match (&old, &now) {
                     (None, None) => Ok(()),
                     (None, Some(_)) => fs::remove_file(&path).map_err(failure),
-                    (Some(old), now) => write(&path, now.as_deref(), old),
+                    (Some(old), now) => {
+                        write(&path, now.as_deref(), old)?;
+                        permissions.map_or(Ok(()), |old| fs::set_permissions(&path, old).map_err(failure))
+                    }
                 }
             };
             if let Err(error) = restore() {

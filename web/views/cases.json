@@ -1,0 +1,45 @@
+{
+  "properties": [
+    { "id": "p-stock", "name": "Stock left", "field": "left" },
+    { "id": "p-kind", "field": "kind", "choices": [{ "id": "c-green", "word": "green" }, { "id": "c-old", "word": "aged", "removed": true }] },
+    { "id": "p-grower", "name": "Grower", "field": "grower", "removed": true },
+    { "id": "p-two", "name": "One", "field": "one" },
+    { "id": "p-two", "name": "Other", "field": "other" }
+  ],
+  "views": [
+    {
+      "what": "nothing is gone",
+      "view": {
+        "id": "v-1", "name": "For sale", "layout": "board", "by": "p-kind",
+        "only": { "all": [{ "property": "p-kind", "test": "is", "choice": "c-green" }, { "any": [{ "property": "p-stock", "test": "under", "value": "100" }, { "property": "p-stock", "test": "empty" }] }, { "not": { "property": "field:note", "test": "filled" } }] },
+        "sort": [{ "property": "p-stock", "down": true }, {}], "hide": ["p-grower"], "order": ["p-stock"]
+      },
+      "gone": []
+    },
+    {
+      "what": "a removed property is named once, and its conditions leave with the group that they fill",
+      "view": {
+        "id": "v-2", "name": "By grower", "layout": "table", "by": "p-grower",
+        "only": { "all": [{ "any": [{ "not": { "property": "p-grower", "test": "filled" } }] }, { "property": "p-stock", "test": "filled" }] },
+        "sort": [{ "property": "p-grower" }, { "property": "p-stock" }]
+      },
+      "gone": [{ "is": "property", "id": "p-grower", "name": "Grower" }],
+      "without": { "id": "v-2", "name": "By grower", "layout": "table", "only": { "all": [{ "property": "p-stock", "test": "filled" }] }, "sort": [{ "property": "p-stock" }] }
+    },
+    {
+      "what": "a removed choice, one that nobody knows, and a property that nobody knows",
+      "view": {
+        "id": "v-3", "name": "Old", "layout": "list",
+        "only": { "any": [{ "property": "p-kind", "test": "is", "choice": "c-old" }, { "property": "p-kind", "test": "is", "choice": "c-none" }, { "property": "p-none", "test": "filled" }, { "property": "p-kind", "test": "is", "value": "green" }] }
+      },
+      "gone": [{ "is": "choice", "id": "c-old", "property": "p-kind", "name": "aged" }, { "is": "choice", "id": "c-none", "property": "p-kind" }, { "is": "property", "id": "p-none" }],
+      "without": { "id": "v-3", "name": "Old", "layout": "list", "only": { "any": [{ "property": "p-kind", "test": "is", "value": "green" }] } }
+    },
+    {
+      "what": "two properties with one id, and nothing is left to ask",
+      "view": { "id": "v-4", "name": "Two", "layout": "gallery", "only": { "property": "p-two", "test": "filled" } },
+      "gone": [{ "is": "double", "id": "p-two", "names": ["One", "Other"] }],
+      "without": { "id": "v-4", "name": "Two", "layout": "gallery" }
+    }
+  ]
+}

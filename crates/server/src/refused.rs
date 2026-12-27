@@ -88,7 +88,7 @@ impl Refused {
         let status = match code {
             "forbidden" | "withdrawn" | "outside_scope" | "only_sees" | "out" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
-            "conflict" | "exists" | "lost" | "taken" | "not_ready" | "locked" | "place_taken" => {
+            "conflict" | "exists" | "moved" | "lost" | "taken" | "not_ready" | "locked" | "place_taken" => {
                 StatusCode::CONFLICT
             }
             "busy" => StatusCode::SERVICE_UNAVAILABLE,

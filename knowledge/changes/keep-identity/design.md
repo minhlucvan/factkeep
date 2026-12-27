@@ -116,13 +116,15 @@ An agent MUST NOT move a page that has a yes, or that lies in a place with power
 - If the place of a result moved into a place with power, or was given away, the yes asks for a place, as it does today when something stands there.
 - A page that leaves the scope of a task is outside it from then on.
 
+**Favourites** stand in `keys.db` by address, one list for each person. A page is kept there by its id from now on, because an address could lead to a new page. When the server starts, each stored address of a page gets the id of the page that stands there, once, before anything can move. A folder has no id. So the move of a whole folder also changes its address in these lists, after the commit. If the server stops between the two, the folder is missing from the list, and nothing else is wrong. How far a person has looked at a page (`seen`) stands there by address too, and gets the id in the same way.
+
 ## 8. The stores
 
 | Store | How it keeps a move |
 | --- | --- |
 | Memory | A list of moves beside the versions |
 | SQLite | A table `moves` with triggers that refuse a change, like the other two. Format 3. A file of format 2 gets the table when it is opened, in one transaction, and no stored row changes. An older program then refuses the file, because it would show a moved page as still there |
-| Vault in Git | The file is renamed, and the commit message has a line `Factkeep-Moved: OLD NEW`, like the lines for the writer. If a note names its own key, only that line of it changes |
+| Vault in Git | The file is renamed, and the commit message has a line `Factkeep-Moved: OLD NEW`, like the lines for the writer. If a note names its own key, only that line of it changes, and a file that was never called by its key stays where it is |
 | Remote | The two fields of `Write` and those of `Record` on the wire. The server checks the rights at both addresses |
 
 **A vault whose title is the file name:** a new last part is a new title. So this move has an edit, adds a version, and needs a new yes. The answer says so.
@@ -132,6 +134,8 @@ An agent MUST NOT move a page that has a yes, or that lies in a place with power
 **In a folder that is in step:** one path is gone, one is new, and the bytes are those that both sides had last. If exactly one file and one path fit, it is a move by the login that keeps the folder. Else it is what it is today: one page in the trash and one new page. A rename counts in the brakes for many changes.
 
 **When the app moves such a page,** its file moves on that computer inside the same part of the folder, and keeps its name. A file is never written over, and a file that agents take as an order does not move. A page cannot leave its part, because the next round would bring the file in again.
+
+**A move that was made on a side branch** comes to the main line inside a merge, and the store reads only the main line. There it is a deleted note and a new one, unless the setting below is there and the note was only renamed.
 
 **In a vault,** a rename without the line counts only from the date in the setting `follow_renames_from`. `factkeep init` writes it for a new vault. Without it, a vault that exists would get other version numbers, and links in its notes would mean something else.
 

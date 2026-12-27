@@ -1,0 +1,88 @@
+/* The colours of the approved design. `theme.ts` has the same ones and works out others from the choices of a team. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #191919);
+  --side: light-dark(#f8f7f5, #202020);
+  --ink: light-dark(#23211e, #e8e6e2);
+  --soft: light-dark(#6f6b64, #9d9991);
+  --line: light-dark(#e8e6e2, #33322f);
+  --hover: light-dark(#f0eeeb, #2a2927);
+  --act: light-dark(#1f5fbf, #7fb0f5);
+  --on: light-dark(#ffffff, #0f1f36);
+  --sel: light-dark(#dce9fb, #21375a);
+
+  /* The colours of signs and choices. No theme changes them, so none can use red for what is no warning. */
+  --grey: light-dark(#edebe8, #373632);
+  --red: light-dark(#fbdfdb, #55302b);
+  --orange: light-dark(#fbe5d0, #523a22);
+  --yellow: light-dark(#faefc3, #4a4020);
+  --green: light-dark(#dcefdc, #264232);
+  --teal: light-dark(#d5eeee, #1f4346);
+  --blue: light-dark(#dbe8f8, #263f5e);
+  --pink: light-dark(#f8dfe9, #4f2f3e);
+
+  --text: Inter, -apple-system, "Segoe UI", sans-serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shadow: light-dark(#0003, #0008);
+}
+:root[data-look="light"] {
+  color-scheme: light;
+}
+:root[data-look="dark"] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+/* Letters are in rem, so that they grow with the size that a person set in the browser. */
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.55 var(--text);
+}
+button,
+input,
+textarea {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  text-align: start;
+}
+:is(h1, h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+:is(ul, ol) {
+  list-style: none;
+}
+:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+/* Words for a screen reader alone. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -121,8 +121,9 @@ fn table(latest: &Latest, from: &str, block: &Block) -> Result<String, StoreErro
     let mut lines =
         vec!["| Fact | Value | Status | Due |".to_owned(), "| --- | --- | --- | --- |".to_owned()];
     let inside = |key: &&Key| block.scope.as_ref().is_none_or(|scope| key.is_within(scope));
-    let keys: Vec<_> = state.facts.keys().filter(inside).collect();
-    let records = state.records(keys.iter().copied(), latest.at())?;
+    let then = latest.then();
+    let keys: Vec<_> = then.standing().filter(inside).collect();
+    let records = then.records(keys.iter().copied())?;
     for (key, record) in keys.into_iter().zip(records) {
         let Some(record) = record else { continue };
         let fact = &record.fact;

@@ -1,0 +1,30 @@
+/* Only the places of the parts. How they look is in `design`. */
+main {
+  display: grid;
+  gap: 28px;
+  max-width: 732px;
+  margin: 0 auto;
+  padding: 16px;
+}
+#side {
+  width: 248px;
+  padding: 10px 8px;
+  background: var(--side);
+}
+#tile > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+#table {
+  width: min(786px, calc(100vw - 32px));
+}
+#buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#boxes {
+  display: grid;
+  gap: 16px;
+}

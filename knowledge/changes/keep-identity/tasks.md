@@ -8,27 +8,27 @@ The owner said go on 27 December 2026. After 3 the lead reviews and merges befor
 
 This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, because both write `wire.rs`. Every new type gets `JsonSchema`, the id by hand with a pattern of its own, as `Key` has. The new fields go into the samples of `crates/contract/tests/shapes.rs`, and the pattern into the checker in `crates/conformance/src/shapes.rs`.
 
-- [ ] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, `before` in `Record`, and the functions that say which page a link means and who stands at an address. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/{address,moves}.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 The recipe and its limits. `Write` and `Record` get the field in 1.1, so this comes after it. File: new `crates/contract/src/recipe.rs`. `cargo test -p factkeep-contract`
+- [x] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, `before` in `Record`, and the functions that say which page a link means and who stands at an address. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/{address,moves}.rs`. `cargo test -p factkeep-contract`
+- [x] 1.2 The recipe and its limits. `Write` and `Record` get the field in 1.1, so this comes after it. File: new `crates/contract/src/recipe.rs`. `cargo test -p factkeep-contract`
 
 ## 2. The shared suite
 
-- [ ] 2.1 Behaviours for the id, the move, the old address, the address that was given away, a read before a move, news of a move, two movers at once, `before`, and the recipe. A place with 10,000 pages in one commit, with its time. Red in all four stores. Files: new `crates/conformance/src/moving.rs`, `crates/conformance/src/{lib,behaviours}.rs`. `cargo test -p factkeep-conformance`
+- [x] 2.1 Behaviours for the id, the move, the old address, the address that was given away, a read before a move, news of a move, two movers at once, `before`, and the recipe. A place with 10,000 pages in one commit, with its time. Red in all four stores. Files: new `crates/conformance/src/moving.rs`, `crates/conformance/src/{lib,behaviours}.rs`. `cargo test -p factkeep-conformance`
 
 ## 3. The stores, each by itself
 
-- [ ] 3.1 Memory. File: `crates/store-memory/src/lib.rs`. `cargo test -p factkeep-store-memory`
-- [ ] 3.2 SQLite: the table with its triggers, format 3, the step from format 2, killed at any moment. Files: `crates/store-sqlite/src/{lib,file}.rs`, `schema.sql`, `crates/store-sqlite/tests`. `cargo test -p factkeep-store-sqlite`
-- [ ] 3.3 Vault: the rename, the line in the commit, the recipe, a move cut short, news. Files: `crates/store-vault/src/{store,history,git,journal,note}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
-- [ ] 3.4 Vault: `follow_renames_from`, and a vault that never asked for it gives every answer of today. After 3.3. Files: `crates/store-vault/src/{config,history}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
-- [ ] 3.5 Remote, and an older server that refuses a move. Files: `crates/store-remote/src`, `crates/store-remote/tests`. `cargo test -p factkeep-store-remote`
+- [x] 3.1 Memory. File: `crates/store-memory/src/lib.rs`. `cargo test -p factkeep-store-memory`
+- [x] 3.2 SQLite: the table with its triggers, format 3, the step from format 2, killed at any moment. Files: `crates/store-sqlite/src/{lib,file}.rs`, `schema.sql`, `crates/store-sqlite/tests`. `cargo test -p factkeep-store-sqlite`
+- [x] 3.3 Vault: the rename, the line in the commit, the recipe, a move cut short, news. Files: `crates/store-vault/src/{store,history,git,journal,note}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
+- [x] 3.4 Vault: `follow_renames_from`, and a vault that never asked for it gives every answer of today. After 3.3. Files: `crates/store-vault/src/{config,history}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
+- [x] 3.5 Remote, and an older server that refuses a move. Files: `crates/store-remote/src`, `crates/store-remote/tests`. `cargo test -p factkeep-store-remote`
 
 ## 4. The rules
 
 - [ ] 4.1 Staleness and past views by page. Files: `crates/core/src/{staleness,past,spread,testing}.rs`. `cargo test -p factkeep-core`
 - [ ] 4.2 The yes after a move, and places with power. Files: `crates/core/src/artifact/standing.rs`, `crates/core/src/{review,scopes}.rs`, new `crates/core/src/power.rs`. `cargo test -p factkeep-core`
 - [ ] 4.3 A check that nobody compares the key of a link outside the contract, with the list of places that still do. The list gets shorter in 5 to 8 and is empty in 9. File: new `xtask/src/links.rs`, `xtask/src/main.rs`. `cargo xtask check`
-- [ ] 4.4 A recipe that holds a login is refused wherever a writer hands one in, by the rule of `crates/core/src/folder/keys.rs`. A store itself checks only the form and the length. Files: `crates/core/src/{lib,scopes}.rs`. `cargo test -p factkeep-core`
+- [ ] 4.4 A recipe that holds a login is refused wherever a writer hands one in, by the rule of `crates/core/src/folder/keys.rs`. A store itself checks only the form and the length. So the check also stands on the server for `/v1/store/commit` and the tool `write`, or a program with a key goes around it. A test sends a login over HTTP both ways, and looks for it in the answer, the log and the store. Files: `crates/core/src/{lib,scopes}.rs`, `crates/app/src/change.rs`, `crates/server/src/{routes,tools}.rs`, new `crates/cli/tests/server/recipes.rs`. After 5.1. `cargo test -p factkeep-core`, and `cargo test -p factkeep --test server recipes::`
 
 ## 5. Moving by command
 
@@ -42,7 +42,7 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 ## 7. Teams and the server
 
 - [ ] 7.1 Tasks, locks, drafts and places after a move. The rights at both addresses, over every way in. Files: `crates/team/src/{claiming,pushing,placing,reviewing,writing,under,index}.rs`, `crates/team/tests`. `cargo test -p factkeep-team`
-- [ ] 7.2 Links in words, and the list of a space after a move. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. If `save-the-index` is built first, it takes the part about the list
+- [ ] 7.2 Links in words, the list of a space, and favourites and what was seen after a move. Files: `crates/server/src/{listing,holds,editor,favourites,day,keys}.rs`, `crates/core/src/folder/names.rs`. `cargo test -p factkeep-server`. If `save-the-index` is built first, it takes the part about the list
 - [ ] 7.3 A step of a playbook fills in the recipe, and so does a tool that ran a query. Files: `crates/team/src/{steps,querying}.rs`. `cargo test -p factkeep-team`
 
 The address of the move in `/v1`, its number and its tool for agents belong to `describe-one-interface`. The menu in the page belongs to `build-the-app-on-a-client`.

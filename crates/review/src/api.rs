@@ -67,13 +67,23 @@ impl Answer {
     }
 
     /// A script of an app.
-    pub fn script(text: &'static str) -> Self {
+    pub fn script(text: impl Into<Vec<u8>>) -> Self {
         Self::new("text/javascript; charset=utf-8", OWN, text)
     }
 
     /// The style of an app.
-    pub fn style(text: &'static str) -> Self {
+    pub fn style(text: impl Into<Vec<u8>>) -> Self {
         Self::new("text/css; charset=utf-8", OWN, text)
+    }
+
+    /// An icon of an app.
+    pub(crate) fn sign(svg: impl Into<Vec<u8>>) -> Self {
+        Self::new(files::SVG, OWN, svg)
+    }
+
+    /// Plain words of an app.
+    pub(crate) fn text(words: impl Into<Vec<u8>>) -> Self {
+        Self::new("text/plain; charset=utf-8", OWN, words)
     }
 
     /// What every page needs: its script, its style and its icon.
@@ -81,7 +91,7 @@ impl Answer {
         match path {
             "/app.css" => Some(Self::style(STYLE)),
             "/app.js" => Some(Self::script(SCRIPT)),
-            "/icon.svg" => Some(Self::new(files::SVG, OWN, ICON)),
+            "/icon.svg" => Some(Self::sign(ICON)),
             _ => None,
         }
     }

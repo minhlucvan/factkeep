@@ -86,3 +86,8 @@ The page, its version, the view of a collection, its conditions and its order SH
 - **GIVEN** a collection as a table with a condition and an order of one's own
 - **WHEN** a person sends the address to another member
 - **THEN** the other one sees the same view with the same condition and order, and the shared view of the collection has not changed
+
+#### Scenario: A view asks for something that is gone
+- **GIVEN** a view that filters by a property that a person removed
+- **WHEN** someone opens it, or an address that asks for it
+- **THEN** the app names the property and shows no rows as the answer. After a press it shows the pages without this condition
