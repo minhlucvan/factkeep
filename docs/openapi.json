@@ -27450,6 +27450,16 @@
             }
           },
           {
+            "description": "Only tasks that are done, and gave something that a person has yet to say yes to. The task that comes after such\na one is not among them.",
+            "in": "query",
+            "name": "needs_yes",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Only questions to tools.",
             "in": "query",
             "name": "questions",

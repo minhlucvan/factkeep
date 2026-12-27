@@ -20,7 +20,7 @@ impl Index {
     }
 
     /// What this task gave and a person must approve before the next one starts.
-    fn waits_for_yes(&self, entry: &Entry) -> Vec<Dependency> {
+    pub fn waits_for_yes(&self, entry: &Entry) -> Vec<Dependency> {
         if entry.state != State::Done || self.is_skipped(entry) {
             return Vec::new();
         }

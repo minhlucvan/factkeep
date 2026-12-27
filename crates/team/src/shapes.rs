@@ -732,6 +732,9 @@ pub struct BoardAsk {
     pub asked_by: Option<String>,
     /// Only questions to tools.
     pub questions: bool,
+    /// Only tasks that are done, and gave something that a person has yet to say yes to. The task that comes after such
+    /// a one is not among them.
+    pub needs_yes: bool,
     /// Whether to give the names for both of these too.
     pub names: bool,
     /// Only what comes after this task, which was the last of the page before.
