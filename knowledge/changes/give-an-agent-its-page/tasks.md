@@ -20,6 +20,6 @@ The order follows the numbers. 1.1 and 1.2 each stand alone and can land first.
 
 ## 4. The end
 
-- [ ] 4.1 Breaks on purpose, each noticed by a test: the check at the door, in open requests and in the news, each taken out alone; a skill at its newest version; "Used by" from a folder that waits; a change by someone who does not look after the agent; a yes over something else that waits; an agent that gives itself away; a "no" by its last name only; a tool that runs first; a hook that is silent with damaged settings
+- [ ] 4.1 Breaks on purpose, each noticed by a test: the check at the door, in open requests and in the news, each taken out alone; a skill at its newest version; "Used by" from a folder that waits; a change by someone who does not look after the agent; a yes over something else that waits; an agent that gives itself away; a login of before that goes on; an old login that comes back to life; a "no" by its last name only; a tool that runs first; a hook that is silent with damaged settings
 - [ ] 4.2 Guides and words: `docs/for-agents.md`, `docs/commands.md`, `docs/limits.md`, `crates/cli/src/plugin/README.md`, and "Skill" and "Out" in `knowledge/Glossary.md`
 - [ ] 4.3 `cargo xtask verify`, in a slot

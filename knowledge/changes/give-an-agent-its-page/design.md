@@ -81,7 +81,15 @@ Today nobody can change who looks after an agent. The server works it out from t
 - Everything that asks who looks after an agent asks one function: this page, the list of people and agents, a new login of the agent, and who decides about what it tries. So the server gives `with_carers` this answer.
 - `member.place` writes `_member` too, and must keep `owner`.
 
-**The logins that are there** belong to the computer and the login of the person before. If they went on, that person would still have the agent at work, in the name of someone else. I suggest that they end when the agent is given away, and the new person starts it on their own computer. A task that it holds goes back when its claim ends.
+**The logins of before end.** They belong to the computer of the person before, who would otherwise still have the agent at work. The new person starts it on their own computer.
+
+- **It is one act, although there are two files.** The facts and the keys cannot be written in one commit. So the commit of `_member` decides: a login of an agent is good only if it came through the person in `owner`, and was made after the agent was given to them. The door asks this at the same place where it asks for "out". The rows in the file with the keys are ended afterwards. If the server stops in between, they are worth nothing already.
+- **So a new login by the person before,** made at the same moment, does not survive either: it came through the wrong person. And if Ana gets the agent back later, her old logins stay ended, because they are older than that.
+- **Work that it holds goes back in the same commit,** as when a claim ends.
+- **The page says it before:** how many logins end, on which computers, and which work goes back. The action names the version that was read, and the logins are counted again when it is written.
+- **The name stays the same agent.** `keep-one-tree` 5.1 wants a word when a name that had a key before gets a new one. Giving the agent away is that word, for the new person and for nobody else.
+- **The desk goes along,** because it belongs to the agent. The new person can read it then, and whoever gives the agent away is told so before.
+- **Without `owner`** the last login counts, as today. The first change writes it.
 
 ## 4. Tools, and who stops them
 
@@ -149,7 +157,4 @@ Decided by the lead on 28 December 2026:
 2. A "no" to a tool waits for a yes like every change.
 3. Someone who may approve can change and say yes in one step, if nothing else waits.
 4. Only who looks after the agent, or may manage the space, changes it.
-
-## To decide
-
-Whether the logins of an agent end when it is given to another person. I suggest yes, for the reason above.
+5. The logins end when an agent is given to another person, and `owner` goes into `_member`.

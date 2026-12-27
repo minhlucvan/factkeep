@@ -87,7 +87,9 @@ A suggestion holds words of a page. `foundation` plans spaces and desks that onl
 | `suggestion.begin`, `suggestion.tried`, `suggestion.withdraw` | For the agent |
 | `suggestion.decide` | `act` is `yes`, `longer`, `no` or `take_back`, with `saw`, `page_saw`, `text` and `shown` |
 
-`NeedsYes` gets the kind `suggestion`. The app shows a button only if `can` names it, so the rules stay on the server. When rights for each page come, a result that a person may not read has no key and no title, as "Result 1" in the design.
+`NeedsYes` gets the kind `suggestion`. The app shows a button only if `can` names it, so the rules stay on the server. **A result behind a wall.** A suggestion names more than its page: a result can lie on the desk of the agent, in a draft or in a closed space. `foundation` has the rule that a fact of ours is seen by who sees everything that it names. Here is one difference: whoever may read the page and not a result still gets the suggestion, with the number of that result only, as "Result 1" in the design. Else the readers would not know that their page is being tried on. A refusal names no such result either. This holds for the answer that is made for a reader. The stored fact itself has the keys, so reading it by its key, its history and the list of changes follow the rule of `foundation` without the difference.
+
+Who decides must be able to read each result. So `may_name` refuses one that not all of them can read, and `is_unmoved` and the decision ask again, because a page can move behind a wall later. Then a yes waits until they can read it, and a no is always possible.
 
 **Over MCP** the list of tools has almost no room: `run-plugin-bundles` measured 9,997 of 10,000 characters. So `push` gets two short fields, `suggest` and `tried`, and other descriptions are shortened first. The test of the limit stays. The push is one commit and the suggestion the next one, so the good work is never lost for a wrong word.
 

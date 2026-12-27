@@ -96,6 +96,27 @@ The person who looks after an agent, and whoever may manage the space, SHALL be 
 - **WHEN** Ana gives it to Ben
 - **THEN** Ben looks after it on its page and in the list, Ben and not Ana can change it, and the history says who did it and when
 
+#### Scenario: What ends is said before
+- **GIVEN** an agent with logins on two computers and a task that it holds
+- **WHEN** Ana is about to give it to Ben
+- **THEN** she reads how many logins end and on which computers, which work goes back, and that Ben can read the desk of the agent
+
+#### Scenario: The logins of before
+- **WHEN** Ana gave the agent to Ben
+- **THEN** each login of the agent through Ana is refused from its next question on, its task is free for others, and Ben can start it on their computer under the same name
+
+#### Scenario: Ana logs it in again at the same moment
+- **WHEN** a computer of Ana gets a new login for the agent while she gives it to Ben
+- **THEN** that login does not work
+
+#### Scenario: Ana gets it back
+- **WHEN** Ben gives the agent to Ana again
+- **THEN** her old logins stay ended, and a new one works
+
+#### Scenario: The server stops in between
+- **WHEN** the server stops right after the agent was given to Ben, and starts again
+- **THEN** no login through Ana works
+
 #### Scenario: What it tries goes along
 - **GIVEN** a suggestion of this agent that waits for Ana
 - **WHEN** Ana gives the agent to Ben, who may approve
