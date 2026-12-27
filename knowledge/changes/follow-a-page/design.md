@@ -116,6 +116,7 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 ## Decisions
 
 - **Beside the page, not in it.** Steps inside the page would need a new version of the page for each reading, and a yes to one would be a yes to both.
+- **The server says who the people are and where a link leads.** The team knows its agents, and reads every page itself. A second way to find the page behind a link would sooner or later find another one.
 - **No `playbook.toml` made from the page.** It would be a second text that someone corrects, and a second thing that must move along.
 - **No steps from an agent in 0.1.** An agent could name a step that is not in the text. The rule cannot: each sentence is a piece of the page. If people often read again because the rule did not understand them, an agent may propose steps, and each must name its sentence.
 - **Comparing words, not steps, to call them older.** A new line under "If something breaks" may matter to a person, and the rule cannot know. If most such notes end with the same steps, compare the steps.

@@ -297,3 +297,24 @@ fn plugins() {
     });
     is_written_as_described(&Dependency { key: Key::parse("a").unwrap(), version: Version(1) });
 }
+
+#[test]
+fn work_that_follows_a_page() {
+    let id = "F1042-K9F2A7QX3M";
+    let page = json!({"id": id, "key": "handbook/release", "version": 2});
+    let steps = json!({
+        "read_from": [{"page": id, "version": 2}], "lead": "agents/planner", "read_by": "people/ana", "read_at": AT,
+        "steps": [{
+            "says": "The tester tries it.", "title": "Tries it", "role": "Tester", "who": "agents/checker", "uses": id,
+            "to": id, "is_yes": true,
+        }],
+    });
+    let shown = json!({"version": 1, "steps": steps, "nobody_signs": "n"});
+    agrees::<ReadSteps>(&[json!({"key": "handbook/release", "saw": 2, "try": true})]);
+    agrees::<ReadFrom>(&[json!({
+        "page": page, "steps": steps, "version": 1, "is_new": true, "unsure": [{"step": 1, "why": "w"}],
+        "nobody_signs": "n",
+    })]);
+    agrees::<DecideSteps>(&[json!({"key": "handbook/release", "saw": 1, "what": "refuse", "text": "t"})]);
+    agrees::<PageSteps>(&[json!({"page": page, "approved": shown, "waits": shown, "is_older": true})]);
+}

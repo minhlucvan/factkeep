@@ -12,6 +12,7 @@ use factkeep_core::no_key_in_a_recipe;
 use crate::Error;
 use crate::asking::is_agent;
 use crate::claiming::Holding;
+use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::shapes::{Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
@@ -157,6 +158,9 @@ impl<S: Store> Team<S> {
     fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
         let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
+        if let Some(problem) = not_by_hand(key) {
+            return invalid(problem);
+        }
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
         }

@@ -266,6 +266,8 @@ pub enum Wants {
     Playbook,
     /// An approved page that changed.
     Page,
+    /// The steps that were read from a page.
+    Steps,
 }
 
 /// Something new.

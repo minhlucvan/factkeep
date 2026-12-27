@@ -1,0 +1,14 @@
+//! Work that follows a page: people write how it is done, the steps are read from their words, and a person says yes to
+//! exactly these steps.
+
+mod reading;
+
+use factkeep_contract::{Key, Steps};
+
+/// What to tell someone who writes steps by hand, if this key is a place for them.
+pub(crate) fn not_by_hand(key: &Key) -> Option<String> {
+    Steps::page(key)?;
+    Some(format!(
+        "`{key}` holds the steps of a page, and nobody writes them: change the words, and read them from the page"
+    ))
+}

@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::following::not_by_hand;
 use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
 use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
@@ -145,6 +146,9 @@ impl<S: Store> Team<S> {
         too_long(&push.note, "the note")?;
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
+            if let Some(problem) = not_by_hand(key) {
+                return wrong(problem);
+            }
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
                 return wrong(format!(
                     "`{key}` is below `sys/`, which changes only through tasks: use another key"

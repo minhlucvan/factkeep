@@ -16,11 +16,13 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod collections;
+mod following;
 mod pages;
 mod playbooks;
 mod spaces;
 
 pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
+pub use following::{Around, DecideSteps, PageSteps, ReadFrom, ReadSteps, StepsAt, UnsureStep};
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     NO_ADDRESS, PageAt, SavePage, SavedPage, SetProperty, SettleComment, ShowPage, StillRight, TurnPage,
