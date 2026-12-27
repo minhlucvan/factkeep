@@ -41,7 +41,7 @@ A place gives power if agents work by what stands there: the handbook, a page th
 
 #### Scenario: An agent takes views away
 - **WHEN** an agent moves `types/product/collection.views` or `teas/collection.views` alone, or puts one of them into the trash, over the command line, MCP, HTTP or the calls of a store
-- **THEN** each is refused, for a person too, and says that they go with their page. The views count as before
+- **THEN** each is refused, and the views count as before. A person cannot move them alone either, but may put them into the trash
 
 #### Scenario: Views go with their page
 - **WHEN** a person moves `teas` with its views to `types/tea`, and later out again
