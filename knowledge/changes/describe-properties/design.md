@@ -68,6 +68,8 @@ Facts that machines read may need a wall. So `collection.rules` can hold:
 - `facts`: a shape in JSON Schema, with the words that `D-schemas-are-json-schema` allows. The word `pattern` is refused by name for now: it needs regular expressions, no part of the program has them, and this plan brings in no new package. It holds for values that are no page, at and below this place. All its rules for change stay: stored facts are never rewritten, `check` lists those that do not fit, a dry run says how many.
 - `before_yes`: properties that must be filled before a person can approve a page here. The page says which are missing beside the yes. A save works all the same.
 
+A fact that is no page and does not fit cannot move into such a place, for a person either. Else a move would be the way around the wall.
+
 If a place moves, its rule moves along and waits for a new yes, as each page that gives power does in `keep-identity`. Until then the last approved rule still holds there, because a wall must not fall by a move.
 
 A commit names the version of the rule that it was checked against. So a rule that changes at the same moment is not missed. A vault that is changed by hand is not stopped by anything: `check` lists what does not fit.

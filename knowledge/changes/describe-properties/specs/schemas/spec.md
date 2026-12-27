@@ -23,6 +23,11 @@ In a place whose approved rule has a shape for facts, a new value that is no pag
 - **WHEN** someone checks the place as of a date before the rule
 - **THEN** nothing is listed because of the rule
 
+#### Scenario: A fact moves into the place
+- **GIVEN** a price in `USD` outside of `prices`, alone or below a page
+- **WHEN** a person or an agent moves it into `prices`
+- **THEN** the move is refused and names this fact, and nothing has moved. Facts that fit move
+
 ### Requirement: A page is never stopped by a shape
 A shape MUST NOT refuse the save of a page, also in a strict place.
 

@@ -32,7 +32,7 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 
 ## 4. Walls
 
-- [ ] 4.1 A strict place, over every way in, with the version of the rule in the commit. Files: `crates/app/src/{change,load}.rs`, `crates/team/src/writing.rs`. After 5.1 of `keep-identity`. `cargo test -p factkeep-app -p factkeep-team`
+- [ ] 4.1 A strict place, over every way in, with the version of the rule in the commit. Files: `crates/app/src/{change,load}.rs`, `crates/team/src/writing.rs`. After 5.1 of `keep-identity`. A move of a fact into the place is asked too, in `crates/team/src/moving.rs`, after 3.4 of `keep-one-tree`. `cargo test -p factkeep-app -p factkeep-team`
 - [ ] 4.2 What a yes waits for. Files: `crates/review/src/act.rs`, `crates/team/src/reviewing.rs`. After 6.1 of `keep-identity`. **Types:** the rule of the type and the one of the folder both count, and the refusal says which asks for what. `cargo test -p factkeep-review -p factkeep-team`
 - [ ] 4.3 `check` lists what does not fit. Files: `crates/app/src/ask.rs`, `docs/commands.md`. **Types:** also pages that do not fit their type, ties that do not agree, and values that two pages have although they must not. `cargo test -p factkeep-app`
 
