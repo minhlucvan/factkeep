@@ -73,7 +73,7 @@ A rule SHALL count only in a version that a person approved. Until the next vers
 
 #### Scenario: An agent opens the wall
 - **GIVEN** a strict place
-- **WHEN** an agent writes a new version of the rule without the shape, moves the rule away or puts it into the trash, and then writes a value that does not fit
+- **WHEN** an agent writes a new version of the rule without the shape, moves the rule or its whole place away, begins the place anew, or puts the rule into the trash, and then writes a value that does not fit
 - **THEN** the value is refused, and a person is asked about the change of the rule
 
 #### Scenario: An agent goes around the gate by the description
