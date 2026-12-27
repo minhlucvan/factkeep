@@ -56,6 +56,31 @@ test result: FAILED. 26 passed; 9 failed
 
 All nine wanted the missing address. The line for the login of a computer passed, because it expected a 404. It now tries a real change.
 
+### Gates, types, numbers, readings and ties, 1.2, 7 and 8
+
+Contract: the new tests ran against a type whose meanings nobody checked.
+
+```text
+$ cargo test -p factkeep-contract
+a_meaning_is_there_once ... FAILED
+a_meaning_needs_a_fitting_kind ... FAILED
+test result: FAILED. 60 passed; 2 failed
+```
+
+Core: the tests and the code were written together. So each red run is the new tests against the plain answer that stood in its place, and not a run from before the code.
+
+| Rule | Ran against | Failed |
+| --- | --- | --- |
+| Which gate counts | The approval of an ordinary page, and the newest description | 2 of 5 |
+| The type of a page | The first plan: its word, or else its folder | 4 of 9 |
+| Its properties, and a move | The folder keeps its own words, and a page with a word is counted | 2 of 9 |
+| Numbers | A comma is a point | 4 of 7 |
+| Hints | No hint for a unit, a limit, a type, or the value of another page | 4 of the 4 new ones that ask for these |
+| Readings | Only a property that goes away counts | 6 of 8 |
+| What nobody approved | Nothing is new | 2 of 8 |
+| Ties, read | The words are compared as they are written | 3 of 9 |
+| Ties, changed | The words stay | 6 of 9 |
+
 ## Green
 
 ### The shapes, 1.1
@@ -116,7 +141,32 @@ Then it came onto `5ed93cd`, where stores give ids and know moves: 406 passed, 0
 
 Ten breaks on purpose. Seven were caught at once: a try that writes, a try that is not told, a version that nobody looks at, the written collection left out, and three marks that the page of the editor lost. A refusal that the table does not name is caught by the stored description, and by an answer if someone writes that anew. A table that lets a reader in was only caught by the stored description, because the function refuses a reader too. Now a test asks who refused.
 
+### Gates, types, numbers, readings and ties, 1.2, 7 and 8
+
+```text
+$ cargo test -p factkeep-contract
+test result: ok. 63 passed; 0 failed
+test result: ok. 7 passed; 0 failed
+$ cargo test -p factkeep-core
+test result: ok. 229 passed; 0 failed
+test result: ok. 18 passed; 0 failed
+test result: ok. 6 passed; 0 failed
+```
+
+- **Numbers:** 100,000 random ones in five ways of writing. No false alarm, no wrong number, 375 left to a person. The model had 380.
+- **Readings:** 20,000 random pairs of descriptions, each compared with a slow reader that has no table and is written in another way.
+- **Ties:** 6,000 random pages with broken Markdown in them. Only the digits of ties differ after a change.
+
+Broken on purpose: 6 breaks for gates, 11 for types, 10 for readings, 6 for numbers, 5 for hints, 10 for ties. Three were not caught at first:
+
+- Two readings of one number that both fit. That cannot happen, so the check for it went away.
+- A tie in a part that is only shown as it is written, and code among the words of a tie. Both have a line in a test now, which catches them.
+
 ## Not run
+
+- `to` and `gives`, and the hint for a page of another type. They wait for 1.4 of `keep-one-tree`
+- `docs/openapi.json` does not have the new fields of `Property` yet, so the test that compares it will fail until `cargo xtask openapi` ran. That is a large build
+- No way in uses these rules yet, so no person and no agent sees them: 3.2, 4 and 9
 
 - An agent cannot ask for the rows of a view yet, so its refusal has no test. Hints with a save come with 3.2, walls with 4.1
 - The page of today shows the word of the files and not the new name. The answer has it as `called`, for the new client

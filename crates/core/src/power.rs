@@ -1,11 +1,9 @@
-use factkeep_contract::{Bundle, CommitId, Key, Playbook, Record, Tip, is_views};
+use factkeep_contract::{Bundle, CommitId, Key, Playbook, Record, Tip, is_rules, is_views};
 
 use crate::HOW_WE_WORK;
 
 /// The place of the types. Only at the top of a space, and only what is below it: agents work by the words of a type.
 const TYPES: &str = "types";
-/// The rules of a place, which stand beside its page.
-const RULES: &str = "collection.rules";
 
 /// Where in an address the highest place begins that agents work by, counted in parts from the top: the handbook, a page
 /// that says how work is done, a playbook, a tip, a plugin, a type, and an agent with all that is in its folder.
@@ -32,7 +30,7 @@ fn place_of_power(key: &Key) -> Option<usize> {
 /// The rules of a place have power everywhere. Else an agent could move a page with its rules away, and begin a new one
 /// without them.
 pub fn has_power(key: &Key) -> bool {
-    place_of_power(key).is_some() || key.as_str().rsplit('/').next() == Some(RULES)
+    place_of_power(key).is_some() || is_rules(key)
 }
 
 /// Whether what stands at this key counts only with a yes that was given there. The views of a place count in their newest

@@ -2,11 +2,12 @@
 
 use std::fmt;
 
-use factkeep_contract::FieldKind;
+use factkeep_contract::{FieldKind, Key, Property, TYPE_WORD, type_at, type_name};
 
 use crate::collections::{Seen, words};
-use crate::fields::{Field, fits, is_empty};
+use crate::fields::{Field, FieldValue, fits, is_empty};
 use crate::nearest::nearest;
+use crate::numbers::{Digits, only_reading, read_as, without_unit};
 use crate::plain::{quoted, short};
 
 /// The most hints in one answer.
@@ -43,6 +44,50 @@ pub enum Why {
     NotOfType(String, FieldKind),
     /// This field and the one above are one property, and they say different things.
     SaidTwice(String),
+    /// The unit stands behind the number, and the property has it already.
+    WithUnit(String, String),
+    /// The number is less than the property should be.
+    Below(String, String),
+    /// The number is more than the property should be.
+    Above(String, String),
+    /// Some people read this number as another one. This is what it is here.
+    ReadAs(String, String),
+    /// Another page has the value, and no two should.
+    Taken(String, Key),
+    /// No type has this name, and another one is near.
+    NoType(String),
+    /// A page has one type, and this is one of several.
+    ManyTypes(String),
+    /// A vault reads this word in a note for itself.
+    OfVault,
+}
+
+/// The words in the front matter of a note that a vault reads as part of its fact, and not as a property.
+const OF_VAULT: [&str; 11] = [
+    "key",
+    "kind",
+    "status",
+    "type",
+    "valid_from",
+    "valid_until",
+    "value",
+    "evidence",
+    "due",
+    "public",
+    "rests_on",
+];
+
+/// What is known around a page that was just saved.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Around<'a> {
+    /// The properties of the page: those of its type and its folder.
+    pub beside: &'a [Seen],
+    /// The fields that it had before this save.
+    pub before: &'a [Field],
+    /// The addresses of the types that this space has.
+    pub types: &'a [Key],
+    /// The words of the fields whose value another page has too, and that page.
+    pub taken: &'a [(String, Key)],
 }
 
 impl fmt::Display for Hint {
@@ -61,16 +106,55 @@ impl fmt::Display for Hint {
                     "{other} and {field} are one property here and say different things: keep one of them"
                 )?;
             }
+            Why::WithUnit(value, unit) => {
+                let (value, unit) = (quoted(value), quoted(unit));
+                write!(
+                    f,
+                    "{field}: {value} has the unit {unit}, which this property has already: write only the number"
+                )?;
+            }
+            Why::Below(value, least) => {
+                write!(f, "{field}: {} is below {}", quoted(value), quoted(least))?;
+            }
+            Why::Above(value, most) => write!(f, "{field}: {} is above {}", quoted(value), quoted(most))?,
+            Why::ReadAs(value, read) => write!(f, "{field}: {} is read as {}", quoted(value), quoted(read))?,
+            Why::Taken(value, other) => {
+                let other = quoted(other.as_str());
+                write!(
+                    f,
+                    "{field}: {} stands in {other} too, and no two pages should have the same",
+                    quoted(value)
+                )?;
+            }
+            Why::NoType(word) => write!(f, "no type here has the name {}", quoted(word))?,
+            Why::ManyTypes(one) => {
+                write!(f, "a page has one type: write only {} or another one", quoted(one))?;
+            }
+            Why::OfVault => write!(
+                f,
+                "a vault reads {field} in a note as a part of its fact and not as a property: take another word"
+            )?,
         }
         self.nearest.as_ref().map_or(Ok(()), |nearest| write!(f, ": did you mean {}?", quoted(nearest)))
     }
 }
 
-/// What is unusual in these fields of a page, compared with the properties of the pages beside it.
+/// Whether whoever describes this property should take another word for it.
 #[must_use]
-pub fn hints(page: &[Field], beside: &[Seen]) -> Hints {
+pub fn hint_of_word(property: &Property) -> Option<Hint> {
+    let is_of_vault = OF_VAULT.contains(&property.field.as_str());
+    is_of_vault.then(|| Hint { field: short(&property.field), why: Why::OfVault, nearest: None })
+}
+
+/// What is unusual in these fields of a page, compared with what is known around it.
+#[must_use]
+pub fn hints(page: &[Field], around: &Around<'_>) -> Hints {
+    let beside = around.beside;
     let mut all = Vec::new();
     for (at, field) in page.iter().enumerate() {
+        if field.name == TYPE_WORD {
+            all.extend(of_type(field, around.types));
+        }
         let known = |field: &Field| beside.iter().position(|one| one.property.has(&field.name));
         let Some(place) = known(field) else {
             all.extend(meant(&field.name, beside).map(|near| hint(field, Why::NewField, Some(near))));
@@ -85,6 +169,11 @@ pub fn hints(page: &[Field], beside: &[Seen]) -> Hints {
         all.extend(other.map(|other| hint(field, Why::SaidTwice(short(&other.name)), None)));
         if !is_empty(&field.held) {
             all.extend(of_value(field, &beside[place]));
+            let property = &beside[place].property;
+            all.extend(of_number(field, property, around.before));
+            let taken = around.taken.iter().find(|(word, _)| property.only_one && *word == field.name);
+            let value = || short(&words(&field.held).join(", "));
+            all.extend(taken.map(|(_, other)| hint(field, Why::Taken(value(), other.clone()), None)));
         }
     }
     let more = all.len().saturating_sub(MOST_HINTS);
@@ -108,6 +197,46 @@ fn meant<'a>(word: &str, beside: &'a [Seen]) -> Option<&'a str> {
     all.iter().find(|(word, _)| *word == near).map(|(_, field)| *field)
 }
 
+/// A page without a type hears nothing, unless its word is near to the name of one.
+fn of_type(field: &Field, types: &[Key]) -> Option<Hint> {
+    let written = words(&field.held);
+    let is_known = |word: &&&str| type_at(word).is_some_and(|at| types.contains(&at));
+    match written[..] {
+        [word] if !is_known(&&word) => {
+            let near = nearest(word, types.iter().filter_map(type_name))?;
+            Some(hint(field, Why::NoType(short(word)), Some(near)))
+        }
+        [_, _, ..] => {
+            written.iter().find(is_known).map(|word| hint(field, Why::ManyTypes(short(word)), None))
+        }
+        _ => None,
+    }
+}
+
+/// What is unusual in a number that is one, and why something else is none.
+fn of_number(field: &Field, property: &Property, before: &[Field]) -> Option<Hint> {
+    let (Some(FieldKind::Number), FieldValue::One(value)) = (property.kind, &field.held) else { return None };
+    let Some(number) = Digits::held(value) else {
+        let unit = property.unit.as_deref()?;
+        let rest = without_unit(value, unit)?;
+        let near = if Digits::held(rest).is_some() { Some(rest.to_owned()) } else { only_reading(rest) };
+        return Some(hint(field, Why::WithUnit(short(value), short(unit)), near.as_deref()));
+    };
+    // A limit that is no plain number, such as 1e300, stops nobody.
+    let limit = |words: Option<String>| words.and_then(|words| Some((Digits::held(&words)?, words)));
+    let (least, most) = (property.min.as_ref(), property.max.as_ref());
+    if let Some((_, least)) = limit(least.map(ToString::to_string)).filter(|(least, _)| number < *least) {
+        return Some(hint(field, Why::Below(short(value), least), None));
+    }
+    if let Some((_, most)) = limit(most.map(ToString::to_string)).filter(|(most, _)| number > *most) {
+        return Some(hint(field, Why::Above(short(value), most), None));
+    }
+    // Only whoever writes it is asked, and not everyone who changes something else later.
+    let is_new = !before.iter().any(|other| other == field);
+    let read = read_as(value).filter(|_| is_new)?;
+    Some(hint(field, Why::ReadAs(short(value), read), None))
+}
+
 fn of_value(field: &Field, seen: &Seen) -> Vec<Hint> {
     let property = &seen.property;
     let written = words(&field.held);
@@ -128,7 +257,16 @@ fn of_value(field: &Field, seen: &Seen) -> Vec<Hint> {
         return wrong.map(|word| hint(field, unknown(word), near(word))).collect();
     }
     if let Some(kind) = property.kind.filter(|kind| !fits(property, *kind, &field.held)) {
-        return vec![hint(field, Why::NotOfType(short(&written.join(", ")), kind), None)];
+        let is_number = kind == FieldKind::Number;
+        let has_unit =
+            |word: &str| property.unit.as_ref().is_some_and(|unit| without_unit(word, unit).is_some());
+        let near = match written[..] {
+            // It gets the hint about its unit.
+            [word] if is_number && has_unit(word) => return Vec::new(),
+            [word] if is_number => only_reading(word),
+            _ => None,
+        };
+        return vec![hint(field, Why::NotOfType(short(&written.join(", ")), kind), near.as_deref())];
     }
     if !matches!(seen.kind, FieldKind::Choice | FieldKind::Many | FieldKind::Status) {
         return Vec::new();
@@ -162,7 +300,7 @@ mod tests {
 
     use super::*;
     use crate::collections::{PageRow, seen};
-    use crate::fields::fields;
+    use crate::fields::{fields, is_same_value};
 
     /// The hints for a page beside others, each with its front matter.
     fn told(properties: serde_json::Value, others: &[&str], page: &str) -> Hints {
@@ -172,7 +310,7 @@ mod tests {
         let rows: Vec<PageRow<'_>> =
             others.iter().map(|fields| PageRow { key: &key, title: "x", fields }).collect();
         let properties: Vec<Property> = serde_json::from_value(properties).unwrap();
-        hints(&read(&page), &seen(&rows, &properties))
+        hints(&read(&page), &Around { beside: &seen(&rows, &properties), ..Around::default() })
     }
 
     fn one(hints: Hints) -> Hint {
@@ -235,6 +373,106 @@ mod tests {
             Why::NoChoice("midl".into()),
             "only the wrong one"
         );
+    }
+
+    fn price(more: &serde_json::Value) -> Vec<Seen> {
+        let mut price = json!({"id": "p", "field": "price", "type": "number"});
+        price.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        seen(&[], &serde_json::from_value::<Vec<Property>>(json!([price])).unwrap())
+    }
+
+    fn saved(page: &str, around: Around<'_>) -> Vec<String> {
+        let page = fields(&format!("---\n{page}\n---\n"));
+        hints(&page, &around).first.iter().map(ToString::to_string).collect()
+    }
+
+    /// Scenario: properties: A price is written in many ways
+    #[test]
+    fn a_number_says_how_it_should_be_written() {
+        let beside = price(&json!({"unit": "EUR", "min": 0, "max": 99.5}));
+        let around = Around { beside: &beside, ..Around::default() };
+        for (value, says) in [
+            (
+                "1.50 EUR",
+                "`price`: `1.50 EUR` has the unit `EUR`, which this property has already: write only the number: did you mean `1.50`?",
+            ),
+            (
+                "EUR 1,50",
+                "`price`: `EUR 1,50` has the unit `EUR`, which this property has already: write only the number: did you mean `1.50`?",
+            ),
+            ("1,50", "`price`: `1,50` is no number: did you mean `1.50`?"),
+            ("1.234,50", "`price`: `1.234,50` is no number: did you mean `1234.50`?"),
+            ("1,500", "`price`: `1,500` is no number"),
+            ("1.50 USD", "`price`: `1.50 USD` is no number"),
+            ("-1", "`price`: `-1` is below `0`"),
+            ("99.51", "`price`: `99.51` is above `99.5`"),
+        ] {
+            assert_eq!(saved(&format!("price: \"{value}\""), around), [says], "{value}");
+        }
+        for good in ["price: 0", "price: 99.50", "price: 1.50", "price:"] {
+            assert_eq!(saved(good, around), [""; 0], "{good}");
+        }
+        let far = price(&json!({"max": 1e300}));
+        assert_eq!(saved("price: 5", Around { beside: &far, ..Around::default() }), [""; 0]);
+    }
+
+    /// Scenario: properties: A thousand or a unit
+    #[test]
+    fn only_the_save_that_writes_it_says_how_it_is_read() {
+        let beside = price(&json!({}));
+        let around = Around { beside: &beside, ..Around::default() };
+        assert_eq!(saved("price: 1.500", around), ["`price`: `1.500` is read as `1.5`"]);
+        let before = |front: &str| fields(&format!("---\n{front}\n---\n"));
+        let same = before("price: 1.500\ncolour: red");
+        assert_eq!(saved("price: 1.500", Around { before: &same, ..around }), [""; 0]);
+        let other = before("price: 1.400");
+        assert_eq!(saved("price: 1.500", Around { before: &other, ..around }).len(), 1);
+        // Nobody said that these are numbers.
+        assert_eq!(told(json!([]), &["version: 1.400"], "version: 1.500"), Hints::default());
+    }
+
+    /// Scenario: properties: Two pages have one article number
+    #[test]
+    fn the_other_page_with_the_value_is_named() {
+        let taken = [("price".to_owned(), Key::parse("shop/b").unwrap())];
+        let only = price(&json!({"only_one": true}));
+        let said = saved("price: 5", Around { beside: &only, taken: &taken, ..Around::default() });
+        assert_eq!(said, ["`price`: `5` stands in `shop/b` too, and no two pages should have the same"]);
+        let many = price(&json!({}));
+        assert_eq!(saved("price: 5", Around { beside: &many, taken: &taken, ..Around::default() }), [""; 0]);
+
+        let property = &only[0].property;
+        let one = |word: &str| FieldValue::One(word.into());
+        assert!(is_same_value(property, &one("5"), &one("5.0")));
+        assert!(!is_same_value(property, &one("5"), &one("6")));
+        assert!(!is_same_value(property, &FieldValue::Nothing, &one("null")), "nothing is no value");
+        assert!(!is_same_value(&Property::by_word("a"), &one("5"), &one("5.0")), "these are words");
+    }
+
+    /// Scenario: types: The word was there before
+    #[test]
+    fn a_page_hears_of_types_only_if_its_word_is_near() {
+        let types = ["types/event", "types/product"].map(|name| Key::parse(name).unwrap());
+        let around = Around { types: &types, ..Around::default() };
+        assert_eq!(saved("type: evnt", around), ["no type here has the name `evnt`: did you mean `event`?"]);
+        assert_eq!(
+            saved("type: Event", around),
+            ["no type here has the name `Event`: did you mean `event`?"]
+        );
+        assert_eq!(
+            saved("type: [event, product]", around),
+            ["a page has one type: write only `event` or another one"]
+        );
+        for good in ["type: event", "type: decision", "type:", "type: [a, b]", "colour: red", "kind: evnt"] {
+            assert_eq!(saved(good, around), [""; 0], "{good}");
+        }
+        assert_eq!(saved("type: evnt", Around::default()), [""; 0], "a space without types");
+    }
+
+    #[test]
+    fn a_word_of_the_vault_is_told_to_whoever_describes_it() {
+        assert!(hint_of_word(&Property::by_word("due")).unwrap().to_string().contains("take another word"));
+        assert_eq!(hint_of_word(&Property::by_word("next_delivery")), None);
     }
 
     /// Scenario: properties: A page has a hundred values that do not fit

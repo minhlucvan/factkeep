@@ -61,6 +61,60 @@ A save of a page SHALL succeed whatever its properties say. Its answer SHALL nam
 - **WHEN** it stands in a hint
 - **THEN** it is quoted as data, has at most 100 characters, and nothing runs
 
+### Requirement: A value has a unit, limits, and can be the only one
+A property SHALL be able to have a unit, a least and a most value, and a mark that no two pages have the same value. What does not fit MUST give a hint and nothing more. A save that writes a number which people can read in two ways SHALL say how it is read.
+
+#### Scenario: A price is written in many ways
+- **GIVEN** the property price in EUR, not below 0
+- **WHEN** pages are saved with `1.50 EUR`, `1,50`, `-1` and `1,500`
+- **THEN** each is stored as written. The hints are to write only the number, "did you mean `1.50`?", that it is below 0, and that it is no number, without a guess
+
+#### Scenario: A thousand or a unit
+- **WHEN** someone saves `price: 1.500`, and later another change of this page
+- **THEN** the first answer says that it is read as 1.5, and the second says nothing about it
+
+#### Scenario: Two pages have one article number
+- **GIVEN** two pages of a type in two folders with the same number, and a third one in the trash
+- **WHEN** one of the two is saved, in the app, with the command line and over MCP
+- **THEN** it is stored, and each answer names the other page and not the one in the trash
+
+### Requirement: An agent changes nothing that pages say
+A change of a description that makes a value which is there say something else MUST be refused to an agent, in a type and in a folder, on every way to write. The name, the choice, the kind, the unit, the meaning and the property of a value count as what it says. A person SHALL see before how many pages it is about, and how many of them have a yes. An agent MAY add properties and choices.
+
+#### Scenario: Rejected becomes accepted
+- **GIVEN** pages with the choice "rejected", some of them approved
+- **WHEN** an agent renames the choice, changes the unit, the kind, the name or the word of a property, takes a property out, gives one of its words to another, gives it one more word that pages have, or writes the whole file so, by the action and by the calls of a store
+- **AND** when it puts the file of the properties, or that of the rules, into the trash by itself or brings it back, in an ordinary place too
+- **THEN** each is refused with the number of pages and what to ask a person, and nothing is written
+
+#### Scenario: An agent describes what is there
+- **GIVEN** pages with the field `stock_g` that nobody described
+- **WHEN** an agent describes it as the number "Stock left", adds a choice to another property, and then a unit to `stock_g`
+- **THEN** the first two count at once, and the unit is refused because pages have values
+
+#### Scenario: An agent makes a type for words that are there
+- **GIVEN** an approved page with `type: offer` and `price: 1.50`
+- **WHEN** an agent makes the type offer with a price in `USD`
+- **THEN** it is refused, and without the unit it is made
+
+### Requirement: A yes that reads differently now says so
+If an approved page reads differently because its unit, a kind of value, a choice, the word of a property or its type changed, every way to read this page SHALL give what it said at the time of the yes and what it says now. Lists and rows SHALL have a mark for it. A view of the past MUST NOT tell of a later description.
+
+#### Scenario: Euros become dollars
+- **GIVEN** a page that was approved with a price of 1.50, and the unit EUR
+- **WHEN** a person tries the unit USD, and then sets it
+- **THEN** the try says how many pages it is about and how many have a yes. The page has no new version, is still approved, and says "approved as 1.50 EUR, reads 1.50 USD now"
+
+#### Scenario: An agent reads such a page
+- **GIVEN** the same page
+- **WHEN** an agent reads it over MCP, over HTTP and with the command line, and asks for the rows it is in
+- **THEN** each answer for the page has both values beside the word approved, and the row has a mark. As of the day of the yes none of them says anything
+
+#### Scenario: Another word counts
+- **GIVEN** an approved page with `price: 1.50` and `cost: 0.90`
+- **WHEN** someone makes `cost` the word of the property price
+- **THEN** the page says beside its yes what the price was then and is now
+
 ### Requirement: The words of today still work
 A collection whose views an earlier program wrote SHALL show the same rows in the same order. It SHALL get the new form with the first change, and an earlier program MUST refuse that form instead of reading half of it.
 

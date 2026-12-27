@@ -10,6 +10,7 @@ mod bundle;
 mod changed;
 mod collection;
 mod edge;
+mod face;
 mod fact;
 mod folder;
 mod key;
@@ -20,6 +21,7 @@ mod playbook;
 mod property;
 mod recipe;
 mod reserved;
+mod rules;
 mod run;
 mod shared;
 mod store;
@@ -27,6 +29,7 @@ mod task;
 mod time;
 mod tip;
 pub mod tree;
+mod types;
 pub mod wire;
 
 pub use address::{Address, Before, FactId, InvalidId, Meant};
@@ -39,19 +42,21 @@ pub use bundle::{
     ToolRequest, Trigger,
 };
 pub use collection::{
-    Ask, Collection, Condition, FieldKind, Layout, Only, Order, SavedView, Sort, Test, View, Views, is_views,
-    place_of_views, views_of,
+    Ask, Collection, Condition, FieldKind, Layout, Only, Order, SavedView, Sort, Test, View, Views,
+    is_beside, is_views, place_of_views, views_of,
 };
 pub use edge::Edge;
+pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
-pub use property::{Choice, Property};
+pub use property::{Choice, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
+pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
 pub use run::{Run, Said, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
@@ -65,3 +70,4 @@ pub use task::{
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;
 pub use tree::{Change, Entry, Pointer, Spot, Still};
+pub use types::{TYPE_WORD, is_type, type_at, type_name};

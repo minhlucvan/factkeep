@@ -3,9 +3,9 @@
 use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Edge, Entry, Folder, Lock, Marks,
-    Member, Playbook, Pointer, Question, Recipe, Review, Run, Seat, Still, Task, Tip, ToolAnswer,
-    ToolRequest, Views, Write,
+    AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Edge, Entry, Face, Folder, Lock,
+    Marks, Member, Playbook, Pointer, Question, Recipe, Review, Rules, Run, Seat, Still, Task, Tip,
+    ToolAnswer, ToolRequest, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -37,6 +37,11 @@ fn record() -> Value {
 
 fn said() -> Value {
     json!({"by": "ana", "at": AT, "why": "Too early"})
+}
+
+#[test]
+fn the_look_of_a_page() {
+    agrees::<Face>(&[json!({}), json!({"icon": "cup", "color": "yellow", "cover": "sea"})]);
 }
 
 #[test]
@@ -149,13 +154,16 @@ fn pages_and_what_people_say_about_them() {
             "only": [{"field": "status", "test": "is_not", "value": "done"}], "sort": {"field": "due", "down": true},
         }],
     })]);
+    agrees::<Rules>(&[json!({
+        "format": 1, "facts": {"type": "object"}, "before_yes": [{"property": "p-1", "may_be_empty": true}],
+    })]);
     let ask = json!({"property": "p-1", "test": "is", "value": "x", "choice": "c-1"});
     agrees::<Collection>(&[json!({
         "format": 2,
         "properties": [{
             "id": "p-1", "name": "Stock left", "field": "stock", "was": ["left"], "type": "date_time",
             "choices": [{"id": "c-1", "word": "Done", "was": ["done"], "removed": true}], "other_side": "Teas",
-            "removed": true,
+            "means": "part_of", "unit": "EUR", "min": 0, "max": 99.5, "only_one": true, "removed": true,
         }],
         "views": [{
             "id": "v-1", "name": "Open", "layout": "table", "by": "p-1", "sort": [{"property": "p-1", "down": true}],
