@@ -55,7 +55,7 @@ impl World {
             let place = (entry.now.parent.clone(), entry.now.name.as_str().to_owned());
             self.places.last_mut().unwrap().insert(entry.item.clone(), place);
         }
-        self.tree.add(&planned.entries).unwrap();
+        self.tree.take(&planned.entries).unwrap();
         true
     }
 
