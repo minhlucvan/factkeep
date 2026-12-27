@@ -555,6 +555,73 @@ fn a_key_is_shown_until_someone_has_it() {
     tab.ends_clean();
 }
 
+/// Scenario: web-pages: Admin starts on a new computer
+#[test]
+#[ignore = "it needs a browser"]
+fn admin_starts_where_the_steps_are() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    let ask = |tab: &Tab, path: &str, body: &Value| {
+        let server = tab.door.server();
+        let path = format!("/s/{address}/v1/{path}");
+        let headers = [("Content-Type", "application/json")];
+        server.as_ref().unwrap().ask("POST", &path, &headers, body.to_string().as_bytes()).is(200).json()
+    };
+    let (one, two) = (
+        ask(&tab, "join", &json!({"computer": "a stranger"})),
+        ask(&tab, "join", &json!({"computer": "ana-laptop"})),
+    );
+    let state = |tab: &Tab, which: &Value| {
+        ask(tab, "join/wait", &json!({"secret": which["secret"]}))["state"].clone()
+    };
+    tab.go("/pages", "document.querySelector('.steps .paste')");
+    let words = tab.run("document.body.innerText").to_string();
+    assert!(!words.contains("stranger") && !words.contains(one["code"].as_str().unwrap()), "{words}");
+
+    // A wrong code is said beside the box, and what was typed stays.
+    tab.tab_to("Copy the text");
+    tab.browser.press(&["Tab"]);
+    has(&tab.browser.heard(), "textbox \"The code that it shows\" focused=true");
+    tab.browser.write("BBBBBBBB");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('.steps [role=alert]').innerText.includes('No computer waits')");
+    assert_eq!(tab.run("document.activeElement.value"), "BBBBBBBB");
+
+    // A no lets nobody in.
+    let types = |tab: &mut Tab, which: &Value, name: &str| {
+        tab.run("document.activeElement.select()");
+        tab.browser.write(which["code"].as_str().unwrap());
+        tab.browser.press(&["Enter"]);
+        tab.until(&format!("document.activeElement.innerText.includes('{name}')"));
+        assert_eq!(state(tab, which), "waiting", "a code alone lets nobody in");
+    };
+    types(&mut tab, &one, "a stranger");
+    tab.tab_to("No");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.tagName === 'INPUT' && document.activeElement.value === ''");
+    tab.until("document.querySelector('.let-in [role=status]').innerText.includes('It got nothing')");
+    assert_eq!(state(&tab, &one), "refused");
+
+    types(&mut tab, &two, "ana-laptop");
+    for width in [375, 1130] {
+        sized(&mut tab.browser, width, 900);
+        tab.until(&format!("Boolean(document.querySelector('#side')) === {}", width > 800));
+        assert_eq!(tab.run(READ)["wrong"], json!([]), "{width}");
+    }
+    tab.tab_to("Yes, let it in");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.innerText.includes('The computer is in')");
+    assert_eq!(state(&tab, &two), "allowed");
+    assert_eq!(tab.run("!!document.querySelector('.steps li.done')"), false, "admin has said nothing yet");
+
+    // The tick comes by itself, and the keyboard does not go with what it replaces.
+    let admin = tab.door.folder().key(&address, "agents/admin", "work").1;
+    tab.post_as(&admin, "/v1/team/inbox", &json!({}));
+    tab.until("document.querySelector('.steps li.done h3').innerText.includes('Start admin')");
+    tab.until("document.querySelector('.toast').innerText.includes('admin is in.')");
+    assert_eq!(tab.run("document.activeElement.id"), "main");
+    tab.ends_clean();
+}
+
 #[test]
 #[ignore = "it needs a browser"]
 fn each_word_can_be_read() {
@@ -621,7 +688,7 @@ fn a_shop() -> (Tab, String) {
 fn pictures_of_the_frame() {
     let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
     let (mut tab, _) = a_shop();
-    let mut begun = Tab::in_a_new_space("Corner shop").0;
+    let (mut begun, address) = Tab::in_a_new_space("Corner shop");
     for (look, width, scheme) in [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")] {
         for tab in [&mut tab, &mut begun] {
             sized(&mut tab.browser, width, 900);
@@ -637,6 +704,17 @@ fn pictures_of_the_frame() {
             "document.querySelector('.steps .paste')",
             "0",
         );
+        let code = {
+            let server = begun.door.server();
+            let path = format!("/s/{address}/v1/join");
+            let ask = br#"{"computer": "ana-laptop"}"#;
+            server.as_ref().unwrap().ask("POST", &path, &[], ask).is(200).json()["code"].clone()
+        };
+        begun.run("document.querySelector('.let-in input').focus()");
+        begun.browser.write(code.as_str().unwrap());
+        begun.browser.press(&["Enter"]);
+        begun.until("document.activeElement.innerText.includes('ana-laptop')");
+        shot(&mut begun, &folder, "let-in", look, "", "true", "0");
         for (name, path, wanted, open) in [
             ("space", "/pages", "document.querySelector('.people') && document.querySelector('.steps')", "0"),
             ("people", "/people", "document.querySelectorAll('#main .line').length > 5", "0"),

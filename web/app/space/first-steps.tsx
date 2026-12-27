@@ -5,8 +5,9 @@ import type { Agents, Beginning, StartText } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Steps, type Step } from "../../design/steps.tsx";
 import { AGENTS, BEGINNING } from "../questions.ts";
-import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { many, nameOf } from "../words.ts";
+import { LetIn } from "./let-in.tsx";
 
 const ADMIN = "agents/admin";
 const START = `/v1/start ${JSON.stringify({ agent: ADMIN })}`;
@@ -55,6 +56,14 @@ function Asked({ onHide }: { onHide: () => void }) {
     }, LOOK_AGAIN);
     return () => clearInterval(timer);
   }, [isLeft, answers]);
+  // The tick comes while a person looks at something else.
+  const { say } = useTelling();
+  const isIn = known && done[0];
+  const wasIn = useRef(isIn);
+  useEffect(() => {
+    if (wasIn.current === false && isIn) say({ says: "admin is in." });
+    wasIn.current = isIn;
+  }, [isIn, say]);
   if (!isLeft) return null;
 
   const next = done.indexOf(false);
@@ -65,7 +74,7 @@ function Asked({ onHide }: { onHide: () => void }) {
       id: "admin",
       name: "Start admin",
       says: done[0] ? "admin is in. It works in the folder of your project." : "admin came with the space. Open Claude Code in the folder of your project, and paste this. There is no key in it.",
-      children: !done[0] && start && <Paste text={start.text} />,
+      children: !done[0] && start && <StartAdmin text={start.text} />,
     },
     {
       id: "choose",
@@ -143,6 +152,17 @@ function Mates({ all, state }: { all: readonly Agent[]; state: (one: Agent) => R
   );
 }
 
+/** The text to paste, and the code that comes back. While a computer asks, only that is there. */
+function StartAdmin({ text }: { text: string }) {
+  const [isAsked, setAsked] = useState(false);
+  return (
+    <>
+      {!isAsked && <Paste text={text} />}
+      <LetIn onAsked={setAsked} />
+    </>
+  );
+}
+
 function Paste({ text }: { text: string }) {
   const words = useRef<HTMLParagraphElement>(null);
   const [said, setSaid] = useState("");
@@ -164,7 +184,6 @@ function Paste({ text }: { text: string }) {
         <Button kind="main" onClick={() => void copy()}>
           Copy the text
         </Button>
-        <Way to="/start" name="Type the code that it shows" />
       </div>
       <p role="status" className="soft">
         {said}

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, AtWork, Beginning, Changes, Favourites, FieldRefused, FieldSet, Found, Head, Me, Members, Page, Places, RoleSet, SpaceMade, Spaces, StartText } from "./shapes.ts";
+import type { Agents, AtWork, Beginning, Changes, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Me, Members, Page, Places, RoleSet, SpaceMade, Spaces, StartText } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -82,6 +82,8 @@ const samples = /* samples */ {
   },
   "beginning": { "is_new": false },
   "start": { "agent": "agents/writer", "text": "Be the agent writer." },
+  "computer": { "computer": "laptop", "ends_at": "2026-02-06T09:10:00Z" },
+  "nameless": { "computer": null, "ends_at": "2026-02-06T09:10:00Z" },
   "places": {
     "places": [
       { "below": 0, "key": "teas/zhu", "written": null, "page": {
@@ -120,6 +122,8 @@ const samples = /* samples */ {
   at_work: AtWork;
   beginning: Beginning;
   start: StartText;
+  computer: Computer;
+  nameless: Computer;
   places: Places;
   found: Found;
   favourites: Favourites;

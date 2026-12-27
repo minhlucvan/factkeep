@@ -132,6 +132,9 @@ export type Beginning = { is_new: boolean; folders?: { key: string; approved: bo
 /** `POST /v1/start`: what a person pastes to start an agent. */
 export type StartText = { agent: string; text: string };
 
+/** `POST /api/join`: the computer that shows a code and waits. The name is its own word for itself. */
+export type Computer = { computer: string | null; ends_at: string };
+
 /** What a list says of a page. Without `opens` it is no text, and the pages of today show it. */
 export type Listed = { title: string; opens: boolean; icon?: string; table?: boolean; version: number; by: Author; at: string; checked?: unknown };
 

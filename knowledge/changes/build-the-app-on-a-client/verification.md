@@ -171,7 +171,7 @@ The server asks views in the first format today: one list of conditions and one 
 
 ## The frame, the page of a space, and People and agents (2.1 and 2.2)
 
-`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 134,670 bytes packed, of 200,000.
+`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 135,458 bytes packed, of 200,000.
 
 **Red, for the four parts that the design had and we did not:** 6 of 8 tests of the parts failed, each for its own reason. Then 8 passed. Five faults on purpose, all caught.
 
@@ -208,6 +208,15 @@ The server asks views in the first format today: one list of conditions and one 
 **The text that a person pastes for an agent** is one short paragraph in normal letters, as in the design. The owner asked for it when they saw it beside the design. It keeps the two commands, because an agent cannot join without them. **Red:** `starting::no_agent_comes_in_before_a_yes` failed on the old list of steps. **Green:** 24 tests about starting and spaces, and the whole journey, where stand-ins do only what the text says. No real agent has read the new words yet.
 
 **Left out on purpose:** the waiting changes of `client` (`Records`, `Acts`) are not used yet, because no text can be changed on these pages. They come with 2.3. Which folders are open is lost between the two apps, as the design says.
+
+### The code on the page of the space
+
+After the merge of `add-past-views` (87243a0), the first step takes the code itself. The design shows a code that waits, and asks whether it is the right one. We keep what `first-steps` promises: the person types it. A page that shows waiting codes would show those of strangers too, and one wrong press would let a stranger in.
+
+- **Red:** `admin_starts_where_the_steps_are` failed because there was no box "The code that it shows".
+- **Green:** the same walk, with keys only: a wrong code, a no, a yes, and the tick when admin is heard. The program asked the real server as a computer does. All 51 walks passed together (trial left out), 76 tests of the browser part, clippy and `cargo xtask check`.
+- **Faults on purpose:** 7, and all were caught: typing alone lets it in, "No" lets it in, a wrong code is not said, a refusal is not said, the tick is not said, and the keyboard lost with a stage or with the tick.
+- **A fault of the walk, mended:** it measured the width while the list at the side was still folding away.
 
 ## Not run
 

@@ -89,6 +89,11 @@ fn of_a_team() -> Value {
     let ask = |method: &str, path: &str, body: &str| {
         server.ask(method, path, &headers, body.as_bytes()).is(200).json()
     };
+    let join = |name: &str| server.ask("POST", "/v1/join", &[], name.as_bytes()).is(200).json();
+    let waits = |name: &str| {
+        let code = json!({"code": join(name)["code"]}).to_string();
+        ask("POST", "/api/join", &code)
+    };
     ask("POST", "/api/favourites/keep", r#"{"key": "teas/zhu", "keep": true}"#);
     json!({
         "members": ask("POST", "/v1/members", "{}"),
@@ -96,6 +101,8 @@ fn of_a_team() -> Value {
         "at_work": ask("GET", "/api/agents", ""),
         "beginning": ask("POST", "/v1/team/beginning", "{}"),
         "start": ask("POST", "/v1/start", r#"{"agent": "agents/writer"}"#),
+        "computer": waits(r#"{"computer": "laptop"}"#),
+        "nameless": waits("{}"),
         "places": ask("GET", "/api/pages?in=teas&after=", ""),
         "found": ask("GET", "/api/pages/find?words=green", ""),
         "favourites": ask("GET", "/api/favourites", ""),
