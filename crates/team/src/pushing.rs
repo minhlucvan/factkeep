@@ -460,7 +460,7 @@ fn change(
         evidence: Some(task.into_iter().collect()),
         ..Fields::default()
     };
-    Change { key: made.key.clone(), saw: made.saw, anew: false, set }
+    Change { key: made.key.clone(), saw: made.saw, anew: false, set, made: None }
 }
 
 /// An artifact that says which file of a folder outside it is, if the version before did. Whoever changes a page need not

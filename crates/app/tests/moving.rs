@@ -589,3 +589,34 @@ fn any_order_of_moves_keeps_every_link() {
         }
     }
 }
+
+/// Scenario: recipes: The script became public later
+#[test]
+fn a_past_view_names_no_script_that_it_does_not_show() {
+    let world = World::new();
+    world.on("06-01").add(
+        "tools/sum",
+        json!({"value": 1, "kind": "extracted", "status": "supported", "public_at": "2026-05-02"}),
+    );
+    let set = json!({"value": 5, "kind": "extracted", "status": "supported", "public_at": "2026-03-02"});
+    let made = json!({"how": "script", "script": {"fact": {"key": "tools/sum", "version": 1}}});
+    apply(&world, &json!([{"key": "total", "set": set, "made": made}])).unwrap();
+    let told = |facts, name| {
+        let record = get(&facts, name).unwrap().record;
+        serde_json::to_value(record.made).unwrap()
+    };
+    assert_eq!(told(world.public_by("04-01"), "total"), json!({"how": "hidden", "was": "script"}));
+    // Whoever asks for the value alone gets the same answer as for all.
+    assert_eq!(told(world.public_by("05-10"), "total"), made);
+    assert_eq!(told(world.as_of("06-01"), "total"), made);
+    assert_eq!(get(&world.public_by("04-01"), "tools/sum"), None);
+
+    // A run is a fact of the team, and has no public date.
+    let run = "sys/runs/count";
+    world.on("06-05").put(run, Fact::new(1, Kind::Asserted, Status::Supported));
+    let playbook = json!({"key": "tools/sum", "version": 1});
+    let made = json!({"how": "step", "playbook": playbook, "step": "count", "run": run});
+    apply(&world, &json!([{"key": "result", "set": set, "made": made}])).unwrap();
+    assert_eq!(told(world.public_by("06-04"), "result"), json!({"how": "hidden", "was": "step"}));
+    assert_eq!(told(world.public_by("06-05"), "result"), made);
+}

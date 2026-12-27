@@ -172,6 +172,21 @@ test result: FAILED. 2 passed; 21 failed; 0 ignored; 0 measured; 46 filtered out
 
 The two that pass ask only for refusals. The breaks below show what they hold. The tests for a run of a playbook, for a bundle and over HTTP were written after the code, so they have no red run.
 
+**4.4, a login in a recipe.** Until now a server refused every recipe. `cargo test -p factkeep --test server recipes::`, then the past views in `factkeep-core`, then one in `factkeep-app`:
+
+```text
+test recipes::a_recipe_without_a_login_comes_back ... FAILED
+test recipes::a_login_in_a_recipe_comes_in_nowhere ... FAILED
+{"code":"forbidden","message":"this is not allowed: the write of `sales/total` brings a recipe, and a team does not let that through yet: write the fact without it"
+test past::tests::a_recipe_does_not_tell_of_a_later_move ... FAILED
+test past::tests::a_recipe_does_not_name_what_the_view_does_not_show ... FAILED
+ left: Script { script: Fact(Dependency { key: Key("secret-plan/sum"), version: Version(1) }) }
+right: Script { script: Fact(Dependency { key: Key("tools/sum"), version: Version(1) }) }
+test a_past_view_names_no_script_that_it_does_not_show ... FAILED
+```
+
+The tests of a login in `factkeep-team` and `factkeep-app`, and the one that the server writes nothing past the team, were written after the code. The breaks below show that they can fail.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -286,6 +301,8 @@ Eight break nothing that a test of the team can see:
 - A page never comes back to an address that another one took, so its first and its last departure lead to the same page.
 - The task that made a page is read again after a move. The code that carried it over did nothing and is gone. So is a second check that an agent has no right to approve.
 
+**Recipes and the way to the store, 4.4.** 22 breaks, one at a time: no look for a login in the team, in its way for sealed reviews or in the app, a message that repeats what cannot be read, a field that nobody looks at, a tool that drops the recipe, each rule of what a past view may name, a server that writes past the team, and a review that changes or goes alone on its way through a move. 19 were noticed at once. Three were not, and have a test now: a playbook that the view does not show, a query of a commit later than the version itself, and a run that nobody loaded for the view.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -347,6 +364,13 @@ A copy refuses, before it writes anything, a page that was new at an address out
 - Six lines in `page links` compare addresses after both were led on. They have a list of their own, `OF_NOW`. The other list has no line of the team any more.
 
 With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 423 ignored. The one was `a_vault_with_a_folder_sys_can_be_used`. Since part 5 a vault takes a move that the scenario "A vault already has a folder sys" said it refuses, because a move no longer writes the note above. The scenario now says that the note stays as it is, byte for byte, and the test passes. Clippy and `cargo xtask check` pass.
+
+**4.4.** `cargo test -p factkeep --test server --test command_line -p factkeep-server`: 706 passed, 0 failed. `factkeep-core` and `factkeep-app`: 329 passed, 0 failed. Clippy passes.
+
+- A login comes in neither with `/v1/store/commit`, `/v1/team/push` nor the tool `write`, in none of four fields, also not beside a move or in a field where it makes the recipe unreadable. The test looks in the answers, the log and the files of the server.
+- A past view says `{"how": "hidden", "was": "script"}` for a recipe that names what it does not show. Nobody can write that kind.
+
+**No way around the team.** `Guarded::commit` lets a review pass its own check if it moves, because the team checks it. In the server, only the team holds the store that writes. All others hold one that refuses, so a new way past the team does not work. `a_move_goes_around_no_right` tries, with the key of an agent and of a person, to move a decision alone, to another page, and with other words, and nothing changes.
 
 ## Not run
 

@@ -42,6 +42,7 @@ mod properties;
 mod protocol;
 mod questions;
 mod reads;
+mod recipes;
 mod results;
 mod running;
 mod scopes;

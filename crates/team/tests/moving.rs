@@ -5,8 +5,8 @@ mod common;
 
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Author, Dependency, Expected, Fact, Folder, Input, Key, Kind, Lock, Record, Review, State, Status,
-    Store, StoreError, Version, Write, views_of,
+    Act, Author, Dependency, Expected, Fact, Folder, Input, Key, Kind, Lock, Recipe, Record, Review, State,
+    Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_team::shapes::{
     AskPage, BoardAsk, Decided, GiveUp, JournalAsk, Judge, Keep, NewTask, Push, Reply, Role, SeenBy, Stage,
@@ -44,6 +44,7 @@ over_both! {
     an_agent_with_a_high_role_is_still_an_agent
     a_draft_that_stands_is_named_where_it_went
     a_result_for_an_address_that_was_given_away_is_refused
+    no_way_in_takes_a_login_in_a_recipe
 }
 
 fn page(text: &str) -> Fact {
@@ -738,4 +739,20 @@ fn a_result_for_an_address_that_was_given_away_is_refused<S: Store>(world: World
     assert_eq!(world.last(), before);
     let push = Push { artifacts: vec![made("archive/plan", Some(1), "two")], ..done(&held) };
     assert_eq!(world.push(&me, &push).unwrap().written, [at("archive/plan", 2)]);
+}
+
+/// Scenario: recipes: A query holds a password
+fn no_way_in_takes_a_login_in_a_recipe<S: Store>(world: World<S>) {
+    let before = world.last();
+    let words = "password: Tr0ub4dor-7311".to_owned();
+    let write = Write::new(key("plan"), page("one")).made(Recipe::Formula { words });
+    let expected = vec![Expected { key: key("plan"), version: None }];
+    let by = Author { person: Some("ana".into()), ..Author::default() };
+    let plain = block_on(world.team.write(&ana(), vec![write.clone()], expected.clone()));
+    let sealed = block_on(world.team.write_sealed(&ana(), vec![write], expected, by));
+    for refused in [plain, sealed] {
+        let said = refused.unwrap_err().to_string();
+        assert!(said.contains("`words`") && !said.contains("7311"), "{said}");
+    }
+    assert_eq!(world.last(), before);
 }

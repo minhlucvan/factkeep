@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use factkeep_contract::{
-    Act, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status,
+    Act, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period, Recipe, Record, Status,
     Timestamp, Version,
 };
 use factkeep_store_vault::Problem;
@@ -389,6 +389,8 @@ pub struct Change {
     pub anew: bool,
     /// What to write.
     pub set: Fields,
+    /// How this version is made.
+    pub made: Option<Recipe>,
 }
 
 impl Change {
@@ -429,6 +431,8 @@ struct TypedChange {
     #[serde(default)]
     anew: bool,
     set: TypedFields,
+    #[serde(default)]
+    made: Option<Recipe>,
 }
 
 #[derive(Default, Deserialize)]
@@ -547,7 +551,7 @@ impl TypedChange {
             public_at: public_at.map(end).transpose()?,
             due: due.map(end).transpose()?,
         };
-        Ok(Change { key: self.key, saw: self.saw, anew: self.anew, set })
+        Ok(Change { key: self.key, saw: self.saw, anew: self.anew, set, made: self.made })
     }
 }
 

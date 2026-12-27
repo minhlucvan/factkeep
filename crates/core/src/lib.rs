@@ -43,8 +43,8 @@ pub use editing::{
 pub use fields::{Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, said_of, with_field};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
-    twins,
+    joined_lines, looks_like_a_key, loose, no_key_in_a_recipe, page_key, page_path, part_of, step, too_many,
+    too_many_gone, twins,
 };
 pub use hints::{Hint, Hints, MOST_HINTS, Why, hints};
 pub use nearest::{near, nearest};

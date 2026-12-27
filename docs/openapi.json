@@ -5714,6 +5714,31 @@
         ],
         "type": "object"
       },
+      "How": {
+        "description": "The kinds of a [`Recipe`].",
+        "oneOf": [
+          {
+            "const": "formula",
+            "description": "A formula.",
+            "type": "string"
+          },
+          {
+            "const": "query",
+            "description": "A query.",
+            "type": "string"
+          },
+          {
+            "const": "script",
+            "description": "A script.",
+            "type": "string"
+          },
+          {
+            "const": "step",
+            "description": "A step of a playbook.",
+            "type": "string"
+          }
+        ]
+      },
       "Inbox": {
         "description": "What waits for an agent.",
         "properties": {
@@ -9495,6 +9520,25 @@
               "playbook",
               "step",
               "run"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What a past view says of a recipe that names something which the view does not show. Nobody can write it.",
+            "properties": {
+              "how": {
+                "const": "hidden",
+                "type": "string"
+              },
+              "was": {
+                "$ref": "#/components/schemas/How",
+                "description": "Which of the others it is."
+              }
+            },
+            "required": [
+              "how",
+              "was"
             ],
             "type": "object"
           }

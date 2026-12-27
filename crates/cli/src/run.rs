@@ -208,7 +208,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
             Said::new(show::history(&versions), json!({"versions": versions}))
         }
         Command::Add { key, anew, fields, dry } => {
-            let change = Change { key, saw: None, anew, set: fields.fields(&[], utc_offset)? };
+            let change = Change { key, saw: None, anew, set: fields.fields(&[], utc_offset)?, made: None };
             let written = block_on(facts.apply(&[change], dry.run))?;
             Said::new(show::written(&written), json!(written))
         }
