@@ -179,6 +179,43 @@ fn a_value_above_the_text_changes_with_a_press_on_it() {
     tab.ends_clean();
 }
 
+/// The folder says that its pages have it, and no page changes until it gets a value.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_new_property_gets_a_kind_a_name_and_a_value() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.presses("+ Add a property");
+    has(&tab.browser.heard(), "menuitem \"Number\"");
+    tab.presses("Number");
+    tab.until("document.activeElement.ariaLabel === 'Name of the new property' && document.activeElement.value === 'Number'");
+    // A name that is there already is refused, and the words stay.
+    tab.browser.write("price");
+    tab.browser.press(&["Enter"]);
+    tab.sees("This name is taken.");
+    assert_eq!(tab.run("document.activeElement.value"), "price");
+    tab.browser.press(&["Mod+a"]);
+    tab.browser.write("Left");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.ariaLabel?.startsWith('Left of Green tea')");
+    assert_eq!((text_of(&tab, "teas/green").as_str(), version_of(&tab, "teas/green")), (PAGE, 1));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.matches('.prop .value input')");
+    tab.browser.write("20");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.ariaLabel === 'Left of Green tea: 20'");
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: leaf\nLeft: 20\n"));
+    // Escape makes nothing.
+    tab.presses("+ Add a property");
+    tab.presses("Text");
+    tab.until("document.activeElement.ariaLabel === 'Name of the new property'");
+    tab.browser.press(&["Escape"]);
+    tab.until(
+        "!document.querySelector('.prop input') && document.activeElement.innerText === '+ Add a property'",
+    );
+    tab.ends_clean();
+}
+
 #[test]
 #[ignore = "it needs a browser"]
 fn the_first_words_make_the_page() {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, Column, Held, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, Kind, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
-import { addressOf, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
+import { addressOf, Adds, Page, PageMenu, type KindOfProperty, Star, Versions, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, versionsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -15,7 +15,7 @@ import { coming } from "./coming.ts";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage } from "./making.ts";
 import { storedAddress, When } from "./parts.tsx";
-import { Properties } from "./properties.tsx";
+import { olderIn, Properties, rowsIn } from "./properties.tsx";
 import { isRead, mayApprove, passageOf } from "./says.ts";
 import { Title } from "./title.tsx";
 import { Under } from "./under.tsx";
@@ -114,11 +114,11 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
 
   /** Does one thing, once, and says if it did not work. */
   const isBusy = useRef(false);
-  const does = async <Value,>(path: string, body: unknown): Promise<Value | undefined> => {
+  const does = async <Value,>(path: string, body: unknown, also: readonly string[] = []): Promise<Value | undefined> => {
     if (isBusy.current) return undefined;
     isBusy.current = true;
     try {
-      return await space.act<Value>(path, body, touched);
+      return await space.act<Value>(path, body, [...touched, ...also]);
     } catch (error) {
       tell(whyOf(error));
       return undefined;
@@ -167,10 +167,13 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
     </>
   );
   const heading = writing ? <WrittenTitle writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
+  const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
+  // With a row below the title there is a place for more of them.
+  const adds = writes && !isNew && !adding && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />;
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
-    <Page look={look} title={title} way={way} tools={tools} heading={heading} isWide={isWide}>
+    <Page look={look} title={title} way={way} tools={tools} heading={heading} adds={adds || undefined} isWide={isWide}>
       {trashed && (
         <Banner>
           <p>This page is in the trash. It is in no list, and its versions are all here.</p>
@@ -195,7 +198,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
         </Banner>
       )}
       <Judged page={page} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
-        <WithProperties page={page} touched={touched} does={does} />
+        <WithProperties page={page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
         {writing && editor ? (
           <editor.PageText writing={writing} writes say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
         ) : (
@@ -255,23 +258,36 @@ function WrittenTitle({ writing }: { writing: Writing }) {
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
 
-type Does = <Value>(path: string, body: unknown) => Promise<Value | undefined>;
+type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
 
 /** The properties, with what the folder around the page says of them. */
-function WithProperties({ page, touched, does }: { page: PageShown; touched: readonly string[]; does: Does }) {
+function WithProperties({ page, adding, onAdding, touched, does }: { page: PageShown; adding: KindOfProperty | undefined; onAdding: (kind: KindOfProperty | undefined) => void; touched: readonly string[]; does: Does }) {
   const space = useSpace();
   const { key } = page;
   const place = parents(key).at(-1);
-  const { value: around } = useAnswer<Rows>(place && page.properties.list.length ? rowsOf({ in: place, limit: 1 }) : null);
-  const columns = useMemo(() => around?.columns ?? [], [around]);
+  const { value: around } = useAnswer<Rows>(place ? rowsOf({ in: place, limit: 1 }) : null);
+  /** Those that this person made on a page at the top, where no folder can say that they are there. */
+  const [own, setOwn] = useState<readonly Column[]>([]);
+  const columns = useMemo(() => [...(around?.columns ?? []), ...own], [around, own]);
   const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
   const { value: called } = useAnswer<Called>(calledOf(linked));
   const put = async (column: Column, was: Held, now: Held) => {
     await space.act<PageAt>("/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
   };
+  const { tell } = useTelling();
+  /** In a folder, all of its pages have it from now on, and its table shows it. No page changes. */
+  const add = async (name: string, kind: Kind): Promise<boolean> => {
+    if (!place) {
+      setOwn([...own, { name, id: name, called: name, kind }]);
+      return true;
+    }
+    if (!around) return false;
+    const what = { type: { property: `field:${name}`, type: kind } };
+    return (await does<ChangedCollection>("/v1/do/collection.change", { in: place, ...(around.saw !== null && { saw: around.saw }), what }, [rowsOf({ in: place, limit: 1 }), belowOf(place)])) !== undefined;
+  };
   return (
     <LinkedContext value={called?.names ?? {}}>
-      <Properties page={page} columns={columns} onPut={put} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
+      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
     </LinkedContext>
   );
 }

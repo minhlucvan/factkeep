@@ -544,7 +544,8 @@ Built: the title, the properties with a value that changes where it stands, the 
 - **The walk `folder`:** all but one way passed. `who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough` is **red**: the boxes with a tick in a table are 17 by 17, and the check wants 22. Nobody can press them, because the cell around them is the button. The check was left as it is.
 - **Changed in the walk `folder`:** it looks for "Skills" in the whole side, because the part `.foot` went away with 573e668, and for the box that a person writes in, and not for a box with a tick.
 - **Known:** a version that comes back, and a copy, are written anew from their parts. The words stay, and the blank lines between parts become the usual ones.
-- **Not built yet:** "Add a property", "Add a cover", "Linked from", the rule of a folder, a handbook that waits, a draft, the page of the trash, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
+- **"Add a property",** built after those runs: a kind, a name, and then the value. In a folder it is one write to the folder and none to a page. 5 tests, 9 of 9 faults found. Its way in the walk `writing` is written and **has not run**, and the app was not built with it.
+- **Not built yet:** "Add a cover", "Linked from", the rule of a folder, a handbook that waits, a draft, the page of the trash, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
 
 ## Not run
 
