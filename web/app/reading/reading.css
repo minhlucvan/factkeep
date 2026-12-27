@@ -22,6 +22,7 @@
 .reading .size-3 {
   margin-top: 14px;
   font-size: 1.18em;
+  line-height: 1.55;
 }
 .reading :is(ul, ol) {
   padding-inline-start: 26px;

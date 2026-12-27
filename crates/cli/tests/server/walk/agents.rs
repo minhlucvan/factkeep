@@ -21,6 +21,12 @@ const HANDBOOK: &str = "# Role\n\nWrites short texts for the window and the webs
                         offer\n2. Write two lines\n\n## What it must never do\n\n- Promise a price\n- Use <img src=x \
                         onerror=alert(1)> or [this](javascript:alert(1))\n\n| Word | Instead |\n| --- | --- |\n| \
                         dairy | milk |\n\n> Short is kind.\n";
+/// As in the approved design, for the pictures.
+const PLAIN: &str = "## Its role\n\nWrites short texts for the window and the website.\n\n## How it works\n\nFollows \
+                     the Handbook of the company.\n\nUses the skill Short shop texts. Hands in a draft on its desk \
+                     first.\n\n## What it decides alone\n\n- Which words it takes.\n\n## What it asks first\n\n- A \
+                     text with a price in it.\n\n## What it must never do\n\n- Promise a price that is not on a \
+                     product page.\n";
 const SEAT: &str = "place = \"writes\"\nwindow = true\n[tools]\nmail = \"asks\"\nshell = \"no\"\n";
 
 #[track_caller]
@@ -391,6 +397,8 @@ fn pictures_of_an_agent() {
     let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
     let (mut tab, address) = a_team();
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    write(&tab, "agents/writer", &json!(2), PLAIN, SEAT);
+    approve(&tab, "agents/writer", 3);
     let taken = |tab: &mut Tab, name: &str, agent: &str, ready: &str, run: &str| {
         for (look, width, scheme) in
             [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")]
@@ -421,12 +429,12 @@ fn pictures_of_an_agent() {
         tab.browser.call("Input.insertText", &json!({"text": format!("Eva {look}")}));
         tab.browser.press(&["Enter"]);
         tab.until("document.querySelector('[role=dialog] input')?.value.startsWith('fk_')");
-        // Nobody can use the key in a picture: its server ends with this walk.
-        shot(&mut tab, &folder, "people-new-key", look, "", "", "0");
+        let made_up = "document.querySelector('[role=dialog] input').value = 'fk_made_up_for_this_picture'";
+        shot(&mut tab, &folder, "people-new-key", look, "", "", made_up);
     }
     taken(&mut tab, "agent-new", "builder", "true", "0");
     taken(&mut tab, "agent-start", "planner", "document.querySelector('.paste')", "0");
-    write(&tab, "agents/writer", &json!(2), "# Role\n\nWrites everything.\n", SEAT);
+    write(&tab, "agents/writer", &json!(3), "# Role\n\nWrites everything.\n", SEAT);
     taken(&mut tab, "agent-waits", "writer", "true", "0");
     place(&tab, json!({"trial": {"results": 1}}));
     let open = "document.querySelector('.trial').open = true";

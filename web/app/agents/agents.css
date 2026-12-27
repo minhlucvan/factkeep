@@ -45,6 +45,7 @@
 .handbook :is(.size-2, .size-3) {
   margin-top: 14px;
   font-size: 1.18em;
+  line-height: 1.55;
 }
 .one-agent > section > h2 {
   margin-bottom: 4px;
