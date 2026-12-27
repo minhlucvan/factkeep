@@ -270,7 +270,9 @@ Press **Work** at the side to open these:
 
 ### The page of an agent
 
-It has the text that starts the agent, what it may do, what it works on and did last, and its handbook. At the end you say how it stands: in the team, on trial for so many results that each wait for your yes, or out.
+Its handbook is the text of the page. Below it stand what it works on, what it did last and what it may do. The text that starts it stands first until someone used it, and then behind "Start it in another window". At the end you put it on trial, so that its next five results each wait for your yes, or let it go. A box above the handbook counts the results of a trial, and asks you to decide when you have read enough.
+
+**"New" above the list of People and agents** brings someone in. "Let admin prepare an agent" gives admin a task: admin writes the handbook, and nobody comes in before your yes. "Add a person" makes a key for them, which you see once. They only see the space at first, and in the list you choose what they may do.
 
 ### Good to know
 

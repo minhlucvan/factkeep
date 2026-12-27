@@ -5,6 +5,7 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
+import { Agent } from "./agents/index.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
@@ -25,6 +26,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/tasks") return <Tasks query={query} />;
   if (path === "/new") return <NewTask wanted={query.get("for")} like={query.get("like")} />;
   if (path.startsWith("/t/")) return <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />;
+  if (path.startsWith("/agents/")) return <Agent name={path.slice(1)} />;
   return null;
 }
 

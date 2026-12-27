@@ -110,6 +110,7 @@ fn of_a_team() -> Value {
         "agents": ask("POST", "/v1/team/agents", "{}"),
         "at_work": ask("GET", "/api/agents", ""),
         "beginning": ask("POST", "/v1/team/beginning", "{}"),
+        "book": ask("GET", "/v1/page/file?key=agents/writer&version=1&path=AGENTS.md", ""),
         "start": ask("POST", "/v1/start", r#"{"agent": "agents/writer"}"#),
         "computer": waits(r#"{"computer": "laptop"}"#),
         "nameless": waits("{}"),

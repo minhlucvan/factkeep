@@ -2973,16 +2973,17 @@ const suggest = (parts, out, held, saw = null) => as("agents/writer", "/v1/store
 
 async function agent(step) {
   const name = "agents/buyer";
-  const about = (part_) => text(`[aria-label="${part_}"]`);
+  const about = (part_) => region(part_)?.textContent ?? "";
   const waits = async (path) => (await as("people/cy", path, {})).agents.find((one) => one.agent === name);
   await step("before a yes, its page says that it cannot come in, and leads to the decision", async () => {
     await seat(name, null, `# Role\n\nBuys seeds. ${EVIL}\n`, 'place = "sees"\nwindow = true\n[tools]\nmail = "asks"\nshell = "no"\n');
     await load("/people");
     is("it stands in the list", hasLabel(lines().find((row) => says(row.querySelector("a").textContent, name)), "Waits for a yes"));
     all("#main li a").find((it) => says(it.textContent, name)).click();
-    await until("its page", () => text("h1") === "The buyer" && text().includes("Nobody approved its handbook yet"));
-    is("no start yet", !one('[aria-label="Start it"]') && !one('[aria-label="In the team or not"]'));
-    is("words stay words", about("Its handbook").includes("Buys seeds") && about("Its handbook").includes("<img src=x") && !ran);
+    await until("its page", () => text("h1") === "The buyer" && text().includes("Nobody said yes to this agent yet"));
+    is("no start yet", !region("Start it") && !named("Let it go"));
+    await until("its words", () => about("Handbook").includes("Buys seeds"));
+    is("words stay words", about("Handbook").includes("Buys seeds") && about("Handbook").includes("<img src=x") && !ran);
     await click("Read it and decide");
     await until("its words, not only its files", () => page.location.pathname === `/w/${name}` && text("#text .file").includes("Buys seeds") && named(YES));
     is("nobody moved the page", view.scrollY === 0 && !one("#yes").contains(page.activeElement));
@@ -2997,28 +2998,27 @@ async function agent(step) {
     await click("The page of this agent");
     const words = await until("the text", () => text(".paste"));
     is("for this agent", words.includes("factkeep start agent buyer") && !words.includes("fk_"));
-    is("nobody heard from it", text(".about").includes("never heard from yet") && text(".about .state") === "Quiet");
+    is("nobody heard from it", text().includes("Not started yet"));
     is("tools are no lock", ["mail", "asks a person first", "shell", "instruction and no lock", "nothing reminds it"].every((it) => about("What it may do").includes(it)));
   });
   await step("a person puts it on trial, lets it go, and takes it back", async () => {
-    field("results").value = 0;
-    await click("Put it on trial for");
-    await pause(300);
-    is("nothing was sent", !news() && !(await waits("/v1/team/agents")).trial);
-    field("results").value = 3;
-    await click("Put it on trial for");
-    await until("on trial", () => about("On trial").includes("0 of 3 are good"));
-    is("not to decide yet", !about("On trial").includes("enough to decide"));
-    await click("Let it go");
-    await until("gone", () => text(".about .state") === "Let go" && !one(".paste"));
+    await click("Put it on trial");
+    await until("on trial", () => text(".trial").includes("0 of 5 good"));
+    is("on the server too", (await waits("/v1/team/agents")).trial.results === 5);
+    is("not to decide yet", !text(".trial").includes("enough to decide") && !one(".trial").open);
+    one(".trial summary").click();
+    await click("Do not take it in");
+    await until("it asks once more", () => page.querySelector("[role=dialog]"));
+    all("[role=dialog] button").find((it) => it.textContent === "Let it go").click();
+    await until("gone", () => named("Take it back into the team") && !one(".paste"));
     is("on the server too", (await waits("/v1/team/agents")).stands === "out");
     await click("Take it back into the team");
-    await until("back", () => about("In the team or not").includes("It is in the team"));
+    await until("back", () => named("Let it go"));
   });
   await step("a better handbook waits, and the approved one goes on to count", async () => {
     await seat(name, 1, "# Role\n\nBuys everything.\n", 'place = "writes"\n');
-    await until("it waits", () => text().includes("Version 2 of its folder waits for a yes. Until then version 1 counts."));
-    is("the old words", about("Its handbook").includes("Buys seeds") && !about("Its handbook").includes("everything"));
+    await until("it waits", () => text().includes("A new version of its handbook waits for a yes. Until then the old one counts."));
+    is("the old words", about("Handbook").includes("Buys seeds") && !about("Handbook").includes("everything"));
     is("the old place", about("What it may do").includes("It writes nothing"));
     await click("Read it and decide");
     await until("the new words", () => text("#text .file").includes("Buys everything") && named(YES));
@@ -3098,7 +3098,7 @@ async function agent(step) {
   });
   await step("work is given from the page of an agent that does tasks", async () => {
     await load(`/${name}`);
-    is("one that only sees gets none", one('[aria-label="Start it"]') && !named("New task"));
+    is("one that only sees gets none", region("Start it") && !named("New task"));
     await seat("agents/packer", null, "# Role\n\nPacks.\n", 'place = "writes"\n');
     await load("/agents/packer");
     is("not before the yes", !named("New task"));
@@ -3121,10 +3121,10 @@ async function agent(step) {
   await step("someone who only reads sees all of it, and nothing to press", async () => {
     await set({ who: "people/bo" });
     await load(`/${name}`);
-    is("the words", about("Its handbook").includes("Buys seeds"));
-    is("no way to change it", !one('[aria-label="In the team or not"]') && !one('[aria-label="Start it"]') && !named("Read it and decide") && named("Read it"));
+    is("the words", about("Handbook").includes("Buys seeds"));
+    is("no way to change it", !named("Let it go") && !region("Start it") && !named("Read it and decide") && named("Read it"));
     await load("/agents/nobody-here");
-    is("an unknown one says so", text().includes("There is no agent agents/nobody-here"));
+    is("an unknown one says so", text().includes("There is no agent with the name nobody-here"));
   });
 }
 
@@ -3162,7 +3162,7 @@ async function journey(step) {
   const nothingWaits = async () => !(await today("Needs your yes")).length && one("#main h1");
   const startOf = async (name) => {
     await load(`${space}/agents/${name}`);
-    return until("the text to paste", () => text('#main pre[aria-label="The text to paste"]'));
+    return until("the text to paste", () => text("#main .paste"));
   };
   const file = async (path) => (await go("file", { path })).text;
   const give = async (title, goal, agent, needsYes = false) => {
@@ -3285,10 +3285,9 @@ async function journey(step) {
     await load(`${space}/people`);
     is("each has its job", /weekly report/.test(text()));
     lines().find((it) => hasLabel(it, "reporter")).querySelector("a").click();
-    await until("the page of the agent", () => page.location.pathname === `${space}/agents/reporter` && text('[aria-label="Its handbook"]').includes("What I ask first"));
-    field("results").value = 1;
-    await click("Put it on trial for");
-    await until("it is on trial", () => text('[aria-label="On trial"]').includes("0 of 1 are good"));
+    await until("the page of the agent", () => page.location.pathname === `${space}/agents/reporter` && region("Handbook")?.textContent.includes("What I ask first"));
+    await click("Put it on trial");
+    await until("it is on trial", () => text(".trial").includes("0 of 5 good"));
     is("nothing waits", await nothingWaits());
     await load(`${space}/`);
     is("the board says the same", numberOf("Waits for a person") === 0);
@@ -3324,9 +3323,11 @@ async function journey(step) {
     await until("the page", () => page.location.pathname === `${space}/pages/trials/2026/week-48` && text().includes("The beds are empty"));
     await until("the file", async () => await file("trials/2026/week-48.md") === "# Week 48\n\nThe beds are empty.\n", 30000);
     await load(`${space}/agents/reporter`);
-    is("the trial is over", ["1 of 1 are good", "enough to decide"].every((words) => text('[aria-label="On trial"]').includes(words)));
-    await click("Into the team");
-    await until("in the team", () => !one('[aria-label="On trial"]') && text().includes("It is in the team"));
+    await until("one of them is good", () => text(".trial").includes("1 of 5 good"));
+    one(".trial summary").click();
+    // A person can decide before they read all five.
+    await click("Take it into the team");
+    await until("in the team", () => !one(".trial") && named("Let it go"));
   });
   await step("a no wakes the agent again with the words of the person", async () => {
     const goal = "Write a note about frost into `notes/frost.md`.";
@@ -3539,7 +3540,7 @@ async function faces(step) {
     const seen = {};
     for (const [name, path] of Object.entries({ page: "/pages/notes/north", folder: "/pages/plants", person: "/pages/people/cy", agent: "/agents/checker", ours: "/pages/plants/p3" })) {
       await load(path);
-      seen[name] = await until(`the face of ${path}`, () => drawn(one(".face")));
+      seen[name] = await until(`the face of ${path}`, () => drawn(one("#main .face, #main .tile.large")));
     }
     is(`each kind has its own: ${JSON.stringify(seen)}`, new Set([seen.page, seen.folder, seen.person, seen.agent]).size === 4 && seen.ours === seen.person);
     await load("/pages/plants/p2");
@@ -3616,18 +3617,16 @@ async function faces(step) {
   });
   await step("an agent that never started is started first, and later its handbook and its work come first", async () => {
     await as("people/cy", "/v1/team/review", { key: "agents/checker", saw: 1, act: "approve", unmoved: [] });
-    const parts = () => all("#main section > h2").map((it) => it.textContent);
+    const parts = () => all("#main .one-agent > section").map((it) => it.getAttribute("aria-label") ?? it.querySelector("h2").textContent);
     await load("/agents/checker");
-    is(`first the start: ${parts()}`, parts()[0] === "Start it" && text().includes("never heard from yet"));
-    is("no name for programs", !text(".about").includes("agents/checker"));
+    await until("first the start", () => parts()[0] === "Start it" && text().includes("Not started yet"));
+    is("no name for programs", !text().includes("agents/checker"));
     const { held } = await as("agents/checker", "/v1/team/claim", { task: short });
     await push("agents/checker", [document_("plants/new", null, "x", "New plant")], { held, done: true, note: "Bought" });
     await load("/agents/checker");
-    is(`then the book and the work: ${parts()}`, parts().slice(0, 2).join() === "Its handbook,What it did last" && parts().indexOf("Start it") > 2);
-    const book = one('[aria-label="Its handbook"]');
-    is("in short", book.querySelector(".short").textContent.startsWith("Buys seeds in spring.") && !book.querySelector("details").open && !ran);
-    await click("Read all of it");
-    is("all of it", book.querySelector("details").open && book.textContent.includes("Never pays twice."));
+    await until("then the book and the work", () => parts().slice(0, 2).join() === "Handbook,What it did last" && !parts().includes("Start it"));
+    const book = () => text(".handbook");
+    await until("all of the book", () => book().includes("Buys seeds in spring.") && book().includes("Never pays twice.") && !ran);
   });
   await step("what someone did has a time that people say, and the whole one for whoever asks", async () => {
     await load("/journal");
