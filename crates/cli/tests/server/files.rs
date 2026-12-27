@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::thread;
 use std::time::Duration;
@@ -78,7 +79,10 @@ fn an_address_is_a_hash_and_nothing_else() {
     let (bytes, sha) = HELLO;
     let server = folder.serve();
     server.with(&agent, "PUT", &address(sha), bytes).is(201);
-    let before = everything(&folder.path).len();
+    // The server makes its index beside the work. A list waits until those files are there too.
+    server.with(&agent, "GET", "/v1/rows", b"").is(200);
+    let names = || everything(&folder.path).into_iter().map(|(path, _)| path).collect::<BTreeSet<_>>();
+    let before = names();
     let wrong = [
         sha.to_uppercase(),
         sha[..63].into(),
@@ -102,7 +106,7 @@ fn an_address_is_a_hash_and_nothing_else() {
     for raw in ["/v1/files/../../../keys.db", "/v1/files//etc/passwd", "/v1/files/f3/x"] {
         server.with(&agent, "GET", raw, b"").is(404);
     }
-    assert_eq!(everything(&folder.path).len(), before);
+    assert_eq!(names(), before);
 }
 
 /// A commit that names bytes which are not here would be a promise that nobody can keep.

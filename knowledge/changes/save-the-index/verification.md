@@ -277,6 +277,8 @@ test result: FAILED. 486 passed; 1 failed; 86 ignored
 
 The first two ran while another program held 57 GB of memory and the computer swapped. `a_person_does_not_stand_in_the_line_of_agents` failed in both, with 24 requests of agents before the person where fewer are allowed. Without that program it passed three times in the whole suite and three times alone, and the limit is as it was. So it can still fail on a computer that swaps.
 
+The last one is a mistake in a test. `an_address_is_a_hash_and_nothing_else` counted all files of the folder, and the index opens its own files beside the work, so they could come between the two counts. With a delay of 25 ms put into the server on purpose, the test of before failed 6 of 8 times. Now it waits for a list first and compares the names: 0 of 16.
+
 ### A real server that is killed, has no room, or finds the index of another space, from 2.4
 
 The code was there since 2.1 and 2.3, so these tests passed at once and there is no red run. That they notice something is shown by the breaks:
