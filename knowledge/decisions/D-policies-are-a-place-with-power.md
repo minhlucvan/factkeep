@@ -2,7 +2,7 @@
 id: D-policies-are-a-place-with-power
 type: decision
 date: 2026-12-28
-status: proposed
+status: active
 title: Approved pages below policies are rules, as those of the handbook are
 ---
 
@@ -10,7 +10,7 @@ title: Approved pages below policies are rules, as those of the handbook are
 
 ## Decision
 
-Proposed on 28 December 2026 with the change `find-and-explore`, and built on its branch. The owner has not accepted it yet.
+Accepted by the owner on 28 December 2026. It comes with the change `find-and-explore`, and is built on its branch.
 
 `policies` at the top of a space is a place that agents work by. A `policies` further down, such as `sales/policies`, is not.
 

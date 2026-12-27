@@ -57,7 +57,7 @@ One answer of a fixed size: the places at the top with one line each, types with
 
 ### Rules
 
-**Added on 28 December, after the first look at the test company:** `policies` at the top of a space is a place with power, as `handbook` is. Whoever wrote the test company knew nothing of this plan, and put 45 approved policies there. The map called none of them a rule. An agent can now neither move them nor put them in the trash, and a yes from elsewhere does not count there. What that changes for spaces of today is in [[D-policies-are-a-place-with-power]], which waits for the owner.
+**Added on 28 December, after the first look at the test company:** `policies` at the top of a space is a place with power, as `handbook` is. Whoever wrote the test company knew nothing of this plan, and put 45 approved policies there. The map called none of them a rule. An agent can now neither move them nor put them in the trash, and a yes from elsewhere does not count there. What that changes for spaces of today is in [[D-policies-are-a-place-with-power]], which the owner accepted.
 
 The handbook, and pages of a type `policy`, are rules only in an approved version and only in a place with power. A policy has properties: for whom it holds, from when, until when, who looks after it. The nearest rule counts, but a limit set by a person always holds, as [[D-agents-learn-in-two-minds]] says. An older version that was approved holds until the newer one is approved, and the answer says that a newer one waits.
 

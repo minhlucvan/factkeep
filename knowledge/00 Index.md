@@ -41,7 +41,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-playbooks-are-processes]]: A playbook says how work is done, and the outcome belongs to the scope (active)
 - [[D-plugin-standard]]: One plugin standard, with four shapes of answer (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
-- [[D-policies-are-a-place-with-power]]: Approved pages below policies are rules, as those of the handbook are (proposed)
+- [[D-policies-are-a-place-with-power]]: Approved pages below policies are rules, as those of the handbook are (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)
 - [[D-schemas-help-pages]]: A schema helps with pages and is a wall only for facts (proposed)
