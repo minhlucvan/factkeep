@@ -8,12 +8,12 @@ The owner said go on 27 December 2026. After 3 the lead reviews and merges befor
 
 This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, because both write `wire.rs`. Every new type gets `JsonSchema`, the id by hand with a pattern of its own, as `Key` has. The new fields go into the samples of `crates/contract/tests/shapes.rs`, and the pattern into the checker in `crates/conformance/src/shapes.rs`.
 
-- [ ] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, `before` in `Record`, and the functions that say which page a link means and who stands at an address. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/{address,moves}.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 The recipe and its limits. `Write` and `Record` get the field in 1.1, so this comes after it. File: new `crates/contract/src/recipe.rs`. `cargo test -p factkeep-contract`
+- [x] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, `before` in `Record`, and the functions that say which page a link means and who stands at an address. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/{address,moves}.rs`. `cargo test -p factkeep-contract`
+- [x] 1.2 The recipe and its limits. `Write` and `Record` get the field in 1.1, so this comes after it. File: new `crates/contract/src/recipe.rs`. `cargo test -p factkeep-contract`
 
 ## 2. The shared suite
 
-- [ ] 2.1 Behaviours for the id, the move, the old address, the address that was given away, a read before a move, news of a move, two movers at once, `before`, and the recipe. A place with 10,000 pages in one commit, with its time. Red in all four stores. Files: new `crates/conformance/src/moving.rs`, `crates/conformance/src/{lib,behaviours}.rs`. `cargo test -p factkeep-conformance`
+- [x] 2.1 Behaviours for the id, the move, the old address, the address that was given away, a read before a move, news of a move, two movers at once, `before`, and the recipe. A place with 10,000 pages in one commit, with its time. Red in all four stores. Files: new `crates/conformance/src/moving.rs`, `crates/conformance/src/{lib,behaviours}.rs`. `cargo test -p factkeep-conformance`
 
 ## 3. The stores, each by itself
 

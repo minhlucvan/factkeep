@@ -6,6 +6,7 @@
 mod behaviours;
 mod clock;
 mod damage;
+mod moving;
 pub mod shapes;
 
 use factkeep_contract::Clock;
@@ -13,6 +14,7 @@ use factkeep_contract::Clock;
 pub use behaviours::*;
 pub use clock::TestClock;
 pub use damage::{keeps_a_long_part_readable, names_what_cannot_be_read};
+pub use moving::*;
 pub use pollster::block_on;
 
 /// Makes one test per behaviour.
@@ -59,6 +61,33 @@ macro_rules! store_tests {
             refuses_a_name_that_misleads
             says_what_changed_after_a_commit
             says_what_changed_in_parts
+            keeps_one_id_for_every_version
+            works_an_id_out_from_the_log
+            reads_a_fact_by_its_id
+            gives_nothing_for_an_id_of_another_store
+            moves_a_fact_without_a_version
+            lets_one_of_two_movers_win
+            changes_and_moves_at_once
+            refuses_a_move_to_an_address_in_use
+            refuses_a_move_that_did_not_look
+            leads_on_from_every_old_address
+            gives_the_same_fact_for_both_keys
+            refuses_a_write_to_an_old_address
+            checks_what_was_read_at_an_old_address
+            lets_a_fact_go_back
+            starts_a_new_fact_above_the_one_that_left
+            never_passes_an_old_yes_to_a_new_fact
+            never_means_a_version_that_was_not_there
+            refuses_to_give_a_left_address_to_an_old_fact
+            names_every_fact_before_this_one
+            follows_a_link_to_a_fact_that_moved_again
+            tells_nothing_of_a_later_move
+            returns_every_version_across_a_move
+            says_that_a_fact_only_moved
+            moves_a_place_of_10000_facts
+            returns_every_recipe
+            adds_no_version_for_another_recipe
+            refuses_a_recipe_that_is_not_whole
         );
     };
     (@each $make:expr; $($behaviour:ident)*) => {
@@ -85,9 +114,10 @@ mod tests {
     #[test]
     fn every_behaviour_is_in_the_macro() {
         let listed: Vec<_> = include_str!("lib.rs").lines().map(str::trim).collect();
-        let behaviours = include_str!("behaviours.rs").lines().filter_map(|line| {
-            line.strip_prefix("pub async fn ").and_then(|rest| rest.split_once('(')).map(|(name, _)| name)
-        });
+        let behaviours =
+            concat!(include_str!("behaviours.rs"), include_str!("moving.rs")).lines().filter_map(|line| {
+                line.strip_prefix("pub async fn ").and_then(|rest| rest.split_once('(')).map(|(name, _)| name)
+            });
         let missing: Vec<_> = behaviours.filter(|name| !listed.contains(name)).collect();
         assert!(missing.is_empty(), "add these to store_tests!: {missing:?}");
     }
