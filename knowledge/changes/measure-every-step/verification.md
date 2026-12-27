@@ -132,7 +132,14 @@ FAIL  our own load gives no mark, in try 5: 7.74 cores of others. Is the compute
 ok    two other programs that work for a moment give a mark: 7.95 cores of others
 ```
 
-**Still to be shown on a quiet computer: our own load gives no mark.** Until then the new rule is only half proven.
+On a quiet computer (load 2.4, no builds) the first test was still red:
+
+```text
+FAIL  our own load gives no mark, in try 5: 1.01 cores of others. Is the computer busy? Then this cannot be shown
+ok    two other programs that work for a moment give a mark: 1.74 cores of others
+```
+
+**So this mark is not good enough to judge with.** What is missing is the same count on the computer at rest, just before each part.
 
 ## The part `agents`
 
