@@ -130,6 +130,18 @@ It has a test of its own now. The random order was then tried with 40 more seeds
 
 19 breaks on purpose. 18 were caught at once: a move at its old commit, locks that are told, a change that comes twice, a ring that says it has all (twice), 101 pages, any run of the server, a changed role, an old look at the key, a look only when there is news, an old cookie, no joining, a place that is kept, nine lines, someone asleep who holds up the end, a queue, no beat, any page may ask. A mark with a commit that never was got through, and has a line in a test now.
 
+### A break inside a message, from 4.2
+
+Found by the session that builds the browser part. Every event of a message had the mark of its end, so a line that broke in between lost the rest. The test cuts a message with `hello` and two changes after each of its events:
+
+```text
+$ cargo test -p factkeep --test server news::a_break
+a_break_between_two_events_loses_none ... FAILED
+after 1: only ["ash", "end"]
+```
+
+Now only the last event has the mark.
+
 ### The worker, from 2.1
 
 Red, against a worker that does nothing:

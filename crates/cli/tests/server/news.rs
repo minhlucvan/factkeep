@@ -93,7 +93,10 @@ impl Open {
             if event["event"] == "beat" {
                 continue;
             }
-            self.mark = field("id").expect("each event has a mark").to_owned();
+            // Like a browser: an event without a mark leaves the one of before.
+            if let Some(mark) = field("id") {
+                mark.clone_into(&mut self.mark);
+            }
             return Some(event);
         }
     }
@@ -437,6 +440,46 @@ fn one_more_space_begins_a_new_line() {
     // The mark knows nothing of this one, so whatever a page has of it is read again.
     assert_eq!(line.is("again")["space"], "beta");
     assert_eq!(keys(&line.is("changed")), ["ash"]);
+}
+
+/// Scenario: news: The line breaks inside a message
+#[test]
+fn a_break_between_two_events_loses_none() {
+    let folder = Folder::new();
+    let acme = folder.key("acme", "people/ana", "approve").1;
+    let beta = folder.key("beta", "people/ana", "approve").1;
+    let server = folder.serve();
+    let first = sign_in(&server, &acme);
+    let headers = [("Cookie", &*first), origin(&server.address)[0]];
+    let both = server.ask("POST", "/sign-in", &headers, format!("key={beta}").as_bytes()).is(303);
+    let both = both.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
+    let mut line = Open::new(&server, &[("Cookie", &both)]);
+    line.is("hello");
+    let mark = line.mark.clone();
+    assert!(!mark.is_empty(), "it stands alone, so it has the mark");
+    save(&server, &acme, "ash", "Ash");
+    save(&server, &beta, "oak", "Oak");
+    // The next message says hello and names both spaces. The line breaks after none of its events, after one, and so on.
+    for heard in 0..=3 {
+        let come = |mark: &str| Open::new(&server, &[("Cookie", &both), ("Last-Event-ID", mark)]);
+        let mut line = come(&mark);
+        // A browser that comes back has the mark that it came with, until it hears another.
+        line.mark.clone_from(&mark);
+        let mut told: Vec<String> = Vec::new();
+        for at in 0..heard {
+            let event = line.next().unwrap();
+            assert_eq!(event["event"], if at == 0 { "hello" } else { "changed" });
+            told.extend(if at == 0 { Vec::new() } else { keys(&event) });
+        }
+        let mut again = come(&line.mark);
+        again.is("hello");
+        let end = format!("end{heard}");
+        save(&server, &acme, &end, "End");
+        while !told.contains(&end) {
+            told.extend(keys(&again.is("changed")));
+        }
+        assert!(told.contains(&"ash".into()) && told.contains(&"oak".into()), "after {heard}: only {told:?}");
+    }
 }
 
 /// Scenario: news: A role changes
