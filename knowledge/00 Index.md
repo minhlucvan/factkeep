@@ -50,6 +50,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
 - [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
+- [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)

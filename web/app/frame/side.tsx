@@ -1,7 +1,6 @@
 import { createContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import type { Favourites } from "../../client/shapes.ts";
-import { SignButton } from "../../design/button.tsx";
 import { Row } from "../../design/row.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -9,7 +8,7 @@ import { FAVOURITES } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
-import { addressOf, Handbook, Skills, Whole } from "./places.tsx";
+import { addressOf, Handbook, Places, Skills } from "./places.tsx";
 
 type Side = {
   isShown: boolean;
@@ -32,11 +31,13 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
   const trash = link("/trash");
   return (
     <nav id="side" aria-label="This space">
-      <div className="head">
+      <div className="top">
         <Account />
-        <SignButton sign="side" name="Hide this list" onClick={onHide} />
+        <button type="button" aria-label="Hide this list" title="Hide this list" onClick={onHide}>
+          <Sign name="side" />
+        </button>
       </div>
-      <button type="button" className="to" onClick={onFind}>
+      <button type="button" className="nav" onClick={onFind}>
         <Sign name="find" />
         Find or ask
       </button>
@@ -45,7 +46,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         <div id="tree">
           <Kept />
           <h2>Spaces</h2>
-          <Whole />
+          <Places place="" depth={0} />
           <Handbook />
         </div>
       </div>
@@ -55,7 +56,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         <Skills />
         <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
         <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-        <a className="to" href={trash.href} onClick={trash.onOpen}>
+        <a className="nav" href={trash.href} onClick={trash.onOpen}>
           <Sign name="trash" />
           Trash
         </a>

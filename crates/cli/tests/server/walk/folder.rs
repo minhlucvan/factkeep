@@ -134,7 +134,7 @@ fn a_folder_is_a_table_and_a_value_changes_where_it_stands() {
     let heads =
         tab.run("[...document.querySelectorAll('.folder thead th')].map((it) => it.innerText.trim())");
     assert_eq!(heads, json!(["Name", "Kind", "Left", "Tested", "Sold", "Note", "Constructor"]));
-    let signs = tab.run("[document.querySelectorAll('.folder thead th svg').length, document.querySelectorAll('.folder tbody th .tile').length]");
+    let signs = tab.run("[document.querySelectorAll('.folder thead th svg').length, document.querySelectorAll('.folder tbody th .glyph').length]");
     assert_eq!(signs, json!([6, 4]), "each heading and each page has its sign");
     let lines = tab.run(
         "(() => {

@@ -1,15 +1,17 @@
 import { expect, test } from "vitest";
 
-import css from "./base.css?raw";
+import css from "./app.css?raw";
 import { contrast, fromHex, hex } from "./color.ts";
 import { colors, look, OURS, read, wear, type Theme, type Values } from "./theme.ts";
 
 const theme = (more: Partial<Theme> = {}): Theme => ({ v: 1, name: "Harbor", accent: "oklch(0.55 0.12 230)", neutral: "cool", contrast: "normal", ...more });
+/** `#fff` for `#ffffff`, as the design writes it. */
+const short = (color: string) => color.replace(/^#(.)\1(.)\2(.)\3$/, "#$1$2$3");
 const calm = { moreContrast: false };
 
-test("our own look stands in base.css, and theme.ts has the same colours", () => {
+test("our own look stands in app.css, and theme.ts has the same colours", () => {
   for (const [name, [light, dark]] of Object.entries(OURS)) {
-    expect(css).toContain(`--${name}: light-dark(${light}, ${dark});`);
+    expect(css).toContain(`--${name}:light-dark(${short(light)},${short(dark)})`);
   }
 });
 

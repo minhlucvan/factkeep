@@ -128,7 +128,7 @@
 .folder-bar nav :is(a, button):hover {
   color: var(--ink);
 }
-.folder-bar nav .sign {
+.folder-bar nav .i {
   width: 16px;
   height: 16px;
 }

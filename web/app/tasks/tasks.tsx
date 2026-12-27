@@ -182,7 +182,7 @@ function More({ isAsking, onMore }: { isAsking: boolean; onMore: () => void }) {
   useEffect(() => {
     if (isAsking || !box.current) return;
     // It watches anew after each part, because the end can still be in sight then.
-    const watcher = new IntersectionObserver((found) => found.some((one) => one.isIntersecting) && last.current(), { rootMargin: "600px" });
+    const watcher = new IntersectionObserver((found) => found.some((one) => one.isIntersecting) && last.current(), { root: document.getElementById("scroll"), rootMargin: "600px" });
     watcher.observe(box.current);
     return () => watcher.disconnect();
   }, [isAsking]);

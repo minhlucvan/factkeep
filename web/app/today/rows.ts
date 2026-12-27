@@ -11,6 +11,8 @@ export type DayRow = {
   name: string;
   to: string;
   says: string[];
+  /** What the row is about, for a screen reader and under the pointer. The design does not write it. */
+  about?: string;
   /** Only if the words are their own, and so do not say who. */
   by: string | null;
   at: string;
@@ -66,7 +68,8 @@ export function askRow({ key, title, state, changed_at, for: agent }: AgentAsks,
     look: QUESTION,
     name: letters.length > LONGEST ? `${letters.slice(0, LONGEST).join("")}…` : asks || title,
     to: taskAddress(key),
-    says: asks ? [`About ${title}`] : [],
+    says: [],
+    ...(asks && { about: `About ${title}` }),
     by: agent ? whoDid(agent, me) : "An agent",
     at: changed_at,
   };

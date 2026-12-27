@@ -113,7 +113,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     let text = tab.run("document.querySelector('.paste').textContent").as_str().unwrap().to_owned();
     assert!(text.contains("factkeep start agent planner") && !text.contains("fk_"), "{text}");
     has(&tab.browser.heard(), "button \"Copy the text\"");
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     let before = tab.tab_to("Copy the text");
     assert_eq!(
         before,
@@ -206,12 +206,12 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
         all.into_iter().find(|one| one["agent"] == "agents/writer").unwrap()["stands"].clone()
     };
     tab.go("/agents/writer", &there("writer"));
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Put it on trial");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('.trial') && document.querySelector('.trial').innerText.includes('0 of 5 good')");
     assert_eq!(stands(&tab), json!({"trial": {"results": 5}}));
-    assert_eq!(tab.run("document.activeElement.id"), "main", "the button is gone, and the keyboard is not");
+    assert_eq!(tab.run("document.activeElement.id"), "scroll", "the button is gone, and the keyboard is not");
     assert_eq!(tab.run("document.querySelector('.trial').open"), false);
     has(&tab.browser.heard(), "status \"\" live=\"polite\"");
     assert_eq!(
@@ -232,7 +232,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     {
         has(&heard, wanted);
     }
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Read five more");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('.trial').innerText.includes('0 of 5 good')");
@@ -257,7 +257,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.browser.press(&["Enter"]);
     tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .label')].some((it) => it.textContent === 'Let go')");
     assert_eq!(stands(&tab), json!("out"));
-    assert_eq!(tab.run("document.activeElement.id"), "main");
+    assert_eq!(tab.run("document.activeElement.id"), "scroll");
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(!words.contains("New task") && !words.contains("Start it"), "{words}");
     assert!(words.contains("Still holds") && !words.contains("Works on now"), "{words}");
@@ -297,7 +297,7 @@ fn who_only_reads_and_an_agent_that_is_quiet() {
     assert!(words.contains("Read it") && !words.contains("Read it and decide"), "{words}");
     tab.go("/agents/planner", &there("planner"));
     assert_eq!(
-        tab.run("document.querySelectorAll('#main .page button.line, #main .page button.main').length"),
+        tab.run("document.querySelectorAll('#page button.line, #page button.main').length"),
         0
     );
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
@@ -316,7 +316,7 @@ fn someone_new_comes_in() {
     let list = "document.querySelectorAll('#main .line').length > 4";
     tab.go("/people", list);
     has(&tab.browser.heard(), "button \"New\" hasPopup=\"menu\" expanded=false");
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     assert!(tab.tab_to("New").is_empty(), "it stands before the list");
 
     // An agent: a person says what for, and admin writes its handbook. Nobody comes in by this.

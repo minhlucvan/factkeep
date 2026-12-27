@@ -14,6 +14,7 @@ import { LOOKS } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, fileOf, journalOf, startOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
+import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
 import "./agents.css";
@@ -127,7 +128,7 @@ function usePlacing(name: string): { isSending: boolean; place: (stands: Stands,
     try {
       await space.act("/v1/do/member.place", { agent: name, stands }, [AGENTS, AT_WORK, TODAY]);
       say({ says: words });
-      document.getElementById("main")?.focus({ preventScroll: true });
+      toPage();
     } catch (error) {
       tell(whyOf(error));
     }
@@ -192,7 +193,7 @@ function Place({ name, title, isOut }: { name: string; title: string; isOut: boo
 function LetGo({ name, title, isSending, onYes }: { name: string; title: string; isSending: boolean; onYes: () => void }) {
   const [isOpen, setOpen] = useState(false);
   const isDone = useRef(false);
-  const main = useRef(document.getElementById("main"));
+  const main = useRef(document.getElementById("scroll"));
   const trigger = (
     <Button kind="quiet" disabled={isSending}>
       {name}

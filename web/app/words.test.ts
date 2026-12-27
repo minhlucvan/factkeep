@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { lookOf } from "./looks.ts";
-import { ago, namesIn, nameOf, parents, placeName, sentence } from "./words.ts";
+import { ago, daysAgo, namesIn, nameOf, parents, placeName, sentence } from "./words.ts";
 
 test("names for programs become names for people, and two never look the same", () => {
   expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna lee", "A / B", "people/you", "X--y"]);
@@ -21,6 +21,13 @@ test("a time is said as people say it, and what lies ahead is said whole", () =>
   expect([at(1, 6, 11, 59), at(1, 6, 11, 40), at(1, 6, 9, 0), at(1, 5, 9, 30), at(0, 2, 9, 0)]).toEqual(["1 min ago", "20 min ago", "3 h ago", "yesterday, 09:30", "2 Jan"]);
   expect(ago(new Date(2025, 0, 2).getTime(), now)).toBe("2 Jan 2025");
   expect(at(1, 6, 13, 0)).toContain("13:00");
+});
+
+test("Today counts the days", () => {
+  const now = Date.parse("2026-02-06T12:00:00Z");
+  const [hour, day] = [3_600_000, 86_400_000];
+  expect([2 * hour, 23 * hour, day, 2 * day, 59 * day, 60 * day, 90 * day].map((passed) => daysAgo(now - passed, now))).toEqual(["2 h ago", "23 h ago", "yesterday", "2 days ago", "59 days ago", "2 months ago", "3 months ago"]);
+  expect(daysAgo(now + hour, now)).toBe(ago(now + hour, now));
 });
 
 test("a page keeps its look, and only a sign is a sign", () => {

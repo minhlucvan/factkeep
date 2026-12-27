@@ -19,7 +19,7 @@ export function Cover({ look: { sign, tone, own } }: { look: Look }) {
 /** The coloured tile before a name, or the large one above a title. */
 export function Tile({ look: { sign, tone, own }, isLarge = false }: { look: Look; isLarge?: boolean }) {
   return (
-    <span className={`tile tone-${tone}${isLarge ? " large" : ""}`} aria-hidden="true">
+    <span className={`${isLarge ? "pic" : "glyph"} tone-${tone}`} aria-hidden="true">
       {own ?? <Sign name={sign} />}
     </span>
   );

@@ -12,7 +12,7 @@ export function Button({ kind = "line", isSubmit = false, ...own }: Own & { kind
 /** A sign alone. Its name is what a screen reader says and what stands there when the mouse rests on it. */
 export function SignButton({ sign, name, ...own }: Omit<Own, "name" | "children"> & { sign: SignName; name: string }) {
   return (
-    <button type="button" {...own} aria-label={name} title={name} className="button bare">
+    <button type="button" {...own} aria-label={name} title={name} className="ib">
       <Sign name={sign} />
     </button>
   );

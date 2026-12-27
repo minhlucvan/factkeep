@@ -1,55 +1,14 @@
-/* Sizes and distances of the approved design. Letters are in rem: 14.5px there is 0.90625rem here. */
-.soft {
-  color: var(--soft);
+/* For the screens that do not draw the HTML of the design yet. Each of them takes its part of this file away. */
+:is(p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
 }
-.sign {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+:is(ul, ol) {
+  list-style: none;
 }
-
-.tone-grey { background: var(--grey); }
-.tone-red { background: var(--red); }
-.tone-orange { background: var(--orange); }
-.tone-yellow { background: var(--yellow); }
-.tone-green { background: var(--green); }
-.tone-teal { background: var(--teal); }
-.tone-blue { background: var(--blue); }
-.tone-pink { background: var(--pink); }
-
-.tile {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1;
+.glyph {
   vertical-align: middle;
 }
-.tile .sign {
-  width: 15px;
-  height: 15px;
-}
-.tile.large {
-  width: 68px;
-  height: 68px;
-  border-radius: 14px;
-  font-size: 38px;
-}
-.tile.large .sign {
-  width: 38px;
-  height: 38px;
-  stroke-width: 1.4;
-}
-
 .cover {
   display: grid;
   place-items: center;
@@ -58,7 +17,7 @@
   color: var(--ink);
   font-size: 38px;
 }
-.cover .sign {
+.cover .i {
   width: 38px;
   height: 38px;
   stroke-width: 1.2;
@@ -102,7 +61,7 @@
 .person.all {
   padding-inline-start: 12px;
 }
-.person .sign {
+.person .i {
   width: 16px;
   height: 16px;
 }
@@ -137,21 +96,13 @@ a.button.line {
   color: inherit;
 }
 .button.line:hover,
-.button.quiet:hover,
-.button.bare:hover {
+.button.quiet:hover {
   background: var(--hover);
 }
 .button.quiet {
   padding: 5px 8px;
   color: var(--soft);
   font-size: 0.90625rem;
-}
-.button.bare {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
 }
 .button:disabled {
   opacity: 0.5;
@@ -182,65 +133,9 @@ a.button.line {
   font-size: 0.875rem;
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  padding-inline-end: 3px;
-  border-radius: 6px;
-  font-size: 0.90625rem;
-}
-.row:hover,
-.row.here {
-  background: var(--hover);
-}
-.row.here {
-  font-weight: 600;
-}
-.deep {
-  flex: none;
-  width: 14px;
-}
-.row .turn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 22px;
-  height: 28px;
-  color: var(--soft);
-}
-.row .turn .sign {
-  width: 13px;
-  height: 13px;
-  transition: rotate 0.12s;
-}
-.row .turn[aria-expanded="true"] .sign {
-  rotate: 90deg;
-}
-.row a {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 0;
-  border-radius: 6px;
-  color: inherit;
-  text-decoration: none;
-}
-.row a.flat {
-  padding-inline-start: 6px;
-}
-.row .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.row a > .sign {
-  width: 14px;
-  height: 14px;
-  color: var(--soft);
-}
-
+/* In the design this is a button with a line around it. */
 .line {
+  border: 0;
   font-size: 0.90625rem;
   position: relative;
   display: flex;
@@ -324,7 +219,7 @@ a.button.line {
   gap: 8px;
   color: var(--soft);
 }
-.properties .sign {
+.properties .i {
   width: 16px;
   height: 16px;
 }
@@ -373,7 +268,7 @@ a.button.line {
   align-items: center;
   gap: 7px;
 }
-.table thead .sign {
+.table thead .i {
   width: 15px;
   height: 15px;
 }
@@ -446,7 +341,7 @@ a.button.line {
   background: var(--green);
   color: inherit;
 }
-.steps .mark .sign {
+.steps .mark .i {
   width: 14px;
   height: 14px;
 }
@@ -501,6 +396,7 @@ a.button.line {
   z-index: 40;
 }
 .menu {
+  position: static;
   width: 268px;
   max-width: var(--available-width);
   max-height: min(400px, var(--available-height));
@@ -538,7 +434,7 @@ a.button.line {
   border-radius: 6px;
   cursor: pointer;
 }
-.menu .item > span:not(.unseen, .tile) {
+.menu .item > span:not(.unseen, .glyph) {
   flex: 1;
   overflow-wrap: anywhere;
 }
@@ -692,11 +588,10 @@ a.button.line {
 
 /* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
 @media (forced-colors: active) {
-  :is(.label, .tile, .person, .yellow, .menu, .dialog, .finder, .toast p, .steps .mark, .running::before) {
+  :is(.label, .person, .yellow, .menu, .dialog, .finder, .toast p, .steps .mark, .running::before) {
     border: 1px solid;
   }
-  .menu .item[data-highlighted],
-  .row.here {
+  .menu .item[data-highlighted] {
     outline: 2px solid Highlight;
   }
 }

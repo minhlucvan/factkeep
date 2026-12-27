@@ -1,7 +1,8 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { ReactNode } from "react";
 
-import "./base.css";
+import "./app.css";
+import "./more.css";
 import "./parts.css";
 
 /** Stands around the whole app. Some parts of Base UI, such as its long lists, write a style of their own, which our

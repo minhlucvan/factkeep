@@ -1411,12 +1411,12 @@ async function look(step) {
   gone.artifact._artifact.trashed = true;
   await push("people/di", [gone]);
   await suggest([{ path: "Notes", to: "notes", files: 2 }], [{ path: "Keys", why: "Keys" }], []);
-  const face = () => one("#main .face, #main .tile.large");
+  const face = () => one("#main .face, #main .pic");
   const looks = () => {
     // Where someone still writes the title, it is a box.
     const title = one("#main [data-begins]") ?? one("#main h1");
     const { fontSize, fontWeight, letterSpacing, lineHeight, color } = view.getComputedStyle(title);
-    const holder = title.closest("article, .team, .home-page, .page");
+    const holder = title.closest("article, .team, .home-page, .page, #page");
     // Where the words begin, and how much room they have.
     const { paddingLeft, paddingRight } = view.getComputedStyle(holder);
     const left = holder.getBoundingClientRect().left + parseFloat(paddingLeft);
@@ -1442,7 +1442,7 @@ async function look(step) {
     is("each page at the side has its sign", all("#tree .go").length > 0 && all("#tree .go").every((it) => it.querySelector(".glyph")));
     is("no picture that nobody chose", !one("#main svg:not(.icon)"));
     await load("/pages");
-    is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon, .sign)"));
+    is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon, .i)"));
     await load("/pages/notes/cover");
     const [cover, face] = [one(".cover"), one(".face")].map((it) => it.getBoundingClientRect());
     is(`half over the edge: ${cover.bottom - face.top}`, Math.round(cover.height) === 178 && Math.round(cover.bottom - face.top) === 34 && Math.round(cover.right) === page.documentElement.clientWidth);
@@ -1471,7 +1471,7 @@ async function look(step) {
     const under = (words) => all("#side h2, #side .row").slice(0, all("#side h2, #side .row").indexOf(at(words))).filter((it) => it.tagName === "H2").at(-1).textContent;
     is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["People and agents", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
     is("the handbook once", all("#side .row").filter((it) => it.textContent.trim() === "Handbook").length === 1);
-    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path, .tile path").getAttribute("d"));
+    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
     is("four signs", new Set(signs).size === 4);
   });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
@@ -3587,7 +3587,7 @@ async function faces(step) {
     const seen = {};
     for (const [name, path] of Object.entries({ page: "/pages/notes/north", folder: "/pages/plants", person: "/pages/people/cy", agent: "/agents/checker", ours: "/pages/plants/p3" })) {
       await load(path);
-      seen[name] = await until(`the face of ${path}`, () => drawn(one("#main .face, #main .tile.large")));
+      seen[name] = await until(`the face of ${path}`, () => drawn(one("#main .face, #main .pic")));
     }
     is(`each kind has its own: ${JSON.stringify(seen)}`, new Set([seen.page, seen.folder, seen.person, seen.agent]).size === 4 && seen.ours === seen.person);
     await load("/pages/plants/p2");

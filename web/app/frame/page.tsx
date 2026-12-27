@@ -1,4 +1,4 @@
-import { useContext, useEffect, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, type ReactNode } from "react";
 
 import { SignButton } from "../../design/button.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
@@ -30,39 +30,38 @@ export function Page({ look, title, heading, way = [], isWide = false, children 
   const { link } = useGoing();
   return (
     <>
-      <header id="top" inert={isAbove}>
-        <SignButton ref={button} sign="side" name="Menu" aria-controls="side" aria-expanded={isShown} onClick={turn} />
-        <nav className="way" aria-label="Where you are">
-          <ol>
-            {way.map(({ name, to = "" }) => {
-              const { href, onOpen } = link(to);
-              return (
-                <li key={to}>
-                  <a href={href} title={name} onClick={onOpen}>
-                    {name}
-                  </a>
-                </li>
-              );
-            })}
-            <li>
-              <span aria-current="page" title={title}>
-                {title}
-              </span>
-            </li>
-          </ol>
+      <div id="bar" inert={isAbove}>
+        <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />
+        <nav className="crumbs" aria-label="Where you are">
+          {way.map(({ name, to = "" }) => {
+            const { href, onOpen } = link(to);
+            return (
+              <Fragment key={to}>
+                <a href={href} title={name} onClick={onOpen}>
+                  {name}
+                </a>
+                <span aria-hidden="true">/</span>
+              </Fragment>
+            );
+          })}
+          <span aria-current="page" title={title}>
+            {title}
+          </span>
         </nav>
-      </header>
-      <main id="main" tabIndex={-1} inert={isAbove}>
-        <div className={isWide ? "page wide" : "page"}>
+      </div>
+      <div id="scroll" tabIndex={-1} inert={isAbove}>
+        <div id="page" className={isWide ? "wide" : undefined}>
           <Tile look={look} isLarge />
+          {/* The room of "Add a cover" and "Add a property". They come when a page can be written in the app. */}
+          <div className="adds" />
           {heading ?? (
-            <h1>
+            <h1 id="title">
               <bdi>{title}</bdi>
             </h1>
           )}
           {children}
         </div>
-      </main>
+      </div>
     </>
   );
 }

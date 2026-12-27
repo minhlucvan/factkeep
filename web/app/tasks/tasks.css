@@ -22,7 +22,7 @@
   min-height: 30px;
   padding: 2px 8px;
 }
-.tasks-bar .button.line .sign {
+.tasks-bar .button.line .i {
   width: 13px;
   height: 13px;
 }
@@ -85,7 +85,7 @@
 .boxes b {
   font-weight: 600;
 }
-.boxes .sign {
+.boxes .i {
   width: 14px;
   height: 14px;
   margin-inline-end: 4px;
@@ -215,7 +215,7 @@
 .task-name summary {
   cursor: pointer;
 }
-.page h1 code,
+#page h1 code,
 .line code,
 .task code {
   padding: 1px 4px;

@@ -1,0 +1,280 @@
+/* What the app needs beside the style of the design. That one is `app.css`, a copy of `knowledge-app-prototype/app.css`,
+ * and nobody changes it here. A rule stands in one of the two files, and never in both, with one exception: the design
+ * presses only buttons, and what leads to a page is a link here, so that it opens in another tab too. */
+
+:root {
+  --text: Inter, -apple-system, "Segoe UI", sans-serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shadow: light-dark(#0003, #0008);
+}
+:root[data-look="light"] {
+  color-scheme: light;
+}
+:root[data-look="dark"] {
+  color-scheme: dark;
+}
+/* What React draws stands where the design has it: directly in the page. */
+#app {
+  display: contents;
+}
+:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+/* Words for a screen reader alone. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The design writes these into each element, and our safety rules refuse that. */
+.tone-grey { background: var(--grey); }
+.tone-red { background: var(--red); }
+.tone-orange { background: var(--orange); }
+.tone-yellow { background: var(--yellow); }
+.tone-green { background: var(--green); }
+.tone-teal { background: var(--teal); }
+.tone-blue { background: var(--blue); }
+.tone-pink { background: var(--pink); }
+.deep {
+  flex: none;
+  width: 14px;
+}
+.row .go.flat {
+  padding-inline-start: 6px;
+}
+/* A sign of a font that someone chose, such as an emoji. */
+.glyph {
+  font-size: 14px;
+  line-height: 1;
+}
+.pic {
+  font-size: 38px;
+  line-height: 1;
+}
+
+/* Links that look like the buttons of the design. */
+a:is(.go, .nav) {
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+a.nav {
+  color: var(--soft);
+}
+#bar .crumbs :is(a, [aria-current]) {
+  padding: 4px 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+#bar .crumbs a:hover {
+  background: var(--hover);
+}
+.news {
+  position: relative;
+}
+.tiptap .news section > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news section > ul > li {
+  display: flex;
+  position: relative;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: flex-start;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.news section > ul > li:hover {
+  background: var(--hover);
+}
+.news section > ul a {
+  display: inline-block;
+  outline: 0;
+  color: inherit;
+  text-decoration: none;
+}
+/* All of the row can be pressed. */
+.news section > ul a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.news section > ul a:focus-visible::after {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+
+/* The side. Its name opens a menu, and only its pages move: Today and the team stay in sight. */
+body:not(:has(#side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.side {
+  display: contents;
+}
+#side {
+  display: flex;
+  flex-direction: column;
+}
+#side > * {
+  flex: none;
+}
+#side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#side .top .space {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -3px -6px;
+  padding: 3px 6px;
+}
+#side .space:is(:hover, [aria-expanded="true"]) {
+  background: var(--hover);
+}
+#side .space > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#side .rest {
+  gap: 0;
+  padding-inline-start: 22px;
+}
+#side .empty {
+  padding: 4px 22px;
+}
+#side .foot > .nav {
+  margin-top: 19px;
+}
+#side :focus-visible {
+  outline-offset: -2px;
+}
+#side .moves {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: -1px -8px;
+  padding-inline: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid transparent;
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+#side .moves:is(:hover, :focus-within) {
+  scrollbar-color: var(--line) transparent;
+}
+/* A row that is half gone has a line at that edge. */
+#side .moves.cut-above {
+  border-top-color: var(--line);
+}
+#side .moves.cut-below {
+  border-bottom-color: var(--line);
+}
+/* In a low window all of it moves. */
+@media (max-height: 559px) {
+  #side {
+    overscroll-behavior: contain;
+  }
+  #side .moves {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 800px) {
+  /* There is no room beside the page, so it lies above it. It is only drawn when someone asked for it. */
+  #side {
+    display: flex;
+    position: fixed;
+    inset: 0 20% 0 0;
+    z-index: 25;
+    box-shadow: 0 0 0 100vmax #0007;
+  }
+  .side > .beside {
+    position: fixed;
+    inset: 0;
+    z-index: 24;
+  }
+}
+
+/* What a person has to know stands between the bar and the page, and takes no room as long as there is nothing. */
+#news {
+  position: absolute;
+}
+#news:not(:empty) {
+  position: static;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  background: var(--yellow);
+  font-size: 0.90625rem;
+  overflow-wrap: anywhere;
+}
+#news > p {
+  flex: 1;
+  padding: 9px 18px;
+}
+main:has(> #news:not(:empty)) {
+  grid-template-rows: 46px auto minmax(0, 1fr);
+}
+#bar {
+  grid-row: 1;
+}
+#scroll {
+  grid-row: -2 / -1;
+  outline: 0;
+}
+/* In the design it is a box to write in, and its height is a whole number. A half pixel here would move all below it. */
+#title {
+  margin-bottom: calc(12px + round(down, 1lh, 1px) - 1lh);
+  overflow-wrap: anywhere;
+}
+/* As long as Today has no other place for it. */
+.news a.new-task {
+  position: absolute;
+  inset-inline-end: 0;
+  color: var(--soft);
+  text-decoration: none;
+}
+.news a.new-task:hover {
+  color: var(--ink);
+}
+
+/* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
+@media (forced-colors: active) {
+  :is(.glyph, .pic) {
+    border: 1px solid;
+  }
+  .row.on {
+    outline: 2px solid Highlight;
+  }
+}
+/* All of a page goes on paper, and not only what is in sight. */
+@media print {
+  html,
+  body,
+  main {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  #side,
+  #bar {
+    display: none;
+  }
+}
