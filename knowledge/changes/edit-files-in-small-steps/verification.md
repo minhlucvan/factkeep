@@ -72,7 +72,7 @@ This is a decision of the owner, and nothing of it is done. 3 of 10,000 characte
 | "The next task gets them" at `facts` | 24 | A reason to hand in facts |
 | "all in words" at `learned` | 14 | Little |
 
-Together with the 3 free ones that is 140, so it just fits, and the next wish finds nothing left. The examples of a key are not touched, because the lead wants those first if there is room.
+Together with the 3 free ones that is 140, so it just fits, and the next wish finds nothing left. The examples of a key are not touched, because those come first if room is found.
 
 ## Not run
 

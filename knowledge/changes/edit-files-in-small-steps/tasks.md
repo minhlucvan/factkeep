@@ -19,5 +19,5 @@
 
 ## 4. Proof
 
-- [ ] 4.1 The commands and the server in `docs`, and the limits. `cargo xtask verify`
+- [x] 4.1 The commands and the server in `docs`, and the limits. `cargo xtask verify`
 - [x] 4.2 Breaks on purpose, and the numbers in `verification.md`
