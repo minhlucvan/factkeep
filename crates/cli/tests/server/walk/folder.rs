@@ -515,6 +515,7 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A large collection
 #[test]
 #[ignore = "it needs a browser and some minutes"]
 fn five_thousand_pages_are_there_within_a_second() {

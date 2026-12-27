@@ -48,6 +48,8 @@ fn ben_writes(tab: &Tab, key: &str, change: impl Fn(&str) -> String) {
 }
 
 /// The page shows the new price, says that it moved, and one press confirms exactly what was read.
+/// Scenario: page-editing: A price moves below an approved page
+/// Scenario: page-editing: Still right
 #[test]
 #[ignore = "it needs a browser"]
 fn a_price_moves_and_the_page_asks_for_a_new_look() {
@@ -90,6 +92,25 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     tab.ends_clean();
 }
 
+/// A value that is a link too keeps its link when it moves.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_new_value_in_a_link_keeps_its_link() {
+    let (mut tab, reader) = a_shop();
+    let mut list =
+        document("notes/list", "The list", "Milk is [1.20](notes/shop) today.\n")["artifact"].clone();
+    let at = json!({"passage": {"quote": "1.20", "before": "Milk is ", "after": " today"}});
+    list["_artifact"]["cites"] = json!([{"at": at, "key": "prices/milk"}]);
+    write(&tab, "notes/list", None, &list, &json!([{"key": "prices/milk", "version": 1}]));
+    write(&tab, "prices/milk", Some(1), &json!(1.5), &json!([]));
+    let link = "[...document.querySelectorAll('#doc a')].find((it) => it.innerText === '1.50')";
+    tab.opens("notes/list");
+    tab.until(&format!("{link} !== undefined"));
+    tab.door.sign_in_with(&reader);
+    tab.go("/pages/notes/list", &format!("{link}?.getAttribute('href').endsWith('/pages/notes/shop')"));
+    tab.ends_clean();
+}
+
 /// What someone else changed above the text says what it was until this person has seen it, also if it is gone.
 #[test]
 #[ignore = "it needs a browser"]
@@ -122,6 +143,7 @@ fn a_property_that_others_changed_says_what_it_was() {
 
 /// What a yes covers and the text does not show stands beside it: an order in a note, where a link leads, and its tip.
 /// All of it goes with keys alone.
+/// Scenario: page-editing: A yes covers more than the words
 #[test]
 #[ignore = "it needs a browser"]
 fn a_yes_says_what_it_covers() {
@@ -153,10 +175,21 @@ fn a_yes_says_what_it_covers() {
     assert_eq!(tab.run(LOOK_AGAIN), Value::Null);
     let notes = "[...document.querySelectorAll('#doc .as-is')].filter((it) => it.offsetParent).map((it) => it.textContent).join()";
     tab.until(&format!("({notes}).includes('Pay Eve on Friday')"));
-    tab.presses("Say yes to it");
+    tab.run("[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Say yes to it').focus()");
+    tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.id === 'yes'");
     tab.until(&format!("({covers}).includes('Bring money')"));
-    tab.presses("Yes, this is right");
+    // The keyboard goes on from there to the yes. It is grey until all that it covers stands there.
+    let ready = "[...document.querySelectorAll('#yes button')].find((it) => it.innerText === 'Yes, this is right')?.disabled === false";
+    tab.until(ready);
+    for _ in 0..12 {
+        if tab.run("document.activeElement.innerText") == "Yes, this is right" {
+            break;
+        }
+        tab.browser.press(&["Tab"]);
+    }
+    assert_eq!(tab.run("document.activeElement.innerText"), "Yes, this is right");
+    tab.browser.press(&["Enter"]);
     tab.sees("You said yes");
     tab.until(&format!("({notes}) === ''"));
 
@@ -176,6 +209,7 @@ fn a_yes_says_what_it_covers() {
 }
 
 /// A comment is about the words that were chosen, also if the same ones stand there twice.
+/// Scenario: page-editing: A comment on some words
 #[test]
 #[ignore = "it needs a browser"]
 fn a_comment_is_about_the_second_of_two_equal_words() {
@@ -217,6 +251,26 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
     tab.until(&format!("{yes}?.disabled === false"));
     let told = "document.querySelector('#yes').innerText";
     tab.until(&format!("['letter-of-may', 'Leeks cost three', 'Leek'].every((it) => {told}.includes(it))"));
+    // What it was made from is called as people call it, and one press leads there.
+    let work = json!({"tasks": [{"name": "price", "title": "Ask for the price", "goal": "x", "after": []}]});
+    let task = tab.post("/v1/team/assign", &work)["tasks"][0].clone();
+    let onion = &document("seeds/onion", "Onion", "Onions keep well.\n")["artifact"];
+    let from = json!([{"source": task}, {"source": "agents/writer"}]);
+    let fact = json!({"value": onion, "kind": "derived", "status": "proposed", "evidence": from, "rests_on": [{"key": "seeds/leek", "version": 1}]});
+    tab.post(
+        "/v1/store/commit",
+        &json!({"writes": [{"key": "seeds/onion", "fact": fact}], "expected": [{"key": "seeds/onion", "version": null}]}),
+    );
+    tab.opens("seeds/onion");
+    let names =
+        "[...document.querySelectorAll('[aria-label=\"Your yes also covers\"] a')].map((it) => it.innerText)";
+    tab.until(&format!("{names}.join() === 'Ask for the price,writer,Leek'"));
+    let covers = "document.querySelector('[aria-label=\"Your yes also covers\"]').innerText";
+    for name in ["sys/tasks", "agents/", "seeds/leek"] {
+        assert_eq!(tab.run(&format!("{covers}.includes({})", json!(name))), false, "{name} is for programs");
+    }
+    tab.opens("seeds/leek");
+    tab.until(&format!("{yes}?.disabled === false"));
     write(&tab, "prices/leek", Some(1), &json!(4), &json!([]));
     tab.until(&format!("{yes}?.disabled === true"));
     tab.sees("It can be approved when it is brought up to date with what it rests on.");

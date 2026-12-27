@@ -578,3 +578,10 @@ main:has(> #news:not(:empty)) {
 #doc :is(a, .men) {
   padding-block: 3px;
 }
+
+/* The same for a box to tick. */
+.tiptap li[data-checked] > label {
+  align-self: start;
+  padding: 4px;
+  margin: -4px;
+}

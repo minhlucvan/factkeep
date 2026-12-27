@@ -57,6 +57,7 @@ export const fileOf = (key: string, version: number, path: string): string => `/
 const [PAGES, BELOW] = ["/pages", "/pages/"];
 /** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */
 const KEY = /^[^/?#%.\\][^/?#%\\]*(\/[^/?#%.\\][^/?#%\\]*)*$/;
+export const isKey = (words: string): boolean => KEY.test(words) && !/\s/.test(words);
 /** The address of a place. A folder becomes a page with its first words, so both have the same one. */
 export function folderAddress(place: string, query: readonly (readonly [string, string])[] = []): string {
   const asked = String(new URLSearchParams(query.map(([name, value]) => [name, value])));

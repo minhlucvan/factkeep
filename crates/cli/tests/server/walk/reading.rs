@@ -60,6 +60,7 @@ pub(super) fn write(tab: &Tab, key: &str, saw: Option<u64>, value: &Value, rests
 const MENU: &str = "document.querySelector('.menu')?.innerText.split('\\n').filter(Boolean)";
 
 /// Hidden notes are an order that nobody else sees, so the page counts them, and shows them where they stand.
+/// Scenario: page-editing: An order in a comment
 #[test]
 #[ignore = "it needs a browser"]
 fn a_note_that_only_agents_read_is_counted_and_shown() {
@@ -126,6 +127,7 @@ fn a_value_that_moved_says_what_it_was() {
 
 /// A link that names a heading goes there with the keyboard, for who writes and for who reads. One that several pages can
 /// mean leads to all of them. An address that nobody can read breaks nothing.
+/// Scenario: page-editing: A name leads to its page
 #[test]
 #[ignore = "it needs a browser"]
 fn a_link_leads_to_the_place_that_it_names() {
@@ -145,7 +147,7 @@ fn a_link_leads_to_the_place_that_it_names() {
     tab.go("/pages?in=shop", &format!("{TEXT} && {}", link("Readme")));
     clicks(&mut tab, &link("Readme"));
     tab.until(
-        "location.search === '?find=Readme' && document.querySelectorAll('#main .lst > li').length === 2",
+        "location.search === '?find=Readme' && [...document.querySelectorAll('#main .lst > li')].slice(0, 2).every((it) => it.innerText.includes('Readme'))",
     );
 
     tab.door.sign_in_with(&reader);
@@ -293,11 +295,20 @@ fn what_others_wrote_is_only_text() {
         assert_eq!(tab.run("window.broken"), json!([]));
     }
     tab.go("/pages?in=teas%2Fother", "document.querySelector('#doc')?.innerText.includes('Other words')");
+    // An address with an end that means nothing still opens all of its page.
+    for end in ["#nothing", "#%zz", "#main", "#__proto__", "?v=x"] {
+        tab.go(
+            &format!("/pages/teas/other{end}"),
+            "document.querySelector('#doc')?.innerText.includes('Other words')",
+        );
+    }
     tab.ends_clean();
 }
 
 /// A question stands under the page with its answer, also about an older version, and whoever only reads gets both and
 /// nothing to press. What someone types stays when an answer comes.
+/// Scenario: page-questions: Nobody is there
+/// Scenario: page-questions: The page moved on
 #[test]
 #[ignore = "it needs a browser"]
 fn an_answer_comes_while_someone_types() {

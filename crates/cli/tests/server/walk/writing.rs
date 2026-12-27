@@ -385,6 +385,8 @@ fn the_first_words_make_the_page() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A person says no to a page
+/// Scenario: page-editing: Nothing waits
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_says_yes_or_no_to_what_they_read() {
@@ -440,6 +442,7 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A page is moved to the trash by hand
 #[test]
 #[ignore = "it needs a browser"]
 fn an_older_version_and_a_page_in_the_trash_come_back() {
@@ -481,6 +484,9 @@ fn who_only_reads_gets_the_same_page_without_a_box() {
 }
 
 /// The first agent that is asked is here, and answers as a real one does.
+/// Scenario: page-questions: A person asks
+/// Scenario: page-questions: It goes into the page
+/// Scenario: page-questions: It becomes work
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_asks_under_a_page_and_uses_the_answer() {

@@ -19,7 +19,7 @@ import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
 import { IconMenu } from "./icon-menu.tsx";
-import { coversOf } from "./covers.ts";
+import { coversOf, sourcesOf } from "./covers.ts";
 import { coming } from "./coming.ts";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage } from "./making.ts";
@@ -324,6 +324,13 @@ function useWriting(space: Space, page: PageShown, writes: boolean, editor: Edit
   return { writing: writes ? writing : undefined, why: now.why };
 }
 
+/** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */
+const useIsSaved = (writing: Writing | undefined, version: number): boolean =>
+  useSyncExternalStore(
+    useCallback((tell: () => void) => writing?.watch(tell) ?? (() => undefined), [writing]),
+    () => !writing || (writing.isSaved && writing.version === version),
+  );
+
 function WrittenTitle({ writing }: { writing: Writing }) {
   const title = useSyncExternalStore(
     useCallback((tell: () => void) => writing.watch(tell), [writing]),
@@ -390,9 +397,10 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   const [writes, setWrites] = useState<Writes>();
   const part = useRef<HTMLElement>(null);
   const chosen = useChosen();
-  const covers = review ? coversOf(review, page.doc, page.links) : [];
+  const { value: called } = useAnswer<Called>(calledOf(review ? sourcesOf(review) : []));
+  const covers = review ? coversOf(review, page.doc, page.links, called?.names) : [];
   const isAsked = page.waits === true || approved?.own === true;
-  const isSaved = !writing || (writing.isSaved && writing.version === version);
+  const isSaved = useIsSaved(writing, version);
   const go = () => {
     part.current?.scrollIntoView({ block: "center" });
     part.current?.focus({ preventScroll: true });

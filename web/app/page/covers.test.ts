@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Doc } from "../../client/shapes.ts";
-import { coversOf, type Review } from "./covers.ts";
+import { coversOf, sourcesOf, type Review } from "./covers.ts";
 
 const page = (more: Partial<Review> = {}): Review => ({ title_cut: false, evidence: [], sources: {}, sources_total: 0, terms: { status: "proposed", valid: null, public_at: null, due: null }, ...more });
 const doc = (...content: Doc[]): Doc => ({ type: "doc", content });
@@ -66,4 +66,14 @@ test("without its parts, what the page leaves out is said", () => {
   expect(says(page({ left_out: ["a", "b"] }))).toEqual([["Words in its source that are not shown: a b"]]);
   expect(says(page({ left_out: Array.from({ length: 50 }, () => "a") }))[0]?.[0]).toMatch(/ and maybe more$/);
   expect(says(page({ left_out: ["a"] }), doc())).toEqual([]);
+});
+
+test("what a page rests on is called as people call it, and leads there", () => {
+  const review = page({ evidence: [{ source: "sys/tasks/7/price" }, { source: "agents/writer" }, { source: "a letter, May" }], sources: { a: { key: "seeds/pea", version: 1 } }, sources_total: 1 });
+  // Only what can be a key is asked for: one that cannot would leave all without a name.
+  expect(sourcesOf(review)).toEqual(["sys/tasks/7/price", "agents/writer", "seeds/pea"]);
+  expect(coversOf(review, undefined, {}, { "sys/tasks/7/price": "Ask for the price", "seeds/pea": "Pea" })).toEqual([
+    { says: "What it was made from:", names: [{ name: "Ask for the price", key: "sys/tasks/7/price" }, { name: "writer", key: "agents/writer" }, { name: "a letter, May" }] },
+    { says: "What it rests on:", names: [{ name: "Pea", key: "seeds/pea", words: "version 1" }] },
+  ]);
 });

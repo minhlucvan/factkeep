@@ -1,11 +1,13 @@
 import { isColor } from "../../design/tile.tsx";
 import type { Doc, Reviewed } from "../../client/shapes.ts";
+import { isKey } from "../questions.ts";
+import { nameOf } from "../words.ts";
 
 /** What stands beside the text of one version, as much of it as a yes needs in words. */
 export type Review = Pick<Reviewed, "title_cut" | "text" | "evidence" | "sources" | "sources_total" | "left_out"> & { terms: Omit<Reviewed["terms"], "kind"> };
 
 /** One line. Each name stands for itself, so that nobody's words can look like ours. */
-export type Covered = { says: string; names?: readonly { name: string; words?: string }[] };
+export type Covered = { says: string; names?: readonly { name: string; words?: string; key?: string }[] };
 
 /** The words of the server for a text that nobody marked in another way. */
 const ORDINARY = ["proposed", "supported"];
@@ -16,8 +18,12 @@ const start = (words: string): string => (words.length > MOST_WORDS ? `${words.s
 const day = (at: string): string => at.slice(0, 10);
 
 /** What a yes covers and a reader does not see in the text. An ordinary page has none of it. `links` says which links lead
- * to a page of this space: one press on them shows where. */
-export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>): Covered[] {
+ * to a page of this space: one press on them shows where. `called` has the names that people gave to what it rests on. */
+export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>, called: Readonly<Record<string, string>> = {}): Covered[] {
+  const source = (key: string, words: string) => {
+    const name = Object.hasOwn(called, key) ? called[key]! : isPerson(key) ? nameOf(key) : undefined;
+    return name === undefined ? named(key, words) : { ...named(name, words), key };
+  };
   const { terms, evidence, sources } = review;
   const all: Covered[] = [];
   const { led, titles, code, words, closed } = unseenIn(doc);
@@ -30,11 +36,11 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
   if (!doc && review.left_out?.length) all.push({ says: `Words in its source that are not shown: ${review.left_out.join(" ")}${review.left_out.length >= MOST_LEFT_OUT ? " and maybe more" : ""}` });
   if (review.title_cut) all.push({ says: "The title is longer than it is shown." });
   if (review.text) all.push({ says: `What its writer says about it: ${review.text}` });
-  if (evidence.length) all.push({ says: "What it was made from:", names: evidence.map(({ source, quote }) => named(source, quote ?? "")) });
+  if (evidence.length) all.push({ says: "What it was made from:", names: evidence.map(({ source: from, quote }) => source(from, quote ?? "")) });
   if (review.sources_total > 0) {
     const first = Object.values(sources);
     const isAll = first.length >= review.sources_total;
-    const names = first.map(({ key, version, value, missing, problem }) => named(key, [`version ${version}`, missing || problem ? "it cannot be read" : value && start(value)].filter(Boolean).join(", ")));
+    const names = first.map(({ key, version, value, missing, problem }) => source(key, [`version ${version}`, missing || problem ? "it cannot be read" : value && start(value)].filter(Boolean).join(", ")));
     all.push({ says: isAll ? "What it rests on:" : `The first ${first.length} of ${review.sources_total} things that it rests on:`, names });
   }
   if (!ORDINARY.includes(terms.status)) all.push({ says: `Its writer marked it as ${terms.status}.` });
@@ -44,6 +50,11 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
   if (terms.due) all.push({ says: `Someone should look at it again by ${day(terms.due)}.` });
   return all;
 }
+
+/** People and agents have their name in their key. */
+const isPerson = (key: string): boolean => /^(agents|people)\//.test(key);
+/** What it was made from and what it rests on, if that can be a key. */
+export const sourcesOf = ({ evidence, sources }: Pick<Review, "evidence" | "sources">): string[] => [...new Set([...evidence.map(({ source }) => source), ...Object.values(sources).map(({ key }) => key)])].filter(isKey);
 
 const named = (name: string, words: string) => ({ name, ...(words && { words }) });
 
