@@ -178,6 +178,47 @@ fn of_a_change() -> Value {
     json!({"changes": journal.is(200).json()})
 }
 
+/// A tip that holds with newer words that wait, a computer with an agent on it, and the keys of a space.
+fn of_the_rest() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let alone = folder.serve();
+    let ask = |server: &Server, path: &str| {
+        let cookie = sign_in(server, &ana);
+        server.ask("GET", path, &[("Cookie", cookie.as_str())], b"").is(200).json()
+    };
+    let keys = ask(&alone, "/v1/keys");
+    let made = json!({"name": "people/ben", "role": "read"});
+    let made_key = alone.post(&ana, "/v1/do/key.add", &made).is(200).json();
+    drop(alone);
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let zhu = json!({"_artifact": {"title": "Zhu", "body": {"markdown": "Green."}}});
+    server
+        .post(&writer, "/v1/team/push", &json!({"artifacts": [{"key": "teas/zhu", "artifact": zhu}]}))
+        .is(200);
+    let activity = ask(&server, "/api/activity");
+    for (saw, act) in [(Value::Null, "Wait."), (json!(1), "Wait longer.")] {
+        let tip = json!({"title": "Water", "when": "You brew.", "do": act, "why": "It burns.", "ends_if": "It is cold."});
+        let one = json!({"key": "teas/tips/water", "saw": saw, "artifact": {"_tip": tip}});
+        server.post(&writer, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+        if saw.is_null() {
+            let yes = json!({"key": "teas/tips/water", "saw": 1, "act": "approve"});
+            server.post(&ana, "/v1/team/review", &yes).is(200);
+        }
+    }
+    let laptop = server.post(&ana, "/v1/login/computer", &json!({"computer": "laptop"})).is(200).json();
+    let laptop = laptop["secret"].as_str().unwrap();
+    server.post(laptop, "/v1/login/agent", &json!({"as": "agents/helper"})).is(200);
+    json!({
+        "keys": keys,
+        "made_key": made_key,
+        "activity": activity,
+        "tips": ask(&server, "/api/tips?scope="),
+        "logins": ask(&server, "/v1/logins"),
+    })
+}
+
 /// Tasks as people and agents leave them: one in a chain that was taken, asked, finished and waits for a yes.
 fn of_tasks() -> Value {
     let folder = Folder::new();
@@ -262,7 +303,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_a_change(), of_tasks(), of_folders()] {
+    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders()] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     for (name, real) in real.as_object().unwrap() {

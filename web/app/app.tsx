@@ -12,6 +12,7 @@ import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { People } from "./people/index.tsx";
 import { placeIn } from "./questions.ts";
+import { Activity, Logins, Tips } from "./rest/index.tsx";
 import { SpacePage } from "./space/index.tsx";
 import { NewTask, OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
@@ -27,6 +28,9 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/people") return <People />;
   if (path === "/today") return <Today />;
   if (path === "/journal") return <Journal by={query.get("by") || null} />;
+  if (path === "/tips") return <Tips scope={query.get("scope") ?? ""} />;
+  if (path === "/activity") return <Activity />;
+  if (path === "/agents") return <Logins />;
   if (path === "/tasks") return <Tasks query={query} />;
   if (path === "/new") return <NewTask wanted={query.get("for")} like={query.get("like")} />;
   if (path.startsWith("/t/")) return <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />;

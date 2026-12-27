@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Today } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -225,6 +225,63 @@ const samples = /* samples */ {
     ],
     "next": "cb92969c8829c1952231332d3022",
     "upto": 2
+  },
+  "activity": {
+    "changed": [
+      {
+        "at": "2026-02-06T09:00:00Z", "by": { "agent": "agents/writer", "session": "run-1" }, "commit": 1, "id": "F1-2-V3H4",
+        "is": "artifact", "key": "teas/zhu", "status": "proposed", "title": "Zhu", "version": 1
+      }
+    ],
+    "since": 0, "total": 1, "upto": 1
+  },
+  "tips": {
+    "scopes": { "teas": 1 },
+    "tips": [
+      {
+        "by": "agents/writer", "helped": 0, "judged": 0, "key": "teas/tips/water",
+        "newer": {
+          "by": "agents/writer",
+          "tip": { "do": "Wait longer.", "ends_if": "It is cold.", "title": "Water", "when": "You brew.", "why": "It burns." },
+          "version": 2
+        },
+        "reach": "proven",
+        "tip": { "do": "Wait.", "ends_if": "It is cold.", "title": "Water", "when": "You brew.", "why": "It burns." },
+        "used_by": [], "version": 1, "waits": 2
+      }
+    ]
+  },
+  "logins": {
+    "agents": [],
+    "complete": true,
+    "logins": [
+      {
+        "agents": [{ "id": "1a2b3c4d", "made_at": "2026-02-06T09:00:00Z", "name": "agents/helper" }],
+        "computer": "laptop", "ends_at": "2026-05-06T09:00:00Z", "id": "2b3c4d5e", "kind": "computer",
+        "made_at": "2026-02-06T09:00:00Z", "name": "people/ana"
+      }
+    ],
+    "upto": 1
+  },
+  "made_key": {
+    "commit": 1,
+    "key": {
+      "computer": null, "ended_at": null, "ends_at": null, "id": "1a2b3c4d", "made_at": "2026-02-06T09:00:00Z",
+      "name": "people/ben", "owner": null, "parent": null, "role": "read", "workspace": "acme"
+    },
+    "secret": "shown once"
+  },
+  "keys": {
+    "complete": true,
+    "keys": [
+      {
+        "computer": null, "ended_at": null, "ends_at": null, "id": "1a2b3c4d", "kind": "hand",
+        "made_at": "2026-02-06T09:00:00Z", "name": "people/ana", "owner": null, "parent": null, "role": "manage",
+        "workspace": "acme"
+      }
+    ],
+    "upto": 0,
+    "yours": "1a2b3c4d"
   },
   "tasks": {
     "agents": { "agents/writer": 0 },
@@ -471,6 +528,11 @@ const samples = /* samples */ {
   made: SpaceMade;
   journal: Journal;
   changes: Journal;
+  activity: Head;
+  tips: Tips;
+  logins: Logins;
+  made_key: MadeKey;
+  keys: Keys;
   day: Today;
   tasks: Tasks;
   task: TaskStory;

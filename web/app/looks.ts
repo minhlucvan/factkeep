@@ -61,4 +61,7 @@ export const LOOKS = {
   journal: { sign: "pen", tone: "grey" },
   tasks: { sign: "list", tone: "grey" },
   found: { sign: "find", tone: "grey" },
+  tips: { sign: "bulb", tone: "yellow" },
+  activity: { sign: "clock", tone: "grey" },
+  logins: { sign: "key", tone: "grey" },
 } as const satisfies Record<string, Look>;

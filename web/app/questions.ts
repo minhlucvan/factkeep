@@ -24,6 +24,11 @@ export const besidesOf = (key: string): string => {
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
 export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+/** What agents learned, in one place or in all. */
+export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
+export const ACTIVITY = "/api/activity";
+export const LOGINS = "/v1/logins";
+export const KEYS = "/v1/keys";
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */

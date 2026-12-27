@@ -30,8 +30,27 @@ export type NewsEvent =
 /** `POST /v1/ask/news`. `GET /v1/news` tells the same events. */
 export type NewsTold = { events: NewsEvent[]; mark: string };
 
-/** `GET /api/activity`, of which only `upto` is in use. */
-export type Head = { changed: unknown[]; since: Commit; total: number; upto: Commit };
+/** The last change of one thing, whatever it is. */
+export type ChangedThing = {
+  id?: string;
+  key: string;
+  version: number;
+  commit: Commit;
+  status: string;
+  at: string;
+  by: { agent?: string; person?: string; session?: string };
+  is: "task" | "review" | "artifact" | "fact";
+  title?: string | null;
+  /** How a task stands. */
+  state?: "open" | "claimed" | "waiting" | "done" | "dropped";
+  act?: "approve" | "refuse" | "comment";
+  /** What a decision is about. */
+  of?: { key: string; version: number } | null;
+  words?: string | null;
+};
+
+/** `GET /api/activity` */
+export type Head = { changed: ChangedThing[]; since: Commit; total: number; upto: Commit };
 
 /** `GET /v1/me` */
 export type Me = {
@@ -116,21 +135,23 @@ export type Agents = {
   }[];
 };
 
-/** `GET /api/agents`, of which only what each works on is in use. */
+/** `GET /api/agents`: which versions each has, what it works on, and who looks after it. */
 export type AtWork = {
   agents: {
     key: string;
-    works: { task: string; title: string; instance: string; until: string; agent: unknown }[];
+    works: { task: string; title: string; instance: string; until: string; agent: { key: string; version: number } | null }[];
     works_total: number;
     title?: string | null;
-    version?: unknown;
-    standing?: unknown;
-    approved?: unknown;
+    /** Nothing, if it has a key and no page of its own. */
+    version?: number;
+    standing?: string | null;
+    approved?: number | null;
     recorded_at?: unknown;
-    taken_back?: unknown;
+    /** A person took every yes back. */
+    taken_back?: boolean;
     /** The person who logged it in. */
     owner: string | null;
-    by_hand: unknown;
+    by_hand: boolean;
   }[];
   more: boolean;
 };
@@ -309,3 +330,44 @@ export type Refused = { code: string; message: string };
 
 /** The same, if someone else was faster with this value. */
 export type FieldRefused = Refused & { now: Held };
+
+/** Something that an agent learned. */
+export type Tip = { title: string; when: string; do: string; why: string; not_when?: string; ends_if: string };
+export type TipLine = {
+  key: string;
+  /** The approved version, or else the newest. */
+  version: number;
+  /** Who gets it with a task: every agent, only its writer, or nobody. */
+  reach: "proven" | "shadow" | "retired";
+  why?: string;
+  waits?: number;
+  by?: string;
+  helped: number;
+  judged: number;
+  tip: Tip;
+  used_by: { name: string; tasks: number; owner: string | null }[];
+  /** A newer version that waits for a person. */
+  newer: { version: number; by: string | null; tip: Tip } | null;
+};
+export type Tips = { tips: TipLine[]; scopes: Record<string, number> };
+
+/** What logged in through whoever asks. */
+export type AgentLogin = { id: string; name: string; made_at: string };
+export type ComputerLogin = AgentLogin & { kind: "computer"; computer: string | null; ends_at: string | null; agents: AgentLogin[] };
+export type Logins = { logins: ComputerLogin[]; agents: AgentLogin[]; complete: boolean; upto: Commit };
+
+/** A key as it can be shown. It cannot be used to ask for anything. */
+export type KeyLine = {
+  id: string;
+  workspace: string;
+  name: string;
+  role: Role;
+  made_at: string;
+  ends_at: string | null;
+  ended_at: string | null;
+  parent: string | null;
+  owner: string | null;
+  computer: string | null;
+};
+export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
+export type MadeKey = { commit: Commit; key: KeyLine; secret: string };
