@@ -18,6 +18,8 @@ type Own = {
   way?: readonly Step[];
   /** Stands at the end of the bar: `Star`, `Versions` and `PageMenu`, in this order. */
   tools?: ReactNode;
+  /** Stands in the place of the large tile, where someone may choose another one. */
+  tile?: ReactNode;
   /** The picture above the page, with what changes it. */
   cover?: ReactNode;
   /** Stands above the title: `Adds`. */
@@ -28,7 +30,7 @@ type Own = {
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, heading, way = [], tools, cover, adds, isWide = false, children }: Own) {
+export function Page({ look, title, heading, way = [], tools, tile, cover, adds, isWide = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -60,7 +62,7 @@ export function Page({ look, title, heading, way = [], tools, cover, adds, isWid
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         {cover && <div className="cover">{cover}</div>}
         <div id="page" className={isWide ? "wide" : undefined}>
-          <Tile look={look} isLarge />
+          {tile ?? <Tile look={look} isLarge />}
           <div className="adds">{adds}</div>
           {heading ?? (
             <h1 id="title">

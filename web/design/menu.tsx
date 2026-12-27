@@ -2,13 +2,15 @@ import { Menu as Base } from "@base-ui/react/menu";
 import { Fragment, useEffect, useRef, type MouseEvent, type ReactElement } from "react";
 
 import { Sign, type SignName } from "./signs.tsx";
+import type { Color } from "./tile.tsx";
 
 /** With `href` it is a link, which a person can open in another tab too. With `isStay` the menu stays open, and with
  * `isLeading` something else takes the keyboard when it closes. A `picture` stands in the place of the name, which is
- * still said. */
-export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
-/** Things that belong together, with a name above them if they need one. */
-export type MenuGroup = { name?: string; items: readonly MenuItem[] };
+ * still said, and a `swatch` before it is a colour. */
+export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; swatch?: Color; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
+/** Things that belong together, with a name above them if they need one. In a grid only their signs are seen, and all names
+ * are said. */
+export type MenuGroup = { name?: string; isGrid?: boolean; items: readonly MenuItem[] };
 
 /** What one can do here. `trigger` is the button that opens it, and it has the keyboard again when it closes. A new `step`
  * says that other things stand in it now, and the keyboard goes to the first of them. */
@@ -50,12 +52,12 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
             {groups.map((group, at) => (
               <Fragment key={group.name ?? at}>
                 {at > 0 && !group.name && <Base.Separator render={<hr />} />}
-                <Base.Group>
-                  {group.name && <Base.GroupLabel render={<h3 />}>{group.name}</Base.GroupLabel>}
+                <Base.Group {...(group.isGrid && { render: <div className="grid" />, "aria-label": group.name })}>
+                  {group.name && !group.isGrid && <Base.GroupLabel render={<h3 />}>{group.name}</Base.GroupLabel>}
                   {group.items.map((item) =>
                     item.href === undefined ? (
                       <Base.Item key={item.id} nativeButton render={<button type="button" />} disabled={item.isOff} closeOnClick={!item.isStay} label={item.name} onClick={(event) => choose(item, event)}>
-                        <Inside item={item} />
+                        <Inside item={item} isInGrid={group.isGrid} />
                       </Base.Item>
                     ) : (
                       <Base.LinkItem key={item.id} href={item.href} label={item.name} closeOnClick onClick={(event) => choose(item, event)}>
@@ -73,16 +75,17 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
   );
 }
 
-function Inside({ item: { name, font, sign, says, picture, isChosen } }: { item: MenuItem }) {
-  if (picture)
+function Inside({ item: { name, font, sign, says, picture, swatch, isChosen }, isInGrid = false }: { item: MenuItem; isInGrid?: boolean }) {
+  if (picture || isInGrid)
     return (
       <>
-        <span className="picture">{picture}</span>
+        {picture ? <span className="picture">{picture}</span> : sign && <Sign name={sign} />}
         <span className="unseen">{isChosen ? `${name}, chosen` : name}</span>
       </>
     );
   return (
     <>
+      {swatch && <span className={`sw tone-${swatch}`} />}
       {sign && <Sign name={sign} />}
       <span className={font && `font-${font}`}>
         {name}

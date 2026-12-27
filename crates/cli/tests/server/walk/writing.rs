@@ -213,6 +213,36 @@ fn a_page_gets_a_cover_and_loses_it() {
     tab.ends_clean();
 }
 
+/// The same tile stands at the side, and a colour alone keeps the sign that was seen.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_gets_another_sign_and_a_colour() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.presses("Change the icon");
+    let heard = tab.browser.heard();
+    for one in ["group \"Icon\"", "menuitem \"Leaf, chosen\"", "group \"Colour\"", "menuitem \"Red\""] {
+        has(&heard, one);
+    }
+    can_be_read(&mut tab);
+    tab.presses("Cup");
+    let sign = |tone: &str| {
+        format!("document.activeElement.matches('button.pic{tone}') && !document.querySelector('.menu')")
+    };
+    tab.until(&sign(""));
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf", "icon: cup"));
+    tab.browser.press(&["Enter"]);
+    tab.presses("Red");
+    tab.until(&sign(".tone-red"));
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: cup\ncolor: red\n"));
+    // Neither is a property.
+    assert_eq!(tab.run("document.querySelectorAll('#main .prop').length"), 1);
+    tab.browser.press(&["Enter", "Escape"]);
+    tab.until(&sign(".tone-red"));
+    assert_eq!(version_of(&tab, "teas/green"), 3);
+    tab.ends_clean();
+}
+
 /// The folder says that its pages have it, and no page changes until it gets a value.
 #[test]
 #[ignore = "it needs a browser"]

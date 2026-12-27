@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Held, Kind, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
@@ -13,6 +13,7 @@ import { Above, Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
+import { IconMenu } from "./icon-menu.tsx";
 import { coversOf } from "./covers.ts";
 import { coming } from "./coming.ts";
 import type { Writing } from "./editor/index.tsx";
@@ -48,7 +49,8 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const above = parents(place);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
-  const look = lookOf(place, own?.page ?? null);
+  // The page knows best how it looks, also one of before or in the trash.
+  const look = lookOf(place, page?.look ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null));
   const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : beside !== undefined || whyNoPlace !== undefined;
@@ -173,7 +175,8 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
   const shown = coverOf(page.look);
-  const { cover: change, add: addCover } = useCover(writes && !isNew && page.look ? { look: page.look, onLook: async (now) => (await does<PageAt>("/v1/do/page.look", { key, was: page.look, now })) !== undefined } : undefined);
+  const face = writes && !isNew && page.look ? { look: page.look, onLook: async (now: Face) => (await does<PageAt>("/v1/do/page.look", { key, was: page.look, now })) !== undefined } : undefined;
+  const { cover: change, add: addCover } = useCover(face);
   const cover = shown && (
     <>
       <CoverPicture name={shown} />
@@ -189,7 +192,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   );
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
-    <Page look={look} title={title} way={way} tools={tools} heading={heading} cover={cover} adds={adds || undefined} isWide={isWide}>
+    <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide}>
       {trashed && (
         <Banner>
           <p>This page is in the trash. It is in no list, and its versions are all here.</p>
