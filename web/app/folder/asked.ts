@@ -75,7 +75,12 @@ export function countOf({ view, columns, groups, total, next }: Rows): number | 
 export const isOf = (id: string, { id: own, name }: Column): boolean => id === own || id === `field:${name}`;
 export const columnOf = (columns: readonly Column[], id: string | undefined): Column | undefined => (id === undefined ? undefined : columns.find((one) => isOf(id, one)));
 /** What people read above it. */
-export const calledIn = ({ called, name }: Column): string => (called === name ? nameInWords(name) : called);
+export const calledIn = ({ called, name, isExact }: Column & { isExact?: boolean }): string => (isExact ? name : called === name ? nameInWords(name) : called);
+/** Where two would look the same, both are called as they are written. */
+export function apart(columns: readonly Column[]): Column[] {
+  const words = columns.map((one) => calledIn(one).toLowerCase());
+  return columns.map((one, at) => (words.indexOf(words[at]!) !== words.lastIndexOf(words[at]!) ? { ...one, isExact: true } : one));
+}
 
 /** The name of a sign. The sign itself stands before the name of the page. A colour can be a real property, such as that
  * of a tulip, so it stays: only the server can tell the two apart. */

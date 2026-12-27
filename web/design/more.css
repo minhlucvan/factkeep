@@ -573,3 +573,8 @@ main:has(> #news:not(:empty)) {
   overflow: hidden;
   border-radius: 6px;
 }
+
+/* A link in a line is as high as its letters. This makes it large enough for a finger, and moves nothing. */
+#doc :is(a, .men) {
+  padding-block: 3px;
+}

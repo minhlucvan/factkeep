@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { asksAbout, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
+import { apart, asksAbout, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -15,6 +15,12 @@ const rows = (views: View[], view = ALL): Rows => ({ groups: [], many: 0, month:
 test("a folder without a saved view has the one that the server shows", () => {
   expect(viewsOf(rows([]))).toEqual([ALL]);
   expect(viewsOf(rows([BOARD, ALL]))).toEqual([BOARD, ALL]);
+});
+
+test("two properties that would look the same are called as they are written", () => {
+  const all = apart([column("stock_g", "number"), column("stock-g", "number"), column("stock_left", "number"), column("Kind", "words"), column("sort", "words", { called: "kind" })]);
+  expect(all.map(calledIn)).toEqual(["stock_g", "stock-g", "Stock left", "Kind", "sort"]);
+  expect(all.map(({ name }) => name)).toEqual(["stock_g", "stock-g", "stock_left", "Kind", "sort"]);
 });
 
 test("the address says which view, and what a person changed in it", () => {

@@ -140,7 +140,7 @@ fn a_link_leads_to_the_place_that_it_names() {
     tab.go("/pages?in=shop", &format!("{TEXT} && {}", link("When to pick")));
     clicks(&mut tab, &link("When to pick"));
     tab.until("location.hash !== ''");
-    let at = "getSelection().anchorNode?.parentElement.closest('h1, h2, h3')?.textContent";
+    let at = "[getSelection().anchorNode].map((it) => (it?.nodeType === 3 ? it.parentElement : it)?.closest('h1, h2, h3')?.textContent)[0]";
     tab.until(&format!("document.activeElement === {TEXT} && {at} === 'When to pick'"));
     tab.go("/pages?in=shop", &format!("{TEXT} && {}", link("Readme")));
     clicks(&mut tab, &link("Readme"));
@@ -285,7 +285,7 @@ fn what_others_wrote_is_only_text() {
             tab.run("[...document.querySelectorAll('#doc input[type=checkbox]')].map((it) => it.checked)"),
             json!([true, false])
         );
-        assert_eq!(tab.run("document.querySelectorAll('#doc img, #doc [onclick]').length"), 0);
+        assert_eq!(tab.run("document.querySelectorAll('#doc img:not(.ProseMirror-separator:not([src])), #doc [onclick]').length"), 0);
         // No address leads out of the space, and none runs anything.
         let strays = "[...document.querySelectorAll('a[href]')].map((it) => it.getAttribute('href')).filter((to) => !to.startsWith('/s/') && !to.startsWith('https://example.com/'))";
         assert_eq!(tab.run(strays), json!([]));

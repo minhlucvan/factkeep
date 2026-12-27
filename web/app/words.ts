@@ -13,7 +13,7 @@ export const large = (words: string): string => words.slice(0, 1).toUpperCase() 
 const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
 
 /** The name of a property, as it stands in a file, in words. */
-export const nameInWords = part;
+export const nameInWords = (name: string): string => part(name.replace(/(?<=\p{L})_(?=[\p{L}\p{N}])|(?<=\p{N})_(?=\p{L})/gu, " "));
 
 export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
 

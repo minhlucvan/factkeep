@@ -13,7 +13,7 @@ import { belowOf, calledOf, folderAddress, rowsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
-import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
+import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
@@ -178,7 +178,8 @@ export function Below({ place, title, query }: { place: string; title: string; q
     }
   };
   const shown = held ?? value;
-  const rows = shown && withChanges(shown, changes);
+  const found = shown && withChanges(shown, changes);
+  const rows = found && { ...found, columns: apart(found.columns) };
   const heading = (column: Column, inside: ReactNode) => <Heading column={column} view={view} columns={columns} writes={writes} inside={inside} onView={turn} onChange={async (what) => (await change(what)) !== undefined} />;
   const seen = rows ? columnsIn(rows.columns, view, asked) : [];
   const own = rows && { title, place, rows, columns: seen, more, isAsking, onPut: put, onEdit: (isOn: boolean) => setHeld(isOn ? value : undefined), heading, onMonth: setMonth };
