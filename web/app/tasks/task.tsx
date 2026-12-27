@@ -10,6 +10,7 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { calledOf, taskOf } from "../questions.ts";
+import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { ago, many, nameOf, placeName, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
@@ -184,7 +185,7 @@ function useAct(story: TaskStory) {
       onDone();
       say({ says: isDropped ? "The task is dropped." : "The task is open again." });
       // The box goes away, and the keyboard would go with it.
-      document.getElementById("main")?.focus({ preventScroll: true });
+      toPage();
     } catch (error) {
       tell(whyOf(error));
       space.answers.again(question);

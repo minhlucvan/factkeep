@@ -1,39 +1,4 @@
 /* Sizes and distances of the approved design. */
-.tasks-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 37px;
-  margin-bottom: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.90625rem;
-}
-.tasks-bar > p {
-  flex: 1;
-  min-width: max-content;
-  font-weight: 600;
-}
-.tasks-bar .button.line {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 2px 8px;
-}
-.tasks-bar .button.line .sign {
-  width: 13px;
-  height: 13px;
-}
-.tasks-bar .button.main {
-  min-height: 30px;
-  padding: 3px 12px;
-}
-.task-asks {
-  margin-top: 2px;
-}
-
 .task {
   font-size: 0.9375rem;
 }
@@ -85,7 +50,7 @@
 .boxes b {
   font-weight: 600;
 }
-.boxes .sign {
+.boxes .i {
   width: 14px;
   height: 14px;
   margin-inline-end: 4px;
@@ -215,8 +180,8 @@
 .task-name summary {
   cursor: pointer;
 }
-.page h1 code,
-.line code,
+#page h1 code,
+.lst code,
 .task code {
   padding: 1px 4px;
   border-radius: 4px;

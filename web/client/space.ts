@@ -7,7 +7,8 @@ import { Watchers } from "./watchers.ts";
 import { Refusal, type Wire } from "./wire.ts";
 import { Words } from "./words.ts";
 
-type Kept = { readonly isSaved: boolean; now: () => void; forget: () => void };
+type Kept = { readonly isSaved: boolean; now: () => void; forget: () => void; watch: (tell: () => void) => () => void };
+const SAVED = "saved";
 
 /** All that this tab knows of one space, for one person. */
 export class Space {
@@ -16,7 +17,7 @@ export class Space {
   readonly words = new Words();
   readonly access: Access;
   /** What a person changes on a page and what is saved piece by piece, by page. It outlives the page on the screen. */
-  readonly kept = new Map<Id, Kept>();
+  readonly #kept = new Map<Id, { one: Kept; end: () => void }>();
   isAway = false;
   #news: News | undefined;
   #hasBegun = false;
@@ -42,8 +43,12 @@ export class Space {
       unsaved: () => this.unsaved,
       forget: () => {
         this.words.forget();
-        for (const one of this.kept.values()) one.forget();
-        this.kept.clear();
+        for (const { one, end } of this.#kept.values()) {
+          end();
+          one.forget();
+        }
+        this.#kept.clear();
+        this.#watchers.tell(SAVED);
         this.answers.forget();
         wire.forget();
       },
@@ -58,9 +63,32 @@ export class Space {
 
   /** Does something on the server, and asks again for what it touches. */
   async act<Value>(path: string, body: unknown, touches: readonly string[]): Promise<Value> {
-    const said = await this.#watched(this.#wire.act<Value>(path, body));
-    for (const question of touches) this.answers.again(question);
-    return said;
+    this.#sends(1);
+    try {
+      const said = await this.#watched(this.#wire.act<Value>(path, body));
+      for (const question of touches) this.answers.again(question);
+      return said;
+    } finally {
+      this.#sends(-1);
+    }
+  }
+
+  /** Whether the server has all that this person did here. Words that nobody sent yet are `not all`. */
+  get saved(): "all" | "on its way" | "not all" {
+    if (this.#sending > 0) return "on its way";
+    return this.unsaved ? "not all" : "all";
+  }
+
+  watchSaved(tell: () => void): () => void {
+    const ends = [this.#watchers.add(SAVED, tell), this.words.watchAny(tell)];
+    return () => ends.forEach((end) => end());
+  }
+
+  #sending = 0;
+  #sends(more: 1 | -1): void {
+    const was = this.#sending > 0;
+    this.#sending += more;
+    if (this.#sending > 0 !== was) this.#watchers.tell(SAVED);
   }
 
   /** One page as it is stored, letter by letter. Answers have a mark in the place of what nobody sees, and whoever gives a
@@ -69,9 +97,18 @@ export class Space {
     return (await this.#watched(this.#wire.page(key))).value;
   }
 
+  /** What is saved piece by piece on this page. */
+  keptAt(page: Id): Kept | undefined {
+    return this.#kept.get(page)?.one;
+  }
+  keep(page: Id, one: Kept): void {
+    this.#kept.get(page)?.end();
+    this.#kept.set(page, { one, end: one.watch(() => this.#watchers.tell(SAVED)) });
+  }
+
   /** How much is not saved. */
   get unsaved(): number {
-    return (this.words.isEmpty ? 0 : 1) + [...this.kept.values()].filter((one) => !one.isSaved).length;
+    return (this.words.isEmpty ? 0 : 1) + [...this.#kept.values()].filter(({ one }) => !one.isSaved).length;
   }
 
   /** Calls when the server is away or back, and when this person may no longer read, or may again. */

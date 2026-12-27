@@ -22,7 +22,7 @@ const MAY_USE: &[(&str, &[&str], &[&str])] = &[
     // Only builders see these two.
     ("sample", &["design"], &["react", "react-dom"]),
     ("trial", &[], &["react", "react-dom", "@base-ui/react", "@tiptap/core", "@tiptap/pm"]),
-    ("", &[], &["vite", "vitest", "@vitejs/plugin-react"]),
+    ("", &["design/rem"], &["vite", "vitest", "@vitejs/plugin-react"]),
 ];
 const EDITOR: &str = "app/page/editor/";
 const FOR_THE_EDITOR: &[&str] = &["@tiptap/core", "@tiptap/pm"];
@@ -799,6 +799,8 @@ mod tests {
         }
         passes(direction, "web/node_modules/react/index.js", "module.exports = {};");
         passes(direction, "web/vite.config.ts", "import react from \"@vitejs/plugin-react\";");
+        passes(direction, "web/vite.config.ts", "import { inRem } from \"./design/rem.ts\";");
+        fails(direction, "web/vite.config.ts", 1, "import { Tile } from \"./design/tile.tsx\";", "`design/tile.tsx`");
         assert_eq!(found(direction, &[("README.md", "")]), [""; 0], "no `web` folder yet");
     }
 

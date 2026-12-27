@@ -9,7 +9,7 @@ use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
 const EVIL: &str = "<img src=x onerror=window.broken.push(1)>";
-const NAMES: &str = "[...document.querySelectorAll('.folder :is(.table tbody th a, .folder-card a, .line .about > a:first-child)')].map((it) => it.innerText.trim())";
+const NAMES: &str = "[...document.querySelectorAll('.coll :is(.grid2 tbody th a, .card b a, .lst b > a)')].map((it) => it.innerText.trim())";
 const TABLE: &str = "/pages?in=teas";
 
 fn tea(key: &str, title: &str, front: &str) -> Value {
@@ -62,7 +62,7 @@ impl Tab {
 
     #[track_caller]
     fn press_button(&mut self, name: &str) {
-        self.press_in(".folder button, .folder-bar a, .dialog button, .toast button", name);
+        self.press_in(".coll button, .vbar a, .dialog button, .toast button", name);
     }
 
     /// Opens a menu and chooses one thing after the other.
@@ -96,18 +96,15 @@ impl Tab {
 
 fn cell(title: &str, name: &str) -> String {
     format!(
-        "[...document.querySelectorAll('.folder .held')].find((it) => it.ariaLabel.startsWith('{name} of {title}:'))"
+        "[...document.querySelectorAll('.coll .held')].find((it) => it.ariaLabel.startsWith('{name} of {title}:'))"
     )
 }
 
 fn group(name: &str) -> String {
-    format!(
-        "[...document.querySelectorAll('.folder-board section')].find((it) => it.ariaLabel === {})",
-        json!(name)
-    )
+    format!("[...document.querySelectorAll('.board .bcol')].find((it) => it.ariaLabel === {})", json!(name))
 }
 
-const BOX: &str = "document.querySelector('.folder td :is(input, textarea)')";
+const BOX: &str = "document.querySelector('.coll td :is(input, textarea)')";
 
 #[test]
 #[ignore = "it needs a browser"]
@@ -131,24 +128,23 @@ fn a_folder_is_a_table_and_a_value_changes_where_it_stands() {
     ] {
         has(&heard, wanted);
     }
-    let heads =
-        tab.run("[...document.querySelectorAll('.folder thead th')].map((it) => it.innerText.trim())");
+    let heads = tab.run("[...document.querySelectorAll('.coll thead th')].map((it) => it.innerText.trim())");
     assert_eq!(heads, json!(["Name", "Kind", "Left", "Tested", "Sold", "Note", "Constructor"]));
-    let signs = tab.run("[document.querySelectorAll('.folder thead th svg').length, document.querySelectorAll('.folder tbody th .tile').length]");
+    let signs = tab.run("[document.querySelectorAll('.coll thead th svg').length, document.querySelectorAll('.coll tbody th .glyph').length]");
     assert_eq!(signs, json!([6, 4]), "each heading and each page has its sign");
     let lines = tab.run(
         "(() => {
            const edges = (row) => [...row.children].map((it) => [Math.round(it.getBoundingClientRect().right), getComputedStyle(it).borderRightWidth]);
-           const [head, ...rows] = document.querySelectorAll('.folder tr');
+           const [head, ...rows] = document.querySelectorAll('.coll tr');
            return rows.every((row) => JSON.stringify(edges(row)) === JSON.stringify(edges(head))) && edges(head).slice(0, -1).every(([, width]) => width === '1px');
          })()",
     );
     assert_eq!(lines, json!(true), "lines of one pixel at the same place in the heading and in each row");
     assert_eq!(tab.run("[document.querySelectorAll('#main img').length, window.broken]"), json!([0, []]));
-    tab.until("document.querySelector('.folder').innerText.includes('in Old')");
+    tab.until("document.querySelector('.coll').innerText.includes('in Old')");
 
     // A property can have a name that every object knows, and a link has the title of its page.
-    tab.until("document.querySelector('.folder tbody tr:nth-child(2)').innerText.trim().endsWith('Zhu')");
+    tab.until("document.querySelector('.coll tbody tr:nth-child(2)').innerText.trim().endsWith('Zhu')");
 
     // With Escape it stays, and with Enter no other byte changes.
     tab.run(&format!("{}.click()", cell("Zhu", "Left")));
@@ -204,9 +200,9 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     let (mut tab, _) = some_teas();
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
     // The menu goes a step deeper, and the keyboard with it.
-    let edge = "[...document.querySelectorAll('.folder button')].find((it) => it.innerText === 'Properties').getBoundingClientRect().right";
+    let edge = "[...document.querySelectorAll('.coll button')].find((it) => it.innerText === 'Properties').getBoundingClientRect().right";
     let closed = tab.run(edge);
-    let end = tab.run("document.querySelector('.folder-bar').getBoundingClientRect().right");
+    let end = tab.run("document.querySelector('.vbar').getBoundingClientRect().right");
     assert_eq!(closed, end, "the buttons stand at the right");
     tab.press_button("Filter");
     tab.until("document.querySelectorAll('[role=menuitem]').length === 6");
@@ -228,12 +224,11 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.choose("Sort", &["Left", "Left"]);
     tab.closes_menu();
     tab.lists(&["Keemun", "Assam"]);
-    let shown = tab.run("document.querySelector('.folder-asked').innerText");
-    for words in ["Left is more than 100", "Sorted by Left, largest first", "Only you see this view so far."]
-    {
+    let shown = tab.run("document.querySelector('.fbar').innerText");
+    for words in ["Left is more than 100", "Sorted by Left down", "Only you see this view so far."] {
         assert!(shown.as_str().unwrap().contains(words), "{shown}");
     }
-    assert_eq!(tab.run("document.querySelector('.folder-find').innerText"), "2 of 4 pages");
+    assert_eq!(tab.run("document.querySelector('.lfind').innerText"), "2 of 4 pages");
 
     // Whoever opens this address sees the same, and nothing was saved.
     let address = tab.run("location.pathname + location.search");
@@ -243,17 +238,17 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.press_button("Only where Left is more than 100");
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
     tab.press_button("Undo the changes");
-    tab.until("!document.querySelector('.folder-asked')");
+    tab.until("!document.querySelector('.fbar')");
 
     tab.choose("Filter", &["Kind", "black"]);
     tab.until(&format!("{NAMES}.length === 3"));
     tab.choose("Properties", &["Sold"]);
     tab.closes_menu();
     tab.until(
-        "![...document.querySelectorAll('.folder thead th')].some((it) => it.innerText.trim() === 'Sold')",
+        "![...document.querySelectorAll('.coll thead th')].some((it) => it.innerText.trim() === 'Sold')",
     );
     tab.press_button("Save for everybody");
-    tab.until("!document.querySelector('.folder-asked')?.innerText.includes('Only you')");
+    tab.until("!document.querySelector('.fbar')?.innerText.includes('Only you')");
     tab.go(TABLE, &format!("{NAMES}.length === 3"));
 
     // A page that leaves the view does not take the box with it in which someone writes.
@@ -278,13 +273,13 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.until("document.activeElement.matches('.dialog input')");
     tab.writes_into("document.querySelector('.dialog input')", "By kind");
     tab.browser.press(&["Enter"]);
-    tab.until("[...document.querySelectorAll('.folder-bar nav > *')].map((it) => it.innerText.trim()).join() === 'All,By kind,'");
+    tab.until("[...document.querySelectorAll('.vbar nav > *')].map((it) => it.innerText.trim()).join() === 'All,By kind,'");
     let here = tab.run("location.pathname + location.search");
     tab.go(here.as_str().unwrap(), &group("black"));
     tab.choose("By kind", &["Remove this view"]);
-    tab.until("document.querySelector('.folder-bar nav').innerText.trim() === 'All'");
+    tab.until("document.querySelector('.vbar nav').innerText.trim() === 'All'");
     tab.press_in(".toast button", "Undo");
-    tab.until("document.querySelector('.folder-bar nav').innerText.includes('By kind')");
+    tab.until("document.querySelector('.vbar nav').innerText.includes('By kind')");
     tab.ends_clean();
 }
 
@@ -324,7 +319,7 @@ fn a_board_cards_a_list_and_a_calendar() {
         "(() => {{
            const data = new DataTransfer();
            const drag = (it, kind) => it.dispatchEvent(new DragEvent(kind, {{ bubbles: true, cancelable: true, dataTransfer: data }}));
-           drag([...document.querySelectorAll('.folder-card')].find((it) => it.innerText.includes('Keemun')), 'dragstart');
+           drag([...document.querySelectorAll('.card')].find((it) => it.innerText.includes('Keemun')), 'dragstart');
            return new Promise((done) => setTimeout(() => {{ drag({0}, 'dragover'); drag({0}, 'drop'); done(null); }}, 50));
          }})()",
         group("green")
@@ -334,33 +329,28 @@ fn a_board_cards_a_list_and_a_calendar() {
     tab.run("window.before = location.search");
 
     tab.choose("All", &["Calendar"]);
-    tab.until("document.querySelector('.folder-month h2')?.innerText === 'February 2026'");
-    assert_eq!(
-        tab.run("[...document.querySelectorAll('.folder-days a')].map((it) => it.innerText)"),
-        json!(["Zhu"])
-    );
+    tab.until("document.querySelector('.calh h2')?.innerText === 'February 2026'");
+    assert_eq!(tab.run("[...document.querySelectorAll('.cal a')].map((it) => it.innerText)"), json!(["Zhu"]));
     tab.press_button("Month before");
-    tab.until("document.querySelector('.folder-month h2').innerText === 'January 2026' && document.querySelector('.folder-days').innerText.includes('Assam')");
+    tab.until("document.querySelector('.calh h2').innerText === 'January 2026' && document.querySelector('.cal').innerText.includes('Assam')");
     assert!(
-        tab.run("document.querySelector('.folder-group').innerText")
+        tab.run("document.querySelector('.coll section.lst').innerText")
             .as_str()
             .unwrap()
             .starts_with("Without Tested 2")
     );
     tab.choose("All", &["Cards"]);
-    tab.until(&format!(
-        "document.querySelectorAll('.folder-cards .cover').length === 4 && {NAMES}.length === 4"
-    ));
+    tab.until(&format!("document.querySelectorAll('.gal .g').length === 4 && {NAMES}.length === 4"));
     tab.choose("All", &["List"]);
-    tab.until("document.querySelectorAll('.folder li.line').length === 4");
+    tab.until("document.querySelectorAll('.coll .lst > li').length === 4");
     tab.choose("Group", &["Kind"]);
-    tab.until("document.querySelectorAll('.folder-group h3').length === 2");
+    tab.until("document.querySelectorAll('.coll section.lst h3').length === 2");
     assert_eq!(
-        tab.run("[...document.querySelectorAll('.folder-group h3')].map((it) => it.innerText)"),
+        tab.run("[...document.querySelectorAll('.coll section.lst h3')].map((it) => it.innerText)"),
         json!(["black 2", "green 2"])
     );
     tab.press_button("Undo the changes");
-    tab.until("document.querySelector('.folder table')");
+    tab.until("document.querySelector('.coll table')");
     tab.ends_clean();
 }
 
@@ -393,7 +383,7 @@ fn a_page_has_its_own_text_above_what_lies_in_it() {
     assert!(shown.contains("Write in this page"), "{shown}");
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
     let is_above =
-        "document.querySelector('.page-text').compareDocumentPosition(document.querySelector('.folder')) & 4";
+        "document.querySelector('.page-text').compareDocumentPosition(document.querySelector('.coll')) & 4";
     assert_eq!(tab.run(is_above), 4);
     tab.lists(&["Assam", "Odd", "Keemun", "Zhu"]);
     let links = tab.run("[...document.querySelectorAll('.page-text a')].map((it) => it.href)");
@@ -412,10 +402,10 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.until("document.activeElement.matches('.dialog input')");
     tab.writes_into("document.querySelector('.dialog input')", "Stock");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('.folder thead').innerText.includes('Stock')");
+    tab.until("document.querySelector('.coll thead').innerText.includes('Stock')");
     assert!(tab.text_of("teas/zhu").contains("left: 90"), "the page keeps its word");
     tab.choose("Stock", &["Move left"]);
-    tab.until("document.querySelectorAll('.folder thead th')[1].innerText.trim() === 'Stock'");
+    tab.until("document.querySelectorAll('.coll thead th')[1].innerText.trim() === 'Stock'");
     tab.choose("Stock", &["Sort, largest first"]);
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
     tab.choose("Stock", &["Change what it holds", "Words"]);
@@ -423,14 +413,14 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.press_in(".toast button", "Undo");
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
     tab.press_button("Save for everybody");
-    tab.until("!document.querySelector('.folder-asked').innerText.includes('Only you')");
+    tab.until("!document.querySelector('.fbar').innerText.includes('Only you')");
     tab.choose("Stock", &["Remove"]);
     tab.press_button("Remove it");
-    tab.until("document.querySelector('.folder [role=note]')?.innerText.includes('Stock')");
+    tab.until("document.querySelector('.coll [role=note]')?.innerText.includes('Stock')");
     assert_eq!(tab.run(&format!("{NAMES}.length")), 0, "no rows look like the answer");
     tab.press_button("Show the pages without it");
     tab.until(&format!(
-        "{NAMES}.length === 4 && document.querySelector('.folder').innerText.includes('Without what is gone.')"
+        "{NAMES}.length === 4 && document.querySelector('.coll').innerText.includes('Without what is gone.')"
     ));
     assert!(tab.text_of("teas/zhu").contains("left: 90"));
     tab.ends_clean();
@@ -474,7 +464,7 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
             for view in ["All", "By+kind", "Days", "Lines", "Cards"] {
                 tab.go(
                     &format!("/pages?in=teas&view={view}"),
-                    "document.querySelector('.folder :is(table, .folder-board, .folder-days, li.line, .cover)')",
+                    "document.querySelector('.coll :is(table, .board, .cal, .lst > li, .gal)')",
                 );
                 let found = tab.run(READ);
                 assert_eq!(found["wrong"], json!([]), "{view}, {scheme}, {width}");
@@ -487,14 +477,14 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     let who = tab.door.folder().key(&address, "people/bo", "read").1;
     tab.door.sign_in_with(&who);
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
-    let has_none = "!document.querySelector('.folder .held') && ![...document.querySelectorAll('.folder button')].some((it) => ['Add a view', 'Save for everybody'].includes(it.ariaLabel ?? it.innerText))";
+    let has_none = "!document.querySelector('.coll .held') && ![...document.querySelectorAll('.coll button')].some((it) => ['Add a view', 'Save for everybody'].includes(it.ariaLabel ?? it.innerText))";
     assert_eq!(tab.run(has_none), json!(true), "nothing to change");
     tab.choose("Sort", &["Left"]);
     tab.closes_menu();
     tab.lists(&["Odd", "Zhu", "Assam", "Keemun"]);
     assert_eq!(tab.run(has_none), json!(true), "nothing to save");
     tab.press_button("Undo the changes");
-    tab.until("!document.querySelector('.folder-asked')");
+    tab.until("!document.querySelector('.fbar')");
     tab.ends_clean();
 }
 
@@ -526,17 +516,17 @@ fn five_thousand_pages_are_there_within_a_second() {
         &mut tab,
         "the first pages",
         &format!(
-            "{NAMES}.includes('Tea 0') && document.querySelector('.folder-find').innerText.includes('5,000 pages')"
+            "{NAMES}.includes('Tea 0') && document.querySelector('.lfind').innerText.includes('5,000 pages')"
         ),
     );
     assert_eq!(tab.run(&format!("{NAMES}.length <= 100")), json!(true), "not all at once");
-    let find = "document.querySelector('.folder-find input')";
+    let find = "document.querySelector('.lfind input')";
     tab.writes_into(find, "tea 4321");
     within(
         &mut tab,
         "one page",
         &format!(
-            "{NAMES}.join() === 'Tea 4321' && document.querySelector('.folder-find').innerText.includes('1 of 5,000 pages')"
+            "{NAMES}.join() === 'Tea 4321' && document.querySelector('.lfind').innerText.includes('1 of 5,000 pages')"
         ),
     );
     assert_eq!(tab.run(&format!("document.activeElement === {find}")), json!(true));
@@ -635,8 +625,7 @@ fn pictures_of_folders() {
             ("long-table", "/pages?in=buying/suppliers"),
             ("long-table-table", "/pages?in=buying/suppliers&view=Table"),
         ] {
-            let ready =
-                "document.querySelector('.folder :is(table, .folder-board, .folder-days, li.line, .cover)')";
+            let ready = "document.querySelector('.coll :is(table, .board, .cal, .lst > li, .gal)')";
             shot(&mut tab, &folder, name, look, at, ready, "0");
         }
         shot(
@@ -645,12 +634,12 @@ fn pictures_of_folders() {
             "products",
             look,
             "/pages?in=buying/products",
-            "document.querySelector('.folder table')",
+            "document.querySelector('.coll table')",
             "0",
         );
         for (name, menu) in [("menu-view", "All"), ("menu-filter", "Filter"), ("menu-heading", "Price")] {
             let open = format!(
-                "[...document.querySelectorAll('.folder button')].find((it) => it.innerText.trim() === '{menu}').click()"
+                "[...document.querySelectorAll('.coll button')].find((it) => it.innerText.trim() === '{menu}').click()"
             );
             shot(&mut tab, &folder, name, look, "", "", &open);
             tab.browser.press(&["Escape"]);

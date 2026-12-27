@@ -67,9 +67,8 @@ export const isPageSign = (name: string): name is PageSign => Object.hasOwn(PAGE
 
 /** It is never the only word for something, so a screen reader passes over it. */
 export function Sign({ name }: { name: SignName }) {
-  // `i` is its name in the approved design. `sign` goes when the last screen has the style of the design.
   return (
-    <svg className="sign i" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
       <path d={SIGNS[name]} />
     </svg>
   );

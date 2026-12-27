@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, PageSaved, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, PageSaved, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -140,6 +140,9 @@ const samples = /* samples */ {
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1
+  },
+  "versions": {
+    "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [
@@ -562,6 +565,7 @@ const samples = /* samples */ {
   nameless: Computer;
   places: Places;
   found: Found;
+  versions: Versions;
   favourites: Favourites;
   spaces: Spaces;
   made: SpaceMade;

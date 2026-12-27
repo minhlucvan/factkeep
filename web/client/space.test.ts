@@ -1,3 +1,4 @@
+import { Watchers } from "./watchers.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Tab } from "./news.ts";
@@ -12,7 +13,10 @@ afterEach(() => {
   for (const one of open.splice(0)) one.close();
 });
 
-const kept = (isSaved: boolean) => ({ isSaved, now: vi.fn(), forget: vi.fn() });
+const kept = (isSaved: boolean) => {
+  const watchers = new Watchers();
+  return { isSaved, now: vi.fn(), forget: vi.fn(), watch: (tell: () => void) => watchers.add("", tell), tell: () => watchers.tell("") };
+};
 const ana = { workspace: "tea", title: "Tea", name: "people/ana", role: "manage" } as Me;
 
 /** A tab, and a server with an open line, on which it says what is `written`. */
@@ -212,7 +216,15 @@ test("whoever is taken out of the space sees nothing of it", async () => {
 test("what is saved piece by piece counts while it is not saved, and is forgotten with the space", async () => {
   const { now, space } = tab();
   const [saved, open] = [kept(true), kept(false)];
-  space.kept.set("p-1", saved).set("p-2", open);
+  const heard: string[] = [];
+  space.watchSaved(() => heard.push(space.saved));
+  space.keep("p-1", saved);
+  space.keep("p-2", open);
+  expect(space.saved, "nobody reads “Saved” while a text waits").toBe("not all");
+  open.isSaved = true;
+  open.tell();
+  expect(heard).toEqual(["all"]);
+  open.isSaved = false;
   expect(space.unsaved).toBe(1);
   expect(await space.access.unsaved()).toBe(1);
   now.left = true;
@@ -220,4 +232,24 @@ test("what is saved piece by piece counts while it is not saved, and is forgotte
   expect(space.access.state).toEqual({ is: "left", why: "no longer in", lost: 1 });
   expect([saved.forget, open.forget].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
   expect(space.unsaved).toBe(0);
+});
+
+test("whoever looks hears when all of their changes are on the server", async () => {
+  const { space, now } = tab();
+  const heard: string[] = [];
+  const end = space.watchSaved(() => heard.push(space.saved));
+  expect(space.saved).toBe("all");
+  const [one, two] = [space.act("/v1/x", {}, []), space.act("/v1/x", {}, [])];
+  expect(space.saved).toBe("on its way");
+  await Promise.all([one, two]);
+  expect([space.saved, ...heard]).toEqual(["all", "on its way", "all"]);
+  // Words that nobody sent are not saved, and only the first letter and the last one change that.
+  for (const words of ["Y", "Yes", ""]) space.words.type("tea", "answer", words);
+  expect(heard.slice(2)).toEqual(["not all", "all"]);
+  now.who = null;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
+  expect(space.saved, "what the server refused is not on its way any more").toBe("all");
+  end();
+  space.words.type("tea", "answer", "More");
+  expect(heard).toHaveLength(6);
 });

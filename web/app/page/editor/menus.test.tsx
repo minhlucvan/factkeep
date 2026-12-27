@@ -131,7 +131,7 @@ test("the menus have the elements of the design, and say what they are", () => {
   const spot = { left: 0, top: 0, bottom: 0 };
   const offers = renderToStaticMarkup(<Offers name="Blocks" id="x" lines={BLOCKS.slice(0, 2)} at={1} spot={spot} onChoose={() => {}} />);
   expect(offers).toMatch(/^<div id="sug" class="menu" role="listbox" aria-label="Blocks">/);
-  expect(offers).toContain(`id="${optionId("x", "h1")}" role="option" aria-selected="true" tabindex="-1"><svg class="sign i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M12 6v12M4 12h8M17 10l3-2v10"></path></svg><span>Heading 1<small>Large</small></span></button>`);
+  expect(offers).toContain(`id="${optionId("x", "h1")}" role="option" aria-selected="true" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M12 6v12M4 12h8M17 10l3-2v10"></path></svg><span>Heading 1<small>Large</small></span></button>`);
   expect(offers.match(/aria-selected="true"/g)).toHaveLength(1);
   const menu = renderToStaticMarkup(<Choices name="This block" lines={[{ id: "a", name: "A" }, "between"]} spot={spot} onChoose={() => {}} onClose={() => {}} />);
   expect(menu).toBe('<div class="menu"><div class="l" role="menu" aria-label="This block"><button type="button" role="menuitem" tabindex="-1"><span>A</span></button><hr/></div></div>');

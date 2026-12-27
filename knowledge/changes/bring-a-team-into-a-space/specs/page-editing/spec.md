@@ -55,7 +55,7 @@ The app SHALL call a person, an agent and a folder as people do, and mark which 
 - **THEN** the person is called Ana, the agent ana with the mark of an agent, and a press on it shows `agents/ana`
 
 ### Requirement: The side stays calm
-The list at the side SHALL stay in sight while a page moves. An open folder SHALL show its first pages, and more when a person asks. What a person seldom needs MUST stay closed until they open it.
+The list at the side SHALL stay in sight while a page moves, and all of it SHALL move by itself. An open folder SHALL show its first pages, and more when a person asks. What a person seldom needs MUST stay closed until they open it.
 
 #### Scenario: A folder with many pages is open
 - **GIVEN** a folder of 78 pages between two others
@@ -65,7 +65,7 @@ The list at the side SHALL stay in sight while a page moves. An open folder SHAL
 #### Scenario: Someone looks for a page far down at the side
 - **GIVEN** a list at the side that is longer than the window
 - **WHEN** a person moves it to its end, with the pointer or with the keyboard
-- **THEN** Today, the journal and the people are still in sight, and none of them covers the page that has the keyboard
+- **THEN** all of the list moves, up to the trash, and what has the keyboard is always in sight and covered by nothing
 
 ### Requirement: A page has a face
 Each page SHALL have a sign above its title, and the same one at the side. It says what the page is, or it is the one that the field `icon` of the page names. Only signs that the app or a font has MUST be drawn, and nothing is loaded for one.

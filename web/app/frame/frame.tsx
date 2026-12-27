@@ -48,19 +48,19 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
   return (
     <SideContext value={context}>
       <FinderContext value={find}>
-        <div className={isShown && !isNarrow ? "frame sided" : "frame"}>
-          {isShown && (
-            <div
-              ref={side}
-              className="side"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && context.isAbove) hide();
-              }}
-            >
-              {context.isAbove && <div className="beside" onClick={hide} />}
-              <SideList onHide={hide} onFind={() => find()} />
-            </div>
-          )}
+        {isShown && (
+          <div
+            ref={side}
+            className="side"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && context.isAbove) hide();
+            }}
+          >
+            {context.isAbove && <div className="beside" onClick={hide} />}
+            <SideList onHide={hide} onFind={() => find()} />
+          </div>
+        )}
+        <main id="main">
           <div id="news" role="status">
             {news && (
               <>
@@ -74,7 +74,7 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
             )}
           </div>
           {children}
-        </div>
+        </main>
         <Finding key={finding.turn} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />
       </FinderContext>
     </SideContext>

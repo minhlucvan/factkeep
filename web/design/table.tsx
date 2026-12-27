@@ -4,7 +4,7 @@ import { Sign, type SignName } from "./signs.tsx";
 import { Tile, type Look } from "./tile.tsx";
 
 export type TableColumn = { id: string; name: string; sign: SignName; isNumber?: boolean };
-/** `says` stands small behind the name. */
+/** `says` stands small below the name. */
 export type TableRow = { id: string; look: Look; name: ReactNode; says?: ReactNode; href: string; cells: Record<string, ReactNode> };
 
 /** Pages with their properties. `name` says what they are, for a screen reader. `heading` draws what stands above a column,
@@ -12,21 +12,23 @@ export type TableRow = { id: string; look: Look; name: ReactNode; says?: ReactNo
 export function Table({ name, first, columns, rows, heading, onOpen }: { name: string; first: string; columns: readonly TableColumn[]; rows: readonly TableRow[]; heading?: (column: TableColumn, inside: ReactNode) => ReactNode; onOpen: (id: string, event: MouseEvent) => void }) {
   return (
     // It can be wider than the page. Whoever has only keys moves it with the arrows.
-    <div className="table" role="region" aria-label={name} tabIndex={0}>
-      <table>
+    <div className="tw2" role="region" aria-label={name} tabIndex={0}>
+      <table className="grid2">
         <thead>
           <tr>
-            <th scope="col">{first}</th>
+            <th scope="col">
+              <span>{first}</span>
+            </th>
             {columns.map((column) => {
               const inside = (
-                <span>
+                <>
                   <Sign name={column.sign} />
                   {column.name}
-                </span>
+                </>
               );
               return (
-                <th scope="col" key={column.id} className={heading && "pressed"}>
-                  {heading?.(column, inside) ?? inside}
+                <th scope="col" key={column.id}>
+                  {heading?.(column, inside) ?? <span>{inside}</span>}
                 </th>
               );
             })}
@@ -36,14 +38,14 @@ export function Table({ name, first, columns, rows, heading, onOpen }: { name: s
           {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row">
-                <a href={row.href} onClick={(event) => onOpen(row.id, event)}>
+                <a className="nm" href={row.href} onClick={(event) => onOpen(row.id, event)}>
                   <Tile look={row.look} />
-                  {row.name}
+                  <span>{row.name}</span>
                 </a>
                 {row.says}
               </th>
               {columns.map((column) => (
-                <td key={column.id} className={column.isNumber ? "number" : undefined}>
+                <td key={column.id} className={column.isNumber ? "num" : undefined}>
                   {row.cells[column.id]}
                 </td>
               ))}

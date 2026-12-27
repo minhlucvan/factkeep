@@ -5,6 +5,8 @@ import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
+import { Table } from "../../design/table.tsx";
+import { Views } from "../../design/views.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
@@ -15,15 +17,25 @@ import { New } from "./new.tsx";
 import "./people.css";
 
 /** Everyone in the space, what they may do here, and what they do now. */
-export function People() {
+export function People({ isTable }: { isTable: boolean }) {
   const { all, hasAdmin, why } = useEveryone();
   const { me } = useSpace();
   const { link } = useGoing();
   const isManager = me.role === "manage";
   return (
     <Page look={LOOKS.people} title="People and agents" isWide>
-      {all && <New all={all} hasAdmin={hasAdmin} />}
-      {all ? (
+      <div className="coll">
+        <Views
+          all={[
+            { name: "All", sign: "list", isShown: !isTable, ...link("/people") },
+            { name: "Table", sign: "table", isShown: isTable, ...link("/people?view=table") },
+          ]}
+        >
+          {all && <New all={all} hasAdmin={hasAdmin} />}
+        </Views>
+      {all && isTable ? (
+        <AsTable all={all} hasAdmin={hasAdmin} />
+      ) : all ? (
         <Lines label="People and agents">
           {all.map((one) => (
             <Line
@@ -32,14 +44,40 @@ export function People() {
               name={<bdi>{nameOf(one.name)}</bdi>}
               {...link(pageOf(one.name))}
               beside={isAgent(one.name) ? <AboutAgent one={one} hasAdmin={hasAdmin} /> : <AboutPerson one={one} isMe={one.name === me.name} isManager={isManager} />}
-              says={one.line?.job && <p>{one.line.job}</p>}
+              says={one.line?.job && <span className="w">{one.line.job}</span>}
             />
           ))}
         </Lines>
       ) : (
         <Waiting why={why} />
       )}
+      </div>
     </Page>
+  );
+}
+
+/** What each of them is and may do, below each other, so that one can compare. */
+function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) {
+  const { link } = useGoing();
+  const wayTo = (name: string) => link(pageOf(name));
+  return (
+    <Table
+      name="People and agents"
+      first="Name"
+      columns={[
+        { id: "kind", name: "Kind", sign: "choice" },
+        { id: "now", name: "Now", sign: "clock" },
+        { id: "may", name: "May", sign: "text" },
+      ]}
+      rows={all.map((one) => ({
+        id: one.name,
+        look: isAgent(one.name) ? LOOKS.agent : LOOKS.person,
+        name: <bdi>{nameOf(one.name)}</bdi>,
+        href: wayTo(one.name).href,
+        cells: { kind: <span>{isAgent(one.name) ? <Label tone="teal">Agent</Label> : <Label tone="blue">Person</Label>}</span>, now: <span>{isAgent(one.name) && <Standing one={one} hasAdmin={hasAdmin} />}</span>, may: <span>{may(one)}</span> },
+      }))}
+      onOpen={(name, event) => wayTo(name).onOpen(event)}
+    />
   );
 }
 
@@ -69,7 +107,8 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
   const [work] = works?.works ?? [];
   if (work && works) {
     return (
-      <span className="running">
+      <span className="run">
+        <i />
         <span>
           Works on{" "}
           <a {...own(link(`/t/${work.task.replace(/^sys\/tasks\//, "")}`))}>

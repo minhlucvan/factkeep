@@ -66,6 +66,8 @@ fn answers(server: &Server, key: &str) -> Value {
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),
         "saved": ask("POST", "/api/page/save", &same).is(200).json(),
+        // Before the page changes below.
+        "versions": ask("GET", "/v1/page/versions?key=teas/zhu", &Value::Null).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })

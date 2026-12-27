@@ -4,24 +4,9 @@
   align-items: center;
   gap: 4px 8px;
   /* The words begin where those of all other lines do. */
-  margin: -4px 0 -4px -8px;
+  margin: -5px 0 -5px -8px;
 }
-.running a {
+.run a {
   padding-block: 3px;
   color: inherit;
-}
-/* The views of the list come to the left of it. */
-.list-bar {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  min-height: 37px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-.list-bar .button {
-  min-height: 0;
-  padding: 4px 12px;
-  border: 0;
-  font-size: 0.90625rem;
 }

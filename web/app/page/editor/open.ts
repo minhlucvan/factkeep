@@ -17,7 +17,7 @@ const storedAs = ({ version, doc, links, links_unknown }: Text): Stored => {
  * `space.asStored`, and has a `doc`. */
 export function writingOf(space: Space, which: Which, page: Text): Writing {
   const id = idOf(which);
-  const before = space.kept.get(id);
+  const before = space.keptAt(id);
   if (before instanceof Writing && !before.isSaved) {
     before.heard(storedAs(page));
     return before;
@@ -26,7 +26,7 @@ export function writingOf(space: Space, which: Which, page: Text): Writing {
     save: async (saw, left) => storedAs(await space.act<PageSaved>("/api/page/save", { key: which.key, ...(saw > 0 && { saw }), left }, [])),
     read: async () => storedAs(await space.asStored(which.key)),
   });
-  space.kept.set(id, writing);
+  space.keep(id, writing);
   return writing;
 }
 

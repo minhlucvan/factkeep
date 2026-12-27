@@ -28,8 +28,8 @@
     const contrast = (two + 0.05) / (one + 0.05);
     if (contrast < 4.5) wrong.push(`"${node.data.trim().slice(0, 30)}" has ${contrast.toFixed(2)} to 1`);
   }
-  const wide = document.documentElement;
-  if (wide.scrollWidth > wide.clientWidth) wrong.push(`the page is ${wide.scrollWidth} wide, of ${wide.clientWidth}`);
+  // In the app only the page beside the list moves, and the window never does.
+  for (const wide of [document.documentElement, document.getElementById("scroll")].filter(Boolean)) if (wide.scrollWidth > wide.clientWidth) wrong.push(`the page is ${wide.scrollWidth} wide, of ${wide.clientWidth}`);
   for (const element of document.querySelectorAll("a, button, input, [role=menuitem], [role=option]")) {
     if (!inSight(element)) continue;
     const { width, height } = element.getBoundingClientRect();
