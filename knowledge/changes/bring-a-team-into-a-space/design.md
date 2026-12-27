@@ -69,6 +69,8 @@ Added on 28 December 2026, by the lead. The program is the only one that sees bo
 
 **What is told,** after a round that ended, and never after a try: `POST /v1/do/folder.round` with the rule and its version, `upto` (the commit up to which the program had read the space), and `apart`: the addresses of the pages that are not the same as their file. No path, no reason and no file without a page is sent. The time is that of the server.
 
+**The server keeps ids, and no address.** It asks which page stood at each address at `upto`, and keeps its id. A page can move after the round without a new version. By address it would then say `same` though it was apart, and another page that comes to the address would get its word. An address that names nothing at `upto` is dropped without a word, with one exception: **a page that this round itself made** came after `upto`. If its first version stands at this address and came from this folder, its id is kept. Else it would say `same` while its file waits.
+
 - **`apart` is not the rest of the number `in_step`.** That number counts a file as the same if it was once, also if it is held back now. `apart` has every page whose file waits, is held back, moved during the round, or is only suggested.
 - **Up to 1,000 addresses.** With more, `cut` is said, and then no page of this folder says that it is in step.
 - **How often:** at once if something is other than before, else every five minutes.
@@ -82,9 +84,9 @@ Added on 28 December 2026, by the lead. The program is the only one that sees bo
 
 | `is` | When |
 | --- | --- |
-| `same` | the round had read this version, or this version came from the folder, and the page is not in `apart` |
+| `same` | the round had read this version, or this version came from the folder, and the page is not in `apart` and stands where it stood |
 | `apart` | the page is in `apart`. What to do stands in `factkeep folder status NAME` |
-| `changed` | the page has a newer version, which the round had not read |
+| `changed` | the page has a newer version, which the round had not read, or it moved after the round: its file still lies at the old place. This counts before `apart` |
 
 `silent` is said beside it if the round is more than an hour ago. The page then has no green dot, says since when, and gives the command that starts the program again. If there is no line, if it was cut, or if another version of the rule counts now, there is no `round` at all.
 

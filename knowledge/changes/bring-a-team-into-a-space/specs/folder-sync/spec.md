@@ -132,6 +132,20 @@ A page from a folder SHALL say which file it is and whether both are in step. A 
 - **WHEN** a person changes a page in the space, and opens it before the next round
 - **THEN** it does not say that it is in step, and says it again after that round
 
+#### Scenario: A page that was apart moves
+- **GIVEN** a finished round that left the file of a page alone
+- **WHEN** somebody moves this page, which makes no new version of its text
+- **THEN** it never says that it is in step before the next round, and says that it changed
+
+#### Scenario: Another page comes to the address
+- **GIVEN** a page that was not the same as its file, and that moved away after the round
+- **WHEN** another page comes to its old address
+- **THEN** the other page gets nothing of what the round said about the first
+
+#### Scenario: A page that the round made waits already
+- **WHEN** a round makes a page from a new file, and this file changes before the round ends
+- **THEN** the page does not say that it is in step
+
 #### Scenario: A round does not end
 - **WHEN** a round fails, is stopped in the middle, or only tries
 - **THEN** nothing is told, and the page still has the time of the last round that ended
