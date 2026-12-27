@@ -579,6 +579,11 @@ main:has(> #news:not(:empty)) {
   padding-block: 3px;
 }
 
+/* The name of a page has the colour of its text, as in the design. There it is no link, and so not blue. */
+.tiptap a.men {
+  color: inherit;
+}
+
 /* The same for a box to tick. */
 .tiptap li[data-checked] > label {
   align-self: start;

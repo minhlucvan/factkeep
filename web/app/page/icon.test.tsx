@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Face } from "../../client/shapes.ts";
 import { Tile, type Look } from "../../design/tile.tsx";
-import { chosenIn, colorId, iconId, withChoice } from "./icon.ts";
+import { chosenIn, colorId, iconId, lookNow, withChoice } from "./icon.ts";
 
 const RULE: Look = { sign: "folder", tone: "teal" };
 
@@ -11,6 +11,13 @@ test("another sign leaves the colour and the cover alone", () => {
   expect(withChoice({ icon: "cup", color: "red", cover: "sea" }, { sign: "cup", tone: "red" }, iconId("leaf"))).toEqual({ icon: "leaf", color: "red", cover: "sea" });
   // The colour still goes by the rule, so nobody chose one.
   expect(withChoice({}, RULE, iconId("leaf"))).toEqual({ icon: "leaf" });
+});
+
+test("what somebody just chose counts until the page has it, and then the page does", () => {
+  const chosen = { version: 3, look: { icon: "cup" } };
+  expect(lookNow({ version: 2, look: { icon: "leaf" } }, chosen)).toEqual({ icon: "cup" });
+  expect(lookNow({ version: 3, look: { icon: "cup", color: "red" } }, chosen)).toEqual({ icon: "cup", color: "red" });
+  expect(lookNow({ version: 2, look: { icon: "leaf" } }, undefined)).toEqual({ icon: "leaf" });
 });
 
 test("a colour comes with the sign that is seen", () => {

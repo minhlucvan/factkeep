@@ -52,7 +52,7 @@ test("only what the server knows and safe addresses are links", () => {
   expect(drawn([line(words("press", to("https://shop.example/")))])).toContain('rel="noopener noreferrer"');
   expect(drawn([line(words("press", to("hill.md")))], { "hill.md": HILL })).toContain('<a href="/pages/suppliers/hill" title="Hill Farm">press</a>');
   expect(drawn([line(words("See [[Hill Farm]] and [[None]]"))], { "[[Hill Farm]]": HILL, "[[None]]": { to: null, many: 0 } })).toBe(
-    '<p>See <a href="/pages/suppliers/hill" title="Hill Farm">Hill Farm</a> and <span class="soft">None (no page yet)</span></p>',
+    '<p>See <a class="men" href="/pages/suppliers/hill" title="Hill Farm">Hill Farm</a> and <span class="soft">None (no page yet)</span></p>',
   );
 });
 
@@ -81,7 +81,12 @@ test("a value that moved can be pressed by whoever reads, also in a link", () =>
 
 test("a link that several pages could mean lets a person choose", () => {
   const some: LeadsTo = { to: null, many: 3, name: "Readme" };
-  expect(drawn([line(words("[[Readme]]"))], { "[[Readme]]": some })).toContain('<a href="/pages?find=Readme"');
+  expect(drawn([line(words("[[Readme]]"))], { "[[Readme]]": some })).toContain('<a class="men" href="/pages?find=Readme"');
   const two: LeadsTo = { ...some, many: 2, one_of: [{ key: "teas/a", title: "First", opens: true }, { key: "teas/b", title: "Second", opens: true }] };
   expect(drawn([line(words("[[Readme]]"))], { "[[Readme]]": two })).toMatch(/<button[^>]*aria-haspopup="menu"[^>]*>Readme/);
+});
+
+test("the name of a page has the looks that names have in the design, and other links have theirs", () => {
+  expect(drawn([line(words("[[Hill]]"))], { "[[Hill]]": HILL })).toContain('<a class="men" href="/pages/suppliers/hill"');
+  expect(drawn([line(words("the farm", to("hill.md")))], { "hill.md": HILL })).toContain('<a href="/pages/suppliers/hill"');
 });

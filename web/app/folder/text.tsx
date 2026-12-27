@@ -186,7 +186,7 @@ export function whereTo(known: LeadsTo): string | undefined {
   return known.many && known.name ? `/pages?${new URLSearchParams({ find: known.name })}` : undefined;
 }
 
-function leading(href: string, words: ReactNode, { links, link }: Leads): ReactNode {
+function leading(href: string, words: ReactNode, { links, link }: Leads, looks?: "men"): ReactNode {
   if (OUTSIDE.test(href)) {
     return (
       <a href={href} title={href} target="_blank" rel="noopener noreferrer">
@@ -207,7 +207,7 @@ function leading(href: string, words: ReactNode, { links, link }: Leads): ReactN
   if (way === undefined) return <span className="soft">{words} (no page yet)</span>;
   const { href: to, onOpen } = link(way);
   return (
-    <a href={to} title={known.to === null ? "Several pages have this name. Choose one" : known.title} onClick={onOpen}>
+    <a className={looks} href={to} title={known.to === null ? "Several pages have this name. Choose one" : known.title} onClick={onOpen}>
       {words}
     </a>
   );
@@ -220,6 +220,6 @@ function withLinks(text: string, leads: Leads): ReactNode {
     if (at % 2 === 0 || inner === undefined || !held(leads.links, piece)) return piece;
     const [name = "", ...words] = inner.split("|");
     const called = words.join("|").trim() || name.trim().replace(/^#/, "").replaceAll("#", " › ");
-    return <Fragment key={at}>{leading(piece, called, leads)}</Fragment>;
+    return <Fragment key={at}>{leading(piece, called, leads, "men")}</Fragment>;
   });
 }

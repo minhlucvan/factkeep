@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useReducer, useSyncExternalStore, type MouseEvent } from "react";
 
+import type { Commit } from "../client/shapes.ts";
 import type { Space } from "../client/space.ts";
 import type { Said } from "../design/toast.tsx";
 
@@ -44,14 +45,14 @@ export const useGoing = (): Going => given(useContext(GoingContext));
 export const useTelling = (): Telling => given(useContext(TellingContext));
 
 /** The answer to a question, kept up to date while it is in sight. The last one stays until a newer one is here. Without a
- * question nothing is asked. */
-export function useAnswer<Value>(question: string | null): { value: Value | undefined; why: unknown; isFresh: boolean } {
+ * question nothing is asked. `at` is where the space stood when it was asked. */
+export function useAnswer<Value>(question: string | null): { value: Value | undefined; why: unknown; isFresh: boolean; at: Commit | undefined } {
   const { answers } = useSpace();
   const [, tell] = useReducer((turn: number) => turn + 1, 0);
   useEffect(() => (question === null ? undefined : answers.watch(question, tell)), [answers, question]);
   const told = question === null ? undefined : answers.read(question);
   // The server says what each question brings. A Rust test compares that with `client/shapes.ts`.
-  return { value: told?.answer?.value as Value | undefined, why: told?.why, isFresh: told?.state === "fresh" };
+  return { value: told?.answer?.value as Value | undefined, why: told?.why, isFresh: told?.state === "fresh", at: told?.answer?.at };
 }
 
 /** What someone types and has not sent, by page and box. News, another page and a login that ended leave it alone. */

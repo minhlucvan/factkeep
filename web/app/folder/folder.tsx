@@ -13,7 +13,7 @@ import { belowOf, calledOf, folderAddress, rowsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
-import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
+import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
@@ -105,12 +105,11 @@ export function Below({ place, title, query }: { place: string; title: string; q
   };
   /** Keeps a view for everybody, one change after the other. Until the server has it, it stands in the address. */
   const keepView = async (mine: Wanted) => {
-    const { id, at, view } = mine;
+    const { id, view } = mine;
     // Someone went on meanwhile, and the later change has this one in it.
     if (wanted.current !== mine && wanted.current?.id === id) return;
     const { views } = newest.current;
-    const found = views.findIndex((one) => one.id === id);
-    const which = found < 0 ? at : found;
+    const which = whereIs(mine, views);
     const all = await changeNow({ views: views.map((one, nth) => (nth === which ? { ...view, id: one.id, name: one.name } : one)) });
     const kept = (all ?? newest.current.views)[which];
     const next = wanted.current;
@@ -134,7 +133,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const { columns: every, writes } = value ?? base;
   // What hardly anyone wants stands last in each menu.
   const columns = every.toSorted((one, two) => Number(isQuiet(one)) - Number(isQuiet(two)));
-  const isKeeping = keeping?.id === saved.id;
+  const isKeeping = keeping !== undefined && views[whereIs(keeping, views)] === saved;
   const turn = (next: View) => {
     go(addressOf(place, views, saved, next), "instead");
     // Whoever may not write here changes it for themself. So does whoever came with a link to a changed view: what someone

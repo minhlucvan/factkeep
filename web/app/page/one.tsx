@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { apart, Below, hasWords, isBare, LinkedContext, linkedIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, touchedBy, versionsOf } from "../questions.ts";
+import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, TODAY, touchedBy, versionsOf } from "../questions.ts";
 import { goesToo } from "../trash/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -19,6 +19,7 @@ import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
 import { IconMenu } from "./icon-menu.tsx";
+import { lookNow } from "./icon.ts";
 import { coversOf, sourcesOf } from "./covers.ts";
 import { coming } from "./coming.ts";
 import type { Writing } from "./editor/index.tsx";
@@ -47,12 +48,15 @@ const seen = (query: URLSearchParams): number | undefined => {
 export function OnePage({ place, query }: { place: string; query: URLSearchParams }) {
   const { me } = useSpace();
   const version = seen(query);
-  const { value: beside, why: whyNoPlace } = useAnswer<Places>(besidesOf(place));
+  const { value: beside, why: whyNoPlace, isFresh: isBesideFresh, at: besideAt } = useAnswer<Places>(besidesOf(place));
   const own = beside?.places.find(({ key }) => key === place);
   // A page in the trash is in no list, but its address still leads to it.
   const isAsked = beside !== undefined && (own ? own.page?.opens === true : true);
-  const { value: came, why } = useAnswer<PageShown>(isAsked ? pageOf(place, version) : null);
+  const { value: came, why, isFresh, at } = useAnswer<PageShown>(isAsked ? pageOf(place, version) : null);
   const { page, waits, show } = useStill(came, version);
+  // Whoever opens the newest version has seen it. So has whoever opens what the app cannot draw, and is led to it.
+  const isLeading = own?.page?.opens === false;
+  useLooked(place, isLeading ? own?.page?.version : page && !waits && !page.trashed && page.version === page.newest ? page.version : undefined, isLeading ? (isBesideFresh ? besideAt : undefined) : isFresh ? at : undefined);
   const above = parents(place);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
@@ -76,6 +80,18 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
       {isThere ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
+}
+
+/** Tells the server once for each version that this person has it before them. */
+function useLooked(place: string, version: number | undefined, at: Commit | undefined): void {
+  const space = useSpace();
+  const told = useRef("");
+  useEffect(() => {
+    const which = `${version} ${place}`;
+    if (version === undefined || at === undefined || told.current === which) return;
+    told.current = which;
+    void space.looked(place, at, [TODAY]);
+  }, [space, place, version, at]);
 }
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
@@ -113,7 +129,7 @@ function ToWhatIsThere({ address }: { address: string }) {
 
 type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; isNew?: boolean; waits?: string; onShow?: () => void };
 
-function Written({ page, title, look, way, query, isNew = false, waits, onShow }: Own) {
+function Written({ page, title, look: lookOfPage, way, query, isNew = false, waits, onShow }: Own) {
   const space = useSpace();
   const { go } = useGoing();
   const telling = useTelling();
@@ -191,7 +207,6 @@ function Written({ page, title, look, way, query, isNew = false, waits, onShow }
   const heading = writing ? <WrittenTitle writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
-  const shown = coverOf(page.look);
   const setFrame = async (now: PageLook) => {
     const change = frameChange(frame, now);
     if (!change) return;
@@ -200,15 +215,17 @@ function Written({ page, title, look, way, query, isNew = false, waits, onShow }
     await does<ChangedCollection>("/v1/do/collection.change", { in: key, what: { page: change } });
   };
   /** What this person chose, until the page says it too: whoever chooses twice in a moment is nobody else. */
-  const chosen = useRef<{ version: number; look: Face }>(undefined);
+  const [chosen, setChosen] = useState<{ version: number; look: Face }>();
+  const ownLook = lookNow(page, chosen);
   const onLook = async (now: Face): Promise<boolean> => {
-    const own = chosen.current;
-    const made = await does<PageAt>("/v1/do/page.look", { key, was: own && own.version > page.version ? own.look : page.look, now });
-    if (made) chosen.current = { version: made.version, look: now };
+    const made = await does<PageAt>("/v1/do/page.look", { key, was: ownLook, now });
+    if (made) setChosen({ version: made.version, look: now });
     return made !== undefined;
   };
-  const face = writes && !isNew ? { look: page.look, onLook } : undefined;
+  const face = writes && !isNew ? { look: ownLook, onLook } : undefined;
   const { cover: change, add: addCover } = useCover(face);
+  const look = ownLook === page.look ? lookOfPage : lookOf(key, ownLook);
+  const shown = coverOf(ownLook);
   const cover = shown && (
     <>
       <CoverPicture name={shown} />

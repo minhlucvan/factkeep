@@ -2457,7 +2457,8 @@ async function journey(step) {
     await lookedFor("a bit salty");
     (await until("the page", () => inOrder("a", finding()).find((it) => it.textContent === "Black Krim"))).click();
     await until("its text", () => property("Stock g")?.textContent.trim() === "340");
-    is(`what its program always writes is no news: ${text("#yes")}`, one("#yes") && !text().includes("From the folder"));
+    await until("whether it has a yes", () => one("#yes"));
+    is(`what its program always writes is no news: ${text("#yes")}`, !text().includes("From the folder"));
   });
   await step("a change in the folder comes into the page", async () => {
     const path = "varieties/Black Krim.md";
@@ -2591,7 +2592,7 @@ async function calm(step) {
     await load("/pages/plants/p99/krim");
     await until("all of them", () => property("Supplier")?.textContent.includes("Stonecrop Nursery"));
     is("no box to open, and no code", !one(`${PROPERTIES} details, ${PROPERTIES} pre`));
-    const values = Object.fromEntries(propertyNames().map((name) => [name, property(name).textContent.trim()]));
+    const values = Object.fromEntries(propertyNames().map((name) => [name, property(name).textContent.trim().replaceAll("\u00a0", " ")]));
     is(JSON.stringify(values), ["340", "6 Feb 2026", "Stonecrop Nursery", "No"].join() === ["Stock g", "Tested", "Supplier", "Old"].map((name) => values[name]).join() && "Empty" in values);
     is(`each of several: ${values.Tags}`, ["red", "early, big"].every((words) => hasExactly(`${PROPERTIES} .prop`, words)));
     is("two levels, as they are written", values.Size === "height: 2 m");
@@ -2713,7 +2714,7 @@ async function faces(step) {
   await push("people/di", [{ key: "notes/prices", saw: null, artifact: { _artifact: { title: "Prices", body: { table: { columns: ["a"], rows: [["1"]] } } } } }]);
   await seat("agents/checker", null, `# Role\n\nBuys seeds in spring. ${EVIL}\n\n## Rules\n\nNever pays twice.\n`, 'place = "writes"\nwindow = true\n');
   const row = (name) => all("#tree a").find((it) => it.pathname.endsWith(`/${name}`));
-  const drawn = (it) => it?.querySelector("svg path")?.getAttribute("d") ?? it?.querySelector(".sign")?.textContent;
+  const drawn = (it) => it?.querySelector("svg path")?.getAttribute("d") ?? (it?.matches(".pic") ? it : it?.querySelector(".glyph"))?.textContent.trim();
 
   await step("a page has a sign above its title, and the same one at the side", async () => {
     const sign = () => one("#main .pic");

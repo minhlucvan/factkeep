@@ -253,3 +253,15 @@ test("whoever looks hears when all of their changes are on the server", async ()
   space.words.type("tea", "answer", "More");
   expect(heard).toHaveLength(6);
 });
+
+test("that someone looked at a page is told by the way: nothing waits for it, and nothing says that it failed", async () => {
+  const { space, asked, now } = tab();
+  const heard: string[] = [];
+  space.watchSaved(() => heard.push(space.saved));
+  await space.looked("teas/green", 3, []);
+  expect(asked).toContain("/s/tea/v1/do/page.seen");
+  expect(heard).toEqual([]);
+  now.left = true;
+  await space.looked("teas/green", 3, []);
+  expect(heard).not.toContain("on its way");
+});

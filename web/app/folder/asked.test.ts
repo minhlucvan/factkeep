@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { apart, asksAbout, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
+import { apart, asksAbout, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -40,6 +40,13 @@ test("an address from before names a view by its name, and one without an id too
   expect(addressOf("teas", [ALL, old], old, old)).toBe("/pages/teas?view=By+kind");
   expect(readView(new URLSearchParams("view=By+kind"), [ALL, old])).toEqual({ view: old, saved: old, isChanged: false });
   expect(readView(new URLSearchParams("view=gone"), [ALL])).toHaveProperty("problem");
+});
+
+test("a view that was just changed is found, also when the server gives it its first id meanwhile", () => {
+  const changed = { id: "", at: 0 };
+  expect(whereIs(changed, [{ ...ALL, id: "" }])).toBe(0);
+  expect(whereIs(changed, [ALL, BOARD])).toBe(0);
+  expect(whereIs({ id: "v-2", at: 0 }, [ALL, BOARD])).toBe(1);
 });
 
 test("a folder stands at its own address too", () => {

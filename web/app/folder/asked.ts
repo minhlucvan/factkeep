@@ -55,6 +55,13 @@ export function readView(query: URLSearchParams, views: readonly View[]): { view
   return { view: { ...read.view, id: saved.id }, saved, isChanged: read.isChanged };
 }
 
+/** Where a view stands that this person just changed. The first one of a folder gets its id only when it is kept, so until
+ * then its place says which one is meant. */
+export function whereIs({ id, at }: { id: string; at: number }, views: readonly View[]): number {
+  const found = views.findIndex((one) => one.id === id);
+  return found < 0 ? at : found;
+}
+
 export function freeName(name: string, taken: readonly string[]): string {
   const next = Array.from({ length: taken.length + 1 }, (_, at) => (at ? `${name} ${at + 1}` : name));
   return next.find((one) => !taken.includes(one)) ?? name;

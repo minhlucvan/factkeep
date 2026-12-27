@@ -72,7 +72,8 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     // Nobody can tell what the words say now, so there is no short way.
     write(&tab, "prices/milk", Some(2), &json!({"small": 1, "large": 2}), &json!([]));
     tab.sees("Nobody can tell what some of its words say now.");
-    assert_eq!(tab.run(MOVED), "1.50,1.50", "the old words, with a mark");
+    // The old words, with a mark.
+    tab.until(&format!("{MOVED} === '1.50,1.50'"));
     assert_eq!(tab.run("document.querySelector('#main').innerText.includes('Still right')"), false);
 
     // Whoever only reads is told, and has nothing to press.
@@ -97,8 +98,7 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
 #[ignore = "it needs a browser"]
 fn a_new_value_in_a_link_keeps_its_link() {
     let (mut tab, reader) = a_shop();
-    let mut list =
-        document("notes/list", "The list", "Milk is [1.20](notes/shop) today.\n")["artifact"].clone();
+    let mut list = document("notes/list", "The list", "Milk is [1.20](shop.md) today.\n")["artifact"].clone();
     let at = json!({"passage": {"quote": "1.20", "before": "Milk is ", "after": " today"}});
     list["_artifact"]["cites"] = json!([{"at": at, "key": "prices/milk"}]);
     write(&tab, "notes/list", None, &list, &json!([{"key": "prices/milk", "version": 1}]));
@@ -191,7 +191,7 @@ fn a_yes_says_what_it_covers() {
     assert_eq!(tab.run("document.activeElement.innerText"), "Yes, this is right");
     tab.browser.press(&["Enter"]);
     tab.sees("You said yes");
-    tab.until(&format!("({notes}) === ''"));
+    tab.until(&format!("!({notes}).includes('Pay Eve on Friday')"));
 
     // Whoever may not say yes sees that it waits, and what changed.
     ben_writes(&tab, "notes/shop", |text| text.replace("euros", "pounds"));

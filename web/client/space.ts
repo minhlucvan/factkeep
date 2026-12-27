@@ -73,6 +73,17 @@ export class Space {
     }
   }
 
+  /** Says that this person has looked at a page as it was at `upto`: it is no news for them any more. What came later stays
+   * new. It is no work of theirs, so nothing shows that it is on its way or that it did not arrive. */
+  async looked(page: string, upto: Commit, touches: readonly string[]): Promise<void> {
+    try {
+      await this.#watched(this.#wire.act("/v1/do/page.seen", { upto, page }));
+      for (const question of touches) this.answers.again(question);
+    } catch {
+      // The page stays new, and the next look says it again.
+    }
+  }
+
   /** Whether the server has all that this person did here. Words that nobody sent yet are `not all`. */
   get saved(): "all" | "on its way" | "not all" {
     if (this.#sending > 0) return "on its way";

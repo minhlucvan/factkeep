@@ -47,3 +47,7 @@ export const chosenIn = (was: Face, shown: Look): string[] => [
   ...(was.icon !== undefined && shown.own === undefined ? [iconId(shown.sign)] : []),
   ...(was.color !== undefined ? [colorId(was.color)] : []),
 ];
+
+/** What was chosen last. The page says it only a moment later, and whoever chooses again meanwhile means the newer one. */
+export const lookNow = (page: { version: number; look: Face }, chosen: { version: number; look: Face } | undefined): Face =>
+  chosen && chosen.version > page.version ? chosen.look : page.look;
