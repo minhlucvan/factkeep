@@ -3671,14 +3671,14 @@ async function faces(step) {
   await step("a property is called in words, and a press shows how it is written", async () => {
     await load("/pages/plants/p1");
     const names = () => all(".props dt").map((it) => it.textContent);
-    is(`words: ${names()}`, names().join() === "Status,Stock g,Stock kept,Icon");
+    is(`words: ${names()}`, names().join() === "Status,Stock g,Stock kept");
     const name = await until("its name", () => named("Stock g"));
     name.click();
     is("as it is written", names()[1] === "stock_g");
     name.click();
     is("and back", names()[1] === "Stock g");
     await load("/pages/plants/p4");
-    is(`two that would look the same stay as they are: ${names()}`, names().join() === "Status,stock_g,Stock kept,stock-g,Icon");
+    is(`two that would look the same stay as they are: ${names()}`, names().join() === "Status,stock_g,Stock kept,stock-g");
     await load("/pages/shop");
     is("one word needs no press", names().join() === "Status" && !named("Status"));
     await load("/pages/plants");
