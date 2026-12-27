@@ -20,13 +20,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::api::lists::{Moment, Part, Question, cut, few};
+use crate::api::lists::{Moment, Part, Question, cut, few, read_news};
 use crate::caller::Caller;
 use crate::holds::{self, Yes};
 use crate::refused::Refused;
 
-/// How many facts are read at once.
-const PART: usize = 500;
 /// Of how many pages all versions are in memory at once. Nobody knows before how large they are.
 const HISTORIES: usize = 10;
 /// How many names one answer has.
@@ -69,23 +67,17 @@ struct Follower {
 }
 
 impl Follower {
-    /// Takes in all that was written up to this commit. After an error it goes on from where it was.
-    fn follow(&mut self, store: &impl Store, goal: CommitId) -> Result<(), Refused> {
-        // What others write meanwhile is for the next look, or this one may never end.
-        while self.next.at.upto < goal {
-            let news = block_on(store.changed(self.next.at.upto, PART))?;
+    /// Takes in all that was written since. After an error it goes on from where it was.
+    fn follow(&mut self, store: &impl Store) -> Result<(), Refused> {
+        read_news(store, self.next.at.upto, |news| {
             self.is_unchecked |= !news.records.is_empty();
-            let stands = news.upto == self.next.at.upto;
             let next = Arc::make_mut(&mut self.next);
             for bad in &news.unreadable {
                 next.pages.remove(&bad.key);
             }
             next.at.hear(&news);
             news.records.into_iter().for_each(|record| self.hear(record));
-            if stands {
-                break;
-            }
-        }
+        })?;
         // A page changes only with a commit, so without one nothing is to do.
         if self.is_unchecked {
             self.check(store)?;
@@ -386,7 +378,7 @@ impl Listing {
         if now.at.upto >= goal {
             return Ok(now);
         }
-        follower.follow(store, goal)?;
+        follower.follow(store)?;
         let next = Arc::clone(&follower.next);
         let old = std::mem::replace(&mut *self.lock(), Arc::clone(&next));
         // If nobody reads it any more, it goes away here, and not while others wait to take the new one.

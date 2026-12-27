@@ -59,6 +59,22 @@ test result: FAILED. 18 passed; 11 failed
 
 `an_index_that_is_behind_still_fits` passed, because an opening that looks at nothing takes everything.
 
+### The page that is missing, from 2.1
+
+There are 1,001 pages. One of them changes after the first 500 were read. The list and the trash of before stopped at the commit that was the last one when they began. The new state of the page stood behind it, and the old one was told no more.
+
+```text
+$ cargo test -p factkeep-server --lib listing::
+a_page_that_changes_during_the_first_look_is_listed ... FAILED
+  left: (1000, "Tea")
+ right: (1001, "Coffee")
+a_page_that_changes_during_the_first_look_is_in_the_trash ... FAILED
+  left: []
+ right: ["Coffee"]
+```
+
+This is mended without the saved index, in `read_news` of `crates/server/src/api/lists.rs`: a look ends where an answer reaches its own end.
+
 ## Green
 
 ### Words, from 1.2

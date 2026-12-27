@@ -11,20 +11,17 @@ use factkeep_contract::{
     Artifact, Author, Body, CommitId, FactId, Key, Record, Status, Store, Timestamp, Unreadable, Version,
 };
 use factkeep_review::field;
-use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::api::lists::{Moment, Part, Question, cut, few};
+use crate::api::lists::{Moment, Part, Question, cut, few, read_news};
 use crate::caller::Caller;
 use crate::editor::{gone, history, is_page, write};
 use crate::listing::is_listed;
 use crate::refused::Refused;
 use crate::routes::may_write;
 
-/// How many facts are read at once.
-const PART: usize = 500;
 /// How many pages an answer has, if nobody says.
 const SHOWN: usize = 50;
 /// How many it can have.
@@ -82,6 +79,18 @@ pub(crate) struct TrashAsk {
 type Place = (Reverse<CommitId>, Key);
 
 impl Known {
+    /// Takes in what was written since.
+    fn follow(&mut self, store: &impl Store) -> Result<(), Refused> {
+        read_news(store, self.at.upto, |news| {
+            for bad in &news.unreadable {
+                self.pages.remove(&bad.key);
+            }
+            self.at.hear(&news);
+            news.records.into_iter().for_each(|record| self.hear(record));
+        })?;
+        Ok(())
+    }
+
     fn hear(&mut self, record: Record) {
         let artifact = Artifact::read(&record.fact).and_then(Result::ok).filter(|artifact| artifact.trashed);
         let is_ended = matches!(record.fact.status, Status::Wrong | Status::Superseded);
@@ -103,27 +112,20 @@ impl Known {
     }
 }
 
+#[cfg(test)]
+pub(crate) fn titles(store: &impl Store) -> Vec<String> {
+    let mut known = Known::default();
+    known.follow(store).unwrap_or_else(|_| panic!("the store can be read"));
+    known.pages.into_values().map(|(_, told)| told.title).collect()
+}
+
 fn after(
     caller: &Caller,
     after: Option<&Place>,
     most: usize,
 ) -> Result<(ThrownPages, Option<Place>, CommitId, Vec<Unreadable>), Refused> {
     let mut known = caller.workspace.trash.0.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut goal = None;
-    loop {
-        let news = block_on(caller.workspace.store.changed(known.at.upto, PART))?;
-        // What others write meanwhile is for the next look, or this one may never end.
-        let goal = *goal.get_or_insert(news.last);
-        let stands = news.upto == known.at.upto;
-        for bad in &news.unreadable {
-            known.pages.remove(&bad.key);
-        }
-        known.at.hear(&news);
-        news.records.into_iter().for_each(|record| known.hear(record));
-        if stands || known.at.upto >= goal {
-            break;
-        }
-    }
+    known.follow(&*caller.workspace.store)?;
     let mut pages: Vec<(Place, &Thrown)> =
         known.pages.iter().map(|(key, (commit, told))| ((Reverse(*commit), key.clone()), told)).collect();
     pages.sort_by(|(one, _), (two, _)| one.cmp(two));

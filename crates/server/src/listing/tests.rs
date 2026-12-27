@@ -7,6 +7,7 @@ use factkeep_contract::{Act, Changed, Clock, Committed, Expected, Fact, Kind, Pa
 use factkeep_store_sqlite::SqliteStore;
 
 use super::*;
+use crate::api::lists::PART;
 
 /// Ends a test that would never end. How long something takes is not what these tests ask.
 const NEVER: Duration = Duration::from_secs(20);
@@ -34,8 +35,12 @@ struct Shelf {
     changed_until: AtomicUsize,
     /// The most histories that one question asked for.
     most_histories: AtomicUsize,
+    /// What someone else does right after the next answer about what changed.
+    meanwhile: Mutex<Option<Meanwhile>>,
     folder: std::path::PathBuf,
 }
+
+type Meanwhile = Box<dyn FnOnce(&Shelf) + Send>;
 
 impl Shelf {
     fn new() -> Self {
@@ -48,6 +53,7 @@ impl Shelf {
             no_history: AtomicBool::new(false),
             changed_until: AtomicUsize::new(usize::MAX),
             most_histories: AtomicUsize::new(0),
+            meanwhile: Mutex::default(),
             folder,
         }
     }
@@ -113,7 +119,12 @@ impl Store for Shelf {
             self.changed_until.store(usize::MAX, Ordering::SeqCst);
             return Err(StoreError::Backend("the disk is away".into()));
         }
-        self.store.changed(after, limit).await
+        let changed = self.store.changed(after, limit).await;
+        let meanwhile = self.meanwhile.lock().unwrap().take();
+        if let Some(write) = meanwhile {
+            write(self);
+        }
+        changed
     }
 }
 
@@ -276,7 +287,7 @@ fn a_break_in_the_middle_begins_anew() {
     let broken = thread::scope(|scope| {
         let breaks = || {
             let mut follower = listing.follower();
-            follower.follow(&shelf, shelf.last()).unwrap();
+            follower.follow(&shelf).unwrap();
             Arc::make_mut(&mut follower.next).pages.clear();
             panic!("on purpose");
         };
@@ -289,6 +300,38 @@ fn a_break_in_the_middle_begins_anew() {
 }
 
 /// All versions of a page can be large, so only a few pages are read at once, and still each approval is found.
+/// Scenario: saved-index: A page changes while all are read
+#[test]
+fn a_page_that_changes_during_the_first_look_is_listed() {
+    let shelf = Shelf::new();
+    shelf.write((0..PART).map(|at| (key(&format!("one/{at}")), page("Tea"))).collect());
+    let two = (0..PART).map(|at| (key(&format!("two/{at}")), page("Tea")));
+    shelf.write(two.chain([(key("busy/page"), page("Tea"))]).collect());
+    *shelf.meanwhile.lock().unwrap() = Some(Box::new(|shelf| shelf.save("busy/page", "Coffee")));
+
+    let titles = titles(&Listing::default(), &shelf);
+    assert_eq!((titles.len(), titles[0].as_str()), (2 * PART + 1, "Coffee"));
+}
+
+/// Scenario: saved-index: A page changes while all are read
+#[test]
+fn a_page_that_changes_during_the_first_look_is_in_the_trash() {
+    let shelf = Shelf::new();
+    let thrown = |title: &str| {
+        let body = Body::Markdown("Text".into());
+        let page = Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: true };
+        Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
+    };
+    shelf.write((0..PART).map(|at| (key(&format!("one/{at}")), page("Tea"))).collect());
+    let two = (0..PART).map(|at| (key(&format!("two/{at}")), page("Tea")));
+    shelf.write(two.chain([(key("busy/page"), thrown("Tea"))]).collect());
+    let again = thrown("Coffee");
+    *shelf.meanwhile.lock().unwrap() =
+        Some(Box::new(move |shelf| shelf.write(vec![(key("busy/page"), again)])));
+
+    assert_eq!(crate::trash::titles(&shelf), ["Coffee"]);
+}
+
 #[test]
 fn few_histories_are_in_memory_at_once() {
     let (shelf, listing) = (Shelf::new(), Listing::default());

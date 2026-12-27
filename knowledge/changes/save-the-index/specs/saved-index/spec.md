@@ -81,6 +81,11 @@ A read from the index SHALL see everything that was stored before it began, also
 - **WHEN** an agent saves a page, and another program without any number searches right after it
 - **THEN** it finds the page by its new words
 
+#### Scenario: A page changes while all are read
+- **GIVEN** a space with more pages than are read at once
+- **WHEN** someone changes a page while the server reads all of them for the first time
+- **THEN** the page is in the first list too
+
 #### Scenario: The store is older than the caller
 - **GIVEN** a server that went back to an older backup
 - **WHEN** a program names a commit after the end of that store

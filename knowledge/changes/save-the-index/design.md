@@ -12,7 +12,7 @@ Read from the code of 1c6f9e1. Nothing here is built. The trials are small Pytho
 
 All readers of a list share one lock, so the first list after a start keeps the others waiting. This may be the cause of the slow tables that `measure-every-step` looks for. It is a guess until part `first` has run there.
 
-**A fault that we found on the way.** `Listing::read` stops once it has read as far as the store reached when it began. If a page changes during that time, its older version is not told any more, and the newer one lies behind the stop. Then the page is missing from the list until the next look. It needs more than 500 changes at once, so mostly the first look. Rule 2 below ends this.
+**A fault that we found on the way.** `Listing::read` stops once it has read as far as the store reached when it began. If a page changes during that time, its older version is not told any more, and the newer one lies behind the stop. Then the page is missing from the list until the next look. It needs more than 500 changes at once, so mostly the first look. Rule 2 below ends this. **Mended on 27 December,** before the index: `read_news` follows that rule for the lists of today.
 
 ## What goes into the file, and what stays in memory
 
