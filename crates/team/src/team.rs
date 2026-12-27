@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use factkeep_app::Facts;
 use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Marks, Record, Review, Sees, Store,
-    StoreError, Task, Timestamp, Unreadable, Version, Write,
+    StoreError, Tally, Task, Timestamp, Unreadable, Version, Write,
 };
 use factkeep_core::{Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -265,16 +265,16 @@ impl<S: Store> Team<S> {
 
     /// What changed after a commit, oldest change first, about `limit` at once and at most 1,000. Needs `read`.
     ///
-    /// Locks are left out: they come and go with the claims, which are there. So is how far each trigger is.
+    /// Locks are left out: they come and go with the claims, which are there. So is how far each trigger
+    /// and each mandate is.
     pub async fn changed(&self, who: &Who, since: CommitId, limit: usize) -> Result<Changes, Error> {
         self.may(who, Role::Read, "watching")?;
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
         let more = news.records.len() + news.unreadable.len() >= limit;
-        let shown = news
-            .records
-            .into_iter()
-            .filter(|record| ![Lock::SCOPE, Marks::SCOPE].iter().any(|place| is_below(&record.key, place)));
+        let shown = news.records.into_iter().filter(|record| {
+            ![Lock::SCOPE, Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place))
+        });
         let changed = shown.map(|record| ChangedFact {
             id: record.id,
             key: record.key,
@@ -547,10 +547,20 @@ impl<S: Store> Team<S> {
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Option<Committed>, Error> {
-        let expected = self.as_the_store_sees(&writes, expected);
+        let accepting = self.by_mandates(who, &writes, &author(who)).await?;
+        let own = writes.len();
+        let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();
+        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).collect();
+        let expected = self.as_the_store_sees(&writes, expected.into_iter().chain(more).collect());
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),
-            done => Ok(Some(done?)),
+            done => {
+                let mut done = done?;
+                done.versions.truncate(own);
+                self.stop_corrected(who).await;
+                Ok(Some(done))
+            }
         }
     }
 }

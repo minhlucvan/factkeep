@@ -13,6 +13,7 @@ pub mod files;
 mod folders;
 mod index;
 mod journal;
+mod mandates;
 mod members;
 mod moving;
 mod names;

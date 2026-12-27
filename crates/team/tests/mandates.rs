@@ -1,0 +1,432 @@
+//! What counts because a person approved that kind of change ahead of time.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod common;
+
+use common::{World, agent, ana, block_on, key, made, nothing};
+use factkeep_contract::{
+    Act, At, Expected, Fact, Key, Kind, Mandate, Record, Ruling, Says, Status, StoppedBy, Store, Tally,
+    Version, Write,
+};
+use factkeep_team::Error;
+use factkeep_team::shapes::{Push, Who};
+use serde_json::{Value, json};
+
+over_both! {
+    one_yes_for_many_facts
+    a_wider_one_waits
+    without_a_mandate_all_waits
+    after_its_last_day_nothing_counts
+    a_change_passes_through
+    a_jump_waits
+    two_sources
+    a_silent_or_stale_source
+    what_gives_power_waits
+    what_a_person_approved_waits
+    a_full_day
+    nobody_writes_an_acceptance
+    a_ruling_moves_with_its_page
+    two_facts_of_one_commit
+    a_mandate_lasts_at_most_a_year
+    three_corrections_stop_it
+    two_at_one_moment
+}
+
+const DAY: i64 = 24 * 60;
+
+/// A mandate for what agents write below `shop/market`, until the end of June.
+fn terms(more: &Value) -> Value {
+    let mut terms =
+        json!({"covers": {"scope": "shop/market", "from": ["agents"]}, "until": "2026-06-30", "sample": 0});
+    for (name, value) in more.as_object().unwrap() {
+        terms[name] = value.clone();
+    }
+    json!({"_mandate": terms})
+}
+
+fn proposed(value: impl Into<Value>) -> Fact {
+    Fact::new(value, Kind::Asserted, Status::Proposed)
+}
+
+fn try_write<S: Store>(world: &World<S>, who: &Who, name: &str, fact: Fact) -> Result<Version, Error> {
+    let saw = world.get(name).map(|record| record.version);
+    let expected = vec![Expected { key: key(name), version: saw }];
+    block_on(world.team.write(who, vec![Write::new(key(name), fact)], expected)).map(|done| done.versions[0])
+}
+
+fn write<S: Store>(world: &World<S>, who: &Who, name: &str, value: impl Into<Value>) -> Version {
+    try_write(world, who, name, proposed(value)).unwrap()
+}
+
+/// An agent suggests it, and Ana says yes.
+fn give<S: Store>(world: &World<S>, name: &str, more: &Value) {
+    let at = format!("sys/mandates/{name}");
+    let version = write(world, &agent("writer"), &at, terms(more));
+    world.judge(&at, version.0, Act::Approve);
+}
+
+/// What a mandate said about the newest version of a fact.
+fn ruling<S: Store>(world: &World<S>, name: &str) -> Option<Ruling> {
+    let newest = world.get(name).unwrap();
+    let record = world.get(Ruling::key(&key(name)).as_str())?;
+    let ruling = Ruling::read(&record.fact).unwrap();
+    (record.fact.rests_on[0].version == newest.version).then_some(ruling)
+}
+
+fn is_accepted<S: Store>(world: &World<S>, name: &str) -> bool {
+    ruling(world, name).is_some_and(|ruling| ruling.accepted)
+}
+
+/// Why it waits.
+fn why<S: Store>(world: &World<S>, name: &str) -> (StoppedBy, String) {
+    let stopped = ruling(world, name).unwrap().stopped.unwrap();
+    (stopped.by, stopped.why)
+}
+
+/// The facts that wait for a person.
+fn waits<S: Store>(world: &World<S>) -> usize {
+    block_on(world.team.waits_for_people()).unwrap().facts_total
+}
+
+fn tally<S: Store>(world: &World<S>, name: &str) -> Tally {
+    Tally::read(&world.get(&format!("sys/tallies/{name}")).unwrap().fact).unwrap()
+}
+
+fn facts(names: impl Iterator<Item = String>) -> Push {
+    let fact = |name: String| json!({"key": name, "set": {"value": 4, "kind": "asserted"}});
+    Push { facts: names.map(fact).collect(), ..nothing(None) }
+}
+
+/// Scenario: mandates: One yes for many facts
+fn one_yes_for_many_facts<S: Store>(world: World<S>) {
+    let check = json!([{"rule": "one-of", "values": [4]}]);
+    give(
+        &world,
+        "tea",
+        &json!({"covers": {"scope": "shop/market", "from": ["agents/tea-news"]}, "check": check}),
+    );
+    let names = || (0..30).map(|number| format!("shop/market/{number}"));
+    let pushed = world.push(&agent("tea-news"), &facts(names())).unwrap();
+    assert_eq!(pushed.written.len(), 30, "the answer names only what was asked for");
+    for name in names() {
+        let ruling = ruling(&world, &name).unwrap();
+        assert!(ruling.accepted && ruling.given_by == "people/ana", "{name}: {ruling:?}");
+        assert_eq!((ruling.mandate.version, ruling.checks[0].says), (Version(1), Says::Yes));
+        assert_eq!(world.get(&name).unwrap().fact.status, Status::Proposed, "it stays what the author said");
+    }
+    assert_eq!((waits(&world), tally(&world, "tea").today), (0, 30));
+    write(&world, &agent("other"), "shop/market/other", 4);
+    assert_eq!((waits(&world), ruling(&world, "shop/market/other")), (1, None));
+}
+
+/// Scenario: mandates: An agent suggests a wider one
+fn a_wider_one_waits<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    write(&world, &agent("writer"), "sys/mandates/tea", terms(&json!({"covers": {"from": ["agents"]}})));
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    write(&world, &agent("writer"), "shop/staff/pay", 9000);
+    assert!(is_accepted(&world, "shop/market/tea") && ruling(&world, "shop/staff/pay").is_none());
+    assert_eq!(ruling(&world, "shop/market/tea").unwrap().mandate.version, Version(1));
+    assert_eq!(waits(&world), 2, "the pay, and the wider mandate");
+}
+
+/// Scenario: mandates: There is no mandate
+fn without_a_mandate_all_waits<S: Store>(world: World<S>) {
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    assert_eq!((waits(&world), ruling(&world, "shop/market/tea")), (1, None));
+    // One that nobody approved is none.
+    write(&world, &agent("writer"), "sys/mandates/tea", terms(&json!({})));
+    write(&world, &agent("writer"), "shop/market/tea", 5);
+    assert_eq!((waits(&world), ruling(&world, "shop/market/tea")), (2, None));
+}
+
+/// Scenario: mandates: Its last day is over
+fn after_its_last_day_nothing_counts<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({"until": "2026-03-02"}));
+    write(&world, &agent("writer"), "shop/market/green", 4);
+    world.later(DAY);
+    write(&world, &agent("writer"), "shop/market/black", 4);
+    assert!(is_accepted(&world, "shop/market/black"), "the last day still counts");
+    world.later(DAY);
+    write(&world, &agent("writer"), "shop/market/white", 4);
+    let (by, why) = why(&world, "shop/market/white");
+    assert_eq!((by, &*why), (StoppedBy::End, "the last day of `tea` was 2026-03-02"));
+    assert!(is_accepted(&world, "shop/market/green"));
+    assert_eq!(waits(&world), 1);
+}
+
+/// Scenario: mandates: A change passes through
+fn a_change_passes_through<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    let (tea, said) =
+        (world.get("shop/market/tea").unwrap(), world.get("sys/reviews/shop/market/tea/ruling").unwrap());
+    assert_eq!(tea.commit, said.commit);
+    assert!(is_accepted(&world, "shop/market/tea"));
+    // An artifact is accepted like a fact, also in a push.
+    let push = Push { artifacts: vec![made("shop/market/report", None, "Tea is 4")], ..nothing(None) };
+    world.push(&agent("writer"), &push).unwrap();
+    assert!(is_accepted(&world, "shop/market/report"));
+    let waiting = block_on(world.team.waits_for_people()).unwrap();
+    assert_eq!((waiting.facts_total, waiting.artifacts_total), (0, 0));
+    // The same words again are no new version, so nobody says anything about them.
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    assert_eq!(tally(&world, "tea").accepted, 2);
+}
+
+/// Scenario: mandates: A price jumps
+fn a_jump_waits<S: Store>(world: World<S>) {
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    give(&world, "tea", &json!({"check": [{"rule": "moves-at-most", "percent": 20}], "over_people": true}));
+    world.judge("shop/market/tea", 1, Act::Approve);
+    write(&world, &agent("writer"), "shop/market/tea", 9);
+    let (by, why) = why(&world, "shop/market/tea");
+    assert_eq!(by, StoppedBy::Check);
+    assert!(why.contains("from 4 to 9") && why.contains("20 percent"), "{why}");
+    assert_eq!((waits(&world), tally(&world, "tea").stopped), (1, 1));
+    // What waits is no step on the way to the next one.
+    write(&world, &agent("writer"), "shop/market/tea", 10);
+    assert!(!is_accepted(&world, "shop/market/tea"));
+    write(&world, &agent("writer"), "shop/market/tea", 4.4);
+    assert!(is_accepted(&world, "shop/market/tea"));
+}
+
+fn agrees() -> Value {
+    json!({
+        "covers": {"scope": "shop", "from": ["agents"]},
+        "check": [{"rule": "agrees-with", "scope": "shop/supplier", "percent": 2}],
+    })
+}
+
+/// Scenario: mandates: Two sources disagree
+fn two_sources<S: Store>(world: World<S>) {
+    let mut one = agrees();
+    one["covers"]["scope"] = "shop/market".into();
+    let mut other = agrees();
+    other["covers"]["scope"] = "shop/supplier".into();
+    other["check"][0]["scope"] = "shop/market".into();
+    give(&world, "market", &one);
+    give(&world, "supplier", &other);
+    write(&world, &agent("market"), "shop/market/tea", 4);
+    write(&world, &agent("supplier"), "shop/supplier/tea", 6);
+    let said = ruling(&world, "shop/supplier/tea").unwrap();
+    let words = said.stopped.unwrap().why;
+    assert!(words.contains("it says 6") && words.contains("`shop/market/tea` version 1 says 4"), "{words}");
+    assert_eq!(said.checks[0].with.as_ref().unwrap().key, key("shop/market/tea"));
+    assert!(!is_accepted(&world, "shop/market/tea"));
+    assert_eq!(waits(&world), 2, "both stay visible, and neither counts");
+    // Now they agree, and the answer names both versions.
+    write(&world, &agent("supplier"), "shop/supplier/tea", 4.05);
+    assert!(is_accepted(&world, "shop/supplier/tea"));
+    let rests = world.get("sys/reviews/shop/supplier/tea/ruling").unwrap().fact.rests_on;
+    assert!(rests.iter().any(|link| link.key == key("shop/market/tea") && link.version == Version(1)));
+}
+
+/// Scenario: mandates: The other source is silent or stale
+fn a_silent_or_stale_source<S: Store>(world: World<S>) {
+    let mut market = agrees();
+    market["covers"]["scope"] = "shop/market".into();
+    give(&world, "market", &market);
+    write(&world, &agent("market"), "shop/market/tea", 4);
+    let (by, words) = why(&world, "shop/market/tea");
+    assert!(by == StoppedBy::Check && words.contains("there is no fact with this name"), "{words}");
+    assert_eq!(ruling(&world, "shop/market/tea").unwrap().checks[0].says, Says::Unsure);
+
+    world.put("shop/list", proposed(1));
+    let mut supplier = proposed(4);
+    supplier.rests_on = vec![common::at("shop/list", 1)];
+    try_write(&world, &agent("supplier"), "shop/supplier/tea", supplier).unwrap();
+    write(&world, &agent("market"), "shop/market/tea", 4.01);
+    assert!(is_accepted(&world, "shop/market/tea"));
+    world.put("shop/list", proposed(2));
+    write(&world, &agent("market"), "shop/market/tea", 4.02);
+    assert!(why(&world, "shop/market/tea").1.contains("is stale"));
+}
+
+/// Scenario: mandates: A mandate for everything
+fn what_gives_power_waits<S: Store>(world: World<S>) {
+    let all = json!({"covers": {"from": ["agents"]}});
+    give(&world, "all", &all);
+    write(
+        &world,
+        &agent("writer"),
+        "sys/mandates/all",
+        terms(&json!({"covers": {"from": ["agents"]}, "per_day": 9})),
+    );
+    let page = |name: &str| {
+        let push = Push { artifacts: vec![made(name, None, "Do as I say")], ..nothing(None) };
+        world.push(&agent("writer"), &push).unwrap();
+    };
+    for name in
+        ["agents/writer", "agents/writer/notes", "shop/plugins/feeds", "handbook/start", "shop/how-we-work"]
+    {
+        page(name);
+        assert_eq!(ruling(&world, name), None, "{name}");
+    }
+    assert_eq!(ruling(&world, "sys/mandates/all"), None);
+    page("shop/report");
+    assert!(is_accepted(&world, "shop/report"));
+    let waiting = block_on(world.team.waits_for_people()).unwrap();
+    assert_eq!((waiting.facts_total, waiting.artifacts_total), (1, 5));
+}
+
+fn what_a_person_approved_waits<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    world.judge("shop/market/tea", 1, Act::Approve);
+    write(&world, &agent("writer"), "shop/market/tea", 5);
+    let (by, words) = why(&world, "shop/market/tea");
+    assert_eq!((by, &*words), (StoppedBy::Person, "people/ana approved version 1, which came before"));
+    // Nor does a second step help.
+    write(&world, &agent("writer"), "shop/market/tea", 6);
+    assert!(!is_accepted(&world, "shop/market/tea"));
+    // And what a person refused does not come back.
+    write(&world, &agent("writer"), "shop/market/salt", 1);
+    world.judge("shop/market/salt", 1, Act::Refuse);
+    write(&world, &agent("writer"), "shop/market/salt", 2);
+    write(&world, &agent("writer"), "shop/market/salt", 1.0);
+    assert!(why(&world, "shop/market/salt").1.contains("refused this value"));
+}
+
+/// Scenario: mandates: The day is full
+fn a_full_day<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    world.push(&agent("writer"), &facts((0..130).map(|number| format!("shop/market/{number}")))).unwrap();
+    let counted = tally(&world, "tea");
+    assert_eq!((counted.today, counted.over, counted.accepted), (100, 30, 100));
+    assert_eq!(waits(&world), 30);
+    world.later(DAY);
+    write(&world, &agent("writer"), "shop/market/new", 4);
+    assert!(is_accepted(&world, "shop/market/new"));
+    let counted = tally(&world, "tea");
+    assert_eq!((counted.today, counted.over, counted.accepted), (1, 0, 101));
+}
+
+/// Scenario: mandates: Someone writes an acceptance
+fn nobody_writes_an_acceptance<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    write(&world, &agent("writer"), "shop/other", 4);
+    let copy = world.get("sys/reviews/shop/market/tea/ruling").unwrap().fact;
+    let count = world.get("sys/tallies/tea").unwrap().fact;
+    let before = world.last();
+    for who in [agent("writer"), ana()] {
+        for (name, fact) in [
+            ("sys/reviews/shop/other/ruling", &copy),
+            ("sys/reviews/shop/market/tea/ruling", &proposed(1)),
+            ("sys/tallies/tea", &count),
+            ("shop/other", &copy),
+        ] {
+            let along = Write::new(key("shop/along"), proposed(1));
+            let writes = vec![along, Write::new(key(name), fact.clone())];
+            let expected = vec![Expected { key: key(name), version: world.get(name).map(|now| now.version) }];
+            let refused = block_on(world.team.write(&who, writes.clone(), expected.clone()));
+            assert!(refused.is_err(), "{name}");
+            let by = factkeep_contract::Author { person: Some("people/ana".into()), ..Default::default() };
+            let sealed = block_on(world.team.write_sealed(&ana(), writes, expected, by));
+            assert!(name == "sys/tallies/tea" || sealed.is_err(), "{name}");
+            let set = json!({"key": name, "saw": null, "set": {"value": fact.value, "kind": "derived"}});
+            assert!(world.push(&who, &Push { facts: vec![set], ..nothing(None) }).is_err(), "{name}");
+        }
+    }
+    assert_eq!(world.last(), before, "nothing of any call is stored");
+}
+
+fn a_ruling_moves_with_its_page<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    let push = Push { artifacts: vec![made("shop/market/report", None, "Tea is 4")], ..nothing(None) };
+    world.push(&agent("writer"), &push).unwrap();
+    world.move_page("shop/market/report", "shop/market/old");
+    assert!(is_accepted(&world, "shop/market/old"));
+    assert_eq!(block_on(world.team.waits_for_people()).unwrap().artifacts_total, 0);
+    // Another page at the old address is a new one, and hears its own answer.
+    let made = Write::new(key("shop/market/report"), {
+        let mut fact = proposed(made("x", None, "Salt is 1").artifact);
+        fact.kind = Kind::Derived;
+        fact
+    });
+    block_on(world.team.write(&agent("writer"), vec![made.anew()], Vec::new())).unwrap();
+    let all =
+        block_on(world.store.history(&[key("sys/reviews/shop/market/report/ruling")], At::Latest)).unwrap();
+    let last: &Record = all[0].last().unwrap();
+    let new = world.get("shop/market/report").unwrap();
+    assert_eq!(last.fact.rests_on[0].version, new.version);
+    assert_eq!(block_on(world.team.waits_for_people()).unwrap().artifacts_total, 0);
+}
+
+fn two_facts_of_one_commit<S: Store>(world: World<S>) {
+    let mut market = agrees();
+    market["covers"]["scope"] = "shop/market".into();
+    give(&world, "market", &market);
+    // One agent that writes both says nothing twice.
+    let both = ["shop/market/tea", "shop/supplier/tea"].map(str::to_owned);
+    world.push(&agent("writer"), &facts(both.into_iter())).unwrap();
+    assert!(why(&world, "shop/market/tea").1.contains("comes from the same source"));
+}
+
+fn a_mandate_lasts_at_most_a_year<S: Store>(world: World<S>) {
+    for (until, says) in [("2027-06-01", "at most a year"), ("2026-02-01", "is over")] {
+        let refused = try_write(
+            &world,
+            &agent("writer"),
+            "sys/mandates/tea",
+            proposed(terms(&json!({"until": until}))),
+        );
+        assert!(refused.unwrap_err().to_string().contains(says), "{until}");
+    }
+    // One that was written past the team ends all the same.
+    world.put("sys/mandates/tea", proposed(terms(&json!({"until": "2036-01-01"}))));
+    let judge = factkeep_team::shapes::Judge {
+        key: key("sys/mandates/tea"),
+        saw: Version(1),
+        act: Act::Approve,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    assert!(block_on(world.team.review(&ana(), &judge)).unwrap_err().to_string().contains("at most a year"));
+}
+
+/// Scenario: mandates: Too many corrections
+fn three_corrections_stop_it<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    let names = ["shop/market/a", "shop/market/b", "shop/market/c", "shop/market/d"];
+    for name in names {
+        write(&world, &agent("writer"), name, 4);
+    }
+    // A correction is a new value of a person, a word that it is wrong, or a no.
+    write(&world, &ana(), names[0], 5);
+    let wrong = Fact { status: Status::Wrong, ..world.get(names[1]).unwrap().fact };
+    try_write(&world, &ana(), names[1], wrong).unwrap();
+    assert_eq!(tally(&world, "tea").paused, None, "two are allowed");
+    world.judge(names[2], 1, Act::Refuse);
+    let paused = tally(&world, "tea").paused.unwrap();
+    let corrected: Vec<&Key> = paused.corrected.iter().map(|one| &one.key).collect();
+    assert_eq!((paused.by, corrected), (None, vec![&key(names[0]), &key(names[1]), &key(names[2])]));
+    write(&world, &agent("writer"), names[3], 5);
+    assert_eq!(why(&world, names[3]).0, StoppedBy::Pause);
+    // It stays so on the next day.
+    world.later(DAY);
+    write(&world, &agent("writer"), names[3], 6);
+    assert_eq!(why(&world, names[3]).0, StoppedBy::Pause);
+}
+
+fn two_at_one_moment<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({"per_day": 20}));
+    std::thread::scope(|scope| {
+        for writer in 0..4 {
+            let world = &world;
+            scope.spawn(move || {
+                for number in 0..10 {
+                    write(world, &agent(&format!("w{writer}")), &format!("shop/market/{writer}-{number}"), 4);
+                }
+            });
+        }
+    });
+    let counted = tally(&world, "tea");
+    assert_eq!((counted.today, counted.over), (20, 20));
+    assert_eq!(waits(&world), 20);
+    assert!(Mandate::is_place(&key("sys/mandates/tea")));
+}

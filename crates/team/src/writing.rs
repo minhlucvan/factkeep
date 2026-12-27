@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Key, Lock, Review, Status, Store, StoreError,
-    Tip, Write, belongs_to_tasks, mark,
+    Act, Artifact, Author, Committed, Edge, Expected, Folder, Key, Lock, Mandate, Review, Status, Store,
+    StoreError, Tip, Write, belongs_to_tasks, mark,
 };
 use factkeep_core::no_key_in_a_recipe;
 
@@ -13,6 +13,7 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::index::is_below;
+use crate::mandates::{no_ruling, too_far};
 use crate::shapes::{Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
 
@@ -68,6 +69,7 @@ impl<S: Store> Team<S> {
             all.extend(grips);
             all.extend(self.unlocked(&keys, None).await?);
             if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                self.stop_corrected(who).await;
                 return Ok(done);
             }
         }
@@ -88,9 +90,13 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
             let moves = self.moves(who, &writes).await?;
+            for write in &writes {
+                no_ruling(write, moves.same.contains(&write.key))?;
+            }
             let more = self.unlocked(&moves.places, None).await?.into_iter().chain(moves.unmoved);
             all.extend(more.filter(|one| !expected.iter().any(|own| own.key == one.key)));
             if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                self.stop_corrected(who).await;
                 return Ok(done);
             }
         }
@@ -113,7 +119,10 @@ impl<S: Store> Team<S> {
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let placed = self.placed_by(who, writes).await?;
         all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
-        let both: Vec<Write> = writes.iter().cloned().chain(opened).chain(placed.writes).collect();
+        let accepting = self.by_mandates(who, writes, by).await?;
+        all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
+        let more = opened.into_iter().chain(placed.writes).chain(accepting.writes);
+        let both: Vec<Write> = writes.iter().cloned().chain(more).collect();
         // The caller speaks for itself. The rest is how the team sees it.
         let own = all.split_off(expected.len());
         all.extend(self.as_the_store_sees(&both, own));
@@ -157,6 +166,7 @@ impl<S: Store> Team<S> {
     fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
         let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
+        no_ruling(write, is_same)?;
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
         }
@@ -170,6 +180,9 @@ impl<S: Store> Team<S> {
             if fact.status != Status::Proposed {
                 return self.may(who, Role::Approve, "writing anything that is not proposed");
             }
+        }
+        if let Some(Ok(mandate)) = Mandate::read(fact) {
+            return too_far(&mandate, self.now());
         }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
             // Every store refuses one that is not whole.
