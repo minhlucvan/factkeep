@@ -49,7 +49,7 @@ On a store without a server there is no login, so there is nothing to refuse. Th
 - **The page offers** the approved pages below `skills`. That is only what it offers: the server also takes other approved pages, and a folder can name them.
 - **One that the agent may not see** comes with the wall for reading. It is not named to the agent, and the person who gives it is told.
 - **"Used by"** is worked out from the approved folders of all agents that are not out. It is stored nowhere. A skill that waits in a new version of a folder does not count.
-  - `GET /v1/page` gives it as `used_by`, the keys of these agents in order. It is left out if there are none, so the page of a skill then says that no agent uses it yet.
+  - `GET /v1/page` gives it as `used_by`, the keys of these agents in order. Each page below `skills` has it, with an empty list if no agent uses it yet. A page elsewhere has it only if an agent uses it. So a field that is missing never means "nobody".
 
 **An older program and the new field.** A command line from before refuses the whole `agent.toml` because of `skills`, and `Office::seat` turns that into "no tools are set". So a "no" would be lost in silence. In this change a file that cannot be read stops the start with a sentence. For programs from before, the server must refuse to serve the old start, or the first release has the field from the beginning. 0.1 is the first release, so the second holds if this lands in 0.1.
 

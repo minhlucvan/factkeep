@@ -59,6 +59,11 @@ This comes with the wall for reading, and not before.
 - **WHEN** a person opens the skill
 - **THEN** it says that the first one uses it, and names no other
 
+#### Scenario: Nobody uses a skill yet
+- **GIVEN** a page below `skills` that no agent has, and a page elsewhere that no agent has
+- **WHEN** a program reads both
+- **THEN** the first one says with an empty list that no agent uses it, and the second one says nothing about it
+
 ### Requirement: A person changes what an agent has
 A person SHALL be able to change the skills, the tools and the place of an agent on its page. The change MUST NOT count before a person who may approve said yes, and an agent MUST NOT be able to do it for itself.
 
