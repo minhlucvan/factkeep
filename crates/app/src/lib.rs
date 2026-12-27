@@ -37,7 +37,7 @@ pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system
 pub use scopes::{Grip, in_scope, worker};
 pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
-    Reason, Search, Seen, Source, SourceSeen, View, Went, Written, WrittenFact,
+    Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
 

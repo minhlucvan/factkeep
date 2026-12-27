@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, CommitId, Dependency, Evidence, FactId, How, Key, Kind, Period, Place, Status, Timestamp, Version,
+    Act, CommitId, Dependency, Evidence, FactId, How, Key, Kind, Period, Place, Ruling, Status, Timestamp,
+    Version,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -138,6 +139,8 @@ pub enum Form {
 pub enum Stood {
     /// Nobody decided on it.
     Waiting,
+    /// A mandate accepted it. No person approved it.
+    Accepted,
     /// A person approved it.
     Approved,
     /// A person refused it.
@@ -206,6 +209,9 @@ pub struct ArtifactShown {
     pub before: Option<Version>,
     /// The newest decision that counts.
     pub decision: Option<Decision>,
+    /// What a mandate said about this version: that it accepts it, or why it waits for a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ruling: Option<Ruling>,
     /// How many decisions could not be trusted.
     pub ignored: usize,
     /// What it rests on and that has moved.

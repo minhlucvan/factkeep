@@ -390,6 +390,7 @@ impl Page<'_> {
                 word(&decision["recorded_at"])
             ));
         }
+        lines.extend(ruled(&view["ruling"]));
         if view["ignored"].as_u64().is_some_and(|ignored| ignored > 0) {
             lines.extend(told("decisions that do not count, because no person made them", &view["ignored"]));
         }
@@ -754,6 +755,7 @@ fn listed_state(one: &Value) -> &'static str {
         "approved" if moved => "Approved, no longer holds",
         _ if moved => "No longer holds",
         "approved" => "Approved",
+        "accepted" => "Accepted under a mandate",
         "refused" => "Refused",
         _ if one["before"].is_null() => "New",
         _ => "New version",
@@ -766,9 +768,34 @@ fn state_of(view: &Value) -> &'static str {
         _ if view["unchecked"] == true => "Cannot be checked",
         "approved" if !list(&view["moved"]).is_empty() => "Approved, but it no longer holds",
         "approved" => "Approved",
+        "accepted" => "Accepted under a mandate, and approved by nobody",
         "refused" => "Refused",
         _ => "Waiting for a person's decision",
     }
+}
+
+/// What a mandate said about a version, with each check. A source can bring the words, so they stand in quotes.
+fn ruled(ruling: &Value) -> Vec<String> {
+    if ruling.is_null() {
+        return Vec::new();
+    }
+    let mandate = format!("/w/{}?v={}", word(&ruling["mandate"]["key"]), ruling["mandate"]["version"]);
+    let given = name(word(&ruling["given_by"]));
+    let mut lines = vec![match ruling["stopped"]["why"].as_str() {
+        Some(why) => format!("it waits although {mandate}, given by {given}, covers it: {}", quoted(why)),
+        None => format!("accepted under {mandate}, given by {given}"),
+    }];
+    lines.extend(list(&ruling["checks"]).iter().map(|one| {
+        let with = one["with"]["key"].as_str();
+        let with = with.map(|key| format!(" | /w/{key}?v={}", one["with"]["version"])).unwrap_or_default();
+        format!(
+            "check {}: {} | {}{with}",
+            word(&one["check"]),
+            word(&one["says"]).replace('_', " "),
+            quoted(word(&one["why"]))
+        )
+    }));
+    lines
 }
 
 fn act(act: &str) -> &'static str {

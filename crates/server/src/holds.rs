@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Meant, Record, Review, Status,
-    Store, StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Meant, Record, Review, Ruling,
+    Status, Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_review::{
-    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, Stood, approval, artifacts, by_a_person,
-    fields, is_all_their_own, quoted, renew, renewed, verdicts, with_new,
+    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Past, Renewed, Stood, accepted_by, approval,
+    artifacts, by_a_person, fields, is_all_their_own, quoted, renew, renewed, verdicts, with_new,
 };
 use factkeep_team::shapes::Role;
 use pollster::block_on;
@@ -197,6 +197,9 @@ pub(crate) struct Holds {
     fields: Vec<ChangedField>,
     /// How the newest version stands.
     standing: Stood,
+    /// The mandate that accepted it, if no person decided on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accepted: Option<Ruling>,
     /// Whether a person should look at it.
     waits: bool,
     /// Up to where whoever reads this has seen the page.
@@ -331,7 +334,15 @@ pub(crate) fn add(
     let since = yes.as_ref().map_or(Version(0), |yes| yes.version);
     let waits = yes.is_some() && !is_refused;
     let is_approved = yes.as_ref().is_some_and(|yes| yes.version == newest.version);
-    let look = !is_refused && !own && yes.is_some() && (!is_approved || !moved.is_empty());
+    let rulings = if is_approved || is_refused {
+        Vec::new()
+    } else {
+        self::history(caller, &Ruling::key(&newest.key))?
+    };
+    let past = Past { versions: history, decisions: &decisions, rulings: &rulings };
+    let accepted = accepted_by(newest.version, past).map(|(_, ruling)| ruling);
+    let look =
+        !is_refused && !own && yes.is_some() && (!is_approved && accepted.is_none() || !moved.is_empty());
     let needs = !own && !look && block_on(caller.workspace.team.needs_a_yes(&caller.who, &newest.key))?;
     let approved = yes.map(|yes| -> Result<ApprovedPage, Refused> {
         // What was approved can have been something else than a text.
@@ -364,9 +375,12 @@ pub(crate) fn add(
             Stood::Refused
         } else if is_approved {
             Stood::Approved
+        } else if accepted.is_some() {
+            Stood::Accepted
         } else {
             Stood::Waiting
         },
+        accepted,
         waits: look || needs,
         upto: newest.commit,
         may_approve: caller.who.role >= Role::Approve,

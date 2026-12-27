@@ -3,10 +3,11 @@
 use std::sync::Arc;
 
 use axum::Extension;
-use axum::extract::{RawQuery, State};
+use axum::extract::{RawQuery, Request, State};
 use factkeep_team::shapes::{
-    Beginning, Doubt, Inbox, Line, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried, RunList,
-    RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList,
+    AcceptedAsk, AcceptedList, Beginning, Doubt, Inbox, Line, MandateList, PlaybookLine, PlaybookList,
+    PlaybooksAsk, PluginList, Queried, RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried,
+    TryMandate,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -17,6 +18,7 @@ use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, whole};
 use crate::api::reads::look;
+use crate::api::unknown;
 use crate::app::{Arrow, beside};
 use crate::caller::Caller;
 use crate::routes::{Answered, InboxAsk, Json, Nothing, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
@@ -98,6 +100,38 @@ pub(crate) async fn playbook(
 ) -> Answered<PlaybookLine> {
     look(&server, &caller, query, |space, who, PlaybookAsk { key }| block_on(space.team.playbook(who, &key)))
         .await
+}
+
+pub(crate) async fn mandates(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<MandateList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, Nothing {}| {
+        Ok(block_on(caller.workspace.team.mandates(&caller.who))?)
+    })
+    .await
+}
+
+pub(crate) async fn accepted(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<AcceptedList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &AcceptedAsk| {
+        Ok(block_on(caller.workspace.team.accepted(&caller.who, ask))?)
+    })
+    .await
+}
+
+pub(crate) async fn try_mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Tried> {
+    let ask: TryMandate = unknown::content(request.into_body()).await?;
+    let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.try_mandate(&caller.who, &ask))?);
+    Ok(Json(caller.run(&server, work).await?))
 }
 
 pub(crate) async fn tools(

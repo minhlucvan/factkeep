@@ -15,12 +15,13 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed};
 use factkeep_review::FileShown;
 use factkeep_team::shapes::{
-    AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning, ChangeCollection,
-    ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
-    DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList,
-    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetMember, SetProperty, SettleComment, ShowPage, Skip,
-    Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage, Under,
+    AcceptedAsk, AcceptedList, AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning,
+    ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage,
+    DecidePage, DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, MandateList,
+    PageAt, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
+    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetMember,
+    SetProperty, SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, Tried,
+    TriggerAsk, Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -409,6 +410,36 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read("/v1/playbook", "playbook", "Gives one playbook, with how its runs went.", || {
             get(read_work::playbook)
         })
+    },
+    Route {
+        gives: json::<Part<MandateList>>(),
+        ..Route::read(
+            "/v1/mandates",
+            "mandates",
+            "Lists the mandates: what a person approved ahead of time, and how far each is.",
+            || get(read_work::mandates),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<AcceptedAsk>),
+        gives: json::<Part<AcceptedList>>(),
+        ..Route::read(
+            "/v1/accepted",
+            "accepted",
+            "Lists the facts that a mandate accepted and that still stand, the newest first.",
+            || get(read_work::accepted),
+        )
+    },
+    Route {
+        takes: json::<TryMandate>(),
+        gives: json::<Tried>(),
+        ..Route::new(
+            "POST",
+            "/v1/ask/mandate",
+            "ask_mandate",
+            "Says what a mandate would have done with the changes of the last days. It writes nothing.",
+            || post(read_work::try_mandate),
+        )
     },
     Route {
         gives: json::<Part<ToolList>>(),
@@ -870,6 +901,42 @@ pub(crate) const ROUTES: &[Route] = &[
             "join_refuse",
             "Says no to the computer that waits with this code.",
             || post(actions::people::refuse),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<PauseMandate>(),
+        gives: json::<Did<MandateList>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.pause",
+            "mandate_pause",
+            "Stops one mandate, or all of them, at once.",
+            || post(actions::work::pause_mandates),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<ResumeMandate>(),
+        gives: json::<Did<MandateList>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.resume",
+            "mandate_resume",
+            "Goes on with a mandate that was stopped.",
+            || post(actions::work::resume_mandate),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<UndoMandate>(),
+        gives: json::<Did<Undone>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.undo",
+            "mandate_undo",
+            "Takes back what a mandate accepted, as new versions, all of it or nothing. Without `yes` it only says what it would do.",
+            || post(actions::work::undo_mandate),
         )
     },
     Route {

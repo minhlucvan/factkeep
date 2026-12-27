@@ -47,6 +47,7 @@ For a team. Each --help has an example:
   claim    Without a folder
   tips     What was learned
   playbook list, show, start, skip, stop
+  mandate  list, try, suggest, pause, undo: approve ahead
   query    TOOL 'QUESTION'
   runner   Answer for tools
   plugin   test FOLDER: try tools
