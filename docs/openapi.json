@@ -394,6 +394,17 @@
             ],
             "description": "The version that was approved before, if this one waits."
           },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, wherever it stands."
+          },
           "ignored": {
             "description": "How many decisions could not be trusted.",
             "format": "uint",
@@ -3157,6 +3168,17 @@
       "FactLine": {
         "description": "A fact that needs attention.",
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, wherever it stands."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "Its name."
@@ -4371,8 +4393,8 @@
         ],
         "type": "object"
       },
-      "MadeBy": {
-        "description": "Which tasks made a page.",
+      "MadeByOfPage": {
+        "description": "Something about one page, and which one it is.",
         "properties": {
           "doubted": {
             "description": "The versions whose task used a tip that a person refused later.",
@@ -4381,14 +4403,41 @@
             },
             "type": "array"
           },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
           "made": {
             "items": {
               "$ref": "#/components/schemas/FromTask"
             },
             "type": "array"
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older address that the question named."
           }
         },
         "required": [
+          "key",
           "made",
           "doubted"
         ],
@@ -4991,6 +5040,17 @@
               "null"
             ]
           },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
           "opens": {
             "description": "Whether it is a text.",
             "type": "boolean"
@@ -5054,8 +5114,31 @@
       "PageRead": {
         "description": "A page, or any other fact.",
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
           "key": {
-            "$ref": "#/components/schemas/Key"
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older address that the question named."
           },
           "newest": {
             "$ref": "#/components/schemas/Version",
@@ -5150,7 +5233,10 @@
           },
           "markdown": {
             "description": "The text as it is stored.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "may_approve": {
             "type": "boolean"
@@ -5215,7 +5301,6 @@
           }
         },
         "required": [
-          "markdown",
           "key",
           "version",
           "newest",
@@ -5224,7 +5309,6 @@
           "at",
           "from_file",
           "writes",
-          "doc",
           "links",
           "properties",
           "trashed",
@@ -6914,6 +6998,17 @@
             "description": "Whether the fact was taken out of the store.",
             "type": "boolean"
           },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, wherever it stands. Missing if that version is not there."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "Its name."
@@ -8528,6 +8623,26 @@
         ],
         "type": "object"
       },
+      "TextAs": {
+        "description": "How the text of a page in Markdown is given. All three at once are six times as long as the text.",
+        "oneOf": [
+          {
+            "const": "markdown",
+            "description": "As it is stored, in `text.markdown`.",
+            "type": "string"
+          },
+          {
+            "const": "editor",
+            "description": "As the editor of the app holds it, in `text.doc`.",
+            "type": "string"
+          },
+          {
+            "const": "blocks",
+            "description": "To judge it, in `review.blocks`, with what changed.",
+            "type": "string"
+          }
+        ]
+      },
       "TextBefore": {
         "description": "A text as it was before.",
         "properties": {
@@ -9258,9 +9373,35 @@
         ],
         "type": "object"
       },
-      "Versions": {
-        "description": "The versions of a page, the newest first.",
+      "VersionsOfPage": {
+        "description": "Something about one page, and which one it is.",
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older address that the question named."
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/VersionLine"
@@ -9269,6 +9410,7 @@
           }
         },
         "required": [
+          "key",
           "versions"
         ],
         "type": "object"
@@ -9290,6 +9432,17 @@
       "WaitingFact": {
         "description": "A fact that waits for a yes.",
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, wherever it stands."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "Its name."
@@ -10140,12 +10293,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -10314,12 +10468,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -10488,12 +10643,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -10662,12 +10818,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -10836,12 +10993,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -11010,12 +11168,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -11184,12 +11343,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -11358,12 +11518,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -11532,12 +11693,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -11706,12 +11868,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -11880,12 +12043,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -12054,12 +12218,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
+              "moved",
               "not_ready",
               "place_taken",
               "taken"
@@ -13501,12 +13666,46 @@
         "operationId": "page",
         "parameters": [
           {
-            "description": null,
+            "description": "The form of the text. A page that is not in Markdown always comes in `review.blocks`.",
+            "in": "query",
+            "name": "form",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TextAs"
+            }
+          },
+          {
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
             "in": "query",
             "name": "key",
-            "required": true,
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Key"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           },
           {
@@ -13670,7 +13869,7 @@
             ]
           }
         },
-        "summary": "Gives one version of a page or another fact, with all that a person needs to judge it.",
+        "summary": "Gives one version of a page or another fact, with all that a person needs to judge it. Name it by `id` or `key`.",
         "x-role": "read"
       }
     },
@@ -13689,12 +13888,37 @@
             }
           },
           {
-            "description": null,
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
             "in": "query",
             "name": "key",
-            "required": true,
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Key"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           },
           {
@@ -13853,7 +14077,7 @@
             ]
           }
         },
-        "summary": "Gives what a version of a page holds, to save. What is large can be at another address, which is then named.",
+        "summary": "Gives what a version of a page holds, to save. What is large can be at another address, which is then named. Name the page by `id` or `key`.",
         "x-role": "read"
       }
     },
@@ -13862,12 +14086,37 @@
         "operationId": "page_file",
         "parameters": [
           {
-            "description": null,
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
             "in": "query",
             "name": "key",
-            "required": true,
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Key"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           },
           {
@@ -14032,7 +14281,7 @@
             ]
           }
         },
-        "summary": "Gives one file of a page that is a folder, and how it differs from an older version.",
+        "summary": "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
         "x-role": "read"
       }
     },
@@ -14041,12 +14290,37 @@
         "operationId": "page_made",
         "parameters": [
           {
-            "description": null,
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
             "in": "query",
             "name": "key",
-            "required": true,
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Key"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           }
         ],
@@ -14055,7 +14329,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MadeBy"
+                  "$ref": "#/components/schemas/MadeByOfPage"
                 }
               }
             },
@@ -14175,7 +14449,7 @@
             ]
           }
         },
-        "summary": "Says which task made each version of a page, and from what.",
+        "summary": "Says which task made each version of a page, and from what. Name the page by `id` or `key`.",
         "x-role": "read"
       }
     },
@@ -14328,12 +14602,37 @@
         "operationId": "page_versions",
         "parameters": [
           {
-            "description": null,
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
             "in": "query",
             "name": "key",
-            "required": true,
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Key"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           }
         ],
@@ -14342,7 +14641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Versions"
+                  "$ref": "#/components/schemas/VersionsOfPage"
                 }
               }
             },
@@ -14463,7 +14762,7 @@
             ]
           }
         },
-        "summary": "Lists the versions of a page, the newest first. What one person saved within a short time is one line.",
+        "summary": "Lists the versions of a page, the newest first. What one person saved within a short time is one line. Name the page by `id` or `key`.",
         "x-role": "read"
       }
     },
@@ -15702,9 +16001,10 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`.",
+            "description": "Refused, with the code `conflict`, `moved`.",
             "x-codes": [
-              "conflict"
+              "conflict",
+              "moved"
             ]
           },
           "413": {

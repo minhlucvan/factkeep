@@ -271,7 +271,7 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Work),
         takes: json::<Commit>(),
         gives: json::<Committed>(),
-        refuses: &[(400, "unreadable"), (404, "unknown_commit"), (409, "conflict")],
+        refuses: &[(400, "unreadable"), (404, "unknown_commit"), (409, "conflict"), (409, "moved")],
         ..Route::new(
             "POST",
             "/v1/store/commit",
@@ -410,7 +410,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/page",
             "page",
-            "Gives one version of a page or another fact, with all that a person needs to judge it.",
+            "Gives one version of a page or another fact, with all that a person needs to judge it. Name it by `id` or `key`.",
             || get(pages::page),
         )
     },
@@ -421,7 +421,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/page/file",
             "page_file",
-            "Gives one file of a page that is a folder, and how it differs from an older version.",
+            "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
             || get(pages::file),
         )
     },
@@ -447,22 +447,22 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
-        gives: json::<Versions>(),
+        gives: json::<pages::Of<Versions>>(),
         refuses: &[(404, "not_found")],
         ..Route::read(
             "/v1/page/versions",
             "page_versions",
-            "Lists the versions of a page, the newest first. What one person saved within a short time is one line.",
+            "Lists the versions of a page, the newest first. What one person saved within a short time is one line. Name the page by `id` or `key`.",
             || get(pages::versions),
         )
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
-        gives: json::<MadeBy>(),
+        gives: json::<pages::Of<MadeBy>>(),
         ..Route::read(
             "/v1/page/made",
             "page_made",
-            "Says which task made each version of a page, and from what.",
+            "Says which task made each version of a page, and from what. Name the page by `id` or `key`.",
             || get(pages::made),
         )
     },
@@ -474,7 +474,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/page/content",
             "page_content",
-            "Gives what a version of a page holds, to save. What is large can be at another address, which is then named.",
+            "Gives what a version of a page holds, to save. What is large can be at another address, which is then named. Name the page by `id` or `key`.",
             || get(pages::content),
         )
     },
@@ -671,6 +671,7 @@ const ACTION: &[Refusal] = &[
     (409, "exists"),
     (409, "locked"),
     (409, "lost"),
+    (409, "moved"),
     (409, "not_ready"),
     (409, "place_taken"),
     (409, "taken"),

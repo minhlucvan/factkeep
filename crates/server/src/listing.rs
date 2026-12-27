@@ -8,8 +8,8 @@ use std::sync::{Mutex, PoisonError};
 
 use factkeep_app::plain;
 use factkeep_contract::{
-    Artifact, At, Author, Body, CommitId, Dependency, Folder, Key, Part, Record, Review, Status, Store,
-    Timestamp, Version, is_views,
+    Artifact, At, Author, Body, CommitId, Dependency, FactId, Folder, Key, Part, Record, Review, Status,
+    Store, Timestamp, Version, is_views,
 };
 use factkeep_review::{Field, FieldValue, Leads, Link, Names, field, fields, links, page_key};
 use pollster::block_on;
@@ -100,6 +100,7 @@ impl Known {
 }
 
 pub(crate) struct Line {
+    id: Option<FactId>,
     pub(crate) title: String,
     pub(crate) fields: Vec<Field>,
     /// Whether the editor can open it.
@@ -126,6 +127,9 @@ pub(crate) struct Line {
 /// A page as a list says it.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct PageLine {
+    /// What the page is, wherever it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<FactId>,
     version: Version,
     /// Who wrote this version.
     by: Author,
@@ -223,6 +227,7 @@ impl Line {
         let names = Names::new(&record.key, &title, file.as_ref());
         let path = file.map(|file| file.path);
         Some(Self {
+            id: record.id.clone(),
             title,
             fields,
             opens: text.is_some(),
@@ -255,6 +260,7 @@ impl Line {
             no_yes: self.no_yes,
         });
         PageLine {
+            id: self.id.clone(),
             version: self.version,
             by: self.by.clone(),
             at: self.at,

@@ -185,6 +185,23 @@ The check of the answers did not know lists of a fixed length (`prefixItems`, `m
 
 `protocol::a_new_field_disturbs_nobody` failed once with `Connection reset by peer`: its stand-in for a server closed before it had read the whole request. Now it reads all of it.
 
+**3.2, pages by `id`.** The code was written before the test ran, because nothing could be built then. So it was taken out, the test failed, and it was put back:
+
+```text
+test reads::a_page_is_found_by_its_identity_and_by_an_older_address ... FAILED
+it has no id
+```
+
+With the code, the same test found that the description did not say how a commit to an older address is refused: `the code "moved" is not there for 409`. Now it does. The test moves the page in the store while no server runs, because a server lets no move through before 7.1 of `keep-identity`.
+
+**The form of a text.** Measured with the longest page of the example, 249,254 bytes: the answer had 1,463,088, of them 686,271 for the editor, 522,140 in blocks and 253,255 as Markdown.
+
+```text
+test reads::a_text_comes_in_the_form_that_was_asked_for ... FAILED
+  left: [true, true, true]
+ right: [true, false, false]
+```
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
@@ -213,7 +230,8 @@ xtask 34 passed 0 failed
 
 ## Not run
 
-- The pages by `id` in 3.2, from 3.3 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
+- A change by the `id` of a page, which the scenario "Someone uses the older address" also names: it comes with 3.5.
+- From 3.3 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
 - The walks in a real browser, which are among the ignored tests.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

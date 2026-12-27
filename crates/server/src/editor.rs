@@ -44,11 +44,13 @@ pub(crate) fn opened(
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let record = at(&history, version.unwrap_or(newest))?;
     let mut shown = shown(caller, record, newest)?;
+    // An older version says where it was written, and the page stands where it was found.
+    shown.key = key.clone();
     let brought = holds::folders(caller, &history)?;
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
     let holds = if shown.version == newest && !trashed {
-        holds::add(server, caller, &history, &brought, &mut shown.doc)?
+        holds::add(server, caller, &history, &brought, shown.doc.get_or_insert_default())?
     } else {
         None
     };
@@ -104,7 +106,8 @@ pub(crate) struct Shown {
     /// Whether whoever asks may change it.
     writes: bool,
     /// The text as the editor of the app holds it, a document of ProseMirror.
-    doc: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) doc: Option<Value>,
     /// Where each link leads, by how it is written.
     links: BTreeMap<String, LeadsTo>,
     properties: Properties,
@@ -418,7 +421,7 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         by: record.by.clone(),
         at: record.recorded_at,
         writes: caller.who.role >= Role::Work,
-        doc: to_editor(&text),
+        doc: Some(to_editor(&text)),
         links,
         properties: Properties { list: list.collect(), beside: beside_fields(&text) },
         title: artifact.title,
