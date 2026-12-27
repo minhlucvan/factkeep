@@ -101,10 +101,17 @@ mod tests {
         for (name, ..) in FILES {
             let kept = header(&built(name, true).unwrap(), "Cache-Control").unwrap();
             assert_eq!(kept.contains("immutable"), *name != "licences.txt", "{name}: {kept}");
-            let mark = name.rsplit_once('.').unwrap().0.rsplit_once('-').map(|(_, mark)| mark.len());
-            assert_eq!(kept == "no-store", mark != Some(8), "{name}: {kept}");
+            assert_eq!(kept == "no-store", !has_mark(name), "{name}: {kept}");
         }
         assert_eq!(header(&built_page("Tea", "/built/", &[]), "Cache-Control"), Some("no-store"));
+        assert!(has_mark("main-CMcGutQ5.css") && has_mark("main-Dr-GSSN9.js"));
+        assert!(!has_mark("licences.txt") && !has_mark("main-Dr.js") && !has_mark("main.js"));
+    }
+
+    /// A dash and eight signs, of which any can be a dash too.
+    fn has_mark(name: &str) -> bool {
+        let own = name.rsplit_once('.').unwrap().0;
+        own.len() > 9 && own.as_bytes()[own.len() - 9] == b'-'
     }
 
     fn header(answer: &Answer, wanted: &str) -> Option<&'static str> {
