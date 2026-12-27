@@ -80,6 +80,8 @@ export const calledIn = ({ called, name }: Column): string => (called === name ?
 /** Stands there only when somebody asks for it: a property that no page fills, and the name of a sign, because the sign
  * itself stands before the name of the page. */
 export const isQuiet = ({ name, empty }: Column): boolean => !!empty || name === "icon";
+/** Those by which someone filters, sorts or groups. The sign before a name is none of them. */
+export const asksAbout = (columns: readonly Column[]): readonly Column[] => columns.filter(({ name }) => name !== "icon");
 
 /** Whether nothing lies in this page and nobody said how to show it. Then there is nothing to draw below its text. */
 export const isBare = ({ all, collection: { views = [], properties = [] }, problem, unreadable = [] }: Rows): boolean =>
@@ -197,7 +199,7 @@ export function withLayout({ ...view }: View, layout: Layout, columns: readonly 
 }
 export const withGroups = ({ by: _, ...view }: View, by: string | undefined): View => (by === undefined ? view : { ...view, by });
 /** What can make the groups of this view. */
-export const groupers = (layout: Layout, columns: readonly Column[]): readonly Column[] => (layout === "calendar" ? columns.filter((one) => canBe(layout, one)) : columns);
+export const groupers = (layout: Layout, columns: readonly Column[]): readonly Column[] => asksAbout(columns).filter((one) => layout !== "calendar" || canBe(layout, one));
 
 // ---- A month ----
 

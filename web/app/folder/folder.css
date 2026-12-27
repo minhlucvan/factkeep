@@ -109,7 +109,11 @@
 .folder-bar nav {
   display: contents;
 }
-.folder-bar nav + .button {
+/* An open menu puts more elements beside its button, so these stand in a box of their own. */
+.folder-bar > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
   margin-inline-start: auto;
 }
 .folder-bar nav :is(a, button) {
@@ -134,7 +138,7 @@
   color: var(--ink);
   font-weight: 600;
 }
-.folder-bar > .button {
+.folder-bar > div > .button {
   min-height: 36px;
 }
 .folder-asked {
@@ -176,6 +180,9 @@
   padding: 6px 10px;
   border: 1px solid var(--line);
   font-size: 1rem;
+}
+.folder-find p {
+  white-space: nowrap;
 }
 .folder-find input::placeholder {
   color: var(--soft);

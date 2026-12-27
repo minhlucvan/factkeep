@@ -233,6 +233,7 @@ const samples = /* samples */ {
         "act": "did",
         "at": "2026-02-06T09:00:00Z",
         "by": "agents/writer",
+        "called": { "teas/zhu": "Zhu" },
         "changed": { "more": 0, "text": false, "values": [{ "name": "price", "now": "1.50", "was": "1.20" }] },
         "pages": [{ "key": "teas/zhu", "version": 2 }],
         "title": "Zhu"

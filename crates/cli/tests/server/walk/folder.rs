@@ -204,8 +204,11 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     let (mut tab, _) = some_teas();
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
     // The menu goes a step deeper, and the keyboard with it.
+    let edge = "[...document.querySelectorAll('.folder button')].find((it) => it.innerText === 'Properties').getBoundingClientRect().right";
+    let closed = tab.run(edge);
     tab.press_button("Filter");
     tab.until("document.querySelectorAll('[role=menuitem]').length === 6");
+    assert_eq!(tab.run(edge), closed, "an open menu moves no button");
     tab.closes_menu();
     tab.until("document.activeElement.innerText === 'Filter'");
     tab.browser.press(&["Enter"]);

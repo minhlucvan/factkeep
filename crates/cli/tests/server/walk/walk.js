@@ -102,7 +102,7 @@ const opens = (words) => {
 /** What stands under “Your yes also covers” in this part. */
 const covered = (within) => all(`${within} :is(h2, h3, h4)`).find((it) => it.textContent === "Your yes also covers")?.nextElementSibling;
 /** Whether something above the text asks for a yes, or says that one is missing. */
-const asksAbove = () => ["Go to the yes", "Say yes to it", "Read why"].some(named) || /waits for (your|the) yes|after your yes/.test(text("article"));
+const asksAbove = () => ["Go to the yes", "Say yes to it", "Read why"].some((it) => named(it)) || /waits for (your|the) yes|after your yes/.test(text("article"));
 /** What the page says of its own accord: in the bar, or for a moment below. */
 const news = () => (one("#news").hidden ? "" : text("#news")) + text(".toast");
 const named = (words, within = page) => [...within.querySelectorAll("button, a, summary")].find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
@@ -213,7 +213,7 @@ const filters = async (group) => {
 };
 
 /** One name on the page “Logins and keys”, with its versions, its work and its keys. */
-const holder = (name) => all('[aria-label="Agents"] > ul > li, [aria-label="People"] > ul > li').find((it) => says(it.getAttribute("aria-label"), name));
+const holder = (name) => all('[aria-label="Agents"] > ul > li, [aria-label="People"] > ul > li').find((it) => it.getAttribute("aria-label").toLowerCase() === name.slice(name.indexOf("/") + 1));
 /** Ends what was asked for. The keyboard is not on the button for that. */
 const endIt = async () => {
   await until("asked again", () => one("[role=dialog]") && !named("End it", one("[role=dialog]")).disabled);
@@ -506,7 +506,7 @@ async function together(step) {
     await load(join);
     is("no act on a task", !named("Drop this task") && !named("Drop the task") && !one("textarea"));
     await load(`/w/${report}`);
-    is("no decision", !["Approve version 4", "Refuse", "Comment on the whole artifact"].some(named));
+    is("no decision", !["Approve version 4", "Refuse", "Comment on the whole artifact"].some((it) => named(it)));
     await load("/agents");
     is("no keys", !named("Make a key") && !text().includes("may manage"));
   });
@@ -679,7 +679,7 @@ async function texts(step) {
     const lines = (await read()).split("\n").filter((one) => one.startsWith("20"));
     const rows = await until("the rows", () => all('[aria-label="What changed"] > li').length && all('[aria-label="What changed"] > li'));
     is("as many", rows.length === lines.length && rows.length > 10);
-    rows.forEach((row, at) => is(row.textContent, lines[at].includes(bare(row.querySelector("a")).split("?")[0]) && says(lines[at], `x/${row.querySelector("b").textContent}`)));
+    rows.forEach((row, at) => is(row.textContent, lines[at].includes(bare(row.querySelector("a")).split("?")[0]) && says(lines[at], `x/${row.querySelector("b").textContent.toLowerCase()}`)));
   });
 }
 
@@ -826,7 +826,7 @@ async function tips(step) {
     await use(scout, "April", "prices/april", [{ key: "prices/base" }]);
     await judge("prices/may", 1, "approve");
     await until("the record", () => says(ask, "It helped in 1 of 1 judged task."));
-    is("who used it", says(ask, "scout in 4 tasks") && says(ask, "looked after by Ana"));
+    is("who used it", says(ask, "scout in 4 tasks") && says(ask, "looked after by you"));
   });
   await step("a better version waits, and the approved one stays when it is refused", async () => {
     await learn(ask, 1, "Ask twice");
@@ -1127,7 +1127,7 @@ async function logins(step) {
     await set({ who: "people/ana" });
     await load("/agents");
     const people = () => holder("people/di");
-    await until("what each is", () => people().textContent.includes("the login of") && card("agents/helper").includes("logged in"));
+    await until("what each is", () => people()?.textContent.includes("the login of") && card("agents/helper").includes("logged in"));
     inside(people(), `End the key ${desk.id}`).click();
     await until("what goes with it", () => asked().includes("helper") && !asked().includes("foreign"));
     await endIt();
@@ -2843,7 +2843,7 @@ async function yes(step) {
     await di(kale, 3, all_.replace("May", "June"), "Kale");
     await set({ who: "people/bo" });
     await load(`/pages/${kale}`, 375);
-    is("no button", ![YES, "No", "Still right", "Comment", "No, something is wrong"].some(named));
+    is("no button", ![YES, "No", "Still right", "Comment", "No, something is wrong"].some((it) => named(it)));
     is("what changed all the same", text(LOOK_AGAIN).includes("the text"));
   });
 }

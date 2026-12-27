@@ -157,10 +157,10 @@ fn a_line_says_what_changed_in_a_page() {
     );
     tab.until("!document.querySelector('#main .day-acts button')");
     write(&tab, json!(1), "price: 1.50\nleft: 4\nnote: <img src=x onerror=window.broken.push(1)>");
-    let says = "stock-watcher changed Price to 1.50, it was 1.20; set Note to <img src=x onerror=window.broken.push(1)>";
+    let says = "stock-watcher set Note to <img src=x onerror=window.broken.push(1)>; changed Price to 1.50, it was 1.20";
     tab.until(&format!("document.querySelector('#main').innerText.includes({})", json!(says)));
     tab.go("/journal", "document.querySelector('#main .line')");
-    tab.until("document.querySelector('#main').innerText.includes('Changed Price to 1.50, it was 1.20; set Note to')");
+    tab.until("document.querySelector('#main').innerText.includes('; changed Price to 1.50, it was 1.20')");
     assert_eq!(tab.run("document.querySelectorAll('#main img').length"), 0);
     tab.ends_clean();
 }

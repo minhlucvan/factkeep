@@ -8,7 +8,7 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { LAYOUTS, type Ask, type Layout, type Test, type View } from "../../views/view.ts";
 import { useGoing } from "../using.tsx";
-import { addressOf, calledIn, columnOf, groupers, hidden, inWords, isOf, isQuiet, KIND, LAYOUT, needsNothing, offersOf, pillsOf, sorted, testInWords, testsOf, withGroups, withLayout, withPills } from "./asked.ts";
+import { asksAbout, addressOf, calledIn, columnOf, groupers, hidden, inWords, isOf, isQuiet, KIND, LAYOUT, needsNothing, offersOf, pillsOf, sorted, testInWords, testsOf, withGroups, withLayout, withPills } from "./asked.ts";
 
 type Own = {
   place: string;
@@ -70,23 +70,25 @@ export function Bar(own: Own) {
           />
         )}
       </nav>
-      <Filter view={view} columns={columns} onView={onView} />
-      <Menu
-        trigger={quiet("Sort")}
-        groups={[
-          {
-            name: "Sort by",
-            items: [{ id: "title", name: "Name", sign: "text", isStay: true, ...says(undefined) }, ...columns.map((one) => ({ id: `by ${one.id}`, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, ...says(one.id) }))],
-          },
-        ]}
-        onChoose={(id) => onView(sorted(view, id === "title" ? undefined : id.slice(3)))}
-      />
-      {view.layout === "list" && <Menu trigger={quiet("Group")} groups={[groupsFor(view, columns)]} onChoose={(id) => onView(withGroups(view, id === "by" ? undefined : id.slice(3)))} />}
-      <Menu
-        trigger={quiet("Properties")}
-        groups={[{ name: "Shown in this view", items: columns.length ? columns.map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, isChosen: isShown(one), ...(isQuiet(one) && { says: one.empty ? "Empty on every page" : "The sign before the name" }) })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]}
-        onChoose={show}
-      />
+      <div>
+        <Filter view={view} columns={columns} onView={onView} />
+        <Menu
+          trigger={quiet("Sort")}
+          groups={[
+            {
+              name: "Sort by",
+              items: [{ id: "title", name: "Name", sign: "text", isStay: true, ...says(undefined) }, ...asksAbout(columns).map((one) => ({ id: `by ${one.id}`, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, ...says(one.id) }))],
+            },
+          ]}
+          onChoose={(id) => onView(sorted(view, id === "title" ? undefined : id.slice(3)))}
+        />
+        {view.layout === "list" && <Menu trigger={quiet("Group")} groups={[groupsFor(view, columns)]} onChoose={(id) => onView(withGroups(view, id === "by" ? undefined : id.slice(3)))} />}
+        <Menu
+          trigger={quiet("Properties")}
+          groups={[{ name: "Shown in this view", items: columns.length ? columns.map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, isChosen: isShown(one), ...(isQuiet(one) && { says: one.empty ? "Empty on every page" : "The sign before the name" }) })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]}
+          onChoose={show}
+        />
+      </div>
     </div>
   );
 }
@@ -188,7 +190,7 @@ function Filter({ view, columns, onView }: Pick<Own, "view" | "columns" | "onVie
   const isFew = column !== undefined && offers.length > 0 && testsOf(column.kind)[0] === "is" && column.kind !== "number" && column.kind !== "date" && column.kind !== "date_time";
   const tests = column ? testsOf(column.kind) : [];
   const groups: MenuGroup[] = !column
-    ? [{ name: "Show only pages where", items: columns.length ? columns.map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]
+    ? [{ name: "Show only pages where", items: asksAbout(columns).length ? asksAbout(columns).map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]
     : isFew
       ? [
           { name: `${calledIn(column)} is`, items: offers.map(({ name }, at) => ({ id: `is ${at}`, name })) },

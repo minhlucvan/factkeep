@@ -277,10 +277,19 @@ fn only_who_asks_for_html_gets_a_page() {
         server.ask("GET", path, &headers, b"").is(200)
     };
     let browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    for path in ["/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/w/prices/north"] {
+    let (old, new) = ("/team.js", "/built/");
+    for (path, app) in [
+        ("/", old),
+        ("/artifacts", old),
+        ("/agents", new),
+        ("/tips", new),
+        ("/plugins", old),
+        ("/activity", new),
+        ("/w/prices/north", old),
+    ] {
         for accept in [browser, "TEXT/HTML", "text/plain, text/html;q=0.5"] {
             let page = ask(Some(accept), path);
-            assert!(page.text().contains("/team.js"), "{accept} {path}");
+            assert!(page.text().contains(app), "{accept} {path}");
             assert_eq!(page.header("vary"), Some("Accept"));
         }
         let programs = [
