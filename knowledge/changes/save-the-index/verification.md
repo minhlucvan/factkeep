@@ -181,14 +181,53 @@ Both are mended in the lists of today. 15 other orders passed after that.
 
 One difference stays until 2.3, and the comparison leaves it out: if a source moved, the lists of today do not see that it changed later. The index does.
 
+### The lists read the index, from 2.3
+
+Red, over HTTP, against the lists of before:
+
+```text
+$ cargo test -p factkeep --test server search::
+test search::a_table_and_a_search_find_the_same ... FAILED
+test search::an_answer_names_what_did_not_count ... FAILED
+test search::pages_open_and_are_saved_without_an_index ... FAILED
+test search::without_the_file_every_list_is_the_same ... FAILED
+test search::whoever_may_not_see_a_page_finds_neither_it_nor_its_words_nor_a_count ... ok
+```
+
+The last one passed before and passes now. It is there so that the rights stay as they were: another space, a draft that waits for a yes, and the trash. In each case neither the page, nor its words, nor a count of it is told, in the search, in a table and in the list of a place.
+
+All tests of the server that were there pass unchanged. The unit tests of the old lists went away with the code that they tested. What they asked of names and links is asked of the new lines in `index/lines/tests.rs`. The comparison in `index/same.rs` now has the store itself as its judge: after random steps, the lines in memory must be those of a new start, and those that come out when each fact is read with all its versions.
+
+What the tests found on the way:
+
+- The look for damage beside the work named a file that a new one had replaced already, and the new one was thrown away too. It now says which file it looked at
+- While the pages were not known, "there is no page" also said "and nothing here has a name like it". Nobody could know that, so it says so
+
+19 breaks on purpose. The tests that were there caught 13, one of them only by never ending: a commit that does not wake the worker. For 4 there are sharper tests now. Two are left:
+
+- Not reading the lines again after a new file. No test shows a difference, because the new file gives all its lines as changes. A page that moves away in that same moment could keep its old line, so the lines are read again
+- The ring asking the store and not the index how far to tell. The listener asks the index before, so this shows only if two saves come within the same moment. No test makes that moment
+
+After the last change, on this branch:
+
+```text
+$ cargo test -p factkeep-server
+test result: ok. 107 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test server
+test result: ok. 472 passed; 0 failed; 73 ignored
+$ cargo test -p factkeep --test documents
+test result: ok. 15 passed; 0 failed; 0 ignored
+```
+
+`cargo fmt --all --check`, clippy of the two crates without a warning, `cargo xtask check` and `openspec validate save-the-index --strict` passed too.
+
 ## Not run
 
 - What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open
 - The news behind a real proxy, with 1,000 open lines, or in a browser. The speed with many lines is not measured (5.1)
-- A move over HTTP: moves are still refused from outside, so only the test of the ring has them
-- No server starts the worker yet, and no list or search reads the index. 2.3 does both, after 3.1. So nothing is faster yet
-- Speed of the first building, and what one save costs (5.1)
+- Any speed: the first building, a save, a search or a table, against the build before (5.1). Nobody knows yet whether something got slower
+- A server that is killed while it follows, a full disk, two spaces that are mixed up, all with a real server (2.4)
+- A question that names a commit which the store never had. No read takes such a commit yet
 - An index that does not fit although it was just built. It is not built again at once, but no test makes such a case
 - The full `cargo xtask verify` with 1.1 and 1.2. Only the tests and clippy of the server and `cargo xtask check` ran
-- The lines were not compared with those of `listing.rs` by a program. No task asks for it yet: it fits 2.1, while the old list still stands
 - The rights of the file and links were looked at on macOS only

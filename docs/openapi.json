@@ -997,7 +997,7 @@
           },
           "words": {
             "default": "",
-            "description": "Only pages that have all these words.",
+            "description": "Only pages that have all these words. It finds what `find` finds.",
             "type": "string"
           }
         },
@@ -5323,14 +5323,7 @@
             ]
           },
           "id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FactId"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "$ref": "#/components/schemas/FactId",
             "description": "What the page is, wherever it stands."
           },
           "key": {
@@ -5360,6 +5353,7 @@
         },
         "required": [
           "key",
+          "id",
           "version",
           "by",
           "at",
@@ -5372,6 +5366,10 @@
       "FoundPagesPart": {
         "description": "A list, or a part of one.",
         "properties": {
+          "common": {
+            "description": "Whether a word stands inside so many other words that not all of them were looked at. Then there may be more\npages, and a longer word finds them.",
+            "type": "boolean"
+          },
           "complete": {
             "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
             "type": "boolean"
@@ -5381,6 +5379,10 @@
               "$ref": "#/components/schemas/FoundPage"
             },
             "type": "array"
+          },
+          "left_out": {
+            "description": "The signs in the question that do not count, because a search knows only letters and digits.",
+            "type": "string"
           },
           "next": {
             "description": "Give this as `cursor` to get what comes after this part.",
@@ -8022,14 +8024,7 @@
             ]
           },
           "id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FactId"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "$ref": "#/components/schemas/FactId",
             "description": "What the page is, wherever it stands."
           },
           "opens": {
@@ -8048,6 +8043,7 @@
           }
         },
         "required": [
+          "id",
           "version",
           "by",
           "at",
@@ -8228,6 +8224,10 @@
             },
             "description": "Where each link leads, by how it is written.",
             "type": "object"
+          },
+          "links_unknown": {
+            "description": "Whether nobody can say yet where the links lead, because the lists of the space are being prepared. Then `links`\nis empty.",
+            "type": "boolean"
           },
           "markdown": {
             "description": "The text as it is stored.",
@@ -9795,14 +9795,7 @@
             ]
           },
           "id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FactId"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "$ref": "#/components/schemas/FactId",
             "description": "What the page is, wherever it stands."
           },
           "key": {
@@ -9832,6 +9825,7 @@
         },
         "required": [
           "key",
+          "id",
           "version",
           "by",
           "at",
@@ -9860,6 +9854,10 @@
             },
             "type": "array"
           },
+          "common": {
+            "description": "Whether a word stands inside so many other words that not all of them were looked at. Then there may be more\npages, and a longer word finds them.",
+            "type": "boolean"
+          },
           "complete": {
             "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
             "type": "boolean"
@@ -9877,6 +9875,10 @@
               "$ref": "#/components/schemas/RowGroup"
             },
             "type": "array"
+          },
+          "left_out": {
+            "description": "The signs in the question that do not count, because a search knows only letters and digits.",
+            "type": "string"
           },
           "many": {
             "description": "How many groups there are.",
@@ -12785,14 +12787,7 @@
             ]
           },
           "id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FactId"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "$ref": "#/components/schemas/FactId",
             "description": "What the page is, wherever it stands."
           },
           "key": {
@@ -12810,6 +12805,7 @@
           }
         },
         "required": [
+          "id",
           "key",
           "version",
           "by",
@@ -14880,8 +14876,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -15360,8 +15357,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -15525,8 +15523,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -22177,8 +22176,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -22517,7 +22517,7 @@
             }
           },
           {
-            "description": "A page has all of them, in its title, its name or its text.",
+            "description": "A page has all of them, in its title, its name or its text. From three letters on, a word also counts inside\nanother one, and else at its start.",
             "in": "query",
             "name": "words",
             "required": true,
@@ -22647,8 +22647,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -23176,8 +23177,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -25180,8 +25182,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -25696,7 +25699,7 @@
             }
           },
           {
-            "description": "Only pages that have all these words.",
+            "description": "Only pages that have all these words. It finds what `find` finds.",
             "in": "query",
             "name": "words",
             "required": false,
@@ -25829,8 +25832,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }
@@ -28316,8 +28320,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `busy`.",
+            "description": "Refused, with the code `behind`, `busy`.",
             "x-codes": [
+              "behind",
               "busy"
             ]
           }

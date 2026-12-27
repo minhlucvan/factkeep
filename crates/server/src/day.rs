@@ -118,7 +118,7 @@ fn with_titles(
     lines: &str,
     about: &[BTreeSet<Key>],
 ) -> Result<Value, Refused> {
-    let titles = called(caller, &about.iter().flatten().cloned().collect())?;
+    let titles = called(caller, &about.iter().flatten().cloned().collect());
     let lines = answer[lines].as_array_mut().into_iter().flatten();
     for (line, about) in lines.zip(about) {
         let own: BTreeMap<_, _> = about.iter().filter_map(|key| Some((key, titles.get(key)?))).collect();

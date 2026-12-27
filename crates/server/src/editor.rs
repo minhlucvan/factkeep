@@ -110,6 +110,10 @@ pub(crate) struct Shown {
     pub(crate) doc: Option<Value>,
     /// Where each link leads, by how it is written.
     links: BTreeMap<String, LeadsTo>,
+    /// Whether nobody can say yet where the links lead, because the lists of the space are being prepared. Then `links`
+    /// is empty.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    links_unknown: bool,
     properties: Properties,
 }
 
@@ -444,7 +448,7 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
 
 fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Refused> {
     let (artifact, text) = page(record)?;
-    let mut links = leads(caller, &record.key, &artifact, &text)?;
+    let mut links = leads(caller, &record.key, &artifact, &text);
     let properties = fields(&text);
     for field in &properties {
         let words = match &field.held {
@@ -454,7 +458,11 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         };
         // Each value is read alone, so none can change what another one says.
         for word in words.iter().filter(|word| word.contains("[[")) {
-            links.extend(leads(caller, &record.key, &artifact, word)?);
+            let more = leads(caller, &record.key, &artifact, word);
+            links = links.zip(more).map(|(mut links, more)| {
+                links.extend(more);
+                links
+            });
         }
     }
     let list = on_page(caller, &record.key, &properties)?;
@@ -466,7 +474,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         at: record.recorded_at,
         writes: caller.who.role >= Role::Work,
         doc: Some(to_editor(&text)),
-        links,
+        links_unknown: links.is_none(),
+        links: links.unwrap_or_default(),
         properties: Properties { list, beside: beside_fields(&text) },
         title: artifact.title,
         from_file: artifact.from_file,

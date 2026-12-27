@@ -50,7 +50,11 @@ One worker for each open space. It wakes with each commit, and every 15 seconds,
 2. It saves lines and `upto` in **one transaction**. The index is whole only when `upto` and `last` of the same answer are equal. Only then may it answer.
 3. It changes the lines in memory, and then rings for the news. So whoever hears of a change finds it.
 
-A reader asks the store for its last commit, wakes the worker if the index is behind, and waits for at most 2 seconds. After that it is refused as `behind`. Each answer comes from one reading transaction and names its `upto`. There is one connection that writes, and four that read.
+A reader asks the store for its last commit, wakes the worker if the index is behind, and waits for at most 2 seconds. After that it is refused as `behind`. Each answer comes from one reading transaction and names its `upto`. There is one connection that writes. Of those that read, four stay open, and more are opened while more ask at once.
+
+**Lines and words of one moment.** A table with words needs both: the lines from memory and the words from the file. The file is ahead for the moment in which a change is on its way into memory. So whoever needs both takes the lines, opens a reading transaction, and compares the two commits. If they differ, it looks again a millisecond later, for at most 2 seconds.
+
+**Without the index.** Opening a page needs the lines only for where its links lead and which values are usual. If they are not there, the page opens and says `links_unknown`. Titles in the journal and on Today are left out, so the address stands there. If the first building took longer than 2 seconds for one asker, the next ones who can do without do not wait at all.
 
 **So every read sees what was saved before it, without asking for it.** That is so today, and programs count on it. The header `X-Factkeep-Min-Commit` from `describe-one-interface` therefore never makes an answer newer on one server. It is checked all the same: a commit that the store never had is refused at once as `unknown_commit`. **Rejected: answer from a slightly older index, unless the header is there.** An agent that saves and searches would miss its own page now and then. What would reverse it: readers wait more than 50 ms for the worker in half of the cases at 40 saves a second.
 
@@ -153,7 +157,7 @@ Who changed what, for a list on the page, is the read `changes` of that plan. Th
 
 After a restore the server was stopped, so every browser has to sign in again and holds nothing. `again` is for programs with a key.
 
-**Built before the saved index.** The news need one thing of it: whoever hears of a change finds it. Today every read takes in what was saved before it, so that holds already. The ring asks the store by itself. When the worker of 2.1 is there, the ring takes a change only after the worker did, and the rest stays.
+**Built before the saved index.** The news need one thing of it: whoever hears of a change finds it. Today every read takes in what was saved before it, so that holds already. The ring asks the store by itself. Now the news are told only as far as the index is, and the ring itself may be ahead. The worker rings for them, and not the commit. The price: if the index cannot be written, for example because the disk is full, no news are told until it can. Nothing is lost by that, because the mark stays where it was.
 
 ## Cache on the server
 

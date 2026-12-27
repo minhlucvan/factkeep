@@ -1,15 +1,13 @@
 //! Which pages have some words, and in which order.
 
-use std::error::Error;
+use std::collections::BTreeSet;
 
-use factkeep_contract::{CommitId, Key, Version};
-use rusqlite::types::Type;
+use factkeep_contract::Key;
 use rusqlite::{Connection, Row, params};
 
-use super::derive::Small;
 use super::file::Index;
+use super::lines::parsed;
 use super::words::{Asked, Word, cut};
-use crate::holds::Yes;
 
 /// How many different words are looked at that have a part inside them.
 const PARTS: usize = 200;
@@ -26,24 +24,13 @@ pub(crate) struct Rank {
     is_open: bool,
     /// The title without capitals and accents.
     title: String,
-    key: Key,
-}
-
-/// A page that has the words.
-#[derive(Debug)]
-pub(crate) struct Hit {
-    pub(crate) rank: Rank,
-    pub(crate) version: Version,
-    pub(crate) small: Small,
-    pub(crate) yes: Option<Yes>,
+    pub(crate) key: Key,
 }
 
 /// What a search found.
 #[derive(Debug)]
 pub(crate) struct Found {
-    /// Up to which commit everything was looked at.
-    pub(crate) upto: CommitId,
-    pub(crate) hits: Vec<Hit>,
+    pub(crate) hits: Vec<Rank>,
     /// How many pages there are with these words.
     pub(crate) total: usize,
     /// Whether every word was looked at that has a part of this kind inside it.
@@ -51,22 +38,14 @@ pub(crate) struct Found {
 }
 
 impl Index {
-    /// The pages that have all these words, from the one after `after`, and at most so many.
+    /// The pages that have all these words, from the one after `after`, and at most so many. Whoever asks holds a moment,
+    /// so all of the answer is of one, also while someone saves.
     pub(crate) fn search(&self, asked: &Asked, after: Option<&Rank>, most: usize) -> rusqlite::Result<Found> {
-        // All of the answer is of one moment, also while someone saves.
-        let moment = self.connection.unchecked_transaction()?;
-        let upto = self.stands()?.upto;
         if asked.words.is_empty() {
-            return Ok(Found { upto, hits: Vec::new(), total: 0, complete: true });
+            return Ok(Found { hits: Vec::new(), total: 0, complete: true });
         }
-        let (mut questions, mut complete) = (Vec::with_capacity(asked.words.len()), true);
-        for word in &asked.words {
-            let (parts, is_all) = parts(&moment, word)?;
-            complete &= is_all;
-            let parts = parts.iter().map(|part| format!(" OR \"{part}\""));
-            questions.push(format!("({}{})", word.question(), parts.collect::<String>()));
-        }
-        let all = questions.join(" AND ");
+        let moment = &self.connection;
+        let (all, complete) = self.question(asked)?;
         let total: i64 =
             moment.query_row("SELECT count(*) FROM words WHERE words MATCH ?1", [&all], |row| row.get(0))?;
         let mut query = moment.prepare(include_str!("search.sql"))?;
@@ -81,8 +60,32 @@ impl Index {
             from.map(|from| from.3),
             i64::try_from(most).unwrap_or(i64::MAX),
         ];
-        let hits = query.query_map(values, hit)?.collect::<rusqlite::Result<_>>()?;
-        Ok(Found { upto, hits, total: usize::try_from(total).unwrap_or_default(), complete })
+        let hits = query.query_map(values, rank)?.collect::<rusqlite::Result<_>>()?;
+        Ok(Found { hits, total: usize::try_from(total).unwrap_or_default(), complete })
+    }
+
+    /// The same without an order, and all of them. The second value says whether every word was looked at.
+    pub(crate) fn having(&self, asked: &Asked) -> rusqlite::Result<(BTreeSet<Key>, bool)> {
+        if asked.words.is_empty() {
+            return Ok((BTreeSet::new(), true));
+        }
+        let (all, complete) = self.question(asked)?;
+        let query = "SELECT key FROM words JOIN things ON id = words.rowid WHERE words MATCH ?1";
+        let mut query = self.connection.prepare_cached(query)?;
+        let keys = query.query_map([all], |row| parsed(row, 0, Key::parse))?;
+        Ok((keys.collect::<rusqlite::Result<_>>()?, complete))
+    }
+
+    /// The question to the word search of SQLite, and whether it has every word with a part of what is asked.
+    fn question(&self, asked: &Asked) -> rusqlite::Result<(String, bool)> {
+        let (mut questions, mut complete) = (Vec::with_capacity(asked.words.len()), true);
+        for word in &asked.words {
+            let (parts, is_all) = parts(&self.connection, word)?;
+            complete &= is_all;
+            let parts = parts.iter().map(|part| format!(" OR \"{part}\""));
+            questions.push(format!("({}{})", word.question(), parts.collect::<String>()));
+        }
+        Ok((questions.join(" AND "), complete))
     }
 }
 
@@ -113,19 +116,9 @@ fn parts(moment: &Connection, word: &Word) -> rusqlite::Result<(Vec<String>, boo
     Ok((found, true))
 }
 
-fn hit(row: &Row<'_>) -> rusqlite::Result<Hit> {
-    let bad = |at, error: Box<dyn Error + Send + Sync>| {
-        rusqlite::Error::FromSqlConversionFailure(at, Type::Text, error)
-    };
-    let key: String = row.get(3)?;
-    let key = Key::parse(&key).map_err(|error| bad(3, error.into()))?;
-    let (small, yes): (String, Option<String>) = (row.get(5)?, row.get(6)?);
-    Ok(Hit {
-        rank: Rank { where_it_is: row.get(0)?, is_open: row.get(1)?, title: row.get(2)?, key },
-        version: Version(row.get::<_, i64>(4)?.cast_unsigned()),
-        small: serde_json::from_str(&small).map_err(|error| bad(5, error.into()))?,
-        yes: yes.map(|yes| serde_json::from_str(&yes)).transpose().map_err(|error| bad(6, error.into()))?,
-    })
+fn rank(row: &Row<'_>) -> rusqlite::Result<Rank> {
+    let key = parsed(row, 3, Key::parse)?;
+    Ok(Rank { where_it_is: row.get(0)?, is_open: row.get(1)?, title: row.get(2)?, key })
 }
 
 /// The line of a text that has the most of the words, cut if it is long.

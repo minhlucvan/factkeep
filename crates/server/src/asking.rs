@@ -35,7 +35,7 @@ pub(crate) fn look(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<V
         if let Some(answer) = &one.answer {
             told["doc"] = to_editor(&answer.text);
             // It goes into this page, so its links are read from there.
-            told["links"] = json!(leads(caller, &ask.page, &about, &answer.text)?);
+            told["links"] = json!(leads(caller, &ask.page, &about, &answer.text).unwrap_or_default());
         }
         told["kept"] = json!(kept(&one.question));
         Ok(told)

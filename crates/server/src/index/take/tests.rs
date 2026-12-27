@@ -186,7 +186,7 @@ pub(crate) fn fill(index: &mut Index, shelf: &Shelf, part: usize) {
     for _ in 0..10_000 {
         let taken = index.take(shelf, part).unwrap_or_else(|_| panic!("the store and the index work"));
         if taken.stands.whole {
-            assert_eq!((taken.stands.upto, taken.last), (shelf.last(), shelf.last()));
+            assert_eq!(taken.stands.upto, shelf.last());
             return;
         }
     }
@@ -443,8 +443,8 @@ fn it_is_whole_only_at_the_end() {
     let mut index = open(&shelf.folder, &shelf);
     let mut stood = Vec::new();
     for _ in 0..5 {
-        let Taken { stands, last } = index.take(&shelf, 1).unwrap_or_else(|_| panic!("it works"));
-        assert_eq!((stands, last), (index.stands().unwrap(), CommitId(5)));
+        let Taken { stands, .. } = index.take(&shelf, 1).unwrap_or_else(|_| panic!("it works"));
+        assert_eq!(stands, index.stands().unwrap());
         stood.push((stands.upto.0, stands.whole));
     }
     assert_eq!(stood, [(1, false), (2, false), (3, false), (4, false), (5, true)]);

@@ -10,8 +10,14 @@ use crate::keys::random;
 /// The addresses of what is found, in order, and whether that is all.
 fn look(index: &Index, asked: &str) -> (Vec<String>, bool) {
     let found = index.search(&Asked::read(asked), None, 1_000).unwrap();
-    assert_eq!((found.total, found.upto), (found.hits.len(), index.stands().unwrap().upto));
-    (found.hits.iter().map(|hit| hit.rank.key.to_string()).collect(), found.complete)
+    assert_eq!(found.total, found.hits.len());
+    let keys: Vec<String> = found.hits.iter().map(|hit| hit.key.to_string()).collect();
+    let (having, complete) = index.having(&Asked::read(asked)).unwrap();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    assert_eq!(having.iter().map(ToString::to_string).collect::<Vec<_>>(), sorted, "{asked}");
+    assert_eq!(complete, found.complete);
+    (keys, complete)
 }
 
 fn finds(index: &Index, asked: &str) -> Vec<String> {
@@ -42,10 +48,6 @@ fn the_best_page_comes_first() {
     assert_eq!(finds(&index, "grass")[..2], ["z/other", "z/title"], "the approved one is first");
     let found = index.search(&Asked::read("grass"), None, 2).unwrap();
     assert_eq!((found.hits.len(), found.total), (2, 5));
-    let [best, next] = &found.hits[..] else { panic!("two were asked for") };
-    assert_eq!((best.version, best.small.title.as_str()), (Version(1), "Grass at noon"));
-    assert_eq!(best.yes.as_ref().and_then(|yes| yes.by.as_deref()), Some("people/ana"));
-    assert!(next.yes.is_none());
     // Another version, and nobody approved that one.
     shelf.save("z/other", page("Grass at noon", "Greener"));
     fill(&mut index, &shelf, 500);
@@ -158,8 +160,8 @@ fn a_part_goes_on_where_the_last_one_ended() {
         assert_eq!(found.total, 25);
         let Some(last) = found.hits.last() else { break };
         assert!(parts.len() < 25, "it does not end: {parts:?}");
-        after = Some(last.rank.clone());
-        parts.extend(found.hits.iter().map(|hit| hit.rank.key.to_string()));
+        after = Some(last.clone());
+        parts.extend(found.hits.iter().map(|hit| hit.key.to_string()));
     }
     assert_eq!(parts, all);
 }

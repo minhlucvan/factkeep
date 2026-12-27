@@ -31,6 +31,8 @@ pub(crate) mod ring;
 
 /// After a message, the next one about the same space waits so long. What changes meanwhile comes with it.
 const JOINED: Duration = Duration::from_millis(100);
+/// How long someone who comes with an old mark waits for the index.
+const CATCH_UP: Duration = Duration::from_secs(2);
 
 /// One thing that a listener is told.
 #[derive(JsonSchema, Serialize)]
@@ -127,7 +129,7 @@ struct Space {
     key: String,
     load: Load,
     workspace: Arc<Workspace>,
-    written: watch::Receiver<u64>,
+    heard: watch::Receiver<CommitId>,
     told: CommitId,
     role: Role,
     /// Not before this.
@@ -139,21 +141,31 @@ impl Space {
         let name = line.workspace.clone();
         let workspace = server.blocking(move |server| server.workspace(&name)).await?;
         // The bell first, so a commit that comes in between rings.
-        let written = workspace.store.news();
+        let heard = workspace.index.heard();
         Ok(Self {
             name: line.workspace.clone(),
             key: line.id.clone(),
             load: server.loads.of(line),
             told: workspace.store.last(),
             workspace,
-            written,
+            heard,
             role: line.role,
             next: Instant::now(),
         })
     }
 
     fn is_behind(&self) -> bool {
-        self.workspace.store.last() > self.told
+        self.workspace.index.upto() > self.told
+    }
+
+    /// Waits a little until the index has what is saved by now. Else whoever saves and asks for the news at once would
+    /// not hear of it.
+    async fn catch_up(&mut self) {
+        let goal = self.workspace.store.last();
+        if goal > self.told {
+            // If it takes longer, the news come later.
+            let _ = tokio::time::timeout(CATCH_UP, self.heard.wait_for(|heard| *heard >= goal)).await;
+        }
     }
 
     /// Whether its login is good, seen not earlier than `since`.
@@ -220,6 +232,9 @@ impl Listener {
         if let Some(Some(mark)) = &given {
             let gone = mark.spaces.keys().filter(|name| !spaces.iter().any(|space| space.name == **name));
             events.extend(gone.map(|name| Event::Ended { space: name.clone() }));
+        }
+        for space in &mut spaces {
+            space.catch_up().await;
         }
         let is_over = spaces.is_empty();
         Ok((Self { browser, spaces, looked: Instant::now(), is_over }, events))
@@ -302,8 +317,8 @@ impl Listener {
         let mut bells: Vec<Pin<Box<dyn Future<Output = _> + Send + '_>>> = Vec::new();
         for space in &mut self.spaces {
             // What is waiting comes at its time, and rings no more until then.
-            if !(space.workspace.store.last() > space.told) {
-                bells.push(Box::pin(space.written.changed()));
+            if !(space.workspace.index.upto() > space.told) {
+                bells.push(Box::pin(space.heard.changed()));
             }
         }
         let any = poll_fn(|cx| {

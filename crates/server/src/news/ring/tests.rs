@@ -84,8 +84,8 @@ fn a_moved_page_is_told_where_it_stands_now() {
     shelf.fill(&mut ring, PART);
     shelf.take_a_name("teas/ash", "trees/ash");
     shelf.fill(&mut ring, PART);
-    assert_eq!(names(ring.since(mark).unwrap()), ["trees/ash"]);
-    assert_eq!(names(from_store(&shelf.store, mark).unwrap().0), ["trees/ash"]);
+    assert_eq!(names(ring.since(mark, ring.upto).unwrap()), ["trees/ash"]);
+    assert_eq!(names(from_store(&shelf.store, mark, ring.upto).unwrap()), ["trees/ash"]);
 }
 
 /// The random test below found this: the ring took the save and the move at once, and kept only the place of the save.
@@ -98,8 +98,26 @@ fn a_page_that_is_saved_and_then_moved_is_told_after_the_move() {
     let moved = shelf.take_a_name("teas/ash", "trees/ash");
     shelf.save("teas/fig");
     shelf.fill(&mut ring, PART);
-    assert_eq!(names(ring.since(mark).unwrap()), ["trees/ash", "teas/fig"]);
-    assert_eq!(names(ring.since(moved).unwrap()), ["teas/fig"]);
+    assert_eq!(names(ring.since(mark, ring.upto).unwrap()), ["trees/ash", "teas/fig"]);
+    assert_eq!(names(ring.since(moved, ring.upto).unwrap()), ["teas/fig"]);
+}
+
+/// Whoever hears of a change must find it, so nobody hears of one that the index does not have yet.
+/// Scenario: news: An agent saves
+#[test]
+fn what_the_index_does_not_have_is_told_later() {
+    let shelf = Shelf::new();
+    let mut ring = Ring::new(CommitId(0));
+    let ash = shelf.save("teas/ash");
+    let elm = shelf.save("teas/elm");
+    // It changes again after the end, so it is told with that change.
+    shelf.save("teas/ash");
+    shelf.fill(&mut ring, 1);
+    let from_store = |mark, end| names(from_store(&shelf.store, mark, end).unwrap());
+    assert_eq!(from_store(CommitId(0), elm), ["teas/elm"]);
+    assert_eq!(from_store(elm, ring.upto), ["teas/ash"]);
+    assert_eq!(names(ring.since(ash, elm).unwrap()), ["teas/elm"]);
+    assert_eq!(names(ring.since(elm, ring.upto).unwrap()), ["teas/ash"]);
 }
 
 #[test]
@@ -114,10 +132,10 @@ fn what_only_the_server_needs_is_left_out() {
     };
     let mut ring = Ring::new(shelf.save("teas/ash"));
     ring.take(&news(&place, 2));
-    assert_eq!(ring.since(CommitId(1)), Some(News::Pages(Vec::new())));
+    assert_eq!(ring.since(CommitId(1), ring.upto), Some(News::Pages(Vec::new())));
     // What nobody can read any more has changed all the same.
     ring.take(&news("teas/ash", 3));
-    assert_eq!(names(ring.since(CommitId(1)).unwrap()), ["teas/ash"]);
+    assert_eq!(names(ring.since(CommitId(1), ring.upto).unwrap()), ["teas/ash"]);
 }
 
 #[test]
@@ -126,15 +144,15 @@ fn a_hundred_are_named_and_no_more() {
     let mut ring = Ring::new(CommitId(0));
     (0..MOST).for_each(|at| _ = shelf.save(&format!("p{at:03}")));
     shelf.fill(&mut ring, PART);
-    assert_eq!(names(ring.since(CommitId(0)).unwrap()).len(), MOST);
+    assert_eq!(names(ring.since(CommitId(0), ring.upto).unwrap()).len(), MOST);
     shelf.save("p000");
     shelf.fill(&mut ring, PART);
-    let named = names(ring.since(CommitId(0)).unwrap());
+    let named = names(ring.since(CommitId(0), ring.upto).unwrap());
     assert_eq!((named.len(), named.last().unwrap().as_str()), (MOST, "p000"));
     let mark = shelf.save("one/more");
     shelf.fill(&mut ring, PART);
-    assert_eq!(ring.since(CommitId(0)), Some(News::More));
-    assert_eq!(from_store(&shelf.store, CommitId(0)).unwrap(), (News::More, mark));
+    assert_eq!(ring.since(CommitId(0), ring.upto), Some(News::More));
+    assert_eq!(from_store(&shelf.store, CommitId(0), mark).unwrap(), News::More);
 }
 
 #[test]
@@ -149,10 +167,10 @@ fn a_ring_says_when_it_does_not_go_back_so_far() {
     let last = ring.upto;
     assert_eq!((ring.changes.len(), ring.from), (KEPT, CommitId(last.0 - KEPT as u64)));
     for mark in (0..last.0).step_by(23).chain([ring.from.0 - 1, ring.from.0]) {
-        let told = ring.since(CommitId(mark));
+        let told = ring.since(CommitId(mark), ring.upto);
         assert_eq!(told.is_some(), CommitId(mark) >= ring.from, "{mark}");
         if let Some(told) = told {
-            assert_eq!(names(told), names(from_store(&shelf.store, CommitId(mark)).unwrap().0), "{mark}");
+            assert_eq!(names(told), names(from_store(&shelf.store, CommitId(mark), last).unwrap()), "{mark}");
         }
     }
 }
@@ -212,17 +230,19 @@ fn nothing_is_missed_in_any_order() {
                 }
                 let (mark, heard) = &mut listeners[usize::try_from(below(4)).unwrap()];
                 let by_ring = below(2) == 0;
-                let told = if by_ring { ring.since(*mark).map(|news| (news, ring.upto)) } else { None };
-                let (news, upto) = told.unwrap_or_else(|| from_store(&shelf.store, *mark).unwrap());
+                // The index may be anywhere before the ring, and nobody hears of what comes after it.
+                let end = CommitId(mark.0 + below(ring.upto.0.saturating_sub(mark.0) + 1));
+                let told = if by_ring { ring.since(*mark, end) } else { None };
+                let news = told.unwrap_or_else(|| from_store(&shelf.store, *mark, end).unwrap());
                 hear(&shelf, news, &stand, heard);
-                *mark = (*mark).max(upto);
+                *mark = end;
             }
         }
     }
     shelf.fill(&mut ring, PART);
     let stand: BTreeSet<String> = stand.into_iter().collect();
     for (mark, mut heard) in listeners {
-        let (news, _) = from_store(&shelf.store, mark).unwrap();
+        let news = from_store(&shelf.store, mark, ring.upto).unwrap();
         hear(&shelf, news, &stand, &mut heard);
         assert_eq!(heard.into_values().collect::<BTreeSet<_>>(), stand, "seed {seed}");
     }

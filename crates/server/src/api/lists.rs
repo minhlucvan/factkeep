@@ -3,12 +3,9 @@
 //! The word to go on with holds the last entry and not a number of entries, so nothing is lost or comes twice if the list
 //! changes between two parts. It fits only the question that it was given for.
 
-use std::collections::BTreeMap;
-
 use axum::http::StatusCode;
-use factkeep_contract::{Changed, CommitId, Key, Store, StoreError, Unreadable};
+use factkeep_contract::{CommitId, Unreadable};
 use factkeep_team::files::Hash;
-use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -56,57 +53,6 @@ impl<T> Part<T> {
     /// A list in it is not complete, and says itself how to go on.
     pub(crate) fn cut_inside(self) -> Self {
         Self { complete: false, ..self }
-    }
-}
-
-/// How far something kept in memory follows the store, and what it could not read on the way.
-#[derive(Clone, Default)]
-pub(crate) struct Moment {
-    pub(crate) upto: CommitId,
-    unreadable: BTreeMap<Key, String>,
-}
-
-impl Moment {
-    /// Call it with each part of the news, after its records are taken in.
-    pub(crate) fn hear(&mut self, news: &Changed) {
-        if !self.unreadable.is_empty() {
-            for record in &news.records {
-                self.unreadable.remove(&record.key);
-            }
-        }
-        self.unreadable.extend(news.unreadable.iter().map(|bad| (bad.key.clone(), bad.problem.clone())));
-        self.upto = news.upto;
-    }
-
-    /// What cannot be read and may belong here. What it was, nobody can say.
-    pub(crate) fn bad(&self, is_here: impl Fn(&Key) -> bool) -> Vec<Unreadable> {
-        let here = self.unreadable.iter().filter(|(key, _)| is_here(key));
-        here.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect()
-    }
-}
-
-/// How many facts are read at once.
-pub(crate) const PART: usize = 500;
-
-/// Reads what was written after this commit, part by part, up to a moment of which nothing is missing.
-///
-/// It is only whole when an answer reaches its own end. A page that changes meanwhile is told once, at its new place. So
-/// whoever stops at the commit that was the last one before may have heard neither of the old state nor of the new one.
-/// It ends all the same while others write, unless they change [`PART`] pages during each question.
-pub(crate) fn read_news(
-    store: &impl Store,
-    after: CommitId,
-    mut hear: impl FnMut(Changed),
-) -> Result<(), StoreError> {
-    let mut from = after;
-    loop {
-        let news = block_on(store.changed(from, PART))?;
-        let is_whole = news.upto >= news.last || news.upto == from;
-        from = news.upto;
-        hear(news);
-        if is_whole {
-            return Ok(());
-        }
     }
 }
 
