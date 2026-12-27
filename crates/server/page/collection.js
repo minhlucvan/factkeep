@@ -193,7 +193,7 @@ function drawPanel() {
         view.hide = event.currentTarget.checked ? others : [...others, name];
         changedView();
       } }), h("bdi", {}, name)),
-      select(`kind ${name}`, KINDS, kind, (value) => { kinds[name] = value; }, `What ${plain(name)} holds`)))),
+      select(`kind ${name}`, KINDS, kind, (value) => { hold(kinds, name, value); }, `What ${plain(name)} holds`)))),
     h("p", { class: "row save" },
       got.writes && button("Save for everybody", save, { class: "button main" }),
       button("Undo the changes", undo)),
@@ -288,6 +288,9 @@ function drawRows() {
   }
 }
 
+/** People name the properties. Every object of a script already knows some names, such as `constructor`. */
+const held = (all, name) => Object.hasOwn(all, name) ? all[name] : null;
+const hold = (all, name, value) => Object.defineProperty(all, name, { value, enumerable: true, configurable: true, writable: true });
 const columnOf = (name) => look.got.columns.find((one) => one.name === name);
 const shownColumns = () => look.got.columns.filter(({ name }) => !look.got.view.hide?.includes(name));
 
@@ -296,7 +299,7 @@ function said(value, kind) {
   if (value === null || value === undefined) return "";
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "object") return value.as_is;
-  if (kind === "check") return { true: "Yes", false: "No" }[value] ?? value;
+  if (kind === "check") return held({ true: "Yes", false: "No" }, value) ?? value;
   if (kind === "page") return value.replace(/^\[\[(.*)\]\]$/, "$1").split("/").at(-1);
   return value;
 }
@@ -357,17 +360,25 @@ async function move(key, from, to) {
   await refresh();
 }
 
+/** Who approved a page, and whether it still is as they approved it. */
+function checked(yes) {
+  if (!yes) return null;
+  const who = h("bdi", {}, host.who(yes.by));
+  return yes.look ? h("span", { class: "checked moved" }, "Changed since ", who, " approved it") : h("span", { class: "checked" }, "Checked by ", who, ", ", when(yes.at));
+}
+
 function title(row) {
   const { place } = look;
   const path = row.key.slice(place ? place.length + 1 : 0);
   return h("span", { class: "titled" }, h("a", { class: "go", href: row.opens ? spacePages.pageAddress(row.key) : address(row.key), onclick: follow }, h("bdi", {}, row.title)),
     // A page deeper down says where it lies.
-    path.includes("/") && h("span", { class: "soft small" }, h("bdi", {}, path.slice(0, path.lastIndexOf("/")))));
+    path.includes("/") && h("span", { class: "soft small" }, h("bdi", {}, path.slice(0, path.lastIndexOf("/")))),
+    checked(row.checked));
 }
 
 function card(row) {
   const { by } = look.got.view;
-  const values = shownColumns().filter(({ name }) => name !== by && said(row.fields[name], null)).map(({ name, kind }) => h("span", {}, h("span", { class: "soft" }, h("bdi", {}, name), " "), h("bdi", {}, said(row.fields[name], kind))));
+  const values = shownColumns().filter(({ name }) => name !== by && said(held(row.fields, name), null)).map(({ name, kind }) => h("span", {}, h("span", { class: "soft" }, h("bdi", {}, name), " "), h("bdi", {}, said(held(row.fields, name), kind))));
   return h("li", { "data-key": row.key }, title(row), values.length > 0 && h("p", { class: "small values" }, values));
 }
 
@@ -380,7 +391,7 @@ function table(rows) {
 }
 
 function valueIn(row, column) {
-  const value = row.fields[column.name] ?? null;
+  const value = held(row.fields, column.name);
   const words = said(value, column.kind);
   const isAsIs = value !== null && typeof value === "object" && !Array.isArray(value);
   if (!look.got.writes || !row.opens || isAsIs) return h("span", { class: isAsIs ? "as-is" : null, title: isAsIs ? "Change this in the text of the page" : null }, h("bdi", {}, words));
@@ -433,7 +444,7 @@ function edit(row, column, value, shown) {
     busy = true;
     try {
       const { fields } = await post("/api/page/field", { key: row.key, name: column.name, was, now });
-      row.fields[column.name] = fields[column.name];
+      hold(row.fields, column.name, held(fields, column.name));
       look.late = true;
       shown.replaceChildren(h("bdi", {}, said(now, column.kind)));
       close(back);

@@ -1,0 +1,378 @@
+//! Whether a page still holds: which of its values others changed, what changed since a person approved it, and the
+//! word of a person that it is still right.
+
+use std::collections::BTreeMap;
+
+use axum::http::StatusCode;
+use factkeep_contract::{
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Record, Review, Status, Store,
+    StoreError, Version, Write,
+};
+use factkeep_review::{
+    Approval, Asked, Desk, FieldValue, New, Renewed, approval, by_a_person, fields, quoted, renew, renewed,
+    verdicts, with_new,
+};
+use factkeep_team::shapes::Role;
+use pollster::block_on;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::Server;
+use crate::app;
+use crate::caller::Caller;
+use crate::collection::told;
+use crate::editor::{at, gone, history, opened, page, stands};
+use crate::refused::Refused;
+use crate::routes::is_here;
+use crate::workspace::Guarded;
+
+/// For how long a value that changed has a mark, in milliseconds, if nobody waits for a new look at the page.
+const MARKED: u64 = 7 * 24 * 60 * 60_000;
+/// How many citations are followed, so that no page keeps the server busy for ever.
+const MOST_CITES: usize = 1_000;
+
+/// Something that a page rests on, and that has a newer version than the page used.
+struct Moved {
+    key: Key,
+    used: Option<Record>,
+    /// Nothing, if it was taken out of the store.
+    newest: Option<Record>,
+}
+
+/// What became of the words that come from such a source.
+struct News {
+    /// Which citation.
+    cite: usize,
+    words: String,
+    key: Key,
+    renewed: Renewed,
+}
+
+fn moved(caller: &Caller, record: &Record) -> Result<Vec<Moved>, Refused> {
+    let sources: BTreeMap<&Key, Version> =
+        record.fact.rests_on.iter().map(|source| (&source.key, source.version)).collect();
+    let keys: Vec<Key> = sources.keys().map(|&key| key.clone()).collect();
+    let newest = caller.store().read(&keys, At::Latest)?;
+    let changed: Vec<_> = keys
+        .into_iter()
+        .zip(newest)
+        .filter(|(key, newest)| newest.as_ref().map(|record| record.version) != sources.get(key).copied())
+        .collect();
+    let names: Vec<Key> = changed.iter().map(|(key, _)| key.clone()).collect();
+    let histories = caller.store().read_history(&names, At::Latest)?;
+    let with_used = changed.into_iter().zip(histories).map(|((key, newest), mut history)| {
+        let used = history.iter().position(|record| Some(&record.version) == sources.get(&key));
+        Moved { used: used.map(|used| history.swap_remove(used)), key, newest }
+    });
+    Ok(with_used.collect())
+}
+
+/// The words of this page whose source says something else now, or can.
+fn news(artifact: &Artifact, text: &str, moved: &[Moved]) -> Vec<News> {
+    let cites = &artifact.cites[..artifact.cites.len().min(MOST_CITES)];
+    if moved.is_empty() {
+        return Vec::new();
+    }
+    let found = cites.iter().zip(quoted(text, cites)).enumerate().filter_map(|(cite, (of, words))| {
+        let source = moved.iter().find(|moved| moved.key == of.key)?;
+        let words = words?;
+        let renewed = match (&source.used, &source.newest) {
+            (Some(used), Some(newest)) => renewed(&words, &used.fact, &newest.fact),
+            _ => Renewed::Unclear,
+        };
+        (renewed != Renewed::Same).then(|| News { cite, words, key: of.key.clone(), renewed })
+    });
+    found.collect()
+}
+
+fn as_new(News { cite, renewed, .. }: &News) -> New {
+    let now = match renewed {
+        Renewed::New(new) => Some((new.at.clone(), new.now.clone())),
+        _ => None,
+    };
+    New { cite: *cite, now }
+}
+
+/// The page without the fields above it.
+fn body(text: &str) -> &str {
+    let is_front = |part: &factkeep_review::Part| matches!(part.kind, factkeep_review::Kind::Front(_));
+    let front = factkeep_review::parts(text).into_iter().next().filter(is_front);
+    front.map_or(text, |front| &text[front.at.end..])
+}
+
+/// One field, and what it held before and after.
+type Change = (String, FieldValue, FieldValue);
+
+fn changes(before: &str, after: &str) -> Vec<Change> {
+    let (mut old, new) = (fields(before), fields(after));
+    let mut found = Vec::new();
+    for field in new {
+        let known = old.iter().position(|one| one.name == field.name).map(|known| old.swap_remove(known));
+        let was = known.map_or(FieldValue::Nothing, |known| known.held);
+        if was != field.held {
+            found.push((field.name, was, field.held));
+        }
+    }
+    found.extend(old.into_iter().map(|gone| (gone.name, gone.held, FieldValue::Nothing)));
+    found.sort_by(|one, other| one.0.cmp(&other.0));
+    found
+}
+
+/// Who approved which version last, and when.
+pub(crate) struct Yes {
+    pub(crate) version: Version,
+    pub(crate) by: Option<String>,
+    pub(crate) at: Value,
+}
+
+fn last_yes(caller: &Caller, history: &[Record]) -> Result<(Option<Yes>, bool), Refused> {
+    let Some(newest) = history.last() else { return Ok((None, false)) };
+    Ok(yes(history, &self::history(caller, &Review::decision_key(&newest.key))?))
+}
+
+/// The approval that counts, from all versions of a page and all decisions about it, and whether someone refused the
+/// newest version.
+pub(crate) fn yes(history: &[Record], decisions: &[Record]) -> (Option<Yes>, bool) {
+    let Some(newest) = history.last() else { return (None, false) };
+    let versions: Vec<Record> =
+        history.iter().filter(|record| Artifact::read(&record.fact).is_some()).cloned().collect();
+    let said = verdicts(&versions, decisions, by_a_person);
+    let is_refused = said.get(&newest.version).is_some_and(|(act, _)| *act == Act::Refuse);
+    let Approval::Version(version) = approval(&versions, decisions, by_a_person) else {
+        return (None, is_refused);
+    };
+    let decision =
+        said.get(&version).and_then(|(_, commit)| decisions.iter().find(|one| one.commit == *commit));
+    let yes = decision.map(|one| Yes { version, by: one.by.person.clone(), at: json!(one.recorded_at) });
+    (yes, is_refused)
+}
+
+/// Says in the answer what still holds. The page comes with the values as they are now, each with a mark.
+pub(crate) fn add(
+    server: &Server,
+    caller: &Caller,
+    history: &[Record],
+    answer: &mut Value,
+) -> Result<(), Refused> {
+    let Some(newest) = history.last() else { return Ok(()) };
+    let (artifact, text) = page(newest)?;
+    let moved = moved(caller, newest)?;
+    let news = news(&artifact, &text, &moved);
+    let (yes, is_refused) = last_yes(caller, history)?;
+    let (doc, shown) = with_new(&text, &artifact.cites, &news.iter().map(as_new).collect::<Vec<_>>());
+    if !shown.is_empty() {
+        answer["doc"] = doc;
+    }
+    let value = |one: &News| {
+        let source = moved.iter().find(|moved| moved.key == one.key);
+        let newest = source.and_then(|source| source.newest.as_ref());
+        let title = newest.and_then(|record| Some(Artifact::read(&record.fact)?.ok()?.title));
+        let (name, was, now) = match &one.renewed {
+            Renewed::New(new) => (new.name.as_ref(), &one.words[new.at.clone()], Some(&new.now)),
+            _ => (None, &one.words[..], None),
+        };
+        json!({
+            "cite": one.cite, "key": one.key, "title": title, "name": name, "was": was, "now": now,
+            "by": newest.map(|record| &record.by), "at": newest.map(|record| record.recorded_at),
+        })
+    };
+    answer["values"] = news.iter().filter(|one| shown.contains(&one.cite)).map(value).collect();
+    let source = |one: &Moved| json!({"key": one.key, "version": one.newest.as_ref().map(|one| one.version)});
+    answer["rests_on"] = newest.fact.rests_on.iter().map(|source| source.key.as_str()).collect();
+    answer["moved"] = moved.iter().map(source).collect();
+    let since = yes.as_ref().map_or(Version(0), |yes| yes.version);
+    let waits = yes.is_some() && !is_refused;
+    answer["fields"] = marks(server, caller, history, if waits { since } else { newest.version })?;
+    answer["upto"] = json!(newest.commit);
+    answer["may_approve"] = (caller.who.role >= Role::Approve).into();
+    if let Some(yes) = yes {
+        // What was approved can have been something else than a text.
+        let (title, before) = page(at(history, yes.version)?)
+            .map_or_else(|_| (None, String::new()), |(old, before)| (Some(old.title), before));
+        let fields = changes(&before, &text);
+        let is_other = |one: &str, other: &str| body(one) != body(other);
+        let words =
+            title != Some(artifact.title) || is_other(&before, &text) || fields.is_empty() && before != text;
+        let look = !is_refused && (yes.version != newest.version || !moved.is_empty());
+        let fields: Vec<Value> = fields
+            .iter()
+            .map(|(name, was, now)| json!({"name": name, "was": told(was), "now": told(now)}))
+            .collect();
+        answer["approved"] = json!({
+            "version": yes.version, "by": yes.by, "at": yes.at, "words": words, "fields": fields, "look": look,
+        });
+    }
+    Ok(())
+}
+
+/// The fields of the page that someone else changed last. A mark goes when the person has seen it, or after a week if no
+/// approval of a version up to `since` waits for a new look.
+fn marks(server: &Server, caller: &Caller, history: &[Record], since: Version) -> Result<Value, Refused> {
+    let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &history[0].key)?;
+    let now = (server.clock())().as_millis();
+    let mut last: BTreeMap<String, (FieldValue, FieldValue, &Record)> = BTreeMap::new();
+    let mut before: Option<String> = None;
+    for record in history {
+        // A version that is no text had no fields that anyone could have read.
+        let Ok((_, text)) = page(record) else { continue };
+        if let Some(before) = &before {
+            for (name, was, now) in changes(before, &text) {
+                last.insert(name, (was, now, record));
+            }
+        }
+        before = Some(text);
+    }
+    let own = |by: &Author| by.agent.as_deref().or(by.person.as_deref()) == Some(caller.key.name.as_str());
+    let is_marked = |record: &Record| {
+        let is_new = now.abs_diff(record.recorded_at.as_millis()) < MARKED;
+        record.commit > seen && !own(&record.by) && (is_new || record.version > since)
+    };
+    let marks = last.iter().filter(|(_, (.., record))| is_marked(record)).map(|(name, (was, now, record))| {
+        json!({"name": name, "was": told(was), "now": told(now), "by": record.by, "at": record.recorded_at})
+    });
+    Ok(marks.collect())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SeenAsk {
+    key: Key,
+    /// As the page said it.
+    upto: CommitId,
+}
+
+/// Takes the marks away from the values of a page, for this person alone.
+pub(crate) fn seen(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<Value, Refused> {
+    history(caller, &ask.key)?.first().ok_or_else(|| gone(&ask.key))?;
+    is_here(caller, ask.upto)?;
+    if caller.key.is_agent() {
+        return Err(Refused::invalid("only for a person is it kept what they have seen"));
+    }
+    server.folder.keys().see_values(&caller.key.workspace, &caller.key.name, &ask.key, ask.upto)?;
+    Ok(json!({}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StillAsk {
+    key: Key,
+    /// The version that the person read.
+    saw: Version,
+    /// What it rests on and that has moved, each at the version whose value the person read.
+    moved: Vec<Dependency>,
+}
+
+fn faster(key: &Key) -> Refused {
+    let help =
+        format!("`{key}`, or something under it, changed while you read: look at it again, and then decide");
+    Refused::new(StatusCode::CONFLICT, "conflict", help)
+}
+
+/// A person says that the page is still right. If values under it moved, a new version of the page holds the new ones,
+/// and exactly that version is approved. An approval never covers what the page does not say.
+pub(crate) fn still(
+    server: &Server,
+    caller: &Caller,
+    desk: &Desk<Guarded>,
+    StillAsk { key, saw, moved: read }: &StillAsk,
+) -> Result<Value, Refused> {
+    app::may_review(caller)?;
+    let history = history(caller, key)?;
+    let newest = history.last().ok_or_else(|| gone(key))?;
+    if newest.version != *saw {
+        return Err(faster(key));
+    }
+    let (artifact, text) = page(newest)?;
+    stands(key, &artifact)?;
+    let (yes, is_refused) = last_yes(caller, &history)?;
+    if yes.is_none() || is_refused {
+        let help = format!(
+            "nobody approved `{key}` before, or someone refused this version: decide on it on its own page"
+        );
+        return Err(Refused::invalid_as("not_approved", &help));
+    }
+    let moved = moved(caller, newest)?;
+    let now: Option<Vec<Dependency>> = moved
+        .iter()
+        .map(|one| Some(Dependency { key: one.key.clone(), version: one.newest.as_ref()?.version }))
+        .collect();
+    let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
+    if now != *read {
+        return Err(faster(key));
+    }
+    let version = if moved.is_empty() {
+        newest.version
+    } else {
+        renew_page(caller, newest, artifact, &text, &moved, &now)?
+    };
+    approve(caller, desk, key, version)?;
+    opened(server, caller, key, None)
+}
+
+fn cannot(why: &str) -> Refused {
+    let help = format!(
+        "this page cannot be confirmed as it is, because {why}: ask an agent to bring it up to date, or change it"
+    );
+    Refused::new(StatusCode::CONFLICT, "not_right", help)
+}
+
+/// Writes the page with the new values, resting on what is there now.
+fn renew_page(
+    caller: &Caller,
+    newest: &Record,
+    artifact: Artifact,
+    text: &str,
+    moved: &[Moved],
+    now: &[Dependency],
+) -> Result<Version, Refused> {
+    let retired = |status| matches!(status, Status::Wrong | Status::Superseded | Status::Disputed);
+    if moved.iter().filter_map(|one| one.newest.as_ref()).any(|one| retired(one.fact.status)) {
+        return Err(cannot("something that it rests on is not right any more"));
+    }
+    if artifact.cites.len() > MOST_CITES {
+        return Err(cannot("it has more citations than are followed"));
+    }
+    let news = news(&artifact, text, moved);
+    if news.iter().any(|one| one.renewed == Renewed::Unclear) {
+        return Err(cannot("nobody can tell what some of its words say now"));
+    }
+    let changes: Vec<New> = news.iter().map(as_new).collect();
+    let (text, cites) = renew(text, &artifact.cites, &changes)
+        .ok_or_else(|| cannot("a new value cannot stand where the old one stood"))?;
+    let mut fact = newest.fact.clone();
+    fact.value = Artifact { body: Body::Markdown(text), cites, ..artifact }.to_value();
+    for source in &mut fact.rests_on {
+        if let Some(now) = now.iter().find(|now| now.key == source.key) {
+            source.version = now.version;
+        }
+    }
+    let as_read = |one: &Dependency| Expected { key: one.key.clone(), version: Some(one.version) };
+    let mut expected: Vec<Expected> = now.iter().map(as_read).collect();
+    expected.push(Expected { key: newest.key.clone(), version: Some(newest.version) });
+    let write = Write { key: newest.key.clone(), fact };
+    match block_on(caller.store().commit(vec![write], expected, Author::default())) {
+        Err(StoreError::Conflict { .. }) => Err(faster(&newest.key)),
+        done => Ok(done?.versions[0]),
+    }
+}
+
+/// The same approval as on the page for decisions, with all of its checks.
+fn approve(caller: &Caller, desk: &Desk<Guarded>, key: &Key, version: Version) -> Result<(), Refused> {
+    let query = format!("key={}&version={}", key.as_str().replace('/', "%2F"), version.0);
+    let view = block_on(desk.answer(Asked { post: false, path: "/api/artifact", query: &query, body: b"" }));
+    let shown = said(&view.body, view.status)?["shown"].clone();
+    let body = json!({"act": "approve", "key": key, "version": version, "shown": shown}).to_string();
+    let decide = Asked { post: true, path: "/api/decide", query: "", body: body.as_bytes() };
+    let done = app::review(caller, desk, decide)?;
+    said(&done.body, done.status).map(|_| ())
+}
+
+fn said(body: &[u8], status: u16) -> Result<Value, Refused> {
+    let said: Value = serde_json::from_slice(body).unwrap_or_default();
+    if status < 400 {
+        return Ok(said);
+    }
+    let words = said["problem"].as_str().unwrap_or("the page cannot be approved now");
+    let status = StatusCode::from_u16(status).unwrap_or(StatusCode::CONFLICT);
+    Err(Refused::new(status, "conflict", words))
+}

@@ -1,0 +1,297 @@
+//! Whether a page still holds: values that others changed, and the word of a person that it is still right.
+
+use serde_json::{Value, json};
+
+use crate::client::{Answer, Folder, Server};
+use crate::keys::origin;
+use crate::people::sign_in;
+
+struct Person<'a>(&'a Server, String);
+
+impl<'a> Person<'a> {
+    fn new(server: &'a Server, key: &str) -> Self {
+        Self(server, sign_in(server, key))
+    }
+
+    fn open(&self, page: &str) -> Value {
+        let path = format!("/api/page?key={page}");
+        self.0.ask("GET", &path, &[("Cookie", &self.1)], b"").is(200).json()
+    }
+
+    fn post(&self, path: &str, body: &Value) -> Answer {
+        let origin = origin(&self.0.address);
+        let headers = [("Cookie", self.1.as_str()), origin[0], ("Content-Type", "application/json")];
+        self.0.ask("POST", path, &headers, body.to_string().as_bytes())
+    }
+
+    /// Says that a page is still right, just as this person has it open.
+    fn still(&self, page: &Value) -> Answer {
+        let moved = &page["moved"];
+        self.post("/api/page/still", &json!({"key": page["key"], "saw": page["version"], "moved": moved}))
+    }
+}
+
+struct World {
+    folder: Folder,
+    server: Server,
+    /// Writes, and may not say yes.
+    bo: String,
+    ana: String,
+}
+
+const SHOP: &str = "notes/shop";
+const TEXT: &str =
+    "---\nopen: Monday\n---\n# Shop\n\nMilk costs **1.20** euros.\n\n<!-- mine -->\n\n* _bread_\n";
+
+impl World {
+    /// A price, and an approved page that shows it.
+    fn new() -> Self {
+        let folder = Folder::new();
+        let bo = folder.key("acme", "people/bo", "work").1;
+        let ana = folder.key("acme", "people/ana", "approve").1;
+        let server = folder.serve();
+        let world = Self { folder, server, bo, ana };
+        world.set("prices/milk", None, &json!(1.2), "proposed");
+        world.write(SHOP, None, &shop(TEXT, "prices/milk"), "proposed", &json!([source("prices/milk", 1)]));
+        world.approve(SHOP, 1);
+        world
+    }
+
+    fn set(&self, key: &str, saw: Option<u64>, value: &Value, status: &str) {
+        self.write(key, saw, value, status, &json!([]));
+    }
+
+    fn write(&self, key: &str, saw: Option<u64>, value: &Value, status: &str, rests_on: &Value) {
+        let fact = json!({"value": value, "kind": "asserted", "status": status, "rests_on": rests_on});
+        let write =
+            json!({"writes": [{"key": key, "fact": fact}], "expected": [{"key": key, "version": saw}]});
+        // Whoever may not say yes can only suggest.
+        let who = if status == "proposed" { &self.bo } else { &self.ana };
+        self.server.post(who, "/v1/store/commit", &write).is(200);
+    }
+
+    fn approve(&self, key: &str, saw: u64) {
+        let yes = json!({"key": key, "saw": saw, "act": "approve", "text": ""});
+        self.server.post(&self.ana, "/v1/team/review", &yes).is(200);
+    }
+
+    fn history(&self, key: &str) -> Vec<Value> {
+        let ask = json!({"keys": [key], "at": "latest"});
+        let found = self.server.post(&self.ana, "/v1/store/history", &ask).is(200).json();
+        found["histories"][0].as_array().unwrap().clone()
+    }
+
+    fn decisions(&self) -> Vec<Value> {
+        let all = self.history(&format!("sys/reviews/{SHOP}/decision"));
+        all.iter().map(|one| one["fact"]["rests_on"][0]["version"].clone()).collect()
+    }
+}
+
+fn source(key: &str, version: u64) -> Value {
+    json!({"key": key, "version": version})
+}
+
+fn shop(text: &str, price: &str) -> Value {
+    let at = json!({"passage": {"quote": "1.20", "before": "costs ", "after": " euros"}});
+    json!({"_artifact": {"title": "The shop", "body": {"markdown": text}, "cites": [{"at": at, "key": price}]}})
+}
+
+fn text(record: &Value) -> &str {
+    record["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap()
+}
+
+/// Scenario: page-editing: A price moves below an approved page
+/// Scenario: page-editing: Still right
+#[test]
+fn a_new_price_shows_at_once_and_a_person_says_that_the_page_is_still_right() {
+    let world = World::new();
+    let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
+    let before = ana.open(SHOP);
+    assert_eq!((&before["values"], &before["moved"]), (&json!([]), &json!([])));
+    assert_eq!(
+        (&before["approved"]["by"], &before["approved"]["look"]),
+        (&json!("people/ana"), &json!(false))
+    );
+
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    let page = ana.open(SHOP);
+    let value = &page["values"][0];
+    assert_eq!(
+        (&value["key"], &value["was"], &value["now"]),
+        (&json!("prices/milk"), &json!("1.20"), &json!("1.50"))
+    );
+    assert_eq!(value["by"]["person"], "people/bo");
+    assert!(value["at"].is_number() || value["at"].is_string(), "{value}");
+    assert_eq!(page["doc"]["content"][2]["content"][1]["text"], "1.50", "the new price, in the text: {page}");
+    assert_eq!((&page["approved"]["look"], &page["approved"]["words"]), (&json!(true), &json!(false)));
+    assert_eq!(text(&world.history(SHOP)[0]), TEXT, "nobody wrote anything yet");
+
+    bo.still(&page).refused(403, "forbidden");
+    assert_eq!((world.history(SHOP).len(), world.decisions()), (1, vec![json!(1)]));
+
+    let now = ana.still(&page).is(200).json();
+    assert_eq!((&now["version"], &now["moved"], &now["values"]), (&json!(2), &json!([]), &json!([])));
+    assert_eq!((&now["approved"]["version"], &now["approved"]["look"]), (&json!(2), &json!(false)));
+    let versions = world.history(SHOP);
+    assert_eq!(text(&versions[0]), TEXT, "the first version stays");
+    assert_eq!(text(&versions[1]), TEXT.replace("1.20", "1.50"));
+    assert_eq!(versions[1]["fact"]["rests_on"], json!([source("prices/milk", 2)]));
+    assert_eq!(world.decisions(), [1, 2], "the history shows both decisions");
+    let decided = ana.post("/api/page/still", &json!({"key": SHOP, "saw": 1, "moved": page["moved"]}));
+    decided.refused(409, "conflict");
+}
+
+/// Nobody confirms a value that they did not read.
+#[test]
+fn what_moved_while_someone_read_is_not_confirmed() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    let page = ana.open(SHOP);
+    world.set("prices/milk", Some(2), &json!(9), "proposed");
+    ana.still(&page).refused(409, "conflict");
+    ana.post("/api/page/still", &json!({"key": SHOP, "saw": 1, "moved": []})).refused(409, "conflict");
+    world.set("prices/milk", Some(3), &json!(8), "wrong");
+    ana.still(&ana.open(SHOP)).refused(409, "not_right");
+    // From these words nobody can tell which part is the new value.
+    world.set("prices/milk", Some(4), &json!({"small": 1, "large": 2}), "proposed");
+    let page = ana.open(SHOP);
+    assert_eq!((&page["values"][0]["was"], &page["values"][0]["now"]), (&json!("1.20"), &Value::Null));
+    let answer = ana.still(&page);
+    answer.refused(409, "not_right");
+    assert!(answer.text().contains("nobody can tell"), "the person hears why: {}", answer.text());
+    assert_eq!((world.history(SHOP).len(), world.decisions()), (1, vec![json!(1)]));
+}
+
+/// A price can be a property of another page.
+#[test]
+fn a_property_of_another_page_is_a_value_too() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let milk = |price: &str, words: &str| {
+        let text = format!("---\nprice: {price}\nleft: 40\n---\n{words}\n");
+        json!({"_artifact": {"title": "Milk", "body": {"markdown": text}}})
+    };
+    world.set("goods/milk", None, &milk("1.20", "Fresh"), "proposed");
+    let rests_on = json!([source("goods/milk", 1)]);
+    world.write("notes/two", None, &shop(TEXT, "goods/milk"), "proposed", &rests_on);
+    world.approve("notes/two", 1);
+    world.set("goods/milk", Some(1), &milk("1.50", "Fresh"), "proposed");
+    let page = ana.open("notes/two");
+    let value = &page["values"][0];
+    assert_eq!(
+        (&value["title"], &value["name"], &value["now"]),
+        (&json!("Milk"), &json!("price"), &json!("1.50"))
+    );
+    assert_eq!(ana.still(&page).is(200).json()["version"], 2);
+    // Other words of that page are no new value here.
+    world.set("goods/milk", Some(2), &milk("1.50", "Very fresh"), "proposed");
+    let page = ana.open("notes/two");
+    assert_eq!((&page["values"], &page["moved"]), (&json!([]), &json!([source("goods/milk", 3)])));
+}
+
+#[test]
+fn new_words_ask_for_a_new_look_and_a_yes_writes_no_version() {
+    let world = World::new();
+    let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
+    let left = json!([{"same": 0}, {"same": 1}, {"same": 2}, {"same": 3}]);
+    bo.post("/api/page/save", &json!({"key": SHOP, "saw": 1, "left": left})).is(200);
+    // Someone who still has the first version open says yes to words that they never saw.
+    let old = json!({"key": SHOP, "saw": 1, "moved": []});
+    ana.post("/api/page/still", &old).refused(409, "conflict");
+    let page = ana.open(SHOP);
+    let approved = &page["approved"];
+    assert_eq!(
+        (&approved["version"], &approved["words"], &approved["look"]),
+        (&json!(1), &json!(true), &json!(true))
+    );
+    assert_eq!(ana.still(&page).is(200).json()["approved"]["version"], 2);
+    assert_eq!((world.history(SHOP).len(), world.decisions()), (2, vec![json!(1), json!(2)]));
+
+    // A page that nobody approved asks for nothing, and has no short way to a yes.
+    let new = json!({"_artifact": {"title": "New", "body": {"markdown": "Words\n"}}});
+    world.set("notes/new", None, &new, "proposed");
+    let page = ana.open("notes/new");
+    assert_eq!(page["approved"], Value::Null);
+    ana.still(&page).refused(400, "not_approved");
+}
+
+#[test]
+fn a_property_that_someone_else_changed_has_a_mark_until_it_was_seen() {
+    let world = World::new();
+    let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
+    assert_eq!(ana.open(SHOP)["fields"], json!([]), "what a page began with is no change");
+    let set = |person: &Person<'_>, was: &str, now: &str| {
+        let ask = json!({"key": SHOP, "name": "open", "was": was, "now": now});
+        person.post("/api/page/field", &ask).is(200);
+    };
+    set(&bo, "Monday", "Friday");
+    let page = ana.open(SHOP);
+    let field = &page["fields"][0];
+    assert_eq!(
+        (&field["name"], &field["was"], &field["now"]),
+        (&json!("open"), &json!("Monday"), &json!("Friday"))
+    );
+    assert_eq!(field["by"]["person"], "people/bo");
+    assert_eq!(
+        (&page["approved"]["fields"][0]["was"], &page["approved"]["words"]),
+        (&json!("Monday"), &json!(false))
+    );
+    assert_eq!(bo.open(SHOP)["fields"], json!([]), "one's own changes have no mark");
+    assert_eq!(ana.open(SHOP)["fields"][0]["now"], "Friday", "opening takes no mark away");
+
+    let seen = json!({"key": SHOP, "upto": page["upto"]});
+    ana.post("/api/page/seen", &seen).is(200);
+    let page = ana.open(SHOP);
+    assert_eq!(
+        (&page["fields"], &page["approved"]["look"]),
+        (&json!([]), &json!(true)),
+        "it still waits for a yes"
+    );
+    let cy = world.folder.key("acme", "people/cy", "read").1;
+    assert_eq!(
+        Person::new(&world.server, &cy).open(SHOP)["fields"][0]["now"],
+        "Friday",
+        "only for who saw it"
+    );
+    set(&bo, "Friday", "Sunday");
+    assert_eq!(ana.open(SHOP)["fields"][0]["was"], "Friday", "a later change is new again");
+}
+
+/// The list never says that a page was checked when the page itself asks for a new look.
+#[test]
+fn a_list_says_who_checked_a_page_and_whether_it_changed_since() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let checked = || {
+        let look = ana.post("/api/collection", &json!({"in": "notes"})).is(200).json();
+        look["groups"][0]["rows"][0]["checked"].clone()
+    };
+    let first = checked();
+    assert_eq!((&first["by"], &first["look"]), (&json!("people/ana"), &json!(false)), "{first}");
+    assert!(!first["at"].is_null());
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    assert_eq!(checked()["look"], true, "only a source moved");
+    ana.still(&ana.open(SHOP)).is(200);
+    assert_eq!(checked()["look"], false);
+    world.write(SHOP, Some(2), &shop("Other 1.20 words", "prices/milk"), "proposed", &json!([]));
+    assert_eq!(checked()["look"], true, "only the page changed");
+    let no = json!({"key": SHOP, "saw": 3, "act": "refuse", "text": "Not so"});
+    world.server.post(&world.ana, "/v1/team/review", &no).is(200);
+    assert_eq!(checked(), Value::Null, "a refused page does not ask for a yes");
+}
+
+/// More places than are followed: the person hears why, and nothing is approved.
+#[test]
+fn what_cannot_be_checked_is_not_confirmed() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let mut many = shop(TEXT, "prices/milk");
+    let cite = many["_artifact"]["cites"][0].clone();
+    many["_artifact"]["cites"] = json!(vec![cite; 1_001]);
+    world.write("notes/many", None, &many, "proposed", &json!([source("prices/milk", 1)]));
+    world.approve("notes/many", 1);
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    ana.still(&ana.open("notes/many")).refused(409, "not_right");
+    assert_eq!(world.history("notes/many").len(), 1);
+}

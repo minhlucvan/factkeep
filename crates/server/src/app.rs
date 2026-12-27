@@ -468,7 +468,7 @@ fn judge(Checked { key, version, act, words, at, unmoved }: Checked) -> Judge {
     Judge { key, saw: version, act, text: words, at, unmoved, place: None, leave: false }
 }
 
-fn may_review(caller: &Caller) -> Result<(), Refused> {
+pub(crate) fn may_review(caller: &Caller) -> Result<(), Refused> {
     if caller.who.role >= Role::Approve {
         return Ok(());
     }

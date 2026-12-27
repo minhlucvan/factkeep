@@ -11,7 +11,9 @@ use pollster::block_on;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::Server;
 use crate::caller::Caller;
+use crate::holds;
 use crate::listing::is_listed;
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -22,20 +24,28 @@ pub(crate) const TRIES: usize = 20;
 const AT_ONCE: u64 = 10 * 60_000;
 
 /// The page at one version, or the newest one.
-pub(crate) fn open(caller: &Caller, query: &str) -> Result<Value, Refused> {
+pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<Value, Refused> {
     let key = field(query, "key").unwrap_or_default();
     let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
     let version = field(query, "version").map(|version| version.parse().map(Version));
     let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
-    opened(caller, &key, version)
+    opened(server, caller, &key, version)
 }
 
-fn opened(caller: &Caller, key: &Key, version: Option<Version>) -> Result<Value, Refused> {
+pub(crate) fn opened(
+    server: &Server,
+    caller: &Caller,
+    key: &Key,
+    version: Option<Version>,
+) -> Result<Value, Refused> {
     let history = history(caller, key)?;
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let mut page = shown(caller, at(&history, version.unwrap_or(newest))?, newest)?;
     page["trashed"] = is_trashed(at(&history, newest)?).into();
     page["history"] = told(&history);
+    if page["version"] == page["newest"] && page["trashed"] == false {
+        holds::add(server, caller, &history, &mut page)?;
+    }
     Ok(page)
 }
 
@@ -60,16 +70,16 @@ pub(crate) struct Back {
 }
 
 /// Takes a page out of the trash, as a new version.
-pub(crate) fn back(caller: &Caller, ask: &Back) -> Result<Value, Refused> {
-    turn(caller, ask, false)
+pub(crate) fn back(server: &Server, caller: &Caller, ask: &Back) -> Result<Value, Refused> {
+    turn(server, caller, ask, false)
 }
 
 /// Moves a page to the trash, as a new version. If it is a file of a folder, the program there moves that file too.
-pub(crate) fn trash(caller: &Caller, ask: &Back) -> Result<Value, Refused> {
-    turn(caller, ask, true)
+pub(crate) fn trash(server: &Server, caller: &Caller, ask: &Back) -> Result<Value, Refused> {
+    turn(server, caller, ask, true)
 }
 
-fn turn(caller: &Caller, Back { key, saw }: &Back, trashed: bool) -> Result<Value, Refused> {
+fn turn(server: &Server, caller: &Caller, Back { key, saw }: &Back, trashed: bool) -> Result<Value, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let history = history(caller, key)?;
@@ -88,7 +98,7 @@ fn turn(caller: &Caller, Back { key, saw }: &Back, trashed: bool) -> Result<Valu
     }
     let artifact = Artifact { trashed, ..artifact };
     let version = write(caller, key, Some(*saw), &artifact)?.ok_or_else(faster)?;
-    opened(caller, key, Some(version))
+    opened(server, caller, key, Some(version))
 }
 
 /// The versions, the newest first. What one person saved within a short time is one line.

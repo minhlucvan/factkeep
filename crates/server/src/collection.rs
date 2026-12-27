@@ -140,7 +140,7 @@ fn values<'a>(fields: impl Iterator<Item = &'a Field>) -> Value {
     fields.map(|field| (field.name.clone(), told(&field.held))).collect::<Map<_, _>>().into()
 }
 
-fn told(held: &FieldValue) -> Value {
+pub(crate) fn told(held: &FieldValue) -> Value {
     match held {
         FieldValue::Nothing => Value::Null,
         FieldValue::One(word) => json!(word),

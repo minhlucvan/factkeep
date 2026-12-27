@@ -23,7 +23,7 @@ use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
-use crate::{Server, app, asking, body, collection, editor, join, listing, login, start, texts};
+use crate::{Server, app, asking, body, collection, editor, holds, join, listing, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
@@ -245,14 +245,16 @@ fn data(
         }
         (false, "/api/pages") => listing::places(caller, query),
         (false, "/api/pages/find") => listing::find(caller, query),
-        (false, "/api/page") => editor::open(caller, query),
+        (false, "/api/page") => editor::open(server, caller, query),
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
         (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),
         (true, "/api/page/under") => asking::look(server, caller, &read(sent)?),
         (true, "/api/page/keep") => asking::keep(server, caller, &read(sent)?),
-        (true, "/api/page/trash") => editor::trash(caller, &read(sent)?),
-        (true, "/api/page/back") => editor::back(caller, &read(sent)?),
+        (true, "/api/page/trash") => editor::trash(server, caller, &read(sent)?),
+        (true, "/api/page/back") => editor::back(server, caller, &read(sent)?),
+        (true, "/api/page/seen") => holds::seen(server, caller, &read(sent)?),
+        (true, "/api/page/still") => holds::still(server, caller, &desk, &read(sent)?),
         (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),

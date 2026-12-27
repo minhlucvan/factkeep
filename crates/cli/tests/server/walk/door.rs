@@ -50,6 +50,32 @@ struct Room {
     away: Mutex<bool>,
     browser: Mutex<Option<Browser>>,
     say: Mutex<Sender<Value>>,
+    elsewhere: Elsewhere,
+}
+
+/// An address that is not the one of the app. It gives no answer, and remembers that it was asked.
+struct Elsewhere {
+    address: String,
+    asked: Arc<Mutex<Vec<String>>>,
+}
+
+impl Elsewhere {
+    fn new() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let heard = Arc::clone(&asked);
+        thread::spawn(move || {
+            for stream in listener.incoming().map_while(Result::ok) {
+                let mut first = String::new();
+                // A line that says nothing was opened too.
+                let _ = stream.set_read_timeout(Some(SLOW));
+                let _ = BufReader::new(stream).read_line(&mut first);
+                heard.lock().unwrap().push(first.trim_end().to_owned());
+            }
+        });
+        Self { address, asked }
+    }
 }
 
 impl Drop for Door {
@@ -92,6 +118,7 @@ impl Door {
             away: Mutex::default(),
             browser: Mutex::default(),
             say: Mutex::new(say),
+            elsewhere: Elsewhere::new(),
         });
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap().to_string();
@@ -145,6 +172,13 @@ impl Room {
             path.strip_prefix("/walk").filter(|rest| !rest.starts_with(|next: char| next.is_alphabetic()));
         let answer = match own {
             Some("/script") => page("text/javascript", SCRIPT),
+            Some("/elsewhere") => {
+                let Elsewhere { address, asked } = &self.elsewhere;
+                page(
+                    "application/json",
+                    &json!({"address": address, "asked": *asked.lock().unwrap()}).to_string(),
+                )
+            }
             Some(rest) if rest.starts_with("/as/") => {
                 let mut rest = rest["/as/".len()..].splitn(3, '/');
                 let key = self.keys.get(&format!("{}/{}", rest.next()?, rest.next()?))?;
