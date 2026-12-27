@@ -493,3 +493,15 @@ export const lineBreak: Command = (state, dispatch) => {
   dispatch?.(state.tr.replaceSelectionWith(type(state.schema, "hardBreak").create()).scrollIntoView());
   return true;
 };
+
+/** Puts a link to a page in the place of the sign and the words behind it, if they still stand there. */
+export const putLink =
+  (written: string, asked: { from: number; to: number; query: string }): Command =>
+  (state, dispatch) => {
+    const { doc, tr } = state;
+    if (asked.to > doc.content.size || doc.textBetween(asked.from, asked.to, "\n", "\ufffc") !== `@${asked.query}`) return false;
+    const marks = doc.resolve(asked.to).marks();
+    tr.replaceWith(asked.from, asked.to, [state.schema.nodes["mention"]!.create({ text: written }, null, marks), state.schema.text(" ", marks)]);
+    dispatch?.(tr.setSelection(TextSelection.create(tr.doc, asked.from + 2)).scrollIntoView());
+    return true;
+  };

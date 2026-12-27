@@ -517,6 +517,22 @@ A fault that no picture showed: where scroll bars take room, the handle stood 7.
 
 Other than on the page of before, a source that cannot be read says so, and a list that is cut says how many there are.
 
+## "@" for a page (2.6, a part)
+
+An `@` offers pages, and "New page …" below the page that is written. The chosen one is stored as `[[teas/zhu|Zhu]]`, the form that the server already reads. Such a link is drawn as its words now, and no longer with its brackets. Two brackets that someone types make the same.
+
+**Red first:** `links.test.ts` was written after `links.ts` and never red by itself. The faults below take that place. The old test of the menus was red, because the list has a name of its own now.
+
+**What holds it:** `links.test.ts` and `making.test.ts`, and 23 steps in Chrome against a server made up in the page. The 35 steps for saving and the 34 for the menus ran again, all good. 28 of 28 pictures are the same as before.
+
+**Faults on purpose:** 22, one at a time, all caught. At first three were not noticed: one test looks at the looks of a typed link now, one line was not needed and is gone, and one fault changed nothing.
+
+**Found on the way:** the design keeps a space at the end of a line only because the editing library puts its own rules into the page of the prototype. Our app does not let it, so the space behind a chosen page was lost. The tries ran with these rules. The app has them once they stand in `more.css`, and until then this fault is there.
+
+**What it does not do:** offer values of other pages, which waits for the ties, and open a page by itself: the page around the editor does that (2.7). While the answer is on its way, Enter takes nothing. A name ends at a space, as in the design.
+
+**Not run:** a new page on the real server, and `cargo xtask verify`.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

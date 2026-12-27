@@ -2,6 +2,7 @@ import { Editor } from "@tiptap/core";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { Asking, type Make } from "./asking.tsx";
 import { Both } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
@@ -10,7 +11,6 @@ import { drawn, itemView } from "./looks.ts";
 import { useTold } from "./open.ts";
 import { pasting } from "./pasting.ts";
 import { PARTS, schema } from "./schema.ts";
-import { SlashMenu } from "./slash-menu.tsx";
 import type { Writing } from "./writing.ts";
 
 export { useTold, writingOf } from "./open.ts";
@@ -20,12 +20,15 @@ const DRAWN = PARTS.map((part) => (part.name === "listItem" ? part.extend({ addN
 
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
- * for the person, such as after pasting. */
-export function PageText({ writing, writes, say, onAsk }: { writing: Writing; writes: boolean; say: (words: string) => void; onAsk?: (words: string) => void }) {
+ * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
+ * as `[[Name]]` means. */
+export function PageText({ writing, writes, say, onMake, onOpen, onAsk }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void }) {
   const { clash } = useTold(writing);
   const speak = useRef(say);
+  const opener = useRef(onOpen);
   useEffect(() => {
     speak.current = say;
+    opener.current = onOpen;
   });
   const place = useRef<HTMLDivElement>(null);
   const first = useRef<First>({ current: undefined }).current;
@@ -50,6 +53,11 @@ export function PageText({ writing, writes, say, onAsk }: { writing: Writing; wr
       enableCoreExtensions: { keymap: false },
       editorProps: {
         attributes: { "aria-label": "Text of the page", "aria-describedby": help, ...(writes ? { role: "textbox", "aria-multiline": "true" } : { role: "document" }) },
+        handleClickOn(_, __, node, ___, event) {
+          if (node.type.name !== "mention" || event.button) return false;
+          opener.current(String(node.attrs["text"]));
+          return true;
+        },
         handleKeyDown(view, event) {
           if (event.key !== "Enter" || !event.altKey) return false;
           setOpens(view.state.selection.$from.index(0));
@@ -99,7 +107,7 @@ export function PageText({ writing, writes, say, onAsk }: { writing: Writing; wr
         writes &&
         createPortal(
           <>
-            <SlashMenu editor={editor} first={first} />
+            <Asking editor={editor} first={first} onMake={onMake} say={say} />
             <Bubble editor={editor} onAsk={onAsk} />
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} />
           </>,

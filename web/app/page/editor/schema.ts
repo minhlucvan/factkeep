@@ -62,6 +62,17 @@ export const PARTS: AnyExtension[] = [
   Node.create({ name: "hardBreak", group: "inline", inline: true, selectable: false, renderHTML: () => ["br"], renderText: () => "\n" }),
   // A line that somebody wrapped by hand. A person sees a space.
   Node.create({ name: "wrap", group: "inline", inline: true, selectable: false, renderHTML: () => ["span", " "], renderText: () => " " }),
+  // A link to another page. The server has it as the words `[[Name|words]]`, and `links.ts` turns the one into the other.
+  Node.create({
+    name: "mention",
+    group: "inline",
+    inline: true,
+    atom: true,
+    selectable: false,
+    addAttributes: attrs({ text: "" }),
+    renderText: ({ node }) => calledIn(String(node.attrs["text"])),
+    renderHTML: ({ node }: Own) => ["span", { class: "men", "data-type": "mention" }, calledIn(String(node.attrs["text"]))],
+  }),
   mark("bold", "strong"),
   mark("italic", "em"),
   mark("strike", "s"),
@@ -83,10 +94,17 @@ export const PARTS: AnyExtension[] = [
 
 export const schema: Schema = getSchema(PARTS);
 
+/** The words of a link that is written as `[[Name|words]]`. */
+export function calledIn(written: string): string {
+  const [name = "", ...words] = written.slice(2, -2).split("|");
+  return words.join("|").trim() || name.trim().replace(/^#/, "").replaceAll("#", " › ");
+}
+
 /** What a person reads for something in a line that is no text. */
 export function leafWords(node: Part): string {
   if (node.type.name === "hardBreak") return "\n";
   if (node.type.name === "wrap") return " ";
+  if (node.type.name === "mention") return calledIn(String(node.attrs["text"]));
   return String(node.attrs["text"] ?? "");
 }
 /** All words of a part, with a new line between two parts. */

@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { Sign, type SignName } from "../../../design/signs.tsx";
+import { Tile, type Look } from "../../../design/tile.tsx";
 
 /** One line of a menu. The elements and classes in this file are those of the approved design. */
-export type Line = { id: string; name: string; sign?: SignName; says?: string } | "between";
+export type Line = { id: string; name: string; sign?: SignName; look?: Look; says?: string } | "between";
 export type Spot = { left: number; top: number; bottom: number };
 
 /** So far from the edge of the window, and from what it belongs to. */
@@ -31,7 +32,7 @@ export function useSpot(box: RefObject<HTMLElement | null>, spot: Spot): void {
 function Inside({ line }: { line: Exclude<Line, "between"> }) {
   return (
     <>
-      {line.sign && <Sign name={line.sign} />}
+      {line.look ? <Tile look={line.look} /> : line.sign && <Sign name={line.sign} />}
       <span>
         {line.name}
         {line.says && <small>{line.says}</small>}
@@ -40,8 +41,8 @@ function Inside({ line }: { line: Exclude<Line, "between"> }) {
   );
 }
 
-/** What `/` offers. The keyboard stays in the text, which says with `optionId` which line is meant. */
-export function Offers({ id, lines, at, spot, onChoose }: { id: string; lines: readonly Exclude<Line, "between">[]; at: number; spot: Spot; onChoose: (id: string) => void }) {
+/** What `/` or `@` offers. The keyboard stays in the text, which says with `optionId` which line is meant. */
+export function Offers({ id, name, lines, at, spot, onChoose }: { id: string; name: string; lines: readonly Exclude<Line, "between">[]; at: number; spot: Spot; onChoose: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const now = useRef<HTMLButtonElement>(null);
   useSpot(box, spot);
@@ -50,7 +51,7 @@ export function Offers({ id, lines, at, spot, onChoose }: { id: string; lines: r
     now.current?.scrollIntoView({ block: "nearest" });
   }, [at]);
   return (
-    <div ref={box} id="sug" className="menu" role="listbox" aria-label="Blocks" onPointerDown={(event) => event.preventDefault()}>
+    <div ref={box} id="sug" className="menu" role="listbox" aria-label={name} onPointerDown={(event) => event.preventDefault()}>
       {lines.map((line, place) => (
         <button key={line.id} ref={place === at ? now : null} type="button" id={optionId(id, line.id)} role="option" aria-selected={place === at} tabIndex={-1} onClick={() => onChoose(line.id)}>
           <Inside line={line} />

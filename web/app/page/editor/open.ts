@@ -5,12 +5,12 @@ import type { Space } from "../../../client/space.ts";
 import { idOf, type Which } from "../../../client/which.ts";
 import { Writing, type Stored, type Told } from "./writing.ts";
 
-type Text = Pick<Page, "version" | "doc">;
+type Text = Pick<Page, "version" | "doc" | "links" | "links_unknown">;
 
 /** Nobody can write in a page that cannot be read as parts. */
-const storedAs = ({ version, doc }: Text): Stored => {
+const storedAs = ({ version, doc, links, links_unknown }: Text): Stored => {
   if (!doc) throw new Error("this page cannot be read as parts");
-  return { version, doc };
+  return { version, doc, ...(!links_unknown && { links }) };
 };
 
 /** The text of a page. If something of it was not saved when it was last here, that stands in it. `page` comes from

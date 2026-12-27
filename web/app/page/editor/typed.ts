@@ -32,6 +32,8 @@ export function typed(state: EditorState): Transaction | null {
   const block = PARTS.find(([signs]) => signs.test(before))?.[1];
   // In a list, only the signs of another list mean something.
   if (block && block !== kind && (kind === "text" || (LISTS.includes(kind) && LISTS.includes(block)))) return part(state, block, $from.start());
+  const [, link] = /(?:^|[^!])(\[\[[^[\]\n]+\]\])$/.exec(before) ?? [];
+  if (link) return state.tr.replaceWith($from.pos - link.length, $from.pos, state.schema.nodes["mention"]!.create({ text: link }, null, $from.marks()));
   for (const [signs, name] of LOOKS) {
     const [, sign = "", words = ""] = signs.exec(before) ?? [];
     const mark = state.schema.marks[name];

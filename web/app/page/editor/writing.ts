@@ -6,10 +6,11 @@ import { later as soon, waitAfter, type Later } from "../../../client/later.ts";
 import { Refusal } from "../../../client/wire.ts";
 import { Follow, type Change, type Clash, type Left } from "./follow.ts";
 import { LAID } from "./keys.ts";
+import { asLinks, asWords, type Links } from "./links.ts";
 import { schema } from "./schema.ts";
 
 /** The text of a page as the server has it. Version 0 says that there is no page yet. */
-export type Stored = { version: number; doc: JSONContent };
+export type Stored = { version: number; doc: JSONContent; links?: Links };
 
 export type Server = {
   /** Gives the server what stands here, and gives back what it has after that. */
@@ -173,7 +174,10 @@ export class Writing {
     this.#wantsSave = false;
     this.#say("sends");
     try {
-      const page = await this.#server.save(this.#follow.version, left);
+      const page = await this.#server.save(
+        this.#follow.version,
+        left.map((one) => ("node" in one ? { ...one, node: asWords(one.node) } : one)),
+      );
       if (this.#isOver) return;
       this.#follow.saved(sent, page.version, partsOf(page));
       this.#tries = 0;
@@ -244,7 +248,7 @@ export class Writing {
   }
 }
 
-const partsOf = ({ doc }: Stored): Part[] => schema.nodeFromJSON(doc).content.content.slice();
+const partsOf = ({ doc, links }: Stored): Part[] => schema.nodeFromJSON(asLinks(doc, links)).content.content.slice();
 
 /** The same with a place to write in, if there is none. */
 export function withRoom(state: EditorState): EditorState {

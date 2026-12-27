@@ -87,6 +87,8 @@ export type Page = {
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
+  /** Nobody can say yet where they lead. Then `links` is empty. */
+  links_unknown?: true;
   from_file: unknown;
   history: unknown;
   only_words_of_folder: boolean;
@@ -103,7 +105,7 @@ export type Page = {
 };
 
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
-export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "properties" | "from_file"> & { written: boolean; joined: boolean };
+export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file"> & { written: boolean; joined: boolean };
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };

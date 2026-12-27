@@ -129,7 +129,7 @@ test("the menu of a part offers only what can be done", () => {
 
 test("the menus have the elements of the design, and say what they are", () => {
   const spot = { left: 0, top: 0, bottom: 0 };
-  const offers = renderToStaticMarkup(<Offers id="x" lines={BLOCKS.slice(0, 2)} at={1} spot={spot} onChoose={() => {}} />);
+  const offers = renderToStaticMarkup(<Offers name="Blocks" id="x" lines={BLOCKS.slice(0, 2)} at={1} spot={spot} onChoose={() => {}} />);
   expect(offers).toMatch(/^<div id="sug" class="menu" role="listbox" aria-label="Blocks">/);
   expect(offers).toContain(`id="${optionId("x", "h1")}" role="option" aria-selected="true" tabindex="-1"><svg class="sign i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M12 6v12M4 12h8M17 10l3-2v10"></path></svg><span>Heading 1<small>Large</small></span></button>`);
   expect(offers.match(/aria-selected="true"/g)).toHaveLength(1);
