@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { ChangedField, Column, Held, Page } from "../../client/shapes.ts";
-import { freeName, guessed, olderIn, rowsIn, whyNoName, withNew } from "./properties.tsx";
+import { freeName, guessed, leadsIn, olderIn, rowsIn, whyNoName, withNew } from "./properties.tsx";
 
 const column = (name: string, own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind: "words", ...own });
 const page = (values: Record<string, Held>, fields: ChangedField[] = []) => ({ properties: { list: Object.entries(values).map(([name, held]) => ({ name, held })), beside: [] }, look: {}, fields }) as unknown as Page;
@@ -55,4 +55,11 @@ test("a new property gets a name that is free", () => {
   const taken = [column("text"), column("best", { called: "Best before" })];
   expect([freeName("text", taken), freeName("date", taken), freeName("text", [...taken, column("Text 2")])]).toEqual(["Text 2", "Date", "Text 3"]);
   expect(["", "TEXT", "best before", "Best", "cover", "Shelf"].map((name) => whyNoName(name, taken) !== undefined)).toEqual([true, true, true, true, true, false]);
+});
+
+test("a value leads to its page or out of the app, and anything else leads nowhere", () => {
+  const links = { "[[Hill]]": { to: "suppliers/hill", title: "Hill Farm", opens: true, heading: null }, "[[None]]": { to: null, many: 0 } };
+  expect(leadsIn("[[Hill]]", links)).toEqual([{ name: "Hill Farm", to: "/pages/suppliers/hill", isOutside: false }]);
+  expect(leadsIn(["https://a.example/x", "[[Hill]]"], links).map(({ isOutside }) => isOutside)).toEqual([true, false]);
+  for (const words of [null, "340", "[[None]]", "[[constructor]]", "javascript:alert(1)", "https://a.example and more", { as_is: "https://a.example" }]) expect(leadsIn(words, links)).toEqual([]);
 });

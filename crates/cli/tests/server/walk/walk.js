@@ -1440,8 +1440,12 @@ async function look(step) {
     await load("/pages");
     is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon, .i)"));
     await load("/pages/notes/cover");
-    const [cover, face] = [one(".cover"), one("#main .pic")].map((it) => it.getBoundingClientRect());
-    is(`half over the edge: ${cover.bottom - face.top}`, Math.round(cover.height) === 178 && Math.round(cover.bottom - face.top) === 34 && Math.round(cover.right) === page.documentElement.clientWidth);
+    const box = () => {
+      const [cover, face] = [one(".cover"), one("#main .pic")].map((it) => it.getBoundingClientRect());
+      return [cover.height, cover.bottom - face.top, page.documentElement.clientWidth - cover.right].map(Math.round).join();
+    };
+    // The page can still grow while its parts come.
+    await until(`half over the edge: ${box()}`, () => box() === "178,34,0");
   });
   await step("a link has the color of its text, and only one in a text has a line", async () => {
     await load("/pages/notes/no-cover");
@@ -1450,7 +1454,6 @@ async function look(step) {
     const link = await until("the link", () => all("#doc a, #doc .men").find((it) => it.closest("p")));
     const styled = (it) => view.getComputedStyle(it);
     is(`in a text: ${styled(link).color}`, styled(link).color === styled(link.closest("p")).color);
-    is("among properties", styled(await until("the property", () => property("Source")?.querySelector("a"))).textDecorationLine === "none");
     await load("/journal");
     const blue = styled(one("#main")).getPropertyValue("--act");
     const probe = one("#main").appendChild(page.createElement("i"));
@@ -1743,7 +1746,7 @@ async function today(step) {
   await step("a page that was opened is not new any more, and only for who opened it", async () => {
     const before = (await asked("people/cy")).news_total;
     row(NEW, "Green tea").querySelector("a").click();
-    await until("the page", () => text("h1") === "Green tea");
+    await until("the page", () => text("h1") === "Green tea" && text("#doc").includes("Mild"));
     await click("Today");
     await until("only the other", () => row(NEW, "Assam") && !row(NEW, "Green tea"));
     is("it is still new for another person", (await asked("people/cy")).news_total === before);
@@ -2598,8 +2601,15 @@ async function calm(step) {
     is("two levels, as they are written", values.Size === "height: 2 m");
     is("notes too", ["stock_g: 340 # counted by hand", "# keep the seed dry"].every((words) => text(PROPERTIES).includes(words)));
     is("words stay words", values.Odd.includes("<img") && !ran && !one(`${PROPERTIES} img`));
-    is("an address outside waits for a press", property("Shop").querySelector("a").rel === "noopener noreferrer");
-    property("Supplier").querySelector("a").click();
+    // A press on a value changes it, so the way stands in the menu of its name.
+    const opens = async (name) => {
+      all(`${PROPERTIES} .prop > button`).find((it) => it.textContent.trim() === name).click();
+      return until(`the menu of ${name}`, () => all("[role=menuitem]").find((it) => it.textContent.startsWith("Open ")));
+    };
+    is("an address outside waits for a press", (await opens("Shop")).href === "https://example.com/krim");
+    await press("Escape");
+    await until("no menu", () => !one("[role=menu]"));
+    (await opens("Supplier")).click();
     await until("that page", () => text("h1") === "Stonecrop Nursery");
   });
   await step("people have names, an agent has a mark, and a press says the name for programs", async () => {
@@ -2756,7 +2766,7 @@ async function faces(step) {
       const value = (what) => styles.map((style) => style.getPropertyValue(what)).find(Boolean);
       const ink = light(hex(value("--ink")));
       const tones = rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean);
-      is(`all of them: ${tones}`, tones.length === 7);
+      is(`all of them: ${tones}`, tones.length === 8);
       for (const at of tones) {
         const ground = light(hex(value(`--${at}`)));
         const contrast = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);

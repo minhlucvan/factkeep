@@ -18,8 +18,9 @@ const start = (words: string): string => (words.length > MOST_WORDS ? `${words.s
 const day = (at: string): string => at.slice(0, 10);
 
 /** What a yes covers and a reader does not see in the text. An ordinary page has none of it. `links` says which links lead
- * to a page of this space: one press on them shows where. `called` has the names that people gave to what it rests on. */
-export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>, called: Readonly<Record<string, string>> = {}): Covered[] {
+ * to a page of this space: one press on them shows where. `called` has the names that people gave to what it rests on.
+ * `isOnlyFolder` says that its writer is a program, which says the same of each page that it brings from a folder. */
+export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>, called: Readonly<Record<string, string>> = {}, isOnlyFolder = false): Covered[] {
   const source = (key: string, words: string) => {
     const name = Object.hasOwn(called, key) ? called[key]! : isPerson(key) ? nameOf(key) : undefined;
     return name === undefined ? named(key, words) : { ...named(name, words), key };
@@ -35,7 +36,7 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
   if (closed.length) all.push({ says: closed.length === 1 ? "A part that is closed, and has more words in it:" : "Parts that are closed, and have more words in them:", names: closed.map((name) => ({ name })) });
   if (!doc && review.left_out?.length) all.push({ says: `Words in its source that are not shown: ${review.left_out.join(" ")}${review.left_out.length >= MOST_LEFT_OUT ? " and maybe more" : ""}` });
   if (review.title_cut) all.push({ says: "The title is longer than it is shown." });
-  if (review.text) all.push({ says: `What its writer says about it: ${review.text}` });
+  if (review.text && !isOnlyFolder) all.push({ says: `What its writer says about it: ${review.text}` });
   if (evidence.length) all.push({ says: "What it was made from:", names: evidence.map(({ source: from, quote }) => source(from, quote ?? "")) });
   if (review.sources_total > 0) {
     const first = Object.values(sources);

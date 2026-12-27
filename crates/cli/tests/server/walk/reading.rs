@@ -230,6 +230,50 @@ fn who_only_reads_is_told_of_a_newer_version() {
     tab.ends_clean();
 }
 
+/// A press on a value changes it, so whoever writes finds the way to its page in the menu of its name. Whoever only
+/// reads presses the value itself.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_property_leads_to_its_page() {
+    let (mut tab, reader) = a_shop();
+    let front = "---\nfarm: \"[[Hill Farm]]\"\nshop: https://example.com/tea\nodd: javascript:alert(1)\nnone: \"[[Nobody]]\"\n---\n\nDark.\n";
+    tab.post("/v1/team/push", &json!({"artifacts": [document("teas/oolong", "Oolong", front)]}));
+    let name = |at: &str| {
+        format!(
+            "[...document.querySelectorAll('.prop > button')].find((it) => it.innerText.trim() === '{at}')"
+        )
+    };
+    let ways = "[...document.querySelectorAll('.menu a')].map((it) => [it.innerText.trim(), it.getAttribute('href')].join(' ')).join()";
+    tab.go("/pages/teas/oolong", &format!("{TEXT} !== null"));
+    for (at, wanted) in
+        [("Shop", "Open https://example.com/tea https://example.com/tea"), ("Odd", ""), ("None", "")]
+    {
+        tab.run(&format!("{}.focus()", name(at)));
+        tab.browser.press(&["Enter"]);
+        tab.until(&format!("{MENU}?.join('|').includes('Name for programs')"));
+        assert_eq!(tab.run(ways), wanted, "{at}");
+        tab.browser.press(&["Escape"]);
+        tab.until("!document.querySelector('.menu')");
+    }
+    tab.run(&format!("{}.focus()", name("Farm")));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.innerText.trim() === 'Open Hill Farm'");
+    has(&tab.browser.heard(), "menuitem \"Open Hill Farm\"");
+    tab.browser.press(&["Enter"]);
+    tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
+
+    tab.door.sign_in_with(&reader);
+    tab.go("/pages/teas/oolong", "document.querySelectorAll('.prop .value a').length === 2");
+    let links = "[...document.querySelectorAll('.prop .value a')].map((it) => [it.innerText, it.rel].join(' ').trim()).join()";
+    assert_eq!(tab.run(links), "Hill Farm,https://example.com/tea noopener noreferrer");
+    let looks = "(() => { const it = document.querySelector('.prop .value a'); return getComputedStyle(it).color === getComputedStyle(it.parentElement).color; })()";
+    assert_eq!(tab.run(looks), true);
+    can_be_read(&mut tab);
+    tab.run("document.querySelector('.prop .value a').click()");
+    tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
+    tab.ends_clean();
+}
+
 /// How programs call a page and a property stands in its menu, and nowhere else.
 #[test]
 #[ignore = "it needs a browser"]

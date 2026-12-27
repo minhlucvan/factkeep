@@ -86,6 +86,15 @@ impl Tab {
         read["records"][0]["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned()
     }
 
+    /// The page shows a change at once, and the server has it a moment later.
+    fn keeps(&self, key: &str, words: &str) {
+        let begun = Instant::now();
+        while !self.text_of(key).contains(words) {
+            assert!(begun.elapsed().as_secs() < 10, "{words} never came: {}", self.text_of(key));
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
     fn writes_into(&mut self, find: &str, words: &str) {
         self.run(&format!(
             "((it) => {{ it.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(it), 'value').set.call(it, {}); it.dispatchEvent(new Event('input', {{ bubbles: true }})); }})({find})",
@@ -174,7 +183,7 @@ fn a_folder_is_a_table_and_a_value_changes_where_it_stands() {
     tab.browser.write("white");
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{}?.innerText === 'white'", cell("Zhu", "Kind")));
-    assert!(tab.text_of("teas/zhu").contains("kind:  white # ours\n"));
+    tab.keeps("teas/zhu", "kind:  white # ours\n");
 
     // Someone was faster: both values are known, and what was typed stays.
     tab.run(&format!("{}.click()", cell("Assam", "Left")));
@@ -272,7 +281,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     assert_eq!(tab.run(&format!("{BOX}?.value")), "1300");
     tab.browser.press(&["Enter"]);
     tab.lists(&["Assam", "Odd"]);
-    assert!(tab.text_of("teas/old/keemun").contains("kind: white\nleft: 1300\n"));
+    tab.keeps("teas/old/keemun", "kind: white\nleft: 1300\n");
 
     // A new view, its name, and away and back.
     tab.press_button("Only where Kind is black");
@@ -316,7 +325,7 @@ fn a_board_cards_a_list_and_a_calendar() {
     tab.choose("Move Assam", &["green"]);
     tab.until(&format!("{}.innerText.includes('Assam')", group("green")));
     tab.until("document.activeElement.innerText === 'Assam'");
-    assert!(tab.text_of("teas/assam").contains("kind: green\nleft: 810\n"));
+    tab.keeps("teas/assam", "kind: green\nleft: 810\n");
     // Only once: whoever goes on has the keyboard, also when someone else moves the card.
     tab.run("document.querySelector('#side a').focus()");
     let mut back = tea("assam", "Assam", "kind: black\nleft: 810\ntested: 2026-01-30\nsold: false");
@@ -335,7 +344,7 @@ fn a_board_cards_a_list_and_a_calendar() {
         group("green")
     ));
     tab.until(&format!("{}.innerText.includes('Keemun')", group("green")));
-    assert!(tab.text_of("teas/old/keemun").contains("kind: green\n"), "the value changed");
+    tab.keeps("teas/old/keemun", "kind: green\n");
     tab.run("window.before = location.search");
 
     tab.choose("All", &["Calendar"]);
@@ -430,7 +439,7 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.writes_into("document.querySelector('.dialog input')", "Stock");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('.coll thead').innerText.includes('Stock')");
-    assert!(tab.text_of("teas/zhu").contains("left: 90"), "the page keeps its word");
+    tab.keeps("teas/zhu", "left: 90");
     tab.choose("Stock", &["Move left"]);
     tab.until("document.querySelectorAll('.coll thead th')[1].innerText.trim() === 'Stock'");
     tab.choose("Stock", &["Sort, largest first"]);
@@ -448,7 +457,7 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.until(&format!(
         "{NAMES}.length === 4 && document.querySelector('.coll').innerText.includes('Without what is gone.')"
     ));
-    assert!(tab.text_of("teas/zhu").contains("left: 90"));
+    tab.keeps("teas/zhu", "left: 90");
     tab.ends_clean();
 }
 

@@ -77,3 +77,9 @@ test("what a page rests on is called as people call it, and leads there", () => 
     { says: "What it rests on:", names: [{ name: "Pea", key: "seeds/pea", words: "version 1" }] },
   ]);
 });
+
+test("what the program of a folder always writes is no news", () => {
+  const brought = page({ text: "From the folder shop." });
+  expect(says(brought)).toEqual([["What its writer says about it: From the folder shop."]]);
+  expect(coversOf(brought, undefined, {}, {}, true)).toEqual([]);
+});

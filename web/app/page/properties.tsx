@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
-import type { ChangedField, Column, Held, Kind, Page } from "../../client/shapes.ts";
+import type { ChangedField, Column, Held, Kind, LeadsTo, Page } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { calledIn, columnOf, isDay, KIND, OneValue, said } from "../folder/index.tsx";
+import { calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereTo } from "../folder/index.tsx";
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
-import { useTelling } from "../using.tsx";
+import { useGoing, useTelling } from "../using.tsx";
 import { nameOf, lastPart, nameInWords } from "../words.ts";
 import { When } from "./parts.tsx";
 
@@ -33,6 +33,17 @@ export function guessed(name: string, held: Held, isChoice: boolean): Column {
                 : "words";
   return { name, id: `field:${name}`, called: name, kind };
 }
+
+export type Lead = { name: string; to: string; isOutside: boolean };
+/** Where a value leads: to pages of this space, or out of the app. What is only half an address leads nowhere. */
+export const leadsIn = (value: Held, links: Readonly<Record<string, LeadsTo>>): Lead[] =>
+  [value].flat().flatMap((words): Lead[] => {
+    if (typeof words !== "string") return [];
+    if (OUTSIDE.test(words) && !/\s/.test(words)) return [{ name: words, to: words, isOutside: true }];
+    const known = /^\[\[[^[\]]+\]\]$/.test(words) && Object.hasOwn(links, words) ? links[words] : undefined;
+    const to = known && known.to !== null ? whereTo(known) : undefined;
+    return known && to !== undefined ? [{ name: "title" in known ? known.title : words.slice(2, -2), to, isOutside: false }] : [];
+  });
 
 /** The words that a property was written under before, with its id. An older page still has them. */
 export type Older = Readonly<Record<string, string>>;
@@ -119,7 +130,7 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   return (
     <section className="props" aria-label="Properties">
       {(isFolded ? rows.filter((one) => !isEmpty(one)) : rows).map((row, at) => (
-        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh} title={page.title} row={row} writes={writes} onPut={(was, now) => onPut(row.column, was, now)} />
+        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh} title={page.title} row={row} leads={leadsIn(row.value, page.links)} writes={writes} onPut={(was, now) => onPut(row.column, was, now)} />
       ))}
       {apart.map((one) => (
         <div className="prop" key={one.name}>
@@ -185,14 +196,25 @@ const Was = ({ one }: { one: ChangedField }) => (
   </span>
 );
 
-function OneRow({ title, row: { column, value, changed }, writes, isFresh, onPut }: { title: string; row: Row; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> }) {
+function OneRow({ title, row: { column, value, changed }, leads, writes, isFresh, onPut }: { title: string; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> }) {
   const line = useRef<HTMLDivElement>(null);
   const telling = useTelling();
+  const { link } = useGoing();
   // Whoever made it goes on with its value.
   useEffect(() => {
     if (isFresh) line.current?.querySelector<HTMLElement>("span button")?.focus();
   }, [isFresh]);
-  const drawn = <OneValue title={title} value={value} column={column} writes={writes} onPut={onPut} />;
+  // A press on a value changes it, so whoever may write finds the way in the menu of its name.
+  const ways = leads.map(({ name, to, isOutside }, at) => ({ id: `lead ${at}`, name: `Open ${name}`, sign: isOutside ? ("link" as const) : ("doc" as const), href: isOutside ? to : link(to).href }));
+  const choose = (id: string, event: MouseEvent) => {
+    const lead = leads[ways.findIndex((one) => one.id === id)];
+    if (!lead) return void copyName(column.name, telling);
+    if (!lead.isOutside) return link(lead.to).onOpen(event);
+    event.preventDefault();
+    window.open(lead.to, "_blank", "noopener,noreferrer");
+  };
+  const isLink = !writes && leads.length > 0 && leads.length === [value].flat().length;
+  const drawn = isLink ? <Leads all={leads} /> : <OneValue title={title} value={value} column={column} writes={writes} onPut={onPut} />;
   return (
     <div className="prop" ref={line}>
       <Menu
@@ -202,8 +224,8 @@ function OneRow({ title, row: { column, value, changed }, writes, isFresh, onPut
             <bdi>{calledIn(column)}</bdi>
           </button>
         }
-        groups={[{ items: [forPrograms(column.name)] }]}
-        onChoose={() => void copyName(column.name, telling)}
+        groups={[{ items: [...ways, forPrograms(column.name)] }]}
+        onChoose={choose}
       />
       <span className="value">
         {value === null && !writes ? <span className="soft">Empty</span> : drawn}
@@ -211,6 +233,28 @@ function OneRow({ title, row: { column, value, changed }, writes, isFresh, onPut
       </span>
     </div>
   );
+}
+
+/** Whoever only reads presses the value itself. */
+function Leads({ all }: { all: readonly Lead[] }) {
+  const { link } = useGoing();
+  return all.map(({ name, to, isOutside }, at) => {
+    const { href, onOpen } = link(to);
+    return (
+      <Fragment key={to}>
+        {at > 0 && ", "}
+        {isOutside ? (
+          <a href={to} target="_blank" rel="noopener noreferrer">
+            {name}
+          </a>
+        ) : (
+          <a href={href} onClick={onOpen}>
+            <bdi>{name}</bdi>
+          </a>
+        )}
+      </Fragment>
+    );
+  });
 }
 
 /** The row of a property that has no name yet. Enter makes it, and Escape leaves it. */

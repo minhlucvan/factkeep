@@ -415,7 +415,7 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   const part = useRef<HTMLElement>(null);
   const chosen = useChosen();
   const { value: called } = useAnswer<Called>(calledOf(review ? sourcesOf(review) : []));
-  const covers = review ? coversOf(review, page.doc, page.links, called?.names) : [];
+  const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isAsked = page.waits === true || approved?.own === true;
   const isSaved = useIsSaved(writing, version);
   const go = () => {
