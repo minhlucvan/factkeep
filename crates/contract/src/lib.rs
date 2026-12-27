@@ -51,7 +51,7 @@ pub use run::{Run, Said, Stays, StepOf};
 pub use serde_json::Value;
 pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
-    Unreadable, Write,
+    Unreadable, Write, all_or_unreadable,
 };
 pub use task::{
     Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,

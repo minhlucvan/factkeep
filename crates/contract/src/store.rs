@@ -322,6 +322,20 @@ fn unreadable(facts: &[Unreadable]) -> String {
     each.collect::<Vec<_>>().join("\n")
 }
 
+/// Collects every result, or names every fact that cannot be read.
+pub fn all_or_unreadable<T>(
+    found: impl Iterator<Item = Result<T, StoreError>>,
+) -> Result<Vec<T>, StoreError> {
+    let (mut all, mut unreadable) = (Vec::new(), Vec::new());
+    for one in found {
+        match one {
+            Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
+            one => all.push(one?),
+        }
+    }
+    if unreadable.is_empty() { Ok(all) } else { Err(StoreError::Unreadable(unreadable)) }
+}
+
 /// Where facts are kept.
 ///
 /// A store is opened with a [`Clock`](crate::Clock) and stamps each commit from it. If the clock goes back, it

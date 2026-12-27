@@ -1,7 +1,7 @@
 //! Who stands at an address, worked out from the moves that a store kept. Memory, SQLite and a vault all ask this, so
 //! none of them can answer in its own way. It only asks for moves and versions, and stores nothing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::{
     Address, Author, Before, CommitId, Expected, FactId, Key, Record, StoreError, Timestamp, Version, Write,
@@ -26,6 +26,64 @@ pub struct Move {
     pub version: Version,
 }
 
+/// The moves of a store that has them in memory.
+#[derive(Clone, Debug, Default)]
+pub struct Moves {
+    /// The oldest first. The first one is number 1.
+    all: Vec<Move>,
+    /// Where in `all` each key was left, and where each one was gone to.
+    left: BTreeMap<Key, Vec<usize>>,
+    came: BTreeMap<Key, Vec<usize>>,
+}
+
+impl Moves {
+    /// Adds a move after all others. Its number is given here.
+    pub fn add(&mut self, one: Move) {
+        self.left.entry(one.from.clone()).or_default().push(self.all.len());
+        self.came.entry(one.to.clone()).or_default().push(self.all.len());
+        self.all.push(Move { number: self.all.len() as u64 + 1, ..one });
+    }
+
+    /// How many there were after this commit.
+    pub fn upto(&self, commit: CommitId) -> u64 {
+        self.all.partition_point(|one| one.commit <= commit) as u64
+    }
+
+    /// Every key that something ever left, in order.
+    pub fn left_keys(&self) -> impl Iterator<Item = &Key> {
+        self.left.keys()
+    }
+
+    /// Every key that something ever went to, in order.
+    pub fn came_keys(&self) -> impl Iterator<Item = &Key> {
+        self.came.keys()
+    }
+
+    /// [`Log::left`] as it was after this commit.
+    pub fn left(&self, key: &Key, end: u64, at: CommitId) -> Option<Move> {
+        self.last(&self.left, key, end, at)
+    }
+
+    /// [`Log::came`] as it was after this commit.
+    pub fn came(&self, key: &Key, end: u64, at: CommitId) -> Option<Move> {
+        self.last(&self.came, key, end, at)
+    }
+
+    /// [`Log::next`] as it was after this commit.
+    pub fn next(&self, key: &Key, start: u64, at: CommitId) -> Option<Move> {
+        let all = self.left.get(key)?;
+        let next = &self.all[*all.get(all.partition_point(|index| (*index as u64) < start))?];
+        (next.commit <= at).then(|| next.clone())
+    }
+
+    fn last(&self, of: &BTreeMap<Key, Vec<usize>>, key: &Key, end: u64, at: CommitId) -> Option<Move> {
+        let all = of.get(key)?;
+        let end = end.min(self.upto(at) + 1);
+        let last = all.partition_point(|index| (*index as u64) + 1 < end).checked_sub(1)?;
+        Some(self.all[all[last]].clone())
+    }
+}
+
 /// What a store must be able to say about its moves and versions, as they were after one commit. It leaves out everything
 /// later, so that no answer about the past can tell of it. "Before" a number leaves out that move and later ones.
 pub trait Log {
@@ -43,6 +101,11 @@ pub trait Log {
     /// The newest version above `above` that was written at `key`, and not above `upto` if there is one.
     fn newest(&self, key: &Key, above: Version, upto: Option<Version>)
     -> Result<Option<Version>, StoreError>;
+    /// Whether the store still has what stands at `key`. Only one that others can change too, such as a folder, ever says
+    /// no, and it gives an error if something is there that it cannot read.
+    fn holds(&self, _key: &Key) -> Result<bool, StoreError> {
+        Ok(true)
+    }
 }
 
 /// A stretch of the versions of one fact, all written at one address.
@@ -78,7 +141,7 @@ impl Trace {
     }
 
     /// Like [`Trace::find`] for an address, also if nothing was ever there.
-    fn of(log: &impl Log, key: &Key) -> Result<Self, StoreError> {
+    pub fn of(log: &impl Log, key: &Key) -> Result<Self, StoreError> {
         match log.left(key, u64::MAX)? {
             Some(left) if !is_taken_again(log, key, &left)? => Self::on(log, left.to, left.number),
             _ => Self::back(log, key.clone(), u64::MAX),
@@ -239,7 +302,7 @@ pub fn admit(log: &impl Log, writes: &[Write], expected: &[Expected]) -> Result<
         let trace = Trace::of(log, key)?;
         // What is only read may have moved, and counts by its version. What is written must stand at this address.
         let there = trace.key() == key || !written.contains(key);
-        let actual = if there { trace.newest(log)?.map(|(_, version)| version) } else { None };
+        let actual = if there { present(log, &trace)?.map(|(_, version)| version) } else { None };
         if actual != *version {
             return Err(StoreError::Conflict { key: key.clone(), expected: *version, actual });
         }
@@ -247,44 +310,51 @@ pub fn admit(log: &impl Log, writes: &[Write], expected: &[Expected]) -> Result<
     Ok(admitted)
 }
 
+/// The newest version, unless the store no longer has what stood there.
+fn present(log: &impl Log, trace: &Trace) -> Result<Option<(Key, Version)>, StoreError> {
+    let holds = log.holds(trace.key())?;
+    Ok(trace.newest(log)?.filter(|_| holds).map(|(key, version)| (key.clone(), version)))
+}
+
 fn admit_one(log: &impl Log, write: &Write) -> Result<Admitted, StoreError> {
+    if let Some(from) = &write.from {
+        let (written_at, last) = may_go(log, from, &write.key)?;
+        return Ok(Admitted { newest: Some((written_at, last)), last });
+    }
     let target = Trace::of(log, &write.key)?;
-    // `Some` if the address was left and nobody took it since.
-    let left = (*target.key() != write.key).then(|| target.key().clone());
-    let newest = |trace: &Trace| Ok(trace.newest(log)?.map(|(key, version)| (key.clone(), version)));
-    let Some(from) = &write.from else {
-        return match left {
-            Some(to) if !write.anew => Err(StoreError::Moved { from: write.key.clone(), to }),
-            Some(_) => {
-                let gone = log.left(&write.key, u64::MAX)?.map_or(Version(0), |gone| gone.version);
-                Ok(Admitted { newest: None, last: gone })
-            }
-            None => {
-                let newest = newest(&target)?;
-                let last = newest.as_ref().map_or(Version(0), |(_, version)| *version);
-                Ok(Admitted { newest, last })
-            }
-        };
-    };
+    if *target.key() == write.key {
+        let last = target.newest(log)?.map_or(Version(0), |(_, version)| version);
+        return Ok(Admitted { newest: present(log, &target)?, last });
+    }
+    if !write.anew {
+        return Err(StoreError::Moved { from: write.key.clone(), to: target.key().clone() });
+    }
+    let gone = log.left(&write.key, u64::MAX)?.map_or(Version(0), |gone| gone.version);
+    Ok(Admitted { newest: None, last: gone })
+}
+
+/// Whether the fact at `from` may go to `to`. Gives the newest version it has, and where that was written.
+pub fn may_go(log: &impl Log, from: &Key, to: &Key) -> Result<(Key, Version), StoreError> {
     let source = Trace::of(log, from)?;
     if source.key() != from {
         return Err(StoreError::Moved { from: from.clone(), to: source.key().clone() });
     }
-    let Some((written_at, last)) = newest(&source)? else {
-        return Err(refused(&write.key, &format!("there is no page at `{from}`: look where it stands now")));
+    let Some(newest) = present(log, &source)? else {
+        return Err(refused(to, &format!("there is no page at `{from}`: look where it stands now")));
     };
-    match left {
-        Some(to) if to != *from => Err(refused(
-            &write.key,
-            "another page stood there, and old links still name it: write a new page there with `anew`, and put the \
-             words of this one into it",
-        )),
-        None if target.newest(log)?.is_some() => Err(refused(
-            &write.key,
-            "another page stands there: move that one first, or choose another address",
-        )),
-        _ => Ok(Admitted { newest: Some((written_at, last)), last }),
+    let target = Trace::of(log, to)?;
+    let is_new = target.key() == to && target.newest(log)?.is_none();
+    if is_new || (target.key() == from && target.key() != to) {
+        return Ok(newest);
     }
+    if target.key() == to && present(log, &target)?.is_some() {
+        return Err(refused(to, "another page stands there: move that one first, or choose another address"));
+    }
+    Err(refused(
+        to,
+        "another page stood there, and old links still name it: write a new page there with `anew`, and put the \
+         words of this one into it",
+    ))
 }
 
 fn refused(key: &Key, problem: &str) -> StoreError {

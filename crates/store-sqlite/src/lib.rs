@@ -12,7 +12,7 @@ use std::time::Duration;
 use factkeep_contract::moves::{self, Admitted, Log, Move, Stretch, Trace};
 use factkeep_contract::{
     At, Author, Changed, Clock, CommitId, Committed, Expected, FactId, Key, Page, Record, Store, StoreError,
-    Timestamp, Unreadable, Version, Write,
+    Timestamp, Unreadable, Version, Write, all_or_unreadable,
 };
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params};
 
@@ -429,18 +429,6 @@ fn moment(millis: i64) -> Result<Timestamp, StoreError> {
 
 fn damaged(what: &str) -> StoreError {
     StoreError::Backend(format!("the file is damaged: {what}: restore it from a backup"))
-}
-
-/// Collects every result, or names every fact that cannot be read.
-fn all_or_unreadable<T>(found: impl Iterator<Item = Result<T, StoreError>>) -> Result<Vec<T>, StoreError> {
-    let (mut all, mut unreadable) = (Vec::new(), Vec::new());
-    for one in found {
-        match one {
-            Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
-            one => all.push(one?),
-        }
-    }
-    if unreadable.is_empty() { Ok(all) } else { Err(StoreError::Unreadable(unreadable)) }
 }
 
 impl Store for SqliteStore {

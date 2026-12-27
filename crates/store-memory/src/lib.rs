@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard};
 
-use factkeep_contract::moves::{self, Admitted, Log, Move, Stretch, Trace};
+use factkeep_contract::moves::{self, Admitted, Log, Move, Moves, Stretch, Trace};
 use factkeep_contract::{
     At, Author, Changed, Clock, CommitId, Committed, Expected, FactId, Key, Page, Record, Store, StoreError,
     Timestamp, Version, Write,
@@ -21,11 +21,7 @@ struct History {
     commits: Vec<(Timestamp, Vec<Key>)>,
     /// Every version by the key it was written at, oldest first. After a move, one key can hold versions of two facts.
     records: BTreeMap<Key, Vec<Record>>,
-    /// Every move, oldest first. The first one is number 1.
-    moves: Vec<Move>,
-    /// Where in `moves` each key was left, and where each one was gone to.
-    left: BTreeMap<Key, Vec<usize>>,
-    came: BTreeMap<Key, Vec<usize>>,
+    moves: Moves,
 }
 
 /// The history as it was after one commit.
@@ -67,28 +63,9 @@ impl History {
         let versions = self.records.get(key)?;
         versions.get(versions.binary_search_by_key(&version, |record| record.version).ok()?)
     }
-
-    fn add_move(&mut self, one: Move) {
-        self.left.entry(one.from.clone()).or_default().push(self.moves.len());
-        self.came.entry(one.to.clone()).or_default().push(self.moves.len());
-        self.moves.push(one);
-    }
 }
 
 impl Then<'_> {
-    /// How many moves there were.
-    fn moves(&self) -> usize {
-        self.history.moves.partition_point(|one| one.commit <= self.at)
-    }
-
-    /// The last of these moves with a smaller number than `end`.
-    fn last_move(&self, of: &BTreeMap<Key, Vec<usize>>, key: &Key, end: u64) -> Option<Move> {
-        let all = of.get(key)?;
-        let end = self.moves().min(usize::try_from(end - 1).unwrap_or(usize::MAX));
-        let last = all.partition_point(|index| *index < end).checked_sub(1)?;
-        Some(self.history.moves[all[last]].clone())
-    }
-
     /// The versions that were written at `key`.
     fn versions(&self, key: &Key) -> &[Record] {
         let all = self.history.records.get(key).map(Vec::as_slice).unwrap_or_default();
@@ -125,7 +102,7 @@ impl Then<'_> {
 
     fn standing(&self) -> Result<Vec<Key>, StoreError> {
         let mut keys: BTreeSet<&Key> = self.history.records.keys().collect();
-        keys.extend(self.history.came.keys());
+        keys.extend(self.history.moves.came_keys());
         let mut standing = Vec::new();
         for key in keys {
             if moves::stands(self, key)? {
@@ -138,17 +115,15 @@ impl Then<'_> {
 
 impl Log for Then<'_> {
     fn left(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
-        Ok(self.last_move(&self.history.left, key, end))
+        Ok(self.history.moves.left(key, end, self.at))
     }
 
     fn came(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
-        Ok(self.last_move(&self.history.came, key, end))
+        Ok(self.history.moves.came(key, end, self.at))
     }
 
     fn next(&self, key: &Key, start: u64) -> Result<Option<Move>, StoreError> {
-        let all = self.history.left.get(key).map(Vec::as_slice).unwrap_or_default();
-        let next = all.iter().map(|index| &self.history.moves[*index]).find(|one| one.number > start);
-        Ok(next.filter(|one| one.commit <= self.at).cloned())
+        Ok(self.history.moves.next(key, start, self.at))
     }
 
     fn begun(&self, key: &Key, above: Version) -> Result<Option<FactId>, StoreError> {
@@ -160,8 +135,7 @@ impl Log for Then<'_> {
             return Ok(None);
         }
         let key = self.history.commits[commit.0 as usize - 1].1.get(place - 1);
-        let start = Then { history: self.history, at: commit }.moves() as u64;
-        Ok(key.map(|key| (key.clone(), start)))
+        Ok(key.map(|key| (key.clone(), self.history.moves.upto(commit))))
     }
 
     fn newest(
@@ -264,9 +238,8 @@ impl Store for MemoryStore {
             return Ok(Committed { commit, recorded_at, versions });
         }
         for (from, to, version) in moved {
-            let number = history.moves.len() as u64 + 1;
-            let by = by.clone();
-            history.add_move(Move { number, commit, moved_at: recorded_at, by, from, to, version });
+            let (number, by) = (0, by.clone());
+            history.moves.add(Move { number, commit, moved_at: recorded_at, by, from, to, version });
         }
         let mut keys: Vec<Key> = records.iter().map(|record| record.key.clone()).collect();
         keys.sort();
