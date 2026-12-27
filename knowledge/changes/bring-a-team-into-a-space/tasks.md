@@ -43,6 +43,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [x] 4.2b The plugin with its hooks, laid out by our program, silent in every window without an agent. `cargo test -p factkeep`
 - [x] 4.3 No login before a yes, and an agent beside admin. `cargo test -p factkeep --test server`
 - [x] 4.4 An invented company folder of about 300 files, with three agents that already work in it, a key in a note and orders for agents. It is in the repository
+- [ ] 4.5 The undo of a decision about an agent. By the word of the lead, on 28 December 2026. `SetMember` takes `undo`, the version of the decision to take back, instead of `stands`, and `AgentLine` tells the version of the newest one. If it is still the newest, the server writes the decision before it once more as a new version, with its beginning (`at`), so the count goes on by itself. The caller sends no number, no date and no name, and who undid it stands in the version. Failing test first. Files: `crates/team/src/{members.rs,shapes/spaces.rs}`, `docs/openapi.json`, `crates/team/tests/members.rs`, `crates/cli/tests/server/place.rs`. `cargo test -p factkeep-team --test members`
 
 ## 5. The whole journey
 
