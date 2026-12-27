@@ -3,5 +3,7 @@
 pub(crate) mod actions;
 #[cfg(test)]
 mod breaks;
+pub(crate) mod mark;
 pub(crate) mod openapi;
+pub(crate) mod reads;
 pub(crate) mod table;

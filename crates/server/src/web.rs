@@ -285,7 +285,7 @@ fn data(
         (false, "/api/activity") => app::activity(caller, since(query)?),
         (false, "/api/logins") => login::logins(server, caller),
         (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
-        (false, "/api/start") => Ok(start::ways()),
+        (false, "/api/start") => Ok(serde_json::json!(start::ways())),
         (true, "/api/join") => join::look(server, caller, &read(sent)?),
         (true, "/api/join/allow") => join::allow(server, caller, read(sent)?),
         (true, "/api/join/refuse") => join::refuse(server, caller, &read(sent)?),

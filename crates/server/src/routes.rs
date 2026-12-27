@@ -428,10 +428,12 @@ where
     Ok(Json(caller.run(&server, move |caller| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
 }
 
-#[derive(Default, Deserialize)]
+/// Asks for the inbox.
+#[derive(Default, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
-struct InboxAsk {
-    wait: u64,
+pub(crate) struct InboxAsk {
+    /// For how many seconds to wait until a task is ready, 60 at most.
+    pub(crate) wait: u64,
 }
 
 async fn inbox(
@@ -440,13 +442,18 @@ async fn inbox(
     request: Request,
 ) -> Answered<Inbox> {
     let InboxAsk { wait } = body::json(request.into_body()).await?;
-    let mut inbox = inbox_after(&server, &caller, wait).await?;
+    Ok(Json(inbox_of(&server, &caller, wait).await?))
+}
+
+/// The inbox, and for the login of a computer what waits for its person.
+pub(crate) async fn inbox_of(server: &Arc<Server>, caller: &Caller, wait: u64) -> Result<Inbox, Refused> {
+    let mut inbox = inbox_after(server, caller, wait).await?;
     if caller.key.kind() == "computer" {
-        let own = Arc::clone(&server);
-        inbox.person = caller.run(&server, move |caller| waits_for_the_person(&own, caller)).await?;
+        let own = Arc::clone(server);
+        inbox.person = caller.run(server, move |caller| waits_for_the_person(&own, caller)).await?;
         inbox.decide_at = inbox.person.is_some().then(|| "/".into());
     }
-    Ok(Json(inbox))
+    Ok(inbox)
 }
 
 /// The login of a computer decides nothing, but its person may, on the page.
@@ -680,10 +687,12 @@ async fn playbooks(
         .await
 }
 
-#[derive(Deserialize)]
+/// Names one.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct PlaybookAsk {
-    key: Key,
+pub(crate) struct PlaybookAsk {
+    /// Its key, such as `sales/playbooks/win`.
+    pub(crate) key: Key,
 }
 
 async fn playbook(
@@ -703,10 +712,12 @@ async fn runs(
     team(server, caller, request, |space, who, ask: RunsAsk| block_on(space.team.runs(who, &ask))).await
 }
 
-#[derive(Deserialize)]
+/// Names one.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct RunAsk {
-    run: Key,
+pub(crate) struct RunAsk {
+    /// The run.
+    pub(crate) run: Key,
 }
 
 async fn run(
@@ -757,12 +768,15 @@ async fn query(
     team(server, caller, request, |space, who, ask: Query| block_on(space.team.query(who, &ask))).await
 }
 
-#[derive(Deserialize)]
+/// Asks how far a question to a tool is.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct QueriedAsk {
-    task: Key,
+pub(crate) struct QueriedAsk {
+    /// The task that the question got.
+    pub(crate) task: Key,
+    /// For how many seconds to wait until it is over, 60 at most.
     #[serde(default)]
-    wait: u64,
+    pub(crate) wait: u64,
 }
 
 /// Asks what the triggers of some bundles ask, as the one who calls. The server never does so by itself, because only a
@@ -795,10 +809,12 @@ pub(crate) async fn queried_after(
     news(server, caller, wait, Queried::is_over, look).await
 }
 
-#[derive(Deserialize)]
+/// Names one.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct TaskAsk {
-    task: Key,
+pub(crate) struct TaskAsk {
+    /// The task.
+    pub(crate) task: Key,
 }
 
 async fn task(

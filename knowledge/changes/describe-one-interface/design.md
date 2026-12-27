@@ -36,8 +36,8 @@ An action has an address of its own, and not one address for all with the action
 | `changes`: `since`, `limit`: what changed, by whom | the lists in `/v1/team/changed` and `/api/activity` | `routes.rs`, `app.rs` |
 | `links`, `stale`: by `id` or `key` | nothing | `save-the-index` |
 | `tasks`, `task`, `inbox` | `/v1/team/board`, `/v1/team/task`, `/api/chain`, `/v1/team/inbox` | `routes.rs`, `app.rs` |
-| `agents`, `members` | `/v1/team/agents`, `/api/agents`, `/v1/members` | `members.rs`, `app.rs` |
-| `tips` | `/v1/team/tips`, `/api/tips`, `/api/doubts` | `app.rs` |
+| `agents`, `members` | `/v1/team/agents`, `/api/agents`, `/v1/members` | `members.rs`, `app.rs`. What an agent works on now is in `tasks` with the stage `claimed` |
+| `tips`, with `doubted` | `/v1/team/tips`, `/api/tips`, `/api/doubts` | `app.rs`. Whose an agent is stands in `agents`, and a version that waits is read by its number |
 | `playbooks`, `playbook`, `runs`, `run` | the same four below `/v1/team/`: `/v1/team/playbooks`, `/v1/team/playbook`, `/v1/team/runs`, `/v1/team/run` | `routes.rs` |
 | `plugins`, `tools`, `tool-answer`: `task`, `wait` | `/api/plugins`, `/v1/team/tools`, `/v1/team/queried` | `app.rs`, `routes.rs` |
 | `favourites`: only for a person with their own key or browser | `/api/favourites` | `favourites.rs` |
@@ -107,6 +107,8 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 The `ETag` is a hash of the answer. The version of the page is not enough: a yes, a comment, a new title of a linked page and a moved source all change the answer and not the version.
 
 So this saves the way over the line and not the work. The hash is made from the answer each time. Nobody remembers it for a commit, because an answer also depends on the role and on the time, such as a day to look again. If measuring shows that this costs too much, we look again.
+
+A read refuses a name behind `?` that it does not have, like an action. Only `me` and `spaces`, which are older than the table, pass over it as before.
 
 `Cache-Control: no-store` stays. The other way, `no-cache`, asks each time too, but lets the browser write the page to its disk. So the client keeps answer and mark in memory, and sends the mark itself.
 

@@ -157,6 +157,21 @@ assertion `left == right` failed: HTTP/1.1 404 Not Found
 
 Two of them had a mistake of their own, mended since. The one about roles asked for an agent with the role `approve`, which no key can have, so it stopped there and never showed its own red. The one about names sent a name.
 
+**3.2 Reads of tasks and people, with the mark.** `cargo test -p factkeep --test server reads::`, before there was any code:
+
+```text
+test reads::every_read_has_a_mark_and_refuses_what_it_does_not_know ... FAILED
+only 0 reads are described
+test reads::the_tasks_are_read ... FAILED
+test reads::a_read_that_brings_nothing_new_is_empty ... FAILED
+test reads::the_people_and_their_keys_are_read ... FAILED
+test reads::a_good_mark_opens_nothing ... FAILED
+test reads::the_runs_and_playbooks_are_read ... FAILED
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+`protocol::a_new_field_disturbs_nobody` failed once with `Connection reset by peer`: its stand-in for a server closed before it had read the whole request. Now it reads all of it.
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:

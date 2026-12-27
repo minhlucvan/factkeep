@@ -53,14 +53,15 @@ async fn agents(
 ) -> Answered<AgentList> {
     let Nothing {} = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
-    let work = move |caller: &Caller| {
-        let logins = own.folder.keys().good_ones(&caller.key.workspace)?;
-        let logins: BTreeSet<Key> = logins.into_iter().map(|line| line.name).collect();
-        let all = block_on(caller.workspace.team.agents(&caller.who, &logins))?.agents;
-        let heard = Heard::of(&own, caller)?;
-        Ok(AgentList { agents: all.into_iter().map(|line| heard.line(line)).collect() })
-    };
-    Ok(Json(caller.run(&server, work).await?))
+    Ok(Json(caller.run(&server, move |caller| agents_of(&own, caller)).await?))
+}
+
+pub(crate) fn agents_of(server: &Server, caller: &Caller) -> Result<AgentList, Refused> {
+    let logins = server.folder.keys().good_ones(&caller.key.workspace)?;
+    let logins: BTreeSet<Key> = logins.into_iter().map(|line| line.name).collect();
+    let all = block_on(caller.workspace.team.agents(&caller.who, &logins))?.agents;
+    let heard = Heard::of(server, caller)?;
+    Ok(AgentList { agents: all.into_iter().map(|line| heard.line(line)).collect() })
 }
 
 async fn member(

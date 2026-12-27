@@ -14,16 +14,25 @@ use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
 use factkeep_contract::{Changed, Committed};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, ClaimAsk, GiveUp, Line, Push, Pushed, Query, Role, RunLine, Skip, Start,
-    Started, Stop, TriggerAsk, Triggered,
+    Answer, Ask, Assign, Assigned, Beginning, Board, BoardAsk, ClaimAsk, GiveUp, Inbox, Line, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine, RunList, RunStory,
+    RunsAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, Under, UnderAsk,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::api::actions::{Did, work};
-use crate::api::openapi;
+use crate::api::reads::{people as read_people, work as read_work};
+use crate::api::{mark, openapi};
+use crate::app::{KeyList, MemberList};
 use crate::caller::Caller;
+use crate::login::Logins;
 use crate::refused::Refused;
+use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
+use crate::start::Ways;
 use crate::{Server, join, mcp, page, routes, space};
+
+/// The status for whoever has the answer already.
+pub(crate) const UNCHANGED: u16 = 304;
 
 /// Who may ask.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -110,6 +119,21 @@ impl Route {
         }
     }
 
+    /// Something to look at by its address. The answer gets a mark.
+    const fn read(
+        path: &'static str,
+        name: &'static str,
+        says: &'static str,
+        open: fn() -> MethodRouter<Arc<Server>>,
+    ) -> Self {
+        Self { good: &[200, UNCHANGED], ..Self::new("GET", path, name, says, open) }
+    }
+
+    /// Whether whoever has the mark of the last answer hears that nothing changed.
+    pub(crate) fn is_marked(&self) -> bool {
+        self.good.contains(&UNCHANGED)
+    }
+
     const fn action(
         path: &'static str,
         name: &'static str,
@@ -151,15 +175,14 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         gives: json::<routes::Me>(),
-        ..Route::new("GET", "/v1/me", "me", "Says who asks, in which space, and what they may do.", || {
+        ..Route::read("/v1/me", "me", "Says who asks, in which space, and what they may do.", || {
             get(routes::me)
         })
     },
     Route {
         needs: Needs::AnyLogin,
         gives: json::<space::Spaces>(),
-        ..Route::new(
-            "GET",
+        ..Route::read(
             "/v1/spaces",
             "spaces",
             "Lists the spaces that this browser or key opens. It needs no space in front.",
@@ -277,6 +300,141 @@ pub(crate) const ROUTES: &[Route] = &[
             "Keeps a file, if its bytes have this SHA-256.",
             || put(routes::file_put),
         )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<InboxAsk>),
+        gives: json::<Inbox>(),
+        ..Route::read(
+            "/v1/inbox",
+            "inbox",
+            "Gives the tasks that wait for you, and those that you hold.",
+            || get(read_work::inbox),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<BoardAsk>),
+        gives: json::<Board>(),
+        ..Route::read("/v1/tasks", "tasks", "Lists tasks, the newest first.", || get(read_work::tasks))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<TaskAsk>),
+        gives: json::<read_work::TaskStory>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/task",
+            "task",
+            "Gives one task, with each version of it and all that comes before and after it.",
+            || get(read_work::task),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<RunsAsk>),
+        gives: json::<RunList>(),
+        ..Route::read("/v1/runs", "runs", "Lists the runs of playbooks, the newest first.", || {
+            get(read_work::runs)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<RunAsk>),
+        gives: json::<RunStory>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read("/v1/run", "run", "Gives one run, with each step.", || get(read_work::run))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<PlaybooksAsk>),
+        gives: json::<PlaybookList>(),
+        ..Route::read("/v1/playbooks", "playbooks", "Lists the playbooks.", || get(read_work::playbooks))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<PlaybookAsk>),
+        gives: json::<PlaybookLine>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read("/v1/playbook", "playbook", "Gives one playbook, with how its runs went.", || {
+            get(read_work::playbook)
+        })
+    },
+    Route {
+        gives: json::<ToolList>(),
+        ..Route::read("/v1/tools", "tools", "Lists the tools of bundles that can be asked.", || {
+            get(read_work::tools)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<QueriedAsk>),
+        gives: json::<Queried>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/tool-answer",
+            "tool_answer",
+            "Says how far a question to a tool is, and gives its answer.",
+            || get(read_work::tool_answer),
+        )
+    },
+    Route {
+        gives: json::<PluginList>(),
+        ..Route::read("/v1/plugins", "plugins", "Lists the bundles of tools, with each version.", || {
+            get(read_work::plugins)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<TipsAsk>),
+        gives: json::<read_work::TipsRead>(),
+        ..Route::read("/v1/tips", "tips", "Lists what agents learned.", || get(read_work::tips))
+    },
+    Route {
+        gives: json::<Beginning>(),
+        ..Route::read("/v1/beginning", "beginning", "Says how far a new space is.", || {
+            get(read_work::beginning)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<UnderAsk>),
+        gives: json::<Under>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/questions",
+            "page_questions",
+            "Lists the questions under a page, the newest first.",
+            || get(read_people::questions),
+        )
+    },
+    Route {
+        gives: json::<read_people::Agents>(),
+        ..Route::read(
+            "/v1/agents",
+            "agents",
+            "Lists the agents, with whose each is and how it stands.",
+            || get(read_people::agents),
+        )
+    },
+    Route {
+        gives: json::<MemberList>(),
+        ..Route::read(
+            "/v1/members",
+            "members",
+            "Lists everyone who has a good key, and what each may do.",
+            || get(read_people::members),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        gives: json::<KeyList>(),
+        ..Route::read("/v1/keys", "keys", "Lists the keys of the space.", || get(read_people::keys))
+    },
+    Route {
+        gives: json::<Logins>(),
+        ..Route::read(
+            "/v1/logins",
+            "logins",
+            "Lists the computers and agents that logged in through you. Only the own key of a person sees them.",
+            || get(read_people::logins),
+        )
+    },
+    Route {
+        gives: json::<Ways>(),
+        ..Route::read("/v1/ways", "ways", "Gives the ways in which an agent can begin.", || {
+            get(read_people::ways)
+        })
     },
     Route {
         needs: Needs::Role(Role::Work),
@@ -441,13 +599,18 @@ const fn page(
 pub(crate) fn routers() -> (Router<Arc<Server>>, Router<Arc<Server>>) {
     let (mut keyed, mut open) = (Router::new(), Router::new());
     for route in ROUTES {
-        let (router, how) = match route.needs {
-            Needs::Nothing | Needs::AnyLogin => (&mut open, (route.open)()),
-            Needs::Role(Role::Read) => (&mut keyed, (route.open)()),
-            Needs::Role(needed) => (
-                &mut keyed,
-                (route.open)().route_layer(from_fn(move |request, next| at_least(needed, request, next))),
-            ),
+        let mut how = (route.open)();
+        if route.is_marked() {
+            how = how.route_layer(from_fn(mark::each));
+        }
+        let router = match route.needs {
+            Needs::Nothing | Needs::AnyLogin => &mut open,
+            Needs::Role(Role::Read) => &mut keyed,
+            // The last layer is the first to look.
+            Needs::Role(needed) => {
+                how = how.route_layer(from_fn(move |request, next| at_least(needed, request, next)));
+                &mut keyed
+            }
         };
         *router = std::mem::take(router).route(route.path, how);
     }
