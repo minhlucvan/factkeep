@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Author, Dependency, Expected, Fact, Key, Kind, Review, Stands, State, Status, Store, Version, Write,
+    Act, Author, Dependency, Expected, Fact, Key, Kind, Recipe, Review, Stands, State, Status, Store,
+    Version, Write,
 };
 use factkeep_team::files::Files;
 use factkeep_team::shapes::{
@@ -23,6 +24,7 @@ use serde_json::json;
 over_both! {
     a_playbook_is_a_proposal_first
     a_step_gives_its_page_where_the_playbook_says
+    a_result_of_a_step_says_which_step_made_it
     a_step_says_when_it_is_done
     a_person_looks_after_it
     steps_never_wait_in_a_circle
@@ -335,6 +337,58 @@ fn a_step_gives_its_page_where_the_playbook_says<S: Store>(world: World<S>) {
     assert_eq!((page.version, page.fact.status), (Version(1), Status::Proposed));
     let write = office.world.task(&run.tasks["offer"]);
     assert_eq!((write.outputs, write.drafts), (vec![at(OFFER, 1)], Vec::new()));
+}
+
+/// Scenario: recipes: A step of a playbook makes a page
+fn a_result_of_a_step_says_which_step_made_it<S: Store>(world: World<S>) {
+    let office = selling(world);
+    let run = office.start("win", SCOPE);
+    let recipe = |step: &str| Recipe::Step {
+        playbook: at("sales/playbooks/win", 1),
+        step: step.into(),
+        run: run.run.clone(),
+    };
+    let held = office.claim(&helper(), &run, "research").unwrap();
+    // What the agent says itself stays. What was learned is no result.
+    let sum = json!({"how": "formula", "words": "cups * days"});
+    let tip = Made {
+        key: key("sales/blue-cafe/tips/tea"),
+        saw: None,
+        artifact: json!({"_tip": {"title": "Ask how strong", "when": "Someone asks for tea", "do": "Ask",
+            "why": "It came back", "ends_if": "Nobody drinks tea"}}),
+    };
+    let push = office.end(&held, NOTES, "They need tea");
+    let push = Push {
+        artifacts: push.artifacts.iter().cloned().chain([tip]).collect(),
+        facts: vec![
+            json!({"key": "sales/blue-cafe/cups", "set": {"value": 40, "kind": "observed"}}),
+            json!({"key": "sales/blue-cafe/need", "set": {"value": 200, "kind": "observed"}, "made": sum}),
+        ],
+        ..push
+    };
+    office.world.push(&helper(), &push).unwrap();
+    let made = |name: &str| office.world.get(name).unwrap().made;
+    assert_eq!(
+        (made(NOTES), made("sales/blue-cafe/cups")),
+        (Some(recipe("research")), Some(recipe("research")))
+    );
+    assert_eq!(made("sales/blue-cafe/need"), Some(Recipe::Formula { words: "cups * days".into() }));
+    assert_eq!(made("sales/blue-cafe/tips/tea"), None);
+    // The run stays with its version of the playbook, and the recipe with it.
+    office.propose("sales/playbooks/win", Some(1), &WIN.replace("Win a customer", "Win them")).unwrap();
+    office.world.judge("sales/playbooks/win", 2, Act::Approve);
+    office.world.move_page("sales/playbooks/win", "sales/playbooks/won");
+    office.give(&writer(), &run, "offer", OFFER, "Tea for 40");
+    let playbook = at("sales/playbooks/won", 1);
+    let recipe = Recipe::Step { playbook, step: "offer".into(), run: run.run.clone() };
+    assert_eq!(made(OFFER), Some(recipe));
+    // Nobody works on a step here.
+    office.world.push(&writer(), &Push { artifacts: vec![made_by_hand()], ..nothing(None) }).unwrap();
+    assert_eq!(made("sales/blue-cafe/other"), None);
+}
+
+fn made_by_hand() -> Made {
+    made("sales/blue-cafe/other", None, "Words")
 }
 
 /// Scenario: playbooks: Someone proposes a playbook

@@ -17,7 +17,7 @@ const SELDOM = [
   ["/start", "Start"],
   ["/", "Board"],
   ["/artifacts", "Artifacts"],
-  ["/agents", "Agents"],
+  ["/agents", "Logins and keys"],
   ["/tips", "Tips"],
   ["/plugins", "Plugins"],
   ["/activity", "Activity"],

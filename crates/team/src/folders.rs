@@ -9,7 +9,7 @@ use factkeep_contract::{
     Act, Artifact, At, Expected, Fact, Folder, FromFile, Key, Record, Review, Store, StoreError, Version,
     Write,
 };
-use factkeep_core::{Approval, approval, verdicts};
+use factkeep_core::{rule_that_counts, takes_its_file_along, verdicts};
 
 use crate::Error;
 use crate::day::came_from;
@@ -20,8 +20,8 @@ use crate::team::{Team, is_ours, role};
 
 /// Who keeps a folder in step.
 struct Keepers {
-    /// By the version of the rule that counts now.
-    now: Option<Key>,
+    /// The rule that counts now. It names who keeps the folder.
+    now: Option<Folder>,
     /// By every version that a person approved and did not take back. What they brought came from the folder.
     ever: BTreeSet<String>,
     /// What must not have moved so that this still holds.
@@ -58,10 +58,7 @@ impl<S: Store> Team<S> {
             let record = versions.iter().find(|record| record.version == version)?;
             Some(Folder::read(&record.fact)?.ok()?.kept_by)
         };
-        let now = match approval(versions, decisions, by_a_person) {
-            Approval::Version(version) => kept_by(version),
-            Approval::Never | Approval::TakenBack => None,
-        };
+        let now = rule_that_counts(versions, decisions);
         let said = verdicts(versions, decisions, by_a_person);
         let approved = said.iter().filter(|(_, (act, _))| *act == Act::Approve);
         let ever = approved.filter_map(|(version, _)| kept_by(*version)).map(|name| name.to_string());
@@ -80,14 +77,14 @@ impl<S: Store> Team<S> {
         expected: &[Expected],
     ) -> Result<Vec<Expected>, Error> {
         // A page that moves is compared with what it was where it stood.
-        let writes: BTreeMap<&Key, &Fact> = writes
+        let writes: BTreeMap<&Key, &Write> = writes
             .iter()
             .filter(|write| !is_ours(&write.key) || is_draft(&write.key))
-            .map(|write| (write.from.as_ref().unwrap_or(&write.key), &write.fact))
+            .map(|write| (write.from.as_ref().unwrap_or(&write.key), write))
             .collect();
         let (known, unreadable) = self.readable(writes.keys().map(|key| (*key).clone()).collect()).await?;
         let mut keepers = BTreeMap::new();
-        for (key, fact) in writes {
+        for (key, write) in writes {
             if unreadable.iter().any(|one| one.key == *key) {
                 continue;
             }
@@ -97,7 +94,19 @@ impl<S: Store> Team<S> {
                 // The writer did not see this version, or did not say so. The commit is refused, and says so better.
                 continue;
             }
-            let (old, new) = (before.and_then(|record| from_file(&record.fact)), from_file(fact));
+            let (old, new) = (before.and_then(|record| from_file(&record.fact)), from_file(&write.fact));
+            // Its file goes along, whoever moves it and whatever else the write says.
+            if let Some(FromFile { folder, path, .. }) = old.as_ref().filter(|_| write.from.is_some()) {
+                if !keepers.contains_key(folder) {
+                    keepers.insert(folder.clone(), self.keepers(folder).await?);
+                }
+                if let Some(rule) = &keepers[folder].now {
+                    let goes = takes_its_file_along(rule, path, &write.key);
+                    goes.map_err(|why| {
+                        Error::Invalid(format!("`{key}` does not move to `{}`: {why}", write.key))
+                    })?;
+                }
+            }
             if old == new || (new.is_none() && role(who) >= Role::Approve) {
                 continue;
             }
@@ -105,7 +114,7 @@ impl<S: Store> Team<S> {
                 if !keepers.contains_key(&folder) {
                     keepers.insert(folder.clone(), self.keepers(&folder).await?);
                 }
-                if keepers[&folder].now.as_ref() != Some(&who.name) {
+                if keepers[&folder].now.as_ref().map(|rule| &rule.kept_by) != Some(&who.name) {
                     return Err(Error::Invalid(format!(
                         "`{key}`: only the login that keeps `{folder}` in step may say which file a page is, and take that \
                          away: leave `from_file` as it was, or ask a person to approve a rule that names `{}` in `kept_by`",

@@ -31,7 +31,19 @@ use crate::{
 /// The addresses that the new app draws, out of `web/`. All others have the pages below `crates/server/page`. To give a
 /// page back to those, take its line away: both apps read this list, and nothing else has to change. One that ends with
 /// `/` is all that is below it.
-const NEW: &[&str] = &["/agents/", "/journal", "/new", "/pages", "/people", "/t/", "/tasks", "/today"];
+const NEW: &[&str] = &[
+    "/activity",
+    "/agents",
+    "/agents/",
+    "/journal",
+    "/new",
+    "/pages",
+    "/people",
+    "/t/",
+    "/tasks",
+    "/tips",
+    "/today",
+];
 /// Where the files of the new app are.
 const BUILT: &str = "/built/";
 
@@ -157,6 +169,9 @@ fn as_words(text: String, media: &'static str) -> Response {
     response
 }
 
+/// What reads all pages of a space, and whether it is sent with POST.
+const SEARCHES: [(bool, &str); 2] = [(false, "/api/pages/find"), (true, "/api/collection")];
+
 async fn answer(
     server: &Arc<Server>,
     caller: Caller,
@@ -184,7 +199,9 @@ async fn answer(
         }
     }
     let sent = if post { body::whole(sent, body::MOST_JSON).await? } else { Vec::new() };
-    caller.run(server, move |caller| Ok(send(data(&own, caller, post, &path, &query, &sent)?))).await
+    let is_search = SEARCHES.contains(&(post, &*path));
+    let work = move |caller: &Caller| Ok(send(data(&own, caller, post, &path, &query, &sent)?));
+    if is_search { caller.search(server, work).await } else { caller.run(server, work).await }
 }
 
 /// What every page of the app loads. It is the same in each space.

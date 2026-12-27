@@ -1,29 +1,62 @@
-use factkeep_contract::{Bundle, CommitId, Key, Playbook, Record, Tip};
+use factkeep_contract::{Bundle, CommitId, Key, Playbook, Record, Tip, is_rules, is_views};
 
 use crate::HOW_WE_WORK;
 
-/// Whether agents work by what stands at this key: the handbook, a page that says how work is done, a playbook, a tip, a
-/// plugin, and an agent with all that is in its folder.
+/// The place of the types. Only at the top of a space, and only what is below it: agents work by the words of a type.
+const TYPES: &str = "types";
+
+/// Where in an address the highest place begins that agents work by, counted in parts from the top: the handbook, a page
+/// that says how work is done, a playbook, a tip, a plugin, a type, and an agent with all that is in its folder.
+fn place_of_power(key: &Key) -> Option<usize> {
+    let mut parts = key.as_str().split('/').enumerate().peekable();
+    while let Some((place, name)) = parts.next() {
+        let holds = parts.peek().is_some();
+        let gives = match name {
+            "handbook" | "agents" => place == 0,
+            TYPES => place == 0 && holds,
+            Playbook::FOLDER | Tip::FOLDER | Bundle::FOLDER => holds,
+            HOW_WE_WORK => !holds,
+            _ => false,
+        };
+        if gives {
+            return Some(place);
+        }
+    }
+    None
+}
+
+/// Whether a move or the trash needs the right to approve for what stands at this key, because agents work by it.
 ///
-/// In such a place only a yes counts that was given after the page came there. Else whoever moves an approved page would
-/// also decide what agents do.
+/// The rules of a place have power everywhere. Else an agent could move a page with its rules away, and begin a new one
+/// without them.
 pub fn has_power(key: &Key) -> bool {
-    let name = key.as_str();
-    let is_in =
-        |folder: &str| name.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
-    is_in("handbook")
-        || is_in("agents")
-        || name.rsplit('/').next() == Some(HOW_WE_WORK)
-        || [Playbook::FOLDER, Tip::FOLDER, Bundle::FOLDER]
-            .iter()
-            .any(|folder| name.split('/').rev().skip(1).any(|part| part == *folder))
+    place_of_power(key).is_some() || is_rules(key)
+}
+
+/// Whether what stands at this key counts only with a yes that was given there. The views of a place count in their newest
+/// version. They hold no words that agents work by. Which rules of a place count is not asked here.
+pub fn needs_yes(key: &Key) -> bool {
+    place_of_power(key).is_some() && !is_views(key)
+}
+
+/// Whether a yes from the commit `yes` counts for the item at `key`.
+///
+/// In a place that agents work by, it must be younger than each entry from the item up to the highest such place. So a yes
+/// does not count for anything that a person did not see there, and if `sales` moves, `sales/tips` keeps its yeses.
+/// `since` has the commit of the newest entry for each part of the key, as [`Then::since`] gives it. `began` is the first
+/// commit of the item: who says yes in it knows the place.
+///
+/// [`Then::since`]: factkeep_contract::tree::Then::since
+pub fn yes_counts(key: &Key, since: &[CommitId], began: CommitId, yes: CommitId) -> bool {
+    let Some(place) = place_of_power(key).filter(|_| !is_views(key)) else { return true };
+    since.iter().skip(place).all(|entry| *entry < yes || (yes == began && *entry == yes))
 }
 
 /// The commit that brought a fact to the place with power where it stands now. A yes from then or before does not count
 /// there. `newest` is its newest version.
 pub fn came_to_power(newest: &Record) -> Option<CommitId> {
     let last = newest.addresses.last()?;
-    has_power(&last.to).then_some(last.commit)
+    needs_yes(&last.to).then_some(last.commit)
 }
 
 #[cfg(test)]
@@ -47,6 +80,8 @@ mod tests {
             "sales/plugins/stock",
             "agents/writer",
             "agents/writer/notes",
+            "types/product",
+            "sales/collection.rules",
         ] {
             assert!(has_power(&key(name)), "{name}");
         }
@@ -60,6 +95,9 @@ mod tests {
             "sales/tipsy/a",
             "agents-old/writer",
             "people/ana",
+            "types",
+            "sales/types/product",
+            "sales/collection.views",
         ] {
             assert!(!has_power(&key(name)), "{name}");
         }

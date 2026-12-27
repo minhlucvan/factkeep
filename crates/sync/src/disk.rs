@@ -326,6 +326,41 @@ impl Disk {
         Ok(if is_old { Wrote::Done } else { Wrote::Moved })
     }
 
+    /// Gives a file another path, whatever is in it now. Nothing is written over, and the folder that it left stays.
+    pub fn move_file(&self, from: &str, to: &str) -> Result<Wrote, Error> {
+        self.try_move_file(from, to).map_err(failed(from))
+    }
+
+    fn try_move_file(&self, from: &str, to: &str) -> io::Result<Wrote> {
+        match self.at(from)? {
+            At::Behind(why) => return Ok(Wrote::Refused(why)),
+            At::Something(is) if !is.is_file() => return Ok(Wrote::Refused("it is no file".into())),
+            At::Something(is) if runs(&is) => {
+                return Ok(Wrote::Refused("the file has the right to run as a program".into()));
+            }
+            At::Something(_) => {}
+            At::Nothing => return Ok(Wrote::Moved),
+        }
+        if let Some((folder, _)) = to.rsplit_once('/')
+            && let Some(why) = self.make_folder(folder)?
+        {
+            return Ok(Wrote::Refused(why));
+        }
+        let (old, new) = (self.root.join(from), self.root.join(to));
+        match name_if_free(&old, &new) {
+            Err(error) if missing(&error) => Ok(Wrote::Moved),
+            Ok(Wrote::Done) => {
+                // Some disks can only give the file a second name. The first one goes to the trash, because someone may
+                // save there at this moment.
+                if old.symlink_metadata().is_ok() && fs::read(&old)? == fs::read(&new)? {
+                    self.rescue(&old, from)?;
+                }
+                Ok(Wrote::Done)
+            }
+            done => done,
+        }
+    }
+
     /// Moves a text that a round left beside a file into the trash, under the path of that file.
     pub fn rescue_left(&self, left: &str) -> Result<(), Error> {
         self.rescue(&self.root.join(left), left).map_err(failed(left))

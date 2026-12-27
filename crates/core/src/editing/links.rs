@@ -50,6 +50,8 @@ pub enum Leads<'a> {
     To(&'a Key),
     /// So many pages can be meant.
     Unclear(usize),
+    /// To one of these, and nobody can tell to which, because one left the address that another one has.
+    OneOf(Vec<&'a Key>),
     /// No page has the name.
     Nowhere,
 }
@@ -332,7 +334,8 @@ impl Link {
         BTreeSet::from([last_two(&name.folded).to_owned(), name.folded])
     }
 
-    /// Where it leads from this page, if these are the pages that are found under its words.
+    /// Where it leads from this page, if these are the pages that are found under its words. A page that moved is in it
+    /// once for each address, always with the key of now, and with the names that it has or had there.
     pub fn leads<'a>(&self, from: &Names, found: &[(&'a Key, &Names)]) -> Leads<'a> {
         if self.path.is_empty() {
             return Leads::Here;
@@ -361,12 +364,20 @@ impl Link {
         };
         let Some(best) = ranks.iter().flatten().min() else { return Leads::Nowhere };
         let named = found.iter().zip(&ranks).filter(|(_, rank)| rank.as_ref() == Some(best));
-        let named: Vec<(usize, &Key)> = named.map(|((key, names), _)| (from.far(names), *key)).collect();
-        let near = named.iter().map(|(far, _)| far).min();
-        let mut nearest = named.iter().filter(|(far, _)| Some(far) == near);
-        match (nearest.next(), nearest.next()) {
-            (Some((_, key)), None) => Leads::To(key),
-            _ => Leads::Unclear(named.len()),
+        let named: Vec<(usize, &Key, &Names)> =
+            named.map(|((key, names), _)| (from.far(names), *key, *names)).collect();
+        let near = named.iter().map(|(far, ..)| far).min();
+        let nearest: Vec<_> = named.iter().filter(|(far, ..)| Some(far) == near).collect();
+        // Whoever has or had the address of one of them is meant as well, however well its other names fit.
+        let at = |names: &Names| nearest.iter().any(|(.., one)| one.key == names.key);
+        let meant = found.iter().zip(&ranks).filter(|((_, names), rank)| rank.is_some() && at(names));
+        let meant: Vec<_> = meant.map(|(one, _)| one).collect();
+        let keys: BTreeSet<&Key> = meant.iter().map(|(key, _)| *key).collect();
+        let is_left = |(key, names): &&(&Key, &Names)| names.key != Name::new(key.as_str());
+        match keys.first() {
+            Some(key) if keys.len() == 1 => Leads::To(key),
+            _ if meant.iter().any(is_left) => Leads::OneOf(keys.into_iter().collect()),
+            _ => Leads::Unclear(named.iter().map(|(_, key, _)| key).collect::<BTreeSet<_>>().len()),
         }
     }
 }

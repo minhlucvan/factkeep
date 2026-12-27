@@ -33,6 +33,7 @@ fn from_to(pages: &[(Key, Names)], from: &str, text: &str) -> String {
         Leads::Here => format!("here{heading}"),
         Leads::To(key) => format!("{key}{heading}"),
         Leads::Unclear(many) => format!("{many} pages"),
+        Leads::OneOf(keys) => keys.iter().map(ToString::to_string).collect::<Vec<_>>().join(" or "),
         Leads::Nowhere => "nowhere".into(),
     }
 }
@@ -180,4 +181,35 @@ fn many_links_are_found_quickly() {
         assert!(links(&text).len() <= 1);
     }
     assert!(start.elapsed() < std::time::Duration::from_secs(10), "{:?}", start.elapsed());
+}
+
+/// Scenario: identity: A link names a page that moved
+/// Scenario: identity: The address has a new page
+#[test]
+fn a_page_is_found_by_the_address_that_it_left() {
+    let left = |now: &str, title: &str, old: &str| (key(now), Names::new(&key(old), title, None));
+    let mut pages = vec![
+        page("notes/plan", "The plan", None),
+        page("former/ana", "Ana", None),
+        left("former/ana", "Ana", "people/ana"),
+        page("others/bo", "Bo", None),
+    ];
+    let to = |pages: &[(Key, Names)], text: &str| from_to(pages, "notes/plan", text);
+    for text in ["[[people/ana]]", "[[People/Ana]]", "[x](../people/ana)", "[[ana]]", "[[Ana]]"] {
+        assert_eq!(to(&pages, text), "former/ana", "{text}");
+    }
+    // Another page with that name was never nearer than the one that left.
+    pages.push(page("far/away/ana", "Else", None));
+    assert_eq!(to(&pages, "[[ana]]"), "former/ana");
+    // A new one takes the address, also with a file that fits the words better.
+    pages.push(page("people/ana", "New", Some("People/Ana.md")));
+    for text in ["[[people/ana]]", "[[People/Ana]]", "[x](../people/ana)", "[[ana]]"] {
+        assert_eq!(to(&pages, text), "former/ana or people/ana", "{text}");
+    }
+    pages.pop();
+    pages.push(page("people/ana", "New", Some("People/Ána.md")));
+    assert_eq!(to(&pages, "[[people/ána]]"), "former/ana or people/ana");
+    assert_eq!(to(&pages, "[[New]]"), "people/ana");
+    assert_eq!(to(&pages, "[[former/ana]]"), "former/ana");
+    assert_eq!(to(&pages, "[[bo]]"), "others/bo");
 }

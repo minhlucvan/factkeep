@@ -1,6 +1,7 @@
 //! The reads that give a list part by part.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use axum::Extension;
@@ -15,8 +16,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::api::lists::{Part, Question, cut, few};
-use crate::api::reads::changed::{Before, ChangedPage, Wrote, what_changed};
-use crate::api::reads::on;
+use crate::api::reads::changed::{Before, ChangedPage, Seen, Wrote, what_changed};
+use crate::api::reads::{on, search};
 use crate::api::unknown;
 use crate::caller::Caller;
 use crate::collection::{self, AskRows, Rows, RowsAsk};
@@ -101,7 +102,7 @@ pub(crate) async fn find(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<Part<FoundPages>> {
-    on(server, &caller, query, |_, caller, ask: &FindAsk| listing::find_part(caller, ask)).await
+    search(server, &caller, query, |caller, ask: &FindAsk| listing::find_part(caller, ask)).await
 }
 
 pub(crate) async fn trash(
@@ -117,7 +118,7 @@ pub(crate) async fn rows(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<Part<Rows>> {
-    on(server, &caller, query, |_, caller, ask: &RowsAsk| collection::named_part(caller, ask)).await
+    search(server, &caller, query, |caller, ask: &RowsAsk| collection::named_part(caller, ask)).await
 }
 
 pub(crate) async fn ask_rows(
@@ -126,7 +127,7 @@ pub(crate) async fn ask_rows(
     request: Request,
 ) -> Answered<Part<Rows>> {
     let ask: AskRows = unknown::content(request.into_body()).await?;
-    Ok(Json(caller.run(&server, move |caller| collection::part(caller, &ask)).await?))
+    Ok(Json(caller.search(&server, move |caller| collection::part(caller, &ask)).await?))
 }
 
 /// Which tasks to list.
@@ -144,6 +145,9 @@ pub(crate) struct TasksAsk {
     asked_by: Option<String>,
     /// Only questions to tools.
     questions: bool,
+    /// Only tasks that are done, and gave something that a person has yet to say yes to. The task that comes after such
+    /// a one is not among them.
+    needs_yes: bool,
     /// Whether to give the names for these too.
     names: bool,
     /// The `next` of the part before.
@@ -186,6 +190,7 @@ pub(crate) async fn tasks(
             scope: scope.transpose().map_err(|error| Refused::invalid(error.to_string()))?,
             asked_by: ask.asked_by.clone(),
             questions: ask.questions,
+            needs_yes: ask.needs_yes,
             names: ask.names,
             after: question.after(ask.cursor.as_deref())?,
             limit: ask.limit,
@@ -467,20 +472,15 @@ pub(crate) async fn today(
             };
             let place = |one: &News| LastOfDay::News(one.at(), one.about().clone());
             let news = first(&question, day.news, most, is_later, place)?;
-            // After a backup the store can be behind what they saw, and then it does not count.
-            let seen_values =
-                server.folder.keys().all_values_seen(&caller.key.workspace, &caller.key.name)?;
-            let values = |page: &Key| {
-                seen_values.get(page).copied().filter(|upto| *upto <= day.upto).unwrap_or_default()
-            };
+            let values = server.folder.keys().all_values_seen(&caller.key.workspace, &caller.key.name)?;
+            let seen = Rc::new(Seen { pages: seen, values, newest: day.upto });
             read.news = Some(news.named(caller, |one| match one {
                 News::Answer { page, .. } => {
                     let page = BTreeSet::from([page.key.clone()]);
                     About { called: page.clone(), looks: page, wrote: None }
                 }
                 News::Page { page, trashed, .. } => {
-                    let upto = seen.of(&page.key, day.upto).max(values(&page.key));
-                    let wrote = Wrote { page: page.clone(), before: Before::Seen(upto) };
+                    let wrote = Wrote { page: page.clone(), before: Before::Seen(Rc::clone(&seen)) };
                     About {
                         looks: BTreeSet::from([page.key.clone()]),
                         wrote: (!trashed).then_some(wrote),

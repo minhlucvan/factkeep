@@ -20,7 +20,7 @@ pub fn rule_problem(place: Option<&Key>, rules: &Rules) -> Option<String> {
 /// wall would fall when its place moves, until somebody says yes again. A person who agreed that the rule goes to the
 /// trash took it away.
 #[must_use]
-pub fn rule_that_counts(
+pub fn rules_that_count(
     versions: &[Record],
     decisions: &[Record],
     trusted: impl Fn(&Record) -> bool,
@@ -143,7 +143,7 @@ mod tests {
             ),
         ] {
             versions[0] = at(1, moved(1, record(to, 1, &[]), &left));
-            assert_eq!(rule_that_counts(&versions, &yes, ALL), Some((Version(1), CommitId(2))), "{to}");
+            assert_eq!(rules_that_count(&versions, &yes, ALL), Some((Version(1), CommitId(2))), "{to}");
         }
         versions[0] = at(1, moved(1, record("handbook/a", 1, &[]), &[("prices/collection.rules", 1, 5)]));
         assert_eq!(approval(&versions, &yes, ALL), Approval::Never, "a page there would need a new yes");
@@ -153,10 +153,10 @@ mod tests {
     #[test]
     fn the_newest_version_with_a_yes_counts() {
         let versions = rule(&[1, 3, 5]);
-        assert_eq!(rule_that_counts(&versions, &[], ALL), None);
+        assert_eq!(rules_that_count(&versions, &[], ALL), None);
         let yes = said(Act::Approve, 1, 2);
         let counts =
-            |decisions: &[Record]| rule_that_counts(&versions, decisions, ALL).map(|(version, _)| version.0);
+            |decisions: &[Record]| rules_that_count(&versions, decisions, ALL).map(|(version, _)| version.0);
         assert_eq!(counts(std::slice::from_ref(&yes)), Some(1), "two later versions wait");
         assert_eq!(counts(&[yes.clone(), said(Act::Refuse, 3, 6)]), Some(1));
         assert_eq!(counts(&[yes.clone(), said(Act::Comment, 1, 6)]), Some(1));
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(counts(&[yes.clone(), said(Act::Approve, 3, 6), said(Act::Refuse, 3, 7)]), Some(1));
         assert_eq!(counts(&[yes.clone(), said(Act::Refuse, 1, 7)]), None);
         assert_eq!(
-            rule_that_counts(&versions, std::slice::from_ref(&yes), by_a_person),
+            rules_that_count(&versions, std::slice::from_ref(&yes), by_a_person),
             None,
             "nobody proved who that was"
         );
@@ -179,12 +179,12 @@ mod tests {
         }
         .to_value();
         assert_eq!(
-            rule_that_counts(&trashed, std::slice::from_ref(&yes), ALL),
+            rules_that_count(&trashed, std::slice::from_ref(&yes), ALL),
             Some((Version(1), CommitId(2))),
             "only an agent threw it away"
         );
         assert_eq!(
-            rule_that_counts(&trashed, &[yes.clone(), said(Act::Approve, 2, 4)], ALL),
+            rules_that_count(&trashed, &[yes.clone(), said(Act::Approve, 2, 4)], ALL),
             None,
             "a person agreed"
         );
@@ -192,7 +192,7 @@ mod tests {
         let mut wrong = rule(&[1, 3]);
         wrong[1].fact = wrong[0].fact.clone();
         wrong[1].fact.status = Status::Wrong;
-        assert_eq!(rule_that_counts(&wrong, &[yes], ALL), None);
+        assert_eq!(rules_that_count(&wrong, &[yes], ALL), None);
     }
 
     /// Scenario: schemas: An agent goes around the gate by the description

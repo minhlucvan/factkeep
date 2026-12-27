@@ -1,5 +1,5 @@
 {
- "format": 1,
+ "format": 2,
  "lines": {
   "notes/ar": {
    "earlier": [],
@@ -242,6 +242,12 @@
     "by": {
      "person": "people/ana"
     },
+    "left": [
+     [
+      "plan",
+      2
+     ]
+    ],
     "opens": true,
     "title": "Plan"
    },
@@ -437,5 +443,5 @@
    ]
   }
  },
- "tables": "d4602049f32e8642b13cf87ab4240a873184909891f357468bfc62e332719424"
+ "tables": "a45c4262e84b4e2469f6aee8c58cef0a48c2ce4363de3275f8e44df85c2425f1"
 }

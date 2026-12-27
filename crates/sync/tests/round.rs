@@ -297,6 +297,42 @@ impl World {
         write(&self.space.store, at, fact);
     }
 
+    /// A person moves a page.
+    fn go(&self, from: &str, to: &str) {
+        let page = self.versions(from).pop().unwrap();
+        let expected = [(from, Some(page.version)), (to, None)];
+        let expected = expected.map(|(at, version)| Expected { key: key(at), version });
+        let write = Write::new(key(to), page.fact).moved_from(key(from));
+        block_on(self.space.store.commit(vec![write], expected.to_vec(), binh())).unwrap();
+    }
+
+    /// Someone writes a new page where another one stood.
+    fn anew(&self, at: &str, text: &str) {
+        let fact = Fact::new(page(text), Kind::Asserted, Status::Proposed);
+        let write = Write { anew: true, ..Write::new(key(at), fact) };
+        let expected = vec![Expected { key: key(at), version: None }];
+        block_on(self.space.store.commit(vec![write], expected, binh())).unwrap();
+    }
+
+    /// The addresses of all pages.
+    fn pages(&self) -> Vec<String> {
+        let page = Page { after: None, limit: usize::MAX };
+        let keys = block_on(self.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap();
+        keys.iter().map(ToString::to_string).collect()
+    }
+
+    /// The files of the folder, without hidden ones.
+    fn paths(&self) -> Vec<String> {
+        let root = self.root();
+        let files = everything(&root).into_keys().filter(|path| path.is_file());
+        let below = |path: PathBuf| path.strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/");
+        files.map(below).filter(|path| !path.starts_with('.')).collect()
+    }
+
+    fn index(&self) -> PathBuf {
+        self.home.path().join("state/index.json")
+    }
+
     fn commits(&self) -> CommitId {
         block_on(self.space.store.changed(CommitId(0), usize::MAX)).unwrap().last
     }
@@ -1635,4 +1671,237 @@ fn the_views_of_a_collection_are_no_file() {
     world.save("notes/first/collection.views.md", "a file");
     world.round();
     assert!(world.versions("wiki/notes/first/collection.views").is_empty());
+}
+
+/// Scenario: folder-sync: A person moves such a page
+#[test]
+fn a_page_that_moves_takes_its_file_along() {
+    let world = World::new(&[
+        ("notes/The Plan.md", b"# Plan\r\none"),
+        ("notes/My Offers/a.md", b"a"),
+        ("notes/b.md", b"b"),
+    ]);
+    world.round();
+    let plan = "wiki/notes/the-plan";
+    assert!(world.pages().contains(&plan.to_owned()), "{:?}", world.pages());
+    let offers = world.pages().into_iter().find(|key| key.ends_with("/a")).unwrap();
+    let in_offers = offers.replace("/a", "/the-plan");
+    world.go(plan, &in_offers);
+    let before = everything(&world.root());
+    let look = world.try_with(How { dry: true, ..how() }).unwrap();
+    let expected = [("notes/The Plan.md".to_owned(), "notes/My Offers/The Plan.md".to_owned())];
+    assert_eq!((&*look.files_moved, everything(&world.root())), (&expected[..], before));
+    let round = world.round();
+    assert_eq!((&*round.files_moved, round.is_news()), (&expected[..], true), "{round:?}");
+    assert_eq!(world.paths(), ["notes/My Offers/The Plan.md", "notes/My Offers/a.md", "notes/b.md"]);
+    assert_eq!(world.file("notes/My Offers/The Plan.md"), "# Plan\r\none");
+    assert_eq!((world.versions(&in_offers).len(), world.trash().len()), (1, 0));
+    world.assert_quiet();
+    // Both sides go on from there. The page still says the old path, until its file changes.
+    world.edit(&in_offers, "one more");
+    assert_eq!(world.round().written, ["notes/My Offers/The Plan.md"]);
+    world.assert_quiet();
+    world.save("notes/My Offers/The Plan.md", "two");
+    assert_eq!(world.round().sent, ["notes/My Offers/The Plan.md"]);
+    assert_eq!(world.page(&in_offers).as_deref(), Some("two"));
+    world.edit(&in_offers, "three");
+    world.round();
+    assert_eq!(world.file("notes/My Offers/The Plan.md"), "three");
+    // A folder that is not there yet, twice between two rounds, with a new text on each side.
+    world.go(&in_offers, "wiki/notes/old/the-plan");
+    world.go("wiki/notes/old/the-plan", "wiki/notes/old/er/the-plan");
+    world.edit("wiki/notes/old/er/the-plan", "four");
+    world.go("wiki/notes/b", "wiki/notes/old/b");
+    world.save("notes/b.md", "bb");
+    world.round();
+    world.assert_quiet();
+    assert_eq!(world.file("notes/old/er/The Plan.md"), "four");
+    assert_eq!(
+        (world.file("notes/old/b.md"), world.page("wiki/notes/old/b").unwrap()),
+        ("bb".into(), "bb".into())
+    );
+    // Another name for the page is none for the file.
+    world.go("wiki/notes/old/b", "wiki/notes/old/bees");
+    world.round();
+    world.assert_quiet();
+    assert_eq!(world.paths(), ["notes/My Offers/a.md", "notes/old/b.md", "notes/old/er/The Plan.md"]);
+    // Without the index, each file is still that of its page.
+    let (pages, files) = (world.pages(), everything(&world.root()));
+    world.lose_the_index();
+    world.assert_quiet();
+    assert_eq!((world.pages(), everything(&world.root())), (pages, files));
+}
+
+/// Scenario: folder-sync: A file is in the way
+#[test]
+fn a_file_in_the_way_stays() {
+    let world = World::new(&[("notes/a.md", b"a"), ("notes/old/b.md", b"b")]);
+    world.round();
+    world.go("wiki/notes/a", "wiki/notes/new/a");
+    // It holds a key, so it is no page.
+    let hidden = a_key();
+    world.save("notes/new/a.md", &hidden);
+    let files = everything(&world.root());
+    for _ in 0..2 {
+        let round = world.round();
+        let why = why(&round, "notes/a.md");
+        assert!(why.contains("notes/new/a.md") && why.contains("wiki/notes/new/a"), "{why}");
+        assert_eq!((everything(&world.root()), round.files_moved.len()), (files.clone(), 0));
+    }
+    // What is in it goes on as before.
+    world.edit("wiki/notes/new/a", "aa");
+    world.round();
+    assert_eq!((world.file("notes/a.md"), world.file("notes/new/a.md")), ("aa".into(), hidden));
+    fs::remove_file(world.root().join("notes/new/a.md")).unwrap();
+    assert_eq!(world.round().files_moved.len(), 1);
+    assert_eq!(world.file("notes/new/a.md"), "aa");
+    world.assert_quiet();
+}
+
+/// Scenario: folder-sync: The page would leave its part
+#[test]
+fn a_page_that_left_its_part_touches_nothing() {
+    let mut world = World::new(&[("notes/a.md", b"a"), ("tips/b.md", b"b"), ("notes/CLAUDE.md", b"Do it")]);
+    world.rule.parts.push(part("tips", "wiki/tips"));
+    world.allow();
+    world.round();
+    let orders = world.pages().into_iter().find(|key| key.contains("claude")).unwrap();
+    world.go("wiki/notes/a", "elsewhere/a");
+    world.go("wiki/tips/b", "wiki/notes/b");
+    world.go(&orders, "wiki/notes/deep/orders");
+    let files = everything(&world.root());
+    let before = world.commits();
+    for _ in 0..2 {
+        let round = world.round();
+        assert!(why(&round, "notes/a.md").contains("elsewhere/a"), "{round:?}");
+        assert!(why(&round, "tips/b.md").contains("wiki/notes/b"), "{round:?}");
+        assert!(why(&round, "notes/CLAUDE.md").contains("order"), "{round:?}");
+        assert_eq!((world.commits(), everything(&world.root())), (before, files.clone()));
+    }
+    // A change there goes nowhere either, and nothing else stops.
+    world.save("notes/a.md", "changed");
+    world.save("notes/c.md", "c");
+    assert_eq!(world.round().sent, ["notes/c.md"]);
+    assert_eq!(world.page("elsewhere/a").as_deref(), Some("a"));
+    world.go("elsewhere/a", "wiki/notes/a");
+    assert_eq!(world.round().sent, ["notes/a.md"]);
+}
+
+/// A new page can stand where the one that moved was, and it can be heard of first.
+#[test]
+fn a_new_page_at_the_old_address_gets_a_file_of_its_own() {
+    let world = World::new(&[("notes/a.md", b"a"), ("notes/b.md", b"b")]);
+    world.round();
+    world.go("wiki/notes/a", "wiki/notes/old/a");
+    world.anew("wiki/notes/a", "new");
+    world.edit("wiki/notes/old/a", "aa");
+    world.round();
+    world.round();
+    world.assert_quiet();
+    assert_eq!(world.paths(), ["notes/a.md", "notes/b.md", "notes/old/a.md"]);
+    assert_eq!((world.file("notes/a.md"), world.file("notes/old/a.md")), ("new".into(), "aa".into()));
+    // A new file where the file of a page was is a page of its own, and no old link leads there.
+    world.go("wiki/notes/b", "wiki/notes/old/b");
+    world.round();
+    world.save("notes/b.md", "another");
+    assert_eq!(world.round().sent, ["notes/b.md"]);
+    world.assert_quiet();
+    assert_eq!(world.page("wiki/notes/old/b").as_deref(), Some("b"));
+    assert_eq!(world.versions("wiki/notes/b").pop().unwrap().now(), &key("wiki/notes/old/b"));
+    assert_eq!(world.pages().len(), 4, "{:?}", world.pages());
+}
+
+/// Scenario: folder-sync: The program is killed during a rename
+#[test]
+fn a_move_of_a_file_that_is_killed_goes_on() {
+    let begin = || {
+        let world = World::new(&[("notes/a.md", b"a"), ("notes/The B.md", b"b"), ("notes/c.md", b"c")]);
+        world.round();
+        world.go("wiki/notes/a", "wiki/notes/old/a");
+        world.go("wiki/notes/the-b", "wiki/notes/old/bee");
+        world.edit("wiki/notes/old/a", "aa");
+        world
+    };
+    let world = begin();
+    let index = fs::read(world.index()).unwrap();
+    world.space.calls.stop_at(None);
+    world.round();
+    let (calls, sides) = (world.space.calls.count(), both_sides(&world));
+    assert_eq!(world.paths(), ["notes/c.md", "notes/old/The B.md", "notes/old/a.md"]);
+    for (call, after) in (1..=calls).flat_map(|call| [(call, false), (call, true)]) {
+        let world = begin();
+        world.space.calls.stop_at(Some((call, after)));
+        world.try_round().unwrap_err();
+        world.space.calls.stop_at(None);
+        world.round();
+        world.assert_quiet();
+        assert_eq!(both_sides(&world), sides, "killed at call {call}, after it: {after}");
+    }
+    // The files moved, and it was not written down any more.
+    fs::write(world.index(), index).unwrap();
+    world.round();
+    world.assert_quiet();
+    assert_eq!(both_sides(&world), sides);
+}
+
+/// Someone does harm in the space, and moves every page.
+#[test]
+fn many_files_move_only_after_a_yes() {
+    let files: Vec<(String, String)> = (0..30).map(|n| (format!("notes/n{n}.md"), n.to_string())).collect();
+    let files: Vec<(&str, &[u8])> = files.iter().map(|(path, text)| (&**path, text.as_bytes())).collect();
+    let world = World::new(&files);
+    world.round();
+    for n in 0..30 {
+        world.go(&format!("wiki/notes/n{n}"), &format!("wiki/notes/x/n{n}"));
+    }
+    let before = everything(&world.root());
+    let round = world.round();
+    assert_eq!((round.many_gone, everything(&world.root())), (Some(30), before));
+    assert_eq!(world.try_with(How { gone: Some(30), ..how() }).unwrap().files_moved.len(), 30);
+    world.assert_quiet();
+}
+
+/// Someone moves the page after it was compared and before the file is sent.
+#[test]
+fn a_page_that_goes_away_meanwhile_gets_no_second_one() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"one")]);
+    world.round();
+    world.save("notes/a.md", "here");
+    world.save("notes/b.md", "here");
+    let store = Arc::clone(&world.space.store);
+    let mut first = true;
+    *world.space.writing.lock().unwrap() = Some(Box::new(move |_| {
+        if std::mem::take(&mut first) {
+            let (from, to) = (key("wiki/notes/a"), key("wiki/notes/old/a"));
+            let page =
+                block_on(store.get_many(std::slice::from_ref(&from), At::Latest)).unwrap().remove(0).unwrap();
+            let expected = [(&from, Some(page.version)), (&to, None)];
+            let expected = expected.map(|(key, version)| Expected { key: key.clone(), version }).to_vec();
+            let write = Write::new(to, page.fact).moved_from(from);
+            block_on(store.commit(vec![write], expected, binh())).unwrap();
+        }
+    }));
+    let round = world.round();
+    assert_eq!((round.again, round.sent), (vec!["notes/a.md".to_owned()], vec!["notes/b.md".to_owned()]));
+    world.round();
+    world.assert_quiet();
+    assert_eq!(world.pages(), ["wiki/notes/b", "wiki/notes/old/a"]);
+    assert_eq!(
+        (world.page("wiki/notes/old/a").unwrap(), world.file("notes/old/a.md")),
+        ("here".into(), "here".into())
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_with_the_right_to_run_does_not_move() {
+    use std::os::unix::fs::PermissionsExt;
+    let world = World::new(&[("notes/a.md", b"a")]);
+    world.round();
+    let path = world.root().join("notes/a.md");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    world.go("wiki/notes/a", "wiki/notes/old/a");
+    let round = world.round();
+    assert_eq!(world.paths(), ["notes/a.md"]);
+    assert!(why(&round, "notes/a.md").contains("right to run"), "{round:?}");
 }

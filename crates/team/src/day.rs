@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, Key, Store, StoreError, Timestamp};
+use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Timestamp};
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -155,8 +155,9 @@ impl SeenBy {
     /// Up to where this person has seen a page. After a backup the store can be behind what they saw, and then nothing
     /// counts as seen, or they would miss what comes next.
     #[must_use]
-    pub fn of(&self, page: &Key, newest: CommitId) -> CommitId {
-        let all = [Some(self.upto), self.pages.get(page).copied()].into_iter().flatten();
+    pub fn of(&self, page: &Key, id: Option<&FactId>, newest: CommitId) -> CommitId {
+        let page = id.map_or_else(|| self.pages.get(page), |id| self.pages.get(&id.address()));
+        let all = [Some(self.upto), page.copied()].into_iter().flatten();
         all.filter(|upto| *upto <= newest).max().unwrap_or_default()
     }
 }

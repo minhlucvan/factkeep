@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Me, Members, NewsTold, Page, Places, RoleSet, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Today } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -84,6 +84,21 @@ const samples = /* samples */ {
     "blocks": [
       { "n": 0, "shape": "heading", "level": 1, "text": "Role", "marks": [] },
       { "n": 1, "shape": "paragraph", "text": "Writes short texts.", "marks": [] }
+    ]
+  },
+  "compared": {
+    "path": "AGENTS.md", "size": 1, "change": "changed", "left_out": [], "show": "text", "not_compared": null,
+    "blocks": [
+      { "n": 0, "shape": "heading", "level": 1, "text": "Role", "marks": [] },
+      {
+        "n": 1, "shape": "paragraph", "text": "Writes long texts.", "marks": [], "change": "changed", "ins": [[7, 11]],
+        "was": { "text": "Writes short texts.", "marks": [], "del": [[7, 12]] }
+      },
+      {
+        "n": 2, "shape": "table", "text": "", "marks": [], "heading": "Role", "columns": ["Tea", "Price"],
+        "rows": [["Zhu", "1.50"]], "change": "changed", "cells": [[0, 1, "1.20"]], "new_rows": [], "gone_rows": [],
+        "new_columns": [], "gone_columns": [], "reordered": null
+      }
     ]
   },
   "start": { "agent": "agents/writer", "text": "Be the agent writer." },
@@ -210,6 +225,79 @@ const samples = /* samples */ {
     ],
     "next": "cb92969c8829c1952231332d3022",
     "upto": 16
+  },
+  "changes": {
+    "complete": true,
+    "entries": [
+      {
+        "act": "did",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/writer",
+        "called": { "teas/zhu": "Zhu" },
+        "changed": { "more": 0, "text": false, "values": [{ "name": "price", "now": "1.50", "was": "1.20" }] },
+        "pages": [{ "key": "teas/zhu", "version": 2 }],
+        "title": "Zhu"
+      }
+    ],
+    "next": "cb92969c8829c1952231332d3022",
+    "upto": 2
+  },
+  "activity": {
+    "changed": [
+      {
+        "at": "2026-02-06T09:00:00Z", "by": { "agent": "agents/writer", "session": "run-1" }, "commit": 1, "id": "F1-2-V3H4",
+        "is": "artifact", "key": "teas/zhu", "status": "proposed", "title": "Zhu", "version": 1
+      }
+    ],
+    "since": 0, "total": 1, "upto": 1
+  },
+  "tips": {
+    "scopes": { "teas": 1 },
+    "tips": [
+      {
+        "by": "agents/writer", "helped": 0, "judged": 0, "key": "teas/tips/water",
+        "newer": {
+          "by": "agents/writer",
+          "tip": { "do": "Wait longer.", "ends_if": "It is cold.", "title": "Water", "when": "You brew.", "why": "It burns." },
+          "version": 2
+        },
+        "reach": "proven",
+        "tip": { "do": "Wait.", "ends_if": "It is cold.", "title": "Water", "when": "You brew.", "why": "It burns." },
+        "used_by": [], "version": 1, "waits": 2
+      }
+    ]
+  },
+  "logins": {
+    "agents": [],
+    "complete": true,
+    "logins": [
+      {
+        "agents": [{ "id": "1a2b3c4d", "made_at": "2026-02-06T09:00:00Z", "name": "agents/helper" }],
+        "computer": "laptop", "ends_at": "2026-05-06T09:00:00Z", "id": "2b3c4d5e", "kind": "computer",
+        "made_at": "2026-02-06T09:00:00Z", "name": "people/ana"
+      }
+    ],
+    "upto": 1
+  },
+  "made_key": {
+    "commit": 1,
+    "key": {
+      "computer": null, "ended_at": null, "ends_at": null, "id": "1a2b3c4d", "made_at": "2026-02-06T09:00:00Z",
+      "name": "people/ben", "owner": null, "parent": null, "role": "read", "workspace": "acme"
+    },
+    "secret": "shown once"
+  },
+  "keys": {
+    "complete": true,
+    "keys": [
+      {
+        "computer": null, "ended_at": null, "ends_at": null, "id": "1a2b3c4d", "kind": "hand",
+        "made_at": "2026-02-06T09:00:00Z", "name": "people/ana", "owner": null, "parent": null, "role": "manage",
+        "workspace": "acme"
+      }
+    ],
+    "upto": 0,
+    "yours": "1a2b3c4d"
   },
   "tasks": {
     "agents": { "agents/writer": 0 },
@@ -344,6 +432,94 @@ const samples = /* samples */ {
   },
   "called": {
     "names": { "teas/zhu": "Zhu" }
+  },
+  "rows": {
+    "all": 3,
+    "collection": {
+      "format": 2,
+      "properties": [{ "field": "left", "id": "p-1", "type": "number" }],
+      "views": [{ "id": "p-1", "layout": "table", "name": "Many", "only": { "property": "p-1", "test": "over", "value": "1" } }]
+    },
+    "columns": [
+      { "called": "kind", "id": "field:kind", "kind": "words", "name": "kind", "values": ["black", "green"] },
+      { "called": "left", "id": "p-1", "kind": "number", "name": "left", "unfit": 1 },
+      { "called": "icon", "id": "field:icon", "kind": "words", "name": "icon", "values": ["leaf"] },
+      { "called": "note", "empty": true, "id": "field:note", "kind": "words", "name": "note" }
+    ],
+    "complete": false,
+    "groups": [
+      {
+        "count": 2,
+        "name": null,
+        "next": "bWF5YmU",
+        "rows": [
+          {
+            "at": "2026-02-06T09:00:00Z",
+            "by": { "person": "people/ana", "session": "run-1" },
+            "checked": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "look": false, "no_yes": false },
+            "fields": { "icon": "leaf", "kind": "green", "left": "90", "note": null },
+            "icon": "leaf",
+            "id": "F1-1-60GE",
+            "key": "teas/assam",
+            "opens": true,
+            "title": "Zhu",
+            "version": 1
+          }
+        ]
+      }
+    ],
+    "many": 1,
+    "month": null,
+    "saw": 2,
+    "total": 3,
+    "upto": 4,
+    "view": {
+      "id": "",
+      "layout": "table",
+      "name": "",
+      "only": { "property": "field:left", "test": "over", "value": "1" },
+      "sort": [{ "down": true, "property": "field:left" }]
+    },
+    "writes": true
+  },
+  "folder_changed": {
+    "collection": {
+      "format": 2,
+      "properties": [{ "field": "left", "id": "p-1", "type": "number" }],
+      "views": [{ "id": "p-1", "layout": "table", "name": "Many", "only": { "property": "p-1", "test": "over", "value": "1" } }]
+    },
+    "commit": 4,
+    "saw": 2,
+    "tried": false
+  },
+  "rows_gone": {
+    "all": 3,
+    "collection": {
+      "format": 2,
+      "properties": [{ "field": "left", "id": "p-1", "removed": true, "type": "number" }],
+      "views": [{ "id": "p-1", "layout": "table", "name": "Many", "only": { "property": "p-1", "test": "over", "value": "1" } }]
+    },
+    "columns": [
+      { "called": "kind", "id": "field:kind", "kind": "words", "name": "kind", "values": ["black", "green"] },
+      { "called": "icon", "id": "field:icon", "kind": "words", "name": "icon", "values": ["leaf"] },
+      { "called": "note", "empty": true, "id": "field:note", "kind": "words", "name": "note" }
+    ],
+    "complete": false,
+    "gone": [
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" },
+        "message": "this view asks for the property `left`, which was removed: choose another one in the view"
+      }
+    ],
+    "groups": [],
+    "many": 0,
+    "month": null,
+    "saw": 3,
+    "total": null,
+    "upto": 5,
+    "view": { "id": "p-1", "layout": "table", "name": "Many", "only": { "property": "p-1", "test": "over", "value": "1" } },
+    "writes": true
   }
 } /* end */ satisfies {
   news: NewsTold;
@@ -358,6 +534,7 @@ const samples = /* samples */ {
   at_work: AtWork;
   beginning: Beginning;
   book: TextFile;
+  compared: TextFile;
   start: StartText;
   computer: Computer;
   nameless: Computer;
@@ -367,12 +544,21 @@ const samples = /* samples */ {
   spaces: Spaces;
   made: SpaceMade;
   journal: Journal;
+  changes: Journal;
+  activity: Head;
+  tips: Tips;
+  logins: Logins;
+  made_key: MadeKey;
+  keys: Keys;
   day: Today;
   tasks: Tasks;
   task: TaskStory;
   assigned: Assigned;
   answered: TaskLine & { commit: number };
   called: Called;
+  rows: Rows;
+  folder_changed: ChangedCollection;
+  rows_gone: Rows;
 };
 
 test("the samples are JSON, as the server would send them", () => {

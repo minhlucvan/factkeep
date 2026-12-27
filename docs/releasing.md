@@ -81,7 +81,7 @@ Sign in and confirm your email address.
 
 Create an API token on crates.io with the scopes `publish-new` and `publish-update`, and a short life. `cargo login` asks for it.
 
-Twelve crates are published. Order matters, because each crate needs the ones before it. For the first version, so does the pace: crates.io accepts [five new crates at once, then one every ten minutes](https://crates.io/docs/rate-limits). So the first version takes more than an hour.
+Thirteen crates are published. Order matters, because each crate needs the ones before it. For the first version, so does the pace: crates.io accepts [five new crates at once, then one every ten minutes](https://crates.io/docs/rate-limits). So the first version takes more than an hour.
 
 ```bash
 git switch --detach v0.1.0
@@ -94,6 +94,7 @@ Then these, one at a time and in this order, with ten minutes before each:
 ```bash
 cargo publish --locked -p factkeep-store-remote
 cargo publish --locked -p factkeep-app
+cargo publish --locked -p factkeep-sync
 cargo publish --locked -p factkeep-team
 cargo publish --locked -p factkeep-mcp
 cargo publish --locked -p factkeep-review

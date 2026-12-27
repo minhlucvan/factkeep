@@ -53,10 +53,10 @@ pub use fields::{
 };
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
-    twins,
+    joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
+    rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
 };
-pub use gates::{Unmet, description_for, rule_problem, rule_that_counts, unmet};
+pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, MOST_HINTS, Why, hint_of_word, hints};
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
@@ -64,7 +64,7 @@ pub use order::{in_order, put_after};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::{came_to_power, has_power};
+pub use power::{came_to_power, has_power, needs_yes, yes_counts};
 pub use readings::{Aspect, Compared, Differs, MOST_NEW, New, Reading, since_a_yes};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
@@ -74,7 +74,7 @@ pub use runs::{
 };
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
-pub use sources::Sources;
+pub use sources::{Newest, Sources};
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

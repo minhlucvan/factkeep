@@ -221,12 +221,111 @@ test result: ok. 15 passed; 0 failed; 0 ignored
 
 `cargo fmt --all --check`, clippy of the two crates without a warning, `cargo xtask check` and `openspec validate save-the-index --strict` passed too.
 
+### Many searches of agents at once, from 2.5
+
+The checker measured `87243a0` against `a549ee3` with 64 requests of agents at once: opening a page went from 158 to 41 ms, and saving from 4.6 to 25 ms, because the searches took all cores.
+
+Red, on 10 cores. The index is held, so that every search takes two seconds, and all of them were worked on at the same time:
+
+```text
+$ cargo test -p factkeep --test server search::fewer
+20 of 20 on 10 cores
+test search::fewer_searches_of_agents_work_at_once_than_there_are_cores ... FAILED
+```
+
+Now it is 8 on 10 cores. This says how many work at once, and **not** that saving is faster: that is not measured yet.
+
+While a space builds its first index, every search in it would hold such a place for two seconds, also for other spaces. So after the first one waited in vain, the next ones are refused as `behind` at once, and each of them wakes the worker.
+
+### A line for each space, from 2.5
+
+The first order of these places was wrong, and it was committed as `e80fc0a`. A search took the shared place first and then waited for the others. So one space with many agents, or one full of slow requests, held up the searches of all others.
+
+Red, on the code of `e80fc0a` joined with `6c79191`:
+
+```text
+$ cargo test -p factkeep --test server
+58 slow requests of the other space came first
+test search::a_search_that_waits_in_its_space_holds_up_no_other_space ... FAILED
+90 of 100 of the other space came first
+test search::the_searches_of_one_space_do_not_hold_up_those_of_another ... FAILED
+```
+
+Now each space has a line, and the shared place is taken last. A program waits for the index before it takes any place.
+
+The breaks found two weak places of my own:
+
+- The test for the number at once asked in one space only. There the line alone keeps the number, so it passed without the shared places. It asks in two spaces now
+- The half second with a place held only for the search itself. The first look of a table still waited two seconds. It holds now for everything that a search does
+
+10 breaks on purpose, and the tests catch 9. Not caught: the place in the line is free again when the work begins, and not when it ends. Then a space has up to twice as many before those of another one, which still is a few and not all.
+
+All tests of the server, on this code:
+
+```text
+$ cargo test -p factkeep-server
+test result: ok. 107 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test documents
+test result: ok. 15 passed; 0 failed; 0 ignored
+$ cargo test -p factkeep --test server
+test result: FAILED. 486 passed; 1 failed; 86 ignored
+test result: FAILED. 483 passed; 4 failed; 86 ignored
+test result: ok. 487 passed; 0 failed; 86 ignored
+test result: ok. 487 passed; 0 failed; 86 ignored
+test result: FAILED. 486 passed; 1 failed; 86 ignored
+```
+
+The first two ran while another program held 57 GB of memory and the computer swapped. `a_person_does_not_stand_in_the_line_of_agents` failed in both, with 24 requests of agents before the person where fewer are allowed. Without that program it passed three times in the whole suite and three times alone, and the limit is as it was. So it can still fail on a computer that swaps.
+
+The last one is a mistake in a test. `an_address_is_a_hash_and_nothing_else` counted all files of the folder, and the index opens its own files beside the work, so they could come between the two counts. With a delay of 25 ms put into the server on purpose, the test of before failed 6 of 8 times. Now it waits for a list first and compares the names: 0 of 16.
+
+### A real server that is killed, has no room, or finds the index of another space, from 2.4
+
+The code was there since 2.1 and 2.3, so these tests passed at once and there is no red run. That they notice something is shown by the breaks:
+
+- While it builds 3,000 pages it is killed each time it is a little further. It goes on from there and never begins anew, and no list and no table comes before the end. Pages open and are saved meanwhile
+- Six times it is killed while four write. The lists are then those of a new index, and every page is there of which someone heard that it was saved
+- No file may grow over 8 MB. The index does not fit, the facts do. Pages open and are saved, the log says why, and with room again the lists come by themselves. This is a limit for a file and not a disk that is really full: SQLite says "write failed" and not "full". Both take the same way in the code
+- The index of one space in the folder of another gives nothing there, and the log names the space
+- A backup has no index, and its lists are those of the original
+- A date in the past is answered from the store, and no list takes a date in silence
+
+15 breaks on purpose, for 2.4 and 2.5. The tests caught 14. "Answers before it is whole" was not caught, because only the search was asked. Now the table is asked too, and it is caught.
+
+`cargo test -p factkeep-server`: 107 passed, 1 ignored. `cargo test -p factkeep --test server`: 478 passed, 73 ignored. `cargo test -p factkeep --test documents`: 15 passed.
+
+### Pages that move, joined with the index
+
+`c0cbeba` changed the lists of before, which 2.3 had replaced. Its six new tests of those lists ask the lines of the index now, in `index/lines/tests.rs`, and `moved.rs`, `after_a_move.rs` and `kept.rs` came over as they were. None is dropped.
+
+Two mistakes stood in no conflict:
+
+- A folder at the side asked the lists whether anything of it was left. A save could wait two seconds for that, or the favourite kept its old address. It asks the store now
+- Today looked up by address what a person had seen, and that is kept by id since then
+
+The first run found eleven tests of the file that filled a table with one value too few, and a helper that failed if SQLite removed a file while it read the folder. Both are mistakes in tests.
+
+After that, on this code:
+
+```text
+$ cargo test -p factkeep-server
+test result: ok. 114 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test server
+test result: ok. 500 passed; 0 failed; 86 ignored
+test result: ok. 500 passed; 0 failed; 86 ignored
+$ cargo test -p factkeep --test documents
+test result: ok. 15 passed; 0 failed; 0 ignored
+```
+
+13 breaks on purpose, in what was written for the merge. The tests caught 12. "What is seen after a backup counts" was not caught, and has a test of its own now, so there are 115 tests of the server crate.
+
 ## Not run
 
 - What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open
 - The news behind a real proxy, with 1,000 open lines, or in a browser. The speed with many lines is not measured (5.1)
 - Any speed: the first building, a save, a search or a table, against the build before (5.1). Nobody knows yet whether something got slower
-- A server that is killed while it follows, a full disk, two spaces that are mixed up, all with a real server (2.4)
+- A disk that is really full, and a power cut. Killing the program is less than that
+- Whether saving is fast again while agents search, and whether 2 free cores are the right number. The checker is asked
 - A question that names a commit which the store never had. No read takes such a commit yet
 - An index that does not fit although it was just built. It is not built again at once, but no test makes such a case
 - The full `cargo xtask verify` with 1.1 and 1.2. Only the tests and clippy of the server and `cargo xtask check` ran

@@ -353,6 +353,51 @@ pub fn is_page_of(part: &Part, key: &Key, path: &str) -> bool {
     is_inside && [false, true].iter().any(|again| page_key(part, path, *again) == *key)
 }
 
+/// Whether a file lies where its page stands: in the same folder of the part. The page can have another name of its own.
+pub fn stands_with(part: &Part, key: &Key, path: &str) -> bool {
+    let above = |key: &Key| key.as_str().rsplit_once('/').map(|(above, _)| above.to_owned());
+    is_page_of(part, key, path) || above(&page_key(part, path, false)) == above(key)
+}
+
+/// Where a file goes, with its name, when its page moved to this key. `others` are files whose folders are there already:
+/// the name of a folder can have letters that no key has. `None` if no file in the part would stand with the page.
+pub fn moved_path<'a>(
+    part: &Part,
+    key: &Key,
+    path: &str,
+    others: impl Iterator<Item = &'a str>,
+) -> Option<String> {
+    let name = path.rsplit('/').next()?;
+    let below_part = key.as_str().strip_prefix(part.to.as_str())?.strip_prefix('/')?;
+    let folders = below_part.rsplit_once('/').map_or("", |(folders, _)| folders);
+    let mut known: BTreeMap<String, &str> = BTreeMap::new();
+    for other in others.filter(|other| below(&part.path, other).is_some()) {
+        let place = page_key(part, other, false);
+        let Some(place) = place.as_str().strip_prefix(part.to.as_str()) else { continue };
+        let (mut place, mut folder) = (place, other);
+        // The folder of the file, and each one above it.
+        while let (Some((above, _)), Some((outer, _))) = (place.rsplit_once('/'), folder.rsplit_once('/')) {
+            if above.is_empty() {
+                break;
+            }
+            known.entry(above[1..].to_owned()).or_insert(outer);
+            (place, folder) = (above, outer);
+        }
+    }
+    let mut to = if part.path == "." { String::new() } else { part.path.clone() };
+    let mut place = String::new();
+    for folder in folders.split('/').filter(|folder| !folder.is_empty()) {
+        place = if place.is_empty() { folder.to_owned() } else { format!("{place}/{folder}") };
+        to = match known.get(&place) {
+            Some(there) => (*there).to_owned(),
+            None if to.is_empty() => folder.to_owned(),
+            None => format!("{to}/{folder}"),
+        };
+    }
+    let to = if to.is_empty() { name.to_owned() } else { format!("{to}/{name}") };
+    (below(&part.path, path).is_some() && stands_with(part, key, &to)).then_some(to)
+}
+
 /// Of paths that some computers take for the same one, all but the first, each with that first one.
 pub fn twins<'a>(paths: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, String> {
     let mut first: BTreeMap<String, &str> = BTreeMap::new();

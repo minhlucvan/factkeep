@@ -687,6 +687,17 @@
               "null"
             ]
           },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How its writer says that it was made. The text does not show that. Nothing proves it, and a yes does not cover it."
+          },
           "mark": {
             "description": "It changes with everything that is shown here.",
             "type": "string"
@@ -1746,6 +1757,27 @@
         ],
         "type": "object"
       },
+      "CanMean": {
+        "description": "A page that a link can mean.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "opens": {
+            "description": "Whether it is a text.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "opens"
+        ],
+        "type": "object"
+      },
       "CannotRead": {
         "description": "A fact that cannot be read.",
         "properties": {
@@ -2271,6 +2303,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "pages": {
+            "description": "The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no\nid of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "properties": {
             "description": "What the fields of the pages mean. A field without an entry is shown as it is.",
             "items": {
@@ -2533,12 +2572,41 @@
             "description": "Never changes, and is never used again in this collection.",
             "type": "string"
           },
+          "max": {
+            "description": "The most that its numbers should be.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "means": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Means"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is for programs, whatever people call it."
+          },
+          "min": {
+            "description": "The least that its numbers should be.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "name": {
             "description": "What people read. Without it they read `field`.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "only_one": {
+            "description": "Whether no two pages should have the same value.",
+            "type": "boolean"
           },
           "other_side": {
             "description": "What the pages at the other end call the pages that link to them, such as \"Varieties\".",
@@ -2561,6 +2629,13 @@
               }
             ],
             "description": "What its values are, if a person said so. Else the values suggest it."
+          },
+          "unit": {
+            "description": "The unit of its numbers, such as `EUR`. The pages hold only the number.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "was": {
             "description": "Older words. A page that has one of them has the property.",
@@ -4890,8 +4965,8 @@
         "type": "object"
       },
       "FactId": {
-        "description": "What a fact is, wherever it stands, such as `F1042-3-K9F2`. Read nothing out of it.",
-        "pattern": "^F[1-9][0-9]{0,18}-[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4}$",
+        "description": "What an item is, wherever it stands, such as `F1042-K9F2A7QX3M`. Read nothing out of it.",
+        "pattern": "^F[1-9][0-9]{0,18}-([0-9A-HJKMNP-TV-Z]{10}|[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4})$",
         "type": "string"
       },
       "FactLine": {
@@ -5744,6 +5819,31 @@
         ],
         "type": "object"
       },
+      "How": {
+        "description": "The kinds of a [`Recipe`].",
+        "oneOf": [
+          {
+            "const": "formula",
+            "description": "A formula.",
+            "type": "string"
+          },
+          {
+            "const": "query",
+            "description": "A query.",
+            "type": "string"
+          },
+          {
+            "const": "script",
+            "description": "A script.",
+            "type": "string"
+          },
+          {
+            "const": "step",
+            "description": "A step of a playbook.",
+            "type": "string"
+          }
+        ]
+      },
       "Inbox": {
         "description": "What waits for an agent.",
         "properties": {
@@ -6416,6 +6516,13 @@
                   "null"
                 ]
               },
+              "one_of": {
+                "description": "These pages, if one of them left the address that another one has now.",
+                "items": {
+                  "$ref": "#/components/schemas/CanMean"
+                },
+                "type": "array"
+              },
               "to": {
                 "type": "null"
               }
@@ -6765,6 +6872,29 @@
         ],
         "type": "object"
       },
+      "MadeBy": {
+        "description": "The script or the playbook that made a version.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "newer": {
+            "description": "Whether there is a newer version. That makes nothing stale.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "newer"
+        ],
+        "type": "object"
+      },
       "MadeByOfPagePart": {
         "description": "A list, or a part of one.",
         "properties": {
@@ -6836,6 +6966,66 @@
           "doubted",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "MadeShown": {
+        "description": "How a version was made, as its writer says.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the query asked a source outside."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fact that holds the script, or the playbook."
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommitId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to which commit the query saw this store."
+          },
+          "file": {
+            "description": "The file that holds the script.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "how": {
+            "$ref": "#/components/schemas/How",
+            "description": "The kind of it."
+          },
+          "words": {
+            "description": "The formula, the query, or the name of the step.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "how"
         ],
         "type": "object"
       },
@@ -7043,6 +7233,41 @@
           "protocol"
         ],
         "type": "object"
+      },
+      "Means": {
+        "description": "What a property is for programs. Each is there at most once in a collection.",
+        "oneOf": [
+          {
+            "const": "when",
+            "description": "The day of it, or the first one.",
+            "type": "string"
+          },
+          {
+            "const": "until",
+            "description": "Its last day.",
+            "type": "string"
+          },
+          {
+            "const": "who",
+            "description": "Who it is about.",
+            "type": "string"
+          },
+          {
+            "const": "status",
+            "description": "How far it is.",
+            "type": "string"
+          },
+          {
+            "const": "amount",
+            "description": "How much it is.",
+            "type": "string"
+          },
+          {
+            "const": "part_of",
+            "description": "The page that it is a part of.",
+            "type": "string"
+          }
+        ]
       },
       "MemberLine": {
         "description": "One person or agent.",
@@ -9558,6 +9783,25 @@
               "run"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What a past view says of a recipe that names something which the view does not show. Nobody can write it.",
+            "properties": {
+              "how": {
+                "const": "hidden",
+                "type": "string"
+              },
+              "was": {
+                "$ref": "#/components/schemas/How",
+                "description": "Which of the others it is."
+              }
+            },
+            "required": [
+              "how",
+              "was"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -10942,7 +11186,7 @@
           },
           "key": {
             "$ref": "#/components/schemas/Key",
-            "description": "Its name."
+            "description": "Its name in the page that rests on it."
           },
           "latest": {
             "anyOf": [
@@ -10998,6 +11242,17 @@
               "$ref": "#/components/schemas/Dependency"
             },
             "type": "array"
+          },
+          "stands": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it stands now. It can have moved since."
           },
           "status": {
             "anyOf": [
@@ -27443,6 +27698,16 @@
             "description": "Whether to give the names for these too.",
             "in": "query",
             "name": "names",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only tasks that are done, and gave something that a person has yet to say yes to. The task that comes after such\na one is not among them.",
+            "in": "query",
+            "name": "needs_yes",
             "required": false,
             "schema": {
               "default": false,

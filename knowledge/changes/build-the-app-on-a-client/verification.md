@@ -375,6 +375,38 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 - One was not caught at first: a new key that stays in memory and stands there again when "Add a person" opens the next time. The walk now opens it twice, and catches it.
 - One is not caught and is no gap: a press that does not ask for the new state itself. The open line of the news brings it to the page anyway.
 
+## Folders with five views (2.8)
+
+**Red first:** the rules of a view without a browser (`asked.test.ts`: "Cannot find module"), the words for more than 50 pages that need a yes ("behind is not a function"), and the walks on a page that did not draw yet.
+
+**What holds it:** six walks in `walk/folder.rs`. Five do what the walk `collection` does on the page of before: a value where it stands, Escape, Enter, two people at once, conditions, order, a new view, its name, its address, a board with keys and mouse, cards, a list, a calendar, who only reads, 375 pixels, light and dark. The sixth has 5,000 pages, and the first pages, a search, 100 more and the board each come within a second. The older walks stay on the page of before until 2.6, 2.7 and 2.8 take `/pages/` together.
+
+**Found on the way:**
+
+- `total` of the server counts what has the words, not what fits the conditions. The app counts the groups where that is exact, and else says the number of the server.
+- Undo of a changed property was refused, because it named the version from before the change.
+- "Something else…" opened a box that closed at once: the menu took the keyboard back.
+- A property or a page named `constructor` would have broken the page. The app reads only what stands in the answer itself.
+- A menu that still faded took the keyboard back from whoever had gone on already, in every menu of the app. It came with the change to `design/menu.tsx` in this task. The walk of the board failed in 4 of 10 runs, and then in each of 3 runs with a step that goes on at once. After the mend: 30 runs, 0 failed.
+- A card that was moved would have taken the keyboard again when someone else moved it later. It takes it once.
+- The side did not show in which folder one is. It opens down to it and marks it now, and it can be closed again.
+
+**A page with pages in it is a page,** as the owner decided: sign, title, its own text, and below that what lies in it. Where nobody has written yet, the text is empty and the rest is the same. The text is only read here, and a line leads to where it can be written, until 2.6 and 2.7. **Red first:** `text.test.tsx`, "Cannot find module './text.tsx'".
+
+**Faults on purpose:** 17, one at a time. Two are caught by the unit tests, 15 by the walks. Three were not noticed at first: a row that leaves the view while someone writes in it, the keyboard in the second step of a menu, and "Show more" that brings the same pages again. The walks look at them now.
+
+**Which page this is** stands in one place, `web/client/which.ts`: the id if the answer has one, else the address. A card that goes to another column changes a value. No page moves.
+
+**Left out:** moving a page, "New" (2.7), "+" for a new property (the server has no such change), the old value below a new one, and views on People and agents and on Tasks, because those are no pages with properties.
+
+**All of it on one commit,** d70ce34: `cargo xtask verify` "verify passed", 2520 passed, 0 failed, 454 ignored, specs "37 passed, 0 failed". The 82 walks and the 3 large ones: 0 failed. The first load is 191,480 bytes packed, of 200,000.
+
+## Tips, activity, logins and keys, what changed (a part of 2.9)
+
+**Found by the first walks over them:** 6 of 82 failed, all because of what the walks themselves expected: the old class names, part of a name instead of a name, and the values of a page in another order than the server gives them. They prove the same as before.
+
+**Faults on purpose:** 13. Six do not build, because the types or the unit tests stop them, and seven turn a walk red. Two were not noticed at first: "End it" worked while the page did not name yet what ends with it. The walk `logins` watches for that now.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

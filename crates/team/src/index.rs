@@ -103,7 +103,7 @@ struct Page {
     folder: Option<Key>,
     /// The folder outside that has a file for this page, also if someone changed the page here since.
     file_of: Option<Key>,
-    /// What it is, if another page stood here, or if it stood somewhere else.
+    /// What it is, wherever it stands.
     id: Option<FactId>,
     /// Whether it is in the trash.
     trashed: bool,
@@ -536,8 +536,7 @@ impl Index {
     }
 
     fn take_fact(&mut self, record: Record) {
-        let id = record.id.filter(|_| !record.addresses.is_empty() || !record.before.is_empty());
-        let Record { key, version, commit, recorded_at: at, fact, by, .. } = record;
+        let Record { key, id, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
         if Tip::is_place(&key) {
             self.books.insert(key.clone());

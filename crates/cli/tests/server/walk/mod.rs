@@ -11,6 +11,7 @@ mod agents;
 mod browser;
 mod day;
 mod door;
+mod folder;
 mod frame;
 mod journey;
 mod news;

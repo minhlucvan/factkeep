@@ -28,6 +28,7 @@ mod store;
 mod task;
 mod time;
 mod tip;
+pub mod tree;
 mod types;
 pub mod wire;
 
@@ -53,7 +54,7 @@ pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};
-pub use recipe::{MAX_RECIPE, Ran, Recipe, Script};
+pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
 pub use run::{Run, Said, Stays, StepOf};
@@ -68,4 +69,5 @@ pub use task::{
 };
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;
+pub use tree::{Change, Entry, Pointer, Spot, Still};
 pub use types::{TYPE_WORD, is_type, type_at, type_name};

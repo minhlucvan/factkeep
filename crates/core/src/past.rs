@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Address, Dependency, FactId, Key, Kind, Record, Timestamp, Version};
+use factkeep_contract::{
+    Address, Dependency, FactId, Key, Kind, Ran, Recipe, Record, Script, Timestamp, Version,
+};
 
 use crate::sources::Sources;
 use crate::spread::spread;
@@ -25,6 +27,8 @@ pub fn public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
 /// All versions of a fact have the key where it stood at that date, or its first key if it was recorded later. Nothing
 /// names a key that it got afterwards, because that would tell what became of it. If two facts would have the same
 /// key, the one that was there first has it, and the other is left out with all that rests on it.
+///
+/// A recipe that names something which is not shown says only of which kind it is.
 pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
     let facts = Facts::new(history);
     let link_to = |link: &Dependency| facts.version(link);
@@ -53,6 +57,29 @@ pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
         .filter(|fact| fact.last(&hidden).is_some())
         .filter_map(|fact| fact.newest.id.as_ref())
         .collect();
+    // The key by which a link names its source at that date. Someone can have written the link later, with the key of that day.
+    let known_as = |link: &Dependency| {
+        let source = facts.all[facts.sources.meant(link)?].newest;
+        let is_known = left_by(source, date).iter().any(|left| left.key == link.key);
+        (!is_known && FactId::at(&link.key).is_none()).then(|| key_at(source, date).clone())
+    };
+    let is_shown = |link: &Dependency| link_to(link).is_some_and(|place| !hidden.contains(&place));
+    let is_there = |key: &Key| {
+        history.iter().enumerate().any(|(place, record)| record.key == *key && !hidden.contains(&place))
+    };
+    // Whether the recipe of a version names only what the view shows. What has no date of its own counts from the day when
+    // the version was recorded.
+    let names_only_shown = |record: &Record, recipe: &Recipe| {
+        let is_recorded = record.recorded_at <= date;
+        match recipe {
+            Recipe::Formula { .. } | Recipe::Hidden { .. } => true,
+            Recipe::Query { ran: Ran::Commit(commit), .. } => is_recorded && *commit <= record.commit,
+            Recipe::Query { ran: Ran::Time(ran), .. } => *ran <= date,
+            Recipe::Script { script: Script::File { .. } } => is_recorded,
+            Recipe::Script { script: Script::Fact(link) } => is_shown(link),
+            Recipe::Step { playbook, run, .. } => is_shown(playbook) && is_there(run),
+        }
+    };
     let as_then = |place: usize| {
         let fact = &facts.all[facts.of[place]];
         let mut record = Record { addresses: Vec::new(), before: Vec::new(), ..history[place].clone() };
@@ -63,15 +90,19 @@ pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
                 fact.newest.before.iter().filter(|one| shown.contains(&one.id)).cloned().collect();
         }
         for link in &mut record.fact.rests_on {
-            // Someone can have written the link later, with the key of that day.
-            let Some(source) = facts.sources.meant(link).map(|source| facts.all[source].newest) else {
-                continue;
-            };
-            let known = left_by(source, date).iter().any(|left| left.key == link.key);
-            if !known && FactId::at(&link.key).is_none() {
-                link.key = key_at(source, date).clone();
+            if let Some(key) = known_as(link) {
+                link.key = key;
             }
         }
+        record.made = record.made.map(|recipe| {
+            if !names_only_shown(&history[place], &recipe) {
+                return Recipe::Hidden { was: recipe.how() };
+            }
+            match recipe.names().and_then(known_as) {
+                Some(key) => recipe.with_key(key),
+                None => recipe,
+            }
+        });
         record
     };
     (0..history.len()).filter(|place| !hidden.contains(place)).map(as_then).collect()
@@ -170,10 +201,10 @@ fn appears_at(record: &Record) -> Timestamp {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::Period;
+    use factkeep_contract::{CommitId, How, Period};
 
     use super::*;
-    use crate::testing::{after, moved, record, time, written_at};
+    use crate::testing::{after, key, moved, record, time, written_at};
 
     fn quoted(name: &str, version: u64, recorded: i64, public: Option<i64>) -> Record {
         let mut quoted = record(name, version, &[]);
@@ -259,6 +290,69 @@ mod tests {
         ];
         assert!(view(&history, 4).is_empty());
         assert_eq!(view(&history, 5).len(), 3);
+    }
+
+    fn made(record: Record, made: Recipe) -> Record {
+        Record { made: Some(made), ..record }
+    }
+
+    fn by_script(name: &str, version: u64) -> Recipe {
+        Recipe::Script { script: Script::Fact(Dependency { key: key(name), version: Version(version) }) }
+    }
+
+    /// The recipe of `total` in a view.
+    fn told(history: &[Record], date: i64) -> Recipe {
+        let shown = public_by(history, time(date));
+        let total = shown.into_iter().find(|record| record.key.as_str() == "total");
+        total.and_then(|total| total.made).unwrap()
+    }
+
+    /// Scenario: recipes: The script became public later
+    #[test]
+    fn a_recipe_does_not_name_what_the_view_does_not_show() {
+        let total = |recipe| made(quoted("total", 1, 40, Some(3)), recipe);
+        let hidden = |was| Recipe::Hidden { was };
+        let script = quoted("tools/sum", 1, 2, Some(5));
+        let history = [total(by_script("tools/sum", 1)), script];
+        assert_eq!(told(&history, 4), hidden(How::Script));
+        assert_eq!(told(&history, 5), by_script("tools/sum", 1));
+        // Nobody can tell when a script became public that is not there.
+        assert_eq!(told(&history[..1], 99), hidden(How::Script));
+
+        // A file, a run and a commit of ours have no public date, so they count from the day when this was written.
+        let file = Recipe::Script { script: Script::File { path: "a.py".into(), sha256: "a".repeat(64) } };
+        let step = |run: &str| {
+            let playbook = Dependency { key: key("book"), version: Version(1) };
+            Recipe::Step { playbook, step: "count".into(), run: key(run) }
+        };
+        let book = quoted("book", 1, 2, None);
+        for (recipe, was) in [(file, How::Script), (step("sys/runs/a"), How::Step)] {
+            let history = [total(recipe.clone()), book.clone(), quoted("sys/runs/a", 1, 40, None)];
+            assert_eq!((told(&history, 39), told(&history, 40)), (hidden(was), recipe));
+        }
+        assert_eq!(told(&[total(step("sys/runs/b")), book], 99), hidden(How::Step));
+        let late =
+            [total(step("sys/runs/a")), quoted("book", 1, 2, Some(50)), quoted("sys/runs/a", 1, 40, None)];
+        assert_eq!((told(&late, 49), told(&late, 50)), (hidden(How::Step), step("sys/runs/a")));
+        let query = |ran| Recipe::Query { words: "q".into(), ran };
+        for (ran, before, from) in [(Ran::Time(time(7)), 6, 7), (Ran::Commit(CommitId(1)), 39, 40)] {
+            let history = [total(query(ran.clone()))];
+            assert_eq!((told(&history, before), told(&history, from)), (hidden(How::Query), query(ran)));
+        }
+        // Nobody can have seen a commit that came after their own.
+        assert_eq!(told(&[total(query(Ran::Commit(CommitId(9_999))))], 99), hidden(How::Query));
+        let formula = Recipe::Formula { words: "a / b".into() };
+        assert_eq!(told(&[total(formula.clone())], 3), formula);
+    }
+
+    /// Scenario: past-views: A fact moved after the date
+    #[test]
+    fn a_recipe_does_not_tell_of_a_later_move() {
+        let script = moved(1, quoted("secret-plan/sum", 1, 2, None), &[("tools/sum", 1, 50)]);
+        let total = made(quoted("total", 1, 60, Some(3)), by_script("secret-plan/sum", 1));
+        let history = [written_at("tools/sum", script), total];
+        assert_eq!(told(&history, 49), by_script("tools/sum", 1));
+        assert_eq!(told(&history, 50), by_script("secret-plan/sum", 1));
     }
 
     /// Scenario: past-views: A source version cannot be found

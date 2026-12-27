@@ -238,7 +238,7 @@ impl Index {
             }
             let Some(page) = self.pages.get(key) else { continue };
             let is_own = page.by.as_deref() == Some(name) || self.has_decided(name, key, page.version);
-            if *commit <= seen.of(key, self.upto) || is_own || apart.contains(key) {
+            if *commit <= seen.of(key, page.id.as_ref(), self.upto) || is_own || apart.contains(key) {
                 continue;
             }
             match self.came_from(page) {
@@ -276,7 +276,8 @@ impl Index {
         let asked = self.asked_by.get(name).into_iter().flatten().map(|(.., key)| key);
         news.extend(asked.filter_map(|question| {
             let (page, by, at, commit) = self.tasks.get(question)?.answered.clone()?;
-            let is_new = commit > seen.of(&page.key, self.upto);
+            let id = self.pages.get(&page.key).and_then(|page| page.id.as_ref());
+            let is_new = commit > seen.of(&page.key, id, self.upto);
             is_new.then(|| News::Answer { question: question.clone(), page, by, at })
         }));
         news

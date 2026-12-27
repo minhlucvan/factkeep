@@ -36,6 +36,7 @@ use crate::api::actions::work;
 use crate::api::table::{self, ACTIONS, ROUTES};
 use crate::api::unknown::unknown;
 use crate::caller::{Caller, enter};
+use crate::kept;
 use crate::load::Place;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
@@ -286,9 +287,18 @@ pub(crate) async fn store_commit(
 ) -> Answered<factkeep_contract::Committed> {
     let Commit { writes, expected, by } = body::json(request.into_body()).await?;
     few(writes.len().max(expected.len()))?;
-    Ok(Json(
-        caller.run(&server, move |caller| Ok(block_on(caller.store().commit(writes, expected, by))?)).await?,
-    ))
+    let own = Arc::clone(&server);
+    let work = move |caller: &Caller| {
+        let went = writes.iter().filter_map(|write| Some((write.from.clone()?, write.key.clone())));
+        let went: Vec<(Key, Key)> = went.collect();
+        let done = block_on(caller.store().commit(writes, expected, by))?;
+        // It is written by then, so what goes wrong here must not look like a refusal of it.
+        if let Err(refused) = kept::follow_folders(own.folder.keys(), caller, &went) {
+            eprintln!("factkeep: a folder that moved is missing from the favourites: {}", refused.json());
+        }
+        Ok(done)
+    };
+    Ok(Json(caller.run(&server, work).await?))
 }
 
 /// What stands in the address of a file. If it is no text, axum would answer in words of its own.

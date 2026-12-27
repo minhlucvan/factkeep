@@ -59,7 +59,7 @@ fn fill(index: &mut Index, store: &SqliteStore) -> Stands {
     let news = block_on(store.changed(CommitId(0), 1000)).unwrap();
     let stands = Stands { upto: news.upto, whole: news.upto == news.last };
     let step = index.connection.transaction().unwrap();
-    step.execute("INSERT INTO unreadable VALUES ('old', 'A secretword')", []).unwrap();
+    step.execute("INSERT INTO unreadable VALUES ('old', 'A secretword', 1)", []).unwrap();
     stand(&step, stands, news.records.last()).unwrap();
     step.commit().unwrap();
     stands

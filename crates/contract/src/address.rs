@@ -8,9 +8,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Author, CommitId, Dependency, Key, Record, Timestamp, Version};
 
-/// What a fact is, wherever it stands, such as `F1042-3-K9F2`. The key is only its address.
+/// What an item is, wherever it stands, such as `F1042-K9F2A7QX3M`. The key is only its address.
 ///
-/// A store works it out from the first commit of the fact, so nothing is stored for it. It is no secret and no right.
+/// A store works it out from the first commit of the item, so nothing is stored for it. It is no secret and no right.
+/// The form with a place, such as `F1042-3-K9F2`, is the one before the tree and goes away with the last store that
+/// gives it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct FactId(String);
@@ -20,16 +22,34 @@ const SIGNS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /// Why a text is not an id.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("`{0}` is not the id of a fact: use one that a store gave, such as `F1042-3-K9F2`")]
+#[error("`{0}` is not the id of a fact: use one that a store gave, such as `F1042-K9F2A7QX3M`")]
 pub struct InvalidId(String);
 
 impl FactId {
     /// The rule of [`FactId::parse`], as a pattern for programs in other languages.
-    pub const PATTERN: &str = "^F[1-9][0-9]{0,18}-[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4}$";
+    pub const PATTERN: &str =
+        "^F[1-9][0-9]{0,18}-([0-9A-HJKMNP-TV-Z]{10}|[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4})$";
     /// Where a fact is read by its id. Nothing is stored here, and no list shows it.
     pub const SCOPE: &str = "sys/ids";
 
-    /// The id of a new fact: its first commit, its place among the new facts of that commit in the order of their
+    /// The id of a new item: its first commit, when that was recorded, and its first address.
+    ///
+    /// Nothing else of the commit goes into it, so an id is right or it leads nowhere, also in a vault where a setting
+    /// makes one more note a fact. A store refuses a commit in which two addresses give the same one.
+    pub fn begun(commit: CommitId, recorded_at: Timestamp, address: &Key) -> Self {
+        // FNV-1a over the time and the address. The last steps spread it over all bits, as in SplitMix64.
+        let bytes = recorded_at.as_millis().to_le_bytes().into_iter().chain(address.as_str().bytes());
+        let mut mixed = bytes.fold(0xCBF2_9CE4_8422_2325_u64, |sum, byte| {
+            (sum ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3)
+        });
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^= mixed >> 31;
+        let mark = (0..10).map(|sign| char::from(SIGNS[(mixed >> (5 * sign)) as usize & 31]));
+        Self(format!("F{}-{}", commit.0, mark.collect::<String>()))
+    }
+
+    /// The id of a new fact before the tree: its first commit, its place among the new facts of that commit in the order of their
     /// keys, from 1, and when that commit was recorded.
     pub fn of(commit: CommitId, place: usize, recorded_at: Timestamp) -> Self {
         // Any two moments that are near each other differ in the upper bits of this product.
@@ -45,21 +65,29 @@ impl FactId {
                 && !part.starts_with('0')
                 && part.bytes().all(|sign| sign.is_ascii_digit())
         };
-        let mut parts = text.strip_prefix('F').unwrap_or_default().split('-');
-        let good = parts.next().is_some_and(number)
-            && parts.next().is_some_and(number)
-            && parts
-                .next()
-                .is_some_and(|mark| mark.len() == 4 && mark.bytes().all(|sign| SIGNS.contains(&sign)))
-            && parts.next().is_none();
+        let mark = |part: &str, long| part.len() == long && part.bytes().all(|sign| SIGNS.contains(&sign));
+        let parts: Vec<&str> = text.strip_prefix('F').unwrap_or_default().splitn(4, '-').collect();
+        let good = match parts[..] {
+            [commit, own] => number(commit) && mark(own, 10),
+            [commit, place, own] => number(commit) && number(place) && mark(own, 4),
+            _ => false,
+        };
         if good { Ok(Self(text.into())) } else { Err(InvalidId(text.chars().take(100).collect())) }
     }
 
-    /// The commit and the place that [`FactId::of`] was given.
+    /// The commit in which it began. Only a claim, until a store has looked there.
+    pub fn commit(&self) -> CommitId {
+        self.first().0
+    }
+
+    /// The commit and the place that [`FactId::of`] was given. The place is 0 for an id without one.
     pub(crate) fn first(&self) -> (CommitId, usize) {
         let mut parts = self.0.trim_start_matches('F').split('-');
         let mut number = || parts.next().and_then(|part| part.parse::<u64>().ok()).unwrap_or(0);
-        (CommitId(number()), usize::try_from(number()).unwrap_or(0))
+        let commit = CommitId(number());
+        // Its own ten signs can be digits only, and are no place.
+        let place = if self.0.matches('-').count() == 2 { number() } else { 0 };
+        (commit, usize::try_from(place).unwrap_or(0))
     }
 
     /// The key at which a store gives this fact.
@@ -160,7 +188,7 @@ impl JsonSchema for FactId {
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "string", "pattern": Self::PATTERN,
-            "description": "What a fact is, wherever it stands, such as `F1042-3-K9F2`. Read nothing out of it.",
+            "description": "What an item is, wherever it stands, such as `F1042-K9F2A7QX3M`. Read nothing out of it.",
         })
     }
 }
@@ -229,6 +257,26 @@ mod tests {
         assert_eq!(FactId::of(CommitId(7), 1, at), FactId::of(CommitId(7), 1, at));
     }
 
+    /// Scenario: identity: The first commit gets one more fact
+    #[test]
+    fn one_more_fact_in_the_commit_changes_no_other_id() {
+        let at = time("2026-12-27T09:30:00Z");
+        let ids = |names: &[&str]| -> std::collections::BTreeMap<String, FactId> {
+            names.iter().map(|name| ((*name).into(), FactId::begun(CommitId(7), at, &key(name)))).collect()
+        };
+        let (few, more) = (ids(&["b", "c", "d/e"]), ids(&["a", "b", "b/a", "c", "d/e"]));
+        assert_eq!(more.values().collect::<std::collections::BTreeSet<_>>().len(), 5);
+        for (name, id) in &few {
+            assert_eq!(more[name], *id, "{name}");
+            assert_eq!(FactId::parse(id.as_str()), Ok(id.clone()));
+            assert_eq!(FactId::at(&id.address()), Some(id.clone()));
+        }
+        let later = FactId::begun(CommitId(7), time("2026-12-27T09:30:00.001Z"), &key("b"));
+        assert_ne!(later, few["b"], "the same number at another time");
+        // A stored link names an id, so the way to work one out can never change.
+        assert_eq!(few["b"].as_str(), "F7-S3Q2KRWK2P");
+    }
+
     #[test]
     fn a_text_that_no_store_gives_is_no_id() {
         let long = format!("F1-1-{}", "A".repeat(5_000));
@@ -244,6 +292,11 @@ mod tests {
             "F1-1-AAIA",
             "F1-1-aaaa",
             "F1-1-AAAA\n",
+            "F1-AAAAAAAAA",
+            "F1-AAAAAAAAAAA",
+            "F1-AAAAAAAAIA",
+            "F01-AAAAAAAAAA",
+            "F1-AAAAAAAAAA-1",
             "F1--AAAA",
             "F1-1-1-AAAA",
             "F20000000000000000000-1-AAAA",

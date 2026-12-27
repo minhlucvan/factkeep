@@ -12,10 +12,12 @@ use axum::response::{IntoResponse, Response};
 use factkeep_contract::Author;
 use factkeep_team::shapes::Who;
 use pollster::block_on;
+use tokio::sync::OwnedSemaphorePermit;
 
 use crate::Server;
 use crate::door::Guest;
 use crate::keys::KeyLine;
+use crate::listing;
 use crate::load::{Place, Turn, role_of};
 use crate::page::Browser;
 use crate::refused::Refused;
@@ -42,6 +44,8 @@ pub struct Caller {
     pub(crate) in_browser: bool,
     pub(crate) workspace: Arc<Workspace>,
     pub(crate) turn: Arc<Turn>,
+    /// Whether it is about to take one of the few places for searches. Then it waits for nothing long.
+    pub(crate) is_searching: bool,
 }
 
 impl Caller {
@@ -65,13 +69,45 @@ impl Caller {
         server: &Arc<Server>,
         work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
     ) -> Result<T, Refused> {
+        self.run_after(server, async { None }, work).await
+    }
+
+    /// The same for a search or a table, which reads all pages of a space. Those of programs wait in the line of their
+    /// space before they take any other place, so that whoever stands there is in nobody's way.
+    pub(crate) async fn search<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        if self.turn.load.is_person() {
+            return self.run(server, work).await;
+        }
+        listing::catch_up(self).await;
+        let line = self.workspace.line.take().await;
+        let work = move |caller: &Self| {
+            let _line = line;
+            work(caller)
+        };
+        let caller = Self { is_searching: true, ..self.clone() };
+        caller.run_after(server, server.searches.take(), work).await
+    }
+
+    /// Takes the places of the caller and of the space, and then this one, right before the work. Whoever has that one
+    /// waits for nothing else.
+    async fn run_after<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        last: impl Future<Output = Option<OwnedSemaphorePermit>>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
         self.check_key(server).await?;
         let own = self.turn.load.work().await;
         let place = self.workspace.turns.take(&self.turn.load).await;
+        let last = last.await;
         let caller = self.clone();
         server
             .blocking(move |_| {
-                let _places = (own, place);
+                let _places = (own, place, last);
                 work(&caller)
             })
             .await
@@ -231,7 +267,7 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
     let turn = Arc::new(Turn::take(server.loads.of(&line)).await?);
     let name = line.workspace.clone();
     let workspace = server.blocking(move |server| server.workspace(&name)).await?;
-    Ok(Caller { key: line, who, named, in_browser: signed_in, workspace, turn })
+    Ok(Caller { key: line, who, named, in_browser: signed_in, workspace, turn, is_searching: false })
 }
 
 /// A browser sends a cookie for whatever page asks, so a page must show that it is ours.
