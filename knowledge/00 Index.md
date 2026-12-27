@@ -118,6 +118,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/save-the-index/proposal|save-the-index]]
+- [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 
 <!-- auto:end -->

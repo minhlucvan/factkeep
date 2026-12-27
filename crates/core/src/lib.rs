@@ -6,6 +6,7 @@ mod collections;
 mod editing;
 mod face;
 mod fields;
+mod fixed;
 mod folder;
 mod found;
 mod gates;
@@ -54,6 +55,7 @@ pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
     Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
 };
+pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
@@ -62,7 +64,7 @@ pub use folder::{
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
-pub use holds::{Holds, first_sentence, holds_now, is_rule_for};
+pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
@@ -70,7 +72,7 @@ pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::{came_to_power, has_power, needs_yes, yes_counts};
+pub use power::{Power, came_to_power, has_power, needs_yes, power_of, yes_counts};
 pub use readings::{Aspect, Compared, Differs, MOST_NEW, New, Reading, since_a_yes};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
