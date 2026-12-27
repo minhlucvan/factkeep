@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "Act": {
+        "description": "What a review does.",
+        "oneOf": [
+          {
+            "const": "comment",
+            "description": "Says something. It is open while its fact is proposed.",
+            "type": "string"
+          },
+          {
+            "const": "approve",
+            "description": "Accepts this version.",
+            "type": "string"
+          },
+          {
+            "const": "refuse",
+            "description": "Asks for a better version.",
+            "type": "string"
+          }
+        ]
+      },
       "Agent": {
         "description": "One agent.",
         "properties": {
@@ -243,6 +263,57 @@
         ],
         "type": "object"
       },
+      "ApprovedPage": {
+        "description": "An approval, and what changed since.",
+        "properties": {
+          "agents_get": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that agents work by."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "description": "The properties that changed.",
+            "items": {
+              "$ref": "#/components/schemas/SinceYes"
+            },
+            "type": "array"
+          },
+          "look": {
+            "description": "Whether a person should look again.",
+            "type": "boolean"
+          },
+          "own": {
+            "description": "Whether only whoever asks changed it.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "words": {
+            "description": "Whether the words changed.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at",
+          "words",
+          "fields",
+          "look",
+          "own",
+          "agents_get"
+        ],
+        "type": "object"
+      },
       "Arrow": {
         "description": "One task that comes before another.",
         "properties": {
@@ -263,6 +334,462 @@
           "from",
           "to",
           "asked"
+        ],
+        "type": "object"
+      },
+      "ArtifactLine": {
+        "description": "One artifact, and how it stands.",
+        "properties": {
+          "aside": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Status"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it does not count any more."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that was approved before, if this one waits."
+          },
+          "ignored": {
+            "description": "How many decisions could not be trusted.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Form",
+            "description": "What it is."
+          },
+          "moved": {
+            "description": "What it rests on and that has moved.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "needs_no_yes": {
+            "description": "Whether it came from a folder and nobody ever approved it, so that it counts as it is.",
+            "type": "boolean"
+          },
+          "open": {
+            "description": "How many comments are open.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When that was written."
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Stood",
+            "description": "Whether a person approved this version."
+          },
+          "title": {
+            "description": "Its title, if it can be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unchecked": {
+            "description": "Whether something about it could not be read, so that more can be wrong.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          },
+          "weak": {
+            "description": "What it rests on and that is wrong or in dispute.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "kind",
+          "version",
+          "recorded_at",
+          "standing",
+          "before",
+          "needs_no_yes",
+          "ignored",
+          "moved",
+          "weak",
+          "unchecked",
+          "aside",
+          "open"
+        ],
+        "type": "object"
+      },
+      "ArtifactShown": {
+        "description": "One version of a fact, with everything that a person needs to judge it.",
+        "properties": {
+          "also": {
+            "description": "What differs from that version besides the content.",
+            "items": {
+              "$ref": "#/components/schemas/Differs"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that was approved before, if this one waits."
+          },
+          "blocks": {
+            "description": "The content, with what changed.",
+            "items": {
+              "$ref": "#/components/schemas/BlockShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "by": {
+            "description": "Who looks.",
+            "type": "string"
+          },
+          "cannot_read": {
+            "description": "The first facts here that cannot be read.",
+            "items": {
+              "$ref": "#/components/schemas/CannotRead"
+            },
+            "type": "array"
+          },
+          "cannot_read_total": {
+            "description": "How many of them cannot be read.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cites": {
+            "description": "Where the first cited facts stand in the content.",
+            "items": {
+              "$ref": "#/components/schemas/CiteShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "cites_hidden": {
+            "description": "How many citations are not listed.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "comments": {
+            "description": "The comments. Those of the person are always there.",
+            "items": {
+              "$ref": "#/components/schemas/CommentShown"
+            },
+            "type": "array"
+          },
+          "comments_hidden": {
+            "description": "How many comments of agents are left out.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest decision that counts."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it should have been looked at again."
+          },
+          "evidence": {
+            "description": "What stands behind it outside of the store.",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file, if it is one."
+          },
+          "frame": {
+            "description": "Whether it is a page that a closed frame can show.",
+            "type": "boolean"
+          },
+          "gone": {
+            "description": "Whether it was taken out of the store.",
+            "type": "boolean"
+          },
+          "ignored": {
+            "description": "How many decisions could not be trusted.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Form",
+            "description": "What it is."
+          },
+          "latest": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          },
+          "left_out": {
+            "description": "Words of the source that the blocks do not show.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mark": {
+            "description": "It changes with everything that is shown here.",
+            "type": "string"
+          },
+          "moved": {
+            "description": "What it rests on and that has moved.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "not_compared": {
+            "description": "Why not all changes are marked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problems": {
+            "description": "What is wrong with the citations.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the shown version was written."
+          },
+          "shown": {
+            "description": "Names exactly what is shown here. A decision names it too, so that it is about nothing else.",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older version that it is compared with."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceChanges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the source of such a page."
+          },
+          "sources": {
+            "additionalProperties": false,
+            "description": "The first facts that it rests on, by name.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/SourceShown"
+              }
+            },
+            "type": "object"
+          },
+          "sources_total": {
+            "description": "How many facts it rests on.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Stood",
+            "description": "How this version stands."
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms",
+            "description": "What it says about itself."
+          },
+          "text": {
+            "description": "What stands beside an artifact in words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The title of an artifact, cut if it is long.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_cut": {
+            "description": "Whether the title was cut.",
+            "type": "boolean"
+          },
+          "too_large": {
+            "description": "How many bytes it has, if that is too much to show.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unchecked": {
+            "description": "Whether something underneath could not be read.",
+            "type": "boolean"
+          },
+          "unreadable": {
+            "description": "Why the content cannot be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utc_offset": {
+            "description": "How many minutes their days are ahead of UTC.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "value": {
+            "description": "The value of a plain fact, cut if it is long.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_cut": {
+            "description": "Whether that value was cut.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that is shown."
+          },
+          "versions": {
+            "description": "Each version, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/VersionShown"
+            },
+            "type": "array"
+          },
+          "weak": {
+            "description": "What it rests on and that is wrong or in dispute.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "mark",
+          "by",
+          "utc_offset",
+          "unchecked",
+          "gone",
+          "title",
+          "title_cut",
+          "kind",
+          "version",
+          "latest",
+          "recorded_at",
+          "terms",
+          "shown",
+          "standing",
+          "before",
+          "decision",
+          "ignored",
+          "moved",
+          "weak",
+          "due",
+          "versions",
+          "sources",
+          "sources_total",
+          "evidence",
+          "since",
+          "cannot_read",
+          "cannot_read_total",
+          "comments",
+          "comments_hidden"
         ],
         "type": "object"
       },
@@ -416,6 +943,38 @@
           }
         ]
       },
+      "AtHand": {
+        "description": "A page or a folder that someone keeps at hand.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageLine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing, if there are only pages below it."
+          },
+          "written": {
+            "description": "What a person called the folder that it came from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "page",
+          "written"
+        ],
+        "type": "object"
+      },
       "Author": {
         "additionalProperties": false,
         "description": "Who wrote a commit, as far as they said. It helps to trace a change and proves nothing: never decide what\nsomeone may see or approve from it.",
@@ -468,6 +1027,345 @@
         },
         "required": [
           "is_new"
+        ],
+        "type": "object"
+      },
+      "BlockShown": {
+        "description": "One block of the content, such as a paragraph or a table.",
+        "oneOf": [
+          {
+            "description": "A heading.",
+            "properties": {
+              "level": {
+                "description": "From 1 to 6.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "shape": {
+                "const": "heading",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape",
+              "level"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A paragraph.",
+            "properties": {
+              "shape": {
+                "const": "paragraph",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An item of a list.",
+            "properties": {
+              "depth": {
+                "description": "How far in it is, from 1.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "marker": {
+                "description": "The bullet or number. It is empty for a further paragraph of the same item.",
+                "type": "string"
+              },
+              "shape": {
+                "const": "item",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape",
+              "depth",
+              "marker"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A quotation.",
+            "properties": {
+              "shape": {
+                "const": "quote",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Text exactly as it is written.",
+            "properties": {
+              "problem": {
+                "description": "Why it is shown as text, if it was meant to be a chart.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shape": {
+                "const": "code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape",
+              "problem"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A line across.",
+            "properties": {
+              "shape": {
+                "const": "rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A table.",
+            "properties": {
+              "columns": {
+                "description": "The names of the columns.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "heading": {
+                "description": "The nearest heading above it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rows": {
+                "description": "The rows. The first cell is the name of the row.",
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "const": "table",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape",
+              "heading",
+              "columns",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A chart of a table.",
+            "properties": {
+              "label": {
+                "description": "The column that names each point.",
+                "type": "string"
+              },
+              "line": {
+                "description": "A line through the points. Otherwise there is one bar for each row.",
+                "type": "boolean"
+              },
+              "points": {
+                "description": "The label and the number of each row.",
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "const": "chart",
+                "type": "string"
+              },
+              "table": {
+                "description": "The number of the block with the table.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {
+                "description": "The column with the numbers.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape",
+              "line",
+              "label",
+              "value",
+              "table",
+              "points"
+            ],
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "cells": {
+            "description": "The row and the column of each cell that changed, and what stood there before.",
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of it."
+          },
+          "drawn_before": {
+            "description": "How it was drawn before, in words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gone_columns": {
+            "description": "The names of the columns that are gone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gone_rows": {
+            "description": "The rows that are gone.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "ins": {
+            "description": "The new parts.",
+            "items": {
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "marks": {
+            "description": "How parts of them look.",
+            "items": {
+              "$ref": "#/components/schemas/MarkShown"
+            },
+            "type": "array"
+          },
+          "n": {
+            "description": "Its number in this version. A block that is gone has none.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "new_columns": {
+            "description": "The columns that are new.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "new_rows": {
+            "description": "The rows that are new.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "other_table": {
+            "description": "Whether it shows another table.",
+            "type": "boolean"
+          },
+          "reordered": {
+            "description": "What stands in another order: rows, columns or both.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "The words.",
+            "type": "string"
+          },
+          "was": {
+            "$ref": "#/components/schemas/TextBefore",
+            "description": "The text before."
+          }
+        },
+        "required": [
+          "n",
+          "text",
+          "marks"
         ],
         "type": "object"
       },
@@ -710,6 +1608,44 @@
         ],
         "type": "object"
       },
+      "CannotRead": {
+        "description": "A fact that cannot be read.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "problem": {
+            "description": "What is wrong, and what to do.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "Change": {
+        "description": "What became of a part since the older version. A part without it is the same.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "It was not there.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It is not there any more.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "It is another.",
+            "type": "string"
+          }
+        ]
+      },
       "Changed": {
         "description": "What changed after a commit.",
         "properties": {
@@ -741,6 +1677,45 @@
           "unreadable",
           "upto",
           "last"
+        ],
+        "type": "object"
+      },
+      "ChangedField": {
+        "description": "A property that someone changed.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rule of the folder that brought it."
+          },
+          "name": {
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/PropertyValue"
+          },
+          "was": {
+            "$ref": "#/components/schemas/PropertyValue"
+          }
+        },
+        "required": [
+          "name",
+          "was",
+          "now",
+          "by",
+          "at"
         ],
         "type": "object"
       },
@@ -795,6 +1770,36 @@
           "at",
           "look",
           "no_yes"
+        ],
+        "type": "object"
+      },
+      "CiteShown": {
+        "description": "A cited fact, and where it stands.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Place",
+            "description": "The place as the writer named it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact."
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpotShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place in the blocks, if it is found."
+          }
+        },
+        "required": [
+          "key",
+          "at",
+          "spot"
         ],
         "type": "object"
       },
@@ -910,6 +1915,111 @@
           "secret",
           "ends_at",
           "page"
+        ],
+        "type": "object"
+      },
+      "CommentShown": {
+        "description": "A comment, as it was first written.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as it was named."
+          },
+          "by": {
+            "description": "The person who wrote it. An agent has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "lost": {
+            "description": "Whether it is not there any more.",
+            "type": "boolean"
+          },
+          "now": {
+            "description": "What stands there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "Whether it still waits for something.",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was written."
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpotShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place in the blocks."
+          },
+          "then": {
+            "description": "What stood there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that it is about."
+          },
+          "words": {
+            "description": "What it says.",
+            "type": "string"
+          },
+          "wrote": {
+            "description": "Who wrote it.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "yours": {
+            "description": "Whether a person wrote it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "by",
+          "yours",
+          "words",
+          "version",
+          "recorded_at",
+          "wrote",
+          "open",
+          "at"
         ],
         "type": "object"
       },
@@ -1082,6 +2192,56 @@
             "type": "object"
           }
         ]
+      },
+      "Decision": {
+        "description": "A decision of a person.",
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Act"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yes or no."
+          },
+          "by": {
+            "description": "Who decided.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that it is about."
+          },
+          "words": {
+            "description": "What they said.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "act",
+          "version",
+          "by",
+          "recorded_at",
+          "words"
+        ],
+        "type": "object"
       },
       "Dependency": {
         "description": "The exact version of another fact that a fact was built on.",
@@ -1560,6 +2720,29 @@
         ],
         "type": "object"
       },
+      "Differs": {
+        "description": "Something that is not the same in two versions.",
+        "properties": {
+          "name": {
+            "description": "What it is, in words.",
+            "type": "string"
+          },
+          "now": {
+            "description": "What it is.",
+            "type": "string"
+          },
+          "was": {
+            "description": "What it was.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "was",
+          "now"
+        ],
+        "type": "object"
+      },
       "Doubt": {
         "description": "A result that a person should look at again.",
         "properties": {
@@ -1911,12 +3094,43 @@
         ],
         "type": "object"
       },
+      "FactLine": {
+        "description": "A fact that needs attention.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "reasons": {
+            "description": "Why it needs attention.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Its value, cut if it is long.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "value",
+          "reasons"
+        ],
+        "type": "object"
+      },
       "Favourites": {
         "description": "What a person keeps at hand, in their own order.",
         "properties": {
           "favourites": {
             "items": {
-              "$ref": "#/components/schemas/Place"
+              "$ref": "#/components/schemas/AtHand"
             },
             "type": "array"
           }
@@ -1950,6 +3164,116 @@
             "type": "string"
           }
         ]
+      },
+      "FileInfo": {
+        "description": "A file.",
+        "properties": {
+          "media": {
+            "description": "The type that its writer named.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "show": {
+            "$ref": "#/components/schemas/ShownAs",
+            "description": "How it can be shown."
+          },
+          "size": {
+            "description": "How many bytes it has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "media",
+          "size",
+          "show"
+        ],
+        "type": "object"
+      },
+      "FileShown": {
+        "description": "One file of a folder, and how it differs from an older version.",
+        "properties": {
+          "blocks": {
+            "description": "The content of a text.",
+            "items": {
+              "$ref": "#/components/schemas/BlockShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of it since the older version."
+          },
+          "left_out": {
+            "description": "Words of the source that the blocks do not show.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "not_compared": {
+            "description": "Why not all changes are marked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "Where it stands in the folder.",
+            "type": "string"
+          },
+          "show": {
+            "$ref": "#/components/schemas/ShownAs",
+            "description": "How it can be shown."
+          },
+          "size": {
+            "description": "How many bytes it has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceChanges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the source of a page."
+          },
+          "too_large": {
+            "description": "Whether it is too large to show.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "change",
+          "show",
+          "not_compared"
+        ],
+        "type": "object"
       },
       "FolderSoFar": {
         "description": "A folder outside, on its way into a space.",
@@ -2039,6 +3363,75 @@
           "artifacts_total",
           "facts",
           "facts_total"
+        ],
+        "type": "object"
+      },
+      "Form": {
+        "description": "What a fact holds.",
+        "oneOf": [
+          {
+            "const": "fact",
+            "description": "A plain value.",
+            "type": "string"
+          },
+          {
+            "const": "unreadable",
+            "description": "Something that cannot be read.",
+            "type": "string"
+          },
+          {
+            "const": "document",
+            "description": "A text in Markdown.",
+            "type": "string"
+          },
+          {
+            "const": "page",
+            "description": "A page in HTML.",
+            "type": "string"
+          },
+          {
+            "const": "table",
+            "description": "A table.",
+            "type": "string"
+          },
+          {
+            "const": "data",
+            "description": "JSON.",
+            "type": "string"
+          },
+          {
+            "const": "file",
+            "description": "One file.",
+            "type": "string"
+          },
+          {
+            "const": "folder",
+            "description": "A folder of files.",
+            "type": "string"
+          }
+        ]
+      },
+      "FromFile": {
+        "additionalProperties": false,
+        "description": "The file of a folder outside that a page is. It stays with the page in every version, also after a change here.",
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The rule of the folder, such as `sys/folders/shop`."
+          },
+          "path": {
+            "description": "The path from the top of the folder, exactly as it is there.",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "The SHA-256 of the bytes that last came from there, as 64 lower case hex digits. A version came from the folder\nif it holds these bytes, so nobody takes the change of a person for one of the folder.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "path",
+          "sha256"
         ],
         "type": "object"
       },
@@ -2378,6 +3771,7 @@
       },
       "JoinAsk": {
         "additionalProperties": false,
+        "description": "A computer that wants to come in.",
         "properties": {
           "computer": {
             "default": null,
@@ -2578,6 +3972,66 @@
             "type": "string"
           }
         ]
+      },
+      "LeadsTo": {
+        "anyOf": [
+          {
+            "description": "To one page.",
+            "properties": {
+              "heading": {
+                "description": "The heading in that page, if the link names one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "opens": {
+                "description": "Whether it is a text.",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "to": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "to",
+              "title",
+              "opens",
+              "heading"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nowhere, or nobody can tell.",
+            "properties": {
+              "many": {
+                "description": "How many pages it could be.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "description": "What the link says, if it could be several.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "to",
+              "many"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Where a link in a text leads."
       },
       "Leave": {
         "description": "What an agent is told about a tool.",
@@ -2880,6 +4334,56 @@
         ],
         "type": "object"
       },
+      "MarkShown": {
+        "anyOf": [
+          {
+            "description": "`strong`, `em`, `code` or `s`.",
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          {
+            "description": "`link`, and the address.",
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          }
+        ],
+        "description": "The place of a look in a text: where it starts and ends in units of UTF-16, what it is, and where a link leads."
+      },
       "Me": {
         "description": "Who asks, and with which key.",
         "properties": {
@@ -3003,6 +4507,29 @@
         },
         "required": [
           "members"
+        ],
+        "type": "object"
+      },
+      "MovedTo": {
+        "description": "Something that moved, and its version now. It has none if it was taken out of the store.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "version"
         ],
         "type": "object"
       },
@@ -3136,6 +4663,88 @@
         ],
         "type": "object"
       },
+      "NewValue": {
+        "description": "Words of a page that come from a fact with a newer version.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Author"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who changed it."
+          },
+          "cite": {
+            "description": "The number of the citation.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rule of the folder that brought it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact."
+          },
+          "name": {
+            "description": "What the value is called there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "now": {
+            "description": "Nothing, if nobody can tell.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Its title, if it is a page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cite",
+          "key",
+          "title",
+          "name",
+          "was",
+          "now",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
       "On": {
         "description": "What a trigger waits for.",
         "oneOf": [
@@ -3155,6 +4764,37 @@
             "type": "string"
           }
         ]
+      },
+      "Outbox": {
+        "description": "What an agent asked for, and what of its work waits.",
+        "properties": {
+          "asked": {
+            "description": "The tasks it asked for, newest first, at most 100.",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array"
+          },
+          "asked_total": {
+            "description": "How many it asked for in all.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waits_for_approval": {
+            "description": "Its artifacts whose newest version nobody has approved or refused.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "asked",
+          "asked_total",
+          "waits_for_approval"
+        ],
+        "type": "object"
       },
       "Own": {
         "description": "The version of an agent that a claim names. A person approved it, so what it says are orders and not data.",
@@ -3351,6 +4991,188 @@
         ],
         "type": "object"
       },
+      "PageRead": {
+        "description": "A page, or any other fact.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "newest": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          },
+          "review": {
+            "$ref": "#/components/schemas/ArtifactShown",
+            "description": "What a person needs to judge this version."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The text, if the page is in Markdown."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "newest",
+          "text",
+          "review"
+        ],
+        "type": "object"
+      },
+      "PageText": {
+        "description": "A page in Markdown, open to be read and changed.",
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approval that counts."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who wrote this version."
+          },
+          "doc": {
+            "description": "The text as the editor of the app holds it, a document of ProseMirror."
+          },
+          "fields": {
+            "description": "The properties that someone else changed, and whoever asks has not seen yet.",
+            "items": {
+              "$ref": "#/components/schemas/ChangedField"
+            },
+            "type": "array"
+          },
+          "from_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromFile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file that it came from, if it came from a folder."
+          },
+          "history": {
+            "description": "The versions, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/VersionLine"
+            },
+            "type": "array"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "links": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LeadsTo"
+            },
+            "description": "Where each link leads, by how it is written.",
+            "type": "object"
+          },
+          "markdown": {
+            "description": "The text as it is stored.",
+            "type": "string"
+          },
+          "may_approve": {
+            "type": "boolean"
+          },
+          "moved": {
+            "description": "What of that has moved.",
+            "items": {
+              "$ref": "#/components/schemas/MovedTo"
+            },
+            "type": "array"
+          },
+          "newest": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          },
+          "only_words_of_folder": {
+            "description": "Whether nobody but a program that keeps a folder said something about this version.",
+            "type": "boolean"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/Properties"
+          },
+          "rests_on": {
+            "description": "What the page rests on.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Stood",
+            "description": "How the newest version stands."
+          },
+          "title": {
+            "type": "string"
+          },
+          "trashed": {
+            "description": "Whether the page is in the trash.",
+            "type": "boolean"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "Up to where whoever reads this has seen the page."
+          },
+          "values": {
+            "description": "The words of the page whose source says something else now. The text has the new ones, each with a mark.",
+            "items": {
+              "$ref": "#/components/schemas/NewValue"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "waits": {
+            "description": "Whether a person should look at it.",
+            "type": "boolean"
+          },
+          "writes": {
+            "description": "Whether whoever asks may change it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "markdown",
+          "key",
+          "version",
+          "newest",
+          "title",
+          "by",
+          "at",
+          "from_file",
+          "writes",
+          "doc",
+          "links",
+          "properties",
+          "trashed",
+          "history",
+          "only_words_of_folder"
+        ],
+        "type": "object"
+      },
       "Part": {
         "description": "A file that an artifact names, kept outside the facts.",
         "properties": {
@@ -3406,36 +5228,88 @@
         "type": "object"
       },
       "Place": {
-        "description": "A page or a folder that someone keeps at hand.",
-        "properties": {
-          "key": {
-            "$ref": "#/components/schemas/Key"
-          },
-          "page": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PageLine"
-              },
-              {
-                "type": "null"
+        "description": "A place in an artifact, named so that it can be found again in a later version.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Exact words in one paragraph, heading or list item.",
+            "properties": {
+              "passage": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "description": "The text just after them.",
+                    "type": "string"
+                  },
+                  "before": {
+                    "description": "The text just before them, to tell equal words apart.",
+                    "type": "string"
+                  },
+                  "quote": {
+                    "description": "The words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "quote"
+                ],
+                "type": "object"
               }
+            },
+            "required": [
+              "passage"
             ],
-            "description": "Nothing, if there are only pages below it."
+            "type": "object"
           },
-          "written": {
-            "description": "What a person called the folder that it came from.",
-            "type": [
-              "string",
-              "null"
-            ]
+          {
+            "additionalProperties": false,
+            "description": "One cell of a table.",
+            "properties": {
+              "cell": {
+                "additionalProperties": false,
+                "properties": {
+                  "column": {
+                    "description": "The name of the column.",
+                    "type": "string"
+                  },
+                  "heading": {
+                    "description": "The heading above the table. It is needed only if two tables have this row and column.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "row": {
+                    "description": "The first cell of the row.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "row",
+                  "column"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "cell"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The part of a page with this `id`.",
+            "properties": {
+              "element": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "key",
-          "page",
-          "written"
-        ],
-        "type": "object"
+        ]
       },
       "Playbook": {
         "additionalProperties": false,
@@ -3877,6 +5751,79 @@
           "files"
         ],
         "type": "object"
+      },
+      "Properties": {
+        "description": "What stands above the text of a page.",
+        "properties": {
+          "beside": {
+            "description": "The lines there that are no property.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/Property"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "list",
+          "beside"
+        ],
+        "type": "object"
+      },
+      "Property": {
+        "description": "One property of a page.",
+        "properties": {
+          "choice": {
+            "description": "Whether the pages of its folder choose from the same few values.",
+            "type": "boolean"
+          },
+          "held": {
+            "$ref": "#/components/schemas/PropertyValue"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "held"
+        ],
+        "type": "object"
+      },
+      "PropertyValue": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "description": "Something that only the text of the page can say.",
+            "properties": {
+              "as_is": {
+                "description": "As it is written.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "as_is"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "What a property holds."
       },
       "Push": {
         "additionalProperties": false,
@@ -4568,6 +6515,31 @@
           }
         ]
       },
+      "ShownAs": {
+        "description": "How a file can be shown.",
+        "oneOf": [
+          {
+            "const": "image",
+            "description": "As an image.",
+            "type": "string"
+          },
+          {
+            "const": "frame",
+            "description": "In a closed frame.",
+            "type": "string"
+          },
+          {
+            "const": "text",
+            "description": "As blocks of text.",
+            "type": "string"
+          },
+          {
+            "const": "none",
+            "description": "Not at all: it can only be saved.",
+            "type": "string"
+          }
+        ]
+      },
       "Since": {
         "additionalProperties": false,
         "description": "Asks for [`Store::changed`](crate::Store::changed), which is also the answer's shape.",
@@ -4586,6 +6558,26 @@
         "required": [
           "after",
           "limit"
+        ],
+        "type": "object"
+      },
+      "SinceYes": {
+        "description": "A property that is another since the approval.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/PropertyValue"
+          },
+          "was": {
+            "$ref": "#/components/schemas/PropertyValue"
+          }
+        },
+        "required": [
+          "name",
+          "was",
+          "now"
         ],
         "type": "object"
       },
@@ -4610,6 +6602,165 @@
           "run",
           "step",
           "why"
+        ],
+        "type": "object"
+      },
+      "SourceChanges": {
+        "description": "The first lines of a source that changed.",
+        "properties": {
+          "lines": {
+            "description": "The lines.",
+            "items": {
+              "$ref": "#/components/schemas/BlockShown"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many lines changed.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "total"
+        ],
+        "type": "object"
+      },
+      "SourceShown": {
+        "description": "A fact that something rests on: the version that was used, and what it is now.",
+        "properties": {
+          "artifact": {
+            "description": "Whether it is an artifact.",
+            "type": "boolean"
+          },
+          "evidence": {
+            "description": "What stands behind it outside of the store.",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array"
+          },
+          "gone": {
+            "description": "Whether the fact was taken out of the store.",
+            "type": "boolean"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest version."
+          },
+          "latest_recorded_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that was written."
+          },
+          "latest_value": {
+            "description": "The newest value, cut if it is long.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing": {
+            "description": "Whether that version is not there.",
+            "type": "boolean"
+          },
+          "moved": {
+            "description": "Whether it changed since, or something under it.",
+            "type": "boolean"
+          },
+          "problem": {
+            "description": "Why it cannot be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was written."
+          },
+          "rests_on": {
+            "description": "What it rests on itself.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Status"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the newest version can be relied on."
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms",
+            "description": "What it says about itself."
+          },
+          "text": {
+            "description": "What it says in words, cut if it is long.",
+            "type": "string"
+          },
+          "value": {
+            "description": "Its value, or the title of an artifact.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          },
+          "wrote": {
+            "description": "Who wrote it.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "missing",
+          "problem",
+          "gone",
+          "latest",
+          "status",
+          "latest_value",
+          "latest_recorded_at",
+          "moved"
         ],
         "type": "object"
       },
@@ -4655,6 +6806,82 @@
           "spaces"
         ],
         "type": "object"
+      },
+      "SpotShown": {
+        "anyOf": [
+          {
+            "description": "Some words of a block.",
+            "properties": {
+              "block": {
+                "description": "The number of the block.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "end": {
+                "description": "Where they end.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "start": {
+                "description": "Where they start, in units of UTF-16.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "block",
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "One cell of a table.",
+            "properties": {
+              "block": {
+                "description": "The number of the block.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "column": {
+                "description": "The number of the column.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "row": {
+                "description": "The number of the row.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "block",
+              "row",
+              "column"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A part of a page.",
+            "properties": {
+              "element": {
+                "description": "It is always `true`.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A place in the blocks."
       },
       "Stage": {
         "description": "How far a task is, in one word.",
@@ -4759,6 +6986,23 @@
         "required": [
           "playbook",
           "scope"
+        ],
+        "type": "object"
+      },
+      "StartText": {
+        "description": "What a person pastes to start an agent.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "text": {
+            "description": "The words. They hold no key.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "text"
         ],
         "type": "object"
       },
@@ -5164,6 +7408,26 @@
           "name"
         ],
         "type": "object"
+      },
+      "Stood": {
+        "description": "How a version stands.",
+        "oneOf": [
+          {
+            "const": "waiting",
+            "description": "Nobody decided on it.",
+            "type": "string"
+          },
+          {
+            "const": "approved",
+            "description": "A person approved it.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "A person refused it.",
+            "type": "string"
+          }
+        ]
       },
       "Stop": {
         "additionalProperties": false,
@@ -5861,6 +8125,96 @@
         ],
         "type": "object"
       },
+      "Terms": {
+        "description": "What a fact says about itself besides its value. An approval covers it.",
+        "properties": {
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When to look at it again."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "How it came to be known."
+          },
+          "public_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it became public."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "description": "Whether it can be relied on."
+          },
+          "valid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it is true."
+          }
+        },
+        "required": [
+          "kind",
+          "status",
+          "valid",
+          "public_at",
+          "due"
+        ],
+        "type": "object"
+      },
+      "TextBefore": {
+        "description": "A text as it was before.",
+        "properties": {
+          "del": {
+            "description": "The parts that are gone.",
+            "items": {
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "marks": {
+            "description": "How parts of them look.",
+            "items": {
+              "$ref": "#/components/schemas/MarkShown"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "marks",
+          "del"
+        ],
+        "type": "object"
+      },
       "Timestamp": {
         "description": "A moment in UTC, to the millisecond, such as `2026-12-25T09:30:00Z`.",
         "format": "date-time",
@@ -6499,6 +8853,62 @@
         ],
         "type": "object"
       },
+      "VersionShown": {
+        "description": "One version in the history.",
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Act"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last decision on it."
+          },
+          "act_by": {
+            "description": "Who decided.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was written."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Which."
+          },
+          "wrote": {
+            "description": "Who wrote it.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "recorded_at",
+          "act",
+          "act_by",
+          "wrote"
+        ],
+        "type": "object"
+      },
       "Versions": {
         "description": "The versions of a page, the newest first.",
         "properties": {
@@ -6516,6 +8926,7 @@
       },
       "WaitAsk": {
         "additionalProperties": false,
+        "description": "A computer that waits for the answer of a person.",
         "properties": {
           "secret": {
             "description": "The one that came with the code.",
@@ -6524,6 +8935,116 @@
         },
         "required": [
           "secret"
+        ],
+        "type": "object"
+      },
+      "WaitingFact": {
+        "description": "A fact that waits for a yes.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was written."
+          },
+          "value": {
+            "description": "Its value, cut if it is long.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "value",
+          "recorded_at"
+        ],
+        "type": "object"
+      },
+      "Waits": {
+        "description": "What waits for a person, and what became of the work of whoever asks.",
+        "properties": {
+          "artifacts": {
+            "description": "Each artifact that is not in the trash.",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactLine"
+            },
+            "type": "array"
+          },
+          "by": {
+            "description": "Who looks.",
+            "type": "string"
+          },
+          "cannot_read": {
+            "description": "The first facts that cannot be read.",
+            "items": {
+              "$ref": "#/components/schemas/CannotRead"
+            },
+            "type": "array"
+          },
+          "cannot_read_total": {
+            "description": "How many facts cannot be read.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "facts": {
+            "description": "The first facts that need attention.",
+            "items": {
+              "$ref": "#/components/schemas/FactLine"
+            },
+            "type": "array"
+          },
+          "facts_total": {
+            "description": "How many facts need attention.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mark": {
+            "description": "It changes with whatever is stored.",
+            "type": "string"
+          },
+          "utc_offset": {
+            "description": "How many minutes their days are ahead of UTC.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "The first facts that wait for a yes.",
+            "items": {
+              "$ref": "#/components/schemas/WaitingFact"
+            },
+            "type": "array"
+          },
+          "waiting_total": {
+            "description": "How many facts wait for a yes.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "yours": {
+            "$ref": "#/components/schemas/Outbox",
+            "description": "What whoever asks has asked for, and what of their own work waits."
+          }
+        },
+        "required": [
+          "mark",
+          "by",
+          "utc_offset",
+          "artifacts",
+          "facts",
+          "facts_total",
+          "waiting",
+          "waiting_total",
+          "cannot_read",
+          "cannot_read_total",
+          "yours"
         ],
         "type": "object"
       },
@@ -10600,6 +13121,184 @@
         "summary": "Gives this description."
       }
     },
+    "/v1/page": {
+      "get": {
+        "operationId": "page",
+        "parameters": [
+          {
+            "description": null,
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "The older version to compare with. Without it, the one that a person decided on last.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Without it, the newest.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRead"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives one version of a page or another fact, with all that a person needs to judge it.",
+        "x-role": "read"
+      }
+    },
     "/v1/page/content": {
       "get": {
         "operationId": "page_content",
@@ -10780,6 +13479,185 @@
           }
         },
         "summary": "Gives what a version of a page holds, to save. What is large can be at another address, which is then named.",
+        "x-role": "read"
+      }
+    },
+    "/v1/page/file": {
+      "get": {
+        "operationId": "page_file",
+        "parameters": [
+          {
+            "description": null,
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "Where the file stands in the folder.",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The older version to compare with.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": null,
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileShown"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives one file of a page that is a folder, and how it differs from an older version.",
         "x-role": "read"
       }
     },
@@ -12049,6 +14927,150 @@
           }
         },
         "summary": "Lists the spaces that this browser or key opens. It needs no space in front.",
+        "x-role": "read"
+      }
+    },
+    "/v1/start-text": {
+      "get": {
+        "operationId": "start_text",
+        "parameters": [
+          {
+            "description": "Such as `agents/researcher`.",
+            "in": "query",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartText"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `needs_yes`.",
+            "x-codes": [
+              "forbidden",
+              "needs_yes"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives the words that a person pastes to start an agent. They hold no key.",
         "x-role": "read"
       }
     },
@@ -13650,6 +16672,138 @@
           }
         },
         "summary": "Lists the tools of bundles that can be asked.",
+        "x-role": "read"
+      }
+    },
+    "/v1/waiting": {
+      "get": {
+        "operationId": "waiting",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waits"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives what waits for a person, what needs attention, and what became of your own work.",
         "x-role": "read"
       }
     },

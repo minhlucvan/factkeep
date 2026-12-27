@@ -186,7 +186,7 @@ async fn start_text(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Value> {
+) -> Answered<app::StartText> {
     let address = space::address(&server, request.headers(), &caller.key.workspace);
     let ask = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);

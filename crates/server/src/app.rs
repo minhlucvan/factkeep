@@ -146,7 +146,7 @@ pub(crate) fn agents(server: &Server, caller: &Caller, desk: &Desk<Guarded>) -> 
     let with_a_key = || good.iter().filter(|line| line.is_agent());
     let by_hand: BTreeSet<&str> =
         with_a_key().filter(|line| line.parent.is_none()).map(|line| line.name.as_str()).collect();
-    let mut agents = known;
+    let mut agents: Vec<Value> = known.into_iter().map(|one| json!(one)).collect();
     let named: BTreeSet<String> =
         agents.iter().filter_map(|agent| Some(agent["key"].as_str()?.to_owned())).collect();
     // Whoever works or has a key, without a description of itself. One who works may also be a person.
@@ -443,10 +443,20 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
     Ok(json!({"key": keys.end(id)?}))
 }
 
-#[derive(Deserialize)]
+/// Which agent shall start.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct StartAsk {
+    /// Such as `agents/researcher`.
     agent: Key,
+}
+
+/// What a person pastes to start an agent.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct StartText {
+    agent: Key,
+    /// The words. They hold no key.
+    text: String,
 }
 
 /// The text that a person pastes to start an agent. It holds no key.
@@ -455,12 +465,12 @@ pub(crate) fn start_text(
     caller: &Caller,
     StartAsk { agent }: &StartAsk,
     address: &str,
-) -> Result<Value, Refused> {
+) -> Result<StartText, Refused> {
     let name = agent.as_str().strip_prefix("agents/").ok_or_else(|| {
         Refused::invalid(format!("`{agent}` is not the name of an agent: use one such as agents/researcher"))
     })?;
     login::has_a_yes(server, caller, agent)?;
-    Ok(json!({"agent": agent, "text": start::agent(address, name)}))
+    Ok(StartText { agent: agent.clone(), text: start::agent(address, name) })
 }
 
 /// Everyone who has a good key.

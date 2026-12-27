@@ -17,6 +17,7 @@ mod http;
 mod quoted;
 mod seal;
 mod server;
+mod shapes;
 mod view;
 
 use std::net::{Ipv4Addr, SocketAddr};
@@ -41,6 +42,7 @@ pub use quoted::{New, quoted, renew, with_new};
 pub use seal::SealError;
 use seal::{Seal, Trust};
 use server::Door;
+pub use shapes::{ArtifactShown, FileShown, Form, Home, Standings, Stood};
 
 /// How to start the app.
 #[derive(Clone, Debug)]

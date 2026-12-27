@@ -13,6 +13,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
 use factkeep_contract::{Changed, Committed};
+use factkeep_review::FileShown;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, Beginning, Board, BoardAsk, ClaimAsk, GiveUp, Inbox, Line, PlaybookLine,
     PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine, RunList, RunStory,
@@ -23,7 +24,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use crate::api::actions::{Did, work};
 use crate::api::reads::{pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
-use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown};
+use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown, StartAsk, StartText};
 use crate::caller::Caller;
 use crate::editor::Versions;
 use crate::favourites::Favourites;
@@ -400,6 +401,48 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_questions",
             "Lists the questions under a page, the newest first.",
             || get(read_people::questions),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::PageAsk>),
+        gives: json::<pages::PageRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page",
+            "page",
+            "Gives one version of a page or another fact, with all that a person needs to judge it.",
+            || get(pages::page),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::FileOfPage>),
+        gives: json::<FileShown>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/file",
+            "page_file",
+            "Gives one file of a page that is a folder, and how it differs from an older version.",
+            || get(pages::file),
+        )
+    },
+    Route {
+        gives: json::<pages::Waits>(),
+        ..Route::read(
+            "/v1/waiting",
+            "waiting",
+            "Gives what waits for a person, what needs attention, and what became of your own work.",
+            || get(pages::waiting),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<StartAsk>),
+        gives: json::<StartText>(),
+        refuses: &[(403, "needs_yes")],
+        ..Route::read(
+            "/v1/start-text",
+            "start_text",
+            "Gives the words that a person pastes to start an agent. They hold no key.",
+            || get(pages::start_text),
         )
     },
     Route {

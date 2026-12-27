@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, Author, Body, Key, Record, Timestamp, Version};
+use factkeep_contract::{Artifact, At, Author, Body, FromFile, Key, Record, Timestamp, Version};
 use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
 use factkeep_team::Error;
 use factkeep_team::shapes::{Made, Push, Role};
@@ -14,9 +14,9 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::collection::{repeated, told as told_value};
-use crate::holds;
-use crate::listing::{is_listed, leads};
+use crate::collection::{PropertyValue, repeated, told as told_value};
+use crate::holds::{self, Holds};
+use crate::listing::{LeadsTo, is_listed, leads};
 use crate::refused::Refused;
 use crate::routes::may_write;
 
@@ -26,7 +26,7 @@ pub(crate) const TRIES: usize = 20;
 const AT_ONCE: u64 = 10 * 60_000;
 
 /// The page at one version, or the newest one.
-pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<Value, Refused> {
+pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<Opened, Refused> {
     let key = field(query, "key").unwrap_or_default();
     let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
     let version = field(query, "version").map(|version| version.parse().map(Version));
@@ -39,21 +39,93 @@ pub(crate) fn opened(
     caller: &Caller,
     key: &Key,
     version: Option<Version>,
-) -> Result<Value, Refused> {
+) -> Result<Opened, Refused> {
     let history = history(caller, key)?;
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
-    let mut page = shown(caller, at(&history, version.unwrap_or(newest))?, newest)?;
-    page["trashed"] = is_trashed(at(&history, newest)?).into();
-    let brought = holds::folders(caller, &history)?;
-    page["history"] = json!(told(&history, &brought));
     let record = at(&history, version.unwrap_or(newest))?;
-    let from = Artifact::read(&record.fact).and_then(Result::ok).and_then(|artifact| artifact.from_file);
-    let is_only = from.is_some_and(|from| record.fact.text == from.words());
-    page["only_words_of_folder"] = (is_only && brought.contains_key(&record.version)).into();
-    if page["version"] == page["newest"] && page["trashed"] == false {
-        holds::add(server, caller, &history, &brought, &mut page)?;
-    }
-    Ok(page)
+    let mut shown = shown(caller, record, newest)?;
+    let brought = holds::folders(caller, &history)?;
+    let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
+    let trashed = is_trashed(at(&history, newest)?);
+    let holds = if shown.version == newest && !trashed {
+        holds::add(server, caller, &history, &brought, &mut shown.doc)?
+    } else {
+        None
+    };
+    Ok(Opened {
+        shown,
+        trashed,
+        history: told(&history, &brought),
+        only_words_of_folder: is_only && brought.contains_key(&record.version),
+        holds,
+    })
+}
+
+/// The same page, with its text as it is stored.
+pub(crate) fn with_text(
+    server: &Server,
+    caller: &Caller,
+    key: &Key,
+    version: Version,
+) -> Result<(String, Opened), Refused> {
+    let (_, text) = page(at(&history(caller, key)?, version)?)?;
+    Ok((text, opened(server, caller, key, Some(version))?))
+}
+
+/// A page in Markdown, open to be read and changed.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Opened {
+    #[serde(flatten)]
+    pub(crate) shown: Shown,
+    /// Whether the page is in the trash.
+    trashed: bool,
+    /// The versions, the newest first.
+    history: Vec<VersionLine>,
+    /// Whether nobody but a program that keeps a folder said something about this version.
+    only_words_of_folder: bool,
+    /// What still holds. Only the newest version of a page that is not in the trash has it.
+    #[serde(flatten)]
+    holds: Option<Holds>,
+}
+
+/// One version of a page in Markdown.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Shown {
+    key: Key,
+    version: Version,
+    /// The newest version.
+    pub(crate) newest: Version,
+    title: String,
+    /// Who wrote this version.
+    by: Author,
+    at: Timestamp,
+    /// The file that it came from, if it came from a folder.
+    from_file: Option<FromFile>,
+    /// Whether whoever asks may change it.
+    writes: bool,
+    /// The text as the editor of the app holds it, a document of ProseMirror.
+    doc: Value,
+    /// Where each link leads, by how it is written.
+    links: BTreeMap<String, LeadsTo>,
+    properties: Properties,
+}
+
+/// What stands above the text of a page.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Properties {
+    list: Vec<Property>,
+    /// The lines there that are no property.
+    beside: Vec<String>,
+}
+
+/// One property of a page.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Property {
+    name: String,
+    held: PropertyValue,
+    /// Whether the pages of its folder choose from the same few values.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    choice: bool,
 }
 
 fn is_trashed(record: &Record) -> bool {
@@ -77,16 +149,21 @@ pub(crate) struct Back {
 }
 
 /// Takes a page out of the trash, as a new version.
-pub(crate) fn back(server: &Server, caller: &Caller, ask: &Back) -> Result<Value, Refused> {
+pub(crate) fn back(server: &Server, caller: &Caller, ask: &Back) -> Result<Opened, Refused> {
     turn(server, caller, ask, false)
 }
 
 /// Moves a page to the trash, as a new version. If it is a file of a folder, the program there moves that file too.
-pub(crate) fn trash(server: &Server, caller: &Caller, ask: &Back) -> Result<Value, Refused> {
+pub(crate) fn trash(server: &Server, caller: &Caller, ask: &Back) -> Result<Opened, Refused> {
     turn(server, caller, ask, true)
 }
 
-fn turn(server: &Server, caller: &Caller, Back { key, saw }: &Back, trashed: bool) -> Result<Value, Refused> {
+fn turn(
+    server: &Server,
+    caller: &Caller,
+    Back { key, saw }: &Back,
+    trashed: bool,
+) -> Result<Opened, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let history = history(caller, key)?;
@@ -259,7 +336,8 @@ pub(crate) fn write(
     }
 }
 
-fn answer(mut page: Value, written: bool, joined: bool) -> Value {
+fn answer(page: Shown, written: bool, joined: bool) -> Value {
+    let mut page = json!(page);
     page["written"] = written.into();
     page["joined"] = joined.into();
     page
@@ -312,7 +390,7 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
     }
 }
 
-fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Value, Refused> {
+fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Refused> {
     let (artifact, text) = page(record)?;
     let mut links = leads(caller, &record.key, &artifact, &text)?;
     let properties = fields(&text);
@@ -324,26 +402,26 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Value, Ref
         };
         // Each value is read alone, so none can change what another one says.
         for word in words.iter().filter(|word| word.contains("[[")) {
-            if let (Some(links), Value::Object(more)) =
-                (links.as_object_mut(), leads(caller, &record.key, &artifact, word)?)
-            {
-                links.extend(more);
-            }
+            links.extend(leads(caller, &record.key, &artifact, word)?);
         }
     }
     let repeated = repeated(caller, &record.key, &properties)?;
-    let list = properties.iter().map(|field| {
-        let mut told = json!({"name": field.name, "held": told_value(&field.held)});
-        if repeated.contains(&field.name) {
-            told["choice"] = true.into();
-        }
-        told
+    let list = properties.iter().map(|field| Property {
+        name: field.name.clone(),
+        held: told_value(&field.held),
+        choice: repeated.contains(&field.name),
     });
-    let properties = json!({"list": list.collect::<Vec<_>>(), "beside": beside_fields(&text)});
-    Ok(json!({
-        "key": record.key, "version": record.version, "newest": newest, "title": artifact.title,
-        "by": record.by, "at": record.recorded_at, "from_file": artifact.from_file,
-        "writes": caller.who.role >= Role::Work, "doc": to_editor(&text), "links": links,
-        "properties": properties,
-    }))
+    Ok(Shown {
+        key: record.key.clone(),
+        version: record.version,
+        newest,
+        by: record.by.clone(),
+        at: record.recorded_at,
+        writes: caller.who.role >= Role::Work,
+        doc: to_editor(&text),
+        links,
+        properties: Properties { list: list.collect(), beside: beside_fields(&text) },
+        title: artifact.title,
+        from_file: artifact.from_file,
+    })
 }

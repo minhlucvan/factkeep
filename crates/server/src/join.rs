@@ -238,6 +238,7 @@ async fn little<T: DeserializeOwned>(server: &Server, sent: Body) -> Result<T, R
         .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
 }
 
+/// A computer that wants to come in.
 #[derive(JsonSchema, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct JoinAsk {
@@ -267,6 +268,7 @@ pub(crate) async fn ask(State(server): State<Arc<Server>>, request: Request) -> 
     Ok(Json(Code { code, secret, ends_at, page: "/start" }))
 }
 
+/// A computer that waits for the answer of a person.
 #[derive(JsonSchema, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct WaitAsk {

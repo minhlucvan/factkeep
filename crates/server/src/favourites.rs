@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::Server;
 use crate::caller::Caller;
 use crate::keys::{Keys, failed};
-use crate::listing::{self, Place};
+use crate::listing::{self, AtHand};
 use crate::refused::Refused;
 
 /// So many stand at the side. A longer list helps nobody to find something.
@@ -62,7 +62,7 @@ fn own(caller: &Caller) -> Result<(), Refused> {
 /// What a person keeps at hand, in their own order.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct Favourites {
-    favourites: Vec<Place>,
+    favourites: Vec<AtHand>,
 }
 
 /// The favourites of whoever asks. What is not there now, such as a page in the trash, is left out and stays kept.

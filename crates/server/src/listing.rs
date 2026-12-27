@@ -157,12 +157,36 @@ pub(crate) struct CheckedBy {
 
 /// A page or a folder that someone keeps at hand.
 #[derive(JsonSchema, Serialize)]
-pub(crate) struct Place {
+pub(crate) struct AtHand {
     key: Key,
     /// Nothing, if there are only pages below it.
     page: Option<PageLine>,
     /// What a person called the folder that it came from.
     written: Option<String>,
+}
+
+/// Where a link in a text leads.
+#[derive(JsonSchema, Serialize)]
+#[serde(untagged)]
+pub(crate) enum LeadsTo {
+    /// To one page.
+    Page {
+        to: Key,
+        title: String,
+        /// Whether it is a text.
+        opens: bool,
+        /// The heading in that page, if the link names one.
+        heading: Option<String>,
+    },
+    /// Nowhere, or nobody can tell.
+    Nowhere {
+        to: (),
+        /// How many pages it could be.
+        many: usize,
+        /// What the link says, if it could be several.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
 }
 
 /// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
@@ -307,10 +331,15 @@ impl Listing {
 
 /// Where the links in a text lead that stands on this page, each by how it is written there. Only what this space lists
 /// is looked at, so a link to anything else is told like one to nothing.
-pub(crate) fn leads(caller: &Caller, key: &Key, page: &Artifact, text: &str) -> Result<Value, Refused> {
+pub(crate) fn leads(
+    caller: &Caller,
+    key: &Key,
+    page: &Artifact,
+    text: &str,
+) -> Result<BTreeMap<String, LeadsTo>, Refused> {
     let links = links(text);
     if links.is_empty() {
-        return Ok(json!({}));
+        return Ok(BTreeMap::new());
     }
     let from = Names::new(key, &page.title, page.from_file.as_ref());
     caller.workspace.listing.read(caller, |known| {
@@ -324,17 +353,24 @@ pub(crate) fn leads(caller: &Caller, key: &Key, page: &Artifact, text: &str) -> 
         };
         let mut places = BTreeMap::new();
         let told = links.iter().filter_map(|(written, link)| {
-            let to = |key: &Key, title: &str, opens: bool| json!({"to": key, "title": title, "opens": opens, "heading": link.heading});
+            let to = |key: &Key, title: &str, opens: bool| LeadsTo::Page {
+                to: key.clone(),
+                title: title.to_owned(),
+                opens,
+                heading: link.heading.as_ref().map(ToString::to_string),
+            };
             let told = match places.entry(link.place()).or_insert_with(|| find(link)) {
                 Leads::Here => to(key, &page.title, true),
                 Leads::To(key) => known.pages.get(key).map(|line| to(key, &line.title, line.opens))?,
-                Leads::Unclear(many) => json!({"to": null, "many": many, "name": link.name()}),
-                Leads::Nowhere if link.is_page => json!({"to": null, "many": 0}),
+                Leads::Unclear(many) => {
+                    LeadsTo::Nowhere { to: (), many: *many, name: Some(link.name().to_owned()) }
+                }
+                Leads::Nowhere if link.is_page => LeadsTo::Nowhere { to: (), many: 0, name: None },
                 Leads::Nowhere => return None,
             };
             Some((written.clone(), told))
         });
-        Value::Object(told.collect())
+        told.collect()
     })
 }
 
@@ -357,7 +393,7 @@ fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
 }
 
 /// These pages and folders as a list says them, in the same order. What is not there is left out.
-pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<Place>, Refused> {
+pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refused> {
     caller.workspace.listing.look(caller, |pages| {
         let line = |key: &Key| {
             let start = format!("{key}/");
@@ -369,7 +405,7 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<Place>, Refused
             let page = pages.get(key);
             let name = inside.and_then(|(below, line)| written(key.as_str(), below, line.path.as_deref()?));
             let is_there = page.is_some() || inside.is_some();
-            is_there.then(|| Place {
+            is_there.then(|| AtHand {
                 key: key.clone(),
                 page: page.map(Line::told),
                 written: name.map(str::to_owned),

@@ -124,6 +124,8 @@ fn no_agent_comes_in_before_a_yes() {
     prepare(&someone, "writer", 2, "Write in long sentences.");
     approve(&space, "agents/writer", 3).is(200);
     let pasted = space.server.post(&space.key, "/v1/start", &ask).is(200).json();
+    let read = space.server.with(&space.key, "GET", "/v1/start-text?agent=agents/writer", b"");
+    assert_eq!(read.is(200).json(), pasted);
     let pasted = pasted["text"].as_str().unwrap();
     assert!(pasted.contains("factkeep start agent writer") && !pasted.contains("fk_"), "{pasted}");
     assert!(pasted.contains(&format!("{}{}`", space.server.address, space.place)), "{pasted}");

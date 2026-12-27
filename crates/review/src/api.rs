@@ -160,10 +160,10 @@ impl<S: Store> Desk<S> {
             Some(Err(_)) => Err(Refusal::new(400, format!("`{name}` is not a version number"))),
         };
         match path {
-            "/api/home" => Ok(Answer::json(&desk.home().await?)),
-            "/api/artifact" => {
-                Ok(Answer::json(&desk.artifact(&key()?, version("version")?, version("since")?).await?))
-            }
+            "/api/home" => Ok(Answer::json(&json!(desk.home().await?))),
+            "/api/artifact" => Ok(Answer::json(&json!(
+                desk.artifact(&key()?, version("version")?, version("since")?).await?
+            ))),
             "/api/pulse" => {
                 let mark = match field(query, "key") {
                     Some(_) => desk.mark(&key()?).await?,
@@ -183,7 +183,7 @@ impl<S: Store> Desk<S> {
                 let missing = |name| move || Refusal::new(400, format!("the address has no {name}"));
                 let (path, seen) = (field(query, "path").ok_or_else(missing("path"))?, version("version")?);
                 let seen = seen.ok_or_else(missing("version"))?;
-                Ok(Answer::json(&desk.file(&key()?, seen, version("since")?, &path).await?))
+                Ok(Answer::json(&json!(desk.file(&key()?, seen, version("since")?, &path).await?)))
             }
             _ => Err(nothing()),
         }

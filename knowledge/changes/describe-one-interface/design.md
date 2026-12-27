@@ -102,6 +102,9 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 - **An unknown name** gives `unknown_name` with `name`, `kind` and `nearest`. Near means: the same after folding capitals and accents, or at most two letters away and at most a third of the word. Two letters that changed places count as one. It is one pure function, `nearest` in `crates/core`, and it comes from `describe-properties`. An unknown field of a request goes the same way, with the fields that the type has.
 - A property that a page does not have is a hint, and no refusal: see `describe-properties`.
 
+- **`page` has two parts:** `review` for any fact, with all that a person needs to judge one version, and `text` for a page in Markdown, with its words as they are stored, the form for the editor and what of it still holds. Both are made for the same version. The older pages had an address for each.
+- **`waiting`** gives what waits for a person, and in `yours` what became of the work of whoever asks.
+
 ## Marks for reads
 
 The `ETag` is a hash of the answer. The version of the page is not enough: a yes, a comment, a new title of a linked page and a moved source all change the answer and not the version.

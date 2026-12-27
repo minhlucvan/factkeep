@@ -170,6 +170,19 @@ test reads::the_runs_and_playbooks_are_read ... FAILED
 assertion `left == right` failed: HTTP/1.1 404 Not Found
 ```
 
+**3.2 Reads of pages.** The same command, before there was any code for them:
+
+```text
+test reads::what_a_page_was_and_who_made_it_is_read ... FAILED
+test reads::names_and_favourites_are_read ... FAILED
+test reads::a_page_is_read_and_a_yes_changes_its_mark ... FAILED
+test reads::what_waits_and_one_file_are_read ... FAILED
+test starting::no_agent_comes_in_before_a_yes ... FAILED
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+The check of the answers did not know lists of a fixed length (`prefixItems`, `minItems`, `maxItems`), and said so. It learned them with a test of its own.
+
 `protocol::a_new_field_disturbs_nobody` failed once with `Connection reset by peer`: its stand-in for a server closed before it had read the whole request. Now it reads all of it.
 
 ## Green
