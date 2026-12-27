@@ -173,7 +173,7 @@ A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, th
 
 **Rejected:** a rule that denies. Then the order of rules counts, and a right cannot be read off one line.
 
-**A move and types.** What a page is comes from its own word, else from the nearest page above it whose table names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after. The author of the types writes that call, after 3.4.
+**A move and types.** What a page is comes from its own word, else from the nearest page above it whose table names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after. The author of the types writes that call, after 3.4. It covers gates too: an approved page that does not fulfil the gate of its new place keeps its yes, and a person is told before what is missing. An agent is refused, else it could get a yes where nobody asks and then move the page in. This holds for all below the page that moves. Until that call is in, the program has no gates.
 
 A move writes no type into a page. That would be a new version for each page below, and would end every yes in it. The offer to write it is a step of its own, which says this.
 
