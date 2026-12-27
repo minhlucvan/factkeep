@@ -114,6 +114,54 @@ SQLite's own cutting is not enough: it misses `duong`, two signs of Japanese, an
 
 What gets worse: signs no longer count, so "C++" looks for words that begin with "c", and one or two letters inside a word are not found.
 
+## Facts that agents find over MCP
+
+**A plan, nothing of it is built.** Asked by the lead on 28 December, because agents mostly come over MCP. The checker measured `21314fd` with 5,000 pages, once and on a busy computer: one `find` takes about 0.2 seconds, and with 8 agents at it a person waits 156 ms for a page instead of 3.
+
+**Why it is slow.** `find` reads every fact of the space from the store with all that it rests on, does so a second time to see that nothing changed meanwhile, judges all of them, and then shows 20.
+
+**What it promises today, and who answers it then:**
+
+| Promise | From |
+| --- | --- |
+| Every word stands somewhere in the address, text, value (with the names of its fields), or evidence. Any part of a word counts, also one letter, and signs count: `20%`, `c++` | Index, new |
+| Every fact, also those that are no pages. Nothing that Factkeep keeps for itself, no views, nothing in the trash | Index, new |
+| Only this scope, only after this address, only writers with this in a name | Index, new |
+| In the order of the addresses, and how many there are | Index, new |
+| What nobody can read is named with its mistake | Index, there already |
+| Each row: value, version, status, writer, decision, every reason why it needs attention | **Store, as today**, for the rows shown and what they rest on |
+| All of it from one moment | Index and store at one commit |
+
+`status` and `kind` are no part of `find` over MCP. A server shows only the present there, so past views never come to this point. The command line reads its store by itself and stays as it is.
+
+**The page search cannot answer it.** It knows only pages, takes signs as spaces, finds one or two letters only at the start of a word, and stops at 200 different words. So `find` would lose hits. It stays the search of `/v1/find`, and both keep their answers.
+
+**How:**
+
+1. A new table `says` in `index.db`, one line for each fact that a list may show: text, value and evidence, prepared by `plain`, and the names of the writer. **The address is not in it**, so a move writes nothing here. It is compared beside, from `things`.
+2. A question goes through these lines and asks for each the function that `factkeep find` uses. It gives the addresses of the rows to show, and how many fit. So there is one rule and not two.
+3. The rows are read from the store **as of the commit of the index**. Such a reading is of one moment by itself, so nothing is read twice.
+4. If the index is behind for longer than the wait of 2.5, damaged or being built, `find` reads the whole space as today. It never says `behind`, because it never did.
+5. A scope inside `sys` goes the way of today too. That is rare, and these facts need no line.
+
+`crates/app` gets two things for this: the function that says what of a fact is searched, and one that gives the rows for some addresses at a commit, like a list and not like `get` (which adds the words of an approval, and refuses if one cannot be read). `crates/mcp` is given who answers `find`, as it is given the problems of a vault today. The rule stays there, and only the server knows an index.
+
+**A trial** in Python and plain SQLite, invented words, busy computer. It is the search for the addresses alone, without the rows:
+
+| | Reading each line | With groups of three letters | One save more | Size of `says` |
+| --- | --- | --- | --- | --- |
+| 5,000 facts of 2,900 letters | 7 to 19 ms | 0 to 16 ms | 0.03 ms | 21 MB |
+| 20,000 facts of 2,900 letters | 19 to 68 ms | 0 to 53 ms | 0.03 ms | 83 MB |
+| 20,000 facts of 9,600 letters | 36 to 227 ms | 0 to 226 ms | 0.06 ms | 204 MB |
+
+The groups help only if hardly anything has the word, and never with one or two letters. So we begin **without** them. What would change that: in our own build, one `find` in 20,000 facts takes more than 50 ms.
+
+The file gets larger by about the text of the space. That is the price, and 5.1 measures it with the first building. **Rejected: these texts in memory**, 83 MB for one space, and a server has many. **Rejected: only the places of 2.5 for the search of today.** Then a person waits no longer, but 64 agents share the same 15 answers a second.
+
+**What still reads the whole space:** `check`, because a reason can depend on the time of day and on every source, and `explain`, because it asks who rests on this fact, over all versions. Both take the line and the places of 2.5 now. Later 3.2 can answer who rests on a fact, and 3.3 most of `check`. Reading as of one commit, as in 3 above, would halve both at once, and is tried in 2.8.
+
+**Not known yet:** whether a row can look different if fewer facts were read beside it. A link to an address where several facts stood is the case to fear. The comparison in 2.7 decides it, and if it finds one, the rows are wrong and not the comparison.
+
 ## Links and sources
 
 - **By name.** We store under which words a link is looked for, not where it leads. For "who links here" we take the links with one of the names of this page, and ask the rule that readers use (`Link::leads`) for each. So nothing must be repaired when a page comes, goes or gets another title. **Rejected: store where it leads.** One new title could change thousands of lines.

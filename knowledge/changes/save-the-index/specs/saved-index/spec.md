@@ -103,6 +103,33 @@ The index knows only the newest state. A read as of a date or public by a date M
 - **WHEN** someone asks which pages linked here as of June
 - **THEN** it is refused, and the refusal says that links are only known for now and how to read a page as of June
 
+### Requirement: Facts that agents find stay the same
+What an agent finds over MCP SHALL be the same with the index and without it: the same facts in the same order, each with the same content, reasons and decision, the same number of others, and the same facts that cannot be read. The answer MUST be from one moment. If the index cannot answer, the facts themselves SHALL, and the agent MUST NOT be refused for it.
+
+#### Scenario: Any question is asked twice
+- **GIVEN** a space with pages, values, sources, approvals, refusals, moves and trash, in any order
+- **WHEN** an agent finds with any words, scope, writer, limit and `after`, once with the index and once without
+- **THEN** both answers are the same, letter by letter
+
+#### Scenario: Words that the page search does not know
+- **GIVEN** a fact that is no page, with the value `20%`, a field `monthly_cost` and a source `invoice-7.pdf`
+- **WHEN** an agent finds `20%`, `y_c`, `7.p` or a single letter in the middle of a word
+- **THEN** the fact is found each time
+
+#### Scenario: A source changes, and not the fact
+- **GIVEN** a total that rests on a price
+- **WHEN** the price changes, and an agent finds the total
+- **THEN** the row says that the price moved
+
+#### Scenario: A commit lands during the question
+- **WHEN** one commit changes `a` and adds `b` while an agent finds both
+- **THEN** the answer holds the old `a` alone, or the new `a` with `b`
+
+#### Scenario: An agent finds while the index is built
+- **GIVEN** a space whose index is not whole yet, or damaged
+- **WHEN** an agent finds a fact over MCP
+- **THEN** it gets the same answer as always, only later
+
 ### Requirement: The right to read is checked at each read
 A read from the index SHALL be let in by the same check as a read from the store, each time. The index of a space MUST NOT hold anything of another space. What Factkeep keeps for itself, such as a draft that waits for a yes, MUST NOT be in a list, a search, a link or a count.
 
