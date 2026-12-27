@@ -218,6 +218,38 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 - **Faults on purpose:** 7, and all were caught: typing alone lets it in, "No" lets it in, a wrong code is not said, a refusal is not said, the tick is not said, and the keyboard lost with a stage or with the tick.
 - **A fault of the walk, mended:** it measured the width while the list at the side was still folding away.
 
+## Today and the journal (2.3)
+
+`/today` and `/journal` come from the new app now. They read `/v1/today` and `/v1/journal` of `describe-one-interface` (ccfa40c), and "I have seen these" is the act `page.seen`. The first load is 139,730 bytes packed, of 200,000.
+
+**Red:**
+
+- The words of each line, and what one folder brought in several parts, were tested before they were written: `entries.test.ts` and `rows.test.ts` failed with "Cannot find module".
+- The walk `today` was changed first and run on the old pages: "what needs a yes, what agents ask and what is new stand apart — Cannot read properties of undefined".
+- The shapes: `day`, then `journal`, "The server says …  left: nothing". It also showed that the pages in favourites, places and finds have an `id` now.
+- After the first look at the pictures: the name of an agent stood below its question and not beside it. The walk failed on that before it was mended.
+
+**Green:** all walks together, trial included: 62 passed, 0 failed, and the two with 5,000 pages and 10,000 tasks. New are two in `walk/day.rs`. They hold:
+
+- name, role and state on both pages, the order of the keyboard, and where it is after "I have seen these" and after a choice in "Filter",
+- news that come by themselves, and the same sign for a page here and at the side,
+- 4.5 to 1 or more for each word, in light and dark, at 1130 and 375 pixels, also with letters twice as large.
+
+The walk `today` holds the rest, and that the keyboard goes on with the first new line after "Show older". The walk `journey` holds that Today and the journal say the same number of pages for the same folder. They once said 173 and 174.
+
+`cargo xtask verify`, with the built files of this branch: "verify passed", 2281 passed, 0 failed, 396 ignored, specs "36 passed, 0 failed".
+
+**What the older walks ask is the same.** They look for the new words. Three steps needed an old page and used the journal for it: they use Trash or Start now.
+
+**Faults on purpose:** 9, one at a time, and all were caught: a part without its name, the keyboard lost after each of two presses, news that stay after they were seen, a grey that is too light, another sign than that of the page, a filter without its name, a filter that shows everyone, and a draft that does not say where it goes. The last one was caught by a test of the words. Two first did not build, and were put in again in another way.
+
+**Known differences from the approved design:**
+
+- In most lines the name begins the sentence and does not stand at the right, because `team-day` promises a sentence of who did what.
+- A line does not say which value changed in a page. The server would have to read two versions of each.
+- Today has "New task", as `team-day` promises, "Set up this space" in a new space, and "I have seen these".
+- The journal has no "New", "By kind", "Sort", "Group" or "Properties": nobody writes there, and the server gives it by time only.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

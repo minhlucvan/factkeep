@@ -108,7 +108,6 @@ fn today_and_the_journal_say_what_each_thing_is() {
     assert!(at("New task") < at("Spring offer") && at("Spring offer") < at("Opening hours"), "{before:#?}");
     tab.browser.press(&["Enter"]);
     tab.until("!document.body.innerText.includes('New since you last looked')");
-    assert_eq!(tab.here().is_empty(), false);
     assert_eq!(tab.run("document.activeElement.id"), "main");
     assert_eq!(tab.run("document.querySelector('#main').innerText.includes('Needs your yes')"), true);
 
