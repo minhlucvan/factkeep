@@ -75,6 +75,13 @@ fn differences(built: &Files, fresh: &Files) -> Vec<String> {
 
 fn build(root: &Path) -> Result<Files, String> {
     step(root, "app types", "web/node_modules/.bin/tsc", &["--noEmit", "--project", "web"])?;
+    // Once more, without the words of a browser: a view knows no page and no element.
+    step(
+        root,
+        "app types of the views",
+        "web/node_modules/.bin/tsc",
+        &["--noEmit", "--project", "web/views"],
+    )?;
     step(root, "app tests", "web/node_modules/.bin/vitest", &["run", "--root", "web", "--reporter", "dot"])?;
     step(root, "app", "web/node_modules/.bin/vite", &["build", "web", "--logLevel", "warn"])?;
     let mut files = read(&root.join(FRESH))?;

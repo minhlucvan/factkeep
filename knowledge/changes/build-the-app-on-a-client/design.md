@@ -58,6 +58,8 @@ crates/review/built/   the built files, in the repository
 
 - **The check stands in `xtask/src/web.rs`** and reads the files as text, comments too: a check that knows what a comment is can be fooled about where one ends. It runs without Node, so also in the tests on Windows.
 - **Two files have a right that no other has:** `client/wire.ts` asks the server, and `client/kept.ts` keeps choices in the browser. TypeScript helps: `views` is compiled without the words of a browser, so a page or an element does not exist there.
+- **The server picks, sorts and counts the rows of a view, and `views` does not do it again.** A long list is never whole in the browser, and two answers to one question could differ. `views` builds the question, holds its limits, writes it into the address and reads it from there, and says what is gone. If a person changes the property that makes the groups, the page goes into its new group at once, at the top. The rest comes with the answer.
+- **What stands twice is held by one file.** `views/cases.json` is read by the tests of `views` and by those of `crates/core`.
 - **One package and not four.** Nobody else uses `client` yet. When a second program does, the folder becomes a package as it is.
 - **Shapes** in `client/shapes` are made from the Rust types by `describe-one-interface`. Until then they are written by hand for the few answers in use, and a Rust test compares each with a real answer.
 - **All asking is in `client/wire.ts`.** It speaks to `/api` and `/v1` as they are now. When the described `/v1` is there, only this file changes.

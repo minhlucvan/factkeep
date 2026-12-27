@@ -1,6 +1,6 @@
 # Verification
 
-Tasks 0.1 to 0.4, 1.1 to 1.4 and 1.7. The sizes of 0.5. Nobody has listened with a screen reader.
+Tasks 0.1 to 0.4, 1.1 to 1.5 and 1.7. The sizes of 0.5. Nobody has listened with a screen reader.
 
 ## Red
 
@@ -143,6 +143,12 @@ Now `Tests  19 passed (19)`. Three of them try 10,000 orders of chance each: lat
 - One wrong kind in a sample is noticed twice: by the type check and by the Rust test.
 
 These tests use a server, tabs and a clock of the test. The channel between tabs is a real one only in the tests of the access. No browser has run this code yet: that comes with the first page (2.1), with eight real tabs, with and without TLS.
+
+## The views (1.5)
+
+`vitest run views`: 13 passed, 0 failed. `cargo test -p factkeep-core --test views`: 1 passed, 0 failed. The tests were written with the code, so the faults stand for a red run: 20 on purpose, one at a time, and all were noticed. 10,000 views of chance went into an address and came back as they were. A word of a browser in `views` ends the build: "Cannot find name 'document'".
+
+The server asks views in the first format today: one list of conditions and one order. `client/wire` has to say so when the first folder page is built (group 4), unless `describe-properties` is there by then.
 
 ## Not run
 
