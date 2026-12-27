@@ -116,6 +116,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
 - A file can have at most 100 MB. A server can allow less.
 - **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
+- **A program that waits can stay when its window is gone.** Only Claude Code from 2.1.214 on, on macOS and Linux, says which window it is. On Windows, in an older one or another agent program, or if the shell that started it ended at once, `factkeep start next --wait` and `factkeep folder sync --watch` go on until you stop them. A window that is opened again is then told that another program waits already. `inbox --wait` never looks for its window.
+- **To keep a folder in step without a window,** start `factkeep folder sync NAME --watch` in a terminal of your own. If an agent starts it, it ends with the window of that agent, also behind `nohup`.
 - `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
 - On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
 - `factkeep review` works on a store on your computer. A server has its own [web app](server.md#the-web-app). What was approved there does not count in `factkeep review` on a copy, because it has no seal of yours.

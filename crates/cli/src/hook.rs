@@ -15,6 +15,7 @@ use crate::problem::Problem;
 use crate::settings::{self, Agents, Waiter};
 use crate::start;
 use crate::team::Desktop;
+use crate::window;
 
 /// So many characters may a hook say. Claude Code puts more than 10,000 into a file, and shows only its beginning.
 const MOST_SAID: usize = 9_000;
@@ -102,6 +103,7 @@ fn waits(told: &Told, desktop: Desktop) -> Says {
     }
     let Some((address, agent)) = found else { return Ok(None) };
     let Some(mut waiter) = Waiter::only(session)? else { return Ok(None) };
+    window::end_with(&desktop.here, || 0);
     let desktop = Desktop {
         typed: Some(address.clone()),
         author: Author { session: Some(session.clone()), ..Author::default() },

@@ -34,6 +34,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
         "factkeep-mcp",
         &["factkeep-app", "factkeep-contract", "pollster", "rmcp", "serde", "serde_json", "tokio"],
     ),
+    // `rustix` asks whether the window that a program waits for still runs.
     (
         "factkeep",
         &[
@@ -47,6 +48,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-sync",
             "factkeep-team",
             "pollster",
+            "rustix",
             "serde",
             "serde_json",
             "tempfile",

@@ -13,6 +13,7 @@ use crate::problem::Problem;
 use crate::settings::{Agents, Waiter};
 use crate::setup::steps;
 use crate::team::{ADMIN, Desktop, Work};
+use crate::window;
 
 const WORDS: &str = "{words}";
 /// What an agent that waits does after its task.
@@ -67,6 +68,15 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
                 return Ok(Said::new(text.into(), json!({"order": name, "waits": true})));
             }
             let agent = || session.as_deref().and_then(|session| Agents::of_session(session).ok().flatten());
+            if *wait {
+                window::end_with(&desktop.here, || {
+                    eprintln!(
+                        "This folder is gone, so nothing waits for work here any more. Go to a folder that is there, \
+                         and run `factkeep start next --wait` again."
+                    );
+                    1
+                });
+            }
             let first = agent();
             let is_still = || first.is_none() || agent() == first;
             let found =

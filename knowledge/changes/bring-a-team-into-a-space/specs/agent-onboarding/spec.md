@@ -54,6 +54,27 @@ An agent SHALL be able to do all its work with the command line alone, in any pr
 - **WHEN** the plugin is removed while an agent holds a task
 - **THEN** the agent can hand it in, and nothing is lost
 
+### Requirement: What waits for a window ends with it
+A program that an agent started in a window of Claude Code to wait for work, or to keep a folder in step, SHALL end soon after that window is gone, however it was closed. A program that waits for work SHALL also end when its folder is removed. If nothing says surely that the window is gone, it MUST go on, because an agent that waits no more without a word is worse than a program that is left.
+
+#### Scenario: The window is closed
+- **GIVEN** a program that waits for work, started by a command or by a hook
+- **WHEN** its window is closed or killed
+- **THEN** it ends within seconds, the same window can wait again when it is opened, and work that comes meanwhile is still there
+
+#### Scenario: The window is still there
+- **WHEN** the shell that started the program ends, the server is started again, or another program than Claude Code started it
+- **THEN** it goes on, and brings the next work
+
+#### Scenario: The folder of the window is gone
+- **WHEN** the folder in which it waits is removed
+- **THEN** it ends and says so, and a folder that only has another name now changes nothing
+
+#### Scenario: A window that keeps a folder in step is closed
+- **GIVEN** one folder kept in step by an agent in its window, and one by a person in a terminal
+- **WHEN** the window and the terminal are closed
+- **THEN** the first ends, and the second goes on
+
 ### Requirement: In Claude Code the plugin keeps an agent at work
 In a window of Claude Code that became an agent, hooks SHALL load its approved handbook at every start and after the conversation was shortened, and SHALL bring the next task when one is done. While nothing waits, no model MUST be used. A window that is no agent MUST NOT notice the plugin.
 

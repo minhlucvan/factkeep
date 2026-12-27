@@ -16,12 +16,12 @@ use crate::commands::{Someone, err, text};
 const RULE: &str = "sys/folders/shop";
 
 /// A server, an agent that keeps the folder in step, and a person who decides.
-struct World {
+pub struct World {
     folder: Folder,
     server: Server,
     ana: String,
     admin: String,
-    keeper: Someone,
+    pub keeper: Someone,
     /// The folder of the company.
     company: PathBuf,
 }
@@ -41,14 +41,14 @@ impl World {
     }
 
     /// The rule is handed in and approved: `notes` goes to `notes`.
-    fn agreed(files: &[(&str, &str)]) -> Self {
+    pub fn agreed(files: &[(&str, &str)]) -> Self {
         let world = Self::new(files);
         world.suggest(&["notes=notes"]);
         world.decide("approve", 1);
         world
     }
 
-    fn save(&self, path: &str, text: &str) {
+    pub fn save(&self, path: &str, text: &str) {
         let path = self.company.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
@@ -80,7 +80,7 @@ impl World {
         answer["records"][0].clone()
     }
 
-    fn text_of(&self, key: &str) -> String {
+    pub fn text_of(&self, key: &str) -> String {
         self.page(key)["fact"]["value"]["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned()
     }
 

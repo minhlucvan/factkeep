@@ -616,6 +616,8 @@ With a store of your own nothing is allowed this way, because no server would ch
 
 `factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
 
+**In Claude Code it ends with its window,** within seconds and however that was closed. It also ends when its folder is removed. The same holds for what the plugin waits with, and for `factkeep folder sync NAME --watch` that an agent started in its window. What you start in a terminal of your own goes on.
+
 If nothing waits, `factkeep start next` says so and ends with 1. So a timer can ask it first, and starts an agent only if there is work. This is one line for `cron` or a CI job, with an agent that has logged in as `agents/helper`:
 
 ```sh

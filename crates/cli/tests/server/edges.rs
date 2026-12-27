@@ -1,5 +1,6 @@
 //! `factkeep edge`, from a server that runs to a folder in Git.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -8,6 +9,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::bundles::Running;
 use crate::client::{Folder, Server, contains, everything};
 use crate::commands::{Someone, err, text};
 
@@ -287,7 +289,7 @@ fn watching_goes_on() {
     let world = World::new();
     world.write(&[("shop/spend", json!(1))]);
     let mut watch = world.command(&["--yes", "--watch"]);
-    let mut watch = watch.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut watch = Running(watch.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap());
     let wait = |what: &str| {
         let end = Instant::now() + Duration::from_secs(40);
         while !std::fs::read_to_string(world.place.join("shop/spend.md"))
@@ -310,13 +312,14 @@ fn watching_goes_on() {
     }
     world.write(&[("shop/spend", json!(3))]);
     let end = Instant::now() + Duration::from_secs(40);
-    while watch.try_wait().unwrap().is_none() {
+    while watch.0.try_wait().unwrap().is_none() {
         assert!(Instant::now() < end, "it did not stop");
         thread::sleep(Duration::from_millis(50));
     }
-    let said = watch.wait_with_output().unwrap();
-    assert_eq!(said.status.code(), Some(2));
-    assert!(err(&said).contains("someone else made commit"), "{}", err(&said));
+    assert_eq!(watch.0.wait().unwrap().code(), Some(2));
+    let mut said = String::new();
+    watch.0.stderr.take().unwrap().read_to_string(&mut said).unwrap();
+    assert!(said.contains("someone else made commit"), "{said}");
 }
 
 #[test]

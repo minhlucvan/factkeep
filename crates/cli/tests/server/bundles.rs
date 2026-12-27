@@ -139,8 +139,8 @@ impl Shop {
     }
 }
 
-/// A runner that goes on until the test ends.
-struct Running(Child);
+/// A program that goes on until the test ends, also if that fails.
+pub struct Running(pub Child);
 
 impl Drop for Running {
     fn drop(&mut self) {

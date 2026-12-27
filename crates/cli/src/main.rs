@@ -20,6 +20,7 @@ mod start;
 mod team;
 #[cfg(test)]
 mod tests;
+mod window;
 
 use std::ffi::OsString;
 use std::io::{ErrorKind, Write};
