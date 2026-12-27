@@ -246,6 +246,9 @@ fn data(
         (true, "/api/chain") => app::chain(caller, read(sent)?),
         (true, "/api/decide" | "/api/comment") => {
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
+            if path == "/api/decide" && answer.status < 400 {
+                holds::agreed(server, caller, sent)?;
+            }
             return whole(answer);
         }
         (false, "/api/pages") => listing::places(caller, query),

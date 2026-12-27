@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::client::{Answer, Folder, Server};
 use crate::keys::origin;
 use crate::people::sign_in;
+use crate::running::sha256;
 
 struct Person<'a>(&'a Server, String);
 
@@ -22,6 +23,13 @@ impl<'a> Person<'a> {
         let origin = origin(&self.0.address);
         let headers = [("Cookie", self.1.as_str()), origin[0], ("Content-Type", "application/json")];
         self.0.ask("POST", path, &headers, body.to_string().as_bytes())
+    }
+
+    /// Says yes to exactly this version, as the page does.
+    fn yes(&self, key: &str, version: u64) -> Answer {
+        let path = format!("/api/artifact?key={key}&version={version}");
+        let shown = self.0.ask("GET", &path, &[("Cookie", &self.1)], b"").is(200).json()["shown"].clone();
+        self.post("/api/decide", &json!({"act": "approve", "key": key, "version": version, "shown": shown}))
     }
 
     /// Says that a page is still right, just as this person has it open.
@@ -294,4 +302,124 @@ fn what_cannot_be_checked_is_not_confirmed() {
     world.set("prices/milk", Some(1), &json!(1.5), "proposed");
     ana.still(&ana.open("notes/many")).refused(409, "not_right");
     assert_eq!(world.history("notes/many").len(), 1);
+}
+
+/// Scenario: page-editing: Still right
+#[test]
+fn one_yes_takes_the_marks_away_too() {
+    let world = World::new();
+    let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
+    let cy = world.folder.key("acme", "people/cy", "approve").1;
+    let cy = Person::new(&world.server, &cy);
+    let set = |was: &str, now: &str| {
+        let ask = json!({"key": SHOP, "name": "open", "was": was, "now": now});
+        bo.post("/api/page/field", &ask).is(200);
+    };
+    set("Monday", "Friday");
+    let page = ana.open(SHOP);
+    assert_eq!(page["fields"][0]["now"], "Friday");
+    let page = ana.still(&page).is(200).json();
+    assert_eq!((&page["approved"]["look"], &page["fields"]), (&json!(false), &json!([])), "one press");
+    assert_eq!(cy.open(SHOP)["fields"][0]["now"], "Friday", "only for the one who said it");
+    // The same with a yes to exactly this version.
+    set("Friday", "Sunday");
+    assert_eq!(ana.open(SHOP)["fields"][0]["was"], "Friday", "a later change is new");
+    ana.yes(SHOP, 3).is(200);
+    assert_eq!(ana.open(SHOP)["fields"], json!([]));
+    // What nobody could write takes no mark away.
+    set("Sunday", "Tuesday");
+    ana.yes(SHOP, 3);
+    assert_eq!(ana.open(SHOP)["fields"][0]["now"], "Tuesday");
+}
+
+/// Scenario: page-editing: A person changes what they approved
+#[test]
+fn ones_own_change_asks_only_others_to_look_again() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let cy = world.folder.key("acme", "people/cy", "approve").1;
+    let (cy, bo) = (Person::new(&world.server, &cy), Person::new(&world.server, &world.bo));
+    let set = |person: &Person<'_>, was: &str, now: &str| {
+        let ask = json!({"key": SHOP, "name": "open", "was": was, "now": now});
+        person.post("/api/page/field", &ask).is(200);
+    };
+    let yes = |person: &Person<'_>| person.open(SHOP)["approved"].clone();
+    assert_eq!((&yes(&ana)["own"], &ana.open(SHOP)["standing"]), (&json!(false), &json!("approved")));
+    set(&ana, "Monday", "Friday");
+    let mine = ana.open(SHOP);
+    let approved = &mine["approved"];
+    assert_eq!((&approved["own"], &approved["look"]), (&json!(true), &json!(false)));
+    assert_eq!(
+        (&approved["version"], &mine["standing"]),
+        (&json!(1), &json!("waiting")),
+        "it is not approved"
+    );
+    assert_eq!((&yes(&cy)["own"], &yes(&cy)["look"]), (&json!(false), &json!(true)));
+    // What it rests on moved: that is no change of theirs.
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    assert_eq!((&yes(&ana)["own"], &yes(&ana)["look"]), (&json!(false), &json!(true)));
+    ana.still(&ana.open(SHOP)).is(200);
+    set(&ana, "Friday", "Sunday");
+    assert_eq!(yes(&ana)["own"], true);
+    set(&bo, "Sunday", "Monday");
+    set(&ana, "Monday", "Tuesday");
+    assert_eq!(
+        (&yes(&ana)["own"], &yes(&ana)["look"]),
+        (&json!(false), &json!(true)),
+        "not all of it is theirs"
+    );
+}
+
+/// Scenario: page-editing: The folder brings a change
+#[test]
+fn a_change_from_the_folder_says_so() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let admin = world.folder.key("acme", "agents/admin", "work").1;
+    let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": [{"path": "Notes", "to": "seeds", "files": 1}]}});
+    world.set("sys/folders/shop", None, &rule, "proposed");
+    world.approve("sys/folders/shop", 1);
+    let bring = |saw: Value, stock: u32| {
+        let text = format!("---\nstock: {stock}\n---\nKale\n");
+        let file =
+            json!({"folder": "sys/folders/shop", "path": "Notes/Kale.md", "sha256": sha256(text.as_bytes())});
+        let page = json!({"_artifact": {"title": "Kale", "body": {"markdown": text}, "from_file": file}});
+        let push = json!({"artifacts": [{"key": "seeds/kale", "saw": saw, "artifact": page}]});
+        world.server.post(&admin, "/v1/team/push", &push).is(200);
+    };
+    bring(Value::Null, 340);
+    bring(json!(1), 310);
+    let page = ana.open("seeds/kale");
+    let folder = json!("sys/folders/shop");
+    assert_eq!((&page["fields"][0]["now"], &page["fields"][0]["folder"]), (&json!("310"), &folder), "{page}");
+    assert_eq!(page["history"][0]["folder"], folder);
+    // The same words from someone else are no file.
+    let ask = json!({"key": "seeds/kale", "name": "stock", "was": "310", "now": "300"});
+    Person::new(&world.server, &world.bo).post("/api/page/field", &ask).is(200);
+    let page = ana.open("seeds/kale");
+    assert_eq!(page["fields"][0].get("folder"), None);
+    assert_eq!((page["history"][0].get("folder"), &page["history"][1]["folder"]), (None, &folder));
+}
+
+/// Scenario: page-editing: Nothing waits
+#[test]
+fn a_page_says_whether_it_needs_a_yes() {
+    let world = World::new();
+    let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
+    let says = |person: &Person<'_>, key: &str| {
+        let page = person.open(key);
+        (page["standing"].clone(), page["waits"].clone())
+    };
+    assert_eq!(says(&ana, SHOP), (json!("approved"), json!(false)));
+    let plain = json!({"_artifact": {"title": "New", "body": {"markdown": "Words\n"}}});
+    world.set("notes/new", None, &plain, "proposed");
+    assert_eq!(says(&ana, "notes/new"), (json!("waiting"), json!(false)), "a page alone needs no yes");
+    world.write(SHOP, Some(1), &shop("Other 1.20 words", "prices/milk"), "proposed", &json!([]));
+    assert_eq!(
+        (says(&ana, SHOP), says(&bo, SHOP)),
+        ((json!("waiting"), json!(true)), (json!("waiting"), json!(true)))
+    );
+    let no = json!({"key": SHOP, "saw": 2, "act": "refuse", "text": "Not so"});
+    world.server.post(&world.ana, "/v1/team/review", &no).is(200);
+    assert_eq!(says(&ana, SHOP), (json!("refused"), json!(false)));
 }

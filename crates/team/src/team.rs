@@ -7,7 +7,7 @@ use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Marks, Record, Review, Sees, Store,
     StoreError, Task, Timestamp, Unreadable, Version, Write,
 };
-use factkeep_core::{Standing, standing};
+use factkeep_core::{Standing, is_all_their_own, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -427,6 +427,27 @@ impl<S: Store> Team<S> {
             let stand = standing(record, versions, decisions, by_a_person).standing;
             let decided = matches!(stand, Standing::Approved | Standing::Refused);
             self.index().looked_up(key, draft, decision, decided);
+        }
+        Ok(())
+    }
+
+    /// Finds out which approved pages only this person changed since their own approval. Each is looked up once.
+    pub(crate) async fn look_up_own(&self, name: &str) -> Result<(), Error> {
+        let unsure = self.index().maybe_their_own(name);
+        for (key, draft, decision) in unsure {
+            let histories =
+                match self.store.history(&[key.clone(), Review::decision_key(&key)], At::Latest).await {
+                    // They are asked then, which is the safe side.
+                    Err(StoreError::Unreadable(_)) => continue,
+                    histories => histories?,
+                };
+            let [versions, decisions] = histories.as_slice() else { continue };
+            // Someone can be faster, and then the next look finds out.
+            let is_seen = |all: &[Record], seen| all.last().is_some_and(|record| record.version == seen);
+            if is_seen(versions, draft) && is_seen(decisions, decision) {
+                let own = is_all_their_own(versions, decisions, by_a_person, name);
+                self.index().looked_up_own(key, draft, decision, own);
+            }
         }
         Ok(())
     }

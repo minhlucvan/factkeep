@@ -6,11 +6,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, At, Expected, Fact, Folder, FromFile, Key, Review, Store, StoreError, Write,
+    Act, Artifact, At, Expected, Fact, Folder, FromFile, Key, Record, Review, Store, StoreError, Version,
+    Write,
 };
 use factkeep_core::{Approval, approval, verdicts};
 
 use crate::Error;
+use crate::day::came_from;
 use crate::index::by_a_person;
 use crate::placing::is_draft;
 use crate::shapes::{Role, Who};
@@ -27,6 +29,24 @@ struct Keepers {
 }
 
 impl<S: Store> Team<S> {
+    /// The versions that the folder outside brought, each with its rule. The others came from here, or nobody can say.
+    pub async fn brought(&self, versions: &[Record]) -> Result<BTreeMap<Version, Key>, Error> {
+        let mut keepers: BTreeMap<Key, BTreeSet<String>> = BTreeMap::new();
+        let mut brought = BTreeMap::new();
+        for record in versions {
+            let read = Artifact::read(&record.fact).and_then(Result::ok);
+            let Some(folder) = read.as_ref().and_then(came_from) else { continue };
+            if !keepers.contains_key(&folder) {
+                keepers.insert(folder.clone(), self.keepers(&folder).await?.ever);
+            }
+            let by = record.by.agent.as_ref().or(record.by.person.as_ref());
+            if by.is_some_and(|by| keepers[&folder].contains(by)) {
+                brought.insert(record.version, folder);
+            }
+        }
+        Ok(brought)
+    }
+
     async fn keepers(&self, folder: &Key) -> Result<Keepers, Error> {
         let decision = Review::decision_key(folder);
         let histories = self.store().history(&[folder.clone(), decision.clone()], At::Latest).await?;

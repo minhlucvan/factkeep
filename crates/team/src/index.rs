@@ -154,6 +154,9 @@ pub(crate) struct Index {
     decided: HashMap<Key, Decision>,
     /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
     looked_up: HashMap<Key, (Version, Version, bool)>,
+    /// Whether only the person who approved a page changed it since, and wrote its newest version. For the versions of
+    /// the page and of the decision at that time.
+    own: HashMap<Key, (Version, Version, bool)>,
     /// The newest version of each fact, and below `sys` only of the rules of folders and of drafts.
     versions: HashMap<Key, Version>,
     /// What lies where tips are, whatever it holds.

@@ -217,7 +217,7 @@ impl Client<'_> {
 }
 
 /// The program of the system, so that the server is not checked with its own code.
-fn sha256(bytes: &[u8]) -> String {
+pub fn sha256(bytes: &[u8]) -> String {
     use std::io::Write;
     use std::process::Stdio;
     let mut command = Command::new(if cfg!(windows) { "sha256sum" } else { "shasum" });

@@ -20,6 +20,11 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **WHEN** it changes, here or by the folder
 - **THEN** the change waits for a yes, and does not hide in the line of the folder
 
+#### Scenario: A person changed what they approved
+- **GIVEN** a page that a person approved and that only this person changed since
+- **WHEN** this person and another one who may approve open Today
+- **THEN** it waits for the yes of the other one, and the first is not asked
+
 #### Scenario: A person signs in
 - **WHEN** a person signs in, and followed no link to another page
 - **THEN** they are on Today. A program that reads the first address still gets the board as text

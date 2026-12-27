@@ -109,6 +109,25 @@ pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Rec
     }
 }
 
+/// Whether this person gave the approval that counts and also wrote every version after it. Then nobody has to ask them
+/// to look again. It approves nothing: the newest version still waits for a yes. The rule and `trusted` are those of
+/// [`standing`].
+pub fn is_all_their_own(
+    versions: &[Record],
+    decisions: &[Record],
+    trusted: impl Fn(&Record) -> bool,
+    name: &str,
+) -> bool {
+    let said = verdicts(versions, decisions, &trusted);
+    let Approval::Version(approved) = approval(versions, decisions, &trusted) else { return false };
+    let commit = said.get(&approved).map(|(_, commit)| *commit);
+    let is_theirs = |record: &Record| record.by.agent.is_none() && record.by.person.as_deref() == Some(name);
+    let mut since = versions.iter().filter(|record| record.version > approved).peekable();
+    since.peek().is_some()
+        && since.all(is_theirs)
+        && decisions.iter().any(|one| Some(one.commit) == commit && is_theirs(one))
+}
+
 /// Whether a person made a decision. On a server the key proves the name, and the role lets nobody else decide.
 pub fn by_a_person(record: &Record) -> bool {
     record.by.person.is_some() && record.by.agent.is_none()

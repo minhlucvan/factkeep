@@ -22,6 +22,10 @@ An agent SHALL be a folder with a handbook, its place, its skills and its tools.
 - **WHEN** an agent hands in a new version of its own folder
 - **THEN** the approved one goes on to count, and the new one waits for a person
 
+#### Scenario: A person reads a handbook before the yes
+- **WHEN** a person opens the folder of an agent that waits
+- **THEN** they read the words of its handbook first, then what it may do, then what a yes means with yes and no. Names, sizes and hashes of its files are behind one press, and other files that count are named
+
 ### Requirement: The place is held
 The server SHALL refuse what the place of an agent does not allow, over every way in. An agent that only sees SHALL be able to read and to answer questions, and nothing else.
 

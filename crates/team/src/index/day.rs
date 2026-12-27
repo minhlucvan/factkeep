@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Folder, Key, State};
+use factkeep_contract::{Dependency, Folder, Key, State, Version};
 use factkeep_core::is_stuck;
 
 use super::{Draft, Entry, Index};
@@ -27,29 +27,78 @@ impl Index {
             }
         }
         for (_, key) in &self.drafts_by_age {
-            let Some((draft, kind)) =
-                self.drafts.get(key).and_then(|draft| Some((draft, self.wants(key, draft)?)))
-            else {
-                continue;
-            };
-            if all.contains_key(key) || self.is_decided(key, draft).unwrap_or(false) {
+            if all.contains_key(key) {
                 continue;
             }
-            let title = self.pages.get(key).map(|page| page.title.clone());
-            let name = || key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-            let one = NeedsYes {
-                kind,
-                what: Dependency { key: key.clone(), version: draft.version },
-                title: title.unwrap_or_else(name),
-                by: draft.by.clone(),
-                at: draft.at,
-                task: self.maker(key, draft.version).cloned(),
-                place: None,
-                trashed: self.is_trashed(key),
-            };
-            all.insert(key.clone(), one);
+            if let Some(one) = self.undecided_of(key) {
+                all.insert(key.clone(), one);
+            }
         }
         all
+    }
+
+    /// Whether this one is among them, without looking at all others.
+    pub fn needs_a_yes(&self, key: &Key) -> bool {
+        let is_result = |task: &Key| {
+            let entry = self.tasks.get(task).filter(|entry| entry.state == State::Done);
+            entry.is_some_and(|entry| {
+                self.to_decide(entry)
+                    .iter()
+                    .any(|gave| gave.key == *key && self.result(task, entry, gave).is_some())
+            })
+        };
+        self.promised.get(key).is_some_and(|tasks| tasks.iter().any(is_result))
+            || self.undecided_of(key).is_some()
+    }
+
+    /// A proposal that something waits for, and that nobody decided on.
+    fn undecided_of(&self, key: &Key) -> Option<NeedsYes> {
+        let draft = self.drafts.get(key)?;
+        let kind = self.wants(key, draft)?;
+        if self.is_decided(key, draft).unwrap_or(false) {
+            return None;
+        }
+        let title = self.pages.get(key).map(|page| page.title.clone());
+        let name = || key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
+        Some(NeedsYes {
+            kind,
+            what: Dependency { key: key.clone(), version: draft.version },
+            title: title.unwrap_or_else(name),
+            by: draft.by.clone(),
+            at: draft.at,
+            task: self.maker(key, draft.version).cloned(),
+            place: None,
+            trashed: self.is_trashed(key),
+        })
+    }
+
+    /// The approved pages whose newest version this person wrote, if it is not known yet whether all since the approval
+    /// is theirs. With the versions of the page and of the decision.
+    pub fn maybe_their_own(&self, name: &str) -> Vec<(Key, Version, Version)> {
+        let theirs = self.drafts.iter().filter(|(key, draft)| {
+            draft.by.as_deref() == Some(name) && self.wants(key, draft) == Some(Wants::Page)
+        });
+        let found = theirs.filter_map(|(key, draft)| {
+            let at = (draft.version, self.decided.get(key)?.version);
+            let is_known = self.own.get(key).is_some_and(|(of, by, _)| (*of, *by) == at);
+            (!is_known).then(|| (key.clone(), at.0, at.1))
+        });
+        found.collect()
+    }
+
+    pub fn looked_up_own(&mut self, key: Key, draft: Version, decision: Version, own: bool) {
+        self.own.insert(key, (draft, decision, own));
+    }
+
+    /// Whether this waits only because this person changed what they approved themself. A page that goes to the trash
+    /// is asked about all the same.
+    pub fn is_all_their_own(&self, one: &NeedsYes, name: &str) -> bool {
+        let key = &one.what.key;
+        let at = (one.what.version, self.decided.get(key).map(|decision| decision.version));
+        one.kind == Wants::Page
+            && !one.trashed
+            && one.by.as_deref() == Some(name)
+            && self.own.get(key).is_some_and(|(of, by, own)| *own && (*of, Some(*by)) == at)
     }
 
     /// A result that waits. A person reads the newest version of it, because a yes to that one counts.
