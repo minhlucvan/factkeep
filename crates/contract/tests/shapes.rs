@@ -262,7 +262,7 @@ fn work() {
     agrees::<Run>(&[json!({
         "playbook": dependency(), "scope": "prices", "works_on": {"month": "prices/may"}, "started_by": "ana",
         "started_at": AT, "why": "w", "tasks": {"a": "sys/tasks/1"}, "skipped": {"b": said()}, "stopped": said(),
-        "page": ID, "list": ID, "sent_back": [{"from": "step-2", "to": "step-1", "said": said()}],
+        "page": dependency(), "list": dependency(), "sent_back": [{"from": "step-2", "to": "step-1", "said": said()}],
     })]);
     agrees::<Steps>(&[json!({
         "read_from": [{"page": ID, "version": 2}], "lead": "agents/planner", "read_by": "ana", "read_at": AT,

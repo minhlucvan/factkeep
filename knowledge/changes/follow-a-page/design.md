@@ -71,7 +71,7 @@ A pure rule in `core`. It gets the Markdown of the page, that of the pages it li
 
 **The page of a run is a page,** with a title, words and comments. Its state is worked out and is not a property on it. So there are no two truths, and no version is written because a step ended. The list comes from `/v1/runs`, as the page Tasks comes from `/v1/tasks`.
 
-**Where it goes:** below the page that the last start of the same work used, if it is still there. Else below a new page "Work: How we release", beside the page or, from a place with power, at the scope. A start can name another one. The run keeps the id of it.
+**Where it goes:** below the page that the last start of the same work used, if it is still there. Else below a new page "Work: How we release", beside the page or, from a place with power, at the scope. A start can name another one. The run keeps a link to it and to its own page, and a link follows a page that moves. It cannot keep the id: a page gets that only with the commit that also writes the run.
 
 ## 4. Handing in, signing, sending back
 

@@ -35,12 +35,13 @@ pub struct Run {
     /// Who stopped it, and why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped: Option<Said>,
-    /// Its own page, if it follows the steps of a page.
+    /// Its own page, if it follows the steps of a page. It is a link, because a page gets its id only with the commit that
+    /// also writes this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page: Option<FactId>,
+    pub page: Option<Dependency>,
     /// The page below which its own page was made. The next run of the same work goes there too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub list: Option<FactId>,
+    pub list: Option<Dependency>,
     /// Each time that it was sent back to an earlier step, the oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sent_back: Vec<SentBack>,
