@@ -29,6 +29,7 @@ The owner asked for something like Linux: folders, links, rights on folders and 
 - `store`, `sqlite-store`, `vault-store`, `remote-store`: how each keeps entries
 - `past-views`, `staleness`: links name an item
 - `artifact-reviews`: the yes in a place with power, for a whole folder
+- `trash` and `page-editing`, which stand in `bring-a-team-into-a-space` and are not archived yet: no new version, and a wish of an agent. Their words are changed there
 - `edge-stores`: a copy keeps the ids
 - `folder-sync`: a file or a folder that was renamed
 - `changing-facts`: moving
@@ -36,7 +37,7 @@ The owner asked for something like Linux: folders, links, rights on folders and 
 ## Impact
 
 - **Owner of the change:** `crates/contract`. The rules of the tree are pure and stand there, as `moves.rs` does now. No new crate, no new import rule, no sixth call of a store.
-- **Size:** see the table in the [design](design.md). In the end about 2,100 lines more than now, a quarter of them tests.
+- **Size:** see the table in the [design](design.md). In the end about 2,200 lines more than now, a quarter of them tests.
 - **Other plans:** `save-the-index` keys its rows by id already, and needs one table more. `describe-one-interface` gets the actions. `build-the-app-on-a-client` gets the menu, the shortcut and the page about rights.
 
 ## Not in this change

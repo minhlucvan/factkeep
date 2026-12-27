@@ -55,6 +55,28 @@ A commit holds writes, entries and what the author saw. All of it counts, or not
 - **Two moves that would make a circle** cannot both arrive, because each store takes one commit after the other, and the second one finds the first.
 - **The address below that gets longest** must fit into a key. The move reads the names below for that.
 
+**What a reader gets.** The names may still change in the build, the content not without a word to those who follow.
+
+```rust
+struct Entry {
+    item: FactId,
+    shortcut: Option<FactId>,  // the item that it points to. The same in each entry of an item
+    was: Option<Place>,        // none: the item is new
+    now: Place,
+    commit: CommitId, recorded_at: Timestamp, by: Author,
+}
+struct Place { parent: Option<FactId>, name: String, trashed: bool }
+
+struct Changed { entries: Vec<Entry>, records: Vec<Record>, unreadable, upto, last }
+```
+
+- `changed` gives **every** entry after the commit, the oldest first, and the newest version of each fact that changed. A new page is an entry and a record. Something below `sys/` has records only. One entry counts as one towards the limit, and no commit is cut in two.
+- A reader takes the entries first and then the records. It shows nothing before `upto` reaches `last`, because until then a new page can be there without its words.
+- An entry holds no address. `Tree::take(entry)` gives the address before and after, so the news can name both, and one entry stays one piece of news.
+- `Record` gets `trashed`, and `since`: for each part of its key, the commit of the newest entry there. The rule for power and "nothing moved since" are both worked out from it. `addresses` and `before` are filled in by `history` only, so a record does not grow by moves.
+- **Three fields follow a folder above:** `key`, `trashed` and `since`. A proof that an index belongs to a store must leave them out. It holds two things: the last record, read again by its id as of that commit, and the last entry, read again by `changed` from the commit before. So two histories that differ only in a move are told apart.
+- `scan` gives the keys of pages, as now. `Page` can also ask for folders, or for what is in the trash. In the trash two items can have the same address, so there it gives their ids as keys, `sys/ids/ID`.
+
 **Rejected:** let the team check the rights again after the commit. Then something was written that nobody was allowed to write.
 
 ## 4. What an address means
@@ -81,7 +103,11 @@ A write to an address that was left is refused with the new one, as now. To make
 
 An entry can say that an item is in the trash. It keeps its place and its name, and the name is free for others. All below it is in the trash too, without an entry of its own. An entry brings it back. If its name is taken, or its folder is in the trash, the program asks for another place.
 
-The version stays, so the yes stays. In a place with power it was given before the item came back, so it is asked for again. The field `trashed` of the content goes away.
+Each item keeps its own mark. A page that was thrown away before its folder stays in the trash when the folder comes back.
+
+The version stays, so the yes stays. In a place with power it was given before the item came back, so it is asked for again. The field `trashed` of the content goes away. An old version that has it counts as an entry at its commit.
+
+**An agent and something that a person approved.** Today an agent can put an approved page in the trash: its new version waits for a yes, and what was approved works until then. An entry cannot wait. So an agent leaves a wish at `sys/reviews/ID/`, for a page or for a folder with something approved below. It stands in Today like any other question. The yes of a person adds the entry in the same commit. An agent brings nothing back that has a yes, because that would undo what a person did.
 
 Today the trash adds a version, so what rests on the page gets stale. That must stay, so staleness asks for the trash too. After the return the facts above are sound again, which they are not today.
 
@@ -95,7 +121,17 @@ In a vault it is a small note of ours that names the address. A link in the file
 
 ## 8. Power
 
-A place has power by its name, as now. An item with content that has power counts only with a yes that is younger than each entry **from the item up to the folder that gives the power**. So a folder that is renamed to `playbooks` asks for a yes for each page in it. If `sales` moves, `sales/tips` keeps its yeses, because what they are about moved along.
+A place has power by its name, as now. An item with content that has power counts only with a yes that is younger than each entry **from the item up to the highest folder that gives power**. The rule is one function in `crates/core` that takes a key and its `since`. The page, the lists and the index all ask it. So a folder that is renamed to `playbooks` asks for a yes for each page in it. If `sales` moves, `sales/tips` keeps its yeses, because what they are about moved along.
+
+Three rules were compared on random moves (`power.py` in the shared notes), 438,868 questions:
+
+| A yes ends with an entry of | Counts, but nobody saw it so | Asks again for nothing |
+| --- | --- | --- |
+| the item or anything above it | 0 | 16,988 |
+| the item up to the **nearest** folder with power | 11,786 | 6,536 |
+| the item up to the **highest** folder with power | 0 | 7,588 |
+
+The nearest one is wrong: if `sales` moves into the handbook, `sales/tips` would keep its yeses there.
 
 A move needs the right to approve if the item has power before or after it, or if something below it has. For the second, a list of the few names with power is enough.
 
@@ -143,24 +179,26 @@ This is the price that keep-identity did not want to pay: a second way to find o
 
 `index.db` holds the address of each item, for lists, counts and search. It may be lost at any time. It follows an entry of a folder in one statement. For that the address leaves the table `words`: today a new address would write all words of the page again. The team and the server hold one `Tree` in memory, from `crates/contract`, and no address anywhere else.
 
+The owner of the index measured it in plain SQLite on a busy computer: about 75 ms for 10,000 moved pages with a table of their own for the words of the address, and about 4 s as it is today. Words of pages in the trash stay in the index, and the search leaves the pages out by their mark. A link with a path is worked out anew for a page that moved, from the link as it is written. An old address in a link leads on, so the index asks the tree for it.
+
 ## 12. How large
 
 Lines without empty ones, estimated from the files of today. They are a plan and not a promise.
 
 | Where | Goes | Comes | Files |
 | --- | --- | --- | --- |
-| `contract` | 500 | 900 | `moves.rs` and most of `address.rs` go. New `tree.rs`, `access.rs`. `store.rs`, `fact.rs`, `wire.rs` |
+| `contract` | 500 | 950 | `moves.rs` and most of `address.rs` go. New `tree.rs`, `access.rs`. `store.rs`, `fact.rs`, `wire.rs` |
 | `conformance` | 450 | 700 | `moving.rs` becomes `tree.rs` |
 | Four stores | 150 | 800 | `store-memory/lib.rs`, `store-sqlite/{lib,file}.rs`, new `tree.sql`, `store-vault/{store,history,git,config,care}.rs`, `store-remote/lib.rs` |
 | `core` | 180 | 200 | `sources.rs`, `power.rs`, `past.rs`, `artifact/standing.rs`, `scopes.rs` |
 | `app` | 350 | 300 | `moving.rs`, `change.rs`, `load.rs`, `edge.rs`, `replay.rs` |
-| `review` | 120 | 80 | `desk.rs`, `act.rs`, `view.rs`, `seal.rs` |
-| `team` | 350 | 500 | `moving.rs`, `writing.rs`, `placing.rs`, `index.rs`, `index/names.rs`, `claiming.rs`. New `access.rs` |
+| `review` | 120 | 150 | `desk.rs`, `act.rs`, `view.rs`, `seal.rs` |
+| `team` | 350 | 550 | `moving.rs`, `writing.rs`, `placing.rs`, `index.rs`, `index/names.rs`, `claiming.rs`. New `access.rs` |
 | `server`, `sync`, `cli` | 300 | 600 | `listing.rs`, `trash.rs`, `holds.rs`, `kept.rs`, `index/`, `sync/{moving,round,send}.rs`, `cli/{args,edge}.rs` |
 | `xtask` | 160 | 60 | `links.rs` becomes a check that no code keeps an address |
 | Tests | 1,500 | 2,000 | |
 
-Together about 4,100 go and 6,100 come.
+Together about 4,100 go and 6,300 come. Up to gate A, without rights and the app, about 4,000 go and 5,200 come. The code that carries things along has to get smaller in step 3. If it does not, the reason for this change is wrong, and we stop.
 
 ## 13. What this replaces in keep-identity
 
@@ -173,23 +211,36 @@ Together about 4,100 go and 6,100 come.
 | A page names the ones before it | Goes. A link holds the id |
 | What belongs to a page goes with it | Holds without any work. A page that a task holds still does not move |
 | Links in words lead on, what a person keeps stays | Stay |
-| Nobody moves around a rule | **Changes, and waits for the owner:** a yes no longer stops an agent in an ordinary place |
+| Nobody moves around a rule | Changes in 5.3 only: a yes no longer stops an agent in an ordinary place |
 | A renamed file is the same page (8.1, not built) | Is built here |
+
+**A test goes only with its promise.** These are all, and every other test of keep-identity stays and is only told the new shapes:
+
+| Promise that goes | Its tests | What comes instead |
+| --- | --- | --- |
+| Versions at an address that was left start above the last one there | `starts_a_new_fact_above_the_one_that_left` in `conformance/src/moving.rs`, the numbers in `an_address_is_given_away_only_by_word` in `app/tests/moving.rs` | They start at 1, and a link that could mean two pages is refused |
+| A page that exists never goes to an address that another one left | `refuses_to_give_a_left_address_to_an_old_fact` in `conformance/src/moving.rs`, `a_taken_address_is_refused_before_and_after` in `app/tests/moving.rs` | It goes there with its id, and old links still mean the other page |
+| A record names the pages before it | `names_every_fact_before_this_one` and `follows_a_link_to_a_fact_that_moved_again` in `conformance/src/moving.rs` | The history names them, and the link holds the id |
+| `changed` gives a fact that only moved as a record | `says_that_a_fact_only_moved` in `conformance/src/moving.rs` | One entry |
+| A page whose number does not fit is refused at an edge | `a_page_with_a_number_that_does_not_fit_is_refused_before_anything_is_written` in `app/tests/edge.rs` | It comes in with its versions from 1 |
+| An agent moves nothing that has a yes, **only with 5.3** | A part of `an_agent_moves_nothing_that_a_person_approved` in `app/tests/moving.rs` and of `an_agent_moves_only_its_own_proposals` in `team/tests/moving.rs`. In a place with power both stay | Two guards |
+
+Three promises of `bring-a-team-into-a-space` change with the trash. A page gets no version when it goes there or comes back (`trash`: "A page is in the trash", `page-editing`: "The trash loses nothing" and "A page is moved to the trash by hand"). Their tests are `a_page_in_the_trash_is_in_no_list` in `app/tests/asking.rs`, `the_trash_lists_what_is_in_it` in `cli/tests/server/trash.rs` and the walk `a_person_finds_and_reads_pages`. That a yes of a person is needed for an approved page stays. That change is not archived, so its words are changed there, when this plan is accepted.
 
 ## Risks / Trade-offs
 
-- **An ordinary read or save gets slower.** → The benchmark after each part. If it is clearly slower, we stop and talk.
+- **An ordinary read or save gets slower.** → The benchmark after each step. If it is clearly slower, we stop and talk.
 - **Code keeps an address and does not follow.** → No address stands anywhere but in `Tree` and `index.db`, and a check says so. The test that compares a moved space with one that never moved stays, and gets folders.
 - **An agent puts its own page where an approved one stood.** → The page says so and leads to the approved one.
-- **It is a big change late.** → Each part leaves everything passing. Until part 3 nothing that people see changes.
+- **It is a big change late.** → Two gates, with the whole retest before each. Until gate A nothing that people see changes.
 
 ## Migration Plan
 
 1. `keep-identity` is merged and archived, without 8.1.
-2. The parts in the order of the tasks, each merged by itself.
-3. Going back: until part 2 the old code is there. After that, a copy of the file from before. A vault goes back as long as no folder moved and nobody commented with the new program.
+2. Steps 1 to 4 come into the main branch together, at gate A. Between them a move would lose yeses in the lists. Steps 5 and 6 come in at gate B.
+3. Going back: until gate A nothing has changed. After that, a copy of the file from before. A vault goes back as long as no folder moved and nobody commented with the new program.
 
 ## Open Questions
 
-1. **For the owner:** may an agent move a page that has a yes, in an ordinary place? Recommended: yes, with the two guards in 9 and in the risks. Task 4.3 waits for it.
+1. **For the owner:** may an agent move a page that has a yes, in an ordinary place? The lead takes "compare and do what best" as a yes to it. That answer was to a wider question, and this loosens a MUST NOT, for which AGENTS.md wants the word of the owner. So it is a task of its own (5.3), the last of its step, and begins after a yes to this question in words. Until then the words about it in `specs/identity` are a proposal. Without a yes they get the promise of today back, and nothing else changes. Recommended: yes, with two guards. A new page at such an address says that an approved one stood there and where it is. And an agent makes no move that changes who may write.
 2. **For the lead:** is a move that changes who may write refused to agents only, or does it need `manage` for people too? Recommended: agents only. A person is told before, and can take it back.

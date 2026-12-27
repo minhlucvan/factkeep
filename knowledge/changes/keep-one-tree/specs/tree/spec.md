@@ -60,8 +60,25 @@ Putting an item into the trash SHALL add one entry and no version. Everything be
 - **THEN** no list showed it in between, and the page has its yes and its comment
 
 #### Scenario: Its name was taken
-- **WHEN** someone brings back `teas`, and a new `teas` stands there
-- **THEN** nothing is changed, and the message asks for another name
+- **WHEN** someone brings back `teas`, and a new `teas` stands there, or the folder above it is in the trash
+- **THEN** nothing is changed, and the message asks for another place
+
+#### Scenario: A page went before its folder
+- **GIVEN** a page in the trash, and its folder that went there later
+- **WHEN** the folder comes back
+- **THEN** the page is still in the trash
+
+### Requirement: An agent does not throw away what a person approved
+If an agent puts an approved item into the trash, or a folder with one below it, this SHALL wait for the yes of a person, and what was approved SHALL stand and work until then. An agent MUST NOT bring back something that has a yes.
+
+#### Scenario: An agent puts approved pages into the trash
+- **GIVEN** a folder with an approved page, and one without
+- **WHEN** an agent puts both into the trash
+- **THEN** the second is there. The first stands as before, and Today asks a person. Their yes puts it into the trash, and their no leaves it
+
+#### Scenario: An agent brings an approved page back
+- **WHEN** a person put an approved page into the trash, and an agent brings it back
+- **THEN** it is refused, says that a person can do it, and the page stays in the trash
 
 ### Requirement: A shortcut points to an item
 A shortcut SHALL hold the id of an item that is no shortcut. Whether an item is a shortcut MUST NOT change. It MUST NOT give a right, and no address, list or copy MUST lead through it.
