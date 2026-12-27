@@ -15,15 +15,15 @@ The lead read this plan and said go on 28 December 2026. Each task begins with i
 
 ## 3. The ways in
 
-- [ ] 3.1 The reads and the actions, who decides, and `shown`. Files: new `crates/server/src/api/actions/suggestions.rs`, `crates/server/src/api/reads/suggestions.rs`, lines in `actions.rs`, `reads.rs`, `table.rs`, and `docs/openapi.json`. `cargo test -p factkeep --test server suggestions::`
-- [ ] 3.2 `suggest` and `tried` of the tool `push`, below the limit. Files: `crates/server/src/tools.rs`. `cargo test -p factkeep --test server tools::`
-- [ ] 3.3 The commands. Files: new `crates/cli/src/team/suggestions.rs`, lines in `args.rs` and `mod.rs`. `cargo test -p factkeep --test server suggestions::`
-- [ ] 3.4 Attacks: another space, another agent, a plain write, a yes of an agent, a browser without `shown`. Files: `crates/cli/tests/server/suggestions.rs`. The same command
+- [x] 3.1 The reads and the actions, who decides, and `shown`. Files: new `crates/server/src/api/actions/suggestions.rs`, `crates/server/src/api/reads/suggestions.rs`, lines in `actions.rs`, `reads.rs`, `table.rs`, and `docs/openapi.json`. `cargo test -p factkeep --test server suggestions::`
+- [x] 3.2 `suggest` and `tried` of the tool `push`, below the limit. Files: `crates/server/src/tools.rs`. `cargo test -p factkeep --test server tools::`
+- [x] 3.3 The commands. Files: new `crates/cli/src/team/suggestions.rs`, lines in `args.rs` and `mod.rs`. `cargo test -p factkeep --test server suggestions::`
+- [x] 3.4 Attacks: another space, another agent, a plain write, a yes of an agent, a browser without `shown`. Files: `crates/cli/tests/server/suggestions.rs`. The same command
 
 After 3.1 the app can be drawn against `docs/openapi.json`.
 
 ## 4. The end
 
-- [ ] 4.1 Breaks on purpose, each noticed by a test: a yes with a result that nobody judged, a result counted twice, a page of someone else as a result, a judgement by an agent, a yes over a change that waits, a yes without `shown`, the same words after a no, a claim that mixes tried words with the handbook, a list that forgets who may read
-- [ ] 4.2 Guides and words: `docs/for-agents.md`, `docs/commands.md`, and "Suggestion" and "Result of a try" in `knowledge/Glossary.md`
+- [x] 4.1 Breaks on purpose, each noticed by a test: a yes with a result that nobody judged, a result counted twice, a page of someone else as a result, a judgement by an agent, a yes over a change that waits, a yes without `shown`, the same words after a no, a claim that mixes tried words with the handbook, a list that forgets who may read
+- [x] 4.2 Guides and words: `docs/for-agents.md`, `docs/commands.md`, and "Suggestion" and "Result of a try" in `knowledge/Glossary.md`
 - [ ] 4.3 `cargo xtask verify`, in a slot

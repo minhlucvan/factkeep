@@ -136,6 +136,45 @@ $ cargo clippy -p factkeep-team -p factkeep-mcp --all-targets -- -D warnings
 no warning
 ```
 
-### Part 3, written and not yet compiled
+### Part 3, on the third join, `91aa062`
 
-The reads, the actions, the two fields of `push`, the commands and `crates/cli/tests/server/suggestions.rs` are written. No build of the server has run, so none of these tests has run, red or green, and `docs/openapi.json` does not have the new addresses yet. The list of tools has 9,979 characters by counting `tests/server/tools.json`, which was changed by hand. The limit stays 10,000, and the test has to confirm the number.
+The code was written before its tests, because no server could be built then. In the first run four of the nine new tests were red. For three the test was wrong:
+
+- `they_are_listed_part_by_part` wanted 404 for an address that no page can have. The answer is 400 and says how an address looks.
+- `nobody_gets_around_the_person` wanted 403 for a person who suggests. The answer is 400 and says to change the page itself.
+- `a_yes_writes_the_file_of_a_handbook` wrote `ask` in `agent.toml`, where the word is `asks`.
+
+Running it showed three mistakes in the program:
+
+- A refused `suggest` said "your push is written" and "nothing was written" in one breath. It now says that the work must not be pushed again.
+- A plain write to `sys/suggestions/` was refused, but with a hint about tasks. It now names `factkeep suggestion begin`.
+- The first page of the help did not name `suggestion`, so two older tests were red. With the new line that page was too long. Three explanations are shorter now, and the limit is the same.
+
+Then each of these was broken alone, and a test had to notice it:
+
+| Broken | Red |
+| --- | --- |
+| A browser says what it showed | `an_agent_tries_and_a_person_says_yes` |
+| An old look decides nothing | `an_agent_tries_and_a_person_says_yes` |
+| The answer to a yes names the new version of the page | `an_agent_tries_and_a_person_says_yes` |
+| A claim over MCP passes on what the agent tries | `an_agent_does_it_all_with_its_tools` |
+| A `suggest` that cannot be read stops the push | `an_agent_does_it_all_with_its_tools` |
+| Tips and facts are no results | `an_agent_does_it_all_with_its_tools` |
+| Tried words are not in the handbook of a claim | `a_yes_writes_the_file_of_a_handbook` |
+| Who logged the agent in decides | `whoever_logged_the_agent_in_decides`, `an_agent_tries_and_a_person_says_yes` |
+| A list that changed says so | `they_are_listed_part_by_part` |
+| The address names the rule for people | `the_rules_that_the_server_holds_are_in_the_list` |
+| A command decides only about what was shown | `the_same_is_typed_on_a_server_and_on_a_file` |
+
+```text
+$ RUST_TEST_THREADS=4 cargo test -p factkeep-server -p factkeep
+806 passed, 0 failed, 101 ignored
+$ cargo test -p factkeep-contract -p factkeep-core -p factkeep-mcp -p factkeep-team -p factkeep-review -p xtask
+1455 passed, 0 failed, 388 ignored
+$ cargo clippy (contract, core, mcp, team, server, factkeep) --all-targets -- -D warnings
+no warning
+$ cargo xtask check
+14 checks ok
+```
+
+Not run: `cargo xtask verify` as a whole, the walks in a browser, and what needs a vault. No screen shows suggestions yet.
