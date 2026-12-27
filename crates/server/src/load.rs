@@ -95,6 +95,31 @@ impl Turns {
     }
 }
 
+/// How many cores the searches of programs leave to everyone else.
+const LEFT: usize = 2;
+
+/// The places for searches and tables of programs, for all spaces together, because all share one processor. More at once
+/// give no more answers, and slow down every page and every save.
+pub(crate) struct Searches(Arc<Semaphore>);
+
+impl Default for Searches {
+    fn default() -> Self {
+        // If the system does not say how many there are, one at a time is safe.
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        Self(Arc::new(Semaphore::new(cores.saturating_sub(LEFT).max(1))))
+    }
+}
+
+impl Searches {
+    /// A place for a program, after waiting for it. A person needs none.
+    pub(crate) async fn take(&self, load: &Load) -> Option<OwnedSemaphorePermit> {
+        if load.alone.is_some() {
+            return None;
+        }
+        Arc::clone(&self.0).acquire_owned().await.ok()
+    }
+}
+
 /// Bounds what a request can take, together with all others of its name and its person.
 pub(crate) struct Load {
     name: Arc<Places>,

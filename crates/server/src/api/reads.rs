@@ -36,6 +36,17 @@ where
     Ok(Json(caller.run(server, move |caller| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
 }
 
+/// Does a search or a table.
+async fn search<A: DeserializeOwned + Send + 'static, T: Send + 'static>(
+    server: Arc<Server>,
+    caller: &Caller,
+    RawQuery(query): RawQuery,
+    work: impl FnOnce(&Caller, &A) -> Result<T, Refused> + Send + 'static,
+) -> Answered<T> {
+    let ask = named::near(&server, caller, asked(query.as_deref().unwrap_or_default())).await?;
+    Ok(Json(caller.search(&server, move |caller| work(caller, &ask)).await?))
+}
+
 /// Does a read that needs the server and not only the space.
 async fn on<A: DeserializeOwned + Send + 'static, T: Send + 'static>(
     server: Arc<Server>,

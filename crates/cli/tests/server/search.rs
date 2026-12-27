@@ -1,12 +1,13 @@
 //! What a search over HTTP finds, who finds it, and what still works when the index cannot be used.
 
 use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::client::{Folder, Server, WAIT, commit};
+use crate::client::{Folder, Server, commit};
 
 fn page(title: &str, text: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": text}}})
@@ -194,6 +195,8 @@ fn pages_open_and_are_saved_without_an_index() {
         let answer = ask(path);
         answer.refused(503, "behind");
         assert!(answer.header("retry-after").is_some() && !answer.text().contains("index.db"), "{path}");
+        // Also for those who do not wait, because someone waited in vain before.
+        assert!(answer.text().contains("cannot be read now"), "{}", answer.text());
     }
     let opened = ask("/v1/page?key=teas/ash").is(200).json();
     assert_eq!(
@@ -215,7 +218,8 @@ fn pages_open_and_are_saved_without_an_index() {
     assert!(place.join("mine.txt").is_file());
 
     fs::remove_dir_all(&place).unwrap();
-    let end = Instant::now() + WAIT;
+    // Whoever asks makes it try again. By itself it does so every 15 seconds.
+    let end = Instant::now() + Duration::from_secs(8);
     while ask("/v1/find?words=tree").status != 200 {
         assert!(Instant::now() < end, "it does not try again");
         thread::sleep(Duration::from_millis(50));
@@ -225,4 +229,64 @@ fn pages_open_and_are_saved_without_an_index() {
     let opened = ask("/v1/page?key=teas/ash").is(200).json();
     assert_eq!(opened["text"]["links"]["[[Elm]]"]["to"], "teas/elm", "{opened}");
     assert!(opened["text"].get("links_unknown").is_none(), "{opened}");
+}
+
+/// Each search is held for two seconds here, because the index cannot take in what was saved. So whoever is answered in
+/// the first moment was worked on at the same time.
+/// Scenario: server: Many agents search at once
+#[test]
+fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let agents: Vec<String> =
+        (0..4).map(|at| folder.key("acme", &format!("agents/a{at}"), "work").1).collect();
+    let server = folder.serve();
+    save(&server, &ana, "teas/ash", &page("Ash", "leaf"));
+    find(&server, &ana, "leaf");
+    let writer = rusqlite::Connection::open(folder.path.join("workspaces/acme/index.db")).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    save(&server, &ana, "teas/elm", &page("Elm", "bark"));
+
+    let cores = thread::available_parallelism().unwrap().get();
+    // More than the server works on at once, on any computer on which this can be seen.
+    let many = (2 * cores).min(24);
+    let ended = AtomicUsize::new(0);
+    let search = |key: &str, at: usize| match at % 5 {
+        0 => server.with(key, "GET", "/v1/find?words=bark", b""),
+        1 => server.post(key, "/v1/ask/rows", &json!({"words": "bark"})),
+        2 => server.with(key, "GET", "/api/pages/find?words=bark", b""),
+        3 => server.post(key, "/api/collection", &json!({"words": "bark"})),
+        _ => server.with(key, "GET", "/v1/rows", b""),
+    };
+    thread::scope(|scope| {
+        let begun = Instant::now();
+        let all: Vec<_> = (0..many)
+            .map(|at| {
+                let (agent, ended, search) = (&agents[at % agents.len()], &ended, &search);
+                scope.spawn(move || {
+                    let answer = search(agent, at);
+                    ended.fetch_add(1, Ordering::SeqCst);
+                    answer.status
+                })
+            })
+            .collect();
+        thread::sleep(Duration::from_millis(500));
+        // The others still get their turn, and so does a person who searches.
+        server.with(&agents[0], "GET", "/v1/page?key=teas/ash", b"").is(200);
+        assert_eq!(ended.load(Ordering::SeqCst), 0, "the page came after a search");
+        let person = Instant::now();
+        search(&ana, 0).refused(503, "behind");
+        assert!(person.elapsed() < Duration::from_millis(3_000), "a person stood in the line of the agents");
+        while begun.elapsed() < Duration::from_millis(3_000) {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let first = ended.load(Ordering::SeqCst);
+        assert!(first > 0 && first <= cores.saturating_sub(1).max(1), "{first} of {many} on {cores} cores");
+        writer.execute_batch("ROLLBACK").unwrap();
+        for one in all {
+            let status = one.join().unwrap();
+            assert!([200, 503].contains(&status), "{status}");
+        }
+    });
+    assert_eq!(keys(&find(&server, &agents[0], "bark"), "found"), ["teas/elm"]);
 }

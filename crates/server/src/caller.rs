@@ -77,6 +77,21 @@ impl Caller {
             .await
     }
 
+    /// The same for a search or a table, which reads all pages of a space. It waits for its place before it takes any
+    /// other, so that whoever stands in this line is in nobody's way.
+    pub(crate) async fn search<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        let place = server.searches.take(&self.turn.load).await;
+        self.run(server, move |caller| {
+            let _place = place;
+            work(caller)
+        })
+        .await
+    }
+
     /// Whether there is a ready task for this program that was not offered to another one a moment ago.
     pub(crate) async fn offer(&self, server: &Arc<Server>, commit: u64) -> Result<bool, Refused> {
         let mut offers = self.turn.load.offers.lock().await;

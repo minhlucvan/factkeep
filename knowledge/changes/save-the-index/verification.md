@@ -221,12 +221,44 @@ test result: ok. 15 passed; 0 failed; 0 ignored
 
 `cargo fmt --all --check`, clippy of the two crates without a warning, `cargo xtask check` and `openspec validate save-the-index --strict` passed too.
 
+### Many searches of agents at once, from 2.5
+
+The checker measured `87243a0` against `a549ee3` with 64 requests of agents at once: opening a page went from 158 to 41 ms, and saving from 4.6 to 25 ms, because the searches took all cores.
+
+Red, on 10 cores. The index is held, so that every search takes two seconds, and all of them were worked on at the same time:
+
+```text
+$ cargo test -p factkeep --test server search::fewer
+20 of 20 on 10 cores
+test search::fewer_searches_of_agents_work_at_once_than_there_are_cores ... FAILED
+```
+
+Now it is 8 on 10 cores. This says how many work at once, and **not** that saving is faster: that is not measured yet.
+
+While a space builds its first index, every search in it would hold such a place for two seconds, also for other spaces. So after the first one waited in vain, the next ones are refused as `behind` at once, and each of them wakes the worker.
+
+### A real server that is killed, has no room, or finds the index of another space, from 2.4
+
+The code was there since 2.1 and 2.3, so these tests passed at once and there is no red run. That they notice something is shown by the breaks:
+
+- While it builds 3,000 pages it is killed each time it is a little further. It goes on from there and never begins anew, and no list and no table comes before the end. Pages open and are saved meanwhile
+- Six times it is killed while four write. The lists are then those of a new index, and every page is there of which someone heard that it was saved
+- No file may grow over 8 MB. The index does not fit, the facts do. Pages open and are saved, the log says why, and with room again the lists come by themselves. This is a limit for a file and not a disk that is really full: SQLite says "write failed" and not "full". Both take the same way in the code
+- The index of one space in the folder of another gives nothing there, and the log names the space
+- A backup has no index, and its lists are those of the original
+- A date in the past is answered from the store, and no list takes a date in silence
+
+15 breaks on purpose, for 2.4 and 2.5. The tests caught 14. "Answers before it is whole" was not caught, because only the search was asked. Now the table is asked too, and it is caught.
+
+`cargo test -p factkeep-server`: 107 passed, 1 ignored. `cargo test -p factkeep --test server`: 478 passed, 73 ignored. `cargo test -p factkeep --test documents`: 15 passed.
+
 ## Not run
 
 - What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open
 - The news behind a real proxy, with 1,000 open lines, or in a browser. The speed with many lines is not measured (5.1)
 - Any speed: the first building, a save, a search or a table, against the build before (5.1). Nobody knows yet whether something got slower
-- A server that is killed while it follows, a full disk, two spaces that are mixed up, all with a real server (2.4)
+- A disk that is really full, and a power cut. Killing the program is less than that
+- Whether saving is fast again while agents search, and whether 2 free cores are the right number. The checker is asked
 - A question that names a commit which the store never had. No read takes such a commit yet
 - An index that does not fit although it was just built. It is not built again at once, but no test makes such a case
 - The full `cargo xtask verify` with 1.1 and 1.2. Only the tests and clippy of the server and `cargo xtask check` ran

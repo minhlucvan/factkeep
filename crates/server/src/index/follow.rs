@@ -172,7 +172,7 @@ impl Follower {
         self.shared.heard.subscribe()
     }
 
-    /// Whether the first building takes long. Whoever can answer without the index does not wait then.
+    /// Whether the first building takes long. Nobody waits for it then.
     pub(crate) fn is_slow(&self) -> bool {
         self.shared.lock().is_slow
     }
@@ -190,15 +190,17 @@ impl Follower {
             }
             // An old trouble may be over, so only that of a try since then counts.
             let why = state.trouble.clone().filter(|_| state.failed > failed);
-            let left = until.saturating_duration_since(Instant::now());
-            if why.is_some() || left.is_zero() {
-                state.is_slow |= !whole;
-                return Err(Behind { upto, last: goal, why });
-            }
             if !has_asked {
                 has_asked = true;
                 state.asked = true;
                 self.shared.bell.notify_all();
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if why.is_some() || left.is_zero() {
+                state.is_slow |= !whole;
+                // Whoever did not wait for a new try is told what was wrong with the last one.
+                let why = why.or_else(|| state.trouble.clone());
+                return Err(Behind { upto, last: goal, why });
             }
             state = self.shared.bell.wait_timeout(state, left).unwrap_or_else(PoisonError::into_inner).0;
         }

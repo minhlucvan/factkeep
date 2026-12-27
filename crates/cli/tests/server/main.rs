@@ -20,6 +20,7 @@ mod files;
 mod folders;
 mod holds;
 mod hooks;
+mod index;
 mod joining;
 mod keys;
 #[cfg(unix)]

@@ -15,7 +15,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::api::lists::{Part, Question, cut, few};
-use crate::api::reads::on;
+use crate::api::reads::{on, search};
 use crate::api::unknown;
 use crate::caller::Caller;
 use crate::collection::{self, AskRows, Rows, RowsAsk};
@@ -100,7 +100,7 @@ pub(crate) async fn find(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<Part<FoundPages>> {
-    on(server, &caller, query, |_, caller, ask: &FindAsk| listing::find_part(caller, ask)).await
+    search(server, &caller, query, |caller, ask: &FindAsk| listing::find_part(caller, ask)).await
 }
 
 pub(crate) async fn trash(
@@ -116,7 +116,7 @@ pub(crate) async fn rows(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<Part<Rows>> {
-    on(server, &caller, query, |_, caller, ask: &RowsAsk| collection::named_part(caller, ask)).await
+    search(server, &caller, query, |caller, ask: &RowsAsk| collection::named_part(caller, ask)).await
 }
 
 pub(crate) async fn ask_rows(
@@ -125,7 +125,7 @@ pub(crate) async fn ask_rows(
     request: Request,
 ) -> Answered<Part<Rows>> {
     let ask: AskRows = unknown::content(request.into_body()).await?;
-    Ok(Json(caller.run(&server, move |caller| collection::part(caller, &ask)).await?))
+    Ok(Json(caller.search(&server, move |caller| collection::part(caller, &ask)).await?))
 }
 
 /// Which tasks to list.
