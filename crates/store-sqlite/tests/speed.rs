@@ -18,7 +18,7 @@ const BATCH: usize = 1_000;
 fn write(key: &Key, value: u64) -> Write {
     let mut fact = Fact::new(value, Kind::Observed, Status::Supported);
     fact.text = "Two sentences that explain the number. They are about as long as a short note.".into();
-    Write { key: key.clone(), fact }
+    Write::new(key.clone(), fact)
 }
 
 fn commit(store: &SqliteStore, keys: &[Key], version: u64) {

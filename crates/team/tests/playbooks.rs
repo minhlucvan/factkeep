@@ -364,14 +364,14 @@ fn a_step_says_when_it_is_done<S: Store>(world: World<S>) {
         let error = office.refused(&wrong);
         assert!(error.contains("`send`") && error.contains("`done_when`"), "{error}");
     }
-    let raw = Write {
-        key: key("sales/playbooks/win"),
-        fact: Fact::new(
+    let raw = Write::new(
+        key("sales/playbooks/win"),
+        Fact::new(
             office.folder("sales/playbooks/win", None, &WIN.replace("They have it", " ")).artifact,
             Kind::Derived,
             Status::Proposed,
         ),
-    };
+    );
     let written = block_on(office.world.team.write(&agent("planner"), vec![raw], Vec::new()));
     assert!(written.unwrap_err().to_string().contains("`done_when`"), "also as a plain fact");
 }
@@ -1024,7 +1024,7 @@ fn a_no_that_is_written_as_a_fact_opens_the_step_too<S: Store>(world: World<S>) 
     "Name the size".clone_into(&mut fact.text);
     let decision = Review::decision_key(&key(OFFER));
     let expected = Expected { key: decision.clone(), version: None };
-    let write = Write { key: decision, fact };
+    let write = Write::new(decision, fact);
     let done = block_on(office.world.team.write(&ana(), vec![write], vec![expected])).unwrap();
     assert_eq!(done.versions.len(), 1, "it names what was asked for");
     let claimed = office.claim(&writer(), &run, "offer").unwrap();
@@ -1038,7 +1038,7 @@ fn nobody_writes_a_run<S: Store>(world: World<S>) {
     let mut record = office.world.get(run.run.as_str()).unwrap();
     record.fact.value["_run"]["skipped"] =
         json!({"research": {"by": "people/ana", "at": "2026-03-01T09:00:00Z", "why": "x"}});
-    let write = Write { key: run.run.clone(), fact: record.fact };
+    let write = Write::new(run.run.clone(), record.fact);
     let error = block_on(office.world.team.write(&ana(), vec![write], Vec::new())).unwrap_err();
     assert!(error.to_string().contains(run.run.as_str()), "{error}");
     let judge = Judge {

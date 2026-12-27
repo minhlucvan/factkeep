@@ -130,7 +130,7 @@ impl<S: Store> Desk<S> {
             expected
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
-            writes.push(Write { key, fact });
+            writes.push(Write::new(key, fact));
             match self.store.commit(writes, expected, self.person()).await {
                 // Something moved between reading and writing. Look again: the reason may be one the person must see.
                 Err(StoreError::Conflict { .. }) => {}
@@ -245,7 +245,7 @@ impl<S: Store> Desk<S> {
             fact.status = Status::Superseded;
             self.room.trust.close(&key, next(Some(last.version)), &mut fact, review, record, "");
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
-            match self.store.commit(vec![Write { key: key.clone(), fact }], expected, self.person()).await {
+            match self.store.commit(vec![Write::new(key.clone(), fact)], expected, self.person()).await {
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({})).map_err(Refusal::from),
             }
@@ -285,7 +285,7 @@ impl<S: Store> Desk<S> {
         fact.text = said.words.trim().to_owned();
         let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
         self.room.trust.close(&key, next(None), &mut fact, review, record, "");
-        Ok(Write { key, fact })
+        Ok(Write::new(key, fact))
     }
 
     async fn has_open_comment(&self, record: &Record, reviewed: &Reviewed) -> Result<bool, StoreError> {

@@ -123,7 +123,7 @@ fn a_part_has_no_words<S: Store>(world: World<S>) {
         let refused = world.push(&agent("writer"), &push).unwrap_err();
         assert!(refused.to_string().contains(part), "{refused}");
         let fact = factkeep_contract::Fact::new(bad.artifact, Kind::Derived, Status::Proposed);
-        let write = factkeep_contract::Write { key: bad.key.clone(), fact };
+        let write = factkeep_contract::Write::new(bad.key.clone(), fact);
         let expected = factkeep_contract::Expected { key: bad.key, version: None };
         let refused = block_on(world.team.write(&agent("writer"), vec![write], vec![expected])).unwrap_err();
         assert!(refused.to_string().contains(part), "{refused}");

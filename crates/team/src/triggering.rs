@@ -171,7 +171,7 @@ impl<S: Store> Team<S> {
         }
         if plan.moved {
             plan.expected.push(Expected { key: at.clone(), version: kept.map(|record| record.version) });
-            plan.writes.push(Write { key: at, fact: Marks(marks).fact() });
+            plan.writes.push(Write::new(at, Marks(marks).fact()));
         }
         Ok(plan)
     }

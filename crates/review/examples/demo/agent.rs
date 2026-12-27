@@ -156,7 +156,7 @@ fn shown(fact: &Fact) -> String {
 fn write(store: &impl Store, key: &Key, fact: Fact, seen: Version) -> String {
     let expected = vec![Expected { key: key.clone(), version: Some(seen) }];
     let by = Author { agent: Some("repair-agent".into()), ..Author::default() };
-    match block_on(store.commit(vec![Write { key: key.clone(), fact }], expected, by)) {
+    match block_on(store.commit(vec![Write::new(key.clone(), fact)], expected, by)) {
         Ok(done) => format!("wrote {key}, version {}", done.versions[0].0),
         Err(error) => format!("could not write {key}: {error}"),
     }

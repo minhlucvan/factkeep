@@ -98,7 +98,7 @@ mod tests {
 
     fn check(key: &str, value: Value) -> Result<(), StoreError> {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
-        Write { key: Key::parse(key).unwrap(), fact }.check()
+        Write::new(Key::parse(key).unwrap(), fact).check()
     }
 
     /// Scenario: tips: A part has no words

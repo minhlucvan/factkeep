@@ -187,18 +187,14 @@ impl<S: Store> Team<S> {
             Expected { key: place.clone(), version: None },
             Expected { key: decision.clone(), version: last },
         ]);
-        let writes = vec![
-            Write { key: place, fact },
-            Write { key: decision, fact: yes },
-            Write { key: of, fact: task.fact() },
-        ];
+        let writes = vec![Write::new(place, fact), Write::new(decision, yes), Write::new(of, task.fact())];
         Ok(Placed { writes, expected, stands: Some(stands) })
     }
 
     /// What the approvals of drafts among these writes do. Each draft goes where its agent suggested.
     pub(crate) async fn placed_by(&self, who: &Who, writes: &[Write]) -> Result<Placed, Error> {
         let mut all = Placed::default();
-        for Write { key, fact } in writes {
+        for Write { key, fact, .. } in writes {
             let said = Review::read(fact).and_then(Result::ok);
             let draft = Review::decides(key).filter(|of| Drafted::task(of).is_some());
             let Some(of) = draft.filter(|_| said.is_some_and(|said| said.act == Act::Approve)) else {

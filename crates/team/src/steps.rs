@@ -289,7 +289,7 @@ impl<S: Store> Team<S> {
                 } else if matches!(after.state, State::Claimed(_)) {
                     // Its claim ran out. Whoever had it could still end it if nobody took it from them.
                     let free = Task { state: State::Open, ..after.clone() };
-                    late.push(Write { key: next.clone(), fact: free.fact() });
+                    late.push(Write::new(next.clone(), free.fact()));
                 }
             }
             if !begun.is_empty() || !begun_tasks.is_empty() {
@@ -302,7 +302,7 @@ impl<S: Store> Team<S> {
                 None => no.opened_tasks.push(key.clone()),
             }
             no.writes.extend(late);
-            no.writes.push(Write { key: key.clone(), fact: opened(task, who, about, words).fact() });
+            no.writes.push(Write::new(key.clone(), opened(task, who, about, words).fact()));
         }
         Ok(no)
     }
@@ -338,14 +338,13 @@ impl<S: Store> Team<S> {
                 let mine = lock.filter(|record| {
                     Lock::read(&record.fact).is_some_and(|lock| lock.task.as_ref() == Some(key))
                 });
-                writes.extend(mine.map(|record| Write {
-                    key: record.key.clone(),
-                    fact: Lock { task: None, until: self.now() }.fact(),
+                writes.extend(mine.map(|record| {
+                    Write::new(record.key.clone(), Lock { task: None, until: self.now() }.fact())
                 }));
             }
             task.state = State::Dropped(why.to_owned());
             why.clone_into(&mut task.note);
-            writes.push(Write { key: key.clone(), fact: task.fact() });
+            writes.push(Write::new(key.clone(), task.fact()));
         }
         let unmoved = found.into_values().chain(locks.into_values());
         let unmoved = unmoved.map(|one| Expected { key: one.key, version: Some(one.version) }).collect();

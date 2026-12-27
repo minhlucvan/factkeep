@@ -68,7 +68,7 @@ impl Office {
     }
 
     fn write(&self, name: &str, value: Value) -> Version {
-        let write = Write { key: key(name), fact: Fact::new(value, Kind::Observed, Status::Proposed) };
+        let write = Write::new(key(name), Fact::new(value, Kind::Observed, Status::Proposed));
         let saw = self.newest(name).map(|record| record.version);
         let expected = vec![Expected { key: key(name), version: saw }];
         block_on(self.store.commit(vec![write], expected, Author::default())).unwrap().versions[0]
@@ -219,7 +219,7 @@ impl Desk for Office {
         let mut expected = vec![Expected { key: held.task.clone(), version: Some(held.claim) }];
         for made in &push.artifacts {
             let fact = Fact::new(made.artifact.clone(), Kind::Observed, Status::Proposed);
-            writes.push(Write { key: made.key.clone(), fact });
+            writes.push(Write::new(made.key.clone(), fact));
             expected.push(Expected { key: made.key.clone(), version: made.saw });
             let version = Version(made.saw.map_or(1, |saw| saw.0 + 1));
             let one = factkeep_contract::Dependency { key: made.key.clone(), version };
@@ -229,7 +229,7 @@ impl Desk for Office {
         for change in &push.facts {
             let name = key(change["key"].as_str().unwrap());
             let fact = Fact::new(change["set"]["value"].clone(), Kind::Observed, Status::Proposed);
-            writes.push(Write { key: name.clone(), fact });
+            writes.push(Write::new(name.clone(), fact));
             expected.push(Expected { key: name.clone(), version: None });
             task.outputs.push(factkeep_contract::Dependency { key: name, version: Version(1) });
         }
@@ -239,10 +239,10 @@ impl Desk for Office {
         if push.done {
             task.state = State::Done;
         }
-        writes.push(Write {
-            key: held.task.clone(),
-            fact: Fact::new(json!({"_task": task}), Kind::Observed, Status::Proposed),
-        });
+        writes.push(Write::new(
+            held.task.clone(),
+            Fact::new(json!({"_task": task}), Kind::Observed, Status::Proposed),
+        ));
         block_on(self.store.commit(writes, expected, Author::default())).map_err(|_| refusal("conflict"))?;
         if self.dies_after_commit.replace(false) {
             return Err(refusal("network"));

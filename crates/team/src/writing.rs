@@ -111,7 +111,7 @@ impl<S: Store> Team<S> {
     /// What the refusals among these writes do to the steps of runs.
     async fn noes(&self, who: &Who, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
         let (mut opened, mut unmoved) = (Vec::new(), Vec::new());
-        for Write { key, fact } in writes {
+        for Write { key, fact, .. } in writes {
             let said = Review::read(fact).and_then(Result::ok);
             let Some(of) = Review::decides(key).filter(|_| said.is_some_and(|said| said.act == Act::Refuse))
             else {
@@ -130,7 +130,7 @@ impl<S: Store> Team<S> {
         Ok((opened, unmoved))
     }
 
-    fn may_write(&self, who: &Who, Write { key, fact }: &Write) -> Result<(), Error> {
+    fn may_write(&self, who: &Who, Write { key, fact, .. }: &Write) -> Result<(), Error> {
         let invalid = |what: String| Err(Error::Invalid(what));
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));

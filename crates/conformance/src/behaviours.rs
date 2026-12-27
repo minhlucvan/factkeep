@@ -16,7 +16,7 @@ fn time(text: &str) -> Timestamp {
 }
 
 fn write(name: &str, value: i64) -> Write {
-    Write { key: key(name), fact: Fact::new(value, Kind::Observed, Status::Supported) }
+    Write::new(key(name), Fact::new(value, Kind::Observed, Status::Supported))
 }
 
 fn saw(name: &str, version: Option<u64>) -> Expected {
@@ -290,11 +290,7 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
         };
         let name = format!("deep/er/full-{index}");
         store
-            .commit(
-                vec![Write { key: key(&name), fact: fact.clone() }],
-                vec![saw(&name, None)],
-                Author::default(),
-            )
+            .commit(vec![Write::new(key(&name), fact.clone())], vec![saw(&name, None)], Author::default())
             .await
             .unwrap();
         let back = store.get_many(&[key(&name)], At::Latest).await.unwrap().remove(0).unwrap();
@@ -302,11 +298,7 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
     }
     let bare = Fact::new(serde_json::Value::Null, Kind::Asserted, Status::Proposed);
     store
-        .commit(
-            vec![Write { key: key("bare"), fact: bare.clone() }],
-            vec![saw("bare", None)],
-            Author::default(),
-        )
+        .commit(vec![Write::new(key("bare"), bare.clone())], vec![saw("bare", None)], Author::default())
         .await
         .unwrap();
     assert_eq!(store.get_many(&[key("bare")], At::Latest).await.unwrap().remove(0).unwrap().fact, bare);
@@ -327,7 +319,7 @@ pub async fn returns_numbers_exactly(store: impl Store, _: TestClock) {
     let numbers = serde_json::json!({"whole": whole, "smallest": i64::MIN, "fractions": fractions});
     let fact = Fact::new(numbers.clone(), Kind::Observed, Status::Supported);
     store
-        .commit(vec![Write { key: key("numbers"), fact }], vec![saw("numbers", None)], Author::default())
+        .commit(vec![Write::new(key("numbers"), fact)], vec![saw("numbers", None)], Author::default())
         .await
         .unwrap();
     assert_eq!(value(&store, "numbers", At::Latest).await, Some(numbers));
@@ -339,7 +331,7 @@ fn nested(levels: usize) -> Write {
         _ => serde_json::json!({"in": inner}),
     };
     let value = (0..levels).fold(serde_json::json!(1), wrap);
-    Write { key: key("deep"), fact: Fact::new(value, Kind::Observed, Status::Supported) }
+    Write::new(key("deep"), Fact::new(value, Kind::Observed, Status::Supported))
 }
 
 /// Scenario: store: A key is too long
@@ -357,7 +349,7 @@ pub async fn refuses_a_key_that_is_too_long(store: impl Store, _: TestClock) {
     let review = Review { act: Act::Approve, at: None, by: "ana".into(), seal: None };
     let fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     let expected = vec![Expected { key: ours.clone(), version: None }];
-    store.commit(vec![Write { key: ours, fact }], expected, Author::default()).await.unwrap();
+    store.commit(vec![Write::new(ours, fact)], expected, Author::default()).await.unwrap();
 }
 
 /// Scenario: store: A part of a key is too long
@@ -453,7 +445,7 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
     ] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];
-        let writes = vec![Write { key: key.clone(), fact: fact.clone() }];
+        let writes = vec![Write::new(key.clone(), fact.clone())];
         store.commit(writes, expected, Author::default()).await.unwrap();
         assert_eq!(store.get_many(&[key], At::Latest).await.unwrap().remove(0).unwrap().fact, fact);
     }

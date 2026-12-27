@@ -141,7 +141,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 },
             };
             expected.push(Expected { key: one.key.clone(), version });
-            writes.push(Write { key: one.key.clone(), fact });
+            writes.push(Write::new(one.key.clone(), fact));
         }
         let done = match self.store.commit(writes, expected, self.by.clone()).await {
             Err(StoreError::Conflict { .. }) => return Ok(false),

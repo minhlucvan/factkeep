@@ -102,7 +102,7 @@ impl<S: Store> Team<S> {
             let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
             if Tip::read(&fact).is_some() {
                 // This is what every store refuses. Here it is refused before anything else is looked at.
-                Write { key: key.clone(), fact }.check()?;
+                Write::new(key.clone(), fact).check()?;
                 continue;
             }
             match Artifact::read(&fact) {
@@ -290,7 +290,7 @@ impl<S: Store> Team<S> {
             }
             // An artifact that a task locks can also be one of its outputs, but the facts of the locks never are.
             expected.extend(holding.expected());
-            writes.push(Write { key: holding.key.clone(), fact: holding.task.fact() });
+            writes.push(Write::new(holding.key.clone(), holding.task.fact()));
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);

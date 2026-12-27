@@ -80,7 +80,7 @@ impl<S: Store> Team<S> {
             }
             if let Some(held) = &mut plan {
                 held.task.asked += count(writes.len());
-                writes.push(Write { key: held.key.clone(), fact: held.task.fact() });
+                writes.push(Write::new(held.key.clone(), held.task.fact()));
                 expected.extend(held.expected());
             }
             if let Some(done) = self.commit(who, writes, expected).await? {
@@ -252,7 +252,7 @@ impl<S: Store> Team<S> {
                 outputs: Vec::new(),
                 note: String::new(),
             };
-            making.writes.push(Write { key: key.clone(), fact: task.fact() });
+            making.writes.push(Write::new(key.clone(), task.fact()));
             making.expected.push(Expected { key: key.clone(), version: None });
         }
         let more = making.writes.len();
