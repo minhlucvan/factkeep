@@ -9,8 +9,8 @@ use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Artifact, Author, Body, Bytes, CommitId, Dependency, Expected, Fact, File, Folder, FromFile, Kind,
-    Part, Status, Store, Version, Write, is_views,
+    Act, Artifact, At, Author, Body, Bytes, CommitId, Dependency, Expected, Fact, File, Folder, FromFile,
+    Kind, Part, Status, Store, Version, Write, is_views,
 };
 use factkeep_team::Error;
 use factkeep_team::files::Hash;
@@ -24,6 +24,9 @@ over_both! {
     today_has_three_parts
     a_folder_is_one_line
     an_approved_page_that_changed_waits
+    ones_own_change_is_for_others_to_look_at
+    what_a_folder_or_nobody_known_wrote_is_no_change_of_ones_own
+    what_came_from_the_folder_is_known
     what_went_to_the_trash_says_so
     the_trash_is_never_told_by_a_task
     how_a_collection_is_shown_is_no_page
@@ -116,6 +119,14 @@ fn rule<S: Store>(world: &World<S>, by: &str) -> Version {
 
 /// Commits pages as one round of a folder does.
 fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String, Option<Version>)>) {
+    round_by(world, &Author { agent: Some("agents/admin".into()), ..Author::default() }, pages);
+}
+
+fn round_by<S: Store>(
+    world: &World<S>,
+    by: &Author,
+    pages: impl Iterator<Item = (String, String, Option<Version>)>,
+) {
     let write = |(name, text, saw): (String, String, Option<Version>)| {
         let file = FromFile {
             folder: key("sys/folders/shop"),
@@ -136,8 +147,7 @@ fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String
         (Expected { key: write.key.clone(), version: saw }, write)
     };
     let (expected, writes) = pages.map(write).unzip();
-    let by = Author { agent: Some("agents/admin".into()), ..Author::default() };
-    block_on(world.store.commit(writes, expected, by)).unwrap();
+    block_on(world.store.commit(writes, expected, by.clone())).unwrap();
 }
 
 /// Scenario: team-day: A folder came in
@@ -188,6 +198,60 @@ fn an_approved_page_that_changed_waits<S: Store>(world: World<S>) {
     assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 4)));
     let shown = today(&world, &bo(), &SeenBy::default());
     assert!(matches!(shown.news.as_slice(), [News::Page { .. }]), "{shown:?}");
+}
+
+/// Scenario: team-day: A person changed what they approved
+fn ones_own_change_is_for_others_to_look_at<S: Store>(world: World<S>) {
+    let cy = who("people/cy", Role::Approve, "page");
+    let asked = |who: &Who| today(&world, who, &SeenBy::default()).yes_total;
+    page(&world, &agent("writer"), "notes/a", None, "One");
+    world.judge("notes/a", 1, Act::Approve);
+    page(&world, &ana(), "notes/a", Some(1), "Two");
+    page(&world, &ana(), "notes/a", Some(2), "Three");
+    assert_eq!((asked(&ana()), asked(&cy)), (0, 1));
+    assert!(today(&world, &ana(), &SeenBy::default()).news.is_empty(), "one's own change is no news");
+    // Someone else in between, and then the person again: they did not write all of it.
+    page(&world, &bo(), "notes/a", Some(3), "Four");
+    page(&world, &ana(), "notes/a", Some(4), "Five");
+    assert_eq!((asked(&ana()), asked(&cy)), (1, 1));
+    // Whoever changed it did not approve it.
+    world.judge("notes/a", 5, Act::Approve);
+    page(&world, &cy, "notes/a", Some(5), "Six");
+    assert_eq!((asked(&ana()), asked(&cy)), (1, 1));
+}
+
+/// Scenario: page-editing: A change is not surely their own
+fn what_a_folder_or_nobody_known_wrote_is_no_change_of_ones_own<S: Store>(world: World<S>) {
+    let asked = || today(&world, &ana(), &SeenBy::default()).yes_total;
+    // The program of the folder works under the name of the person who approves.
+    rule(&world, "people/ana");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    let ana_ = Author { person: Some("people/ana".into()), ..Author::default() };
+    round_by(&world, &ana_, [("notes/a".into(), "One".into(), None)].into_iter());
+    world.judge("notes/a", 1, Act::Approve);
+    page(&world, &ana(), "notes/a", Some(1), "Two");
+    assert_eq!(asked(), 0, "this one is theirs");
+    round_by(&world, &ana_, [("notes/a".into(), "Three".into(), Some(Version(2)))].into_iter());
+    assert_eq!(asked(), 1, "the folder brought this one");
+    world.judge("notes/a", 3, Act::Approve);
+    round_by(&world, &Author::default(), [("notes/a".into(), "Four".into(), Some(Version(3)))].into_iter());
+    page(&world, &ana(), "notes/a", Some(4), "Five");
+    assert_eq!(asked(), 1, "nobody knows who wrote version 4");
+}
+
+/// Scenario: page-editing: The folder brings a change
+fn what_came_from_the_folder_is_known<S: Store>(world: World<S>) {
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    round(&world, [("notes/a".into(), "One".into(), None)].into_iter());
+    page(&world, &ana(), "notes/a", Some(1), "Two");
+    round(&world, [("notes/a".into(), "Three".into(), Some(Version(2)))].into_iter());
+    // The bytes of the file, by someone who does not keep the folder.
+    page(&world, &agent("writer"), "notes/a", Some(3), "Three");
+    let history = block_on(world.store.history(&[key("notes/a")], At::Latest)).unwrap().remove(0);
+    let brought = block_on(world.team.brought(&history)).unwrap();
+    let folder = key("sys/folders/shop");
+    assert_eq!(brought.into_iter().collect::<Vec<_>>(), [(Version(1), folder.clone()), (Version(3), folder)]);
 }
 
 /// Someone moves a page to the trash, and what it holds stays.

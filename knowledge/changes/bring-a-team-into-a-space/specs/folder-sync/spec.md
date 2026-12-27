@@ -14,6 +14,15 @@ Nothing of a folder SHALL be sent before a person approved the rule that names i
 - **WHEN** an agent adds a part to the rule
 - **THEN** the old rule goes on, and nothing of the new part is sent before a yes
 
+#### Scenario: A person reads the rule
+- **WHEN** a person opens a rule that waits
+- **THEN** it has a title in words, and says what comes in, how much stays out and why, and what a yes means. How it is stored is behind one press
+
+#### Scenario: A rule gets a second version
+- **GIVEN** a rule that a person approved
+- **WHEN** a second version adds a part, moves one, and leaves something out
+- **THEN** the page says each of these in words. If it cannot name a change, it says that
+
 ### Requirement: Some files never leave
 The program SHALL hold back names that begin with a dot, what Git ignores, links that lead outside the folder, files for keys and logins, and text that looks like a key, also if the rule names them. It SHALL list what it held back by name and reason, without the content.
 

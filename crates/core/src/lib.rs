@@ -24,7 +24,7 @@ mod triggers;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
-    blocks, by_a_person, find, left_out, number, problems, standing, verdicts, weight,
+    blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use collections::{Column, Group, PageRow, arranged, columns, repeats};

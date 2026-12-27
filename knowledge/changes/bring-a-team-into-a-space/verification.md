@@ -3,6 +3,36 @@
 Each part adds its own `###` below these four headings.
 ## Red
 
+### The yes on the page, 3.9
+
+Each ran before its code was there.
+
+```text
+$ cargo test -p factkeep-team --test day
+ones_own_change_is_for_others_to_look_at (memory, sqlite): left: (1, 1), right: (0, 1)
+what_came_from_the_folder_is_known (memory, sqlite): left: [], right: [(Version(1), Key("sys/folders/shop")), (Version(3), …)]
+test result: FAILED. 34 passed; 4 failed
+$ cargo test -p factkeep --test server holds::
+test result: FAILED. 7 passed; 4 failed
+$ cargo test -p factkeep-core the_fields_above
+heading "name: Kale stock: 340 …": 6 passed; 1 failed
+$ cargo test -p factkeep-review --test editor
+"Pay Eve" is stored and not shown (a cell beyond the last column), then "https://a.example/pay" (a link without words)
+```
+
+Later, for a folder kept under the name of a person, and for the yes that is missing:
+
+```text
+$ cargo test -p factkeep-team --test day
+what_a_folder_or_nobody_known_wrote_is_no_change_of_ones_own (memory, sqlite): left: 0, right: 1: the folder brought this one
+$ cargo test -p factkeep --test server holds::
+ones_own_change_without_a_yes_is_told_quietly: left: Null, right: Number(1)
+what_the_folder_of_a_person_brought_is_not_their_own_change: left: (true, false), right: (false, true)
+test result: FAILED. 11 passed; 2 failed
+```
+
+The cell and the link of the first runs were real faults of the page before this part: a person could have approved both without seeing them. The walk `yes` was written after the first version of the page.
+
 ### Shared shapes, 0.1
 
 `cargo test -p factkeep-contract` before the names were known: `31 passed; 3 failed`. After that, `cargo test -p factkeep-team --test spaces`:
@@ -370,6 +400,28 @@ the page it looks at. It found two mistakes in it: the keyboard was lost after "
 of an agent showed `[object …]`. What it notices stands under "Broken on purpose".
 
 ## Broken on purpose
+
+### The yes on the page, 3.9
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| A change by another counts as one's own | `ones_own_change_is_for_others_to_look_at` |
+| An approval by another counts as one's own | the same |
+| The fields above a text run together in a heading | `the_fields_above_a_text_are_no_heading` |
+| A cell beyond the last column, or a link without words, is hidden | `nothing_hidden_is_missing_for_the_page` |
+| Where a link leads, or its title, is not told | the walk `yes` |
+| One's own change is not told | the walk `yes` |
+| A no without a reason | the walk `yes` |
+| A part of a folder that goes elsewhere, or a change without words, is silent | the walk `agent` |
+| The other files of a handbook are not named | the walk `agent` |
+| Every page says that agents work by the approved version | `ones_own_change_without_a_yes_is_told_quietly` |
+| A list does not say that the yes is missing | the same, and the walks `yes` and `holds` |
+| A no takes the marks away | nothing at first. Now `one_yes_takes_the_marks_away_too` |
+| Evidence, or what a page rests on, is not told | nothing at first. Now the walk `yes` |
+| The yes can be pressed when a source moved | nothing at first. Now the walk `yes` |
+| A rule that nobody can read has a yes, or one that says more than the page knows is silent | nothing at first. Now the walk `agent` |
+
+**Not noticed:** marks are taken away up to the newest version, and not up to the one that was approved. The server refuses a yes to an older version, so this matters only if someone writes in the same moment. No test plays that.
 
 ### A task that needs a yes, 2.2
 
@@ -800,6 +852,20 @@ Each of these was put into the code alone, and the named test failed.
 low window was added.
 
 ## Green
+
+### The yes on the page, 3.9
+
+Two walks play it, both also at 375 pixels: `yes` with keys only, and `agent` for a handbook, the rule of a folder and its second version.
+
+```text
+$ cargo xtask verify
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+$ cargo test -p factkeep --test server -- --ignored walk:: --test-threads 3
+test result: ok. 29 passed; 0 failed
+```
+
+1,950 tests passed, 0 failed, 341 were ignored. A first run failed five tests in `review.rs`, "the app went on after its terminal closed". It had been started with `nohup`, which makes every program ignore a closed terminal. Without `nohup` they passed, and no code was changed.
 
 ### Shared shapes, 0.1
 
@@ -1256,6 +1322,12 @@ something, it still compares the name for programs, which a press shows.
 - The steps go away after 14 days, or when all is done. The test sets the time. Nobody waited for it.
 - "Copy" was pressed in Chrome only. If a browser refuses, the text is selected, and the page says so.
 
+### The yes on the page, 3.9
+
+- No person has tried it with a screen reader.
+- A yes in the same moment as a new version.
+- Comments on a part of a handbook or a rule: there a comment is about all of it. The view of what is stored takes one on a part.
+
 ### One look, a calm side, properties and names for people
 
 - No person has tried the names and the side with a screen reader.
@@ -1271,7 +1343,7 @@ something, it still compares the name for programs, which a press shows.
 
 ### What stopped a viewer: Start, Today, the trash, titles and the journal
 
-- **The page "Decide and comment" still shows a title twice.** There a person comments on each part of the stored text, also on its heading.
+- **The view of what is stored still shows a title twice.** There a person comments on each part of the stored text, also on its heading.
 - **The journal and Today can give different numbers.** Today counts the pages that are new for this person, and the journal those of one day and one login.
 
 ### How much the program holds back, on the page of a rule

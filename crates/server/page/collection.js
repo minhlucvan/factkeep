@@ -375,7 +375,7 @@ async function move(key, from, to) {
 function checked(yes) {
   if (!yes) return null;
   const who = called.who(yes.by);
-  return yes.look ? h("span", { class: "checked moved" }, "Changed since ", who, " approved it") : h("span", { class: "checked" }, "Checked by ", who, ", ", when(yes.at));
+  return yes.look ? h("span", { class: "checked moved" }, "Changed since ", who, " approved it", yes.no_yes && ", and the newest version has no yes") : h("span", { class: "checked" }, "Checked by ", who, ", ", when(yes.at));
 }
 
 function title(row) {

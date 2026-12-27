@@ -62,7 +62,10 @@ const WORK = [["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"],
 
 /** Marks the place that is open. The links stay the same ones, so the keyboard does too. With a second space each
     address begins to name its own, also here. */
-function markPlace(here) {
+function markPlace(path) {
+  const [, name] = /^\/w\/(.+)/.exec(path) ?? [];
+  // These are read as pages, and stand where a person met them.
+  const here = !name || /[?&](stored|since|side)=/.test(location.search) ? path : name.startsWith("agents/") ? "/people" : name.startsWith("sys/folders/") ? "/start" : name.startsWith("sys/drafts/") ? "/today" : path;
   for (const it of $("side").querySelectorAll("[data-at]")) {
     const [own, ...starts] = it.dataset.at.split(" ");
     it.setAttribute("href", inside(own));
@@ -276,8 +279,9 @@ async function askPage(name, query) {
     loadTree(),
   ]);
   // What anyone asked stands under the newest version, and a page in the trash is not worked on.
-  const under = view?.doc && view.version === view.newest && !view.trashed ? await underPage.askFor(name) : null;
-  return { key: name, ...view, below, under };
+  const isNewest = view?.doc && view.version === view.newest;
+  const [under, review] = await Promise.all([isNewest && !view.trashed ? underPage.askFor(name) : null, isNewest ? yesPart.askFor({ key: name, ...view }) : null]);
+  return { key: name, ...view, below, under, review };
 }
 
 /** A picture or a file has its own place, where it can be looked at. */
@@ -306,20 +310,20 @@ function drawPage(view) {
   document.title = `${plain(view.title)} · Factkeep`;
   const older = view.version !== view.newest;
   const history = h("section", { class: "history", hidden: true, "aria-label": "History" }, h("h2", {}, "History"),
-    h("ol", {}, view.history.map(({ version, from, by, at }) => h("li", {},
+    h("ol", {}, view.history.map(({ version, from, by, at, folder }) => h("li", {},
       h("a", { href: pageAddress(view.key, version === view.newest ? null : version), onclick: goTo, "aria-current": version === view.version ? "true" : null }, from === version ? `Version ${version}` : `Versions ${from} to ${version}`),
-      h("span", { class: "soft small" }, byWhom(by), ", ", when(at))))));
+      h("span", { class: "soft small" }, folder ? broughtBy(by, folder) : byWhom(by), ", ", when(at))))));
   const turn = (event) => {
     history.hidden = !history.hidden;
     event.currentTarget.setAttribute("aria-expanded", String(!history.hidden));
   };
+  yesPart.set(view);
   newValues = new Map((view.values ?? []).map((one) => [one.cite, one]));
   // `add` leaves out what is not there, and `replaceChildren` would write “false”.
   $("main").replaceChildren();
   add($("main"), [
     h("div", { class: "page-bar" }, crumbs(view.key),
       h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
-      h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment"),
       moreOf(view)),
     history,
     view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
@@ -330,7 +334,8 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page", id: "text" }, h("h1", {}, h("bdi", {}, view.title)), properties(view), holdsBox(view), changedFields(view), shown(withoutTitle(view), view.links)),
+    h("article", { class: "page", id: "text" }, h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
+    yesPart.foot(view),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
     view.under && underPage.box(view)]);
@@ -417,42 +422,13 @@ function changed(shown, words, told) {
 }
 
 const said = (value) => value === null ? "nothing" : typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : value.as_is;
-const wasBy = (one) => [h("span", { class: "soft" }, "Changed by "), byWhom(one.by), ", ", one.at && when(one.at)];
+/** Nobody knows who changed a file on a computer, so this names the program that brought it, and no person. */
+const broughtBy = (by, folder) => ["from the folder ", h("bdi", {}, lastPart(folder)), ", brought by ", byWhom(by)];
+const wasBy = (one) => [one.folder ? h("span", { class: "soft" }, "Changed ", broughtBy(one.by, one.folder)) : [h("span", { class: "soft" }, "Changed by "), byWhom(one.by)], ", ", one.at && when(one.at)];
 const sourceOf = (one) => h("a", { href: address(one.key), onclick: follow }, h("bdi", {}, one.title ?? one.key));
 
 const toldValue = (one) => [one.now === null ? "Nobody can tell what these words say now. " : ["It was ", h("strong", {}, h("bdi", {}, one.was)), ". "],
   "It comes from ", sourceOf(one), one.name && [", ", h("bdi", {}, one.name)], ". ", wasBy(one)];
-
-/** Everything that is not as it was approved, each once. */
-function sinceThen({ values, fields, words, moved, only }) {
-  const fromTo = (name, one) => h("li", {}, name, one.now === undefined ? null : [": ", h("bdi", {}, said(one.was)), ", now ", h("strong", {}, h("bdi", {}, said(one.now)))]);
-  const known = new Map(values.map((one) => [JSON.stringify([one.key, one.name, one.was, one.now]), one]));
-  const list = [
-    ...[...known.values()].map((one) => fromTo([sourceOf(one), one.name && [", ", h("bdi", {}, one.name)]], one.now === null ? {} : one)),
-    ...moved.filter(({ key: name }) => !values.some((one) => one.key === name)).map(({ key: name }) => h("li", {}, sourceOf({ key: name }), ", which it rests on")),
-    ...fields.map((one) => fromTo(h("bdi", {}, one.name), one)),
-    words && h("li", {}, "the text"),
-  ].filter(Boolean);
-  return list.length || !only ? list : [h("li", {}, "what it rests on")];
-}
-
-/** What a person has to know before they trust the page: who approved it, and what changed since. */
-function holdsBox(view) {
-  const { approved: yes, may_approve: may } = view;
-  if (!yes) return null;
-  const who = called.who(yes.by);
-  if (!yes.look) return yes.version === view.version && h("p", { class: "approved-by soft small" }, "Approved by ", who, ", ", when(yes.at));
-  const lost = view.values.some((one) => one.now === null) || view.moved.some((one) => one.version === null);
-  const still = button("Still right", async (event) => {
-    if (await send(event, "/api/page/still", { key: view.key, saw: view.version, moved: view.moved })) await open(false, () => $("main"));
-  });
-  return h("section", { class: "look-again", "aria-label": "Look again" },
-    h("p", {}, h("strong", {}, "Look again. "), "Changed since ", who, " approved it, ", when(yes.at), ":"),
-    h("ul", {}, sinceThen({ ...yes, values: view.values, moved: view.moved, only: yes.version !== view.version })),
-    lost && h("p", {}, "Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to."),
-    h("div", { class: "row" }, may && !lost && still,
-      yes.version !== view.version && h("a", { href: `${address(view.key)}?since=${yes.version}`, onclick: follow }, "See what changed")));
-}
 
 /** Properties that someone else changed. The marks stay until this person says that they saw them. */
 function changedFields(view) {
@@ -494,19 +470,21 @@ async function freshPage(name, found) {
 /** Where the links of the text lead that is drawn now, as the server says, and its notes that a reader does not see. */
 let [leads, notes] = [{}, []];
 
-/** All parts of a text. An HTML comment is only counted, but never left out without a word: agents read it. */
-function shown(doc, links) {
+/** All parts of a text. An HTML comment is only counted, but never left out without a word: agents read it. Whoever is
+    asked for a yes sees all of it at once. */
+function shown(doc, links, all = false) {
   [leads, notes] = [links ?? {}, []];
   const parts = partsOf(doc);
   const hidden = notes;
   if (!hidden.length) return parts;
+  for (const note of hidden) note.hidden = !all;
   const turn = (event) => {
     const show = hidden[0].hidden;
     for (const note of hidden) note.hidden = !show;
     event.currentTarget.setAttribute("aria-expanded", String(show));
     event.currentTarget.textContent = show ? "Hide them" : "Show them";
   };
-  return [h("p", { class: "hidden-notes soft small" }, `${many(hidden.length, "hidden note")} in this text, which agents read. `, h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "Show them")), parts];
+  return [h("p", { class: "hidden-notes soft small" }, `${many(hidden.length, "hidden note")} in this text, which agents read. `, h("button", { type: "button", class: "plain", "aria-expanded": String(all), onclick: turn }, all ? "Hide them" : "Show them")), parts];
 }
 
 /** Whether a text is an HTML comment and nothing more. */
@@ -620,5 +598,5 @@ function leading({ to, title, opens, heading, many: found, name }, words) {
   return h("span", { class: "no-page" }, words, h("small", {}, " no page yet"));
 }
 
-return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, wide, PAGES };
+return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, properties, said, sourceOf, wide, PAGES };
 })();

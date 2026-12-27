@@ -43,9 +43,10 @@ pub(crate) fn opened(
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let mut page = shown(caller, at(&history, version.unwrap_or(newest))?, newest)?;
     page["trashed"] = is_trashed(at(&history, newest)?).into();
-    page["history"] = told(&history);
+    let brought = holds::folders(caller, &history)?;
+    page["history"] = told(&history, &brought);
     if page["version"] == page["newest"] && page["trashed"] == false {
-        holds::add(server, caller, &history, &mut page)?;
+        holds::add(server, caller, &history, &brought, &mut page)?;
     }
     Ok(page)
 }
@@ -102,8 +103,8 @@ fn turn(server: &Server, caller: &Caller, Back { key, saw }: &Back, trashed: boo
     opened(server, caller, key, Some(version))
 }
 
-/// The versions, the newest first. What one person saved within a short time is one line.
-fn told(history: &[Record]) -> Value {
+/// The versions, the newest first. What one person saved within a short time is one line. What a folder brought says so.
+fn told(history: &[Record], brought: &BTreeMap<Version, Key>) -> Value {
     // The same person in another window is still the same person.
     let same = |one: &Author, two: &Author| one.person == two.person && one.agent == two.agent;
     let mut lines: Vec<(&Record, Version)> = Vec::new();
@@ -112,12 +113,23 @@ fn told(history: &[Record]) -> Value {
             newest.recorded_at.as_millis().abs_diff(record.recorded_at.as_millis()) <= AT_ONCE
         };
         match lines.last_mut() {
-            Some((newest, from)) if same(&newest.by, &record.by) && near(newest) => *from = record.version,
+            Some((newest, from))
+                if same(&newest.by, &record.by)
+                    && near(newest)
+                    && brought.get(&newest.version) == brought.get(&record.version) =>
+            {
+                *from = record.version;
+            }
             _ => lines.push((record, record.version)),
         }
     }
     let lines = lines.into_iter().map(|(newest, from)| {
-        json!({"version": newest.version, "from": from, "by": newest.by, "at": newest.recorded_at})
+        let mut line =
+            json!({"version": newest.version, "from": from, "by": newest.by, "at": newest.recorded_at});
+        if let Some(folder) = brought.get(&newest.version) {
+            line["folder"] = json!(folder);
+        }
+        line
     });
     lines.collect()
 }

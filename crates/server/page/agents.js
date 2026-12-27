@@ -46,7 +46,7 @@ function drawAgent(view) {
       decides && line.approved && line.stands !== "out" && line.seat.place === "writes" && link(`/new?${new URLSearchParams({ for: name })}`, "New task")),
     h("p", { class: "about" }, key(name), standing(line), h("span", {}, line.heard_at ? ["last heard from ", when(line.heard_at)] : "never heard from yet")),
     line.waits && h("p", { class: "alert" }, line.approved ? `Version ${line.waits} of its folder waits for a yes. Until then version ${line.approved} counts. ` : "Nobody approved its handbook yet, so it cannot come in. ",
-      link(`/w/${name}${line.approved ? `?since=${line.approved}` : ""}`, decides ? "Read it and decide" : "Read it")),
+      link(`/w/${name}`, decides ? "Read it and decide" : "Read it")),
     trialPart(view), startPart(view), mayPart(line), workPart(view), didPart(view), bookPart(view), standPart(view)));
 }
 
@@ -103,7 +103,8 @@ function startPart({ line, start: given }) {
 const PLACE = { sees: "It reads, and answers questions. It writes nothing. The server holds it to this.", writes: "It reads, does tasks and writes pages. It can never approve anything. The server holds it to this." };
 const LEAVE = { no: "no", asks: "asks a person first", alone: "by itself" };
 
-const mayPart = ({ seat: { place, tools } }) => part("What it may do", h("p", {}, PLACE[place]), toolList(tools));
+const mayWords = ({ place, tools }) => [h("p", {}, PLACE[place]), toolList(tools)];
+const mayPart = ({ seat }) => part("What it may do", mayWords(seat));
 
 function toolList(tools) {
   const all = Object.entries(tools);
@@ -220,5 +221,5 @@ host.also = async (name) => {
 host.cards = (view) => [seatCard(view), ...cards(view)];
 host.words = ruleOf;
 
-return { agentAddress, askFolders, foldersPart };
+return { agentAddress, askFolders, foldersPart, mayWords, ruleWords };
 })();

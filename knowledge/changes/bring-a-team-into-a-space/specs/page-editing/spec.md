@@ -98,7 +98,7 @@ A page in the trash SHALL be in no list and in no search. Its address SHALL say 
 - **THEN** it says before the press that this file moves to the trash of that computer too, and names it. After the press the page has one more version with the same text
 
 ### Requirement: A page says what still holds
-A page SHALL mark a value that others changed, and say what it was, who changed it and when. An approved page that changed SHALL ask for a new look.
+A page SHALL mark a value that others changed, and say what it was, who changed it and when. An approved page that changed SHALL ask for a new look, but not the person who approved it and made every change since. That person SHALL be told that nobody approved the newest version.
 
 #### Scenario: A price moves below an approved page
 - **GIVEN** an approved page that shows a price from another page
@@ -107,7 +107,51 @@ A page SHALL mark a value that others changed, and say what it was, who changed 
 
 #### Scenario: Still right
 - **WHEN** a person who may say yes confirms that page
-- **THEN** exactly this version is approved, and the history shows both decisions
+- **THEN** exactly this version is approved, and the history shows both decisions. For that person the marks of what they read are gone too, and for others they stay
+
+#### Scenario: A person changes what they approved
+- **GIVEN** a page that a person approved, and that rests on nothing that moved
+- **WHEN** the same person changes it, or puts an answer into it
+- **THEN** neither the page nor Today asks them to look again. The page says that the newest version has no yes yet, and offers one. Everyone else who may approve is asked, and the version that counts is still the approved one
+
+#### Scenario: Nobody else can say the missing yes
+- **GIVEN** a page that a person approved and changed since, and no other person who may approve
+- **WHEN** this person looks at the page or at a list with it
+- **THEN** the list says quietly that the newest version has no yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, and of every other page the newest one
+
+#### Scenario: A change is not surely their own
+- **GIVEN** a page that a person approved
+- **WHEN** a version after it was written by an agent, by someone who is not known, or by the program of a folder, also if that program works under the name of this person
+- **THEN** it counts as the change of someone else, and this person is asked to look again
+
+#### Scenario: The folder brings a change
+- **WHEN** a change comes into a page from a file of the folder
+- **THEN** its mark and its line in the history say that it came from the folder, and which login brought it. They name no person, because nobody knows who changed the file
+
+### Requirement: A page gets its yes where it is read
+A person SHALL read a page, say yes or no to it and comment on it in one place, in words. What a yes covers and the page does not show MUST stand beside the yes. A yes, a no and a comment SHALL pass the same checks as in the view of versions, and a page that waits for nothing SHALL ask for nothing.
+
+#### Scenario: An ordinary page waits
+- **GIVEN** a page with properties and links, and nothing hidden
+- **WHEN** a person who may approve opens it from Today
+- **THEN** its words come first, then what the yes means, then yes and no, on the page itself and without a warning. The yes counts for exactly the version that was read
+
+#### Scenario: A yes covers more than the words
+- **GIVEN** a page with a hidden note, a title of a link, evidence and a source that moved
+- **WHEN** it asks for a yes
+- **THEN** the note is open, and the others are named beside the yes
+
+#### Scenario: A person says no to a page
+- **WHEN** a person says no without a reason, and then with one
+- **THEN** the first writes nothing and asks what is wrong. The second refuses this version, and the page shows the reason
+
+#### Scenario: A comment on some words
+- **WHEN** a person selects words of a page and comments on them
+- **THEN** the comment stands under the page with these words, until someone settles it
+
+#### Scenario: Nothing waits
+- **WHEN** a person opens a page that is approved and did not change, or that needs no yes
+- **THEN** nothing asks for a decision, and yes, no and comments are one press away
 
 ### Requirement: A link between pages leads there
 A link that is written as `[[Name]]`, `[[Name|words]]` or `[[Name#Heading]]`, or as a Markdown link to a path beside the page, SHALL lead to that page of the same space. The name is that of the file, of the page or its title. Of several pages with the name the nearest one is meant. If that is not clear, or there is none, the page MUST say so. The stored text MUST stay as it is.

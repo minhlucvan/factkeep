@@ -9,8 +9,8 @@ use factkeep_contract::{
     StoreError, Version, Write,
 };
 use factkeep_review::{
-    Approval, Asked, Desk, FieldValue, New, Renewed, approval, by_a_person, fields, quoted, renew, renewed,
-    verdicts, with_new,
+    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, approval, by_a_person, fields,
+    is_all_their_own, quoted, renew, renewed, verdicts, with_new,
 };
 use factkeep_team::shapes::Role;
 use pollster::block_on;
@@ -125,9 +125,8 @@ pub(crate) struct Yes {
     pub(crate) at: Value,
 }
 
-fn last_yes(caller: &Caller, history: &[Record]) -> Result<(Option<Yes>, bool), Refused> {
-    let Some(newest) = history.last() else { return Ok((None, false)) };
-    Ok(yes(history, &self::history(caller, &Review::decision_key(&newest.key))?))
+fn decisions(caller: &Caller, newest: &Record) -> Result<Vec<Record>, Refused> {
+    history(caller, &Review::decision_key(&newest.key))
 }
 
 /// The approval that counts, from all versions of a page and all decisions about it, and whether someone refused the
@@ -147,18 +146,33 @@ pub(crate) fn yes(history: &[Record], decisions: &[Record]) -> (Option<Yes>, boo
     (yes, is_refused)
 }
 
+/// Whether agents work by the approved version of this page: the handbook that they start with, and the rules that come
+/// with a task. Of every other page they get the newest version.
+fn works_by_approved(key: &Key) -> bool {
+    let name = key.as_str();
+    name.starts_with("handbook/") || name.rsplit('/').next() == Some(HOW_WE_WORK)
+}
+
 /// Says in the answer what still holds. The page comes with the values as they are now, each with a mark.
 pub(crate) fn add(
     server: &Server,
     caller: &Caller,
     history: &[Record],
+    brought: &BTreeMap<Version, Key>,
     answer: &mut Value,
 ) -> Result<(), Refused> {
     let Some(newest) = history.last() else { return Ok(()) };
     let (artifact, text) = page(newest)?;
     let moved = moved(caller, newest)?;
     let news = news(&artifact, &text, &moved);
-    let (yes, is_refused) = last_yes(caller, history)?;
+    let decisions = decisions(caller, newest)?;
+    let (yes, is_refused) = yes(history, &decisions);
+    let is_brought = |version| brought.contains_key(&version);
+    let own = moved.is_empty()
+        && is_all_their_own(history, &decisions, by_a_person, is_brought, caller.key.name.as_str());
+    let from: Vec<Record> = moved.iter().filter_map(|one| one.newest.clone()).collect();
+    let from = from.iter().map(|one| Ok((&one.key, folders(caller, std::slice::from_ref(one))?)));
+    let from: BTreeMap<&Key, BTreeMap<Version, Key>> = from.collect::<Result<_, Refused>>()?;
     let (doc, shown) = with_new(&text, &artifact.cites, &news.iter().map(as_new).collect::<Vec<_>>());
     if !shown.is_empty() {
         answer["doc"] = doc;
@@ -171,10 +185,14 @@ pub(crate) fn add(
             Renewed::New(new) => (new.name.as_ref(), &one.words[new.at.clone()], Some(&new.now)),
             _ => (None, &one.words[..], None),
         };
-        json!({
+        let mut value = json!({
             "cite": one.cite, "key": one.key, "title": title, "name": name, "was": was, "now": now,
             "by": newest.map(|record| &record.by), "at": newest.map(|record| record.recorded_at),
-        })
+        });
+        if let Some(folder) = from.get(&one.key).and_then(|brought| brought.values().next()) {
+            value["folder"] = json!(folder);
+        }
+        value
     };
     answer["values"] = news.iter().filter(|one| shown.contains(&one.cite)).map(value).collect();
     let source = |one: &Moved| json!({"key": one.key, "version": one.newest.as_ref().map(|one| one.version)});
@@ -182,7 +200,19 @@ pub(crate) fn add(
     answer["moved"] = moved.iter().map(source).collect();
     let since = yes.as_ref().map_or(Version(0), |yes| yes.version);
     let waits = yes.is_some() && !is_refused;
-    answer["fields"] = marks(server, caller, history, if waits { since } else { newest.version })?;
+    answer["fields"] = marks(server, caller, history, brought, if waits { since } else { newest.version })?;
+    let is_approved = yes.as_ref().is_some_and(|yes| yes.version == newest.version);
+    let look = !is_refused && !own && yes.is_some() && (!is_approved || !moved.is_empty());
+    answer["standing"] = (if is_refused {
+        "refused"
+    } else if is_approved {
+        "approved"
+    } else {
+        "waiting"
+    })
+    .into();
+    let needs = !own && !look && block_on(caller.workspace.team.needs_a_yes(&caller.who, &newest.key))?;
+    answer["waits"] = (look || needs).into();
     answer["upto"] = json!(newest.commit);
     answer["may_approve"] = (caller.who.role >= Role::Approve).into();
     if let Some(yes) = yes {
@@ -193,13 +223,14 @@ pub(crate) fn add(
         let is_other = |one: &str, other: &str| body(one) != body(other);
         let words =
             title != Some(artifact.title) || is_other(&before, &text) || fields.is_empty() && before != text;
-        let look = !is_refused && (yes.version != newest.version || !moved.is_empty());
         let fields: Vec<Value> = fields
             .iter()
             .map(|(name, was, now)| json!({"name": name, "was": told(was), "now": told(now)}))
             .collect();
         answer["approved"] = json!({
             "version": yes.version, "by": yes.by, "at": yes.at, "words": words, "fields": fields, "look": look,
+            "own": own && !is_refused,
+            "agents_get": if works_by_approved(&newest.key) { yes.version } else { newest.version },
         });
     }
     Ok(())
@@ -207,7 +238,13 @@ pub(crate) fn add(
 
 /// The fields of the page that someone else changed last. A mark goes when the person has seen it, or after a week if no
 /// approval of a version up to `since` waits for a new look.
-fn marks(server: &Server, caller: &Caller, history: &[Record], since: Version) -> Result<Value, Refused> {
+fn marks(
+    server: &Server,
+    caller: &Caller,
+    history: &[Record],
+    brought: &BTreeMap<Version, Key>,
+    since: Version,
+) -> Result<Value, Refused> {
     let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &history[0].key)?;
     let now = (server.clock())().as_millis();
     let mut last: BTreeMap<String, (FieldValue, FieldValue, &Record)> = BTreeMap::new();
@@ -228,9 +265,44 @@ fn marks(server: &Server, caller: &Caller, history: &[Record], since: Version) -
         record.commit > seen && !own(&record.by) && (is_new || record.version > since)
     };
     let marks = last.iter().filter(|(_, (.., record))| is_marked(record)).map(|(name, (was, now, record))| {
-        json!({"name": name, "was": told(was), "now": told(now), "by": record.by, "at": record.recorded_at})
+        let mut mark =
+            json!({"name": name, "was": told(was), "now": told(now), "by": record.by, "at": record.recorded_at});
+        if let Some(folder) = brought.get(&record.version) {
+            mark["folder"] = json!(folder);
+        }
+        mark
     });
     Ok(marks.collect())
+}
+
+/// Which of these versions a folder outside brought, each with its rule.
+pub(crate) fn folders(caller: &Caller, versions: &[Record]) -> Result<BTreeMap<Version, Key>, Refused> {
+    Ok(block_on(caller.workspace.team.brought(versions))?)
+}
+
+/// What the page sends with a yes or a no, as far as it matters here.
+#[derive(Deserialize)]
+struct Decided {
+    act: Act,
+    key: Key,
+    version: Version,
+}
+
+/// Whoever said yes to a version has seen its values, so nobody asks them a second time. What came after it stays new.
+pub(crate) fn agreed(server: &Server, caller: &Caller, sent: &[u8]) -> Result<(), Refused> {
+    match serde_json::from_slice(sent) {
+        Ok(Decided { act: Act::Approve, key, version }) => read_until(server, caller, &key, version),
+        _ => Ok(()),
+    }
+}
+
+fn read_until(server: &Server, caller: &Caller, key: &Key, version: Version) -> Result<(), Refused> {
+    let upto = at(&history(caller, key)?, version)?.commit;
+    let (keys, workspace, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
+    if keys.values_seen(workspace, name, key)? < upto {
+        keys.see_values(workspace, name, key, upto)?;
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -284,7 +356,7 @@ pub(crate) fn still(
     }
     let (artifact, text) = page(newest)?;
     stands(key, &artifact)?;
-    let (yes, is_refused) = last_yes(caller, &history)?;
+    let (yes, is_refused) = yes(&history, &decisions(caller, newest)?);
     if yes.is_none() || is_refused {
         let help = format!(
             "nobody approved `{key}` before, or someone refused this version: decide on it on its own page"
@@ -306,6 +378,7 @@ pub(crate) fn still(
         renew_page(caller, newest, artifact, &text, &moved, &now)?
     };
     approve(caller, desk, key, version)?;
+    read_until(server, caller, key, version)?;
     opened(server, caller, key, None)
 }
 

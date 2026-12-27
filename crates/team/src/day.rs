@@ -39,9 +39,11 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         self.look_up_decisions().await?;
         self.look_up_folders().await?;
+        self.look_up_own(who.name.as_str()).await?;
         let (now, index) = (self.now(), self.index());
         let mut yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
         let apart: BTreeSet<Key> = yes.keys().cloned().collect();
+        yes.retain(|_, one| !index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
         news.sort_by_key(|one| std::cmp::Reverse(when(one)));
         let mut yes: Vec<_> = std::mem::take(&mut yes).into_values().collect();
@@ -57,6 +59,14 @@ impl<S: Store> Team<S> {
         yes.truncate(SHOWN);
         news.truncate(NEWS);
         Ok(Today { yes, yes_total, questions, questions_total, news, news_total, upto: index.upto })
+    }
+
+    /// Whether anything goes on only after a person approved this, as Today counts it. Needs `read`.
+    pub async fn needs_a_yes(&self, who: &Who, key: &Key) -> Result<bool, Error> {
+        self.may(who, Role::Read, "looking at a page")?;
+        self.refresh().await?;
+        self.look_up_decisions().await?;
+        Ok(self.index().needs_a_yes(key))
     }
 }
 
