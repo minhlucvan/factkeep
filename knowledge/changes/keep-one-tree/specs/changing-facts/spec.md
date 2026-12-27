@@ -3,10 +3,10 @@
 ## MODIFIED Requirements
 
 ### Requirement: Moving keeps every link
-Moving a page or a folder SHALL give it the new key in one commit and one entry, with all its versions, and MUST NOT write any fact that rests on it. A move MUST NOT make a sound fact stale, and MUST NOT make a stale fact look sound. A dry run SHALL say what moves, which pages need a new yes, and who may write there after it.
+Moving a page SHALL give it and all below it the new key in one commit and one entry, with all its versions, and MUST NOT write any fact that rests on it. A move MUST NOT make a sound fact stale, and MUST NOT make a stale fact look sound. A dry run SHALL say what moves, which pages need a new yes, and who may write there after it.
 
-#### Scenario: A folder moves by command
-- **GIVEN** a folder whose pages rest on each other and on others
+#### Scenario: A page moves by command with all below it
+- **GIVEN** a page with others below it that rest on each other and on others
 - **WHEN** a person runs the command first as a dry run and then for real
 - **THEN** the dry run changed nothing and named what the real one did, and nothing is stale because of it
 

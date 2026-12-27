@@ -3,19 +3,19 @@
 ## MODIFIED Requirements
 
 ### Requirement: Power needs a yes in its place
-A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest folder that gives power. Until then the page MUST have no more effect than one that nobody approved.
+A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest place that gives power. Until then the page MUST have no more effect than one that nobody approved.
 
-#### Scenario: A folder becomes a place with power
-- **GIVEN** a folder `drafts` with approved pages
+#### Scenario: A page becomes a place with power
+- **GIVEN** `drafts` with approved pages below it
 - **WHEN** a person renames it to `playbooks`
 - **THEN** each of its pages waits for a new yes, and until then agents get what they get from a page that nobody approved
 
-#### Scenario: A folder with rules moves
+#### Scenario: A page with rules below it moves
 - **GIVEN** `sales/tips/round-down` with a yes
 - **WHEN** a person moves `sales` to `teams/sales`
 - **THEN** the tip keeps its yes, and holds in `teams/sales` as it did in `sales`
 
-#### Scenario: A folder with rules moves into the handbook
+#### Scenario: A page with rules below it moves into the handbook
 - **GIVEN** `sales/tips/round-down` with a yes
 - **WHEN** a person moves `sales` into the handbook
 - **THEN** the tip waits for a new yes, because the handbook gives power too

@@ -6,7 +6,7 @@
 The file SHALL refuse to change or remove a stored entry, whichever tool asks. A file of an earlier format SHALL be brought to the new one when it is opened, whole or not at all, and MUST keep every stored row as it was. A program that does not know the format MUST refuse the file.
 
 #### Scenario: The program is killed during a move
-- **WHEN** it is killed at any moment of a commit that moves a folder and writes a page
+- **WHEN** it is killed at any moment of a commit that moves a page with others below it and writes one
 - **THEN** the file has both or neither
 
 #### Scenario: Another tool changes a move

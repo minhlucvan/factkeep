@@ -3,10 +3,10 @@
 ## MODIFIED Requirements
 
 ### Requirement: A store says what changed
-A store SHALL give the newest version of each fact that changed after a commit and each entry after it, in the order of the commits, and the commit to ask from next. An entry of a folder MUST NOT bring the facts below it. It SHALL say too which commit is its newest, so that a reading in parts ends while others go on writing. Nobody who asks again from there SHALL miss a change. A changed fact that cannot be read SHALL be named with the problem, and MUST NOT keep the others from being given.
+A store SHALL give the newest version of each fact that changed after a commit and each entry after it, in the order of the commits, and the commit to ask from next. An entry MUST NOT bring the facts below its item. It SHALL say too which commit is its newest, so that a reading in parts ends while others go on writing. Nobody who asks again from there SHALL miss a change. A changed fact that cannot be read SHALL be named with the problem, and MUST NOT keep the others from being given.
 
-#### Scenario: A watcher hears of a folder
-- **GIVEN** a watcher that knows a folder with 10,000 pages
+#### Scenario: A watcher hears of a move
+- **GIVEN** a watcher that knows a page with 10,000 below it
 - **WHEN** it moves and one page below it changes
 - **THEN** the watcher gets one entry and one fact, and knows every address from them
 
@@ -56,24 +56,24 @@ A store SHALL return all versions of each key asked for, oldest first, in the or
 ## ADDED Requirements
 
 ### Requirement: The place of an item can be checked
-Each answer SHALL say for each part of a key since which commit it stands so, and whether the item is in the trash. A move of a folder MUST change nothing else in what a store says of the pages below it.
+Each answer SHALL say for each part of a key since which commit it stands so, and whether the item is in the trash. A move MUST change nothing else in what a store says of the pages below it.
 
-#### Scenario: A folder moves above a page
+#### Scenario: A page above another one moves
 - **GIVEN** `teas/green`, read before and after `teas` became `drinks`
 - **WHEN** someone compares both answers
 - **THEN** only the key and the commit of its first part differ
 
 #### Scenario: Two histories differ in a move only
-- **GIVEN** two copies of a store that were the same, and a folder that moved to `a` in one and to `b` in the other
+- **GIVEN** two copies of a store that were the same, and a page that moved to `a` in one and to `b` in the other
 - **WHEN** an index of the first is opened on the second
 - **THEN** it is not taken, and is built anew
 
-### Requirement: A folder without a page can be found
-A list SHALL be able to give folders too, also empty ones, and what is in the trash. Two items in the trash with one address MUST both be in it.
+### Requirement: A page without words can be found
+A list SHALL be able to give pages in which nobody has written yet, and what is in the trash. Two items in the trash with one address MUST both be in it.
 
-#### Scenario: An empty folder
-- **WHEN** someone makes a folder, or moves the last page out of one
-- **THEN** a list that asks for folders has it, and a list of pages does not
+#### Scenario: Nobody has written yet
+- **WHEN** someone makes a page and writes nothing, or moves the last page out from below one without words
+- **THEN** a list that asks for such pages has it. A list of facts and `check` do not, because it says nothing
 
 #### Scenario: One address twice in the trash
 - **WHEN** someone puts `plan` in the trash, writes a new `plan` and puts that in the trash too

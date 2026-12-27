@@ -3,12 +3,12 @@
 ## MODIFIED Requirements
 
 ### Requirement: A view does not tell of a later move
-A "public by" view SHALL show an item under the key that it and the folders above it gave it at that date. What was recorded later SHALL count from its first entry. The view MUST NOT name a later key, and a read of a later key MUST give nothing. If two items have one key by that, only the one that was there first SHALL be shown.
+A "public by" view SHALL show an item under the key that it and the pages above it gave it at that date. What was recorded later SHALL count from its first entry. The view MUST NOT name a later key, and a read of a later key MUST give nothing. If two items have one key by that, only the one that was there first SHALL be shown.
 
-#### Scenario: A folder moved after the date
-- **GIVEN** `bets/tea`, public and recorded in March, whose folder became `failed` in July
+#### Scenario: A page above it moved after the date
+- **GIVEN** `bets/tea`, public and recorded in March, whose page above, `bets`, became `failed` in July
 - **WHEN** someone asks what was public by June, for the list and for both addresses
-- **THEN** `bets/tea` is there, `failed/tea` gives nothing, and nothing says that a folder moved
+- **THEN** `bets/tea` is there, `failed/tea` gives nothing, and nothing says that a page moved
 
 #### Scenario: A fact moved after the date
 - **GIVEN** `bets/tea`, public and recorded in March, that moved to `failed/tea` in July

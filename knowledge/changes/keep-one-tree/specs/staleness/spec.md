@@ -3,9 +3,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: A fact is stale when its source has moved
-A fact SHALL be stale when an item that it rests on now has another version, is missing or is in the trash. The id in the link SHALL say which item is meant. Another address alone, of the item or of a folder above it, MUST NOT make it stale. Other facts MUST NOT be marked.
+A fact SHALL be stale when an item that it rests on now has another version, is missing or is in the trash. The id in the link SHALL say which item is meant. Another address alone, of the item or of one above it, MUST NOT make it stale. Other facts MUST NOT be marked.
 
-#### Scenario: The folder of a source moves
+#### Scenario: The page above a source moves
 - **GIVEN** `report`, which rests on `prices/milk`
 - **WHEN** `prices` moves to `costs`, and a new `prices/milk` is made
 - **THEN** `report` is not stale. It gets stale when `costs/milk` changes, and not when the new page does
@@ -35,7 +35,7 @@ A fact SHALL be stale when an item that it rests on now has another version, is 
 - **WHEN** the new `spend` changes
 - **THEN** neither `pace` nor `old` is touched by it
 
-#### Scenario: The folder of a source goes into the trash
+#### Scenario: The page above a source goes into the trash
 - **GIVEN** `pace`, which rests on `prices/milk`
 - **WHEN** `prices` goes into the trash and comes back
 - **THEN** `pace` is stale in between, and sound afterwards

@@ -3,14 +3,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: A renamed file is the same page
-If exactly one file is gone and exactly one new path has the bytes that both sides had last, a round SHALL move the page. If a folder is gone and all that it held stands so in one new folder, it SHALL move the folder with one entry. In every other case it MUST do what it does for a file that is gone and one that is new, and say that it could not tell. A move SHALL count in the limits for many changes, with all that is below it. The login of a folder has the rights of any other login, and a refused move MUST NOT put anything into the trash.
+If exactly one file is gone and exactly one new path has the bytes that both sides had last, a round SHALL move the page. If a folder is gone, all that it held stands so in one new folder, and the file beside it went along, it SHALL move the page with one entry. If only the file of a page is gone and something lies below the page, the round MUST NOT put the page into the trash. It SHALL leave the page as it is and say so. In every other case it MUST do what it does for a file that is gone and one that is new, and say that it could not tell. A move SHALL count in the limits for many changes, with all that is below it. The login of a folder has the rights of any other login, and a refused move MUST NOT put anything into the trash.
 
 #### Scenario: A person renames a file
 - **WHEN** they rename a file of a page with a yes and a comment, in an ordinary place
 - **THEN** the page has the new address, its yes and its comment
 
-#### Scenario: A person renames a folder
-- **WHEN** they rename a folder with 300 files
+#### Scenario: A person renames a page and its folder
+- **WHEN** they rename `teas.md` and `teas/` with 300 files
 - **THEN** there is one entry, and the brake counted 300
 
 #### Scenario: Two files fit
@@ -33,3 +33,8 @@ If exactly one file is gone and exactly one new path has the bytes that both sid
 - **GIVEN** a file with a yes outside the handbook
 - **WHEN** a person moves it into the part that goes to the handbook
 - **THEN** the page moves, waits for a new yes, and no agent works by it before
+
+#### Scenario: Only the file of a page is deleted
+- **GIVEN** `teas.md` and 300 files in `teas/`
+- **WHEN** a person deletes `teas.md`, and three rounds run
+- **THEN** the page and the 300 below it are in the space, no file in `teas/` is touched, and the round says how to take the file back or put all of it into the trash

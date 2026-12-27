@@ -3,17 +3,17 @@
 ## MODIFIED Requirements
 
 ### Requirement: A copy takes moves along
-A copy SHALL have the ids of its ledger, so that a decision, its seal and a link mean the same there. It SHALL follow each entry in the scope, into it and out of it, in one commit, and MUST NOT write a version for it. It SHALL follow the names of the folders above the scope, and nothing else of them. A view of the edge as of any date SHALL give the same pages in the scope as the ledger. What left the scope MUST NOT be shown in it after that, and nothing at the edge SHALL say where it went. Only a store that is empty MUST take ids from outside.
+A copy SHALL have the ids of its ledger, so that a decision, its seal and a link mean the same there. It SHALL follow each entry in the scope, into it and out of it, in one commit, and MUST NOT write a version for it. It SHALL follow the names of the pages above the scope, and nothing else of them. A view of the edge as of any date SHALL give the same pages in the scope as the ledger. What left the scope MUST NOT be shown in it after that, and nothing at the edge SHALL say where it went. Only a store that is empty MUST take ids from outside.
 
-#### Scenario: A folder moves within the scope
-- **WHEN** a folder with 1,000 pages moves at the ledger, and the copy goes on
+#### Scenario: A page with others below it moves within the scope
+- **WHEN** a page with 1,000 below it moves at the ledger, and the copy goes on
 - **THEN** the edge has one entry more, and every page with its yes at the new address
 
-#### Scenario: A folder comes in, leaves and comes back
-- **WHEN** a folder comes into the scope, changes outside after it left, and comes back
+#### Scenario: A page with others below it comes in, leaves and comes back
+- **WHEN** such a page comes into the scope, changes outside after it left, and comes back
 - **THEN** a copy that went on each time equals one that is begun anew, except for what it has of the time outside
 
-#### Scenario: A folder above the scope gets another name
+#### Scenario: A page above the scope gets another name
 - **WHEN** `teams` becomes `groups`, and the copy is one of `teams/sales`
 - **THEN** the pages stand below `groups/sales` at the edge, and it knows nothing else about `groups`
 

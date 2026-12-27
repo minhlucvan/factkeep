@@ -8,27 +8,43 @@ Facts about the code of today that decide most of this:
 
 - `FactId::of` makes an id from the commit, the place among the new facts of that commit, and a mark of its time.
 - `has_power` reads power from names: `handbook` and `agents` at the top, and `playbooks`, `tips`, `plugins` and `how-we-work` anywhere.
-- An expectation of a write names a key and a version. If a page moves, the key notices it. If a folder above it moves, nothing would.
-- Trash is a field of the content, `trashed`. A folder has no content.
+- An expectation of a write names a key and a version. If a page moves, the key notices it. If something above it moves, nothing would.
+- Trash is a field of the content, `trashed`. A place that only has something below it has no content, so it can go nowhere.
 - `words` in `index.db` holds the address beside the text of each page.
 
 ## Goals / Non-Goals
 
 **Goals:** a move of anything is one entry and one commit, in every store. Nothing hangs on an address. The past stays as it was.
 
-**Non-goals:** hiding, denying, merging folders, an id in a file of a person.
+**Non-goals:** hiding, denying, merging two pages, an id in a file of a person.
 
 ## 1. The shapes
 
 | Shape | Holds |
 | --- | --- |
-| Item | A permanent id. It has content, or none, and then it is a folder. Either can have items below |
+| Item | A permanent id. A page, a file or a shortcut. Each page can have others below it |
 | Entry | Item, the item above it, the name, whether it is in the trash, the commit. Only added, never changed |
-| Version | Content of an item, as now. A move adds none, and an entry adds none |
+| Version | Content of an item, as now. A move adds none, and an entry adds none. An item without a version is a page in which nobody has written yet |
 
 The newest entry up to a commit says where an item stood then. Two items with the same item above never have the same name, unless one is in the trash. No item stands below itself.
 
-`Key` stays the type of an address, and everybody still writes addresses. `Record.key` is worked out on reading, for the moment that was asked for. A folder that nobody made by itself begins with the first item below it.
+`Key` stays the type of an address, and everybody still writes addresses. `Record.key` is worked out on reading, for the moment that was asked for. A page that nobody made by itself begins with the first item below it.
+
+**The folder is the page.** The owner made this exact on 27 December 2026: as in Notion, there is no folder beside the page. So `teas` above `teas/green` is a page like any other. If nobody has written there yet, it opens with its title and what is below it. The first word gives it version 1, and nothing else about it changes: not its id, its place, its rights or the shortcuts to it. A table of what is below, with the type of those pages, stands on that page.
+
+Two things follow that are different from today:
+
+- **What happens to a page happens to all below it.** Today a page can move or go into the trash and leave the ones below where they are. Now they go along. The app and the dry run say how many before.
+- **A page without words says nothing.** It is no fact, `check` does not count it, nothing can rest on it, and nobody can approve it. A yes in a place with power is asked for with its first word.
+
+**Two words for two things:**
+
+| Word | Means | Examples |
+| --- | --- | --- |
+| Page | An item. It can have pages below it, each with its own versions, yes and rights | `teas` above `teas/green` |
+| File set | Several files that are the content of **one** item. One version and one yes cover all of them. None of them stands in the tree | An agent, a plugin |
+
+"Folder" is only a folder on the disk of a computer. The stored form of a file set is called `folder` today, and stays so, because stored versions do not change. The words that people see and the Glossary change. An agent is a file set and can have pages below it, such as `agents/writer/notes`.
 
 What is ours below `sys/` stays outside the tree: tasks, locks, logs and reviews. They have keys and do not move. The key of a comment holds the id of its page, so `sys/reviews/ID/c1` never has to follow.
 
@@ -42,7 +58,7 @@ Today it holds the place among the new facts of the commit. If a setting of a va
 
 - Who guesses an address can check the guess against an id. That says nothing new, because whoever has an id may read all of the space.
 - If two addresses of one commit give the same ten characters, the commit is refused. The author tries again, and the time differs.
-- A folder that existed before the page at its address keeps its id when it gets content.
+- A page keeps its id when somebody writes the first word there.
 
 **Rejected:** a random id. A vault has no place for it outside the notes.
 
@@ -74,8 +90,8 @@ struct Changed { entries: Vec<Entry>, records: Vec<Record>, unreadable, upto, la
 - A reader takes the entries first and then the records. It shows nothing before `upto` reaches `last`, because until then a new page can be there without its words.
 - An entry holds no address. `Tree::take(entry)` gives the address before and after, so the news can name both, and one entry stays one piece of news.
 - `Record` gets `trashed`, and `since`: for each part of its key, the commit of the newest entry there. The rule for power and "nothing moved since" are both worked out from it. `addresses` and `before` are filled in by `history` only, so a record does not grow by moves.
-- **Three fields follow a folder above:** `key`, `trashed` and `since`. A proof that an index belongs to a store must leave them out. It holds two things: the last record, read again by its id as of that commit, and the last entry, read again by `changed` from the commit before. So two histories that differ only in a move are told apart.
-- `scan` gives the keys of pages, as now. `Page` can also ask for folders, or for what is in the trash. In the trash two items can have the same address, so there it gives their ids as keys, `sys/ids/ID`.
+- **Three fields follow what moves above:** `key`, `trashed` and `since`. A proof that an index belongs to a store must leave them out. It holds two things: the last record, read again by its id as of that commit, and the last entry, read again by `changed` from the commit before. So two histories that differ only in a move are told apart.
+- `scan` gives the keys of pages, as now. `Page` can also ask for those without words, or for what is in the trash. In the trash two items can have the same address, so there it gives their ids as keys, `sys/ids/ID`.
 
 **Rejected:** let the team check the rights again after the commit. Then something was written that nobody was allowed to write.
 
@@ -85,9 +101,9 @@ struct Changed { entries: Vec<Entry>, records: Vec<Record>, unreadable, upto, la
 2. Else the one that stood at exactly this address last, with everything above it at that time.
 3. Else nothing.
 
-Reading part by part is wrong. If `teas` became `drinks` and someone starts a new `teas`, each old address below it would end in the new folder. In the model that was one in five of all old addresses. The search goes down over all that ever stood in each part, and keeps only the times at which all parts fit. In the model it looked at 16 entries at most. It stops at 10,000 and says that the address is not clear.
+Reading part by part is wrong. If `teas` became `drinks` and someone starts a new `teas`, each old address below it would end below the new one. In the model that was one in five of all old addresses. The search goes down over all that ever stood in each part, and keeps only the times at which all parts fit. In the model it looked at 16 entries at most. It stops at 10,000 and says that the address is not clear.
 
-A write to an address that was left is refused with the new one, as now. To make something new there, its author says so. That holds for the folder above, too: else a slow save would bring back a folder that was just renamed.
+A write to an address that was left is refused with the new one, as now. To make something new there, its author says so. That holds for the page above, too: else a slow save would bring back one that was just renamed.
 
 **A link to a fact** holds the id, the version, and the address as it was written. The program that saves it fills in the id. If the writer gave none, and more than one item had this version at this address, the write is refused and both are named. So versions start at 1 everywhere, and an existing page may go to an address that another one left.
 
@@ -97,45 +113,45 @@ A write to an address that was left is refused with the new one, as now. To make
 
 - **As of a date:** entries count up to the commit of that date. An item without one is not there.
 - **Public by a date:** the same. But an item that was recorded later counts from its first entry, as its key does now. If two items get one address by that, the one that was there first has it, and the other is left out. The random spaces showed no circle in either view.
-- The name of a folder has no public date of its own. A view gives it only as far as something below it is shown.
+- The name of a page without words has no public date. A view gives it only as far as something below it is shown.
 
 ## 6. Trash
 
-An entry can say that an item is in the trash. It keeps its place and its name, and the name is free for others. All below it is in the trash too, without an entry of its own. An entry brings it back. If its name is taken, or its folder is in the trash, the program asks for another place.
+An entry can say that an item is in the trash. It keeps its place and its name, and the name is free for others. All below it is in the trash too, without an entry of its own. An entry brings it back. If its name is taken, or the page above it is in the trash, the program asks for another place.
 
-Each item keeps its own mark. A page that was thrown away before its folder stays in the trash when the folder comes back.
+Each item keeps its own mark. A page that was thrown away before the one above it stays in the trash when that one comes back.
 
 The version stays, so the yes stays. In a place with power it was given before the item came back, so it is asked for again. The field `trashed` of the content goes away. An old version that has it counts as an entry at its commit.
 
-**An agent and something that a person approved.** Today an agent can put an approved page in the trash: its new version waits for a yes, and what was approved works until then. An entry cannot wait. So an agent leaves a wish at `sys/reviews/ID/`, for a page or for a folder with something approved below. It stands in Today like any other question. The yes of a person adds the entry in the same commit. An agent brings nothing back that has a yes, because that would undo what a person did.
+**An agent and something that a person approved.** Today an agent can put an approved page in the trash: its new version waits for a yes, and what was approved works until then. An entry cannot wait. So an agent leaves a wish at `sys/reviews/ID/`, for a page that has a yes or something approved below it. It stands in Today like any other question. The yes of a person adds the entry in the same commit. An agent brings nothing back that has a yes, because that would undo what a person did.
 
 Today the trash adds a version, so what rests on the page gets stale. That must stay, so staleness asks for the trash too. After the return the facts above are sound again, which they are not today.
 
-**Rejected:** a folder for the trash. Then the address of something in the trash is lost, and a view of the past shows it at a place where nobody put it.
+**Rejected:** a place for the trash. Then the address of something in the trash is lost, and a view of the past shows it at a place where nobody put it.
 
 ## 7. Shortcuts
 
-A shortcut is an item whose content is the id of another one. Whether an item is one never changes, so no chain and no circle can come later. No address leads through a shortcut, and no list, copy or folder on a disk goes into one by itself. It gives no right. If its item is in the trash, it says so.
+A shortcut is an item whose content is the id of another one. Whether an item is one never changes, so no chain and no circle can come later. No address leads through a shortcut, and no list, no copy and no folder on a disk goes into one by itself. It gives no right. If its item is in the trash, it says so.
 
 In a vault it is a small note of ours that names the address. A link in the file system would not work on every computer.
 
 ## 8. Power
 
-A place has power by its name, as now. An item with content that has power counts only with a yes that is younger than each entry **from the item up to the highest folder that gives power**. The rule is one function in `crates/core` that takes a key and its `since`. The page, the lists and the index all ask it. So a folder that is renamed to `playbooks` asks for a yes for each page in it. If `sales` moves, `sales/tips` keeps its yeses, because what they are about moved along.
+A place has power by its name, as now. An item with content that has power counts only with a yes that is younger than each entry **from the item up to the highest place that gives power**. The rule is one function in `crates/core` that takes a key and its `since`. The page, the lists and the index all ask it. So a folder that is renamed to `playbooks` asks for a yes for each page in it. If `sales` moves, `sales/tips` keeps its yeses, because what they are about moved along.
 
 Three rules were compared on random moves (`power.py` in the shared notes), 438,868 questions:
 
 | A yes ends with an entry of | Counts, but nobody saw it so | Asks again for nothing |
 | --- | --- | --- |
 | the item or anything above it | 0 | 16,988 |
-| the item up to the **nearest** folder with power | 11,786 | 6,536 |
-| the item up to the **highest** folder with power | 0 | 7,588 |
+| the item up to the **nearest** place with power | 11,786 | 6,536 |
+| the item up to the **highest** place with power | 0 | 7,588 |
 
 The nearest one is wrong: if `sales` moves into the handbook, `sales/tips` would keep its yeses there.
 
 A move needs the right to approve if the item has power before or after it, or if something below it has. For the second, a list of the few names with power is enough.
 
-`types/` at the top of a space is such a place too, because agents work by the words of a type. It is only at the top, like the handbook: a folder `types` further down is an ordinary one.
+`types/` at the top of a space is such a place too, because agents work by the words of a type. It is only at the top, like the handbook: a page `types` further down is an ordinary one.
 
 ## 9. Rights
 
@@ -143,14 +159,14 @@ A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, th
 
 - Rights only add. What someone may do is the most that the role in the space and the rights on the way up give.
 - Only who may manage an item gives rights on it. Nobody gives more than they have. An agent never gets `approve` or `manage`.
-- **A move that changes who may write** is told before. An agent does not make it: it could give a folder away, or take it from those who have a right only there.
-- One check at a folder is enough for all below, except for power and for a page that a task holds. Both are few and are looked up.
+- **A move that changes who may write** is told before. An agent does not make it: it could give pages away, or take it from those who have a right only there.
+- One check at a page is enough for all below, except for power and for a page that a task holds. Both are few and are looked up.
 
 **Rejected:** a rule that denies. Then the order of rules counts, and a right cannot be read off one line.
 
-**A move and types.** What a page is comes from its own word, else from the nearest folder that names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after.
+**A move and types.** What a page is comes from its own word, else from the nearest page above it whose table names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after.
 
-A move writes no type into a page. That would be a new version for each page of a folder, and would end every yes in it. The offer to write it is a step of its own, which says this.
+A move writes no type into a page. That would be a new version for each page below, and would end every yes in it. The offer to write it is a step of its own, which says this.
 
 **Who writes which file.** Types and properties belong to the change of `mcp-server`, the tree to this one:
 
@@ -167,20 +183,36 @@ Whoever needs a change in a file of the other one asks for it.
 | --- | --- |
 | Memory | A list, and the newest by the item above and the name |
 | SQLite | Tables `items` and `entries` with triggers that refuse a change. Format 4. Formats 2 and 3 are taken over in one transaction, and no stored row changes |
-| Vault in Git | The folder or file is renamed. The commit has one line, `Factkeep-Moved: teas/ drinks/`. Trash and return have a line each |
+| Vault in Git | The note and the folder beside it are renamed. The commit has one line, `Factkeep-Moved: teas/ drinks/`, with the slashes if something is below. Trash and return have a line each |
 | Remote | Protocol 2. An older program is told to update, as now |
 
 **A vault stays a folder of a person.**
 
 - Git writes a line for each file anyway. A folder of 10,000 notes took 0.9 s and 20,000 lines in the log. One entry makes it simpler there, not faster.
 - A note that names its own key gets that one line changed.
-- Git keeps no empty folder, and our commits count only if they touch a file. So in a vault a folder begins with its first page, and an empty one is refused with that reason.
-- A folder that a person renames by hand is one move if all that it held stands unchanged in the new place and nothing is left. Else each note counts for itself. Both only from the date in `follow_renames_from`.
-- What of a person lies in the folder and is not ours goes along, as in Finder. If something lies at the new place already, the move is refused.
-- `factkeep.toml` gets `format = 2` with the first line for a folder. An older program refuses a field that it does not know. Else it would take each page for a new one.
+- **A page is `teas.md`, and what is below it lies in `teas/` beside it.** Either can be missing. That is how notes lie today, so no vault has to change. `teas/teas.md`, `teas/index.md` and `teas/README.md` are pages below, as today.
+- A note that names its own key can lie elsewhere. Then the folder is the one at the key.
+- If `teas.md` is a note that is no fact, it goes along with `teas/`, because it is the note of that page. The dry run names it.
+- **A page without words and with nothing below it** is kept by an empty file `teas/.gitkeep`, because Git keeps no empty folder and our commits count only if they touch a file. It goes away with the first note. So a vault gives the same tree as the other stores.
+- **In the trash** both are taken out of the folder in one commit with its line. The bytes stay in Git and come back from there. If `teas/` holds a file that Git does not have, it is refused, because that one could not come back.
+- **If a person touches only one of the two by hand** (tried in `beside.py` in the shared notes, with real Git):
+
+| By hand | What it means |
+| --- | --- |
+| Both renamed in one commit, unchanged | One move of the page with all below |
+| Only `teas.md` deleted | The page stays with id, rights and all below, and has no words now. Its versions can be read. **It never goes into the trash, because that would take everything below along** |
+| Only `teas.md` renamed to `drinks.md` | The same, and `drinks` is a new page. The yes does not go there |
+| Only `teas/` deleted | Each note below is gone, as a deleted note is today. The page stays |
+| Only `teas/` renamed to `drinks/` | The page stays with its words. Each note below moves by itself and keeps its id. `drinks` is a page without words |
+| Both renamed, and the words changed | `teas` is gone. The notes below move by themselves. A right on `teas` does not go along, so nobody gets one by it |
+
+  Renames count only from the date in `follow_renames_from`, as now. Without it such a note is a new one. `check` names each case in which only one of the two was touched.
+- The same danger is in a round between a folder on a computer and the space. There a missing file puts its page into the trash today. If something lies below the page, the round leaves it alone and says what to do.
+- What lies in the folder and is not ours goes along, as in Finder. If something lies at the new place already, the move is refused.
+- `factkeep.toml` gets `format = 2` with the first such line. An older program refuses a field that it does not know. Else it would take each page for a new one.
 - A move on a side branch comes in with a merge and is not seen, as now. Then the pages are new, and rights and yeses are asked for again. Nothing is given by mistake.
 
-**An edge keeps the ids of its ledger.** Decisions name ids, and a seal covers them, so a translation would break each yes. Only an empty store that becomes a copy takes ids from outside. It also gets the entries of the folders above its scope, with their names and nothing else.
+**An edge keeps the ids of its ledger.** Decisions name ids, and a seal covers them, so a translation would break each yes. Only an empty store that becomes a copy takes ids from outside. It also gets the entries of the pages above its scope, with their names and nothing else.
 
 **What an earlier program wrote stays as it is.** A Git history cannot be made anew, and the promise of SQLite is that no stored row changes. So:
 
@@ -192,7 +224,7 @@ This is the price that keep-identity did not want to pay: a second way to find o
 
 ## 11. The copy of the addresses
 
-`index.db` holds the address of each item, for lists, counts and search. It may be lost at any time. It follows an entry of a folder in one statement. For that the address leaves the table `words`: today a new address would write all words of the page again. The team and the server hold one `Tree` in memory, from `crates/contract`, and no address anywhere else.
+`index.db` holds the address of each item, for lists, counts and search. It may be lost at any time. It follows one entry in one statement, however much is below. For that the address leaves the table `words`: today a new address would write all words of the page again. The team and the server hold one `Tree` in memory, from `crates/contract`, and no address anywhere else.
 
 The owner of the index measured it in plain SQLite on a busy computer: about 75 ms for 10,000 moved pages with a table of their own for the words of the address, and about 4 s as it is today. Words of pages in the trash stay in the index, and the search leaves the pages out by their mark. A link with a path is worked out anew for a page that moved, from the link as it is written. An old address in a link leads on, so the index asks the tree for it.
 
@@ -204,7 +236,7 @@ Lines without empty ones, estimated from the files of today. They are a plan and
 | --- | --- | --- | --- |
 | `contract` | 500 | 950 | `moves.rs` and most of `address.rs` go. New `tree.rs`, `access.rs`. `store.rs`, `fact.rs`, `wire.rs` |
 | `conformance` | 450 | 700 | `moving.rs` becomes `tree.rs` |
-| Four stores | 150 | 800 | `store-memory/lib.rs`, `store-sqlite/{lib,file}.rs`, new `tree.sql`, `store-vault/{store,history,git,config,care}.rs`, `store-remote/lib.rs` |
+| Four stores | 150 | 850 | `store-memory/lib.rs`, `store-sqlite/{lib,file}.rs`, new `tree.sql`, `store-vault/{store,history,git,config,care}.rs`, `store-remote/lib.rs` |
 | `core` | 180 | 200 | `sources.rs`, `power.rs`, `past.rs`, `artifact/standing.rs`, `scopes.rs` |
 | `app` | 350 | 300 | `moving.rs`, `change.rs`, `load.rs`, `edge.rs`, `replay.rs` |
 | `review` | 120 | 150 | `desk.rs`, `act.rs`, `view.rs`, `seal.rs` |
@@ -213,14 +245,14 @@ Lines without empty ones, estimated from the files of today. They are a plan and
 | `xtask` | 160 | 60 | `links.rs` becomes a check that no code keeps an address |
 | Tests | 1,500 | 2,000 | |
 
-Together about 4,100 go and 6,300 come. Up to gate A, without rights and the app, about 4,000 go and 5,200 come. The code that carries things along has to get smaller in step 3. If it does not, the reason for this change is wrong, and we stop.
+Together about 4,100 go and 6,400 come. Up to gate A, without rights and the app, about 4,000 go and 5,300 come. The code that carries things along has to get smaller in step 3. If it does not, the reason for this change is wrong, and we stop.
 
 ## 13. What this replaces in keep-identity
 
 | Promise there | Here |
 | --- | --- |
-| Every fact has an id | Stays. It is made in another way, and folders have one |
-| A move changes the address and nothing else | Stays, and one entry is enough for a folder |
+| Every fact has an id | Stays. It is made in another way, and a page has one before its first word |
+| A move changes the address and nothing else | Stays, and one entry is enough for all below |
 | An old address leads on | Stays, and is told for a whole address |
 | An address is not given away in silence | Stays for a new page. An existing page may now go there, and versions no longer start above |
 | A page names the ones before it | Goes. A link holds the id |
@@ -244,6 +276,7 @@ Three promises of `bring-a-team-into-a-space` change with the trash. A page gets
 
 ## Risks / Trade-offs
 
+- **Someone throws a page away and does not see that others are below it.** → The app and the dry run say how many. One entry brings all of it back.
 - **An ordinary read or save gets slower.** → The benchmark after each step. If it is clearly slower, we stop and talk.
 - **Code keeps an address and does not follow.** → No address stands anywhere but in `Tree` and `index.db`, and a check says so. The test that compares a moved space with one that never moved stays, and gets folders.
 - **An agent puts its own page where an approved one stood.** → The page says so and leads to the approved one.
@@ -253,7 +286,7 @@ Three promises of `bring-a-team-into-a-space` change with the trash. A page gets
 
 1. `keep-identity` is merged and archived, without 8.1.
 2. Steps 1 to 4 come into the main branch together, at gate A. Between them a move would lose yeses in the lists. Steps 5 and 6 come in at gate B.
-3. Going back: until gate A nothing has changed. After that, a copy of the file from before. A vault goes back as long as no folder moved and nobody commented with the new program.
+3. Going back: until gate A nothing has changed. After that, a copy of the file from before. A vault goes back as long as no page with others below it moved and nobody commented with the new program.
 
 ## Open Questions
 

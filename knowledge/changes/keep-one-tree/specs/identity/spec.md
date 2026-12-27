@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Every fact has an id
-A store SHALL give each item an id with its first entry, and MUST give the same one with every later version, wherever the item moves. No other item of the store MUST ever have it, and it MUST NOT look like a key. An id SHALL be worked out from the first commit and the first address, so it MUST name its item or nothing. Facts and folders that were there before SHALL have one without a new version. An id gives no right.
+A store SHALL give each item an id with its first entry, and MUST give the same one with every later version, wherever the item moves. No other item of the store MUST ever have it, and it MUST NOT look like a key. An id SHALL be worked out from the first commit and the first address, so it MUST name its item or nothing. Facts, and places that had only something below them, SHALL have one without a new version. An id gives no right.
 
 #### Scenario: A fact changes and moves
 - **GIVEN** a fact `plan` with three versions
@@ -29,22 +29,22 @@ A store SHALL give each item an id with its first entry, and MUST give the same 
 - **THEN** each has an id, the same both times, and the store has no new commit and no new version
 
 ### Requirement: An old address leads on
-A read of an address SHALL give the item that stands at exactly this address. If there is none, it SHALL give the one that stood at exactly this address last, with everything above it at that time. A write to an address that was left MUST be refused, with the new one. A page or a folder MAY go back to an address of its own.
+A read of an address SHALL give the item that stands at exactly this address. If there is none, it SHALL give the one that stood at exactly this address last, with everything above it at that time. A write to an address that was left MUST be refused, with the new one. A page MAY go back to an address of its own.
 
 #### Scenario: Someone opens an old address
 - **GIVEN** a page that moved twice
 - **WHEN** someone reads its first address
 - **THEN** they get the page with its key of now
 
-#### Scenario: A folder above has moved
-- **GIVEN** `teas/green`, whose folder `teas` became `drinks`, and a new page `teas/list`
+#### Scenario: A page above has moved
+- **GIVEN** `teas/green`, whose page above, `teas`, became `drinks`, and a new page `teas/list`
 - **WHEN** someone reads `teas/green`
-- **THEN** they get the page at `drinks/green`, although there is a folder `teas` again
+- **THEN** they get the page at `drinks/green`, although there is a `teas` again
 
-#### Scenario: A slow save meets a folder that moved
+#### Scenario: A slow save meets a page that moved
 - **GIVEN** someone who makes a new page in `teas`
 - **WHEN** `teas` becomes `drinks` before they save `teas/red`
-- **THEN** nothing is stored, no folder `teas` comes back, and the message names `drinks/red`
+- **THEN** nothing is stored, no `teas` comes back, and the message names `drinks/red`
 
 #### Scenario: An agent saves to an old address
 - **GIVEN** an agent that read `plan` before it moved into the handbook
@@ -82,7 +82,7 @@ A new item at an address that another one left SHALL be refused, unless its auth
 A move SHALL need the right to work at both places. If the item has power before or after the move, or something below it has, it SHALL need the right to approve. A yes MUST NOT stop a move in an ordinary place, and stays. Nothing SHALL move out of its space, or into or out of `sys`.
 
 #### Scenario: An agent takes a rule away
-- **WHEN** an agent moves a page out of the handbook, a folder with a tip in it, or a page into the seat of another agent
+- **WHEN** an agent moves a page out of the handbook, a page with a tip below it, or a page into the seat of another agent
 - **THEN** each is refused, says that a person can do it, and nothing moved. The same holds over the command line, MCP and the calls of a store
 
 #### Scenario: An agent moves an approved page
