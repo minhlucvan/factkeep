@@ -75,7 +75,7 @@ On the base e726e20. The tests of the team over a vault are left out, as in the 
 - Contract, core and app: 553 tests. Team: 867, with the kill and the moments in between.
 - The command line, the documents and MCP: 46, 15 and 52.
 - After the repairs from the review: the whole team, 868 tests, and the server's tests for searches and mandates, 20.
-- The walks in a real browser: 8 for mandates and Today. In a run of all 98 in a build without optimisation, 83 passed. 13 lacked sample builds and passed after those were made. Two of the folder page did not pass: `five_thousand_pages_are_there_within_a_second` took 5 seconds in that build, and `a_view_is_changed_for_oneself_and_then_for_everybody` is known to the lead and not from this change.
+- The walks in a real browser, before the join: 8 for mandates and Today. All of them after the join: see below.
 - In the two full runs of the server's tests before that, a few tests got "the lists of this space are being prepared" on a busy computer, each time others. Alone they passed, and in the run below too.
 
 `cargo xtask verify` on the commit "Say it as the lint wants it", on 28 December 2026:
@@ -94,9 +94,22 @@ verify passed
 ```
 
 Most of the ignored ones run over a vault or need a browser.
+
+**After the join with 91aa062** (walls, suggestions, the page of policies), on the commit "Let a test of the line of searches end when the index is behind":
+
+```text
+== tests         2989 passed, 0 failed, 545 ignored
+== specs         Totals: 45 passed, 0 failed (45 items)
+verify passed
+```
+
+All walks in a real browser, in a release build: 99 passed, 0 failed.
+
+The run before that one never ended. `a_mandate_that_agents_try_stands_in_the_line_of_searches` holds the index behind on purpose, and since the join the client of the tests asks again until it is not behind. The test asks once now, and gives up after a while.
+
 ## Added to the plan
 
-The scenario "A step asks for a yes" came from the session that leads the release, and was not in the plan that the owner accepted. The requirement now also names the skills, tools and places of an agent, the rules of a collection, and suggested words. All of these follow from "what gives power needs a person". The first four are closed by rules that were there before. **Suggested words have no type in this base:** a test for them waits for the new base. Nothing below `sys/` is ever covered, and the rest is asked of `has_power` alone, so a mandate has no list of its own.
+The scenario "A step asks for a yes" came from the session that leads the release, and was not in the plan that the owner accepted. The requirement now also names the skills, tools and places of an agent, the rules of a collection, and suggested words. All of these follow from "what gives power needs a person". The first four are closed by rules that were there before. **Suggested words** came with the join: `no_mandate_accepts_a_suggestion`, and `what_an_agent_makes_while_it_tries_words`, which also holds that an acceptance does not count as a person having read a result. Nothing below `sys/` is ever covered, and the rest is asked of `has_power` alone, so a mandate has no list of its own.
 
 The same session asked for more, also not in the accepted plan: "The yes comes later in the work", "What a yes would mean", and the requirements "A mandate works behind one wall" and "What a mandate did is as closed as its pages" with their fifteen scenarios.
 
