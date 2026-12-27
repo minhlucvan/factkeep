@@ -468,7 +468,9 @@ The text holds the words. The question, its answer, who closed it and work that 
 
 ### Two people at once
 
-`joined` goes one step further down: if both changed the same box, all three texts have the same first line, and it is `[!columns]`, a column or a part that opens, then its parts are joined as those of the page are. Else it stays one part. **The editor changes nothing:** it sends a touched box whole, as today, and the server joins. A conflict shows the smallest part that both changed. `follow.ts` still takes the whole box anew.
+`joined` goes one step further down: if both changed the same box, all three texts have the same first line, and it is `[!columns]`, a column or a part that opens, then its parts are joined as those of the page are. Else it stays one part. The same first line means: the word, the colour, the sign, the title, and what stands behind it (`next`), all as they are written.
+
+The server joins, and the editor joins by the same rule before it asks a person. Else it would call the box a conflict as soon as it hears of the other column, and "Keep mine" would take the other column out of the page. It still sends a touched box whole. A conflict shows the smallest part that both changed. **The rule has one list of cases,** `crates/core/tests/joining.json`: before, mine, theirs, and the result or the conflict. Tests in Rust and in TypeScript read it.
 
 ### For the editor
 

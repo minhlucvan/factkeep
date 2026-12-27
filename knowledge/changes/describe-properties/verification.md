@@ -243,10 +243,10 @@ Six breaks, all caught: any page at the end is right, the address before the id,
 $ cargo test -p factkeep-server --lib
 test result: ok. 115 passed; 0 failed; 1 ignored
 $ cargo test -p factkeep --test server
-500 passed, 0 failed, 95 ignored, 7 without a result
+507 passed, 0 failed, 95 ignored
 ```
 
-The disk was nearly full, so the run was stopped twice and put together from three parts on the same code. These seven did not run after the fixes: `left_over::what_waits_ends_with_its_folder`, `lists::nothing_is_lost_from_the_rows_of_a_collection`, `index::without_room_for_the_index_the_rest_goes_on`, `left_over::what_waits_for_a_window_ends_with_it`, `left_over::a_folder_is_watched_for_as_long_as_its_window`, `left_over::what_waits_goes_on_as_long_as_it_can_be_heard`, `edges::a_killed_copy_goes_on`. All seven passed before the fixes.
+The disk was nearly full, so this is put together from four runs on the same code, and not from one.
 
 Five breaks: a cursor of an older order, the look as columns, an order over views that cannot be read, a colour that is data, and somebody who was faster. The colour that is data was not caught at first: the page in the test was refused for another reason. It has a case of its own now.
 

@@ -85,7 +85,7 @@ After the joined base, by the session named.
 
 - [ ] 14.1 `form`: which one a box is, and that none hides a word. The list of live parts. Failing test first: the four places where a word could hide, each also with what looks empty, and random boxes, in which each word of the text is in what is shown. Files: new `crates/contract/src/live.rs`, `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
 - [ ] 14.2 Underlined words. Failing test first: only the bold word is different, over random paragraphs. Files: `crates/core/src/editing/{read,write}.rs`. `cargo test -p factkeep-core editing`
-- [ ] 14.3 Joining inside a box. Failing test first: left and right column. Then random pages and edits of two people: no word of either is lost. File: `crates/core/src/editing/join.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.3 Joining inside a box. Failing test first: left and right column. Then random pages and edits of two people: no word of either is lost. The cases that the editor reads too. Files: `crates/core/src/editing/join.rs`, new `crates/core/tests/{joining.rs,joining.json}`. `cargo test -p factkeep-core editing`
 - [ ] 14.4 The document of the editor, with 12.3, by its session. Files: `crates/review/src/editor.rs`, `web/`
 - [ ] 14.5 Questions: the number, and when an answer is drawn. Files: `crates/team/src/under.rs`, `crates/server/src/{asking,editor}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
 - [ ] 14.6 What a page says about its yes, and the line behind the text for agents. Failing test first: an order in the journal that no way in shows. Files: `crates/server/src/{holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`. `cargo test -p factkeep --test server`
