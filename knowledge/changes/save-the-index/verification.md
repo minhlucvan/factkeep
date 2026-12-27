@@ -21,6 +21,25 @@ test result: FAILED. 1 passed; 8 failed
 
 The first version of the new code failed once more: `会。議` was found by `会議`, because the full stop was taken out and both signs then stood side by side. A row now ends with a sign that nobody can look for.
 
+### Lines, from 1.2
+
+The nine tests ran against a function that gave empty lines, with `{}` as the held example.
+
+```text
+$ cargo test -p factkeep-server --lib index::
+a_small_line_comes_back_as_it_was ... FAILED
+what_is_in_the_trash_is_only_in_the_trash ... FAILED
+what_is_no_text_has_a_title_and_an_address ... FAILED
+a_link_is_found_from_the_other_end ... FAILED
+what_no_list_shows_gives_nothing_to_find ... FAILED
+a_page_that_moved_says_where_it_was ... FAILED
+a_page_gives_its_line_its_links_and_its_words ... FAILED
+a_change_of_the_lines_needs_a_new_format ... FAILED
+test result: FAILED. 10 passed; 8 failed
+```
+
+`what_someone_types_is_in_the_words` passed, because it had no words to look at. It now counts them and wants more than 15.
+
 ## Green
 
 ### Words, from 1.2
@@ -30,7 +49,17 @@ $ cargo test -p factkeep-server --lib index::
 test result: ok. 9 passed; 0 failed
 ```
 
+### Lines, from 1.2
+
+```text
+$ cargo test -p factkeep-server --lib
+test result: ok. 43 passed; 0 failed
+```
+
+18 of these are the index: nine for the words, nine for the lines. Then the code was broken in fifteen ways, one after the other: a draft, an ended page or the trash can be found, the mark of the trash, sources, addresses, id, file or table are lost, an own heading counts as a link, an unreadable page is missing, nothing reads as empty, a value as it is reads as a word, the address is not searched, and the format is raised alone. Each made a test fail. For the first fourteen that was also one beside the held example.
+
 ## Not run
 
-- `derive.rs` and the held example of 1.2 wait for the id in `Record`. So 1.2 is not done yet
-- Nothing uses `words.rs` so far. The search of the app is still the one of before
+- Nothing uses `words.rs` and `derive.rs` so far. The search of the app is still the one of before
+- The full `cargo xtask verify` with 1.2. Only the tests and clippy of the server and `cargo xtask check` ran
+- The lines were not compared with those of `listing.rs` by a program. No task asks for it yet: it fits 2.1, while the old list still stands

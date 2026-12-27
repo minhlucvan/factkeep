@@ -1,0 +1,440 @@
+{
+ "format": 1,
+ "lines": {
+  "notes/ar": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "مَدرَسة"
+   },
+   "words": [
+    "مَدرَسة",
+    "notes ar",
+    "كِتاب جديد"
+   ]
+  },
+  "notes/de": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {
+    "../teas/zhu.md": [
+     "teas/zhu"
+    ]
+   },
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "Größe & Maß"
+   },
+   "words": [
+    "grosse mass",
+    "notes de",
+    "die reisekosten 5 siehe tee teas zhu md"
+   ]
+  },
+  "notes/el": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "Οδός"
+   },
+   "words": [
+    "οδοσ",
+    "notes el",
+    "οδοσ και οδοσ"
+   ]
+  },
+  "notes/he": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "שָׁלוֹם"
+   },
+   "words": [
+    "שָׁלוֹם",
+    "notes he",
+    "תה ירוק"
+   ]
+  },
+  "notes/hi": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "हिन्दी"
+   },
+   "words": [
+    "हिन्दी",
+    "notes hi",
+    "यह एक छोटा पाठ है"
+   ]
+  },
+  "notes/ja": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "東京の会議"
+   },
+   "words": [
+    "東 京 の 会 議",
+    "notes ja",
+    "ガ ー ド と カ ー ト  会 議 は 3 時"
+   ]
+  },
+  "notes/ko": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "한국어"
+   },
+   "words": [
+    "한국어",
+    "notes ko",
+    "녹차 한 잔"
+   ]
+  },
+  "notes/ru": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {
+    "[[Zhu#Вкус]]": [
+     "zhu"
+    ]
+   },
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "Ёлка"
+   },
+   "words": [
+    "елка",
+    "notes ru",
+    "чаи c и zhu вкус"
+   ]
+  },
+  "notes/th": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "ภาษาไทย"
+   },
+   "words": [
+    "ภาษาไทย",
+    "notes th",
+    "น้ําชา"
+   ]
+  },
+  "notes/tr": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "İstanbul"
+   },
+   "words": [
+    "istanbul",
+    "notes tr",
+    "ilik cay"
+   ]
+  },
+  "notes/vi": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "Đường phố"
+   },
+   "words": [
+    "duong pho",
+    "notes vi",
+    "mot con duong o hue"
+   ]
+  },
+  "old/plan": {
+   "earlier": [
+    [
+     "plan",
+     2
+    ]
+   ],
+   "id": "F4-1-DC5W",
+   "links": {
+    "[[../teas/zhu]]": [
+     "teas/zhu"
+    ]
+   },
+   "rests_on": [
+    {
+     "key": "prices/zhu",
+     "version": 2
+    }
+   ],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "Plan"
+   },
+   "words": [
+    "plan",
+    "old plan",
+    "teas zhu"
+   ]
+  },
+  "sums/may": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "is_table": true,
+    "title": "Sums"
+   },
+   "words": [
+    "sums",
+    "sums may",
+    ""
+   ]
+  },
+  "sys/drafts/may/1": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": null,
+   "words": null
+  },
+  "teas/ended": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": null,
+   "words": null
+  },
+  "teas/fields": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "fields": [
+     [
+      "a",
+      null
+     ],
+     [
+      "b",
+      ""
+     ],
+     [
+      "c",
+      [
+       "x",
+       "y"
+      ]
+     ],
+     [
+      "raw",
+      {
+       "as_is": "{x: 1}"
+      }
+     ],
+     [
+      "a",
+      "2"
+     ]
+    ],
+    "file": {
+     "folder": "sys/folders/work",
+     "path": "Teas/Fields.md",
+     "sha256": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+    },
+    "opens": true,
+    "title": "Fields"
+   },
+   "words": [
+    "fields",
+    "teas fields",
+    "a b c x y raw x 1 a 2"
+   ]
+  },
+  "teas/gone": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "fields": [
+     [
+      "kind",
+      "green"
+     ],
+     [
+      "icon",
+      "🍵"
+     ]
+    ],
+    "opens": true,
+    "title": "Gone",
+    "trashed": true
+   },
+   "words": null
+  },
+  "teas/odd": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "title": "teas/odd"
+   },
+   "words": [
+    "teas odd",
+    "teas odd",
+    ""
+   ]
+  },
+  "teas/own": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {},
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "opens": true,
+    "title": "Own"
+   },
+   "words": [
+    "own",
+    "teas own",
+    "up top and taste"
+   ]
+  },
+  "teas/zhu": {
+   "earlier": [],
+   "id": "F4-1-DC5W",
+   "links": {
+    "../bills/may.md#Sum": [
+     "bills/may"
+    ],
+    "[[Ana Müller|Ana]]": [
+     "ana-muller"
+    ]
+   },
+   "rests_on": [],
+   "small": {
+    "at": "2026-12-27T09:30:00Z",
+    "by": {
+     "person": "people/ana"
+    },
+    "fields": [
+     [
+      "kind",
+      "green"
+     ],
+     [
+      "icon",
+      "🍵"
+     ]
+    ],
+    "opens": true,
+    "title": "Zhú 竹"
+   },
+   "words": [
+    "zhu 竹",
+    "teas zhu",
+    "kind green icon from ana muller ana and the bill bills may md sum"
+   ]
+  }
+ }
+}
