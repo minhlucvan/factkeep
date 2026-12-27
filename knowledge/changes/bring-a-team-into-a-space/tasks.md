@@ -29,7 +29,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [ ] 3.3 The shell with spaces, pages, search and history. A page as the editor, saving, someone was faster. A walk in a browser
 - [x] 3.4 Collections with their five views and properties. A walk with 5,000 pages
 - [ ] 3.5 Marks of values that changed, and the new look at an approved page. A walk
-- [ ] 3.6 Questions, work, the page of an agent, setting up a space, Today and the journal, over the routes of 1, 2 and 4. A walk at 375 pixels and one with keys only
+- [x] 3.6 Questions, work, the page of an agent, setting up a space, Today and the journal, over the routes of 1, 2 and 4. A walk at 375 pixels and one with keys only
 - [ ] 3.7 Attacks with stored text. The runs go into `verification.md`
 
 ## 4. The beginning and the agents

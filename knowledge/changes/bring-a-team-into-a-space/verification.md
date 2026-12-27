@@ -227,6 +227,15 @@ Each walk and test failed before its part was there: `never: a button â€œTodayâ€
 - When someone was faster, the person read words that are meant for a program ("push again").
 - At 375 pixels, a long place for a draft could not be read in a field of one line.
 
+### The page of an agent, the folders of a space, and the names at the side, 3.6
+
+The walk `the_whole_journey` was red for each step that changed from `noPage` to a press, until its page was there. `a_page_of_a_folder_waits_only_after_a_person_approved_it` was red with `left: (String("waiting"), Null)`. What else was red:
+
+- `never: still the first space`: after a second space was made, a link at the side lost its `/s/ADDRESS`.
+- `/w/agents/buyer is not cut off at 375 pixels`: the hashes in the list of files could not be read.
+- `never: under new`: Today and the journal did not say what went to the trash.
+- `not: whose rights those are`: beside a newer version of a handbook, nobody said that it can change what the agent may do.
+
 ### The folder, 1.5
 
 Four attacks on a round, and all four worked:
@@ -484,6 +493,27 @@ Two breaks were not noticed. Without its check of the role, the route for saving
 | Any field may count as the title | `a_field_that_only_says_the_title_again_is_found` |
 
 One break was not noticed: without its check of the role, the route for the trash still refuses, because the team checks it too.
+
+### The page of an agent, the folders of a space, and the names at the side, 3.6
+
+| Broken | Noticed by |
+| --- | --- |
+| The links at the side do not keep the address of their space | the walk `spaces` |
+| No place is marked | the walk `pages` |
+| The trash looks like a change | the walk `today` |
+| The journal does not say what went to the trash | the walk `today` |
+| Hashes of files are cut off on a phone | the walk `narrow` |
+| Every page of a folder needs no yes | `a_page_of_a_folder_waits_only_after_a_person_approved_it` |
+| The board counts each page of a folder | the walk `the_whole_journey` |
+| Nobody says that a newer version can change the rights | the walk `agent` |
+| A trial of no results is sent | the walk `agent` |
+| Who only reads can let an agent go | the walk `agent` |
+| The handbook that waits stands as the one that counts | the walk `agent` |
+| Nobody says that tools are no lock | the walk `agent` |
+| The rule of a folder is shown as it is stored | the walk `agent` |
+| What stays out of a folder is left out | the walk `agent` |
+
+Two were not noticed at first: the links at the side, and a trial of no results. The walks look closer now.
 
 ### The folder, 1.5, and the trash
 
@@ -787,6 +817,10 @@ The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and
 
 The walks `today` with 11 steps and `questions` with 8, and two more steps in the walk `pages`. The walk `narrow` now also goes through Today, the journal, the people, a page with questions and a draft, at 375 pixels and with Tab. On the server: `an_answer_goes_below_every_byte_of_its_page`, `a_page_in_the_trash_is_in_no_list_and_comes_back`, `a_property_that_repeats_the_title_is_hidden_at_first`. Two rules without a server: what is put below 2,000 made-up pages leaves each byte above it alone, and which property only repeats the title.
 
+### The page of an agent, the folders of a space, and the names at the side, 3.6
+
+The walk `agent` with 6 steps, and one more step in the walk `today`. The walk `narrow` now also goes through the page of an agent, its folder, the rule of a folder and Start, at 375 pixels and with Tab. `the_whole_journey` calls no route in place of a page any more.
+
 ### The whole journey, 5.1
 
 The walk `the_whole_journey` in a real browser, 13 steps in about 28 seconds, with the invented company as the folder and a server that begins with `factkeep server new`. The person is the script in the browser. The agents are stand-ins without a model. A stand-in can run only a command that stands word for word in a text it was given, with its own words where the text names a place for them. So an order that is not enough stops the walk.
@@ -805,23 +839,7 @@ It found these faults. Each had a failing test first, or stopped the walk:
 
 Breaks on purpose, each noticed by the walk: the step that keeps the folder in step taken out of the order of admin, small files not counted to their folder, and the sentence about a question taken out of the order for the next task.
 
-**Where the app has no page yet.** The walk calls the route there, as `noPage` in `walk.js`:
-
-| What a person does | Route |
-| --- | --- |
-| Reads Today | `/v1/team/today` |
-| Reads the journal | `/v1/team/journal` |
-| Asks under a page, and reads the answer there | `/v1/team/ask_page`, `/v1/team/under` |
-| Copies the text that starts an agent on any computer | `/v1/start` |
-| Sets an agent on trial, sees how it goes, and takes it into the team | `/v1/team/member`, `/v1/team/agents` |
-| Says for a new task that its result needs a yes | `needs_yes` in `/v1/team/assign` |
-
-**Where the app has a page that is not enough:**
-
-- The rule of a folder is shown as it is stored, as JSON. No list leads to it, only the link that admin gives.
-- A handbook shows the hashes of its files. The person must open `AGENTS.md` before they see a word of it.
-- The page of a draft does not say where it will stand, and a person cannot choose another place.
-- The board said that 152 things wait for the person, when Today said that none does. It counts each page of the folder, and the spec says that those wait for no yes.
+**Where the app had no page.** At first the walk called the route for six things: Today, the journal, questions under a page, the text that starts an agent, the trial of an agent, and the yes that a new task needs. Each has a page now (3.6), and the walk presses there. Four pages were not enough: the rule of a folder was JSON, a handbook showed only hashes, a draft did not say where it goes, and the board counted 152 pages of the folder when Today said that nothing waits. The walks `agent` and `the_whole_journey` check all four.
 
 ### The test that kills a writer at any moment
 
@@ -845,7 +863,7 @@ No list on a page says who checked it: that comes with 3.5.
 ### Today, the journal, questions under a page and the trash by hand, 3.6
 
 - **That the file moves too** when its page goes to the trash in the app. The test of the folder sync shows it for a page that a program put there.
-- **The rest of 3.6:** the page of an agent, its start, setting up a space, and the names at the side.
+- **Two lists that still differ.** The board also names what an agent proposed outside a task, facts, and results in doubt. Today does not. A page of a folder that a person refused and that then changed waits on the board, and not on Today.
 
 - **The whole journey with a model.** That is 5.2. The stand-ins show that the orders name each command. They do not show that a real agent understands them, or that it does not obey a text that was planted in the folder.
 - **Changing a page in the browser, in the whole journey.** The editor is not there yet. The way from the space into the folder is walked with results that found their place.

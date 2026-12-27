@@ -76,8 +76,18 @@ fn a_stranger_sees_nothing() {
     let frame = ana.post("/api/frame", &open);
     assert_eq!(frame.status, 400, "a document needs no frame: {}", frame.text());
 
-    let pages =
-        ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/tips", "/activity", "/new", "/start"];
+    let pages = [
+        "/",
+        "/t/a",
+        "/w/reports/secret",
+        "/artifacts",
+        "/agents",
+        "/agents/x",
+        "/tips",
+        "/activity",
+        "/new",
+        "/start",
+    ];
     for path in pages {
         let page = ana.get(path).is(200);
         assert!(page.text().contains("/team.js"), "{path}");
@@ -99,7 +109,9 @@ fn a_stranger_sees_nothing() {
         // A script must hear why, and not be led to a page.
         server.ask("GET", path, &[], b"").refused(401, "no_key");
     }
-    for path in ["/w/", "/w//a", "/w/A", "/t/../w/a", "/agents/x"] {
+    for path in
+        ["/w/", "/w//a", "/w/A", "/t/../w/a", "/agents/", "/agents/x/y", "/agents/A", "/agents/../w/a"]
+    {
         assert_eq!(ana.get(path).status, 404, "{path}");
     }
     server.ask("POST", "/api/decide", &origin(&server.address), b"{}").refused(401, "no_key");

@@ -171,6 +171,13 @@ fn a_person_asks_under_a_page() {
     walk("questions");
 }
 
+/// Scenario: agent-onboarding: A person reads the tools
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_looks_after_an_agent() {
+    walk("agent");
+}
+
 /// The choice of a space, one more space, and what each person may do.
 #[test]
 #[ignore = "it needs a browser"]

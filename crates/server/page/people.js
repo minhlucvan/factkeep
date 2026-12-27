@@ -86,7 +86,14 @@ function newKey(draw) {
 
 // ---- Who is here ----
 
-const askPeople = () => post("/v1/members");
+/** An agent with a handbook belongs here before it has a login: someone must read it, and then start it. */
+async function askPeople() {
+  const [{ members }, { agents }] = await Promise.all([post("/v1/members"), post("/v1/team/agents")]);
+  const known = new Set(members.map((one) => one.name));
+  const coming = agents.filter(({ agent, approved, waits }) => !known.has(agent) && (approved || waits))
+    .map(({ agent, approved, stands }) => ({ name: agent, stands, may: approved ? "approved, and not started yet" : "waits for a yes" }));
+  return { members: [...members, ...coming].sort((one, two) => (one.name < two.name ? -1 : 1)) };
+}
 
 function drawPeople({ members }) {
   header();
@@ -97,11 +104,11 @@ function drawPeople({ members }) {
     manages && h("p", {}, "To let someone in, ", link("/agents", "make a key for them"), ".")));
 }
 
-function row({ name, role, stands }) {
+function row({ name, role, stands, may }) {
   const words = isAgent(name) ? ["agent", standing(stands)] : [name === me.name && "you"];
-  return h("li", {}, h("span", { class: "who-is" }, h("bdi", {}, name), h("span", { class: "soft small" }, words.filter(Boolean).join(", "))),
+  return h("li", {}, h("span", { class: "who-is" }, isAgent(name) ? link(agentPages.agentAddress(name) ?? address(name), h("bdi", {}, name)) : h("bdi", {}, name), h("span", { class: "soft small" }, words.filter(Boolean).join(", "))),
     // What an agent may do stands in its handbook, and a person approves that.
-    manages && !isAgent(name) ? choice(name, role) : h("span", {}, MAY[role] ?? role));
+    manages && !isAgent(name) ? choice(name, role) : h("span", {}, may ?? MAY[role] ?? role));
 }
 
 function standing(stands) {

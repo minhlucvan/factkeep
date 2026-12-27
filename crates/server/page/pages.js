@@ -48,19 +48,40 @@ async function loadTree() {
   drawSide();
 }
 
-function showSide(is) {
-  document.body.classList.toggle("paged", is);
-  if (!is) {
-    if ($("side")) $("side").hidden = true;
-    return;
+/** What a person comes for each day, and what stands behind it. Each has its address, its name, and what else belongs to
+    it. */
+const PLACES = [["/today", "Today"], ["/journal", "Journal"], ["/people", "People", "/agents/"], ["/start", "Start"]];
+const WORK = [["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
+
+/** Marks the place that is open. The links stay the same ones, so the keyboard does too. With a second space each
+    address begins to name its own, also here. */
+function markPlace(here) {
+  for (const it of $("side").querySelectorAll("[data-at]")) {
+    const [own, ...starts] = it.dataset.at.split(" ");
+    it.setAttribute("href", inside(own));
+    const is = here === own || starts.some((start) => here.startsWith(start));
+    if (is) it.setAttribute("aria-current", "page");
+    else it.removeAttribute("aria-current");
+    if (is && it.closest("details")) it.closest("details").open = true;
   }
+}
+
+/** The side stands beside every page. Only a page of the space takes the whole width. */
+function showSide(here) {
+  document.body.classList.toggle("paged", inPages(here));
   if (!$("side")) {
+    document.body.classList.add("sided");
+    const names = (all) => h("ul", { class: "places" }, all.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, name))));
     const find = h("input", { type: "search", "data-name": "find", placeholder: "Find a page", "aria-label": "Find a page", oninput: soon });
     const list = h("div", { id: "tree" });
-    const side = h("nav", { id: "side", "aria-label": "All pages", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(), find, list);
-    $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "All pages"), side);
+    const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(),
+      names(PLACES), h("details", { class: "behind-it" }, h("summary", {}, "Work"), names(WORK)),
+      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, "Pages"), find, list);
+    $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "Menu"), side);
+    // A page of the space reads the list by itself.
+    if (!inPages(here)) loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
   }
-  $("side").hidden = false;
+  markPlace(here);
   const box = field_("find");
   // What a person types is never taken away under them.
   if (document.activeElement !== box) box.value = new URLSearchParams(location.search).get("find") ?? "";
@@ -86,7 +107,7 @@ function drawSide() {
 }
 
 function drawPlaces(place) {
-  const here = pathHere().slice(PAGES.length);
+  const here = inPages(pathHere()) ? pathHere().slice(PAGES.length) : null;
   const { places, total } = tree.known.get(place) ?? { places: [], total: 0 };
   const more = () => {
     tree.more.set(place, (tree.more.get(place) ?? 1) + 1);
@@ -327,5 +348,5 @@ function line(node) {
   });
 }
 
-return { inPages, pagesPlace, showSide, pageAddress, partsOf, PAGES };
+return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf, PAGES };
 })();

@@ -1,9 +1,5 @@
 /* The pages for a team. Colors, buttons, cards and rows come from the style of the review app. */
 header { flex-wrap: wrap; gap: .3rem 1.1rem; }
-header nav { display: flex; gap: .2rem 1rem; }
-header nav a { color: var(--soft); text-decoration: none; padding: .15rem 0; border-bottom: 2px solid transparent; }
-header nav a:hover { color: var(--ink); }
-header nav a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--act); }
 header .me { order: 3; margin-inline-start: auto; display: flex; align-items: baseline; gap: .8rem; color: var(--soft); font-size: 13px; }
 header .where { flex: 0 1 auto; max-width: 40ch; }
 
@@ -90,23 +86,14 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 }
 
 @media (max-width: 900px) {
-  header nav { order: 4; width: 100%; justify-content: space-between; }
-  header nav a { padding: .4rem 0; }
   header .where { display: none; }
-  #news { top: 5.2rem; }
-  html { scroll-padding-top: 7rem; }
+  html { scroll-padding-top: 5rem; }
   .chip { padding: .4rem .8rem; }
   .choices .field { flex: 1 1 100%; }
   .team select { max-width: none; }
   .team select, .team input:not([type="radio"]), .team textarea { font-size: 16px; padding: .55rem .6rem; }
   .facts-of > div { grid-template-columns: 5.5rem minmax(0, 1fr); }
   .activity .top { flex-direction: column; gap: 0; }
-}
-/* The menu needs two rows on a phone, and what stands below the header moves down with it. */
-@media (max-width: 480px) {
-  header nav { flex-wrap: wrap; justify-content: flex-start; }
-  #news { top: 7.4rem; }
-  html { scroll-padding-top: 9.2rem; }
 }
 .origin { margin: .1rem 0 .6rem; }
 .team > .soft + .cards { margin-top: 1rem; }
@@ -151,3 +138,17 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .to-place { display: grid; gap: .5rem; margin-top: .7rem; }
 .to-place textarea { width: 100%; min-height: 0; field-sizing: content; overflow-wrap: anywhere; font: inherit; color: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
 @media (max-width: 900px) { .journal .top { flex-direction: column; gap: 0; } .to-place textarea { font-size: 16px; } }
+
+/* The page of an agent */
+.one-agent .about { display: flex; flex-wrap: wrap; gap: .1rem .9rem; margin: .3rem 0 .8rem; color: var(--soft); font-size: 14px; }
+.one-agent > * + .card, .one-agent > .alert { margin-top: 1rem; }
+.one-agent .paste { margin-top: .5rem; padding: .7rem .9rem; border-radius: 6px; background: var(--rise); font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.one-agent .facts-of + p { margin-top: .6rem; }
+.one-agent .sheet { padding: 1.2rem 1.6rem; }
+.rule-of-folder > * + * { margin-top: .7rem; }
+.rule-of-folder h2 { font-size: 16px; margin-top: 1.4rem; }
+.rule-of-folder .wide { overflow-x: auto; }
+.rule-of-folder :is(th, td) { text-align: start; font-weight: 400; overflow-wrap: anywhere; }
+.rule-of-folder thead th { color: var(--soft); font-size: 13px; }
+.rule-of-folder tbody th { font-weight: 550; }
+.trial-of { display: inline-flex; align-items: center; gap: .5rem; } .trial-of input { width: 4.5rem; }

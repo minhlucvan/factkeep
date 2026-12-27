@@ -93,6 +93,9 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
     if let Some(key) = path.strip_prefix("/w/").or(path.strip_prefix("/pages/")) {
         return page.artifact(key);
     }
+    if path.starts_with("/agents/") {
+        return page.artifact(&path[1..]);
+    }
     match path {
         "/" => page.board(),
         "/artifacts" | "/pages" => page.artifacts(),
@@ -211,7 +214,10 @@ impl Page<'_> {
         let mut waiting: Vec<&Value> = list(&home["artifacts"])
             .iter()
             .filter(|one| {
-                one["aside"].is_null() && one["standing"] == "waiting" && list(&one["moved"]).is_empty()
+                one["aside"].is_null()
+                    && one["standing"] == "waiting"
+                    && list(&one["moved"]).is_empty()
+                    && one["needs_no_yes"] != true
             })
             .filter(|one| !in_doubt(one))
             .collect();

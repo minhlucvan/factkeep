@@ -94,6 +94,7 @@ impl<S: Store> Desk<S> {
                 "recorded_at": record.recorded_at,
                 "standing": standing_name(stand.standing),
                 "before": before(stand.standing),
+                "needs_no_yes": is_only_kept(record, stand.standing),
                 "ignored": stand.ignored,
                 "moved": under.moved,
                 "weak": under.weak,
@@ -727,6 +728,16 @@ fn standing_name(standing: Standing) -> &'static str {
 
 fn before(standing: Standing) -> Option<Version> {
     if let Standing::Waiting(before) = standing { before } else { None }
+}
+
+/// Whether a folder brought this page and nobody ever approved it. A folder can bring thousands, and all of them count
+/// without a yes. A folder with files of its own, such as an agent, still needs one.
+fn is_only_kept(record: &Record, standing: Standing) -> bool {
+    let is_from_a_file = matches!(
+        Artifact::read(&record.fact),
+        Some(Ok(Artifact { from_file: Some(_), body, .. })) if !matches!(body, Body::Folder(_))
+    );
+    is_from_a_file && matches!(standing, Standing::Waiting(None))
 }
 
 /// What the writer of a version said about itself, each name with what it is. Anyone can claim any name.

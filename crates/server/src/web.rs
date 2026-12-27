@@ -30,6 +30,7 @@ const SCRIPT: &str = include_str!("../page/team.js");
 const START: &str = include_str!("../page/start.js");
 const ASKING: &str = include_str!("../page/asking.js");
 const DAY: &str = include_str!("../page/day.js");
+const AGENTS: &str = include_str!("../page/agents.js");
 const STYLE: &str = include_str!("../page/team.css");
 const PEOPLE: &str = include_str!("../page/people.js");
 const COLLECTION: &str = include_str!("../page/collection.js");
@@ -171,6 +172,7 @@ fn part(path: &str) -> Option<Answer> {
         "/start.js" => Some(Answer::script(START)),
         "/asking.js" => Some(Answer::script(ASKING)),
         "/day.js" => Some(Answer::script(DAY)),
+        "/agents.js" => Some(Answer::script(AGENTS)),
         "/team.css" => Some(Answer::style(STYLE)),
         "/people.js" => Some(Answer::script(PEOPLE)),
         "/collection.js" => Some(Answer::script(COLLECTION)),
@@ -199,6 +201,7 @@ fn is_page(path: &str) -> bool {
     ) || named("/t/")
         || named("/w/")
         || named("/pages/")
+        || path.strip_prefix("/agents/").is_some_and(|name| !name.contains('/') && named("/agents/"))
 }
 
 /// The page of the app that this address names, where signing in may lead. Anything else is none, so nobody can be sent

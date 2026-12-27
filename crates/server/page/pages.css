@@ -1,11 +1,23 @@
 /* The pages of a space: a list at the side, and a page to read. Colors come from the style of the review app. */
 #all-pages { display: none; }
-body.paged { display: grid; grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100dvh; background: var(--sheet); }
-body.paged > #top, body.paged > #news { grid-column: 1 / -1; }
-body.paged > #main { grid-column: 2; grid-row: 3; padding: 1rem 1.5rem 6rem; max-width: none; margin: 0; width: 100%; }
+body.sided { display: grid; grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100dvh; }
+body.sided > #top, body.sided > #news { grid-column: 1 / -1; }
+body.sided > #main { grid-column: 2; grid-row: 3; width: 100%; }
+body.paged { background: var(--sheet); }
+body.paged > #main { padding: 1rem 1.5rem 6rem; max-width: none; margin: 0; }
 #side { grid-column: 1; grid-row: 3; padding: .8rem .6rem 3rem; background: var(--paper); border-inline-end: 1px solid var(--line); font-size: 14px; min-width: 0; }
 #side input { width: 100%; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); margin-bottom: .7rem; }
 #side ul ul { padding-inline-start: .9rem; }
+.places { display: grid; margin-bottom: .5rem; }
+#side :is(.places a, .all-of-them) { display: block; padding: .3rem .5rem; border-radius: 6px; color: inherit; text-decoration: none; }
+#side :is(.places a, .all-of-them):hover { background: var(--rise); }
+#side :is(.places a, .all-of-them)[aria-current] { font-weight: 650; }
+#side .places a[aria-current] { background: var(--act-soft); }
+.behind-it { margin-bottom: .8rem; }
+.behind-it > summary { padding: .3rem .5rem; cursor: pointer; border-radius: 6px; color: var(--soft); }
+.behind-it > summary:hover { background: var(--rise); }
+.behind-it .places { padding-inline-start: .9rem; margin: 0; }
+#side .all-of-them { color: var(--soft); margin-bottom: .3rem; }
 .place-row { display: flex; align-items: center; border-radius: 6px; }
 .place-row:hover { background: var(--rise); }
 .place-row a { flex: 1; min-width: 0; padding: .28rem .3rem; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -59,11 +71,19 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .below a:hover, .found a:hover { text-decoration: underline; }
 .found li > * + * { margin-top: 0; }
 
-@media (max-width: 800px) {
-  body.paged { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; }
-  body.paged #all-pages { display: block; justify-self: start; margin: .5rem .75rem 0; min-height: 2.5rem; }
-  body.paged > #main { grid-column: 1; grid-row: 5; padding: .5rem .75rem 5rem; }
-  body.paged > #all-pages { grid-row: 3; }
+/* The side takes its room from the page, so what stands beside an artifact gets less. */
+@media (min-width: 901px) and (max-width: 1240px) {
+  body.sided { grid-template-columns: 13rem minmax(0, 1fr); }
+  body.sided:not(.paged) > #main { padding: 1.2rem 1rem; }
+  body.sided .artifact-page { grid-template-columns: minmax(0, 1fr) 290px; gap: 1rem; }
+}
+@media (max-width: 900px) {
+  body.sided { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; }
+  body.sided #all-pages { display: block; justify-self: start; margin: .5rem .75rem 0; min-height: 2.5rem; }
+  body.sided > #main { grid-column: 1; grid-row: 5; }
+  body.paged > #main { padding: .5rem .75rem 5rem; }
+  body.sided > #all-pages { grid-row: 3; }
+  #side :is(.places a, .all-of-them), .behind-it > summary { padding-block: .6rem; }
   #side { grid-row: 4; display: none; border: 0; border-block: 1px solid var(--line); }
   body.side-open #side { display: block; }
   .place-row a { padding-block: .55rem; }
@@ -82,6 +102,8 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .spaces form { display: grid; gap: .4rem; }
 #side .spaces input { margin: 0; }
 .people > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem 1rem; padding: .55rem .8rem; }
+.people .who-is a { display: inline; padding: 0; color: var(--act); }
+.people .who-is a:hover { background: none; text-decoration: underline; }
 .who-is { display: flex; flex-wrap: wrap; gap: 0 .7rem; align-items: baseline; overflow-wrap: anywhere; min-width: 0; }
 .choice { display: flex; gap: .5rem; align-items: center; }
 .choice select { font: inherit; color: inherit; padding: .3rem .4rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }

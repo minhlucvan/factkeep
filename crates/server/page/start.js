@@ -1,18 +1,18 @@
 // The page "Start": what to paste into an agent, and the place to type the code of a computer that wants in. It runs
-// after `team.js`, uses its functions, and adds its page and its link by itself.
+// after `team.js`, uses its functions, and adds its page by itself.
 "use strict";
 
 /** What the person chose and typed. It stays while they look at other pages. */
 const begin = { way: "begin", more: false, task: "", agent: "agents/helper", folder: "", typed: "", asked: null, name: "", done: null };
 
 {
-  const [place, nav] = [host.place, host.nav];
-  host.place = (path, query) => (path === "/start" ? { ask: () => ask("/api/start"), draw: drawStart } : place(path, query));
-  host.nav = () => {
-    const [pages, ...rest] = nav();
-    pages.prepend(h("a", { href: "/start", onclick: follow, "aria-current": pathHere() === "/start" ? "page" : null }, "Start"));
-    return [pages, ...rest];
-  };
+  const place = host.place;
+  host.place = (path, query) => (path === "/start" ? { ask: askStart, draw: drawStart } : place(path, query));
+}
+
+async function askStart() {
+  const [found, folders] = await Promise.all([ask("/api/start"), agentPages.askFolders().catch(() => [])]);
+  return { ...found, folders };
 }
 
 /** One word for a shell, whatever is in it. */
@@ -48,7 +48,7 @@ function drawStart(view) {
     me.role === "read" && h("p", { class: "alert" }, "Your key may only read. So an agent that works for you here can read, and cannot write anything."),
     h("section", { class: "card", "aria-label": "Paste this into your agent" }, text,
       h("p", { class: "row" }, button("Copy", () => copy(text.textContent, text), { class: "button main" }))),
-    h("section", { id: "join", class: "card", "aria-label": "Let a computer in" }, joinPart()), more, helpPart()));
+    h("section", { id: "join", class: "card", "aria-label": "Let a computer in" }, joinPart()), agentPages.foldersPart(view.folders), more, helpPart()));
 }
 
 /** What most people never need: another way to begin, a link instead of the text, and a timer. */

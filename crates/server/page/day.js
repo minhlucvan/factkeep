@@ -2,7 +2,7 @@
 // functions of `app.js` and `team.js`, and keeps their rule: whatever anyone wrote only ever becomes text.
 "use strict";
 
-{
+const dayPages = (() => {
 
 // ---- What someone has seen ----
 
@@ -34,7 +34,7 @@ function drawToday(view) {
     items.length ? h("ul", { class: "rows" }, items.map((item) => h("li", {}, item))) : h("p", { class: "soft" }, none),
     total > items.length && h("p", { class: "soft small" }, `${items.length} of ${total.toLocaleString("en-GB")} are shown.`));
   const row = (href, title, ...about) => h("a", { href, onclick: follow }, h("bdi", { class: "name" }, title), about);
-  const yes = view.yes.map((one) => row(address(one.key), one.title, stage("waiting", WANTS[one.kind] ?? one.kind),
+  const yes = view.yes.map((one) => row(address(one.key), one.title, stage("waiting", one.trashed ? "It went to the trash" : WANTS[one.kind] ?? one.kind),
     h("span", { class: "about" }, by(one.by), when(one.at), one.place && h("span", {}, "goes to ", key(one.place)))));
   const questions = view.questions.map((line) => row(taskAddress(line.key), line.title, stage("waiting", "Asks"),
     line.state.waiting && h("span", { class: "why" }, h("bdi", {}, start(line.state.waiting, 400))),
@@ -49,13 +49,14 @@ function drawToday(view) {
 }
 
 function newsRow(one, row) {
-  if (one.kind === "folder") return row(address(one.folder), `${many(one.pages, "page")} from a folder`, h("span", { class: "about" }, key(one.folder), when(one.at)));
+  if (one.kind === "folder") return row(address(one.folder), `${many(one.pages, "page")} from a folder`, h("span", { class: "about" }, key(one.folder), when(one.at), one.trashed > 0 && h("span", {}, `${one.trashed.toLocaleString("en-GB")} went to the trash`)));
   if (one.kind === "answer") return row(`${spacePages.pageAddress(one.page.key)}#${one.question}`, "An answer to your question", stage("approved", "Answer"), h("span", { class: "about" }, by(one.by), when(one.at), h("span", {}, "under ", key(one.page.key))));
-  return row(spacePages.pageAddress(one.page.key), one.title, one.page.version === 1 ? stage("ready", "New") : stage("done", "Changed"), h("span", { class: "about" }, by(one.by), when(one.at)));
+  return row(spacePages.pageAddress(one.page.key), one.title, one.trashed ? stage("done", "In the trash") : one.page.version === 1 ? stage("ready", "New") : stage("done", "Changed"), h("span", { class: "about" }, by(one.by), when(one.at)));
 }
 
 // ---- The journal ----
 
+const DRAFTS = "sys/drafts/";
 const DID = { did: ["done", "Did"], learned: ["claimed", "Learned"], not_sure: ["waiting", "Not sure"] };
 const PART_OF_JOURNAL = 50;
 
@@ -97,12 +98,12 @@ function drawJournal(view) {
 
 const JUDGED_AS = { approved: "approved ", refused: "refused " };
 /** A page of the journal leads to the version that it was about. */
-const pageOf = ({ key: name, version }) => name.startsWith("sys/") ? exact({ key: name, version }) : link(spacePages.pageAddress(name, version), key(name));
+const pageOf = ({ key: name, version }) => name.startsWith(DRAFTS) ? link(address(name, version), "a draft") : name.startsWith("sys/") ? exact({ key: name, version }) : link(spacePages.pageAddress(name, version), key(name));
 
 const entryRow = (one) => h("li", {}, h("p", { class: "top" }, h("span", {}, stage(...DID[one.act] ?? ["", one.act]), " ", h("strong", {}, by(one.by)), " ", JUDGED_AS[one.judged],
-  one.task ? taskLink(one.task, one.title) : h("bdi", {}, one.title)), when(one.at)),
+  one.trashed && "moved to the trash ", one.task ? taskLink(one.task, one.title) : h("bdi", {}, one.title)), when(one.at)),
 one.words && h("p", { class: "words small" }, one.words),
-one.pages?.length > 0 && h("p", { class: "small soft" }, list(one.pages.slice(0, 8).map(pageOf)), one.pages.length > 8 && ` and ${one.pages.length - 8} more`));
+one.pages?.length > 0 && h("p", { class: "small soft" }, list(one.pages.slice(0, 3).map(pageOf)), one.pages.length > 3 && ` and ${one.pages.length - 3} more`));
 
 /** Reads as much again as the person had opened. */
 async function freshJournal() {
@@ -123,7 +124,6 @@ async function freshJournal() {
 
 // ---- The yes to a draft ----
 
-const DRAFTS = "sys/drafts/";
 const taskOfDraft = (name) => TASKS + name.slice(DRAFTS.length, name.lastIndexOf("/"));
 
 /** What a person chooses beside a yes to this draft. The words stay when the card is drawn again. */
@@ -168,7 +168,7 @@ function yesToDraft(view) {
   return { approve, part: h("div", { class: "to-place" }, field("Where it goes", place), h("label", { class: "check" }, leave, " Leave it with its task"), why) };
 }
 
-const [place, nav, also] = [host.place, host.nav, host.also];
+const [place, also] = [host.place, host.also];
 host.yes = yesToDraft;
 host.also = async (name) => {
   const story = name.startsWith(DRAFTS) ? post("/v1/team/task", { task: taskOfDraft(name) }).catch(() => null) : null;
@@ -181,11 +181,6 @@ host.place = (path, query) => {
   if (path === "/journal") return { ask: () => askJournal(query.get("by")), draw: drawJournal, fresh: freshJournal };
   return andLooked(place(path, query), path, query);
 };
-host.nav = () => {
-  const [pages, ...rest] = nav();
-  const to = (href, name) => h("a", { href, onclick: follow, "aria-current": pathHere() === href ? "page" : null }, name);
-  pages.prepend(to("/today", "Today"), to("/journal", "Journal"));
-  return [pages, ...rest];
-};
 
-}
+return { entryRow };
+})();

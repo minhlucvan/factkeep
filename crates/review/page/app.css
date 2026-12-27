@@ -250,3 +250,4 @@ main:has(.beside) { max-width: 1680px; }
 .file .block.code { margin-top: 0; }
 .file .block.code .text { padding-block: 0; border-radius: 0; min-height: 1.5em; }
 .file .was { margin-top: 0; }
+@media (max-width: 900px) { .files td:nth-child(3), .files td:nth-child(3) .cell-was { white-space: normal; overflow-wrap: anywhere; min-width: 14ch; } }
