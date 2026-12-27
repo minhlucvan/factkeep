@@ -23,8 +23,10 @@ pub(crate) struct Says {
     /// The commit of this version.
     pub(crate) commit: CommitId,
     small: Small,
-    /// Who approved it, if that counts.
+    /// Who approved it, if that counts. It can be an earlier version.
     pub(crate) yes: Option<Yes>,
+    /// Whether a person refused this version. If there is a yes, it is for an earlier one.
+    pub(crate) is_refused: bool,
     /// Whether something that it rests on has another version now.
     pub(crate) has_moved: bool,
     names: Names,
@@ -196,7 +198,7 @@ impl Changed {
     }
 }
 
-const LINE: &str = "SELECT page, key, version, commit_id, small, yes,
+const LINE: &str = "SELECT page, key, version, commit_id, small, yes, refused,
     EXISTS (SELECT 1 FROM rests WHERE thing = things.id AND moved) FROM things";
 
 fn line(row: &Row<'_>) -> rusqlite::Result<(Key, Line)> {
@@ -211,7 +213,8 @@ fn line(row: &Row<'_>) -> rusqlite::Result<(Key, Line)> {
         commit: CommitId(row.get::<_, i64>(3)?.cast_unsigned()),
         small,
         yes,
-        has_moved: row.get(6)?,
+        is_refused: row.get(6)?,
+        has_moved: row.get(7)?,
         names,
         left,
     };
@@ -232,7 +235,7 @@ fn bad(at: usize, error: impl std::error::Error + Send + Sync + 'static) -> rusq
 }
 
 impl Index {
-    fn unreadable(&self) -> rusqlite::Result<BTreeMap<Key, String>> {
+    pub(super) fn unreadable(&self) -> rusqlite::Result<BTreeMap<Key, String>> {
         let mut query = self.connection.prepare_cached("SELECT key, problem FROM unreadable")?;
         query.query_map([], |row| Ok((parsed(row, 0, Key::parse)?, row.get(1)?)))?.collect()
     }

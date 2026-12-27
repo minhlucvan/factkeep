@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{Expected, Holder, Key, Run, Stands, State, Store, Task, Version, Write};
-use factkeep_core::{Turn, holds, turn};
+use factkeep_core::{OnlyPeople, Turn, holds, turn};
 
 use crate::Error;
 use crate::asking::too_long;
@@ -25,7 +25,7 @@ pub(super) struct Free {
 impl<S: Store> Team<S> {
     /// Says who does a step, also before it is its turn. Whoever holds it keeps it. Needs `work`, and no agent can do it.
     pub async fn give_step(&self, who: &Who, ask: &GiveStep) -> Result<RunStory, Error> {
-        self.may_as_a_person(who, "saying who does a step")?;
+        self.may_as_a_person(who, OnlyPeople::ChooseWho)?;
         for _ in 0..ROUNDS {
             let Free { key, mut task, is_yes, unmoved, .. } = self.free_step(&ask.run, &ask.step).await?;
             self.can_do(&ask.to, is_yes)?;
@@ -50,7 +50,7 @@ impl<S: Store> Team<S> {
     /// Says that a person did a step whose turn it is. A yes ends only with a signature. Needs `work`, and no agent can do
     /// it.
     pub async fn step_done(&self, who: &Who, ask: &StepDone) -> Result<RunStory, Error> {
-        self.may_as_a_person(who, "saying that a step is done")?;
+        self.may_as_a_person(who, OnlyPeople::HandIn)?;
         too_long(&ask.note, "the note")?;
         for _ in 0..ROUNDS {
             let free = self.free_step(&ask.run, &ask.step).await?;

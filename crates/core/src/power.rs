@@ -1,25 +1,88 @@
 use factkeep_contract::{Bundle, CommitId, Key, Playbook, Record, Tip, is_rules, is_views};
 
 use crate::HOW_WE_WORK;
+use crate::fixed::{About, listed};
 
 /// The place of the types. Only at the top of a space, and only what is below it: agents work by the words of a type.
 const TYPES: &str = "types";
 
-/// Where in an address the highest place begins that agents work by, counted in parts from the top: the handbook, the policies, a page
-/// that says how work is done, a playbook, a tip, a plugin, a type, and an agent with all that is in its folder.
-fn place_of_power(key: &Key) -> Option<usize> {
+listed! {
+    /// A place that agents work by. Only who may approve moves something into it or out of it.
+    Power {
+        /// What holds for everybody.
+        Handbook,
+        /// What the company wants, in its own words.
+        Policies,
+        /// A page that says how work is done in a place.
+        HowWeWork,
+        /// Work that comes again.
+        Playbooks,
+        /// What agents learned.
+        Tips,
+        /// What the words of a type mean.
+        Types,
+        /// What must be there before a yes in a place.
+        Rules,
+        /// An agent, with all that is in its folder.
+        Agents,
+        /// What the team added.
+        Plugins,
+    }
+}
+
+impl Power {
+    /// What only a person does here, in words that go on a sentence.
+    #[must_use]
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Handbook => "moving something into or out of the handbook",
+            Self::Policies => "moving something into or out of the policies",
+            Self::HowWeWork => "moving a page that says how work is done",
+            Self::Playbooks => "moving a playbook",
+            Self::Tips => "moving a tip",
+            Self::Types => "moving a type",
+            Self::Rules => "moving the rules of a place",
+            Self::Agents => "moving an agent or something that belongs to it",
+            Self::Plugins => "moving a plugin",
+        }
+    }
+
+    /// Which kind of rule it is.
+    #[must_use]
+    pub fn about(self) -> About {
+        match self {
+            Self::Agents => About::Agents,
+            Self::Plugins => About::Rights,
+            Self::Handbook
+            | Self::Policies
+            | Self::HowWeWork
+            | Self::Playbooks
+            | Self::Tips
+            | Self::Types
+            | Self::Rules => About::Rules,
+        }
+    }
+}
+
+/// The highest place that agents work by in an address, and where it begins, counted in parts from the top. The rules of
+/// a place are not among them: see [`power_of`].
+fn place_of_power(key: &Key) -> Option<(usize, Power)> {
     let mut parts = key.as_str().split('/').enumerate().peekable();
     while let Some((place, name)) = parts.next() {
         let holds = parts.peek().is_some();
-        let gives = match name {
-            "handbook" | "policies" | "agents" => place == 0,
-            TYPES => place == 0 && holds,
-            Playbook::FOLDER | Tip::FOLDER | Bundle::FOLDER => holds,
-            HOW_WE_WORK => !holds,
-            _ => false,
+        let (power, gives) = match name {
+            "handbook" => (Power::Handbook, place == 0),
+            "policies" => (Power::Policies, place == 0),
+            "agents" => (Power::Agents, place == 0),
+            TYPES => (Power::Types, place == 0 && holds),
+            Playbook::FOLDER => (Power::Playbooks, holds),
+            Tip::FOLDER => (Power::Tips, holds),
+            Bundle::FOLDER => (Power::Plugins, holds),
+            HOW_WE_WORK => (Power::HowWeWork, !holds),
+            _ => continue,
         };
         if gives {
-            return Some(place);
+            return Some((place, power));
         }
     }
     None
@@ -28,8 +91,15 @@ fn place_of_power(key: &Key) -> Option<usize> {
 /// The nearest place above this page by which no agent works. `None` means the whole space.
 pub fn above_power(key: &Key) -> Option<Key> {
     let parts: Vec<&str> = key.as_str().split('/').collect();
-    let above = place_of_power(key).unwrap_or(parts.len() - 1);
+    let above = place_of_power(key).map_or(parts.len() - 1, |(at, _)| at);
     Key::parse(&parts.get(..above)?.join("/")).ok()
+}
+
+/// The highest place with power in an address.
+#[must_use]
+pub fn power_of(key: &Key) -> Option<Power> {
+    let place = place_of_power(key).map(|(_, power)| power);
+    place.or_else(|| is_rules(key).then_some(Power::Rules))
 }
 
 /// Whether a move or the trash needs the right to approve for what stands at this key, because agents work by it.
@@ -37,7 +107,7 @@ pub fn above_power(key: &Key) -> Option<Key> {
 /// The rules of a place have power everywhere. Else an agent could move a page with its rules away, and begin a new one
 /// without them.
 pub fn has_power(key: &Key) -> bool {
-    place_of_power(key).is_some() || is_rules(key)
+    power_of(key).is_some()
 }
 
 /// Whether what stands at this key counts only with a yes that was given there. The views of a place count in their newest
@@ -55,7 +125,7 @@ pub fn needs_yes(key: &Key) -> bool {
 ///
 /// [`Then::since`]: factkeep_contract::tree::Then::since
 pub fn yes_counts(key: &Key, since: &[CommitId], began: CommitId, yes: CommitId) -> bool {
-    let Some(place) = place_of_power(key).filter(|_| !is_views(key)) else { return true };
+    let Some((place, _)) = place_of_power(key).filter(|_| !is_views(key)) else { return true };
     since.iter().skip(place).all(|entry| *entry < yes || (yes == began && *entry == yes))
 }
 
@@ -70,6 +140,27 @@ pub fn came_to_power(newest: &Record) -> Option<CommitId> {
 mod tests {
     use super::*;
     use crate::testing::{key, moved, record};
+
+    #[test]
+    fn each_place_says_which_power_it_has() {
+        for (name, power) in [
+            ("handbook/prices", Power::Handbook),
+            ("policies/travel", Power::Policies),
+            ("sales/how-we-work", Power::HowWeWork),
+            ("sales/playbooks/launch", Power::Playbooks),
+            ("tips/round-down", Power::Tips),
+            ("types/price", Power::Types),
+            ("agents/scout/skills/look", Power::Agents),
+            ("plugins/stock", Power::Plugins),
+            // The highest counts: whoever moves it moves all that is in it.
+            ("agents/scout/tips/a", Power::Agents),
+            ("handbook/how-we-work", Power::Handbook),
+        ] {
+            assert_eq!(power_of(&key(name)), Some(power), "{name}");
+        }
+        assert_eq!(power_of(&key("sales/policies/travel")), None);
+        assert_eq!(power_of(&key("sales/prices")), None);
+    }
 
     #[test]
     fn the_places_that_agents_work_by() {

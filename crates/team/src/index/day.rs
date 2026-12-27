@@ -131,6 +131,11 @@ impl Index {
         })
     }
 
+    /// What a person calls a page.
+    pub fn title(&self, key: &Key) -> Option<String> {
+        self.pages.get(key).map(|page| page.title.clone())
+    }
+
     /// Whether the newest version of a page is in the trash.
     pub fn is_trashed(&self, key: &Key) -> bool {
         self.pages.get(key).is_some_and(|page| page.trashed)

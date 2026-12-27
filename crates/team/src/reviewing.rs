@@ -7,7 +7,9 @@ use factkeep_contract::{
     Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Page, Record, Review, State,
     Status, Steps, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, Standing, about, approval, artifacts, blocks, find, standing, verdicts};
+use factkeep_core::{
+    Approval, OnlyPeople, Standing, about, approval, artifacts, blocks, find, standing, verdicts,
+};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
@@ -31,7 +33,7 @@ impl<S: Store> Team<S> {
         let Judge { key, saw, act, text, at, unmoved, .. } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version").await?,
-            Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
+            Act::Approve | Act::Refuse => self.may(who, Role::Approve, OnlyPeople::Decide.words())?,
         }
         let to = placing::to(judge)?;
         too_long(text, "the text")?;
@@ -216,7 +218,7 @@ impl<S: Store> Team<S> {
     ///
     /// The person writes that version, so it repeats only what a person said.
     pub async fn settle(&self, who: &Who, comment: &Key) -> Result<Dependency, Error> {
-        self.may(who, Role::Approve, "settling a comment")?;
+        self.may(who, Role::Approve, OnlyPeople::Settle.words())?;
         for _ in 0..ROUNDS {
             let versions = self.store().history(std::slice::from_ref(comment), At::Latest).await?.pop();
             let versions = versions.unwrap_or_default();

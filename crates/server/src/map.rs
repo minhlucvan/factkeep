@@ -126,8 +126,14 @@ impl Counts {
     }
 }
 
+/// Whether a person approved the newest version.
+fn is_approved(line: &Line) -> bool {
+    line.yes.as_ref().is_some_and(|yes| yes.version == line.version)
+}
+
+/// Whether someone still has to say something about the newest version, after a yes to an earlier one.
 fn newer_waits(line: &Line) -> bool {
-    line.yes.as_ref().is_some_and(|yes| yes.version != line.version)
+    line.yes.is_some() && !is_approved(line) && !line.is_refused
 }
 
 /// Draws the map as of now.
@@ -186,7 +192,7 @@ fn places<'a>(
         // Only what a list shows says something here, and nothing that is in the trash.
         let line = known.pages.get(&key);
         let about = line.and(record).and_then(|record| first_sentence(&text_of(&record)));
-        let is_approved = line.is_some_and(|line| line.yes.is_some() && !newer_waits(line));
+        let is_approved = line.is_some_and(is_approved);
         PlaceOnMap {
             says_nothing: about.is_none(),
             about_is_open: about.is_some() && !is_approved,
@@ -219,20 +225,26 @@ fn rules(
 ) -> Result<(Vec<RuleOnMap>, usize), Refused> {
     let today = &now.to_string()[..10];
     let store = &caller.workspace.store;
-    let approved = known.pages.iter().filter_map(|(key, line)| Some((key, line, line.yes.as_ref()?.version)));
+    // Whoever puts a rule into the trash only suggests that. It holds until a person says yes to it.
+    let all = known.pages.iter().chain(&known.trash);
+    let rules = all.filter(|(key, _)| is_rule_for(key, place) && is_wanted(key));
     let mut approved: Vec<_> =
-        approved.filter(|(key, ..)| is_rule_for(key, place) && is_wanted(key)).collect();
+        rules.filter_map(|(key, line)| Some((key, line, line.yes.as_ref()?.version))).collect();
     // The nearest page about how work is done, up to that of the space, and then the handbook.
     let depth = |key: &Key| key.as_str().matches('/').count();
     let is_near = |key: &Key| key.as_str().rsplit('/').next() == Some(HOW_WE_WORK);
     approved.sort_by_key(|(key, ..)| (!is_near(key), Reverse(if is_near(key) { depth(key) } else { 0 })));
     // For most rules, the newest version is the approved one, and the list knows its properties.
-    let older: Vec<Key> =
-        approved.iter().filter(|(_, line, _)| newer_waits(line)).map(|(key, ..)| (*key).clone()).collect();
-    let mut texts = BTreeMap::new();
+    let older: Vec<Key> = approved
+        .iter()
+        .filter(|(_, line, version)| line.version != *version)
+        .map(|(key, ..)| (*key).clone())
+        .collect();
+    let (mut texts, mut older_ones) = (BTreeMap::new(), BTreeMap::new());
     for (key, versions) in older.iter().zip(block_on(store.history(&older, At::Commit(known.upto)))?) {
-        let version = known.pages.get(key).and_then(|line| line.yes.as_ref()).map(|yes| yes.version);
+        let version = approved.iter().find(|(one, ..)| *one == key).map(|(.., version)| *version);
         if let Some(record) = versions.iter().find(|record| Some(record.version) == version) {
+            older_ones.insert(key.clone(), Artifact::read(&record.fact).and_then(Result::ok));
             texts.insert(key.clone(), text_of(record));
         }
     }
@@ -242,6 +254,11 @@ fn rules(
     };
     let mut holding = Vec::new();
     for (key, line, version) in approved {
+        let older = older_ones.get(key).and_then(Option::as_ref);
+        // A person said that it goes, and someone else took it out again.
+        if older.map_or(line.trashed, |older| older.trashed) {
+            continue;
+        }
         let own = texts.get(key).map(|text| fields(text));
         let (only_for, unclear, for_all) =
             match holds_now(own.as_deref().unwrap_or(&line.fields), place, today, is_place) {
@@ -256,7 +273,7 @@ fn rules(
             RuleOnMap {
                 key: key.clone(),
                 version,
-                title: short(&line.title),
+                title: short(older.map_or(&line.title, |older| &older.title)),
                 about: None,
                 newer_waits: newer_waits(line),
                 stale: line.has_moved,
@@ -270,7 +287,7 @@ fn rules(
     let more = holding.len().saturating_sub(RULES);
     holding.truncate(RULES);
     let plain: Vec<Key> =
-        holding.iter().filter(|rule| !rule.newer_waits).map(|rule| rule.key.clone()).collect();
+        holding.iter().filter(|rule| !texts.contains_key(&rule.key)).map(|rule| rule.key.clone()).collect();
     let records = block_on(store.get_many(&plain, At::Commit(known.upto)))?;
     texts.extend(plain.into_iter().zip(records).filter_map(|(key, record)| Some((key, text_of(&record?)))));
     for rule in &mut holding {

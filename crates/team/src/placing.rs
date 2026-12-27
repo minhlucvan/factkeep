@@ -189,7 +189,7 @@ impl<S: Store> Team<S> {
         let drafts = self.store().history(std::slice::from_ref(&draft.key), At::Latest).await?.pop();
         let mut drafts = drafts.unwrap_or_default().into_iter();
         let record = drafts.find(|record| record.version == draft.version).ok_or_else(missing)?;
-        let (mut writes, mut expected) = self.put(who, &record, &place, work.as_ref()).await?;
+        let (mut writes, mut expected) = self.put_at(who, &record, &place, work.as_ref()).await?;
         stand(&mut task, draft, &place);
         writes.push(Write::new(of, task.fact()));
         expected.push(unmoved);
@@ -199,7 +199,7 @@ impl<S: Store> Team<S> {
 
     /// Writes this version of a draft as a new page, with the yes of this person to it. `work` is the page of the work that
     /// made it.
-    pub(crate) async fn put(
+    pub(crate) async fn put_at(
         &self,
         who: &Who,
         record: &Record,

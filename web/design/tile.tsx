@@ -1,4 +1,4 @@
-import { Sign, type PageSign } from "./signs.tsx";
+import { Sign, type SignName } from "./signs.tsx";
 
 /** The colours that a page gets by a rule. Red is missing: it would look like a warning. */
 export const TONES = ["grey", "orange", "yellow", "green", "teal", "blue", "pink"] as const;
@@ -8,7 +8,7 @@ export type Color = Tone | "red";
 export const isColor = (word: string): word is Color => word === "red" || TONES.some((one) => one === word);
 
 /** What a page looks like, wherever its name stands. `own` is one sign of a font that someone chose, such as an emoji. */
-export type Look = { sign: PageSign; tone: Color; own?: string };
+export type Look = { sign: SignName; tone: Color; own?: string };
 
 /** The picture part of a card: the sign of the page on its colour. */
 export function Cover({ look: { sign, tone, own } }: { look: Look }) {

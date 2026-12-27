@@ -1,13 +1,13 @@
 //! What an agent reads in the folder of a task: the task itself, and the pages that apply to it.
 
-use factkeep_contract::{Applied, Event, PageQuestion, Record, Task, Wanted};
+use factkeep_contract::{Applied, Event, PageQuestion, Record, Task, Tried, TryState, Wanted};
 use factkeep_core::visible;
 
 use super::Stopped;
 use super::list::Entry;
 use super::pull::lay_out;
 use crate::names;
-use crate::shapes::{Claimed, Given};
+use crate::shapes::{Claimed, Given, OwnTry, Trying};
 
 /// The file with every page that applies.
 pub(super) const PAGES: &str = "how-we-work.md";
@@ -66,6 +66,7 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
     if has_agent {
         text += WHO;
     }
+    text += &tried_in_words(claimed);
     if !task.gives.is_empty() {
         text += "\n## What you must give\n\nThe task ends only when each of these is written, under exactly this name. Another \
                  ending is fine if the form asks for one.\n\n";
@@ -151,6 +152,29 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
         `factkeep give-up \"what is left\"`.\n"
 }
 
+/// What the agent tries, apart from who it is and from what a person approved. All words of its own are quoted.
+fn tried_in_words(claimed: &Claimed) -> String {
+    let Some(Trying { note, suggestions }) = &claimed.trying else { return String::new() };
+    let mut text = format!("\n## What you try\n\n{note}\n");
+    for OwnTry { suggestion, page, path, edits, state, has, wants, said } in suggestions {
+        let place = path.as_ref().map(|path| format!(", `{path}`")).unwrap_or_default();
+        let stands = match state {
+            TryState::Open => format!("open, with {has} of {wants} results"),
+            TryState::Yes => "a person said yes, and the page has the new words".into(),
+            TryState::No => "a person said no: work with the old words".into(),
+            TryState::Withdrawn => "taken back".into(),
+        };
+        text += &format!("\n### `{page}`{place}: {stands}\n\nIt is `{suggestion}`.\n");
+        for Tried { old, new } in edits {
+            text += &format!("\nThe words of now:\n\n{}\nThe words to try:\n\n{}", quoted(old), quoted(new));
+        }
+        if let Some(said) = said.as_ref().filter(|said| !said.text.is_empty()) {
+            text += &format!("\n{} said:\n\n{}", said.by, quoted(&said.text));
+        }
+    }
+    text
+}
+
 const WHO: &str = "\n## Who you are\n\nRead what is in `agent/` first. Changes there are not sent back.\n";
 
 /// A question of a person under a page. Its answer is words, so nothing about results is said.
@@ -173,6 +197,7 @@ fn about_a_page(
     if has_agent {
         text += WHO;
     }
+    text += &tried_in_words(claimed);
     if !claimed.tips.is_empty() {
         text +=
             &format!("\n## What was learned before\n\nRead `{GIVEN}` before you begin, and use what fits.\n");

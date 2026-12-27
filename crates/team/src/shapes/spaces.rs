@@ -4,7 +4,7 @@ use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Times
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, Stage, WaitsForMe};
+use super::{Held, Judged, Stage, TryDid, WaitsForMe};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -274,6 +274,8 @@ pub enum Wants {
     Page,
     /// The steps that were read from a page.
     Steps,
+    /// Other words that an agent tried, with all results that a person wants to read.
+    Suggestion,
 }
 
 /// Something new.
@@ -424,6 +426,12 @@ pub struct JournalEntry {
     /// Whether it moved all these pages to the trash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// What an agent tries, if it is about that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<Key>,
+    /// What someone did with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<TryDid>,
     /// Whether it wrote these versions of the pages, and did not only say something about them. This is for the server,
     /// which tells what changed in them.
     #[serde(skip)]

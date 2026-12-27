@@ -85,6 +85,8 @@ test result: FAILED. 120 passed; 2 failed; 61 ignored
 
 **Parts 1 to 3 together,** the whole of `cargo test -p factkeep-team` on `3a117e31`: 921 passed, none failed, 412 ignored. The ignored ones are mostly the same tests over a vault, and were not run on this base.
 
+**On the base 91aa062, the third join:** `cargo test -p factkeep-contract -p factkeep-core`: 459 passed. The whole of `cargo test -p factkeep-team`: 995 passed, none failed, 448 ignored. What only a person does has one list on this base, so four entries came to it: who does a step, a step that is done, the place of a result, and signing. Stopping a run needs a person who may write there too. The first run failed on `only_the_person_it_names_signs`, because an agent was refused before anything said whose yes it was. That order went back, and the refusal now has both.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -114,7 +116,7 @@ Three were not caught at first: code left out in silence, a name in the words of
 ## Not run
 
 - The role that `/v1/do/run.stop` asks for is still `approve`, so the app refuses a person who may only write until part 4
-- 3.8, the wall: no branch has the function of foundation yet
-- The tests over a vault on the base e726e20
+- 3.8, the wall: the base has the rule of who reads a page, but the list of what each place below `sys/` is about is only on `keep-one-tree`, and the team does not ask the walls yet
+- The tests over a vault on the bases e726e20 and 91aa062
 - `cargo xtask verify`, the server and the command line: they need a slot for a large build
 - `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails

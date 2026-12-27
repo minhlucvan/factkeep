@@ -9,7 +9,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use factkeep_contract::Author;
+use factkeep_contract::{Author, Key};
 use factkeep_team::shapes::Who;
 use pollster::block_on;
 use tokio::sync::OwnedSemaphorePermit;
@@ -58,6 +58,12 @@ impl Caller {
     /// The store, which checks what this caller may write and names them as the author.
     pub fn store(&self) -> Guarded {
         Guarded::new(&self.workspace, self.who.clone())
+    }
+
+    /// Whether this reader may see what stands at an address. Everyone may see all of their space. Once a place has rights
+    /// of its own, this says so, and the store of this caller has to ask it too: it answers when the index cannot.
+    pub(crate) fn may_see(&self, _: &Key) -> bool {
+        true
     }
 
     /// Does work that may block. The key must still be good, now that the whole request is here.

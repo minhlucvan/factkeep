@@ -4,10 +4,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Marks, Record, Review, Sees, Store,
+    At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
     StoreError, Task, Timestamp, Unreadable, Version, Write,
 };
-use factkeep_core::{Standing, is_all_their_own, standing};
+use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -32,6 +32,12 @@ const MOST_LINES: usize = 200;
 type Files = Arc<dyn Fn(&Key, &Value) -> Result<(), String> + Send + Sync>;
 /// Reads a small file that an artifact names, or says why that failed.
 type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
+/// Keeps a small file, so that an artifact can name it.
+type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
+/// Says who looks after an agent, and what that person may do.
+type Carers = Arc<dyn Fn(&Key) -> Option<(Key, Role)> + Send + Sync>;
+/// Says whether this caller may read the page with this id.
+type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
 /// The tasks and artifacts of one workspace.
 ///
@@ -42,6 +48,9 @@ pub struct Team<S> {
     clock: Clock,
     files: Files,
     reader: Reader,
+    keeper: Keeper,
+    carers: Carers,
+    walls: Walls,
     /// Whether people decide on the pages of a server, and not with a command.
     has_pages: bool,
     index: Mutex<Index>,
@@ -62,6 +71,9 @@ impl<S: Store> Team<S> {
             clock,
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
+            keeper: Arc::new(|_| Err("no file can be kept here".into())),
+            carers: Arc::new(|_| None),
+            walls: Arc::new(|_, _| true),
             has_pages: false,
             index: Mutex::default(),
             wanted: AtomicU64::new(0),
@@ -85,6 +97,21 @@ impl<S: Store> Team<S> {
         Self { reader: Arc::new(read), ..self }
     }
 
+    /// The same team, which keeps small files with this function. Without it, no words in a folder change with a yes.
+    pub fn with_keeper(self, keep: impl Fn(&[u8]) -> Result<(), String> + Send + Sync + 'static) -> Self {
+        Self { keeper: Arc::new(keep), ..self }
+    }
+
+    /// The same team, which knows who looks after each agent. Without it nobody does, so anyone who may approve decides.
+    pub fn with_carers(self, who: impl Fn(&Key) -> Option<(Key, Role)> + Send + Sync + 'static) -> Self {
+        Self { carers: Arc::new(who), ..self }
+    }
+
+    /// The same team, where not everyone who may read the workspace may read each page. Only suggestions ask this so far.
+    pub fn with_walls(self, may_read: impl Fn(&Who, &FactId) -> bool + Send + Sync + 'static) -> Self {
+        Self { walls: Arc::new(may_read), ..self }
+    }
+
     /// The same team behind a server, where people decide in the web app. There the command decides nothing with the login
     /// of a computer, so what is said here names the page.
     pub fn with_pages(self) -> Self {
@@ -102,6 +129,20 @@ impl<S: Store> Team<S> {
 
     pub(crate) fn small_file(&self, sha256: &str) -> Result<Vec<u8>, String> {
         (self.reader)(sha256)
+    }
+
+    pub(crate) fn keep_file(&self, bytes: &[u8]) -> Result<(), String> {
+        (self.keeper)(bytes)
+    }
+
+    /// The person who looks after an agent, and what they may do.
+    pub(crate) fn carer(&self, agent: &Key) -> Option<(Key, Role)> {
+        (self.carers)(agent)
+    }
+
+    /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else.
+    pub(crate) fn reads_page(&self, who: &Who, page: &FactId) -> bool {
+        who.role >= Role::Read && (self.walls)(who, page)
     }
 
     /// Reads everything there is, so that the first question does not have to wait for it. Call it when a workspace
@@ -302,12 +343,13 @@ impl<S: Store> Team<S> {
         self.place(who).await
     }
 
-    /// Refuses every agent, whatever its role, and a person who may not write.
-    pub(crate) fn may_as_a_person(&self, who: &Who, what: &'static str) -> Result<(), Error> {
+    /// Refuses every agent, whatever its role, and a person who may do less than this needs.
+    pub(crate) fn may_as_a_person(&self, who: &Who, act: OnlyPeople) -> Result<(), Error> {
         if is_agent(who) {
-            return Err(Error::OnlyPeople { agent: who.name.clone(), what });
+            return Err(Error::OnlyPeople { agent: who.name.clone(), what: act.words() });
         }
-        self.may(who, Role::Work, what)
+        let needs = if act.needs() == Person::Writes { Role::Work } else { Role::Approve };
+        self.may(who, needs, act.words())
     }
 
     pub(crate) fn may(&self, who: &Who, needs: Role, what: &'static str) -> Result<(), Error> {

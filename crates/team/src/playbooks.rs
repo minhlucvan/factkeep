@@ -9,7 +9,7 @@ use factkeep_contract::{
     Dependency, Expected, FileRef, Key, MAX_KEY, Playbook, PlaybookStep, Record, Review, Run, Said, StepOf,
     Store, StoreError, Task, Version, Write,
 };
-use factkeep_core::playbook_problem;
+use factkeep_core::{OnlyPeople, playbook_problem};
 
 use crate::Error;
 use crate::asking::{LONGEST_TEXT, too_long};
@@ -296,7 +296,7 @@ impl<S: Store> Team<S> {
 
     /// Skips a step, which then counts as passed and gives nothing. Needs `approve`, and an agent never has it.
     pub async fn skip(&self, who: &Who, ask: &Skip) -> Result<RunStory, Error> {
-        self.may(who, Role::Approve, "skipping a step")?;
+        self.may(who, Role::Approve, OnlyPeople::SkipStep.words())?;
         let why = reason(&ask.why, "skipping a step")?;
         for _ in 0..ROUNDS {
             let (version, mut run) = self.read_run(&ask.run).await?;
@@ -328,7 +328,7 @@ impl<S: Store> Team<S> {
     /// Stops a run: nobody gets a task of it any more, and what was contributed stays. Needs `work`, and no agent
     /// can do it.
     pub async fn stop(&self, who: &Who, ask: &Stop) -> Result<RunStory, Error> {
-        self.may_as_a_person(who, "stopping a run")?;
+        self.may_as_a_person(who, OnlyPeople::StopRun)?;
         let why = reason(&ask.why, "stopping a run")?;
         for _ in 0..ROUNDS {
             let (version, mut run) = self.read_run(&ask.run).await?;

@@ -8,6 +8,7 @@ use factkeep_contract::{
     Act, Artifact, Author, Dependency, Fact, Key, Kind, Run, Stands, State, Status, Steps, Store, Version,
     Write,
 };
+use factkeep_core::OnlyPeople;
 use factkeep_team::shapes::{
     Around, ClaimAsk, DecideSteps, Follow, Followed, GiveStep, Held, Judge, PageSteps, PlaceResult, Push,
     ReadFrom, ReadSteps, Role, RunEvent, RunIs, RunStory, RunsAsk, SeenBy, SendBack, SetMember, Sign, Signed,
@@ -964,7 +965,7 @@ fn only_the_person_it_names_signs<S: Store>(world: World<S>) {
     let boss = who("agents/builder", Role::Manage, "one");
     for other in [agent("builder"), boss, ben(), who("people/cleo", Role::Approve, "page")] {
         let error = office.sign(&other, &work, "step-4").unwrap_err().to_string();
-        assert!(error.contains("people/ana"), "{error}");
+        assert!(error.contains("people/ana") && error.contains(OnlyPeople::Sign.words()), "{error}");
     }
     office.give(&ben(), &work, "step-4", "people/ben").unwrap();
     assert!(

@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_contract::{
     Act, Artifact, Chosen, Dependency, Drafted, Expected, Key, Record, State, Store, Task, Version, Write,
 };
+use factkeep_core::OnlyPeople;
 
 use super::doing::Free;
 use crate::asking::too_long;
@@ -19,12 +20,13 @@ impl<S: Store> Team<S> {
     /// Signs the yes that a step is: approves each result, puts it at its place, and ends the step, all in one commit.
     /// Needs `approve`, and the person whose step it is.
     pub async fn sign(&self, who: &Who, ask: &Sign) -> Result<RunStory, Error> {
-        self.may_work(who, "signing").await?;
+        self.may_work(who, OnlyPeople::Sign.words()).await?;
         too_long(&ask.note, "the note")?;
         let named = named(&ask.results)?;
         for _ in 0..ROUNDS {
             let free = self.free_step(&ask.run, &ask.step).await?;
-            self.may_sign(who, &ask.step, &free)?;
+            may_sign(who, &ask.step, &free)?;
+            self.may_as_a_person(who, OnlyPeople::Sign)?;
             let (before, more) = self.its_turn(&free).await?;
             let Free { run, key, mut task, unmoved, .. } = free;
             let mut expected: BTreeMap<Key, Option<Version>> = BTreeMap::new();
@@ -63,7 +65,7 @@ impl<S: Store> Team<S> {
                         "two results cannot both go to `{place}`: choose another place for one of them"
                     )));
                 }
-                let (put, unmoved) = self.put(who, record, place, page.as_ref()).await?;
+                let (put, unmoved) = self.put_at(who, record, place, page.as_ref()).await?;
                 writes.extend(put);
                 unmoved_too(unmoved);
                 stand(made, &Dependency::new(at.clone(), record.version), place);
@@ -88,7 +90,7 @@ impl<S: Store> Team<S> {
     /// Says where a result goes. While a person still has to sign, this is a choice, and any person who may write can make
     /// it. After that the result goes there at once, with the yes that this needs.
     pub async fn place_result(&self, who: &Who, ask: &PlaceResult) -> Result<RunStory, Error> {
-        self.may_as_a_person(who, "choosing the place of a result")?;
+        self.may_as_a_person(who, OnlyPeople::PlaceResult)?;
         if let Some(place) = ask.place.as_ref().filter(|place| is_ours(place)) {
             return Err(Error::Invalid(format!("`{place}` belongs to Factkeep: choose another place")));
         }
@@ -149,22 +151,6 @@ impl<S: Store> Team<S> {
         self.review(who, &judge).await.map(|_| ())
     }
 
-    fn may_sign(&self, who: &Who, step: &str, free: &Free) -> Result<(), Error> {
-        if !free.is_yes {
-            return Err(Error::Invalid(format!("the step `{step}` is no yes, so nobody signs it")));
-        }
-        match &free.task.agent {
-            None => Err(Error::Invalid(format!("the step `{step}` names nobody: say first who signs"))),
-            Some(other) if *other != who.name => Err(Error::Invalid(format!(
-                "this is the yes of `{other}`: ask them, or let a person give the step to someone else"
-            ))),
-            Some(_) => {
-                self.may_as_a_person(who, "signing")?;
-                self.may(who, Role::Approve, "signing")
-            }
-        }
-    }
-
     /// The pages that these tasks gave, each at its newest version. A fact keeps its own yes, and what is in the trash is no
     /// result.
     async fn results_of(&self, makers: &BTreeMap<Key, Task>) -> Result<BTreeMap<Key, Record>, Error> {
@@ -223,4 +209,19 @@ fn is_all(named: &BTreeMap<&Key, &Signed>, results: &BTreeMap<Key, Record>) -> R
     });
     let moved: Vec<Moved> = moved.collect();
     if moved.is_empty() { Ok(()) } else { Err(Error::Conflict(moved)) }
+}
+
+/// Whether this step is the yes of this person. Whoever is refused hears whose it is, an agent too.
+fn may_sign(who: &Who, step: &str, free: &Free) -> Result<(), Error> {
+    if !free.is_yes {
+        return Err(Error::Invalid(format!("the step `{step}` is no yes, so nobody signs it")));
+    }
+    match &free.task.agent {
+        None => Err(Error::Invalid(format!("the step `{step}` names nobody: say first who signs"))),
+        Some(other) if *other != who.name => Err(Error::Invalid(format!(
+            "{} is for `{other}` here: ask them, or let a person give the step to someone else",
+            OnlyPeople::Sign.words()
+        ))),
+        Some(_) => Ok(()),
+    }
 }
