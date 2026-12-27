@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use axum::http::StatusCode;
 use factkeep_contract::{
     Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Record, Review, Status, Store,
-    StoreError, Version, Write,
+    StoreError, Timestamp, Version, Write,
 };
 use factkeep_review::{
     Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, approval, by_a_person, fields,
@@ -122,7 +122,7 @@ fn changes(before: &str, after: &str) -> Vec<Change> {
 pub(crate) struct Yes {
     pub(crate) version: Version,
     pub(crate) by: Option<String>,
-    pub(crate) at: Value,
+    pub(crate) at: Timestamp,
 }
 
 fn decisions(caller: &Caller, newest: &Record) -> Result<Vec<Record>, Refused> {
@@ -142,7 +142,7 @@ pub(crate) fn yes(history: &[Record], decisions: &[Record]) -> (Option<Yes>, boo
     };
     let decision =
         said.get(&version).and_then(|(_, commit)| decisions.iter().find(|one| one.commit == *commit));
-    let yes = decision.map(|one| Yes { version, by: one.by.person.clone(), at: json!(one.recorded_at) });
+    let yes = decision.map(|one| Yes { version, by: one.by.person.clone(), at: one.recorded_at });
     (yes, is_refused)
 }
 

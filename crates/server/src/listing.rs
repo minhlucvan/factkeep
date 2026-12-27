@@ -8,11 +8,13 @@ use std::sync::{Mutex, PoisonError};
 
 use factkeep_app::plain;
 use factkeep_contract::{
-    Artifact, At, Body, CommitId, Dependency, Folder, Key, Part, Record, Review, Status, Store, Version,
-    is_views,
+    Artifact, At, Author, Body, CommitId, Dependency, Folder, Key, Part, Record, Review, Status, Store,
+    Timestamp, Version, is_views,
 };
 use factkeep_review::{Field, FieldValue, Leads, Link, Names, field, fields, links, page_key};
 use pollster::block_on;
+use schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
@@ -102,7 +104,11 @@ pub(crate) struct Line {
     pub(crate) fields: Vec<Field>,
     /// Whether the editor can open it.
     opens: bool,
-    shown: Value,
+    version: Version,
+    by: Author,
+    at: Timestamp,
+    is_table: bool,
+    icon: Option<String>,
     /// Who approved it, if that counts.
     yes: Option<Yes>,
     /// Whether it is still as they approved it.
@@ -115,6 +121,48 @@ pub(crate) struct Line {
     /// Its title and its text as [`plain`] words.
     words: [String; 2],
     names: Names,
+}
+
+/// A page as a list says it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct PageLine {
+    version: Version,
+    /// Who wrote this version.
+    by: Author,
+    at: Timestamp,
+    title: String,
+    /// Whether it is a text.
+    opens: bool,
+    /// Whether it is a table.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    table: bool,
+    /// The sign that its property `icon` names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
+    /// The approval that counts, if there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checked: Option<CheckedBy>,
+}
+
+/// Who approved a page.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct CheckedBy {
+    by: Option<String>,
+    at: Timestamp,
+    /// Whether something changed since, so that a person should look again.
+    look: bool,
+    /// Whether the newest version is not the approved one.
+    no_yes: bool,
+}
+
+/// A page or a folder that someone keeps at hand.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Place {
+    key: Key,
+    /// Nothing, if there are only pages below it.
+    page: Option<PageLine>,
+    /// What a person called the folder that it came from.
+    written: Option<String>,
 }
 
 /// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
@@ -142,15 +190,11 @@ impl Line {
         };
         let words = [plain(&title), plain(text.as_deref().unwrap_or_default())];
         let fields = text.as_deref().map(fields).unwrap_or_default();
-        let mut shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
-        if is_table {
-            shown["table"] = true.into();
-        }
         // The app says which signs it knows. Here it is only a word that someone wrote.
-        if let Some(FieldValue::One(icon)) = fields.iter().find(|one| one.name == "icon").map(|one| &one.held)
-        {
-            shown["icon"] = icon.as_str().into();
-        }
+        let icon = match fields.iter().find(|one| one.name == "icon").map(|one| &one.held) {
+            Some(FieldValue::One(icon)) => Some(icon.clone()),
+            _ => None,
+        };
         let rests_on = record.fact.rests_on.clone();
         let names = Names::new(&record.key, &title, file.as_ref());
         let path = file.map(|file| file.path);
@@ -158,7 +202,11 @@ impl Line {
             title,
             fields,
             opens: text.is_some(),
-            shown,
+            version: record.version,
+            by: record.by.clone(),
+            at: record.recorded_at,
+            is_table,
+            icon,
             yes: None,
             holds: false,
             no_yes: false,
@@ -175,14 +223,23 @@ impl Line {
         wanted.iter().all(|word| title.contains(word) || name.contains(word) || text.contains(word))
     }
 
-    pub(crate) fn told(&self) -> Value {
-        let mut told = self.shown.clone();
-        told["title"] = self.title.as_str().into();
-        told["opens"] = self.opens.into();
-        if let Some(yes) = &self.yes {
-            told["checked"] = json!({"by": yes.by, "at": yes.at, "look": !self.holds, "no_yes": self.no_yes});
+    pub(crate) fn told(&self) -> PageLine {
+        let checked = self.yes.as_ref().map(|yes| CheckedBy {
+            by: yes.by.clone(),
+            at: yes.at,
+            look: !self.holds,
+            no_yes: self.no_yes,
+        });
+        PageLine {
+            version: self.version,
+            by: self.by.clone(),
+            at: self.at,
+            title: self.title.clone(),
+            opens: self.opens,
+            table: self.is_table,
+            icon: self.icon.clone(),
+            checked,
         }
-        told
     }
 }
 
@@ -300,7 +357,7 @@ fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
 }
 
 /// These pages and folders as a list says them, in the same order. What is not there is left out.
-pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<Value>, Refused> {
+pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<Place>, Refused> {
     caller.workspace.listing.look(caller, |pages| {
         let line = |key: &Key| {
             let start = format!("{key}/");
@@ -312,7 +369,11 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<Value>, Refused
             let page = pages.get(key);
             let name = inside.and_then(|(below, line)| written(key.as_str(), below, line.path.as_deref()?));
             let is_there = page.is_some() || inside.is_some();
-            is_there.then(|| json!({"key": key, "page": page.map(Line::told), "written": name}))
+            is_there.then(|| Place {
+                key: key.clone(),
+                page: page.map(Line::told),
+                written: name.map(str::to_owned),
+            })
         };
         keys.iter().filter_map(line).collect()
     })
@@ -381,7 +442,8 @@ pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
             found.push((rank, title, key, line));
         }
         found.sort_by_key(|(rank, title, key, _)| (*rank, *title, *key));
-        let best = found.iter().take(MOST_FOUND).map(|(_, _, key, line)| ((*key).clone(), line.told()));
+        let best =
+            found.iter().take(MOST_FOUND).map(|(_, _, key, line)| ((*key).clone(), json!(line.told())));
         (found.len(), best.collect::<Vec<_>>())
     })?;
     let keys: Vec<Key> = best.iter().map(|(key, _)| key.clone()).collect();

@@ -21,10 +21,12 @@ use factkeep_team::shapes::{
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::api::actions::{Did, work};
-use crate::api::reads::{people as read_people, work as read_work};
+use crate::api::reads::{pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
-use crate::app::{KeyList, MemberList};
+use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown};
 use crate::caller::Caller;
+use crate::editor::Versions;
+use crate::favourites::Favourites;
 use crate::login::Logins;
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
@@ -33,6 +35,8 @@ use crate::{Server, join, mcp, page, routes, space};
 
 /// The status for whoever has the answer already.
 pub(crate) const UNCHANGED: u16 = 304;
+/// The status if the bytes are at another address.
+pub(crate) const ELSEWHERE: u16 = 303;
 
 /// Who may ask.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -396,6 +400,55 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_questions",
             "Lists the questions under a page, the newest first.",
             || get(read_people::questions),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
+        gives: json::<Versions>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/versions",
+            "page_versions",
+            "Lists the versions of a page, the newest first. What one person saved within a short time is one line.",
+            || get(pages::versions),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
+        gives: json::<MadeBy>(),
+        ..Route::read(
+            "/v1/page/made",
+            "page_made",
+            "Says which task made each version of a page, and from what.",
+            || get(pages::made),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::ContentAsk>),
+        gives: Holds::Bytes,
+        good: &[200, ELSEWHERE, UNCHANGED],
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/content",
+            "page_content",
+            "Gives what a version of a page holds, to save. What is large can be at another address, which is then named.",
+            || get(pages::content),
+        )
+    },
+    Route {
+        takes: json::<NamesAsk>(),
+        gives: json::<NamesShown>(),
+        ..Route::new("POST", "/v1/ask/names", "names", "Says what people call these things.", || {
+            post(pages::names)
+        })
+    },
+    Route {
+        gives: json::<Favourites>(),
+        ..Route::read(
+            "/v1/favourites",
+            "favourites",
+            "Lists what a person keeps at hand. Only their own key or browser sees it.",
+            || get(pages::favourites),
         )
     },
     Route {

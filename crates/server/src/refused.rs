@@ -119,6 +119,16 @@ impl From<factkeep_app::Error> for Refused {
     }
 }
 
+impl From<factkeep_review::Refusal> for Refused {
+    fn from(factkeep_review::Refusal { status, problem }: factkeep_review::Refusal) -> Self {
+        match status {
+            404 => Self::not_found(problem),
+            500.. => Self::broken(&problem),
+            _ => Self::invalid(problem),
+        }
+    }
+}
+
 impl From<factkeep_team::Error> for Refused {
     fn from(error: factkeep_team::Error) -> Self {
         let report = error.report();

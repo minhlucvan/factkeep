@@ -17,7 +17,7 @@ use factkeep_contract::{CommitId, Key};
 use factkeep_review::{Answer, Asked, field};
 use pollster::block_on;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
@@ -260,12 +260,12 @@ fn data(
         }
         (false, "/api/pages") => listing::places(caller, query),
         (false, "/api/pages/find") => listing::find(caller, query),
-        (false, "/api/favourites") => favourites::look(server, caller),
+        (false, "/api/favourites") => Ok(json!(favourites::look(server, caller)?)),
         (true, "/api/favourites/keep") => favourites::keep(server, caller, &read(sent)?),
         (false, "/api/trash") => trash::look(caller, query),
         (true, "/api/trash/back") => trash::back(caller, &read(sent)?),
         (false, "/api/page") => editor::open(server, caller, query),
-        (true, "/api/names") => app::names(caller, &read(sent)?),
+        (true, "/api/names") => Ok(json!(app::names(caller, &read(sent)?)?)),
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
         (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),
@@ -281,11 +281,11 @@ fn data(
         (false, "/api/tips") => app::tips(server, caller, query),
         (false, "/api/plugins") => app::plugins(caller),
         (false, "/api/doubts") => app::doubts(caller),
-        (false, "/api/made") => app::made(caller, query),
+        (false, "/api/made") => Ok(json!(app::made(caller, &queried_key(query)?)?)),
         (false, "/api/activity") => app::activity(caller, since(query)?),
         (false, "/api/logins") => login::logins(server, caller),
         (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
-        (false, "/api/start") => Ok(serde_json::json!(start::ways())),
+        (false, "/api/start") => Ok(json!(start::ways())),
         (true, "/api/join") => join::look(server, caller, &read(sent)?),
         (true, "/api/join/allow") => join::allow(server, caller, read(sent)?),
         (true, "/api/join/refuse") => join::refuse(server, caller, &read(sent)?),
@@ -310,6 +310,11 @@ fn whole(answer: Answer) -> Result<Answer, Refused> {
 fn read<T: DeserializeOwned>(sent: &[u8]) -> Result<T, Refused> {
     serde_json::from_slice(sent)
         .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
+}
+
+fn queried_key(query: &str) -> Result<Key, Refused> {
+    let key = field(query, "key").ok_or_else(|| Refused::invalid("say which artifact: `key` is missing"))?;
+    app::key(&key)
 }
 
 fn since(query: &str) -> Result<Option<CommitId>, Refused> {

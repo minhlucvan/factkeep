@@ -11,8 +11,8 @@ use factkeep_contract::{
 };
 use factkeep_review::{Answer, Asked, Checked, Desk, field};
 use factkeep_team::shapes::{
-    BoardAsk, ChangedFact, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story, TipLine,
-    TipsAsk,
+    BoardAsk, ChangedFact, Doubt, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story,
+    TipLine, TipsAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -229,20 +229,40 @@ pub(crate) fn doubts(caller: &Caller) -> Result<Value, Refused> {
     Ok(json!({"doubted": block_on(caller.workspace.team.doubted(&caller.who))?}))
 }
 
+/// A name from an address, as a key.
+pub(crate) fn key(name: &str) -> Result<Key, Refused> {
+    Key::parse(name).map_err(|error| Refused::invalid(error.to_string()))
+}
+
+/// Which tasks made a page.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MadeBy {
+    made: Vec<FromTask>,
+    /// The versions whose task used a tip that a person refused later.
+    doubted: Vec<Doubt>,
+}
+
+/// A version and the task that made it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FromTask {
+    #[serde(flatten)]
+    origin: Origin,
+    /// The title of the task.
+    title: Option<String>,
+}
+
 /// Which task gave each version of an artifact, with who worked on it and from what, and which versions are in doubt.
-pub(crate) fn made(caller: &Caller, query: &str) -> Result<Value, Refused> {
-    let key = field(query, "key").ok_or_else(|| Refused::invalid("say which artifact: `key` is missing"))?;
-    let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
-    let origins = block_on(caller.workspace.team.made_by(&caller.who, &key))?;
+pub(crate) fn made(caller: &Caller, key: &Key) -> Result<MadeBy, Refused> {
+    let origins = block_on(caller.workspace.team.made_by(&caller.who, key))?;
     let tasks = read_tasks(caller, origins.iter().map(|origin| &origin.task))?;
-    let line = |origin: &Origin| {
-        let mut line = json!(origin);
-        line["title"] = json!(tasks.get(&origin.task).map(|task| &task.title));
-        line
-    };
+    let made = origins.into_iter().map(|origin| {
+        let title = tasks.get(&origin.task).map(|task| task.title.clone());
+        FromTask { origin, title }
+    });
+    let made = made.collect();
     let mut doubted = block_on(caller.workspace.team.doubted(&caller.who))?;
-    doubted.retain(|doubt| doubt.result.key == key);
-    Ok(json!({"made": origins.iter().map(line).collect::<Vec<_>>(), "doubted": doubted}))
+    doubted.retain(|doubt| doubt.result.key == *key);
+    Ok(MadeBy { made, doubted })
 }
 
 /// What changed last, the newest first, each thing once. It says from where to watch on.
@@ -288,15 +308,22 @@ pub(crate) fn activity(caller: &Caller, since: Option<CommitId>) -> Result<Value
     Ok(json!({"changed": changed, "upto": upto, "since": start, "total": total}))
 }
 
-#[derive(Deserialize)]
+/// What shall be named.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NamesAsk {
     /// Words that can be keys. Whatever is none, or names nothing here, is left out of the answer.
     keys: Vec<String>,
 }
 
+/// What people call things, by key. What has no name of its own is left out.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct NamesShown {
+    names: BTreeMap<String, String>,
+}
+
 /// What people call each of these things of the workspace.
-pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<Value, Refused> {
+pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<NamesShown, Refused> {
     if ask.keys.len() > MOST_NAMES {
         return Err(Refused::invalid(format!("ask for at most {MOST_NAMES} names at once")));
     }
@@ -304,9 +331,9 @@ pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<Value, Refused> {
     let records = block_on(caller.store().get_many(&keys, At::Latest))?;
     let named = records.into_iter().flatten().filter_map(|record| {
         let title = about(&record)["title"].as_str()?.trim().to_owned();
-        (!title.is_empty()).then(|| (record.key.to_string(), title.into()))
+        (!title.is_empty()).then(|| (record.key.to_string(), title))
     });
-    Ok(json!({"names": named.collect::<serde_json::Map<_, _>>()}))
+    Ok(NamesShown { names: named.collect() })
 }
 
 /// How many names one page can ask for at once.

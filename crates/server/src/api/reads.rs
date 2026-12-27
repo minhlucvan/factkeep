@@ -9,10 +9,12 @@ use serde::de::DeserializeOwned;
 use crate::Server;
 use crate::api::reads::asked::asked;
 use crate::caller::Caller;
+use crate::refused::Refused;
 use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
 
 pub(crate) mod asked;
+pub(crate) mod pages;
 pub(crate) mod people;
 pub(crate) mod work;
 
@@ -29,4 +31,16 @@ where
 {
     let ask = asked(query.as_deref().unwrap_or_default())?;
     Ok(Json(caller.run(server, move |caller| Ok(work(&caller.workspace, &caller.who, ask)?)).await?))
+}
+
+/// Does a read that needs the server and not only the space.
+async fn on<A: DeserializeOwned + Send + 'static, T: Send + 'static>(
+    server: Arc<Server>,
+    caller: &Caller,
+    RawQuery(query): RawQuery,
+    work: impl FnOnce(&Server, &Caller, &A) -> Result<T, Refused> + Send + 'static,
+) -> Answered<T> {
+    let ask = asked(query.as_deref().unwrap_or_default())?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| work(&own, caller, &ask)).await?))
 }

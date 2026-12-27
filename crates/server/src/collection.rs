@@ -106,7 +106,7 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
         let most = if many == 1 && groups[0].name.is_none() { MOST_IN_ONE } else { MOST_ROWS };
         let hide = |field: &str| view.hide.iter().any(|hidden| hidden == field);
         let told = |row: &PageRow<'_>| {
-            let mut told = pages.get(row.key).map(Line::told).unwrap_or_default();
+            let mut told = json!(pages.get(row.key).map(Line::told));
             told["key"] = json!(row.key);
             told["fields"] = values(row.fields.iter().filter(|field| !hide(&field.name)));
             told

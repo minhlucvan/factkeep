@@ -27,9 +27,8 @@ use std::thread::JoinHandle;
 use factkeep_contract::{Author, MAX_NAME, Store};
 
 pub use act::Checked;
-pub use api::{Answer, Asked, field};
-use desk::Refusal;
-pub use desk::{Desk, Room};
+pub use api::{Answer, Asked, Saved, field};
+pub use desk::{Desk, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Clash, Column, Field, FieldValue, Group, HOW_WE_WORK, Kind, Leads, Link, Names, PageRow, Part,

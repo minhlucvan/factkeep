@@ -194,3 +194,84 @@ fn the_people_and_their_keys_are_read() {
     assert_eq!(look(&server, &person, "logins").is(200).json(), json!({"logins": [], "agents": []}));
     assert!(look(&server, &person, "ways").is(200).json()["ways"][0]["text"].is_string());
 }
+
+fn page(title: &str, text: &str) -> Value {
+    json!({"_artifact": {"title": title, "body": {"markdown": text}}})
+}
+
+#[test]
+fn what_a_page_was_and_who_made_it_is_read() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    act(&server, &agent, "task.assign", &json!({"tasks": [task("one")]})).is(200);
+    let held = act(&server, &agent, "task.claim", &json!({})).is(200).json()["held"].clone();
+    let one = json!({"key": "notes/shop", "artifact": page("Shop", "Milk")});
+    act(
+        &server,
+        &agent,
+        "task.hand_in",
+        &json!({"held": held, "artifacts": [one], "done": true, "note": "x"}),
+    )
+    .is(200);
+    let two = json!({"key": "notes/shop", "saw": 1, "artifact": page("The shop", "Milk and bread")});
+    act(&server, &agent, "task.hand_in", &json!({"artifacts": [two]})).is(200);
+
+    let versions = look(&server, &agent, "page/versions?key=notes/shop").is(200).json();
+    let line = &versions["versions"][0];
+    assert_eq!(
+        (&line["version"], &line["from"], &line["by"]["agent"]),
+        (&json!(2), &json!(1), &json!("agents/writer"))
+    );
+    let made = look(&server, &agent, "page/made?key=notes%2Fshop").is(200).json();
+    assert_eq!((&made["made"][0]["version"], &made["made"][0]["title"]), (&json!(1), &json!("Do one")));
+    assert_eq!(made["doubted"], json!([]));
+
+    let content = look(&server, &agent, "page/content?key=notes/shop&version=1").is(200);
+    assert_eq!(content.text(), "Milk");
+    // Someone else made it, so no browser may take it for a page of ours.
+    assert_eq!(content.header("content-disposition"), Some("attachment"));
+    marked(&server, &agent, "page/content?key=notes/shop&version=1", Some(&mark(&content))).is(304);
+    let whole = look(&server, &agent, "page/content?key=notes/shop&all=true").is(200).json();
+    assert_eq!(whole["value"], page("The shop", "Milk and bread"));
+    for (what, status, code) in [
+        ("page/versions?key=notes/none", 404, "not_found"),
+        ("page/content?key=notes/none", 404, "not_found"),
+        ("page/content?key=notes/shop&version=9", 404, "not_found"),
+        ("page/content?key=notes/shop&path=a.txt", 400, "invalid"),
+        ("page/versions?key=/", 400, "invalid"),
+    ] {
+        look(&server, &agent, what).refused(status, code);
+    }
+}
+
+#[test]
+fn names_and_favourites_are_read() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "work").1;
+    let other = folder.key("beta", "people/bo", "work").1;
+    let server = folder.serve();
+    server.write(&agent, "notes/shop", &page("Shop", "Milk"), "proposed").is(200);
+    let ask = json!({"keys": ["notes/shop", "notes/none", "no key/"]});
+    let names = server.post(&agent, "/v1/ask/names", &ask).is(200).json();
+    assert_eq!(names, json!({"names": {"notes/shop": "Shop"}}));
+    assert_eq!(server.post(&other, "/v1/ask/names", &ask).is(200).json(), json!({"names": {}}));
+    let many: Vec<String> = (0..101).map(|number| format!("a/{number}")).collect();
+    server.post(&agent, "/v1/ask/names", &json!({"keys": many})).refused(400, "invalid");
+
+    assert_eq!(look(&server, &person, "favourites").is(200).json(), json!({"favourites": []}));
+    look(&server, &agent, "favourites").refused(403, "forbidden");
+    let host = format!("http://{}", server.address);
+    let session = server.ask("POST", "/sign-in", &[("Origin", &host)], format!("key={person}").as_bytes());
+    let cookie = session.header("set-cookie").expect("no cookie").split(';').next().unwrap().to_owned();
+    let keep = json!({"key": "notes/shop", "keep": true}).to_string();
+    server
+        .ask("POST", "/api/favourites/keep", &[("Origin", &host), ("Cookie", &cookie)], keep.as_bytes())
+        .is(200);
+    let kept = look(&server, &person, "favourites").is(200).json();
+    assert_eq!(
+        (&kept["favourites"][0]["key"], &kept["favourites"][0]["page"]["title"]),
+        (&json!("notes/shop"), &json!("Shop"))
+    );
+}

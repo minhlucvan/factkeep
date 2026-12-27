@@ -9,32 +9,19 @@ use factkeep_contract::Key;
 use factkeep_team::shapes::{AgentLine, Under, UnderAsk};
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use crate::Server;
 use crate::api::reads::asked::asked;
+use crate::api::reads::on;
 use crate::app::{self, KeyList, MemberList};
 use crate::caller::Caller;
 use crate::login::{self, Logins};
 use crate::members;
-use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
 use crate::start::{self, Ways};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
-
-/// Does a read that needs the server and not only the space.
-async fn on<A: DeserializeOwned + Send + 'static, T: Send + 'static>(
-    server: Arc<Server>,
-    caller: &Caller,
-    RawQuery(query): RawQuery,
-    work: impl FnOnce(&Server, &Caller, &A) -> Result<T, Refused> + Send + 'static,
-) -> Answered<T> {
-    let ask = asked(query.as_deref().unwrap_or_default())?;
-    let own = Arc::clone(&server);
-    Ok(Json(caller.run(&server, move |caller| work(&own, caller, &ask)).await?))
-}
 
 /// The agents of a space, by key. What each works on now is in `tasks` with the stage `claimed`.
 #[derive(JsonSchema, Serialize)]

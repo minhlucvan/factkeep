@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, Author, Body, Key, Record, Version};
+use factkeep_contract::{Artifact, At, Author, Body, Key, Record, Timestamp, Version};
 use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
 use factkeep_team::Error;
 use factkeep_team::shapes::{Made, Push, Role};
 use pollster::block_on;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Server;
@@ -44,7 +45,7 @@ pub(crate) fn opened(
     let mut page = shown(caller, at(&history, version.unwrap_or(newest))?, newest)?;
     page["trashed"] = is_trashed(at(&history, newest)?).into();
     let brought = holds::folders(caller, &history)?;
-    page["history"] = told(&history, &brought);
+    page["history"] = json!(told(&history, &brought));
     let record = at(&history, version.unwrap_or(newest))?;
     let from = Artifact::read(&record.fact).and_then(Result::ok).and_then(|artifact| artifact.from_file);
     let is_only = from.is_some_and(|from| record.fact.text == from.words());
@@ -107,8 +108,36 @@ fn turn(server: &Server, caller: &Caller, Back { key, saw }: &Back, trashed: boo
     opened(server, caller, key, Some(version))
 }
 
+/// The versions of a page, the newest first.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Versions {
+    versions: Vec<VersionLine>,
+}
+
+/// What one person saved within a short time.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct VersionLine {
+    /// The last of these versions.
+    version: Version,
+    /// The first of them, often the same.
+    from: Version,
+    by: Author,
+    at: Timestamp,
+    /// The rule of the folder that brought it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<Key>,
+}
+
+pub(crate) fn versions(caller: &Caller, key: &Key) -> Result<Versions, Refused> {
+    let history = history(caller, key)?;
+    if history.is_empty() {
+        return Err(gone(key));
+    }
+    Ok(Versions { versions: told(&history, &holds::folders(caller, &history)?) })
+}
+
 /// The versions, the newest first. What one person saved within a short time is one line. What a folder brought says so.
-fn told(history: &[Record], brought: &BTreeMap<Version, Key>) -> Value {
+fn told(history: &[Record], brought: &BTreeMap<Version, Key>) -> Vec<VersionLine> {
     // The same person in another window is still the same person.
     let same = |one: &Author, two: &Author| one.person == two.person && one.agent == two.agent;
     let mut lines: Vec<(&Record, Version)> = Vec::new();
@@ -127,13 +156,12 @@ fn told(history: &[Record], brought: &BTreeMap<Version, Key>) -> Value {
             _ => lines.push((record, record.version)),
         }
     }
-    let lines = lines.into_iter().map(|(newest, from)| {
-        let mut line =
-            json!({"version": newest.version, "from": from, "by": newest.by, "at": newest.recorded_at});
-        if let Some(folder) = brought.get(&newest.version) {
-            line["folder"] = json!(folder);
-        }
-        line
+    let lines = lines.into_iter().map(|(newest, from)| VersionLine {
+        version: newest.version,
+        from,
+        by: newest.by.clone(),
+        at: newest.recorded_at,
+        folder: brought.get(&newest.version).cloned(),
     });
     lines.collect()
 }
