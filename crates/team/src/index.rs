@@ -10,7 +10,7 @@ use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Address, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder, Key,
     Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
-    Tally, Task, Timestamp, Tip, Unreadable, Version, is_views,
+    Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -30,8 +30,10 @@ mod day;
 mod mandates;
 pub(crate) mod names;
 mod runs;
+mod suggestions;
 
 use names::Names;
+pub(crate) use suggestions::TryAt;
 
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
@@ -237,6 +239,10 @@ pub(crate) struct Index {
     handbooks: HashMap<Key, (Seen, Handbook)>,
     /// Who keeps a folder outside in step, or did, when its rule and its newest decision had these versions.
     keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
+    /// What agents try, each with the page as it was named.
+    tries: HashMap<Key, (Dependency, TryAt)>,
+    /// What lies there and is no whole suggestion, with what is wrong.
+    broken_tries: HashMap<Key, String>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -407,6 +413,8 @@ impl Index {
             if let (Some(agent), Some(member)) = (agent, Member::read(&record.fact)) {
                 self.members.insert(agent, (record.version, member));
             }
+        } else if is_below(&record.key, Suggestion::SCOPE) {
+            self.take_try(record);
         } else if ![Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place)) {
             self.take_fact(record);
         }
@@ -417,6 +425,8 @@ impl Index {
         self.unreadable.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
+        self.tries.remove(key);
+        self.broken_tries.remove(key);
         if let Some(page) = self.pages.remove(key) {
             self.pages_by_age.remove(&(page.commit, key.clone()));
         }

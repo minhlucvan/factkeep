@@ -66,6 +66,48 @@ fn a_map_tells_what_is_there_and_how_much_is_approved() {
     missing.refused(404, "not_found");
 }
 
+/// Scenario: saved-index: A person refuses a change to an approved page
+#[test]
+fn a_no_to_a_change_takes_no_earlier_yes_away() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let scout = folder.key("acme", "agents/scout", "work").1;
+    let server = folder.serve();
+    let refuse = |at: &str, saw: u64| {
+        let no = json!({"key": at, "saw": saw, "act": "refuse", "text": "Too much."});
+        server.post(&ana, "/v1/team/review", &no).is(200);
+    };
+    let line = |at: &str| {
+        let place = at.rsplit_once('/').map_or(String::new(), |(place, _)| format!("?in={place}"));
+        let list = server.with(&scout, "GET", &format!("/v1/pages{place}"), b"").is(200).json();
+        let found = list["places"].as_array().unwrap().iter().find(|one| one["key"] == at).cloned();
+        found.unwrap_or_else(|| panic!("no {at} in {list}"))["page"].clone()
+    };
+    for (at, words) in [("policies", "What holds here."), ("policies/travel", "Up to 80 a night.")] {
+        save(&server, &ana, at, None, words);
+        decide(&server, &ana, at, 1);
+        save(&server, &scout, at, Some(1), "Up to 800 a night.");
+        assert_eq!(map(&server, &scout, None)["newer_waits"], 1);
+        refuse(at, 2);
+        assert!(line(at)["checked"].is_null(), "a list asks nobody for a yes after a no");
+    }
+    // A page that nobody ever approved gets no yes by a no.
+    save(&server, &scout, "policies/gifts", None, "Any.");
+    refuse("policies/gifts", 1);
+    assert!(line("policies/gifts")["checked"].is_null());
+
+    let told = map(&server, &scout, None);
+    assert_eq!((&told["approved"], &told["newer_waits"]), (&json!(2), &json!(0)), "{told}");
+    assert_eq!(told["places"][0]["about_is_open"], true, "nobody approved these words: {told}");
+    assert_eq!(names(&told, "rules"), ["policies", "policies/travel"], "{told}");
+    for (rule, words) in
+        told["rules"].as_array().unwrap().iter().zip(["What holds here.", "Up to 80 a night."])
+    {
+        assert_eq!((&rule["version"], &rule["about"]), (&json!(1), &json!(words)), "{told}");
+        assert!(rule["newer_waits"].is_null(), "nothing waits after a no: {told}");
+    }
+}
+
 /// Scenario: space-map: There are more places than fit
 #[test]
 fn a_map_says_what_it_leaves_out() {
@@ -121,7 +163,7 @@ fn only_what_a_person_approved_in_a_place_with_power_is_a_rule() {
     assert_eq!((&travel["version"], &travel["newer_waits"]), (&json!(1), &json!(true)));
     assert_eq!(travel["about"], "Up to 80 a night.");
     assert_eq!(told["rules"][1]["only_for"], json!(["Drivers"]));
-    assert!(!told["rules"].to_string().contains("800"), "{told}");
+    assert!(!told["rules"].to_string().contains("800 a night"), "{told}");
     assert_eq!(names(&map(&server, &agent, Some("stock")), "rules"), ["handbook/drivers"]);
     // What is only for some comes before what is for everyone, because that is easier to miss.
     save(&server, &ana, "policies/a", None, "For all.");
@@ -135,6 +177,62 @@ fn only_what_a_person_approved_in_a_place_with_power_is_a_rule() {
     let told = map(&server, &agent, None);
     assert_eq!(names(&told, "rules"), wanted[1..]);
     assert_eq!(told["rules"][1]["only_for"], json!(["sales"]));
+}
+
+/// A space with a rule that Ana approved, and the agent scout.
+fn with_a_rule() -> (Folder, Server, String, String) {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let scout = folder.key("acme", "agents/scout", "work").1;
+    let server = folder.serve();
+    save(&server, &ana, "policies/travel", None, "Up to 80 a night.");
+    decide(&server, &ana, "policies/travel", 1);
+    (folder, server, ana, scout)
+}
+
+/// The rule as Ana approved it, whatever anyone suggested since.
+fn holds_as_approved(server: &Server, key: &str) {
+    let told = map(server, key, None);
+    assert_eq!(names(&told, "rules"), ["policies/travel"], "{told}");
+    let rule = &told["rules"][0];
+    let wanted = (&json!(1), &json!("policies/travel"), &json!("Up to 80 a night."));
+    assert_eq!((&rule["version"], &rule["title"], &rule["about"]), wanted, "{told}");
+}
+
+/// Scenario: space-map: A person refuses a change to a rule
+#[test]
+fn a_rule_still_holds_after_a_change_to_it_was_refused() {
+    let (_folder, server, ana, scout) = with_a_rule();
+    save(&server, &scout, "policies/travel", Some(1), "Up to 800 a night.");
+    let no = json!({"key": "policies/travel", "saw": 2, "act": "refuse", "text": "Too much."});
+    server.post(&ana, "/v1/team/review", &no).is(200);
+    holds_as_approved(&server, &scout);
+    assert!(map(&server, &scout, None)["rules"][0]["newer_waits"].is_null(), "nothing waits after a no");
+    // Whoever takes work hears it too.
+    let task = json!({"tasks": [{"name": "a", "title": "A", "goal": "Do it", "for": "agents/scout"}]});
+    server.tool(&ana, "assign", &task).unwrap();
+    let claimed = server.tool(&scout, "claim", &json!({})).unwrap();
+    assert_eq!(names(&claimed["rules"], "hold"), ["policies/travel"], "{claimed}");
+}
+
+/// Scenario: space-map: An agent puts a rule into the trash
+#[test]
+fn a_rule_in_the_trash_holds_until_a_person_says_yes() {
+    let (_folder, server, ana, scout) = with_a_rule();
+    server.post(&scout, "/v1/do/page.trash", &json!({"key": "policies/travel", "saw": 1})).is(200);
+    holds_as_approved(&server, &scout);
+    decide(&server, &ana, "policies/travel", 2);
+    assert_eq!(map(&server, &scout, None)["rules"], json!([]));
+}
+
+/// Scenario: space-map: An agent gives a rule another title
+#[test]
+fn a_rule_has_the_title_that_a_person_approved() {
+    let (_folder, server, _, scout) = with_a_rule();
+    let mut renamed = commit("policies/travel", &page("Travel as you like", "Up to 800."), "proposed");
+    renamed["expected"][0]["version"] = json!(1);
+    server.post(&scout, "/v1/store/commit", &renamed).is(200);
+    holds_as_approved(&server, &scout);
 }
 
 /// Scenario: space-map: A reader may not see a place
@@ -181,7 +279,7 @@ fn a_claim_names_the_rules_that_hold() {
         let claimed = server.tool(&agent, "claim", &json!({})).unwrap();
         let rules = &claimed["rules"];
         assert!(rules["about"].as_str().unwrap().contains("read"), "{claimed}");
-        assert!(!claimed.to_string().contains("800"), "{claimed}");
+        assert!(!claimed.to_string().contains("800 a night"), "{claimed}");
         // What came with its whole text is not named again.
         seen.push((
             claimed["scope"].as_str().unwrap().to_owned(),

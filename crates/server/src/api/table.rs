@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
 use factkeep_contract::{Changed, Committed};
-use factkeep_review::FileShown;
+use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning,
     ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage,
@@ -47,6 +47,7 @@ use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
 use crate::trash::{ThrownPages, TrashAsk};
+use crate::trust::Trust;
 use crate::{Server, join, mcp, page, routes, space};
 
 /// The status for whoever has the answer already.
@@ -106,6 +107,8 @@ pub(crate) struct Route {
     /// What it does, in one sentence.
     pub says: &'static str,
     pub needs: Needs,
+    /// The rule that keeps it for people, if it is one that always needs a person.
+    pub rule: Option<OnlyPeople>,
     /// What stands behind `?`, as a type with a field for each.
     pub asks: Option<Shape>,
     pub takes: Holds,
@@ -136,6 +139,7 @@ impl Route {
             name,
             says,
             needs: Needs::Role(Role::Read),
+            rule: None,
             asks: None,
             takes: Holds::Nothing,
             gives: Holds::Nothing,
@@ -540,6 +544,16 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        gives: json::<Part<Trust>>(),
+        refuses: &[(503, "behind")],
+        ..Route::read(
+            "/v1/trust",
+            "trust",
+            "Lists the policies of a space, those that wait for a yes, and what always needs a person.",
+            || get(read_people::trust),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<TrashAsk>),
         gives: json::<Part<ThrownPages>>(),
         refuses: LISTED,
@@ -731,6 +745,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
         takes: json::<DecidePage>(),
         gives: json::<Did<DecidedPage>>(),
         refuses: PAGE,
@@ -755,6 +770,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Settle),
         takes: json::<SettleComment>(),
         gives: json::<Did<actions::It>>(),
         refuses: PAGE,
@@ -764,6 +780,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
         takes: json::<StillRight>(),
         gives: json::<Did<ConfirmedPage>>(),
         refuses: PAGE,
@@ -836,6 +853,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
         takes: json::<NewKey>(),
         gives: json::<Did<MadeKey>>(),
         refuses: ACTION,
@@ -929,6 +947,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::PauseMandate),
         takes: json::<PauseMandate>(),
         gives: json::<Did<MandateList>>(),
         refuses: ACTION,
@@ -941,6 +960,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::ResumeMandate),
         takes: json::<ResumeMandate>(),
         gives: json::<Did<MandateList>>(),
         refuses: ACTION,
@@ -953,6 +973,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::UndoMandate),
         takes: json::<UndoMandate>(),
         gives: json::<Did<Undone>>(),
         refuses: ACTION,
@@ -965,6 +986,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::PlaceAgent),
         takes: json::<SetMember>(),
         gives: json::<Did<AgentLine>>(),
         refuses: ACTION,
@@ -977,6 +999,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
         takes: json::<NewRole>(),
         gives: json::<Did<NewRole>>(),
         refuses: &[(404, "not_found"), (409, "last_one")],
@@ -1129,6 +1152,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Answer),
         takes: json::<Answer>(),
         gives: json::<Did<Line>>(),
         ..Route::action(
@@ -1159,12 +1183,14 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::SkipStep),
         takes: json::<Skip>(),
         gives: json::<Did<RunLine>>(),
         ..Route::action("/v1/do/run.skip", "run_skip", "Skips a step of a run.", || post(work::skip))
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::StopRun),
         takes: json::<Stop>(),
         gives: json::<Did<RunLine>>(),
         ..Route::action("/v1/do/run.stop", "run_stop", "Stops a run.", || post(work::stop))
@@ -1296,7 +1322,8 @@ pub(crate) fn routers() -> (Router<Arc<Server>>, Router<Arc<Server>>) {
             Needs::Role(Role::Read) => &mut keyed,
             // The last layer is the first to look.
             Needs::Role(needed) => {
-                how = how.route_layer(from_fn(move |request, next| at_least(needed, request, next)));
+                let rule = route.rule;
+                how = how.route_layer(from_fn(move |request, next| at_least(needed, rule, request, next)));
                 &mut keyed
             }
         };
@@ -1306,12 +1333,34 @@ pub(crate) fn routers() -> (Router<Arc<Server>>, Router<Arc<Server>>) {
 }
 
 /// Refuses whoever may do less than the table says, before anything of the request is read.
-async fn at_least(needed: Role, request: Request, next: Next) -> Response {
+async fn at_least(needed: Role, rule: Option<OnlyPeople>, request: Request, next: Next) -> Response {
     let has = request.extensions().get::<Caller>().map(|caller| caller.who.role);
     if has.is_some_and(|has| has >= needed) {
         return next.run(request).await;
     }
     let (may, needed) = (has.map_or("not ask", Role::word), needed.word());
+    if let Some(rule) = rule {
+        let next =
+            format!("your key may only {may}, and this needs {needed}. Ask a person whose key may do that");
+        return Refused::only_people(rule, &next).into_response();
+    }
     let help = format!("your key may only {may}, and this needs {needed}: ask for a key that may {needed}");
     Refused::new(StatusCode::FORBIDDEN, "forbidden", help).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Someone who adds an action for people says which rule it is, so that the refusal and the list for people have it.
+    #[test]
+    fn each_action_that_needs_a_person_names_its_rule() {
+        let for_people = |route: &&Route| {
+            route.path.starts_with(ACTIONS)
+                && matches!(route.needs, Needs::Role(Role::Approve | Role::Manage))
+        };
+        let without = ROUTES.iter().filter(for_people).filter(|route| route.rule.is_none());
+        // To end a key takes rights away, and gives none.
+        assert_eq!(without.map(|route| route.name).collect::<Vec<_>>(), ["key_end"]);
+    }
 }

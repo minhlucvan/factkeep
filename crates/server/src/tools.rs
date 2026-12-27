@@ -12,7 +12,7 @@ use factkeep_contract::{
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_team::shapes::{
     Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, Made, NewTask, PlaybookLine,
-    PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Who,
+    PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -115,6 +115,9 @@ struct ClaimShown {
     rules: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tips: Option<Value>,
+    /// The other words that it tries in its own work, with a note that they allow nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    trying: Option<Trying>,
     #[serde(skip_serializing_if = "Option::is_none")]
     about_inputs: Option<&'static str>,
     inputs: Vec<Value>,
@@ -688,7 +691,7 @@ fn claim_shown(
     caller: &Caller,
     now: Timestamp,
     who: &Who,
-    Claimed { held: at, task, tips, instructions, from_outside, on_trial }: Claimed,
+    Claimed { held: at, task, tips, instructions, from_outside, on_trial, trying }: Claimed,
     held: Value,
 ) -> ClaimShown {
     let space = &*caller.workspace;
@@ -745,6 +748,7 @@ fn claim_shown(
         how_we_work: how_we_work(space, &task.applies),
         rules: rules(caller, task.scope.as_ref(), &task.applies, now),
         tips: tips_shown(&tips, task.tips.more),
+        trying,
         scope: task.scope,
         about_inputs: (!inputs.is_empty()).then_some(CARE),
         inputs,

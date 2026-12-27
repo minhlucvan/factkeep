@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -16,22 +17,63 @@ fn page(title: &str, text: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": text}}})
 }
 
+/// The first answer, also if the lists are behind.
 fn ask(server: &Server, key: &str, path: &str) -> Answer {
-    server.ask("GET", path, &[("Authorization", &format!("Bearer {key}"))], b"")
+    server.get_once(key, path)
 }
 
-/// What a list says, once it is not prepared any more. Until then it says only that.
+/// What a list says, once it is not prepared any more.
 fn soon(server: &Server, key: &str, path: &str) -> Value {
-    let end = Instant::now() + WAIT;
-    loop {
-        let answer = ask(server, key, path);
-        if answer.status == 200 {
-            return answer.json();
-        }
-        answer.refused(503, "behind");
-        assert!(Instant::now() < end, "it is never ready: {}", answer.text());
-        thread::sleep(Duration::from_millis(50));
-    }
+    server.with(key, "GET", path, b"").is(200).json()
+}
+
+/// Holds the index of a space where it is, until this is dropped, and saves a page that it cannot take in.
+fn held(folder: &Folder, server: &Server, key: &str) -> rusqlite::Connection {
+    server.post(key, "/v1/store/commit", &commit("teas/ash", &page("Ash", "leaf"), "proposed")).is(200);
+    assert_eq!(soon(server, key, "/v1/find?words=leaf")["total"], 1);
+    let writer = rusqlite::Connection::open(file(folder, "acme")).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    server.post(key, "/v1/store/commit", &commit("teas/elm", &page("Elm", "leaf"), "proposed")).is(200);
+    writer
+}
+
+/// The client of these tests does what the answer says, and so does every test that only wants the list.
+#[test]
+fn a_list_that_is_behind_is_asked_for_again() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let writer = held(&folder, &server, &ana);
+    ask(&server, &ana, "/v1/find?words=leaf").refused(503, "behind");
+    // Nothing else is asked again: no other way to ask, and no other answer.
+    server.post(&ana, "/v1/ask/rows", &json!({"words": "leaf"})).refused(503, "behind");
+    server.with(&ana, "GET", "/v1/page?key=teas/none", b"").is(404);
+    thread::scope(|scope| {
+        let list = scope.spawn(|| server.with(&ana, "GET", "/v1/find?words=leaf", b""));
+        // The server waits for two seconds before it says so.
+        thread::sleep(Duration::from_secs(3));
+        drop(writer);
+        assert_eq!(list.join().unwrap().is(200).json()["total"], 2);
+    });
+}
+
+/// It must not hide a server whose lists never come.
+#[test]
+fn a_list_that_never_comes_is_a_failure() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let _writer = held(&folder, &server, &ana);
+    let headers = [("Authorization", &*format!("Bearer {ana}"))];
+    let asked = AssertUnwindSafe(|| {
+        server.ask_for(Duration::from_secs(1), "GET", "/v1/find?words=leaf", &headers, b"");
+    });
+    let why = catch_unwind(asked).expect_err("it gave an answer although the list never came");
+    let why = why.downcast_ref::<String>().unwrap();
+    assert!(
+        why.contains("GET /v1/find?words=leaf was behind") && why.contains(r#""code":"behind""#),
+        "{why}"
+    );
 }
 
 /// All that the lists say about these words.

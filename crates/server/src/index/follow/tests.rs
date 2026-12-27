@@ -143,6 +143,8 @@ fn a_mistake_of_ours_is_told_and_does_not_end_it() {
     shelf.save("teas/ash", page("Ash", "bark"));
     assert!(follower.wait(CommitId(2), NEVER).is_err());
     said.soon("a mistake of ours");
+    // It lasts until here. A single one could be over before anybody asks, because the index also looks by itself.
+    shelf.panics.store(false, Ordering::SeqCst);
     let until = Instant::now() + NEVER;
     while follower.wait(CommitId(2), NEVER).is_err() {
         assert!(Instant::now() < until, "it is gone");

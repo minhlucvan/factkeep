@@ -9,7 +9,7 @@ use factkeep_contract::{
     StoreError, Tally, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Offered, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
+    Offered, OnlyPeople, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
     kept_by_a_person, needs_a_person_always, ruling_on, verdicts, waits_for_a_yes,
 };
 
@@ -203,7 +203,7 @@ impl<S: Store> Team<S> {
             why => why.to_owned(),
         };
         let pause = Pause { by: Some(who.name.to_string()), at: self.now(), why, corrected: Vec::new() };
-        self.change_tallies(who, ask.mandate.as_ref(), "pausing a mandate", |tally| {
+        self.change_tallies(who, ask.mandate.as_ref(), OnlyPeople::PauseMandate.words(), |tally| {
             if tally.paused.is_none() {
                 tally.paused = Some(pause.clone());
             }
@@ -213,7 +213,7 @@ impl<S: Store> Team<S> {
 
     /// Goes on with a mandate, whoever or whatever stopped it. Needs `approve`.
     pub async fn resume_mandate(&self, who: &Who, ask: &ResumeMandate) -> Result<MandateList, Error> {
-        self.change_tallies(who, Some(&ask.mandate), "going on with a mandate", |tally| {
+        self.change_tallies(who, Some(&ask.mandate), OnlyPeople::ResumeMandate.words(), |tally| {
             if tally.paused.take().is_some() {
                 // Else the same corrections would stop it again at once.
                 tally.last.clear();
@@ -280,7 +280,7 @@ impl<S: Store> Team<S> {
     /// Takes back what a mandate accepted, all of it in one commit or nothing. Without `yes` it only says what it would do.
     /// Needs `approve`.
     pub async fn undo(&self, who: &Who, ask: &UndoMandate) -> Result<Undone, Error> {
-        self.may(who, Role::Approve, "taking back what a mandate accepted")?;
+        self.may(who, Role::Approve, OnlyPeople::UndoMandate.words())?;
         a_mandate(&ask.mandate)?;
         if ask.since.is_some() == ask.only.is_some() {
             return Err(Error::Invalid(

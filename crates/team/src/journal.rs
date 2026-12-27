@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use factkeep_contract::{
     Act, Artifact, At, CommitId, Dependency, Folder, Key, Mandate, Record, Review, State, Store, StoreError,
-    Task, Timestamp, Tip, is_views, place_of_views,
+    Suggestion, Task, Timestamp, Tip, TryAct, is_views, place_of_views,
 };
 
 use crate::Error;
@@ -14,7 +14,7 @@ use crate::day::came_from;
 use crate::index::is_below;
 use crate::index::names::Names;
 use crate::placing::is_draft;
-use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, Who};
+use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, TryDid, Who};
 use crate::team::{Team, is_ours};
 
 /// How many entries one answer has, if nobody says, and the most.
@@ -66,6 +66,16 @@ enum What {
         /// The comment with the words.
         words: Option<Dependency>,
     },
+    /// Something about other words that an agent tries.
+    Tried {
+        /// The suggestion.
+        on: Dependency,
+        did: TryDid,
+        /// The page, in the version that this wrote, or else in the one that the agent read.
+        page: Dependency,
+        /// Whether it wrote that version.
+        wrote: bool,
+    },
 }
 
 /// A page or a fact that a commit wrote.
@@ -99,6 +109,9 @@ impl Entry {
             What::Said { about, act, words } => {
                 What::Said { about: link(about), act: *act, words: words.as_ref().map(link) }
             }
+            What::Tried { on, did, page, wrote } => {
+                What::Tried { on: on.clone(), did: *did, page: link(page), wrote: *wrote }
+            }
         };
         Self { commit: self.commit, place: self.place, at: self.at, by: self.by.clone(), what }
     }
@@ -113,6 +126,7 @@ struct Commit {
     changed: Vec<Change>,
     trashed: Vec<Change>,
     views: Vec<What>,
+    tried: Vec<(Dependency, TryDid, Dependency)>,
     said: BTreeMap<Dependency, (Option<Act>, Option<Dependency>)>,
 }
 
@@ -133,6 +147,7 @@ impl<S: Store> Team<S> {
             before.is_none_or(|before| (entry.commit, entry.place) < before)
                 && ask.by.as_ref().is_none_or(|by| *by == entry.by)
                 && log.is_shown(entry)
+                && self.may_hear(who, entry)
         };
         let mut shown: Vec<&Entry> = log.done.iter().rev().filter(is_wanted).take(limit + 1).collect();
         let has_more = shown.len() > limit;
@@ -160,6 +175,12 @@ impl<S: Store> Team<S> {
         });
         let entries = entries.collect();
         Ok(Journal { entries, next })
+    }
+
+    /// Whether this caller may read the page that an entry about a suggestion is for.
+    fn may_hear(&self, who: &Who, entry: &Entry) -> bool {
+        let What::Tried { on, .. } = &entry.what else { return true };
+        Suggestion::of(&on.key).is_some_and(|(page, _)| self.reads_page(who, &page))
     }
 
     /// Adds what was written since the last time.
@@ -216,7 +237,7 @@ impl<S: Store> Team<S> {
 /// Whether the journal tells about this fact.
 fn counts(key: &Key) -> bool {
     !is_ours(key)
-        || is_below(key, Task::SCOPE)
+        || [Task::SCOPE, Suggestion::SCOPE].iter().any(|scope| is_below(key, scope))
         || Review::is_review_key(key)
         || Folder::is_place(key)
         || Mandate::is_place(key)
@@ -242,6 +263,7 @@ impl Commit {
             changed: Vec::new(),
             trashed: Vec::new(),
             views: Vec::new(),
+            tried: Vec::new(),
             said: BTreeMap::new(),
         }
     }
@@ -265,6 +287,14 @@ impl Commit {
                     self.tasks.push(What::Asked(at(record)));
                 }
                 _ => {}
+            }
+        } else if is_below(&record.key, Suggestion::SCOPE) {
+            let Some(one) = Suggestion::read(&record.fact) else { return };
+            let Some(page) = record.fact.rests_on.first() else { return };
+            let before = before.and_then(|before| Suggestion::read(&before.fact));
+            // A result that is only named is no entry, and what a person says about it has one of its own.
+            if let Some(did) = did_with(&one, before.as_ref()) {
+                self.tried.push((at(record), did, page.clone()));
             }
         } else if Review::is_review_key(&record.key) {
             let Some(Ok(said)) = Review::read(&record.fact) else { return };
@@ -294,6 +324,19 @@ impl Commit {
     }
 
     fn all(mut self) -> impl Iterator<Item = What> {
+        // A yes to other words writes the page and its approval in the same commit. All of it is one act.
+        let tried: Vec<What> = std::mem::take(&mut self.tried)
+            .into_iter()
+            .map(|(on, did, page)| {
+                let wrote = matches!(did, TryDid::Yes | TryDid::TookBack);
+                let new = self.changed.first().filter(|_| wrote).map(|change| change.at.clone());
+                if wrote {
+                    self.changed.clear();
+                    self.said.clear();
+                }
+                What::Tried { on, did, wrote: new.is_some(), page: new.unwrap_or(page) }
+            })
+            .collect();
         let said_yes = |(_, (act, _)): &(&Dependency, &(Option<Act>, _))| *act == Some(Act::Approve);
         let approved: BTreeSet<Dependency> =
             self.said.iter().filter(said_yes).map(|(about, _)| about.clone()).collect();
@@ -310,7 +353,8 @@ impl Commit {
             let act = act.or_else(|| words.as_ref().map(|_| Act::Comment))?;
             Some(What::Said { about, act, words })
         });
-        self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed).chain(self.views).chain(said)
+        let work = self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed);
+        work.chain(self.views).chain(tried).chain(said)
     }
 }
 
@@ -322,6 +366,7 @@ impl Log {
             What::Changed(all) => self.left(entry.commit, all).take(1).map(|change| &change.at).collect(),
             What::Trashed(all) => all.iter().take(1).map(|change| &change.at).collect(),
             What::Said { about, words, .. } => std::iter::once(about).chain(words).collect(),
+            What::Tried { on, page, .. } => vec![on, page],
         }
     }
 
@@ -373,6 +418,8 @@ impl Log {
             under: None,
             judged: None,
             trashed: false,
+            suggestion: None,
+            tried: None,
             wrote: false,
         };
         Some(match &entry.what {
@@ -443,8 +490,47 @@ impl Log {
                 let pages = vec![about.clone()];
                 JournalEntry { words: cut(words), pages, judged, ..new(Did::Did, title(record)) }
             }
+            What::Tried { on, did, page, wrote } => {
+                let (one, record) = (Suggestion::read(&read(on)?.fact)?, read(page)?);
+                let words = match did {
+                    TryDid::Began => one.why,
+                    // The page says how many results there were, and how many were good.
+                    TryDid::Yes => {
+                        let on = format!("{}@{}", on.key, on.version.0);
+                        let from = record.fact.evidence.iter().find(|from| from.source == on);
+                        from.and_then(|from| from.quote.clone()).unwrap_or_default()
+                    }
+                    TryDid::Withdrew => String::new(),
+                    TryDid::Longer | TryDid::No | TryDid::TookBack => {
+                        one.said.map(|said| said.text).unwrap_or_default()
+                    }
+                };
+                JournalEntry {
+                    words: cut(words),
+                    pages: vec![page.clone()],
+                    suggestion: Some(on.key.clone()),
+                    tried: Some(*did),
+                    wrote: *wrote,
+                    ..new(Did::Did, title(record))
+                }
+            }
         })
     }
+}
+
+/// What this version of a suggestion says that the one before did not. `None` if it only names a result.
+fn did_with(one: &Suggestion, before: Option<&Suggestion>) -> Option<TryDid> {
+    let Some(before) = before else { return Some(TryDid::Began) };
+    if one.withdrawn && !before.withdrawn {
+        return Some(TryDid::Withdrew);
+    }
+    let said = one.said.as_ref().filter(|said| before.said.as_ref() != Some(said))?;
+    Some(match said.act {
+        TryAct::Yes => TryDid::Yes,
+        TryAct::Longer => TryDid::Longer,
+        TryAct::No => TryDid::No,
+        TryAct::TakeBack => TryDid::TookBack,
+    })
 }
 
 /// What a person calls a fact, in this version.

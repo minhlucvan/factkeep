@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
     Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Recipe, Record, Stands, State,
-    Status, Store, StoreError, Task, Tip, Version, Write, mark,
+    Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -13,10 +13,12 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::index::is_below;
 use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
 use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
+use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
@@ -146,6 +148,9 @@ impl<S: Store> Team<S> {
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
+                if is_below(key, Suggestion::SCOPE) {
+                    return wrong(only_through(key));
+                }
                 return wrong(format!(
                     "`{key}` is below `sys/`, which changes only through tasks: use another key"
                 ));

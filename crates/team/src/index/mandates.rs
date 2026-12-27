@@ -79,9 +79,8 @@ impl Index {
     }
 
     /// What a person calls it.
-    fn title(&self, key: &Key) -> String {
-        let name = || key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-        self.pages.get(key).map_or_else(name, |page| page.title.clone())
+    fn title_or_name(&self, key: &Key) -> String {
+        self.title(key).unwrap_or_else(|| key.as_str().rsplit('/').next().unwrap_or_default().to_owned())
     }
 
     /// The facts about which this mandate can have said something, in order. Only the newest answers are known here.
@@ -112,7 +111,7 @@ impl Index {
         found
             .map(|(key, version, ruled)| AcceptedFact {
                 what: Dependency::new(key.clone(), version),
-                title: self.title(key),
+                title: self.title_or_name(key),
                 at: ruled.at,
                 checks: ruled.ruling.checks.clone(),
             })
@@ -163,7 +162,7 @@ impl Index {
             Some(NeedsYes {
                 kind: Wants::Stopped,
                 what: Dependency::new(key.clone(), draft.version),
-                title: self.title(key),
+                title: self.title_or_name(key),
                 by: draft.by.clone(),
                 at: draft.at,
                 task: self.maker(key, draft.version).cloned(),
@@ -210,7 +209,7 @@ impl Index {
             let is_decided = self.decided.get(key).is_some_and(|decision| decision.about == Some(about));
             let sampled = Sampled {
                 what: Dependency::new(key.clone(), about),
-                title: self.title(key),
+                title: self.title_or_name(key),
                 at: ruled.at,
                 mandate: ruled.ruling.mandate.key.clone(),
             };

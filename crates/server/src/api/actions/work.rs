@@ -6,6 +6,7 @@ use axum::Extension;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use factkeep_contract::{At, Dependency, Key, State as TaskState, Store, StoreError, Timestamp};
+use factkeep_review::OnlyPeople;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Line, MandateList, PauseMandate, Push,
@@ -130,8 +131,10 @@ pub(crate) fn take_in(space: &Workspace, who: &Who, push: &Push) -> Result<Pushe
         && let Some(fact) = push.facts.iter().find(more)
     {
         return Err(StoreError::NotAllowed(format!(
-            "your key may only propose, so leave the status of {} out",
-            fact["key"]
+            "your key may only propose, so leave the status of {} out: {} needs {}",
+            fact["key"],
+            OnlyPeople::WriteDecided.words(),
+            OnlyPeople::WriteDecided.needs().words()
         ))
         .into());
     }

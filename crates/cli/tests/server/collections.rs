@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-use crate::client::{Answer, Folder, Server};
+use crate::client::{Answer, Folder, Server, WAIT, until_ready};
 use crate::keys::origin;
 use crate::people::sign_in;
 
@@ -22,7 +22,7 @@ impl<'a> Person<'a> {
     }
 
     fn look(&self, body: &Value) -> Value {
-        self.post("/api/collection", body).is(200).json()
+        until_ready(WAIT, "the collection", || self.post("/api/collection", body)).is(200).json()
     }
 }
 

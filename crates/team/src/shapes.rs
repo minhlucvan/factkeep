@@ -20,6 +20,7 @@ mod mandates;
 mod pages;
 mod playbooks;
 mod spaces;
+mod suggestions;
 
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
@@ -42,6 +43,10 @@ pub use spaces::{
     AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderSoFar, Journal,
     JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember, Today,
     TrialCount, Under, UnderAsk, UnderPage, Wants,
+};
+pub use suggestions::{
+    BeginTry, DecideTry, NameResult, OwnTry, TriedWords, Tries, TriesAsk, TryDid, TryResult, TryShown,
+    Trying, WithdrawTry,
 };
 
 /// What a key allows. Each role may do what the ones before it may.
@@ -444,6 +449,10 @@ pub struct Claimed {
     /// Whether this agent is on trial, so that a person must approve what it gives.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_trial: bool,
+    /// The other words that this agent tries in its own work. No person approved them, and they allow nothing. Renewing
+    /// does not give them again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trying: Option<Trying>,
 }
 
 /// A tip that comes with a task.

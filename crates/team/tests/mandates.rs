@@ -5,11 +5,13 @@ mod common;
 
 use common::{World, after, agent, ana, block_on, done, key, made, new, nothing};
 use factkeep_contract::{
-    Act, At, Expected, Fact, Key, Kind, Mandate, Record, Ruling, Says, Status, StoppedBy, Store, Tally,
-    Version, Write,
+    Act, At, Expected, Fact, Key, Kind, Mandate, Record, Ruling, Says, Status, StoppedBy, Store, Suggestion,
+    Tally, Tried, TryAct, Version, Write,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{AcceptedAsk, NewTask, Push, SeenBy, Who};
+use factkeep_team::shapes::{
+    AcceptedAsk, BeginTry, DecideTry, NameResult, NewTask, Push, SeenBy, Who, WithdrawTry,
+};
 use serde_json::{Value, json};
 
 over_both! {
@@ -38,6 +40,8 @@ over_both! {
     a_mandate_lasts_at_most_a_year
     three_corrections_stop_it
     two_at_one_moment
+    no_mandate_accepts_a_suggestion
+    what_an_agent_makes_while_it_tries_words
 }
 
 const DAY: i64 = 24 * 60;
@@ -623,4 +627,78 @@ fn two_at_one_moment<S: Store>(world: World<S>) {
     assert_eq!((counted.today, counted.over), (20, 20));
     assert_eq!(waits(&world), 20);
     assert!(Mandate::is_place(&key("sys/mandates/tea")));
+}
+
+/// An agent begins to try other words for an approved page, and a mandate covers all that agents write.
+fn tries_words<S: Store>(world: &World<S>) -> Key {
+    give(world, "all", &json!({"covers": {"from": ["agents"]}}));
+    let page = Push { artifacts: vec![made("rules/offer", None, "Write one text.")], ..nothing(None) };
+    world.push(&ana(), &page).unwrap();
+    world.judge("rules/offer", 1, Act::Approve);
+    let ask = BeginTry {
+        page: key("rules/offer"),
+        saw: Version(1),
+        path: None,
+        edits: vec![Tried { old: "Write one text.".into(), new: "Write two texts.".into() }],
+        why: "Ana often asks for a second one.".into(),
+    };
+    block_on(world.team.begin_try(&agent("writer"), &ask)).unwrap().key
+}
+
+/// It lies below `sys/`, and nobody approved its words.
+fn no_mandate_accepts_a_suggestion<S: Store>(world: World<S>) {
+    let on = tries_words(&world);
+    assert!(is_a_suggestion(&on), "{on}");
+    assert!(world.get(Ruling::key(&on).as_str()).is_none(), "no mandate says anything about it");
+    let given = block_on(world.team.mandates(&ana())).unwrap().mandates;
+    assert_eq!((given[0].accepted, given[0].stopped), (0, 0));
+    // One that names their place is given to nobody, or accepts none.
+    let at = "sys/mandates/ideas";
+    let ideas = json!({"covers": {"scope": "sys/suggestions", "from": ["agents"]}});
+    if try_write(&world, &agent("writer"), at, proposed(terms(&ideas))).is_ok() {
+        world.judge(at, 1, Act::Approve);
+    }
+    let withdraw = WithdrawTry { suggestion: on.clone() };
+    block_on(world.team.withdraw_try(&agent("writer"), &withdraw)).unwrap();
+    assert!(world.get(Ruling::key(&on).as_str()).is_none(), "also not its next version");
+    assert_eq!(world.get("rules/offer").unwrap().version, Version(1), "the page stays as it is");
+}
+
+fn is_a_suggestion(key: &Key) -> bool {
+    key.is_within(&Key::parse(Suggestion::SCOPE).unwrap())
+}
+
+/// Its work is an ordinary change, and a mandate looks at that and not at the words behind it. But that no person read it
+/// stays true, so the words still wait until one did.
+fn what_an_agent_makes_while_it_tries_words<S: Store>(world: World<S>) {
+    let on = tries_words(&world);
+    let writer = agent("writer");
+    for number in 1..=3 {
+        let name = format!("offers/{number}");
+        let made = Push { artifacts: vec![made(&name, None, &format!("Text {number}"))], ..nothing(None) };
+        let result = world.push(&writer, &made).unwrap().written.remove(0);
+        assert!(is_accepted(&world, &name));
+        let ask = NameResult { suggestion: on.clone(), result };
+        block_on(world.team.name_result(&writer, &ask)).unwrap();
+    }
+    let yes = || {
+        let now = block_on(world.team.one_try(&ana(), &on)).unwrap();
+        let ask = DecideTry {
+            suggestion: on.clone(),
+            saw: now.what.version,
+            act: TryAct::Yes,
+            page_saw: Some(now.page.version),
+            back: None,
+            text: String::new(),
+            unmoved: now.judged,
+        };
+        block_on(world.team.decide_try(&ana(), &ask))
+    };
+    yes().expect_err("a mandate accepted the results, and no person read them");
+    assert_eq!(world.get("rules/offer").unwrap().version, Version(1));
+    for number in 1..=3 {
+        world.judge(&format!("offers/{number}"), 1, Act::Approve);
+    }
+    yes().unwrap();
+    assert_eq!(world.get("rules/offer").unwrap().version, Version(2));
 }

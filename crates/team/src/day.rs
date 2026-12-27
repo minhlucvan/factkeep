@@ -60,13 +60,18 @@ impl<S: Store> Team<S> {
         let (now, decides) = (self.now(), role(who) >= Role::Approve);
         let (mandates, sample) = self.what_mandates_did(now).await?;
         let sample = if decides { sample } else { Vec::new() };
+        // Before the index is held below.
+        let asked = self.tries_that_ask(who);
         let index = self.index();
         let mut yes = if decides { index.needs_a_person() } else { BTreeMap::new() };
         let mut stopped = if decides { index.stopped() } else { Vec::new() };
         // Each is there once, and the reason of the mandate says more.
         stopped.iter().for_each(|one| drop(yes.remove(&one.what.key)));
         let told = yes.keys().chain(stopped.iter().map(|one| &one.what.key));
-        let apart: BTreeSet<Key> = told.chain(index.accepted_keys()).cloned().collect();
+        let mut apart: BTreeSet<Key> = told.chain(index.accepted_keys()).cloned().collect();
+        // A page that only shows how other words work is no news of its own.
+        apart.extend(index.only_tried());
+        yes.extend(asked);
         let (mut own, mut yes): (Vec<_>, Vec<_>) =
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);

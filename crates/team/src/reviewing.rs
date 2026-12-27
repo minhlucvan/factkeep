@@ -8,7 +8,8 @@ use factkeep_contract::{
     Ruling, State, Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
 use factkeep_core::{
-    Approval, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on, standing, verdicts,
+    Approval, OnlyPeople, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on,
+    standing, verdicts,
 };
 
 use crate::asking::too_long;
@@ -34,7 +35,11 @@ impl<S: Store> Team<S> {
         let Judge { key, saw, act, text, at, unmoved, .. } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version").await?,
-            Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
+            Act::Approve | Act::Refuse => {
+                let is_mandate = Mandate::is_place(&judge.key);
+                let rule = if is_mandate { OnlyPeople::GiveMandate } else { OnlyPeople::Decide };
+                self.may(who, Role::Approve, rule.words())?;
+            }
         }
         let to = placing::to(judge)?;
         too_long(text, "the text")?;
@@ -242,7 +247,7 @@ impl<S: Store> Team<S> {
     ///
     /// The person writes that version, so it repeats only what a person said.
     pub async fn settle(&self, who: &Who, comment: &Key) -> Result<Dependency, Error> {
-        self.may(who, Role::Approve, "settling a comment")?;
+        self.may(who, Role::Approve, OnlyPeople::Settle.words())?;
         for _ in 0..ROUNDS {
             let versions = self.store().history(std::slice::from_ref(comment), At::Latest).await?.pop();
             let versions = versions.unwrap_or_default();

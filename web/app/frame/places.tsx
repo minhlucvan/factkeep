@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { Places as Answer, Page as PageShown, PageAt } from "../../client/shapes.ts";
 import { Deep, Row } from "../../design/row.tsx";
-import { lookOf } from "../looks.ts";
+import { LOOKS, lookOf } from "../looks.ts";
 import { belowOf, besidesOf, FAVOURITES, folderAddress, pageOf, placeIn, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, whyOf } from "../words.ts";
@@ -17,9 +17,13 @@ export const addressOf = (key: string, page: { opens: boolean } | null): string 
 const COMPANY = "handbook";
 /** What everybody and every agent can do. */
 const SKILLS = "skills";
+/** What people want from agents. Its page is a list of its own, which leads to all that lies here. */
+const POLICIES = "policies";
 /** What is no page of the space: "Company" and "Skills" have a place of their own at the side, and agents stand under
  * "People and agents". */
-export const isApart = (key: string): boolean => key === COMPANY || key === SKILLS || key === "agents";
+export const isApart = (key: string): boolean => [COMPANY, POLICIES, SKILLS, "agents"].includes(key);
+/** Where the way at the top leads for a place above. */
+export const wayTo = (key: string): string => (key === POLICIES ? "/trust" : folderAddress(key));
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */
@@ -141,16 +145,22 @@ export function Skills() {
   return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={place.query.get("in") === SKILLS} />;
 }
 
+/** What holds for everybody: the handbook, as soon as there is one, and the policies with what always needs a person. */
 export function Handbook() {
+  const { place, link } = useGoing();
   const { value } = useAnswer<Answer>(placesIn(""));
   const one = value?.places.find(({ key }) => key === COMPANY);
-  if (!one || !value) return null;
+  const here = placeIn(place.path, place.query);
+  if (!value) return null;
   return (
     <>
       <h2>Company</h2>
-      <ul>
-        <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
-      </ul>
+      {one && (
+        <ul>
+          <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
+        </ul>
+      )}
+      <Row look={LOOKS.trust} name="Policies" {...link("/trust")} isHere={place.path === "/trust" || here === POLICIES || (here?.startsWith(`${POLICIES}/`) ?? false)} />
     </>
   );
 }

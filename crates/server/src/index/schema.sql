@@ -27,8 +27,10 @@ CREATE TABLE things (
     title TEXT,
     -- What lists say, as JSON. Nothing for what no list shows.
     small TEXT,
-    -- Who approved it, as JSON.
-    yes TEXT
+    -- Who approved it last, and which version, as JSON.
+    yes TEXT,
+    -- Whether a person refused this version. That takes no yes to an earlier one away.
+    refused INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE INDEX things_by_key ON things (key);
 CREATE INDEX things_by_heard ON things (heard);
@@ -75,6 +77,15 @@ CREATE TABLE terms (id INTEGER PRIMARY KEY, word TEXT NOT NULL UNIQUE) STRICT;
 CREATE VIRTUAL TABLE inside USING fts5 (
     word, content = 'terms', content_rowid = 'id', tokenize = 'trigram case_sensitive 1'
 );
+
+-- What a fact says and who wrote it, as whoever finds facts over MCP compares them. Only for those that a list of facts
+-- shows, so also for what is no page, and not for the trash.
+CREATE TABLE says (
+    thing INTEGER PRIMARY KEY REFERENCES things (id),
+    -- A list of names, as JSON.
+    writers TEXT NOT NULL,
+    says TEXT NOT NULL
+) STRICT;
 
 -- What nobody can read, and why.
 CREATE TABLE unreadable (

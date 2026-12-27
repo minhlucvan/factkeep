@@ -115,6 +115,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/describe-properties/proposal|describe-properties]]
 - [[changes/find-and-explore/proposal|find-and-explore]]
+- [[changes/give-an-agent-its-page/proposal|give-an-agent-its-page]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
@@ -124,6 +125,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
 - [[changes/save-the-index/proposal|save-the-index]]
+- [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
+- [[changes/try-something-better/proposal|try-something-better]]
 
 <!-- auto:end -->

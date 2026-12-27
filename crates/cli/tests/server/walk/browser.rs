@@ -215,14 +215,25 @@ impl Browser {
     }
 
     pub fn call(&mut self, method: &str, given: &Value) -> Value {
+        self.ask(method, given).unwrap_or_else(|error| panic!("{method}: {error}"))
+    }
+
+    /// The address where the browser is. None while one page goes and the next one comes.
+    pub fn address(&mut self) -> Option<String> {
+        let past = self.ask("Page.getNavigationHistory", &json!({})).ok()?;
+        let at = usize::try_from(past["currentIndex"].as_u64()?).ok()?;
+        past["entries"][at]["url"].as_str().map(str::to_owned)
+    }
+
+    fn ask(&mut self, method: &str, given: &Value) -> Result<Value, Value> {
         self.asked += 1;
         let ask = json!({"id": self.asked, "method": method, "params": given}).to_string();
         self.line.write_all(&frame(ask.as_bytes())).unwrap();
         loop {
             let mut said: Value = serde_json::from_slice(&message(&mut self.line)).unwrap();
             if said["id"] == self.asked {
-                assert!(said["error"].is_null(), "{method}: {}", said["error"]);
-                return said["result"].take();
+                let error = said["error"].take();
+                return if error.is_null() { Ok(said["result"].take()) } else { Err(error) };
             }
         }
     }
