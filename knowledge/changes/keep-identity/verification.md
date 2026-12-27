@@ -133,6 +133,14 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 - `docs/commands.md` and `docs/for-agents.md` showed facts without an id, and the new code `moved` was not in the list of errors. Both are there now. The four signs of an id that come from its date are not compared, like the date.
 - Eight tests compare a scope with its copy in another store. They left out the commit, because a copy has its own. An id is made from that commit, so they leave it out too.
 
+After that, `cargo xtask verify` on the same commit but for this paragraph:
+
+```text
+2152 passed, 0 failed, 359 ignored
+Totals: 35 passed, 0 failed (35 items)
+verify passed
+```
+
 ## Not run
 
 - No app and no command moves a fact yet. That is part 4.
