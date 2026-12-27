@@ -14,7 +14,7 @@ Each task is one sitting: the failing test first and its red output kept, then g
 - [ ] 1.2 The id from commit, time and first address. Failing test: one more fact in the first commit changes no other id. File: `crates/contract/src/address.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.3 Whose a comment, a decision and a link of an earlier program is, and an old version with `trashed` as an entry. Failing test: `plan` moved, and a new `plan` stands there. File: `crates/contract/src/tree.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.4 The shapes of design 3: `Entry`, `Place`, entries in a commit and in `Changed`, `since` and `trashed` of a record, "nothing moved since", what `scan` can be asked for, the id in a link, ids from outside for a copy. Old forms stay until 3.6. Files: `crates/contract/src/{store,fact,wire,changed,lib}.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.5 When a yes counts in a place with power, from a key and its `since`. Failing test: `power.py` in Rust, and each of the two other rules as a break. Files: `crates/core/src/{power,scopes}.rs`, `crates/core/src/artifact/standing.rs`. `cargo test -p factkeep-core`
+- [ ] 1.5 When a yes counts in a place with power, from a key and its `since`. Failing test: `power.py` in Rust, and each of the two other rules as a break. `types/` at the top is a place with power. Files: `crates/core/src/{power,scopes}.rs`, `crates/core/src/artifact/standing.rs`. `cargo test -p factkeep-core`
 
 ## 2. The shared suite and the stores
 
@@ -28,10 +28,10 @@ Each task is one sitting: the failing test first and its red output kept, then g
 ## 3. What hangs on an item names its id
 
 - [ ] 3.1 Links, staleness and past views by id. The code that asks which page a link means goes away. Files: `crates/core/src/{sources,staleness,past,surface}.rs`. `cargo test -p factkeep-core`
-- [ ] 3.2 Comments, decisions, seals and views by id. Nothing is carried along any more. Files: `crates/contract/src/{review,collection}.rs`, `crates/review/src/{desk,act,view,seal}.rs`, `crates/app/src/{moving,change,load}.rs`. `cargo test -p factkeep-review -p factkeep-app`
+- [ ] 3.2 Comments, decisions, seals and views by id. Nothing is carried along any more. Files: `crates/contract/src/{artifact,collection}.rs`, `crates/review/src/{desk,act,view,seal}.rs`, `crates/app/src/{moving,change,load}.rs`. `cargo test -p factkeep-review -p factkeep-app`
 - [ ] 3.3 Tasks, locks and scopes by id, and one `Tree` in the team. Files: `crates/team/src/{index,index/names,moving,placing,claiming,pushing,writing}.rs`. `cargo test -p factkeep-team`
 - [ ] 3.4 A move goes around no rule, with the roles of today: both places, power on the way and below, a page that a task holds, and a folder that moves in the same moment as a write or a yes. It must be there at gate A, else renaming a folder to `playbooks` makes rules. Files: `crates/team/src/{moving,writing,reviewing}.rs`, `crates/team/tests/{moving,between}.rs`. `cargo test -p factkeep-team`
-- [ ] 3.5 The wish of an agent to put something approved into the trash, and what an agent does not bring back. Files: `crates/contract/src/review.rs`, `crates/review/src/{act,view}.rs`, `crates/team/src/{editing,journal}.rs`, `crates/server/src/trash.rs`. `cargo test -p factkeep-review -p factkeep-team`
+- [ ] 3.5 The wish of an agent to put something approved into the trash, and what an agent does not bring back. Files: `crates/contract/src/{artifact,reserved}.rs`, `crates/review/src/{act,view}.rs`, `crates/team/src/{editing,journal}.rs`, `crates/server/src/trash.rs`. `cargo test -p factkeep-review -p factkeep-team`
 - [ ] 3.6 The copy of a scope keeps ids, follows a folder in, out and back, and the folders above. It reads the shapes that go away in 3.7. Files: `crates/app/src/{edge,replay}.rs`, `crates/app/tests/edge.rs`. `cargo test -p factkeep-app --test edge`
 - [ ] 3.7 `moves.rs`, `anew` with its versions, and the field `trashed` go away. Files of a folder on a computer still follow a page that moved. The check `page links` becomes one that no code keeps an address. Files: `crates/contract/src/{moves,address,artifact}.rs`, `crates/conformance/src/moving.rs`, `crates/sync/src/moving.rs`, `xtask/src/links.rs`. `cargo xtask check`
 
@@ -41,20 +41,20 @@ By the owner of `save-the-index`, with the forms of 1.4. Details in `one-tree/IN
 
 - [ ] 4.1 Lines by item, with the address as a copy and its words in a table of their own. An entry, the yeses and `upto` in one transaction. The proof holds a record and an entry. Files: `crates/server/src/index`. `cargo test -p factkeep-server`
 - [ ] 4.2 Lists, search, counts and trash follow an entry, folders without a page are in them, and an old address in a link leads on. Files: `crates/server/src/{listing,trash,holds,editor}.rs`. `cargo test -p factkeep-server`
-- [ ] 4.3 One entry is one piece of news with both addresses, for the app and each program that listens. Favourites and what was seen by id. Files: `crates/server/src/{kept,workspace,routes}.rs`, `crates/server/web`. `cargo test -p factkeep --test server`
+- [ ] 4.3 One entry is one piece of news with both addresses, for the app and each program that listens. Favourites and what was seen by id. Files: `crates/server/src/{kept,workspace,routes}.rs`, `crates/server/page`, `web/client`. `cargo test -p factkeep --test server`
 
 **Gate A.** Step 8 without 8.8, with 10,000 random worlds. Then the lead merges 1 to 4.
 
 ## 5. Rights
 
 - [ ] 5.1 The fact of a right, and what someone may do at an address, asked at `Guarded::commit`. Files: new `crates/contract/src/access.rs`, new `crates/team/src/access.rs`, `crates/team/src/team.rs`, `crates/server/src/{workspace,routes}.rs`. `cargo test -p factkeep-team`
-- [ ] 5.2 A move and rights: it says before who may write after it, and an agent makes none that changes that. Attacks over the command line, HTTP, MCP and the calls of a store. Files: `crates/team/src/{writing,moving}.rs`, `crates/cli/tests/server/attacks.rs`. `cargo test -p factkeep --test server`
+- [ ] 5.2 A move and rights: it says before who may write after it, and an agent makes none that changes that. It says too which pages get another type, after the rule for that is there (by `mcp-server`, step 1). Attacks over the command line, HTTP, MCP and the calls of a store. Files: `crates/team/src/{writing,moving}.rs`, `crates/cli/tests/server/attacks.rs`. `cargo test -p factkeep --test server`
 - [ ] 5.3 **After a yes of the owner in words, see the open question. It can be left out.** An agent moves a page with a yes in an ordinary place, and a new page says which approved one stood there. Files: `crates/team/src/moving.rs`, `crates/review/src/view.rs`, `crates/cli/tests/server/attacks.rs`. `cargo test -p factkeep-team -p factkeep-review`
 
 ## 6. What people and agents use
 
 - [ ] 6.1 The commands and the actions: move, trash, bring back, shortcut, give and take a right, each with a dry run. Files: `crates/cli/src/{args,show}.rs`, `crates/server/src/api`, `docs/commands.md`. `cargo test -p factkeep`
-- [ ] 6.2 The app: a move by dragging and by the menu, a shortcut, the trash of a folder, who may do what in a folder, and one yes for all below after showing them. After `build-the-app-on-a-client` has its lists. Files: `crates/server/web`. The walks
+- [ ] 6.2 The app: a move by dragging and by the menu, a shortcut, the trash of a folder, who may do what in a folder, and one yes for all below after showing them. After `build-the-app-on-a-client` has its lists. Files: `web`. The walks
 
 ## 7. Folders on a computer
 

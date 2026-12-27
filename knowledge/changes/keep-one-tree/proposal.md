@@ -46,3 +46,4 @@ The owner asked for something like Linux: folders, links, rights on folders and 
 - A rule that denies. Rights only add.
 - A move from one space to another.
 - Merging two folders by one move.
+- Types, properties and relations. They have a change of their own. A type is an ordinary item below `types/` and needs nothing new in a store.

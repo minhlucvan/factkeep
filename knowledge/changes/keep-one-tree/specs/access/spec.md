@@ -22,12 +22,17 @@ A right MUST NOT be given by someone who does not have it at that item. An agent
 - **THEN** each is refused, and nothing changed
 
 ### Requirement: A move tells what it changes
-A move SHALL say before it is done who may write there by it, who no longer may, and which pages need a new yes. An agent MUST NOT make a move that changes who may write.
+A move SHALL say before it is done who may write there by it, who no longer may, which pages need a new yes, and which pages get another type or lose theirs. It MUST NOT write into a page because of this. An agent MUST NOT make a move that changes who may write.
 
 #### Scenario: A folder would go to other people
 - **GIVEN** `teas`, where a member may write, and `archive`, where they may not
 - **WHEN** someone asks to move `teas` into `archive`
 - **THEN** a dry run names that member. An agent is refused, and a person can do it
+
+#### Scenario: A folder gets another type
+- **GIVEN** `teas` with 40 pages, of which 3 name their type themselves, in a folder that says that its pages are products
+- **WHEN** someone asks to move `teas` into a folder that says that its pages are events
+- **THEN** a dry run says that 37 pages become events. After the move no page has a new version, each value is as it was written, and each yes stays
 
 #### Scenario: A right goes with its folder
 - **GIVEN** a right on `teas`

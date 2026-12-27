@@ -135,6 +135,8 @@ The nearest one is wrong: if `sales` moves into the handbook, `sales/tips` would
 
 A move needs the right to approve if the item has power before or after it, or if something below it has. For the second, a list of the few names with power is enough.
 
+`types/` at the top of a space is such a place too, because agents work by the words of a type. It is only at the top, like the handbook: a folder `types` further down is an ordinary one.
+
 ## 9. Rights
 
 A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, the words of the roles we have. So it has versions, a date and an author, and no store learns anything new. It holds for the item and all below.
@@ -145,6 +147,19 @@ A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, th
 - One check at a folder is enough for all below, except for power and for a page that a task holds. Both are few and are looked up.
 
 **Rejected:** a rule that denies. Then the order of rules counts, and a right cannot be read off one line.
+
+**A move and types.** What a page is comes from its own word, else from the nearest folder that names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after.
+
+A move writes no type into a page. That would be a new version for each page of a folder, and would end every yes in it. The offer to write it is a step of its own, which says this.
+
+**Who writes which file.** Types and properties belong to the change of `mcp-server`, the tree to this one:
+
+| This change | The change for types | Both |
+| --- | --- | --- |
+| `contract`: `tree.rs`, `access.rs`, `address.rs`, `moves.rs`, `changed.rs`, `store.rs`, `fact.rs`, `wire.rs`, `reserved.rs`, `artifact.rs` | `contract`: `property.rs`, `rules.rs`, what is new for types and ties | `contract`: `lib.rs`, one line each. `collection.rs`: this change only gives a view the id of its item, in 3.2. All else there is for types |
+| `core`: `power.rs`, `scopes.rs`, `sources.rs`, `staleness.rs`, `past.rs`, `surface.rs`, `artifact/standing.rs` | `core`: `fields.rs`, `hints.rs`, `shape.rs`, `collections.rs`, `nearest.rs`, what is new for types and ties | `core`: `lib.rs`, one line each |
+
+Whoever needs a change in a file of the other one asks for it.
 
 ## 10. The stores
 

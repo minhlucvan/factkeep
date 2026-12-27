@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Power needs a yes in its place
-A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin and an agent. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest folder that gives power. Until then the page MUST have no more effect than one that nobody approved.
+A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest folder that gives power. Until then the page MUST have no more effect than one that nobody approved.
 
 #### Scenario: A folder becomes a place with power
 - **GIVEN** a folder `drafts` with approved pages
@@ -28,6 +28,11 @@ A place gives power if agents work by what stands there: the handbook, a page th
 #### Scenario: A rule moves to a wider scope
 - **WHEN** the page that says how work is done in `sales` moves to the top of the space
 - **THEN** it waits for a new yes, and no agent works by it before
+
+#### Scenario: A page moves among the types
+- **GIVEN** an approved page outside `types/`
+- **WHEN** a person moves it to `types/product`
+- **THEN** it waits for a new yes, and until then its words are shown as proposed. A page at `teas/types/green` keeps its yes, because only the top of the space has types
 
 #### Scenario: A page leaves such a place
 - **WHEN** a person moves an approved page out of the handbook
