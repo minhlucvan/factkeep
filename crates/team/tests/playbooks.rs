@@ -330,7 +330,7 @@ fn is_not_ready<T: std::fmt::Debug>(claimed: Result<T, Error>, words: &str) {
 /// Scenario: page-questions: A step of a playbook gives a page
 fn a_step_gives_its_page_where_the_playbook_says<S: Store>(world: World<S>) {
     let office = selling(world);
-    let member = SetMember { agent: writer().name, stands: Stands::Trial { results: 5 } };
+    let member = SetMember { agent: writer().name, stands: Some(Stands::Trial { results: 5 }), undo: None };
     block_on(office.world.team.set_member(&ana(), &member)).unwrap();
     let run = office.offered();
     let page = office.world.get(OFFER).unwrap();

@@ -8,12 +8,12 @@ use factkeep_contract::{
 use factkeep_core::{Approval, OnlyPeople, Standing, about, approval, artifacts, standing};
 use serde_json::Value;
 
-use crate::Error;
 use crate::asking::is_agent;
 use crate::index::by_a_person;
 use crate::querying::folder_of;
 use crate::shapes::{AgentLine, AgentList, Role, SetMember, Who};
 use crate::team::{ROUNDS, Team};
+use crate::{Error, Moved};
 
 /// The most results that one trial can have.
 const MOST_RESULTS: u32 = 100;
@@ -52,13 +52,14 @@ impl<S: Store> Team<S> {
         Ok(AgentList { agents })
     }
 
-    /// Takes an agent into the team, puts it on trial, or takes it out. Needs `approve`.
+    /// Takes an agent into the team, puts it on trial, or takes it out, or takes the newest decision about that back.
+    /// Needs `approve`.
     pub async fn set_member(&self, who: &Who, ask: &SetMember) -> Result<AgentLine, Error> {
         self.may(who, Role::Approve, OnlyPeople::PlaceAgent.words())?;
         let place = Member::key(&ask.agent).filter(|_| is_an_agent(&ask.agent)).ok_or_else(|| {
             Error::Invalid(format!("`{}` is no agent: name one such as `agents/writer`", ask.agent))
         })?;
-        if let Stands::Trial { results } = ask.stands
+        if let Some(Stands::Trial { results }) = ask.stands
             && !(1..=MOST_RESULTS).contains(&results)
         {
             return Err(Error::Invalid(format!(
@@ -69,7 +70,17 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             self.refresh().await?;
             let version = self.index().member(&ask.agent).map(|(version, _)| version);
-            let member = Member { stands: ask.stands, by: who.name.to_string(), at: self.now() };
+            let (stands, at) = match (ask.stands, ask.undo) {
+                (Some(stands), None) => (stands, self.now()),
+                (None, Some(undone)) => self.before(&place, version, undone).await?,
+                _ => {
+                    return Err(Error::Invalid(
+                        "say either how the agent stands with `stands`, or which decision to take back with `undo`"
+                            .into(),
+                    ));
+                }
+            };
+            let member = Member { stands, by: who.name.to_string(), at };
             let write = Write::new(place.clone(), member.fact());
             let expected = Expected { key: place.clone(), version };
             if self.commit(who, vec![write], vec![expected]).await?.is_some() {
@@ -78,6 +89,29 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// How an agent stood before its newest decision, and since when. A trial counts from there, so its count goes on by
+    /// itself.
+    async fn before(
+        &self,
+        place: &Key,
+        now: Option<Version>,
+        undone: Version,
+    ) -> Result<(Stands, Timestamp), Error> {
+        if now != Some(undone) {
+            return Err(Error::Conflict(vec![Moved { key: place.clone(), saw: Some(undone), now }]));
+        }
+        let versions = self.history(std::slice::from_ref(place)).await?.pop().unwrap_or_default();
+        let earlier = versions.iter().rev().find(|record| record.version < undone);
+        let earlier = earlier.and_then(|record| Member::read(&record.fact)).ok_or_else(|| {
+            Error::Invalid(
+                "this is the first decision about the agent, so there is none to go back to: say with `stands` how it \
+                 stands from now on"
+                    .into(),
+            )
+        })?;
+        Ok((earlier.stands, earlier.at))
     }
 
     /// Whether this caller may send files, before they are part of anything. Needs `work`.
@@ -102,6 +136,7 @@ impl<S: Store> Team<S> {
             seat: book.shown,
             job: book.job,
             stands,
+            decided: member.map(|(version, _)| version),
             trial,
             heard_at: None,
             quiet: false,

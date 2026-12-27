@@ -919,7 +919,8 @@ fn a_trial_and_a_first_page_never_cross() {
             block_on(team.push(&two(), &push)).unwrap();
         },
         |world, _| {
-            let trial = SetMember { agent: two().name, stands: Stands::Trial { results: 5 } };
+            let trial =
+                SetMember { agent: two().name, stands: Some(Stands::Trial { results: 5 }), undo: None };
             block_on(world.team.set_member(&common::ana(), &trial)).unwrap();
         },
         |world, held| {
@@ -940,7 +941,7 @@ fn a_trial_and_a_first_page_never_cross() {
             assert!(matches!(pushed, Ok(_) | Err(Error::Out(_))), "{pushed:?}");
         },
         |world, _| {
-            let out = SetMember { agent: two().name, stands: Stands::Out };
+            let out = SetMember { agent: two().name, stands: Some(Stands::Out), undo: None };
             block_on(world.team.set_member(&common::ana(), &out)).unwrap();
         },
         |world, _| assert!(world.get("shop/offer").is_none(), "one that is out wrote a page"),

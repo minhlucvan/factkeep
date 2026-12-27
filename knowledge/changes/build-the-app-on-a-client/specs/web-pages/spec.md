@@ -23,10 +23,10 @@ The page of an agent SHALL show the whole handbook as its text. How to start the
 - **WHEN** a person who may approve presses "Let it go", and then "Undo"
 - **THEN** after the first they are at the list of people and agents, and the agent gets no work. After the second it is in the team again, and they are on its page
 
-#### Scenario: An undo would cost good results
+#### Scenario: An undo keeps good results
 - **GIVEN** an agent on trial with one good result
-- **WHEN** a person decides anew about it
-- **THEN** the sentence with "Undo" says that its good results are counted from 0 again after an undo. Without a good result it does not say so
+- **WHEN** a person decides anew about it, and then presses "Undo"
+- **THEN** it is on trial as before, and its good result still counts
 
 #### Scenario: Someone else was faster
 - **GIVEN** an agent that a person has just let go

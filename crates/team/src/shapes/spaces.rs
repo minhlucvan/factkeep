@@ -137,14 +137,21 @@ pub struct CloseQuestion {
     pub saw: Version,
 }
 
-/// Says how an agent stands in the team. Needs `approve`.
+/// Says how an agent stands in the team, or takes the newest decision about that back. Needs `approve`.
+///
+/// Exactly one of `stands` and `undo` is there.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetMember {
     /// The agent.
     pub agent: Key,
-    /// In the team, on trial, or out.
-    pub stands: Stands,
+    /// In the team, on trial, or out. A trial begins anew with this, and its count at zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands: Option<Stands>,
+    /// The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest
+    /// one. The agent stands as before it, and a trial counts on from where it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<Version>,
 }
 
 /// The agents of a team, by key.
@@ -173,6 +180,9 @@ pub struct AgentLine {
     pub job: Option<String>,
     /// How it stands.
     pub stands: Stands,
+    /// The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided: Option<Version>,
     /// How its results did since the trial began.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trial: Option<TrialCount>,

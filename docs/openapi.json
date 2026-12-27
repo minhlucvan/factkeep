@@ -80,6 +80,17 @@
             "description": "Whether it has only a key that someone made by hand, so that nobody stands behind it.",
             "type": "boolean"
           },
+          "decided": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team."
+          },
           "heard_at": {
             "anyOf": [
               {
@@ -3658,6 +3669,17 @@
             "$ref": "#/components/schemas/CommitId",
             "description": "The newest commit of the space. What this action wrote is in it or before it."
           },
+          "decided": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team."
+          },
           "heard_at": {
             "anyOf": [
               {
@@ -4231,6 +4253,13 @@
             "$ref": "#/components/schemas/CommitId",
             "description": "The newest commit of the space. What this action wrote is in it or before it."
           },
+          "earlier": {
+            "description": "What to know before somebody gets it, if this name had a key before.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "key": {
             "$ref": "#/components/schemas/KeyLine"
           },
@@ -4609,6 +4638,17 @@
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "Where it stands now."
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LockedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who locked the page, if an agent wrote it all the same. Nothing is refused for it: tell a person about the change,\nor take it back if nobody asked for it."
           },
           "version": {
             "$ref": "#/components/schemas/Version",
@@ -12360,20 +12400,37 @@
       },
       "SetMember": {
         "additionalProperties": false,
-        "description": "Says how an agent stands in the team. Needs `approve`.",
+        "description": "Says how an agent stands in the team, or takes the newest decision about that back. Needs `approve`.\n\nExactly one of `stands` and `undo` is there.",
         "properties": {
           "agent": {
             "$ref": "#/components/schemas/Key",
             "description": "The agent."
           },
           "stands": {
-            "$ref": "#/components/schemas/Stands",
-            "description": "In the team, on trial, or out."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stands"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the team, on trial, or out. A trial begins anew with this, and its count at zero."
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest\none. The agent stands as before it, and a trial counts on from where it was."
           }
         },
         "required": [
-          "agent",
-          "stands"
+          "agent"
         ],
         "type": "object"
       },
@@ -19096,7 +19153,7 @@
             ]
           }
         },
-        "summary": "Says how an agent stands: in the team, on trial, or out.",
+        "summary": "Says how an agent stands: in the team, on trial, or out. Or takes the newest decision about that back.",
         "x-role": "approve"
       }
     },

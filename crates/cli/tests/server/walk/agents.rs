@@ -249,6 +249,7 @@ fn a_handbook_is_the_text_of_its_page() {
 }
 
 /// Scenario: web-pages: An agent is let go by mistake
+/// Scenario: web-pages: An undo keeps good results
 /// A trial, its end, letting go and taking back. All of it counts at once, and has "Undo". The keyboard is never lost.
 #[test]
 #[ignore = "it needs a browser"]
@@ -290,8 +291,16 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.tab_to("Read five more");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('#try').innerText.includes('0 of 5 good')");
-    // One was good, and an undo would count from 0. That is said before anyone presses it.
-    tab.until(&format!("{TOAST}?.includes('its good results are counted from 0 again')"));
+    // One was good, and it still counts after an undo.
+    tab.until(&format!("{TOAST}?.startsWith('writer is on trial. Its next 5 results')"));
+    tab.run("document.querySelector('.toast button').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('#try').innerText.includes('1 of 1 good')");
+    assert_eq!(stands(&tab), json!({"trial": {"results": 1}}));
+    tab.run("document.querySelector('#scroll').focus()");
+    tab.tab_to("Read five more");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('#try').innerText.includes('0 of 5 good')");
 
     tab.run(
         "document.querySelector('#try details').open = true; document.querySelector('#try summary').focus()",
@@ -301,7 +310,6 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.until("!document.querySelector('#try')");
     assert_eq!(stands(&tab), json!("team"));
     tab.until(&format!("{TOAST}?.startsWith('writer is in the team.')"));
-    assert_eq!(tab.run(&format!("{TOAST}.includes('counted from 0')")), false, "none was good yet");
 
     // Letting it go counts at once, and "Undo" takes it back.
     from_the_menu(&mut tab, "Let it go");
