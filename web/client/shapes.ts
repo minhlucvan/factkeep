@@ -30,8 +30,27 @@ export type NewsEvent =
 /** `POST /v1/ask/news`. `GET /v1/news` tells the same events. */
 export type NewsTold = { events: NewsEvent[]; mark: string };
 
-/** `GET /api/activity`, of which only `upto` is in use. */
-export type Head = { changed: unknown[]; since: Commit; total: number; upto: Commit };
+/** The last change of one thing, whatever it is. */
+export type ChangedThing = {
+  id?: string;
+  key: string;
+  version: number;
+  commit: Commit;
+  status: string;
+  at: string;
+  by: { agent?: string; person?: string; session?: string };
+  is: "task" | "review" | "artifact" | "fact";
+  title?: string | null;
+  /** How a task stands. */
+  state?: "open" | "claimed" | "waiting" | "done" | "dropped";
+  act?: "approve" | "refuse" | "comment";
+  /** What a decision is about. */
+  of?: { key: string; version: number } | null;
+  words?: string | null;
+};
+
+/** `GET /api/activity` */
+export type Head = { changed: ChangedThing[]; since: Commit; total: number; upto: Commit };
 
 /** `GET /v1/me` */
 export type Me = {
@@ -48,6 +67,11 @@ export type Me = {
   protocol: number;
 };
 
+/** One part of a text, as the editor holds it, a document of ProseMirror. */
+export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Doc[] };
+/** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
+export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
+
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
 export type Page = {
   key: string;
@@ -60,14 +84,16 @@ export type Page = {
   /** Whether this person may change it. */
   writes: boolean;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
-  doc: unknown;
-  links: unknown;
+  /** Left out if it cannot be read as one. */
+  doc?: Doc;
+  links: Record<string, LeadsTo>;
   from_file: unknown;
   history: unknown;
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
   standing?: unknown;
-  waits?: unknown;
+  /** Whether it needs the yes of a person. */
+  waits?: boolean;
   may_approve?: unknown;
   fields?: unknown;
   values?: unknown;
@@ -109,21 +135,23 @@ export type Agents = {
   }[];
 };
 
-/** `GET /api/agents`, of which only what each works on is in use. */
+/** `GET /api/agents`: which versions each has, what it works on, and who looks after it. */
 export type AtWork = {
   agents: {
     key: string;
-    works: { task: string; title: string; instance: string; until: string; agent: unknown }[];
+    works: { task: string; title: string; instance: string; until: string; agent: { key: string; version: number } | null }[];
     works_total: number;
     title?: string | null;
-    version?: unknown;
-    standing?: unknown;
-    approved?: unknown;
+    /** Nothing, if it has a key and no page of its own. */
+    version?: number;
+    standing?: string | null;
+    approved?: number | null;
     recorded_at?: unknown;
-    taken_back?: unknown;
+    /** A person took every yes back. */
+    taken_back?: boolean;
     /** The person who logged it in. */
     owner: string | null;
-    by_hand: unknown;
+    by_hand: boolean;
   }[];
   more: boolean;
 };
@@ -145,10 +173,48 @@ export type Block = { n?: number | null; text: string; marks: Mark[] } & (
   | { shape: "code"; problem?: string | null }
   | { shape: "table"; heading: string | null; columns: string[]; rows: string[][] }
   | { shape: "chart"; label: string; value: string; table: number; points: [string, number][]; line: boolean }
-);
+) &
+  Partial<Changes>;
+
+/** A part of a text, from one place in it to another. */
+export type Part = [from: number, to: number];
+/** What became of a block since an older version, as the server compared the two. One that is the same says nothing. */
+export type Changes = {
+  change: "new" | "gone" | "changed";
+  /** Of a text: what is new in it, and how it was with what is gone from it. */
+  ins: Part[];
+  was: { text: string; marks: Mark[]; del: Part[] };
+  /** Of a table: each cell that changed by its row and column, with what stood there. */
+  cells: [row: number, column: number, was: string][];
+  new_rows: number[];
+  gone_rows: string[][];
+  new_columns: number[];
+  gone_columns: string[];
+  reordered: string | null;
+  /** Of a chart. */
+  other_table: boolean;
+  drawn_before: string | null;
+};
+/** What a comparison of two versions says, in the answer about a page and in that about a file of one. */
+export type Comparison = {
+  blocks?: Block[] | null;
+  /** Why not everything that changed has a mark. */
+  not_compared?: string | null;
+  /** What the source says and the blocks do not. */
+  left_out?: string[] | null;
+  /** What changed besides the text. */
+  also?: { name: string; was: string; now: string }[] | null;
+  /** The first lines that changed in the source of a page that is drawn in a frame. */
+  source?: { lines: Block[]; total: number } | null;
+  too_large?: boolean | number | null;
+  /** Of a file: what became of all of it. */
+  change?: Changes["change"] | null;
+  /** The older version. Without one, nothing was compared. */
+  since?: number | null;
+};
 
 /** `GET /v1/page/file`: one file of a page that is a folder. `left_out` is what the source says and the blocks do not. */
-export type TextFile = { path: string; show: string; size?: number; too_large?: boolean; left_out?: string[]; blocks?: Block[]; change?: unknown; source?: unknown; not_compared?: unknown };
+export type TextFile = { path: string; show: string; size?: number; too_large?: boolean; left_out?: string[]; blocks?: Block[] } & Pick<Comparison, "change" | "source" | "not_compared">;
 
 /** `POST /v1/do/key.add`: a key for a person. `secret` stands only here. */
 export type KeyMade = { secret: string };
@@ -190,8 +256,11 @@ export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
 
+/** What changed in one page: at most three values, how many more, and whether the title or the text is another. */
+export type ChangedPage = { values: { name: string; was: Held; now: Held }[]; more: number; text: boolean };
+
 export type NewsLine = Named & { at: string } & (
-    | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean }
+    | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean; changed?: ChangedPage }
     | { kind: "folder"; folder: string; pages: number; changed?: number; trashed?: number }
     | { kind: "answer"; page: PageAt; question: string; by?: string | null }
   );
@@ -200,7 +269,7 @@ export type NewsLine = Named & { at: string } & (
 export type Today = { yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
-export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean };
+export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
 
 /** `/v1/journal`: a part of it, the newest first. */
 export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
@@ -257,6 +326,40 @@ export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: 
 export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
 export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; held?: unknown };
 
+/** What the values of a property are. */
+export type Kind = "words" | "number" | "date" | "check" | "choice" | "many" | "page" | "status" | "date_time" | "who" | "file";
+/** A property in a collection. `name` is its word in the pages, and `called` what people call it. */
+export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number };
+/** Who approved a page. `look` says that something changed since. */
+export type Checked = { by?: string | null; at: string; look: boolean; no_yes: boolean };
+/** A page in a collection. `both` has the properties for which it has two words that say different things. */
+export type RowOf = Omit<Listed, "checked"> & { key: string; checked?: Checked; fields: Record<string, Held>; both?: Record<string, { name: string; held: Held }[]>; unfit?: string[] };
+export type RowGroup = { name: string | null; count: number; rows: RowOf[]; next?: string };
+/** `/v1/ask/rows`. What a view is stands in `views/view.ts`. */
+export type Rows<View = unknown, Property = unknown> = {
+  groups: RowGroup[];
+  many: number;
+  month: string | null;
+  all: number;
+  total: number | null;
+  /** Nobody can say of these whether they are in the view. */
+  unclear?: { count: number; rows: RowOf[]; next?: string };
+  /** What the view asks for and is gone. Then there are no rows. */
+  gone?: { message: string; by?: Author; at?: string }[];
+  columns: Column[];
+  saw: number | null;
+  view: View;
+  collection: { format: number; properties?: Property[]; views?: View[] };
+  writes: boolean;
+  problem?: string;
+  upto: Commit;
+  complete: boolean;
+  next?: string | null;
+  unreadable?: { key: string; problem: string }[];
+};
+/** `/v1/do/collection.change`. */
+export type ChangedCollection<View = unknown> = { commit: Commit; saw?: number; tried: boolean; collection?: { format: number; properties?: unknown[]; views?: View[] } };
+
 /** `POST /v1/ask/names`: what people call these things. */
 export type Called = { names: Record<string, string> };
 
@@ -265,3 +368,44 @@ export type Refused = { code: string; message: string };
 
 /** The same, if someone else was faster with this value. */
 export type FieldRefused = Refused & { now: Held };
+
+/** Something that an agent learned. */
+export type Tip = { title: string; when: string; do: string; why: string; not_when?: string; ends_if: string };
+export type TipLine = {
+  key: string;
+  /** The approved version, or else the newest. */
+  version: number;
+  /** Who gets it with a task: every agent, only its writer, or nobody. */
+  reach: "proven" | "shadow" | "retired";
+  why?: string;
+  waits?: number;
+  by?: string;
+  helped: number;
+  judged: number;
+  tip: Tip;
+  used_by: { name: string; tasks: number; owner: string | null }[];
+  /** A newer version that waits for a person. */
+  newer: { version: number; by: string | null; tip: Tip } | null;
+};
+export type Tips = { tips: TipLine[]; scopes: Record<string, number> };
+
+/** What logged in through whoever asks. */
+export type AgentLogin = { id: string; name: string; made_at: string };
+export type ComputerLogin = AgentLogin & { kind: "computer"; computer: string | null; ends_at: string | null; agents: AgentLogin[] };
+export type Logins = { logins: ComputerLogin[]; agents: AgentLogin[]; complete: boolean; upto: Commit };
+
+/** A key as it can be shown. It cannot be used to ask for anything. */
+export type KeyLine = {
+  id: string;
+  workspace: string;
+  name: string;
+  role: Role;
+  made_at: string;
+  ends_at: string | null;
+  ended_at: string | null;
+  parent: string | null;
+  owner: string | null;
+  computer: string | null;
+};
+export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
+export type MadeKey = { commit: Commit; key: KeyLine; secret: string };

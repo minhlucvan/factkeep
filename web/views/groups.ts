@@ -14,17 +14,17 @@ const values = (held: Held | undefined): string[] => {
  *
  * Only its group changes at once. Whether the page still belongs into the view, and where it stands in the order, is
  * for the server to say: a second answer here could be another one. */
-export function withChange<One extends Row>(groups: Group<One>[], by: string | undefined, key: string, field: string, now: Held): Group<One>[] {
-  const old = groups.flatMap((group) => group.rows).find((row) => row.key === key);
+export function withChange<One extends Row>(groups: Group<One>[], by: string | undefined, isIt: (row: One) => boolean, field: string, now: Held): Group<One>[] {
+  const old = groups.flatMap((group) => group.rows).find(isIt);
   if (!old) return groups;
   const row = { ...old, fields: { ...old.fields, [field]: now } };
   if (field !== by) {
-    return groups.map((group) => ({ ...group, rows: group.rows.map((one) => (one.key === key ? row : one)) }));
+    return groups.map((group) => ({ ...group, rows: group.rows.map((one) => (isIt(one) ? row : one)) }));
   }
   const names = new Set<string | null>(values(now));
   if (names.size === 0) names.add(null);
   const moved = groups.map((group) => {
-    const at = group.rows.findIndex((one) => one.key === key);
+    const at = group.rows.findIndex(isIt);
     if (names.delete(group.name)) {
       // At the top, where the person sees it, however long the group is.
       return at < 0

@@ -6,10 +6,14 @@ const PERSONS = "people/";
 /** What a role is called here. */
 export const MAY: Record<Role, string> = { read: "sees", work: "writes", approve: "says yes", manage: "looks after it" };
 
-const large = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
+/** The same words with a capital first. */
+export const large = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
 
 /** One part of a name for programs: `how-we-work` is "How we work", and a day such as `2026-02-06` stays one. */
 const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
+
+/** The name of a property, as it stands in a file, in words. */
+export const nameInWords = part;
 
 export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
 
@@ -60,6 +64,10 @@ const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
 const dayOfYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const dayOfAny = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const whole = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+const dayAlone = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** A day such as `2026-02-06`. It is the same day everywhere. */
+export const dayWords = (day: string): string => dayAlone.format(new Date(day));
 
 export const wholeTime = (at: number): string => whole.format(at);
 

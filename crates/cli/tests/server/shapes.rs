@@ -163,6 +163,74 @@ fn of_a_day() -> Value {
     json!({"day": get("/v1/today"), "journal": get("/v1/journal?limit=2")})
 }
 
+/// One act in the journal that changed a value.
+fn of_a_change() -> Value {
+    let folder = Folder::new();
+    let (ana, writer) =
+        (folder.key("acme", "people/ana", "read").1, folder.key("acme", "agents/writer", "work").1);
+    let server = folder.serve();
+    for (saw, price) in [(Value::Null, "1.20"), (json!(1), "1.50")] {
+        let text = format!("---\nprice: {price}\n---\n");
+        let page = json!({"key": "teas/zhu", "saw": saw, "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}});
+        server.post(&writer, "/v1/team/push", &json!({"artifacts": [page]})).is(200);
+    }
+    let cookie = sign_in(&server, &ana);
+    let journal = server.ask("GET", "/v1/journal?limit=1", &[("Cookie", cookie.as_str())], b"");
+    json!({"changes": journal.is(200).json()})
+}
+
+/// A tip that holds with newer words that wait, a computer with an agent on it, and the keys of a space.
+fn of_the_rest() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let alone = folder.serve();
+    let ask = |server: &Server, path: &str| {
+        let cookie = sign_in(server, &ana);
+        server.ask("GET", path, &[("Cookie", cookie.as_str())], b"").is(200).json()
+    };
+    let keys = ask(&alone, "/v1/keys");
+    let made = json!({"name": "people/ben", "role": "read"});
+    let made_key = alone.post(&ana, "/v1/do/key.add", &made).is(200).json();
+    drop(alone);
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let zhu = json!({"_artifact": {"title": "Zhu", "body": {"markdown": "Green."}}});
+    server
+        .post(&writer, "/v1/team/push", &json!({"artifacts": [{"key": "teas/zhu", "artifact": zhu}]}))
+        .is(200);
+    let activity = ask(&server, "/api/activity");
+    for (saw, act) in [(Value::Null, "Wait."), (json!(1), "Wait longer.")] {
+        let tip = json!({"title": "Water", "when": "You brew.", "do": act, "why": "It burns.", "ends_if": "It is cold."});
+        let one = json!({"key": "teas/tips/water", "saw": saw, "artifact": {"_tip": tip}});
+        server.post(&writer, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+        if saw.is_null() {
+            let yes = json!({"key": "teas/tips/water", "saw": 1, "act": "approve"});
+            server.post(&ana, "/v1/team/review", &yes).is(200);
+        }
+    }
+    let laptop = server.post(&ana, "/v1/login/computer", &json!({"computer": "laptop"})).is(200).json();
+    let laptop = laptop["secret"].as_str().unwrap();
+    server.post(laptop, "/v1/login/agent", &json!({"as": "agents/helper"})).is(200);
+    let logins = ask(&server, "/v1/logins");
+    for (saw, text, price) in [(Value::Null, "short", "1.20"), (json!(1), "long", "1.50")] {
+        let role =
+            format!("# Role\n\nWrites {text} texts.\n\n| Tea | Price |\n| --- | --- |\n| Zhu | {price} |\n");
+        let files = json!({"AGENTS.md": keep(&server, &ana, &role)});
+        let handbook = json!({"_artifact": {"title": "The writer", "body": {"folder": files}}});
+        let one = json!({"key": "agents/writer", "saw": saw, "artifact": handbook});
+        server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+    }
+    let compared = ask(&server, "/v1/page/file?key=agents/writer&version=2&since=1&path=AGENTS.md");
+    json!({
+        "keys": keys,
+        "made_key": made_key,
+        "activity": activity,
+        "tips": ask(&server, "/api/tips?scope="),
+        "compared": compared,
+        "logins": logins,
+    })
+}
+
 /// Tasks as people and agents leave them: one in a chain that was taken, asked, finished and waits for a yes.
 fn of_tasks() -> Value {
     let folder = Folder::new();
@@ -202,6 +270,43 @@ fn of_tasks() -> Value {
     })
 }
 
+/// Pages with two words for one property, a value that does not fit, a yes, and a view whose property is gone.
+fn of_folders() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let post = |path: &str, body: &Value| server.post(&ana, path, body).is(200).json();
+    let page = |key: &str, front: &str| {
+        let text = format!("---\n{front}\n---\n\n# Zhu\n");
+        json!({"key": key, "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}})
+    };
+    let pages = json!([
+        page("teas/assam", "icon: leaf\nkind: green\nleft: 90\nnote:"),
+        page("teas/bai", "kind: green\nleft: many"),
+        page("teas/zhu", "kind: black\nleft: 5"),
+    ]);
+    post("/v1/team/push", &json!({"artifacts": pages}));
+    post("/v1/team/review", &json!({"key": "teas/assam", "saw": 1, "act": "approve"}));
+    let change = |saw: Option<&Value>, what: Value| {
+        let mut asked = json!({"in": "teas", "what": what});
+        if let Some(saw) = saw {
+            asked["saw"] = saw.clone();
+        }
+        post("/v1/do/collection.change", &asked)
+    };
+    let typed = change(None, json!({"type": {"property": "field:left", "type": "number"}}));
+    let over = json!({"property": "field:left", "test": "over", "value": "1"});
+    let named = typed["collection"]["properties"][0]["id"].clone();
+    let saved = change(
+        Some(&typed["saw"]),
+        json!({"views": [{"id": "", "name": "Many", "layout": "table", "only": {"property": named, "test": "over", "value": "1"}}]}),
+    );
+    let view = json!({"id": "", "name": "", "layout": "table", "only": over, "sort": [{"property": "field:left", "down": true}]});
+    let rows = post("/v1/ask/rows", &json!({"in": "teas", "view": view, "limit": 1}));
+    change(Some(&saved["saw"]), json!({"remove": {"property": named}}));
+    json!({"rows": rows, "folder_changed": saved, "rows_gone": post("/v1/ask/rows", &json!({"in": "teas"}))})
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -210,7 +315,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_tasks()] {
+    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders()] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     for (name, real) in real.as_object().unwrap() {
