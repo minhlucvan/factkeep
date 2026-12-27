@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::collection::told as told_value;
+use crate::collection::{repeated, told as told_value};
 use crate::holds;
 use crate::listing::{is_listed, leads};
 use crate::refused::Refused;
@@ -303,7 +303,14 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Value, Ref
             }
         }
     }
-    let list = properties.iter().map(|field| json!({"name": field.name, "held": told_value(&field.held)}));
+    let repeated = repeated(caller, &record.key, &properties)?;
+    let list = properties.iter().map(|field| {
+        let mut told = json!({"name": field.name, "held": told_value(&field.held)});
+        if repeated.contains(&field.name) {
+            told["choice"] = true.into();
+        }
+        told
+    });
     let properties = json!({"list": list.collect::<Vec<_>>(), "beside": beside_fields(&text)});
     Ok(json!({
         "key": record.key, "version": record.version, "newest": newest, "title": artifact.title,

@@ -426,6 +426,19 @@ The walk `look` failed first on a box around the history and on titles at anothe
 the page it looks at. It found two mistakes in it: the keyboard was lost after "70 more", and a second press on the name
 of an agent showed `[object …]`. What it notices stands under "Broken on purpose".
 
+### A face for each page, times, and what stands first
+
+The tests failed before the code was there:
+
+```text
+a_list_tells_what_a_page_looks_like: left: [(Null, Null), (Null, Null), (Null, Null)]
+a_page_knows_which_of_its_values_repeat_in_its_folder: left: [] right: ["status", "tags"]
+nobody_writes_the_journal: left: Null right: {"notes/plan": "Plan"}
+walk `faces`: a page has a face above its title, and the same one at the side - not: from its field
+walk `questions`: Today leads to the answer - not: by its title: checker (agent) answered your question under Weekly
+walk `agent`: not: it is no start any more, so no place at the side is marked
+```
+
 ## Broken on purpose
 
 ### The faults that the video showed
@@ -890,6 +903,27 @@ Each of these was put into the code alone, and the named test failed.
 
 "The side does not follow" was not noticed at first, because the window of the walk was high enough for all. A step with a
 low window was added.
+
+### A face for each page, times, and what stands first
+
+Each of these was put into the code alone, and the named test failed.
+
+| What was broken | Noticed by |
+| --- | --- |
+| The field `icon`, or that a page is a table, is not told | `a_list_tells_what_a_page_looks_like` |
+| Every field is a choice, or the kind that a person set does not count | `a_page_knows_which_of_its_values_repeat_in_its_folder` |
+| A line of the journal has no titles | `nobody_writes_the_journal`, walk `questions` |
+| "Start" is lit on the rule of a folder | walk `agent` |
+| Any words are a sign, an agent has the face of a page, or the side has one sign for all | walk `faces` |
+| All words have one color, or a color is hard to read in light or in dark | walk `faces` |
+| Two properties look the same, or a press does not show the written name | walk `faces` |
+| The first line of a task is said twice, backticks stay, or its name for programs is in sight | walk `faces` |
+| The start of an agent is always first, or its handbook in short is missing | walk `faces` |
+| "yesterday" is missing, hours are counted for ever, a screen reader gets no whole time, or a history is short | walk `faces` |
+| Today moves away, covers the page that has the keyboard, or takes all the room of a low window | walk `faces` |
+
+Three of them were not noticed at first: a letter as a sign, a short time in a history, and the covered page. The walk
+looks for them now.
 
 ## Green
 
@@ -1381,6 +1415,19 @@ walk:: with "thousand":    ok. 2 passed; 0 failed
 In other walks, words that changed were changed too, such as `Ana` for `people/ana`. Where a walk proves who did
 something, it still compares the name for programs, which a press shows.
 
+### A face for each page, times, and what stands first
+
+`cargo xtask verify`: 1,960 passed, 0 failed, 346 ignored, 31 specs passed. The ignored ones need a browser or time.
+
+```text
+walk:: without "thousand": ok. 28 passed; 0 failed
+walk:: with "thousand":    ok. 2 passed; 0 failed
+```
+
+In the walk `look`, a page with a face is compared by the place where its face begins, because the face stands where other
+pages have their title. All titles below a face must stand at the same height. In the walk `agent`, the rule of a folder
+marked "Start" before, and now it must mark nothing.
+
 ## Not run
 
 ### One number for what a folder brought
@@ -1416,6 +1463,12 @@ something, it still compares the name for programs, which a press shows.
 - The list "People and agents", and the page of a decision, still show the names for programs. They belong to other parts
   of this change.
 - A very long name of a folder is cut at the side. Its whole name shows when the pointer rests on it, and on its page.
+
+### A face for each page, times, and what stands first
+
+- No person has tried it with a screen reader.
+- The handbook of an agent on the page of its yes has no face, and a changed property is called there as it is written.
+- A time does not change while a page only stands there. It is right again when the page is drawn.
 
 ### Links between pages, 3.8
 

@@ -69,8 +69,10 @@ const all = (what) => [...page.querySelectorAll(what)];
 const text = (what = "#main") => one(what)?.textContent ?? "";
 /** The words of a part, and the name for programs of each person and agent in it, which a press shows. */
 const withNames = (it) => [it.textContent, ...[...it.querySelectorAll(".who")].map((who) => who.title)].join(" ");
+/** How the name of a property is written in the page, which a press shows. */
+const writtenName = (it) => (it.querySelector("[title]")?.title ?? it.textContent).trim();
 /** The value of one property, as it stands below the title. */
-const property = (name) => all(".props dt").find((it) => it.textContent === name)?.nextElementSibling;
+const property = (name) => all(".props dt").find((it) => writtenName(it) === name)?.nextElementSibling;
 const news = () => (one("#news").hidden ? "" : text("#news"));
 const named = (words) => all("button, a, summary").find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
 const click = async (words) => (await until(`a button “${words}”`, () => named(words))).click();
@@ -1245,7 +1247,7 @@ async function look(step) {
     const { fontSize, fontWeight, letterSpacing, lineHeight, color } = view.getComputedStyle(title);
     const holder = title.closest("article, .team, .home-page");
     const { left, width } = holder.getBoundingClientRect();
-    return { title: [fontSize, fontWeight, letterSpacing, lineHeight, color].join(" "), text: view.getComputedStyle(holder).fontSize, left, width, top: Math.round(title.getBoundingClientRect().top), ground: view.getComputedStyle(page.body).backgroundColor };
+    return { title: [fontSize, fontWeight, letterSpacing, lineHeight, color].join(" "), text: view.getComputedStyle(holder).fontSize, left, width, top: Math.round((one("#main .face") ?? title).getBoundingClientRect().top), ground: view.getComputedStyle(page.body).backgroundColor };
   };
   // What a person types into or presses has a border of its own, and so does a table.
   const isBox = (it) => {
@@ -1259,10 +1261,12 @@ async function look(step) {
     for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", addressOf(task), "/start", "/", "/new", "/trash", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/pages", "/pages?find=words"]) {
       await load(path, width);
       const found = looks();
+      // Whatever has a face begins with it, and all titles below one stand at the same height.
+      if (one("#main .face")) found.below = Math.round(one("#main h1").getBoundingClientRect().top - one("#main .face").getBoundingClientRect().top);
       // On a phone what stands above a title can take two lines.
       if (width < 900) delete found.top;
       wanted ??= found;
-      for (const [name, value] of Object.entries(found)) if (value !== wanted[name]) wrong.push(`${path} has ${name} ${value} and not ${wanted[name]}`);
+      for (const [name, value] of Object.entries(found)) if (value !== (wanted[name] ??= value)) wrong.push(`${path} has ${name} ${value} and not ${wanted[name]}`);
       wrong.push(...all("#main *").filter(isBox).map((it) => `${path} has a box: ${words(it)}`));
     }
     is(wrong.join("; "), !wrong.length);
@@ -1733,7 +1737,7 @@ async function collection(step) {
   await step("a folder is a table of its pages with their properties", async () => {
     await load("/pages/teas");
     await until("the table", () => titles().length === 4);
-    is("the columns", all(".collection thead th").map((it) => it.textContent.trim()).join() === "Page,kind,left,tested,sold");
+    is("the columns", all(".collection thead th").map(writtenName).join() === "Page,kind,left,tested,sold");
     is("only text", !ran && !one(".collection img") && rowOf("Odd").textContent.includes("<img"));
   });
   await step("a value is changed where it stands, and no other byte", async () => {
@@ -2185,8 +2189,14 @@ async function questions(step) {
     await as("people/cy", "/v1/team/answer", { task: lines.find((line) => line.title === "Open earlier").key, saw: 1, text: "Later", drop: true });
     await answer("Is it checked?", "Yes, twice.", [], "agents/checker");
     const line = await until("the answer", () => all('[aria-label="New"] li').find((it) => it.textContent.includes("answered your question")));
+    is(`by its title: ${line.textContent}`, line.textContent.includes("under The week"));
     line.querySelector("a").click();
     await until("the question has the keyboard", () => page.activeElement === row("Is it checked?"));
+  });
+  await step("the journal calls the page by its title", async () => {
+    await load("/journal");
+    is(text(".journal").slice(0, 600), all(".journal li").some((it) => it.textContent.includes("answered a question under The week")));
+    await load(`/pages/${name}`);
   });
   await step("a question that is done goes away", async () => {
     press_("Is it checked?", "Take it away");
@@ -2650,13 +2660,13 @@ async function attacks(step) {
   await step("a name that every script knows is a name like any other", async () => {
     await load("/pages/notes");
     const row = await until("the plain page", () => one(`tr[data-key="${plainPage}"]`));
-    const heads = all(".collection thead th").map((it) => it.textContent.trim());
+    const heads = all(".collection thead th").map(writtenName);
     is(`the columns are all there: ${heads.join()}`, ["constructor", "__proto__", "toString", "day"].every((name) => heads.includes(name)));
     is(`it has no such property: ${row.textContent}`, row.textContent.replace("Plain", "").replaceAll("-", "").includes("2026") && !row.textContent.includes("function") && !row.textContent.includes("object"));
   });
   await step("a person changes a property of such a page, and only that property changes", async () => {
     const cells = [...one(`tr[data-key="${plainPage}"]`).querySelectorAll("td")];
-    const heads = all(".collection thead th").map((it) => it.textContent.trim());
+    const heads = all(".collection thead th").map(writtenName);
     const at = heads.indexOf("toString") - 1;
     cells[at].querySelector("button").click();
     const box = await until("a field", () => one(".collection td input"));
@@ -2760,7 +2770,7 @@ async function agent(step) {
     is("what comes in and what stays out", ["Notes/Weekly", "Notes / Weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text(".rule-of-folder").includes(words)) && !ran);
     is("not as it is stored", !text(".rule-of-folder").includes("{"));
     is("its title in words, and no words for programs", text("h1") === "The folder “shop”" && ["Status", "Where it comes from", "rests on no facts"].every((words) => !text().includes(words)));
-    is("where the person met it", all('#side [aria-current="page"]').map((it) => it.textContent.trim()).join() === "Start");
+    is("it is no start any more, so no place at the side is marked", !one('#side [aria-current="page"]'));
     const back = () => about("What the program holds back");
     is("no numbers is not the same as nothing", back().includes("not known") && !back().includes("nothing"));
     const rule = [parts, [{ path: "Notes/Keys", why: `It holds keys ${EVIL}` }]];
@@ -3095,7 +3105,7 @@ async function calm(step) {
   await step("each property has its name and its value, always open, and a link leads to its page", async () => {
     await load("/pages/plants/p99/krim");
     is("no box to open, and no code", !one("article.page details, article.page pre"));
-    const values = Object.fromEntries(all(".props dt").map((it) => [it.textContent, it.nextElementSibling.textContent]));
+    const values = Object.fromEntries(all(".props dt").map((it) => [writtenName(it), it.nextElementSibling.textContent]));
     is(JSON.stringify(values), ["340", "2026-02-06", "Stonecrop Nursery", "No", "Empty"].join() === ["stock_g", "tested", "supplier", "old", "empty"].map((name) => values[name]).join());
     is("each of several", [...property("tags").querySelectorAll(".several > span")].map((it) => it.textContent).join("|") === "red|early, big");
     is("two levels, as they are written", property("size").textContent === "height: 2 m");
@@ -3178,7 +3188,7 @@ async function calm(step) {
   await step("a wide table shows that it goes on, its names stay, and an empty column waits to be asked for", async () => {
     await load("/pages/plants");
     await until("the table", () => titles().length > 50);
-    const heads = () => all(".collection thead th").map((it) => it.textContent);
+    const heads = () => all(".collection thead th").map(writtenName);
     is(`the empty ones are not there: ${heads()}`, !heads().includes("empty") && heads().includes("kind"));
     const on = one(".goes-on");
     await until("it says so", () => on.checkVisibility());
@@ -3190,9 +3200,9 @@ async function calm(step) {
   await step("a column that no page fills is there after a press", async () => {
     await load("/pages/price-lists");
     await push("people/di", [document_("price-lists/summer", null, "---\nprice: 3\ntags:\nmore: []\n---\nx", "Summer")]);
-    const heads = () => all(".collection thead th").map((it) => it.textContent).join();
+    const heads = () => all(".collection thead th").map(writtenName).join();
     await until("the filled one", () => heads() === "Page,price");
-    await click("Show tags, more");
+    await click("Show Tags, More");
     await until("all", () => heads() === "Page,price,tags,more");
     is("the keyboard goes on in the table", page.activeElement === one(".collection .wide"));
   });
@@ -3205,10 +3215,176 @@ async function calm(step) {
   });
 }
 
+// ---- The face of a page, names, times, and what stands first ----
+
+async function faces(step) {
+  const seed = (at, status, more = "") => document_(`plants/p${at}`, null, `---\nstatus: ${status}\nstock_g: ${at}\nstock kept: here\n${more}---\n\nx`, `Plant ${at}`);
+  await push("people/di", [seed(1, "for sale", "icon: \"🍅\"\n"), seed(2, "for sale", `icon: ${JSON.stringify(EVIL)}\n`), seed(3, "sold out", "icon: people\n"), seed(4, "sold out", "stock-g: 2\nicon: A\n"),
+    document_("shop", null, "---\nstatus: for sale\n---\nx", "Shop"), document_("notes/north", null, "Words. ".repeat(20), "North"), document_("people/cy", null, "x", "About Cy"),
+    ...Array.from({ length: 30 }, (_, at) => document_(`long/n${at}`, null, "x", `Long ${at}`))]);
+  await push("people/di", [{ key: "notes/prices", saw: null, artifact: { _artifact: { title: "Prices", body: { table: { columns: ["a"], rows: [["1"]] } } } } }]);
+  await seat("agents/checker", null, `# Role\n\nBuys seeds in spring. ${EVIL}\n\n## Rules\n\nNever pays twice.\n`, 'place = "writes"\nwindow = true\n');
+  const row = (name) => all("#tree a").find((it) => it.pathname.endsWith(`/${name}`));
+  const drawn = (it) => it?.querySelector("svg path")?.getAttribute("d") ?? it?.querySelector(".sign")?.textContent;
+
+  await step("a page has a face above its title, and the same one at the side", async () => {
+    await load("/pages/plants/p1");
+    is("from its field", text(".face").trim() === "🍅" && drawn(row("p1")) === "🍅");
+    is("no reader hears it twice", one(".face").getAttribute("aria-hidden") === "true");
+    is("above the title", one(".face").getBoundingClientRect().bottom <= one("h1").getBoundingClientRect().top);
+    const seen = {};
+    for (const [name, path] of Object.entries({ page: "/pages/notes/north", folder: "/pages/plants", person: "/pages/people/cy", agent: "/agents/checker", ours: "/pages/plants/p3" })) {
+      await load(path);
+      seen[name] = await until(`the face of ${path}`, () => drawn(one(".face")));
+    }
+    is(`each kind has its own: ${JSON.stringify(seen)}`, new Set([seen.page, seen.folder, seen.person, seen.agent]).size === 4 && seen.ours === seen.person);
+    await load("/pages/plants/p2");
+    is("what is no sign is no face", drawn(one(".face")) === seen.page && !ran);
+    await load("/pages/plants/p4");
+    is("a letter is no sign", drawn(one(".face")) === seen.page);
+    all("#side button.turn").find((it) => it.getAttribute("aria-label") === "Pages below Notes").click();
+    await until("the side", () => row("prices"));
+    is("a table", ![seen.page, seen.folder].includes(drawn(row("prices"))));
+  });
+  await step("a value that repeats has a quiet color, always the same, and its word stands there", async () => {
+    await load("/pages/plants/p1");
+    const colorOf = (it) => view.getComputedStyle(it).backgroundColor;
+    const own = property("status").querySelector(".tone");
+    is("its word", own.textContent === "for sale");
+    const quiet = colorOf(own);
+    is("a number has none", !property("stock_g").querySelector(".tone"));
+    await load("/pages/plants");
+    const cells = await until("the table", () => all(".collection td .tone").length >= 4 && all(".collection td .tone"));
+    const colors = Object.fromEntries(cells.map((it) => [it.textContent, colorOf(it)]));
+    is(`the same everywhere: ${JSON.stringify(colors)}`, colors["for sale"] === quiet && colors["sold out"] && colors["sold out"] !== quiet);
+  });
+  await step("each quiet color can be read, in light and in dark", async () => {
+    const light = ([r, g, b]) => [r, g, b].map((part_) => part_ / 255).map((part_) => part_ <= 0.04045 ? part_ / 12.92 : ((part_ + 0.055) / 1.055) ** 2.4).reduce((sum, part_, at) => sum + part_ * [0.2126, 0.7152, 0.0722][at], 0);
+    const hex = (it) => [1, 3, 5].map((at) => parseInt(it.trim().slice(at, at + 2), 16));
+    const rules = [...page.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+    const inDark = rules.filter((rule) => rule.conditionText?.includes("dark")).flatMap((rule) => [...rule.cssRules]);
+    for (const [name, some] of Object.entries({ light: rules, dark: inDark })) {
+      const styles = some.filter((rule) => rule.selectorText === ":root").map((rule) => rule.style);
+      const value = (what) => styles.map((style) => style.getPropertyValue(what)).find(Boolean);
+      const ink = light(hex(value("--ink")));
+      for (let at = 0; at < 8; at += 1) {
+        const ground = light(hex(value(`--tone-${at}`)));
+        const contrast = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
+        is(`${name} ${at} has ${contrast}`, contrast >= 7);
+      }
+    }
+  });
+  await step("a property is called in words, and a press shows how it is written", async () => {
+    await load("/pages/plants/p1");
+    const names = () => all(".props dt").map((it) => it.textContent);
+    is(`words: ${names()}`, names().join() === "Status,Stock g,Stock kept,Icon");
+    const name = await until("its name", () => named("Stock g"));
+    name.click();
+    is("as it is written", names()[1] === "stock_g");
+    name.click();
+    is("and back", names()[1] === "Stock g");
+    await load("/pages/plants/p4");
+    is(`two that would look the same stay as they are: ${names()}`, names().join() === "Status,stock_g,Stock kept,stock-g,Icon");
+    await load("/pages/shop");
+    is("one word needs no press", names().join() === "Status" && !named("Status"));
+    await load("/pages/plants");
+    await until("the table", () => all(".collection thead th").length > 3);
+    is("the same in a table", all(".collection thead th").map((it) => it.textContent).join().startsWith("Page,Status,stock_g,Stock kept"));
+  });
+  const [task, short] = await assign([{ ...work("Write `week 48`"), name: "a", goal: "# Write `week 48`\n\nPut it into `trials/week-48.md`, on one page.", for: "agents/checker" }, { ...work("Only this"), name: "b", goal: "Only this", for: "agents/checker" }]);
+  await step("a task says its first line once, draws code as code, and has no name for programs in sight", async () => {
+    await load(addressOf(task));
+    is("the title", text("h1") === "Write week 48" && text("h1 code") === "week 48");
+    const goal = text('[aria-label="What to do"]');
+    is(`once: ${goal}`, !goal.includes("week 48") && goal.includes("Put it into trials/week-48.md, on one page.") && text(".goal code") === "trials/week-48.md");
+    is("no name for programs", !text().includes(task));
+    is("no backtick anywhere", !page.body.textContent.includes("`") && !page.title.includes("`"));
+    await load("/");
+    is("not on the board either", [...all(".rows .name code")].some((it) => it.textContent === "week 48") && !text().includes("`"));
+    await load(addressOf(task));
+    await click("Its name for programs");
+    is("after a press", text(".about").includes(task));
+    await load(addressOf(short));
+    is("nothing is left to say", !one('[aria-label="What to do"]'));
+  });
+  await step("an agent that never started is started first, and later its handbook and its work come first", async () => {
+    await as("people/cy", "/v1/team/review", { key: "agents/checker", saw: 1, act: "approve", unmoved: [] });
+    const parts = () => all("#main section > h2").map((it) => it.textContent);
+    await load("/agents/checker");
+    is(`first the start: ${parts()}`, parts()[0] === "Start it" && text().includes("never heard from yet"));
+    is("no name for programs", !text(".about").includes("agents/checker"));
+    const { held } = await as("agents/checker", "/v1/team/claim", { task: short });
+    await push("agents/checker", [document_("plants/new", null, "x", "New plant")], { held, done: true, note: "Bought" });
+    await load("/agents/checker");
+    is(`then the book and the work: ${parts()}`, parts().slice(0, 2).join() === "Its handbook,What it did last" && parts().indexOf("Start it") > 2);
+    const book = one('[aria-label="Its handbook"]');
+    is("in short", book.querySelector(".short").textContent.startsWith("Buys seeds in spring.") && !book.querySelector("details").open && !ran);
+    await click("Read all of it");
+    is("all of it", book.querySelector("details").open && book.textContent.includes("Never pays twice."));
+  });
+  await step("what someone did has a time that people say, and the whole one for whoever asks", async () => {
+    await load("/journal");
+    const time = () => all(".journal time")[0];
+    const told_ = () => time().querySelector("[aria-hidden]").textContent;
+    is(`now: ${told_()}`, /^(just now|\d+ min ago)$/.test(told_()));
+    const at = Date.parse(time().dateTime);
+    const whole = time().title;
+    is("the whole one", /^\d+ \w+ \d{4}, \d\d:\d\d$/.test(whole) && time().querySelector(".unseen").textContent === whole);
+    const later = async (moment, right) => {
+      view.Date.now = () => moment;
+      await click("Today");
+      await until("Today", () => text("h1") === "Today");
+      await click("Journal");
+      await until("the journal", () => text("h1") === "Journal" && time());
+      is(`later it is ${told_()}`, right.test(told_()) && time().title === whole);
+    };
+    await later(at + 5 * 60000, /^5 min ago$/);
+    await later(at + 2.5 * 3600000, /^2 h ago$/);
+    const night = new Date(at);
+    night.setDate(night.getDate() + 1);
+    night.setHours(23, 59, 59, 0);
+    await later(night.getTime(), new RegExp(`^yesterday, ${whole.slice(-5)}$`));
+    await later(at + 9 * 86400000, /^\d+ \w+( \d{4})?$/);
+    await load("/pages/notes/north");
+    await click("History");
+    is("a history has the whole one", !one(".history time [aria-hidden]") && /, \d\d:\d\d$/.test(text(".history time")));
+  });
+  await step("what is for every day stays at the side while the pages move below it", async () => {
+    await load("/pages/long/n3");
+    frame.style.height = "600px";
+    all("#tree button").find((it) => it.textContent.endsWith(" more")).click();
+    const side = one("#side");
+    side.scrollTop = 99999;
+    await pause(60);
+    is("it moved", side.scrollTop > 100);
+    for (const name of ["Today", "Journal", "People"]) {
+      const at = named(name).getBoundingClientRect();
+      is(`${name} is in sight at ${at.top}`, at.top >= 0 && page.elementFromPoint(at.left + 30, at.top + at.height / 2)?.closest("a") === named(name));
+    }
+    // Whoever goes back with the keyboard must see where they are.
+    const first = all("#tree a")[0];
+    side.scrollTop += first.getBoundingClientRect().top - 60;
+    is("it is below what stays", first.getBoundingClientRect().top < one(".stays").getBoundingClientRect().bottom);
+    first.focus();
+    is("the keyboard is never below it", page.elementFromPoint(first.getBoundingClientRect().left + 30, first.getBoundingClientRect().top + 8)?.closest("a") === first);
+    frame.style.height = "300px";
+    side.scrollTop = 99999;
+    await pause(60);
+    is("in a very low window all of it moves", named("Today").getBoundingClientRect().bottom < 0);
+  });
+  await step("a phone is wide enough for all of it", async () => {
+    for (const path of ["/pages/plants/p1", "/pages/plants", "/agents/checker", addressOf(task)]) {
+      await load(path, 375);
+      await until("it is there", () => one("h1"));
+      is(`nothing is cut off in ${path}: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
+    }
+  });
+}
+
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, look, pages, links, spaces, collection, many_pages, today, questions, holds, yes, attacks, agent, journey, calm };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, look, pages, links, spaces, collection, many_pages, today, questions, holds, yes, attacks, agent, journey, calm, faces };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

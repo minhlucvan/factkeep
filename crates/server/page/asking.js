@@ -62,7 +62,7 @@ function row(one) {
   const about = one.about !== view.under.newest && h("span", {}, "about ", link(spacePages.pageAddress(view.key, one.about), `version ${one.about}`));
   const item = h("li", { class: "question-row", id: one.question, tabindex: "-1" },
     h("p", { class: "words asked" }, one.text),
-    h("p", { class: "about soft small" }, called.who(one.asked_by), " asked ", called.who(one.for), when(one.asked_at), about),
+    h("p", { class: "about soft small" }, called.who(one.asked_by), " asked ", called.who(one.for), ago(one.asked_at), about),
     one.answer ? answer(one) : waiting(one),
     view.writes && acts(one));
   return item;
@@ -70,7 +70,7 @@ function row(one) {
 
 function answer(one) {
   const { by, at, rests_on: pages = [] } = one.answer;
-  return h("div", { class: "answer" }, h("p", { class: "about small" }, h("strong", {}, called.who(by)), " answered", when(at)),
+  return h("div", { class: "answer" }, h("p", { class: "about small" }, h("strong", {}, called.who(by)), " answered", ago(at)),
     spacePages.partsOf(one.doc, one.links),
     pages.length > 0 && h("p", { class: "soft small" }, "It rests on ", list(pages.map(({ key: name, version }) => [called.thing(name, spacePages.pageAddress(name, version)), `, version ${version}`]))),
     one.kept && h("p", { class: "small" }, `In the page since version ${one.kept}.`),
@@ -86,7 +86,7 @@ function waiting(one) {
   if (isHelper && admin) return h("p", { class: "small" }, stage("ready", "Waits for its answer"), " ", called.who(ADMIN), " will start ", who, ".");
   if (!one.quiet) return h("p", { class: "small" }, stage("ready", "Waits for its answer"));
   const text = h("div", {});
-  return h("div", { class: "alert" }, h("p", {}, isHelper ? [called.who(ADMIN), " starts ", who, ", and admin is not here now. "] : [who, one.heard_at ? [" was last heard from ", when(one.heard_at), ". "] : " has never been heard from. "], "The question waits until then."),
+  return h("div", { class: "alert" }, h("p", {}, isHelper ? [called.who(ADMIN), " starts ", who, ", and admin is not here now. "] : [who, one.heard_at ? [" was last heard from ", ago(one.heard_at), ". "] : " has never been heard from. "], "The question waits until then."),
     now.view.writes && button(isHelper ? "How to start admin" : "How to start it", async (event) => {
       const start_ = await send(event, "/v1/start", { agent: isHelper ? ADMIN : one.for });
       if (!start_) return;
