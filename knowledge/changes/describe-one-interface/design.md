@@ -152,8 +152,9 @@ This changes what `factkeep artifact edit` promises: without a task it joins and
 | --- | --- |
 | A new address, a new field in an answer, a field in a request that can be left out | stays |
 | Something goes away or means something else, a request needs more, a closed list of words gets a new word | goes up |
+| A fact, a task or anything else that a program reads and gives back whole gets a new field | goes up, because an old program would lose it |
 
-So whoever reads an answer passes over fields that they do not know. Requests stay strict, because there an unknown field is a mistake. Stored shapes in `crates/contract` are strict in both directions today, and the answer of the store has them. Task 1.3 finds out which of them must become lenient when they are read from a server.
+So whoever reads an answer passes over fields that they do not know. Requests stay strict, because there an unknown field is a mistake. Stored shapes in `crates/contract` are strict in both directions today, and the answer of the store has them. So the client reads every answer twice if it must: strictly, and then without the fields that the type does not know. The types stay strict, and so does everything that a request or a store holds.
 
 The server speaks the newest number, and one before it for at least six months. How long is a decision of the owner. MCP has its own versions, and the SDK handles them.
 

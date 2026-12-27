@@ -3,6 +3,7 @@
 //! [`RemoteStore`] is the store. [`Client`] asks a server anything, and is the only place that sends a key.
 
 mod client;
+mod lenient;
 
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Refusal, Scan, Since};
 use factkeep_contract::{

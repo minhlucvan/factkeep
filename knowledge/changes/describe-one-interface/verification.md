@@ -47,6 +47,19 @@ test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 
 A note lets the task end only if it names the missing key. Over MCP each push has a note, such as "Counted", so any note would have made the check empty.
 
+**1.3, the number of the protocol.** `cargo test -p factkeep --test server protocol::`:
+
+```text
+thread 'protocol::a_new_field_disturbs_nobody' panicked at crates/cli/tests/server/protocol.rs:100:5:
+error: the answer of http://127.0.0.1:60897 cannot be read: unknown field `new`, expected one of `by`, `instance`, `agent`, `until` at line 1 column 172.
+thread 'protocol::each_answer_has_the_number' panicked at crates/cli/tests/server/protocol.rs:54:5:
+  left: Object {"ok": Bool(true)}
+ right: Object {"ok": Bool(true), "protocol": Number(1)}
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 395 filtered out
+```
+
+A server that speaks 2 and 3 does not exist yet, so that part is tested on the function that decides, and the real server with the numbers 0 and 2.
+
 ## Green
 
 ## Not run

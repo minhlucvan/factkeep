@@ -30,6 +30,7 @@ mod place;
 mod placing;
 mod playbooks;
 mod plugins;
+mod protocol;
 mod questions;
 mod results;
 mod running;

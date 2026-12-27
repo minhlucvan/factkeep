@@ -51,7 +51,7 @@ curl http://127.0.0.1:4600/healthz
 ```
 
 ```json
-{"ok": true}
+{"ok": true, "protocol": 1}
 ```
 
 Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [the web app](#the-web-app), where people do their part.
@@ -387,11 +387,14 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/today`, `seen`, `journal`, `beginning` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
 | `POST /mcp` | The tools, over MCP |
 
+**The number of the protocol** is 1. Each answer has it in the header `X-Factkeep-Protocol`, and a program sends the one it was made for. Without the header it is served like the newest. A new field in an answer does not change the number, so pass over fields that you do not know. In a request, an unknown field is refused.
+
 A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [commands](commands.md#errors), and these:
 
 | Status | Code | What to do |
 | --- | --- | --- |
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
+| 400 | `old_client`, `old_server` | Your program and the server were not made for the same `X-Factkeep-Protocol`. Nothing was done. The message says which of the two to update, and `protocols` which numbers the server speaks |
 | 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/v1/spaces` lists yours |
 | 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |
