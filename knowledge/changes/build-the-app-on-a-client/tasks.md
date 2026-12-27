@@ -2,17 +2,18 @@
 
 **The owner said go on 27 December 2026. They allowed the 72 packages of the trial on the same day.** Each task: failing test first, the red run into `verification.md`, faults put in on purpose, then `cargo xtask verify`. "Beside" says what can run at the same time, because no file is shared.
 
-## 0. The trial. Everything else waits for it
+## 0. The trial. The pages of part 2 wait for it
 
 - [x] 0.1 Look at each package again, install from a lock, and make a build that is the same twice. Files: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `web/package.json`, `web/trial/`. `pnpm install --frozen-lockfile`
 - [x] 0.2 Serve it with our own headers, and count every broken rule. Files: `crates/cli/tests/server/walk/trial.{rs,js}`, one line in `mod.rs`. `cargo test -p factkeep --test server walk::trial -- --ignored`
 - [x] 0.3 The menu and the search box with keys only, at 375 pixels, and what the browser would tell a screen reader. Files: `web/trial/parts*`. The same command
 - [x] 0.4 The page: the set for bytes, one part changed, undo, an input method, pasting, leaving with keys. Files: `web/trial/page*`. The same command. **Beside 0.3**
 - [ ] 0.5 A person listens with a screen reader. Sizes, and what failed, go into `verification.md`. The budget gets real numbers. **The owner reads it and says go or not**
+- [ ] 0.6 **Before 2.6:** news, and then a save, while a letter is put together; cells copied from a spreadsheet, which become a table; and all of 0.3 and 0.4 in Safari. Files: `web/trial/page*`, `crates/cli/tests/server/walk/trial.rs`. In Safari a person tries it, with the steps for listening
 
 ## 1. The ground. 1.1 first, then the others beside each other
 
-- [ ] 1.1 The folders, `cargo xtask app`, the built files in the program, the comparison, and one empty page that no address leads to. Files: `web/*.json`, `web/packages.json`, `xtask/src/{main,app}.rs`, `crates/review/{built/,src/built.rs}`, `.gitattributes`, `.github/workflows/verify.yml`. `cargo xtask verify`
+- [ ] 1.1 The folders, `cargo xtask app`, the built files in the program, the comparison, and one empty page that no address leads to. Files: `web/*.json`, `web/packages.json`, `xtask/src/{main,app}.rs`, `crates/review/{built/,src/built.rs}`, `.gitattributes`, `.github/workflows/verify.yml`. `cargo xtask verify`. In CI nothing is compared until the owner allows the download there, and the gate says so
 - [x] 1.2 The check of the direction, of markup, of classes, of the list of packages, and `scenarios` that also reads the tests below `web/`. Files: `xtask/src/{web,checks,scenarios}.rs`. `cargo test -p xtask`. **Beside 1.3 to 1.6**
 - [ ] 1.3 Records and answers: only forward, news, forgetting. Tested with answers in 10,000 orders of chance. Files: `web/client/{records,answers,wire,shapes}*`. `pnpm --dir web test client`
 - [ ] 1.4 Acts, conflicts and typed words, with lost and doubled answers. Files: `web/client/{acts,words}*`. The same command. **After the types of 1.3, then beside it**
@@ -29,7 +30,7 @@ For each: its walks first look for words on the old page, then the new page, the
 - [ ] 2.3 Today and the journal. Files: `web/app/{today,journal}/`. Walk `today`
 - [ ] 2.4 Tasks, a task, New task. Files: `web/app/tasks/`. Walks `together`, `scopes`, `many`. **Beside 2.3 and 2.5**
 - [ ] 2.5 An agent, and Start with the first steps. Files: `web/app/{agents,start}/`. Walks `agent`, `beginning`. **Beside 2.3 and 2.4**
-- [ ] 2.6 The editor: parts and their numbers, saving, pasting, marks, both texts in a conflict. Files: `web/app/page/editor/`. A new walk `writing`, and the scenarios of `page-editing`
+- [ ] 2.6 The editor: parts and their numbers, saving, pasting, marks, both texts in a conflict. Files: `web/app/page/editor/`. A new walk `writing`, and the scenarios of `page-editing`. **After 0.6**
 - [ ] 2.7 The page around it: properties, the yellow line, the yes, comments, questions, history, trash. Files: `web/app/page/` without `editor/`, `web/app/trash/`. Walks `pages`, `yes`, `holds`, `links`, `questions`, `attacks`. **Beside 2.6 after the shape of a part is fixed**. **Right when:** `icon` and `cover` are drawn and are no rows among the properties, and both are still in the saved text
 - [ ] 2.8 Folders with five views. Files: `web/app/folder/`. Walks `collection`, `many_pages`. **Beside 2.6 and 2.7. The three take their addresses in one merge**. **Right when:** each row has the sign and color that its page has elsewhere, and each heading the sign of its kind; lines of 1 pixel between the columns, at the same place in heading and rows; one row with views, "Filter", "Sort" and "Properties" right above the table, and nothing that one can do today is missing. Where finding and the count go, app-design says first
 - [ ] 2.9 `/w/…`, tips, plugins, activity, keys. Files: `web/app/{review,rest}/`. Walks `output`, `stored`, `warnings`, `tips`, `plugins`, `logins`, `facts`
