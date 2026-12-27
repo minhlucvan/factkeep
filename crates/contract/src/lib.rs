@@ -26,6 +26,7 @@ mod store;
 mod task;
 mod time;
 mod tip;
+pub mod tree;
 pub mod wire;
 
 pub use address::{Address, Before, FactId, InvalidId, Meant};
@@ -63,3 +64,4 @@ pub use task::{
 };
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;
+pub use tree::{Change, Entry, Pointer, Spot, Still};

@@ -51,7 +51,7 @@ pub use nearest::{near, nearest};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::{came_to_power, has_power};
+pub use power::{came_to_power, has_power, needs_yes, yes_counts};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
 pub use runs::{
