@@ -8,6 +8,7 @@
 
 mod act;
 mod api;
+mod built;
 mod change;
 mod desk;
 mod editor;
@@ -28,6 +29,7 @@ use factkeep_contract::{Author, MAX_NAME, Store};
 
 pub use act::Checked;
 pub use api::{Answer, Asked, field};
+pub use built::{built, built_page};
 use desk::Refusal;
 pub use desk::{Desk, Room};
 pub use editor::{from_editor, to_editor};

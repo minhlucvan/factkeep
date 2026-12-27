@@ -6,6 +6,8 @@ minimumReleaseAgeExclude:
   # These two were here before this rule, and are from 21 December 2026. Remove both after 28 December.
   - '@fission-ai/openspec@2.4.2'
   - chardet@2.2.1
+# `pnpm exec` and `pnpm run` would install what is missing by themselves. Nothing is downloaded before someone asks.
+verifyDepsBeforeRun: false
 # No package runs a script of its own when it is installed. Each one that wants to has a line here.
 allowBuilds:
   fsevents: false

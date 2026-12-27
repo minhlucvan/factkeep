@@ -1,6 +1,6 @@
 # Verification
 
-Tasks 0.1 to 0.4, 1.2, 1.4, and most of 1.3. The sizes of 0.5. Nobody has listened with a screen reader.
+Tasks 0.1 to 0.4, 1.1 to 1.5 and 1.7. The sizes of 0.5. Nobody has listened with a screen reader.
 
 ## Red
 
@@ -99,6 +99,20 @@ The first load is without `client`, `views` and any page, so it will grow.
 - A key that comes less than about 10 milliseconds after Enter is lost while the menu opens. Nobody types that fast.
 - Nine of eleven faults that were put into the trial were caught. The other two were no faults: these parts of Base UI write no style element even without `disableStyleElements`, and opening a page does not judge which looks may stand together.
 
+## The files of the app in the program (1.1)
+
+`cargo xtask app` writes them, and `cargo xtask app --check` compares, which is also a step of the gate. Tried on purpose, each with `--check`:
+
+| Fault | What it said |
+| --- | --- |
+| One byte put into a built file | "main-Dv-zmTPU.js is not what its source gives: run `cargo xtask app`, and never change it by hand" |
+| One word changed in `web/app/main.tsx` | Three lines: the list is old, one file is missing, one comes from no source |
+| Vite taken away | Fails: "run `pnpm install`" |
+| Vite taken away, with `CI=1` | Passes, and says "were not compared with their source. This is known here, and it is NOT a pass." |
+| Nothing | Passes |
+
+`cargo test -p xtask`: 37 passed, 0 failed. `cargo test -p factkeep-review built`: 3 passed, 0 failed. The empty page is 67 kB packed, of 200. The licence texts of 32 packages are in the program. These tests and the code were written together, so the faults above stand for a red run.
+
 ## The client
 
 ### 1.3 and 1.4 Records, answers, changes on their way, typed words
@@ -119,10 +133,48 @@ Tests  1 failed | 18 passed (19)
 
 Now `Tests  19 passed (19)`. Three of them try 10,000 orders of chance each: late and doubled answers, lost answers, other people who write.
 
+## The wire, the news and the access (1.3 and 1.7)
+
+`vitest run client`: 40 passed, 0 failed. `cargo test -p factkeep --test server shapes::`: 1 passed, 0 failed.
+
+- **Red:** a held-back line was noticed after 20 seconds, but the tab needed 20 more to come back, because a question without waiting had the same time. The test `a line that passes nothing on is noticed within 20 seconds` failed with "expected 'away' to be 'answers'".
+- **Red:** with empty samples, the comparison with real answers failed. It also showed that `by` is an object and not a word, as the first shapes said.
+- **24 faults on purpose**, one at a time. 23 were noticed at once. "Only the first 200 changes are read" was not, so that test now also runs with locks and lost words, and notices it.
+- One wrong kind in a sample is noticed twice: by the type check and by the Rust test.
+
+These tests use a server, tabs and a clock of the test. The channel between tabs is a real one only in the tests of the access. No browser has run this code yet: that comes with the first page (2.1), with eight real tabs, with and without TLS.
+
+## The views (1.5)
+
+`vitest run views`: 13 passed, 0 failed. `cargo test -p factkeep-core --test views`: 1 passed, 0 failed. The tests were written with the code, so the faults stand for a red run: 20 on purpose, one at a time, and all were noticed. 10,000 views of chance went into an address and came back as they were. A word of a browser in `views` ends the build: "Cannot find name 'document'".
+
+The server asks views in the first format today: one list of conditions and one order. `client/wire` has to say so when the first folder page is built (group 4), unless `describe-properties` is there by then.
+
+## The look and its parts (1.6)
+
+`vitest run design`: 6 passed, 0 failed. `cargo test -p factkeep --test server walk::parts -- --ignored`: 6 passed, 0 failed, in a real Chrome, under our own headers. `walk::trial` after the new ways to build: 10 passed, 0 failed.
+
+- **A walk for the 14 parts,** with keys only: role, name and state of each, the order of the keyboard, what is said when a list changes, and where the keyboard is after a menu, a dialog or a choice. On 1130 and 375 pixels.
+- **Words can be read:** the page measures each word against its ground, in light and dark, on 1130 and 375 pixels, with the menu open, with letters twice as large, and with an accent that has the colour of the page. All have 4.5 to 1 or more, and no page is wider than its window. `theme.ts` alone was tried with 4,455 themes.
+- **27 faults on purpose,** one at a time. 26 were noticed: 25 by the walk and one by the test of `theme.ts`. The count that is said after a choice was not looked at before, and now is. The one that is still not noticed: without the setting of Base UI against its own styles nothing breaks, because no part here writes one. It stays for the next part.
+- **Red:** a test read `base.css` as empty, because Vitest leaves out styles unless it is told not to. The expected words of the walk were written before the first run, and seven of them were wrong about the order or a space, not about what is there.
+- **Beside the approved design** in pictures, in light and dark: tile, label, person, row, table, properties, card with steps, yellow line, menu. Whether they are the same is for app-design and the owner to say. The dialog, the search box and the box have no picture of their own in the design; they use its sizes.
+- One difference is wanted: letters are in `rem`, so they follow the size that a person set in the browser. At the usual size they are the same.
+- Not in it yet: `?plain`, the place where a person or a team chooses a theme, and the question of the browser for more contrast. `theme.ts` has the rule for who comes first, and the first page (2.1) uses it.
+
+## After the merge of 8251294
+
+- **`pnpm exec openspec` did download by itself.** Tried in a copy without packages, with an address that nobody answers: pnpm began "installing dependencies" and asked for the packages of `web`. `verifyDepsBeforeRun: false` in `pnpm-workspace.yaml` ends that: now it says "Command "openspec" not found" and asks nobody. The check `packages` fails without this line, or without the seven days.
+- **A built file says nothing about the computer that built it:** no home folder path, no date, no map of the source. A test in `crates/review/src/built.rs` reads all of them.
+- `Me` has `protocol` now. The comparison with real answers would have noticed it.
+- **The shapes stay compared with real answers, and are not made from `docs/openapi.json`.** The browser uses six shapes, and that description has two of them (`Me` and `Refusal`). The addresses of pages, of a value and of the news of a team are not in it.
+
 ## Not run
 
-- **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran before that merge: 30 passed.
-- `client` has not met a real server yet. `wire.ts` and the comparison of its shapes with real answers are missing.
+- **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
+- `client` has not met a real server in a browser yet. Its shapes were compared with real answers.
+- When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
+- No browser has opened a built page yet. No address leads there before task 2.1.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
 - **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.

@@ -37,6 +37,7 @@ mod questions;
 mod results;
 mod running;
 mod scopes;
+mod shapes;
 mod small_edits;
 mod spaces;
 mod starting;

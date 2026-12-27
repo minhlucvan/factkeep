@@ -1,0 +1,74 @@
+import { expect, test } from "vitest";
+
+import { Records } from "./records.ts";
+import type { Page } from "./shapes.ts";
+import { Away, Refusal, Wire } from "./wire.ts";
+
+type Given = { path: string; body: unknown };
+
+/** A server that answers what the test says, in this order. */
+function server(...answers: [number, unknown][]) {
+  const asked: Given[] = [];
+  const wire = new Wire("/s/tea", async (path, how) => {
+    asked.push({ path: String(path), body: how?.body ? JSON.parse(String(how.body)) : undefined });
+    const next = answers.shift();
+    if (!next) throw new TypeError("no line");
+    return new Response(typeof next[1] === "string" ? next[1] : JSON.stringify(next[1]), { status: next[0] });
+  });
+  return { asked, wire };
+}
+
+const page = (version: number) => ({ key: "teas/zhu", version }) as Page;
+
+test("an answer has the commit that was known before it was asked", async () => {
+  const { asked, wire } = server([200, page(3)], [200, { rows: [] }], [200, { rows: [] }]);
+  wire.heard(7);
+  const waits = wire.page("teas/zhu");
+  // The news comes while the answer is on its way, and the answer may be from before.
+  wire.heard(9);
+  expect(await waits).toMatchObject({ id: "teas/zhu", version: 3, at: 7 });
+  expect((await wire.ask("/api/home")).at).toBe(9);
+  await wire.ask('/api/collection {"in":"teas and more"}');
+  expect(asked.map((one) => one.path)).toEqual(["/s/tea/api/page?key=teas%2Fzhu", "/s/tea/api/home", "/s/tea/api/collection"]);
+  expect(asked[2]?.body).toEqual({ in: "teas and more" });
+});
+
+const change = { name: "left", was: "90", now: "80" };
+
+test("a saved value makes every list old that was asked before", async () => {
+  const { asked, wire } = server([200, { key: "teas/zhu", version: 4, fields: {} }], [200, { upto: 12 }], [200, {}]);
+  wire.heard(7);
+  expect(await wire.setField("teas/zhu", change)).toEqual({ kind: "done", version: 4, at: 12 });
+  expect(asked[0]?.body).toEqual({ key: "teas/zhu", ...change });
+  expect((await wire.ask("/api/home")).at).toBe(12);
+});
+
+test("a refusal, a conflict and no answer are three things", async () => {
+  const both = { code: "both", message: "someone else", now: "70" };
+  const { wire } = server([409, both], [200, page(5)], [403, { code: "forbidden", message: "you only see" }]);
+  expect(await wire.setField("teas/zhu", change)).toEqual({ kind: "clash", version: 5, at: 0 });
+  expect(await wire.setField("teas/zhu", change)).toEqual({ kind: "refused", why: "you only see" });
+  await expect(wire.setField("teas/zhu", change)).rejects.toBeInstanceOf(Away);
+});
+
+test("what may pass is sent again and never told as a refusal", async () => {
+  const busy = { code: "busy", message: "try again" };
+  const { wire } = server([503, busy], [429, busy], [502, "<html>a proxy</html>"], [200, '{"key": "te']);
+  for (const status of [503, 429, 502]) {
+    const why = await wire.setField("teas/zhu", change).catch((error: unknown) => error);
+    expect(why).toBeInstanceOf(Refusal);
+    expect((why as Refusal).status).toBe(status);
+  }
+  await expect(wire.setField("teas/zhu", change)).rejects.toBeInstanceOf(Away);
+});
+
+test("an own save does not hide what someone else wrote right after it", () => {
+  const records = new Records<string>();
+  records.take({ id: "a", version: 1, at: 7, value: "one" });
+  // The server stands at 12 when we learn that our save is stored, and there is a third version at 11 already.
+  records.heard("a", 2, 12);
+  records.heard("a", 3, 11);
+  expect(records.read("a")).toMatchObject({ state: "behind", version: 3 });
+  records.heard("a", 2, 13);
+  expect(records.read("a")).toMatchObject({ version: 3 });
+});

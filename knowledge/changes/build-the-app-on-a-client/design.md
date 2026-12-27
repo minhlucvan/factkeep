@@ -58,6 +58,8 @@ crates/review/built/   the built files, in the repository
 
 - **The check stands in `xtask/src/web.rs`** and reads the files as text, comments too: a check that knows what a comment is can be fooled about where one ends. It runs without Node, so also in the tests on Windows.
 - **Two files have a right that no other has:** `client/wire.ts` asks the server, and `client/kept.ts` keeps choices in the browser. TypeScript helps: `views` is compiled without the words of a browser, so a page or an element does not exist there.
+- **The server picks, sorts and counts the rows of a view, and `views` does not do it again.** A long list is never whole in the browser, and two answers to one question could differ. `views` builds the question, holds its limits, writes it into the address and reads it from there, and says what is gone. If a person changes the property that makes the groups, the page goes into its new group at once, at the top. The rest comes with the answer.
+- **What stands twice is held by one file.** `views/cases.json` is read by the tests of `views` and by those of `crates/core`.
 - **One package and not four.** Nobody else uses `client` yet. When a second program does, the folder becomes a package as it is.
 - **Shapes** in `client/shapes` are made from the Rust types by `describe-one-interface`. Until then they are written by hand for the few answers in use, and a Rust test compares each with a real answer.
 - **All asking is in `client/wire.ts`.** It speaks to `/api` and `/v1` as they are now. When the described `/v1` is there, only this file changes.
@@ -93,6 +95,10 @@ words.at(id, "question")             // what someone typed and did not send
 - Without TLS there is no such lock. Then only the tab in sight has a line, and a tab that comes into sight asks for what it missed.
 - A shared worker is not possible: our header refuses the address of its script.
 - Until `save-the-index` has the line, `client` asks and waits as today. That is also the way back, so it stays tested.
+- The server may hold a question for 15 seconds, and an answer may be 5 seconds late. After that the tab says that the server does not answer, and tries again. So a line that is held back is noticed after 20 seconds.
+- Each tab knows by itself up to where it heard. If a word between two tabs is lost, or the tab that asks is stopped, the others ask for what they missed.
+- **Today's answers do not say at which commit they stand.** `wire` gives each the newest commit that was known before it was asked, so it stands there or later. After a save it asks where the space stands, which is one more question for each save until `describe-one-interface` brings the commit.
+- **Within one page, the number of the version decides what is newer,** and the commit only for a page that is gone.
 
 ### When access ends
 
@@ -127,7 +133,7 @@ type Place = { page: Id; version: number; part: number; words: string; before: s
 
 `{ "v": 1, "name": "Harbor", "accent": "oklch(0.55 0.12 230)", "neutral": "cool", "contrast": "normal" }`
 
-- `design/theme.ts` works out about 30 values for light and dark, and moves the lightness until the contrast is right. They are set one by one on the page, which our rules allow.
+- `design/theme.ts` works out 9 colours, each for light and for dark, and moves the lightness until the contrast is right. Without a theme nothing is worked out: the approved colours stand in `design/base.css`. They are set one by one on the page, which our rules allow.
 - Without a theme the values are those of `app.css` in the prototype.
 - **The team's theme** belongs to the space, and who manages the space sets it. An agent can propose one. **A person's own choice** stays in that browser in this version, so nothing new is stored on the server for it.
 - The colors of signs and choices are not part of a theme. No theme can use red for something that is no warning.
