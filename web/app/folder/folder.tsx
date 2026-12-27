@@ -44,7 +44,7 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
     <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} isWide>
       {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
       {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
-      {isThere && <Views place={place} title={title} query={query} />}
+      {isThere && <Below place={place} title={title} query={query} />}
     </Page>
   );
 }
@@ -75,7 +75,8 @@ const opened = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]
 /** A value that this person changed, until an answer has it. */
 type Change = { id: string; field: string; now: Held; version: number };
 
-function Views({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
+/** What lies in a page: its views, and the pages in one of them. It has no title and no frame of its own. */
+export function Below({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
