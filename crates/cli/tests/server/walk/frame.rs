@@ -328,6 +328,8 @@ fn the_way_back_leads_to_the_same_place() {
             "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === '{name}').click()"
         )
     };
+    // What comes in above the list later would move the page, so that the same rows stay in sight.
+    tab.until("document.querySelector('#main .steps')");
     tab.run("document.querySelector('#scroll').scrollTop = 900");
     tab.run(&press("People and agents"));
     tab.until(

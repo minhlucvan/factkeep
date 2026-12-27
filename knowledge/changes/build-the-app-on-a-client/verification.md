@@ -426,6 +426,8 @@ The commits from 82ecf36 on: the look of the design in all lists, views kept at 
 
 **`cargo xtask verify`** on de7f077: "verify passed", 2679 passed, 0 failed, 466 ignored, specs "38 passed, 0 failed". Before it was green it found two things: the app did not know all that the server says about versions, and the check over the web files took a key called "from" for an import. On de7f077 only the 28 walks of the frame, the folders and the look ran again, 0 failed. It has a new line below the title, which names the file of a page.
 
+**With the second join,** on 4b33a34: `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 466 ignored, specs "39 passed, 0 failed". Walks: 95 passed, 1 failed. The one was `the_way_back_leads_to_the_same_place`, and the fault was in the walk: it moved the page before the card of the first steps was there, which then came in above the list. The browser went from 900 to 1622, so that the same rows stayed in sight. It waits for the card now, and passed 8 times in a row.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
