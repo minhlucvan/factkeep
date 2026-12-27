@@ -428,7 +428,7 @@ The commits from 82ecf36 on: the look of the design in all lists, views kept at 
 
 **With the second join,** on 4b33a34: `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 466 ignored, specs "39 passed, 0 failed". Walks: 95 passed, 1 failed. The one was `the_way_back_leads_to_the_same_place`. It had two causes. The walk moved the page before the card of the first steps was there. And the app itself let go of the place too early on the way back: it went to 900, then the card came in above the list, and the browser went on to 1578, so that the same rows stayed in sight. The first mend was only for the walk, and it was red again later. Now the card comes late on purpose in the walk (red: "what comes late moves nobody", 1578 instead of 900), and the app holds the place until the person moves the page, for 5 seconds at most. A known limit: what comes in above after more than 5 seconds moves the person on, as before.
 
-The app lets go at once on the wheel, a finger, a key, a press (also on a link or in the text), and when the cursor comes into something without any of these. Web tests prove each of them on a stand-in for the window (`web/app/heights.test.ts`; the cursor was red: "expected 900 to be 800"). Not run yet: a new step of the walk `the_way_back_leads_to_the_same_place`, with a real key in a browser. Not proved in a browser: that a press on the bar at the side is told to the page.
+The app lets go at once on the wheel, a finger, a key, a press (also on a link or in the text), and when the cursor comes into something without any of these. Web tests prove each of them on a stand-in for the window (`web/app/heights.test.ts`; the cursor was red: "expected 900 to be 800"). The walk `the_way_back_leads_to_the_same_place` presses a real key in a browser. Not proved in a browser: that a press on the bar at the side is told to the page.
 
 **The order at the side, and three faults found on the way.** Each was red before its mend:
 
@@ -439,6 +439,8 @@ The app lets go at once on the wheel, a finger, a key, a press (also on a link o
 Two walks looked at once for what comes with a second request. They wait for it now, and prove the same.
 
 All walks on this state: 97 passed, 0 failed. `cargo xtask verify`: "verify passed", 2747 passed, 0 failed, 467 ignored, specs "39 passed, 0 failed". The run of `verify` before it was red in one test, `news::sleepers_hold_up_neither_others_nor_the_end` ("failed to fill whole buffer"), and that test then passed 6 times alone. A likely cause, not proved: the server ends a line that takes nothing for 30 seconds, and the test can take longer than that on a busy computer. No line of the server changed here. Only this note was written after the runs. The side was not compared with the design pixel by pixel after its rows got `position: relative`.
+
+**On 582a39a:** `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 467 ignored, specs "39 passed, 0 failed". Walks: 96 passed, 1 failed in one run of all. The one was `five_thousand_pages_are_there_within_a_second`: "the first pages took 1597 ms". Alone it was red in 8 more runs (1155 to 5120 ms) while others built on this Mac, and then took 687, 1291, 826, 894 and 1352 ms, so it passed 3 of those 5. In these 5 the time of each request was read: three requests waited together for 550 to 1200 ms, and all that came after them was there within 60 ms. So the server needs that time after 5,000 new pages (this is a build for tests), not the app. The limit of the walk stays as it is.
 
 ## Not run
 
