@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::Server;
+use crate::api::reads::named;
 use crate::api::unknown;
 use crate::caller::Caller;
 use crate::refused::Refused;
@@ -63,7 +64,7 @@ where
     A: DeserializeOwned + Send + 'static,
     T: Send + 'static,
 {
-    let ask = unknown::content(request.into_body()).await?;
+    let ask = named::near(server, caller, unknown::content(request.into_body()).await).await?;
     let work = move |caller: &Caller| {
         let did = work(caller, ask)?;
         Ok(Did { commit: caller.workspace.store.last(), did })

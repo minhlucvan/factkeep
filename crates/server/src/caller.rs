@@ -40,6 +40,8 @@ pub struct Caller {
     pub(crate) who: Who,
     /// Whether the caller says which of the programs with this key it is.
     pub(crate) named: bool,
+    /// Whether it is a person in a browser, who came with a cookie.
+    pub(crate) in_browser: bool,
     pub(crate) workspace: Arc<Workspace>,
     pub(crate) turn: Arc<Turn>,
 }
@@ -215,7 +217,7 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
     let turn = Arc::new(Turn::take(server.loads.of(&line)).await?);
     let name = line.workspace.clone();
     let workspace = server.blocking(move |server| server.workspace(&name)).await?;
-    Ok(Caller { key: line, who, named, workspace, turn })
+    Ok(Caller { key: line, who, named, in_browser: signed_in, workspace, turn })
 }
 
 /// A browser sends a cookie for whatever page asks, so a page must show that it is ours.

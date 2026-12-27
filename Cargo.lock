@@ -383,6 +383,7 @@ dependencies = [
  "factkeep-sync",
  "factkeep-team",
  "pollster",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

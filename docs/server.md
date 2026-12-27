@@ -396,7 +396,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | --- | --- | --- |
 | 400 | `invalid` | Read the message. `claim` needs a name for the running copy in the header `X-Factkeep-Instance`. The tools over MCP do not |
 | 400 | `old_client`, `old_server` | Your program and the server were not made for the same `X-Factkeep-Protocol`. Nothing was done. The message says which of the two to update, and `protocols` which numbers the server speaks |
-| 400, 404 | `unknown_name` | Something that you named is not there. `name` says what, `kind` whether it is an action, a field, a page, a property, a view, a choice or a tool, and `nearest` up to three names that are like it. The status is 400 for a field or a word that a request does not have. The older addresses say `invalid` or `not_found` |
+| 400, 404 | `unknown_name` | Something that you named is not there. `name` says what, `kind` whether it is an action, a field, a page, a property, a view, a choice or a tool, and `nearest` up to three names that are like it. The status is 400 for a field or a word that a request does not have. For an address that no page can have, such as `reports/café`, the message says that too. The older addresses say `invalid` or `not_found` |
 | 400 | `which_space` | Begin the path with `/s/` and the address of a space. `/v1/spaces` lists yours |
 | 404 | `no_space` | You have no login for this space, or there is none. The answer does not say which |
 | 401 | `no_key` | Ask for a new key. The answer does not say whether yours is wrong or has ended |

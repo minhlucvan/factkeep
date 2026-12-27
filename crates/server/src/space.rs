@@ -19,6 +19,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization as _;
 
+use crate::api::table::ACTIONS;
+use crate::api::unknown::misread;
 use crate::caller::{self, Caller, check_origin};
 use crate::keys::{KeyLine, hash};
 use crate::page::{bare, read_form};
@@ -305,7 +307,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
         let help = "only a person who looks after a space makes another one: ask one of them";
         return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help));
     }
-    let NewSpace { name: typed } = read(sent).await?;
+    let NewSpace { name: typed } = read(sent, parts.uri.path().starts_with(ACTIONS)).await?;
     let title = title(&typed).map_err(Refused::invalid)?;
     let (own, shown) = (Arc::clone(&server), title.clone());
     let make = move |caller: &Caller| {
@@ -323,10 +325,17 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
     Ok(response)
 }
 
-async fn read(sent: Body) -> Result<NewSpace, Refused> {
+/// The older address only says that something is wrong.
+async fn read(sent: Body, is_action: bool) -> Result<NewSpace, Refused> {
     let sent = body::whole(sent, body::MOST_FORM).await?;
-    serde_json::from_slice(&sent)
-        .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
+    let what = "the request is not right";
+    serde_json::from_slice(&sent).map_err(|error| {
+        if is_action {
+            misread(what, &error.to_string())
+        } else {
+            Refused::invalid(format!("{what}: {error}"))
+        }
+    })
 }
 
 #[cfg(test)]

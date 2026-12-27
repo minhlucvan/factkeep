@@ -3466,6 +3466,47 @@
         ],
         "type": "object"
       },
+      "DidConfirmedPage": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "problem": {
+            "description": "What did not work after the yes. The yes counts all the same.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version."
+          }
+        },
+        "required": [
+          "commit",
+          "key",
+          "version"
+        ],
+        "type": "object"
+      },
       "DidDecidedPage": {
         "description": "What an action did.",
         "properties": {
@@ -3526,6 +3567,13 @@
               "$ref": "#/components/schemas/Key"
             },
             "type": "array"
+          },
+          "problem": {
+            "description": "What did not work after the decision. The decision counts all the same.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stands": {
             "anyOf": [
@@ -18152,7 +18200,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DidPageAt"
+                  "$ref": "#/components/schemas/DidConfirmedPage"
                 }
               }
             },

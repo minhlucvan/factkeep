@@ -116,8 +116,14 @@ If a request names an action, a field, a page, a property, a view, a choice or a
 - **THEN** it is refused with the name `staus`, the kind property, and `status` as the nearest
 
 #### Scenario: Accents and capitals
-- **WHEN** someone asks for the page `reports/cafe`, and there is `reports/café`
-- **THEN** the refusal names `reports/café`
+- **GIVEN** a collection with the property `Größe`
+- **WHEN** someone asks for the rows with `grosse`
+- **THEN** the refusal names `Größe`
+
+#### Scenario: An address that no page can have
+- **GIVEN** a page at `reports/cafe`
+- **WHEN** someone asks for `reports/café` or `Reports/Cafe`
+- **THEN** the refusal says that no page can have such an address, and names `reports/cafe` if the asker may see it. If they may not, the answer is the same as for a name that exists nowhere
 
 #### Scenario: A name of another space
 - **WHEN** someone misspells a name that exists only in another space

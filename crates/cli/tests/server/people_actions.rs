@@ -217,3 +217,90 @@ fn a_person_makes_one_more_space() {
     act(&server, &lead, "space.add", &json!({"name": " "})).refused(400, "invalid");
     act(&server, &ana, "space.add", &json!({"name": "Mine"})).refused(403, "forbidden");
 }
+
+/// Every action of the table, so a new one is looked at by itself. The content is no JSON, so an answer about it would
+/// mean that someone read it.
+#[test]
+fn no_action_is_taken_for_a_foreign_page() {
+    let folder = Folder::new();
+    let lead = folder.key("acme", "people/cy", "manage").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &lead);
+    let kept = || {
+        let keys = look(&server, &lead, "keys").is(200).json()["keys"].as_array().unwrap().len();
+        let spaces = look(&server, &lead, "spaces").is(200).text();
+        (keys, spaces, look(&server, &lead, "changes").is(200).json()["changed"].clone())
+    };
+    let before = kept();
+    let ask = |action: &str, origin: Option<(&str, &str)>, body: &str| {
+        let headers: Vec<_> = [("Cookie", cookie.as_str())].into_iter().chain(origin).collect();
+        server.ask("POST", action, &headers, body.as_bytes())
+    };
+    let foreign = |action: &str, body: &str| {
+        for from in [None, Some("https://evil.example"), Some("null")] {
+            let refused = ask(action, from.map(|from| ("Origin", from)), body);
+            refused.refused(403, "forbidden");
+            assert!(refused.text().contains("did not come from the page"), "{action}: {}", refused.text());
+        }
+    };
+    let described = server.ask("GET", "/v1/openapi.json", &[], b"").is(200).json();
+    let paths = described["paths"].as_object().unwrap().keys();
+    let actions: Vec<&String> = paths.filter(|path| path.starts_with("/v1/do/")).collect();
+    assert!(actions.len() >= 40, "only {} actions are described", actions.len());
+    for action in actions {
+        foreign(action, "{");
+        // From the page itself, it is the content that is wrong.
+        let own = ask(action, Some(origin(&server.address)[0]), "{");
+        assert!(!own.text().contains("did not come from the page"), "{action}: {}", own.text());
+    }
+    // Those that would give a secret, with a content that is right.
+    for (action, body) in [
+        ("key.add", json!({"name": "people/x", "role": "read"})),
+        ("login.computer", json!({})),
+        ("login.agent", json!({"as": "agents/x"})),
+        ("space.add", json!({"name": "Mine"})),
+    ] {
+        foreign(&format!("/v1/do/{action}"), &body.to_string());
+    }
+    assert_eq!(kept(), before);
+}
+
+/// A secret stands in one answer, which nothing on the way may keep, and nowhere else.
+#[test]
+fn a_secret_is_in_one_answer_alone() {
+    let folder = Folder::new();
+    let lead = folder.key("acme", "people/cy", "manage").1;
+    let server = folder.serve();
+    let mut secrets = Vec::new();
+    for (action, body) in [
+        ("key.add", json!({"name": "people/x", "role": "read"})),
+        ("login.computer", json!({"computer": "Den"})),
+        ("login.agent", json!({"as": "agents/x"})),
+        ("space.add", json!({"name": "Mine"})),
+    ] {
+        let made = act(&server, &lead, action, &body).is(200);
+        assert_eq!(made.header("cache-control"), Some("no-store"), "{action}");
+        assert!(made.header("etag").is_none(), "{action}");
+        secrets.push(secret(&made.json()));
+    }
+    let mut said = String::new();
+    for secret in &secrets {
+        // It asks for something that it may not do, for nothing that there is, and in a way that nobody reads.
+        for (action, body) in
+            [("key.add", "{\"name\": \"people/y\", \"role\": \"read\"}"), ("none", "{}"), ("page.save", "{")]
+        {
+            let answer = server.with(secret, "POST", &format!("/v1/do/{action}"), body.as_bytes());
+            said += &answer.text();
+        }
+        // A key that is nearly right.
+        said += &server.with(&format!("{secret}x"), "GET", "/v1/me", b"").is(401).text();
+    }
+    for read in ["keys", "logins", "changes", "spaces"] {
+        said += &look(&server, &lead, read).is(200).text();
+    }
+    said += &server.log.lock().unwrap().join("\n");
+    assert!(said.contains("/v1/do/key.add"), "the log is looked at: {said}");
+    for secret in &secrets {
+        assert!(!said.contains(secret.as_str()), "a secret is said again");
+    }
+}

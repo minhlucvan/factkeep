@@ -245,7 +245,7 @@ fn what_a_page_was_and_who_made_it_is_read() {
         ("page/content?key=notes/none", 404, "unknown_name"),
         ("page/content?key=notes/shop&version=9", 404, "not_found"),
         ("page/content?key=notes/shop&path=a.txt", 400, "invalid"),
-        ("page/versions?key=/", 400, "invalid"),
+        ("page/versions?key=/", 404, "unknown_name"),
     ] {
         look(&server, &agent, what).refused(status, code);
     }

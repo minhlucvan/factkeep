@@ -22,8 +22,9 @@ mod spaces;
 
 pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 pub use pages::{
-    CommentPage, CommentedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand, PageAt, SavePage,
-    SavedPage, SetProperty, SettleComment, ShowPage, StillRight, TurnPage, Verdict,
+    CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
+    NO_ADDRESS, PageAt, SavePage, SavedPage, SetProperty, SettleComment, ShowPage, StillRight, TurnPage,
+    Verdict, address,
 };
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,

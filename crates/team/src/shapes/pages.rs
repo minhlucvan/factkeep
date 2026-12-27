@@ -4,10 +4,30 @@
 
 use factkeep_contract::{Act, Dependency, FactId, Key, Place, Version};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::{Edit, StepAt};
+
+/// The words of [`address`] before the address itself. Whoever reads them can look for the page that was meant.
+pub const NO_ADDRESS: &str = "no page can have the address `";
+
+/// Reads the address of a page that is there already. If none can be like that, it says so in words of its own,
+/// because people take over accents and capitals from the title.
+///
+/// # Errors
+/// If it is no text, or no address.
+pub fn address<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Key>, D::Error> {
+    let Some(text) = Option::<String>::deserialize(from)? else { return Ok(None) };
+    Key::parse(&text).map(Some).map_err(|_| {
+        let start: String = text.chars().take(LONGEST).collect();
+        D::Error::custom(format!("{NO_ADDRESS}{start}`"))
+    })
+}
+
+/// The most letters of a wrong address that are said again.
+const LONGEST: usize = 200;
 
 /// One page, at one version.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -87,7 +107,7 @@ pub struct DecidePage {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where it stands. A draft has a key of its own.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// The version that was read.
     pub saw: Version,
@@ -132,6 +152,20 @@ pub struct DecidedPage {
     /// The tasks that had begun already, so the one before them was not opened again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub begun_tasks: Vec<Key>,
+    /// What did not work after the decision. The decision counts all the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+/// The version that is approved now.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ConfirmedPage {
+    /// Which one it is.
+    #[serde(flatten)]
+    pub page: PageAt,
+    /// What did not work after the yes. The yes counts all the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
 /// Says something about one exact version of a page.
@@ -142,7 +176,7 @@ pub struct CommentPage {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where it stands.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// The version that was read.
     pub saw: Version,
@@ -182,7 +216,7 @@ pub struct StillRight {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where it stands.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// The version that was read.
     pub saw: Version,
@@ -198,7 +232,7 @@ pub struct TurnPage {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where it stands.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// The version that was read.
     pub saw: Version,
@@ -212,7 +246,7 @@ pub struct SetProperty {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where it stands.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// The property.
     pub name: String,
@@ -236,7 +270,7 @@ pub struct ShowPage {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where it stands.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// The version to show.
     pub version: Version,
@@ -260,7 +294,7 @@ pub struct KeepAtHand {
     #[serde(default)]
     pub id: Option<FactId>,
     /// Where the page or the folder stands.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     pub key: Option<Key>,
     /// Whether to keep it.
     pub keep: bool,

@@ -9,8 +9,9 @@ use axum::extract::{Request, State};
 use factkeep_contract::{Act, Key, Version};
 use factkeep_review::Asked;
 use factkeep_team::shapes::{
-    CommentPage, CommentedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed, Judge, PageAt,
-    Push, SavePage, SavedPage, SeenAsk, SetProperty, SettleComment, ShowPage, StillRight, TurnPage,
+    CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
+    Judge, PageAt, Push, SavePage, SavedPage, SeenAsk, SetProperty, SettleComment, ShowPage, StillRight,
+    TurnPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -81,7 +82,7 @@ fn edit(
     let push = Push { edits: vec![EditedPage { key: key.clone(), saw, edits }], ..Push::default() };
     let pushed = block_on(caller.workspace.team.push(&caller.who, &push))?;
     let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;
-    Ok(SavedPage { page: told(caller, key, version)?, written: version != saw, joined: false })
+    Ok(SavedPage { page: told(caller, key, version), written: version != saw, joined: false })
 }
 
 pub(crate) async fn decide(
@@ -92,14 +93,18 @@ pub(crate) async fn decide(
     let own = Arc::clone(&server);
     let work = move |caller: &Caller, ask: DecidePage| {
         let DecidePage { id, key, saw, act, text, shown, place, leave } = ask;
+        // A screen that forgets it would take a yes for something that nobody saw.
+        if caller.in_browser && shown.is_none() {
+            let help = "a decision from a browser says what was on the screen: send `review.shown` of the page as `shown`";
+            return Err(Refused::invalid(help));
+        }
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
         let act = Act::from(act);
         let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new(), place, leave };
         let decided = app::judged(caller, shown.as_deref(), judge)?;
-        if act == Act::Approve {
-            holds::read_until(&own, caller, &key, saw)?;
-        }
-        let page = told(caller, key, saw)?;
+        let is_yes = act == Act::Approve;
+        let problem = if is_yes { holds::take_marks(&own, caller, &key, saw) } else { None };
+        let page = told(caller, key, saw);
         let Some(Decided { at, opened, begun, opened_tasks, begun_tasks, stands }) = decided else {
             return Ok(DecidedPage {
                 page,
@@ -109,10 +114,20 @@ pub(crate) async fn decide(
                 begun: Vec::new(),
                 opened_tasks: Vec::new(),
                 begun_tasks: Vec::new(),
+                problem,
             });
         };
-        let stands = stands.map(|one| told(caller, one.key, one.version)).transpose()?;
-        Ok(DecidedPage { page, decision: Some(at), stands, opened, begun, opened_tasks, begun_tasks })
+        let stands = stands.map(|one| told(caller, one.key, one.version));
+        Ok(DecidedPage {
+            page,
+            decision: Some(at),
+            stands,
+            opened,
+            begun,
+            opened_tasks,
+            begun_tasks,
+            problem,
+        })
     };
     act_as(&server, &caller, request, work).await
 }
@@ -129,7 +144,7 @@ pub(crate) async fn comment(
         let judge = Judge { key: key.clone(), saw, act, text, at, unmoved, place: None, leave: false };
         let said = app::judged(caller, shown.as_deref(), judge)?;
         let comment = said.ok_or_else(|| editor::gone(&key))?.at.key;
-        Ok(CommentedPage { page: told(caller, key, saw)?, comment })
+        Ok(CommentedPage { page: told(caller, key, saw), comment })
     })
     .await
 }
@@ -150,12 +165,13 @@ pub(crate) async fn still_right(
     State(server): Here,
     Extension(caller): Asker,
     request: Request,
-) -> Answered<Did<PageAt>> {
+) -> Answered<Did<ConfirmedPage>> {
     let own = Arc::clone(&server);
     let work = move |caller: &Caller, StillRight { id, key, saw, moved }| {
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
-        let version = holds::confirmed(&own, caller, &app::desk(caller), &key, saw, &moved)?;
-        told(caller, key, version)
+        let version = holds::confirmed(caller, &app::desk(caller), &key, saw, &moved)?;
+        let problem = holds::take_marks(&own, caller, &key, version);
+        Ok(ConfirmedPage { page: told(caller, key, version), problem })
     };
     act_as(&server, &caller, request, work).await
 }
@@ -168,7 +184,7 @@ pub(crate) async fn trash(
     act_as(&server, &caller, request, |caller, TurnPage { id, key, saw }| {
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
         let version = editor::turned(caller, &key, saw, true)?;
-        told(caller, key, version)
+        Ok(told(caller, key, version))
     })
     .await
 }
@@ -181,7 +197,7 @@ pub(crate) async fn restore(
     act_as(&server, &caller, request, |caller, TurnPage { id, key, saw }| {
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
         let version = trash::restored(caller, &key, saw)?;
-        told(caller, key, version)
+        Ok(told(caller, key, version))
     })
     .await
 }
@@ -196,7 +212,7 @@ pub(crate) async fn set(
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
         let ask = SetField { key, name, place, was, now };
         let version = put_field(caller, &ask)?.version;
-        told(caller, ask.key, version)
+        Ok(told(caller, ask.key, version))
     })
     .await
 }

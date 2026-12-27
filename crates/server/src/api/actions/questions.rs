@@ -52,7 +52,7 @@ pub(crate) async fn keep(
         } else {
             asking::at_the_end(&own, caller, &page_of(caller, &question)?, page, &question, saw)?
         };
-        told(caller, kept.key, kept.version)
+        Ok(told(caller, kept.key, kept.version))
     };
     act_as(&server, &caller, request, work).await
 }

@@ -1,5 +1,7 @@
 //! Which page a question means: by its identity, by its address, or by both.
 
+use std::sync::Arc;
+
 use axum::http::StatusCode;
 use factkeep_contract::{At, FactId, Key, Store, Version};
 use factkeep_team::shapes::PageAt;
@@ -8,7 +10,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::api::unknown::unknown;
+use crate::Server;
+use crate::api::unknown::{no_address, unknown};
 use crate::caller::Caller;
 use crate::refused::Refused;
 
@@ -74,6 +77,23 @@ pub(crate) fn there(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
     if stands.is_there { Ok(stands) } else { Err(no_page(caller, &stands.key)) }
 }
 
+/// If the request named a page by an address that none can have, looks for the one that was meant.
+pub(crate) async fn near<T>(
+    server: &Arc<Server>,
+    caller: &Caller,
+    read: Result<T, Refused>,
+) -> Result<T, Refused> {
+    let refused = match read {
+        Ok(ask) => return Ok(ask),
+        Err(refused) => refused,
+    };
+    let Some(name) = refused.seeks().map(str::to_owned) else { return Err(refused) };
+    let look = move |caller: &Caller| {
+        caller.workspace.listing.look(caller, |pages| no_address(&name, pages.keys().map(Key::as_str)))
+    };
+    Err(caller.run(server, look).await?)
+}
+
 /// Nothing stands at this address.
 pub(crate) fn no_page(caller: &Caller, key: &Key) -> Refused {
     let help = "look for its name in the list of pages";
@@ -105,8 +125,14 @@ fn unmoved(stands: Stands) -> Result<Key, Refused> {
 }
 
 /// How an action names the page that it wrote or was about.
-pub(crate) fn told(caller: &Caller, key: Key, version: Version) -> Result<PageAt, Refused> {
-    let record = block_on(caller.workspace.store.get_many(std::slice::from_ref(&key), At::Latest))?;
-    let id = record.into_iter().flatten().next().and_then(|record| record.id);
-    Ok(PageAt { id, key, version })
+///
+/// It is written by then. If the `id` cannot be read now, the answer has none, and does not look like a refusal.
+pub(crate) fn told(caller: &Caller, key: Key, version: Version) -> PageAt {
+    let found = block_on(caller.workspace.store.get_many(std::slice::from_ref(&key), At::Latest));
+    let found = found.unwrap_or_else(|error| {
+        eprintln!("factkeep: the id of a page could not be read after a change: {error}");
+        Vec::new()
+    });
+    let id = found.into_iter().flatten().next().and_then(|record| record.id);
+    PageAt { id, key, version }
 }

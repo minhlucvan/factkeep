@@ -8,7 +8,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{ArtifactShown, FileShown, Form, Home, Saved};
-use factkeep_team::shapes::Outbox;
+use factkeep_team::shapes::{Outbox, address};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,7 @@ use crate::Server;
 use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, whole};
-use crate::api::reads::named::{Stands, there};
+use crate::api::reads::named::{self, Stands, there};
 use crate::api::reads::on;
 use crate::api::unknown;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
@@ -49,7 +49,7 @@ pub(crate) struct OfPage {
     #[serde(default)]
     id: Option<FactId>,
     /// Where it stands, or stood before. Name this or the `id`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     key: Option<Key>,
 }
 
@@ -87,7 +87,7 @@ pub(crate) struct ContentAsk {
     #[serde(default)]
     id: Option<FactId>,
     /// Where it stands, or stood before. Name this or the `id`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     key: Option<Key>,
     /// Without it, the newest.
     #[serde(default)]
@@ -105,7 +105,8 @@ pub(crate) async fn content(
     Extension(caller): Asker,
     RawQuery(query): RawQuery,
 ) -> Result<Response, Refused> {
-    let ContentAsk { id, key, version, path, all } = asked(query.as_deref().unwrap_or_default())?;
+    let ContentAsk { id, key, version, path, all } =
+        named::near(&server, &caller, asked(query.as_deref().unwrap_or_default())).await?;
     let part = match path {
         Some(_) if all => return Err(Refused::invalid("name a `path` or say `all`, and not both")),
         Some(path) => Saved::File(path),
@@ -160,7 +161,7 @@ pub(crate) struct PageAsk {
     #[serde(default)]
     id: Option<FactId>,
     /// Where it stands, or stood before. Name this or the `id`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     key: Option<Key>,
     /// Without it, the newest.
     #[serde(default)]
@@ -239,7 +240,7 @@ pub(crate) struct FileOfPage {
     #[serde(default)]
     id: Option<FactId>,
     /// Where it stands, or stood before. Name this or the `id`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "address")]
     key: Option<Key>,
     version: Version,
     /// The older version to compare with.

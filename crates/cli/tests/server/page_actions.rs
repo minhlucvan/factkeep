@@ -172,6 +172,7 @@ fn a_change_by_an_older_address_is_refused_and_by_the_id_it_is_done() {
     all.done(&all.bo, "page.save", &json!({"key": "notes/tea", "text": "Tea"}));
     let page = json!({"_artifact": {"title": "Shop", "body": {"markdown": "One"}}});
     all.server.stop();
+    assert_eq!(all.server.ended(), Some(0));
     moved(&all.folder, NOTE, "sales/shop", &page, 1);
     all.server = all.folder.serve();
     let now = all.page("sales/shop");
@@ -382,4 +383,59 @@ fn a_page_is_seen_by_its_id() {
     let refused = json!({"upto": before["upto"], "id": "F999-1-AAAA"});
     act(&all.server, &all.reader, "page.seen", &refused).refused(404, "not_found");
     assert_eq!(day()["news"]["total"], 1);
+}
+
+/// A browser has a cookie. A screen that forgets what it showed must not take a yes for something else.
+#[test]
+fn a_browser_says_what_was_on_the_screen() {
+    let all = World::new();
+    all.done(&all.bo, "page.save", &json!({"key": NOTE, "title": "Shop", "text": "Milk"}));
+    let page = all.page(NOTE);
+    for act in ["approve", "refuse"] {
+        let ask = json!({"key": NOTE, "saw": 1, "act": act, "text": "Because"});
+        let refused = all.browser(&all.ana, "/v1/do/page.decide", &ask);
+        refused.refused(400, "invalid");
+        assert!(refused.text().contains("`shown`"), "{}", refused.text());
+    }
+    assert_eq!(all.stored(NOTE)["fact"]["status"], "proposed");
+    assert!(all.stored(&format!("sys/reviews/{NOTE}/decision")).is_null());
+    let yes = json!({"key": NOTE, "saw": 1, "act": "approve", "shown": page["review"]["shown"]});
+    let done = all.browser(&all.ana, "/v1/do/page.decide", &yes).is(200).json();
+    assert!(done["decision"].is_object() && done.get("problem").is_none(), "{done}");
+}
+
+/// The marks of new values are kept beside the keys. If they cannot be taken away, the yes still stands.
+#[test]
+fn a_yes_that_counts_is_told_also_if_its_marks_stay() {
+    let mut all = World::new();
+    let front = |stock: u8| format!("---\nstock: {stock}\n---\n\nMilk\n");
+    for name in ["teas/a", "teas/b"] {
+        all.done(&all.bo, "page.save", &json!({"key": name, "text": front(1)}));
+    }
+    all.server.stop();
+    assert_eq!(all.server.ended(), Some(0));
+    let keys = rusqlite::Connection::open(all.folder.path.join("keys.db")).unwrap();
+    let full = "CREATE TRIGGER full BEFORE INSERT ON seen BEGIN SELECT RAISE(ABORT, 'full'); END";
+    keys.execute_batch(full).unwrap();
+    drop(keys);
+    all.server = all.folder.serve();
+
+    let yes = |key: &str, shown: &Value| json!({"key": key, "saw": 1, "act": "approve", "shown": shown});
+    let shown = all.page("teas/a")["review"]["shown"].clone();
+    let done = all.done(&all.ana, "page.decide", &yes("teas/a", &shown));
+    assert!(done["decision"].is_object(), "{done}");
+    assert!(done["problem"].as_str().unwrap().contains("counts"), "{done}");
+    // It is decided already, and the marks are still there.
+    let again = all.done(&all.ana, "page.decide", &yes("teas/a", &shown));
+    assert!(again.get("decision").is_none() && again["problem"].is_string(), "{again}");
+    let right = json!({"key": "teas/a", "saw": 1, "moved": []});
+    let right = all.done(&all.ana, "page.still_right", &right);
+    assert_eq!((&right["key"], &right["version"]), (&json!("teas/a"), &json!(1)));
+    assert!(right["problem"].as_str().unwrap().contains("counts"), "{right}");
+
+    // The app of today says yes too.
+    let shown = all.page("teas/b")["review"]["shown"].clone();
+    let ask = json!({"act": "approve", "key": "teas/b", "version": 1, "shown": shown});
+    all.browser(&all.ana, "/api/decide", &ask).is(200);
+    all.browser(&all.ana, "/api/page/still", &json!({"key": "teas/b", "saw": 1, "moved": []})).is(200);
 }

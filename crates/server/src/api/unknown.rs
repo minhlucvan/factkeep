@@ -3,6 +3,7 @@
 use axum::body::Body;
 use axum::http::StatusCode;
 use factkeep_app::near;
+use factkeep_team::shapes::NO_ADDRESS;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
@@ -20,15 +21,38 @@ pub(crate) fn unknown<'a>(
     known: impl IntoIterator<Item = &'a str>,
     help: &str,
 ) -> Refused {
-    let near = near(name, known);
+    let name = start_of(name);
+    refusal(status, kind, &name, known, &format!("there is no {kind} `{name}`"), help)
+}
+
+/// A page is asked for by an address that none can have.
+pub(crate) fn no_address<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Refused {
+    let name = start_of(name);
+    let rule = "one has parts with `/` between them, of a-z, 0-9, `.`, `_` and `-`, and each begins with a letter or digit";
+    let what = format!("{NO_ADDRESS}{name}`, because {rule}");
+    refusal(StatusCode::NOT_FOUND, "page", &name, known, &what, "look for its name in the list of pages")
+}
+
+fn start_of(name: &str) -> String {
     let start: String = name.chars().take(LONGEST).collect();
-    let name = if start.len() < name.len() { format!("{start}…") } else { start };
+    if start.len() < name.len() { format!("{start}…") } else { start }
+}
+
+fn refusal<'a>(
+    status: StatusCode,
+    kind: &str,
+    name: &str,
+    known: impl IntoIterator<Item = &'a str>,
+    what: &str,
+    help: &str,
+) -> Refused {
+    let near = near(name, known);
     let words: Vec<String> = near.iter().map(|one| format!("`{one}`")).collect();
     let message = match &words[..] {
-        [] => format!("there is no {kind} `{name}`, and nothing here has a name like it: {help}"),
-        [one] => format!("there is no {kind} `{name}`: did you mean {one}?"),
+        [] => format!("{what}, and nothing here has a name like it: {help}"),
+        [one] => format!("{what}: did you mean {one}?"),
         [first @ .., last] => {
-            format!("there is no {kind} `{name}`: did you mean {} or {last}?", first.join(", "))
+            format!("{what}: did you mean {} or {last}?", first.join(", "))
         }
     };
     let more = json!({"kind": kind, "name": name, "nearest": near});
@@ -44,6 +68,9 @@ pub(crate) async fn content<T: DeserializeOwned>(body: Body) -> Result<T, Refuse
 
 /// Why something could not be read. A field or a choice that its type does not have is an unknown name.
 pub(crate) fn misread(what: &str, said: &str) -> Refused {
+    if let Some((page, _)) = said.strip_prefix(NO_ADDRESS).and_then(|rest| rest.rsplit_once('`')) {
+        return no_address(page, []).seeking(page);
+    }
     let Some((kind, name, known)) = unknown_in(said) else {
         return Refused::invalid(format!("{what}: {said}"));
     };

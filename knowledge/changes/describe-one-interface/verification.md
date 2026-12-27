@@ -326,12 +326,50 @@ xtask 42 passed 0 failed
 
 The one that failed is the same sample of the shapes as in 3.5.
 
+After the review of 3.5, on 27 December 2026:
+
+- **"Accents and capitals"** has other words, by the decision of the lead: an address has no accents, so no page could be at `reports/café`. It is about a property now. The case the other way round is new, "An address that no page can have".
+- **A decision with a cookie** needs `shown`.
+- **A yes that is written** is never answered with an error, if only the marks or the `id` could not be read or written after it. A test makes the file of the keys refuse the marks. The app of before had the same fault, and is tested too. For that, a test of `factkeep` may use `rusqlite`: see `xtask/src/boundaries.rs`.
+- **Every action, with a cookie and a foreign origin or none**, is refused before its content is read. The test goes over the description, so a new action is in it.
+- **The four answers with a secret** say `Cache-Control: no-store`. No log line, refusal or list of the test had a secret in it.
+
+First the tests, without the code:
+
+```text
+test names::a_page_with_an_address_that_cannot_be ... FAILED
+test page_actions::a_browser_says_what_was_on_the_screen ... FAILED
+test page_actions::a_yes_that_counts_is_told_also_if_its_marks_stay ... FAILED
+```
+
+The last two in the list passed from the start. With the check of the origin taken out for one run, the first of them failed:
+
+```text
+test people_actions::no_action_is_taken_for_a_foreign_page ... FAILED
+  left: (400, "invalid")
+ right: (403, "forbidden")
+```
+
+The whole set after it, on the join with a549ee3:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 213 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 99 passed 0 failed
+factkeep-server 42 passed 0 failed
+factkeep 584 passed 1 failed
+xtask 42 passed 0 failed
+```
+
+The one that failed expected `invalid` for a page at `/`. No page can have that address, so it is `unknown_name` now, by the new scenario. In the next run of the server's tests, only `page_actions::a_change_by_an_older_address_is_refused_and_by_the_id_it_is_done` failed. It started a second server before the first had ended, so the fault was in the test. Both tests that do this wait now, and they passed in 5 runs one after another. The sample of the shapes passes since a549ee3.
+
 ## Not run
 
 - The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.
 
 - `inbox` and `waiting` say how many there are, and have no `complete`.
-- The scenario "Accents and capitals". It names a page at `reports/café`, and an address allows only a-z, 0-9, `.`, `_` and `-`. The same rule is tested with a property: `grosse` finds `Größe`. The words of the scenario are not changed, and the owner of the plan is asked.
 - Parts 4, 5, 6.3 and 7: they are not built.
 - The 11 browser tests in `walk::parts` and `walk::trial` that need the built parts of `web`.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.

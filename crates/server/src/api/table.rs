@@ -16,11 +16,11 @@ use factkeep_contract::{Changed, Committed};
 use factkeep_review::FileShown;
 use factkeep_team::shapes::{
     AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning, ChangeCollection,
-    ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, DecidePage, DecidedPage, Framed,
-    GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine, PlaybookList, PlaybooksAsk,
-    PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
-    SavedPage, SeenAsk, SetMember, SetProperty, SettleComment, ShowPage, Skip, Start, Started, StillRight,
-    Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage, Under,
+    ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
+    DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList,
+    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetMember, SetProperty, SettleComment, ShowPage, Skip,
+    Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage, Under,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -693,7 +693,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         needs: Needs::Role(Role::Approve),
         takes: json::<StillRight>(),
-        gives: json::<Did<PageAt>>(),
+        gives: json::<Did<ConfirmedPage>>(),
         refuses: PAGE,
         ..Route::action(
             "/v1/do/page.still_right",

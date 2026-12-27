@@ -27,6 +27,8 @@ struct World {
     server: Server,
     agent: String,
     other: String,
+    approver: String,
+    manager: String,
     _folder: Folder,
 }
 
@@ -35,6 +37,8 @@ impl World {
         let folder = Folder::new();
         let agent = folder.key("acme", "agents/writer", "work").1;
         let other = folder.key("beta", "people/bo", "approve").1;
+        let manager = folder.key("acme", "people/cy", "manage").1;
+        let approver = folder.key("acme", "people/ana", "approve").1;
         let server = folder.serve();
         for (key, text) in [
             ("reports/cafe", "Coffee"),
@@ -44,7 +48,7 @@ impl World {
             server.write(&agent, key, &page(text), "proposed").is(200);
         }
         server.write(&other, "plans/secret", &page("Ours"), "proposed").is(200);
-        Self { server, agent, other, _folder: folder }
+        Self { server, agent, other, approver, manager, _folder: folder }
     }
 
     fn look(&self, what: &str) -> Answer {
@@ -61,6 +65,7 @@ impl World {
 }
 
 /// Scenario: one-interface: A letter is wrong
+/// Scenario: one-interface: Accents and capitals
 #[test]
 fn a_property_a_view_and_a_choice() {
     let all = World::new();
@@ -86,7 +91,6 @@ fn a_property_a_view_and_a_choice() {
         "colour",
         &[],
     );
-    // Without its accents and capitals.
     unknown(
         &all.rows(&json!({"name": "V", "layout": "table", "hide": ["grosse"]})),
         404,
@@ -117,6 +121,12 @@ fn an_action_a_field_and_a_word() {
     // Whoever writes a name with odd signs in it reads it as it was, and nothing else comes from it.
     let odd = json!({"`, expected `text": 1});
     unknown(&all.act("page.save", &odd), 400, "field", "`, expected `text", &[]);
+    let add = |path: &str| {
+        let ask = json!({"nmae": "Mine"}).to_string();
+        all.server.with(&all.manager, "POST", path, ask.as_bytes())
+    };
+    unknown(&add("/v1/do/space.add"), 400, "field", "nmae", &["name"]);
+    add("/v1/spaces").refused(400, "invalid");
     // The older addresses say what they always said.
     all.server.post(&all.agent, "/v1/team/assign", &json!({"tsaks": []})).refused(400, "invalid");
     all.server.post(&all.agent, "/v1/none", &json!({})).refused(404, "not_found");
@@ -136,6 +146,41 @@ fn a_page() {
     }
     let three = ["notes/aa", "notes/ab", "notes/ac"];
     unknown(&all.look("page?key=notes/ax"), 404, "page", "notes/ax", &three);
+}
+
+/// Scenario: one-interface: An address that no page can have
+#[test]
+fn a_page_with_an_address_that_cannot_be() {
+    let all = World::new();
+    let cannot = |answer: &Answer, name: &str, nearest: &[&str]| {
+        unknown(answer, 404, "page", name, nearest);
+        assert!(answer.text().contains("no page can have the address"), "{}", answer.text());
+    };
+    let near = ["reports/cafe"];
+    for read in ["page?", "page/versions?", "page/made?", "page/content?", "page/file?version=1&path=a&"] {
+        cannot(&all.look(&format!("{read}key=reports/caf%C3%A9")), "reports/café", &near);
+    }
+    cannot(&all.look("page?key=Reports/Cafe"), "Reports/Cafe", &near);
+    for (action, mut ask) in [
+        ("page.decide", json!({"saw": 1, "act": "approve"})),
+        ("page.comment", json!({"saw": 1, "text": "x"})),
+        ("page.still_right", json!({"saw": 1, "moved": []})),
+        ("page.trash", json!({"saw": 1})),
+        ("page.restore", json!({"saw": 1})),
+        ("page.set", json!({"name": "a", "was": null, "now": null})),
+        ("page.show", json!({"version": 1})),
+    ] {
+        ask["key"] = json!("Reports/Café");
+        let key = all.server.post(&all.approver, &format!("/v1/do/{action}"), &ask);
+        cannot(&key, "Reports/Café", &near);
+    }
+    // One page of another space is as near as none.
+    let hidden = all.look("page?key=plans/Secret");
+    cannot(&hidden, "plans/Secret", &[]);
+    let nowhere = all.look("page?key=plans/Zzzzzz");
+    assert_eq!(hidden.text().replace("Secret", "Zzzzzz"), nowhere.text());
+    // A new page is not looked for, and its address is still wrong.
+    all.act("page.save", &json!({"key": "reports/café", "text": "x"})).refused(400, "invalid");
 }
 
 /// Scenario: one-interface: A name of another space

@@ -272,7 +272,7 @@ fn data(
         (true, "/api/decide" | "/api/comment") => {
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
             if path == "/api/decide" && answer.status < 400 {
-                holds::agreed(server, caller, sent)?;
+                holds::agreed(server, caller, sent);
             }
             return whole(answer);
         }
