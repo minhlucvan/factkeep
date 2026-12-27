@@ -17,11 +17,11 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 
 ## 3. The stores, each by itself
 
-- [ ] 3.1 Memory. File: `crates/store-memory/src/lib.rs`. `cargo test -p factkeep-store-memory`
-- [ ] 3.2 SQLite: the table with its triggers, format 3, the step from format 2, killed at any moment. Files: `crates/store-sqlite/src/{lib,file}.rs`, `schema.sql`, `crates/store-sqlite/tests`. `cargo test -p factkeep-store-sqlite`
-- [ ] 3.3 Vault: the rename, the line in the commit, the recipe, a move cut short, news. Files: `crates/store-vault/src/{store,history,git,journal,note}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
-- [ ] 3.4 Vault: `follow_renames_from`, and a vault that never asked for it gives every answer of today. After 3.3. Files: `crates/store-vault/src/{config,history}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
-- [ ] 3.5 Remote, and an older server that refuses a move. Files: `crates/store-remote/src`, `crates/store-remote/tests`. `cargo test -p factkeep-store-remote`
+- [x] 3.1 Memory. File: `crates/store-memory/src/lib.rs`. `cargo test -p factkeep-store-memory`
+- [x] 3.2 SQLite: the table with its triggers, format 3, the step from format 2, killed at any moment. Files: `crates/store-sqlite/src/{lib,file}.rs`, `schema.sql`, `crates/store-sqlite/tests`. `cargo test -p factkeep-store-sqlite`
+- [x] 3.3 Vault: the rename, the line in the commit, the recipe, a move cut short, news. Files: `crates/store-vault/src/{store,history,git,journal,note}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
+- [x] 3.4 Vault: `follow_renames_from`, and a vault that never asked for it gives every answer of today. After 3.3. Files: `crates/store-vault/src/{config,history}.rs`, `crates/store-vault/tests`. `cargo test -p factkeep-store-vault`
+- [x] 3.5 Remote, and an older server that refuses a move. Files: `crates/store-remote/src`, `crates/store-remote/tests`. `cargo test -p factkeep-store-remote`
 
 ## 4. The rules
 
