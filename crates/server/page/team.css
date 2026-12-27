@@ -1,22 +1,9 @@
-/* The pages for a team. Buttons and rows come from the style of the review app, and the colors are warmer and calmer. */
-:root {
-  --paper: #f8f7f5; --sheet: #ffffff; --ink: #23211e; --soft: #66625b; --line: #e8e6e2; --rise: #f0eeeb;
-  --act: #1f5fbf; --act-soft: #e4edfa;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #202020; --sheet: #191919; --ink: #e8e6e2; --soft: #a5a199; --line: #33322f; --rise: #2a2927;
-    --act: #7fb0f5; --act-soft: #21375a; --on-act: #0f1f36;
-  }
-}
-header { flex-wrap: wrap; gap: .3rem 1.1rem; }
-header .me { order: 3; margin-inline-start: auto; display: flex; align-items: baseline; gap: .8rem; color: var(--soft); font-size: 13px; }
-header .where { flex: 0 1 auto; max-width: 40ch; }
+/* The pages for a team. The colours come from the style of the review app, and the sizes from the design of the app. */
 
-/* One look for all. What is not a page of the space is drawn as one: white, with the same width, title and sizes, and
-   without a box around its parts. A part begins with its name and has room above it. */
-.team, .home-page { max-width: 46rem; margin: calc(1.6rem + 21px) auto 0; font-size: 16px; line-height: 1.6; }
-.team h1, .home-page h1 { font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -.022em; margin-bottom: .6rem; overflow-wrap: anywhere; }
+/* One look for all. Every page is white and has one width, one title and one size, and no box around its parts. */
+.team, .home-page { max-width: 700px; margin: 0 auto; font-size: 16px; line-height: 1.55; }
+.wide-page { max-width: 1204px; }
+.team h1, .home-page h1, .page h1 { font-size: 38px; font-weight: 700; line-height: 1.14; letter-spacing: -.022em; margin: 0 0 12px; overflow-wrap: anywhere; }
 .home-page > h1.unseen { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 .team h2, .home-page h2 { margin: 2rem 0 .4rem; font-size: 17px; line-height: 1.35; font-weight: 650; }
 .team h2 .soft { font-weight: 400; }
@@ -97,7 +84,7 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .secret .code { margin-top: .6rem; font-family: var(--code); }
 .activity { margin-top: .8rem; }
 .team .activity > li { padding: .45rem .5rem; }
-.team .rows.activity a { display: inline; padding: 0; color: var(--act); }
+.team .rows.activity a { display: inline; padding: 0; color: inherit; font-weight: 500; }
 .rows.activity a:hover { background: none; text-decoration: underline; }
 .activity .top { display: flex; justify-content: space-between; gap: 1rem; }
 .activity .top > span { min-width: 0; overflow-wrap: anywhere; }
@@ -108,7 +95,6 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 }
 
 @media (max-width: 900px) {
-  header .where { display: none; }
   html { scroll-padding-top: 5rem; }
   .chip { padding: .4rem .8rem; }
   .choices .field { flex: 1 1 100%; }
@@ -150,7 +136,7 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .today h2 { margin: 0; }
 .journal { margin-top: .8rem; }
 .team .journal > li { padding: .45rem .5rem; }
-.team .rows.journal a { display: inline; padding: 0; color: var(--act); }
+.team .rows.journal a { display: inline; padding: 0; color: inherit; font-weight: 500; }
 .rows.journal a:hover { background: none; text-decoration: underline; }
 .journal .top { display: flex; justify-content: space-between; gap: 1rem; }
 .journal .top > span { min-width: 0; overflow-wrap: anywhere; }
@@ -202,17 +188,17 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 @media (max-width: 900px) { .work-form :is(textarea, select) { font-size: 16px; } .new .check, .work-form .check { min-height: 2.5rem; } }
 
 /* The first steps of a new space */
-.steps-card { margin: 1rem 0 2rem; padding: 1rem 1.2rem; border-radius: 8px; background: var(--paper); font-size: 15px; }
-.page .steps-card h2 { margin: 0 0 .8rem; font-size: 17px; line-height: 1.35; }
+.steps-card { margin: 1rem 0 2rem; padding: 14px 18px 8px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
+.page .steps-card h2 { margin: 0 0 8px; font-size: 15px; line-height: 1.55; }
 .page .steps-card h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .page .steps-card :is(ul.mates, ol.steps-in) { margin: 0; padding: 0; list-style: none; }
-.steps-in > li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .7rem; padding-block: .5rem; }
-.steps-in .n { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1px solid var(--line); border-radius: 50%; background: var(--sheet); font-size: 13px; }
+.steps-in > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-block: 10px; border-top: 1px solid var(--line); }
+.steps-in .n { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; background: var(--sheet); color: var(--soft); font-size: 13px; }
 .steps-in li { margin: 0; }
-.steps-in .now .n { border-color: var(--act); color: var(--act); font-weight: 650; }
-.steps-in .ok .n { border-color: transparent; background: var(--good-soft); color: var(--good); }
+.steps-in .now .n { border-color: transparent; background: var(--act); color: var(--on-act); }
+.steps-in .ok .n { border-color: transparent; background: var(--good-soft); color: var(--ink); }
 .steps-in > li > div > * + * { margin-top: .4rem; }
-.steps-in .paste { padding: .7rem .9rem; border-radius: 6px; background: var(--sheet); border: 1px solid var(--line); font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.steps-in .paste { padding: 9px 12px; border-radius: 7px; background: var(--rise); border: 0; font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .steps-in .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .steps-in a.button { display: inline-block; text-decoration: none; }
 .steps-in a.button.main { color: var(--on-act); }

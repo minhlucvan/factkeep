@@ -119,6 +119,8 @@ impl Browser {
             "Tab" => (9, ""),
             "Enter" => (13, "\r"),
             "Escape" => (27, ""),
+            "ArrowUp" => (38, ""),
+            "ArrowDown" => (40, ""),
             " " => (32, " "),
             other => (u32::from(other.to_ascii_uppercase().as_bytes()[0]), other),
         };

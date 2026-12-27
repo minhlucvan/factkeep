@@ -299,6 +299,25 @@ fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
     (page_key(&whole, name, false).as_str() == format!("x/{last}")).then_some(name)
 }
 
+/// These pages and folders as a list says them, in the same order. What is not there is left out.
+pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<Value>, Refused> {
+    caller.workspace.listing.look(caller, |pages| {
+        let line = |key: &Key| {
+            let start = format!("{key}/");
+            // Names that only begin alike, such as `teas-old`, can stand before what is below a place.
+            let begins = |below: &Key| below.as_str().starts_with(key.as_str());
+            let below = pages.range::<Key, _>((Bound::Excluded(key), Bound::Unbounded));
+            let mut below = below.take_while(|(below, _)| begins(below));
+            let inside = below.find(|(below, _)| below.as_str().starts_with(&start));
+            let page = pages.get(key);
+            let name = inside.and_then(|(below, line)| written(key.as_str(), below, line.path.as_deref()?));
+            let is_there = page.is_some() || inside.is_some();
+            is_there.then(|| json!({"key": key, "page": page.map(Line::told), "written": name}))
+        };
+        keys.iter().filter_map(line).collect()
+    })
+}
+
 /// What stands directly below a place: pages, and places with pages in them.
 pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let key = |name: &str| {
