@@ -163,6 +163,10 @@ fn nothing_is_lost_from_the_rows_of_a_collection() {
     for view in cases {
         let (folder, agent, _) = nine();
         let server = folder.serve();
+        // Someone described it, and no page has a value there. Without that, its name would be unknown.
+        let data = json!({"format": 2, "properties": [{"id": "p-none", "field": "none"}], "views": []});
+        let views = json!({"_artifact": {"title": "Views", "body": {"json": data}}});
+        server.write(&agent, "teas/collection.views", &views, "proposed").is(200);
         let ask = |cursor: &Value| {
             let ask = json!({"in": "teas", "view": view, "limit": 2, "cursor": cursor});
             server.post(&agent, "/v1/ask/rows", &ask).is(200).json()
@@ -209,7 +213,7 @@ fn nothing_is_lost_from_the_rows_of_a_collection() {
     let rows = look(&server, &agent, "rows?in=teas&words=05").is(200).json();
     assert_eq!((&rows["groups"][0]["rows"][0]["key"], &rows["complete"]), (&json!("teas/5"), &json!(true)));
     assert_eq!(rows["groups"][0]["rows"][0]["fields"], json!({"rank": "5", "state": "open"}));
-    look(&server, &agent, "rows?in=teas&view=Mine").refused(404, "not_found");
+    look(&server, &agent, "rows?in=teas&view=Mine").refused(404, "unknown_name");
 }
 
 #[test]

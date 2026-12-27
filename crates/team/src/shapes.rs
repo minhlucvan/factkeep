@@ -16,10 +16,16 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod collections;
+mod pages;
 mod playbooks;
 mod spaces;
 
 pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
+pub use pages::{
+    CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
+    NO_ADDRESS, PageAt, SavePage, SavedPage, SetProperty, SettleComment, ShowPage, StillRight, TurnPage,
+    Verdict, address,
+};
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
     Skip, Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,
@@ -584,7 +590,7 @@ pub struct Changed {
 }
 
 /// Gives back what was made. All of it is written in one commit, or none.
-#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Push {
     /// The claim, if it is the work of a task.

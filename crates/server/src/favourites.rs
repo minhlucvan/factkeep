@@ -75,8 +75,8 @@ pub(crate) fn look(server: &Server, caller: &Caller) -> Result<Favourites, Refus
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Keep {
-    key: Key,
-    keep: bool,
+    pub(crate) key: Key,
+    pub(crate) keep: bool,
 }
 
 pub(crate) fn keep(server: &Server, caller: &Caller, ask: &Keep) -> Result<Value, Refused> {

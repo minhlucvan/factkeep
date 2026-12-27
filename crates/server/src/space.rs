@@ -17,9 +17,10 @@ use factkeep_review::{Answer, field};
 use factkeep_team::shapes::Role;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use unicode_normalization::UnicodeNormalization as _;
 
+use crate::api::table::ACTIONS;
+use crate::api::unknown::misread;
 use crate::caller::{self, Caller, check_origin};
 use crate::keys::{KeyLine, hash};
 use crate::page::{bare, read_form};
@@ -278,10 +279,24 @@ pub(crate) async fn list(
     Ok(crate::routes::Json(Spaces { spaces: server.blocking(show).await? }))
 }
 
-#[derive(Deserialize)]
+/// One more space.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct NewSpace {
+pub(crate) struct NewSpace {
+    /// What people call it.
     name: String,
+}
+
+/// A space that was made.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MadeSpace {
+    /// What stands behind `/s/`.
+    address: String,
+    name: String,
+    /// Your own name there.
+    you: Key,
+    /// Your key for it. It is shown only here.
+    secret: String,
 }
 
 /// Makes one more space for a person who looks after this one. The answer never says whether others have the name.
@@ -292,7 +307,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
         let help = "only a person who looks after a space makes another one: ask one of them";
         return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help));
     }
-    let NewSpace { name: typed } = read(sent).await?;
+    let NewSpace { name: typed } = read(sent, parts.uri.path().starts_with(ACTIONS)).await?;
     let title = title(&typed).map_err(Refused::invalid)?;
     let (own, shown) = (Arc::clone(&server), title.clone());
     let make = move |caller: &Caller| {
@@ -300,7 +315,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
         Ok(own.folder.add_space(&title, &from.name, Some(from))?)
     };
     let (line, secret) = caller.run(&server, make).await?.ok_or_else(Refused::no_key)?;
-    let made = json!({"address": line.workspace, "name": shown, "you": line.name, "secret": secret});
+    let made = MadeSpace { address: line.workspace.clone(), name: shown, you: line.name.clone(), secret };
     let mut response = crate::routes::Json(made).into_response();
     if server.sessions.is_open(&parts.headers) {
         let cookie = server.sessions.sign_in(&parts.headers, &line, server.clock())?.0;
@@ -310,10 +325,17 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
     Ok(response)
 }
 
-async fn read(sent: Body) -> Result<NewSpace, Refused> {
+/// The older address only says that something is wrong.
+async fn read(sent: Body, is_action: bool) -> Result<NewSpace, Refused> {
     let sent = body::whole(sent, body::MOST_FORM).await?;
-    serde_json::from_slice(&sent)
-        .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
+    let what = "the request is not right";
+    serde_json::from_slice(&sent).map_err(|error| {
+        if is_action {
+            misread(what, &error.to_string())
+        } else {
+            Refused::invalid(format!("{what}: {error}"))
+        }
+    })
 }
 
 #[cfg(test)]

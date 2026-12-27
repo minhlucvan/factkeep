@@ -1,11 +1,17 @@
 //! Which page a question means: by its identity, by its address, or by both.
 
+use std::sync::Arc;
+
 use axum::http::StatusCode;
-use factkeep_contract::{At, FactId, Key, Store};
+use factkeep_contract::{At, FactId, Key, Store, Version};
+use factkeep_team::shapes::PageAt;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::json;
 
+use crate::Server;
+use crate::api::unknown::{no_address, unknown};
 use crate::caller::Caller;
 use crate::refused::Refused;
 
@@ -14,12 +20,14 @@ use crate::refused::Refused;
 pub(crate) struct Stands {
     /// What the page is, wherever it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
-    id: Option<FactId>,
+    pub(crate) id: Option<FactId>,
     /// Where it stands now.
     pub(crate) key: Key,
     /// The older address that the question named.
     #[serde(skip_serializing_if = "Option::is_none")]
     moved_from: Option<Key>,
+    #[serde(skip)]
+    is_there: bool,
 }
 
 /// Finds the page. If nothing stands at `key`, it is given back as it is, so that each read refuses it in its own words.
@@ -40,7 +48,7 @@ pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
     let Some(key) = key else {
         // One of the two is there, so it is the id.
         let record = by_id.ok_or_else(|| Refused::invalid("name the page: give its `id` or its `key`"))?;
-        return Ok(Stands { id: record.id, key: record.key, moved_from: None });
+        return Ok(Stands { id: record.id, key: record.key, moved_from: None, is_there: true });
     };
     let by_key = found.next().flatten();
     if let Some(one) = &by_id
@@ -56,9 +64,75 @@ pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
         )));
     }
     let Some(record) = by_key else {
-        return Ok(Stands { id: None, key: key.clone(), moved_from: None });
+        return Ok(Stands { id: None, key: key.clone(), moved_from: None, is_there: false });
     };
     // The address of an identity is no place where a page ever stood.
     let is_older = record.key != *key && FactId::at(key).is_none();
-    Ok(Stands { id: record.id, key: record.key, moved_from: is_older.then(|| key.clone()) })
+    Ok(Stands { id: record.id, key: record.key, moved_from: is_older.then(|| key.clone()), is_there: true })
+}
+
+/// The same for a page that must be there.
+pub(crate) fn there(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Stands, Refused> {
+    let stands = named(caller, id, key)?;
+    if stands.is_there { Ok(stands) } else { Err(no_page(caller, &stands.key)) }
+}
+
+/// If the request named a page by an address that none can have, looks for the one that was meant.
+pub(crate) async fn near<T>(
+    server: &Arc<Server>,
+    caller: &Caller,
+    read: Result<T, Refused>,
+) -> Result<T, Refused> {
+    let refused = match read {
+        Ok(ask) => return Ok(ask),
+        Err(refused) => refused,
+    };
+    let Some(name) = refused.seeks().map(str::to_owned) else { return Err(refused) };
+    let look = move |caller: &Caller| {
+        caller.workspace.listing.look(caller, |pages| no_address(&name, pages.keys().map(Key::as_str)))
+    };
+    Err(caller.run(server, look).await?)
+}
+
+/// Nothing stands at this address.
+pub(crate) fn no_page(caller: &Caller, key: &Key) -> Refused {
+    let help = "look for its name in the list of pages";
+    let near = caller.workspace.listing.look(caller, |pages| {
+        unknown(StatusCode::NOT_FOUND, "page", key.as_str(), pages.keys().map(Key::as_str), help)
+    });
+    near.unwrap_or_else(|refused| refused)
+}
+
+/// The page that a change means. An older address is refused, because what someone may do hangs on the address.
+pub(crate) fn to_change(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Key, Refused> {
+    unmoved(there(caller, id, key)?)
+}
+
+/// The same for a page that need not be there yet.
+pub(crate) fn to_write(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Key, Refused> {
+    unmoved(named(caller, id, key)?)
+}
+
+fn unmoved(stands: Stands) -> Result<Key, Refused> {
+    let Some(older) = stands.moved_from else { return Ok(stands.key) };
+    let message = format!(
+        "the page moved from `{older}` to `{}`, and nothing was changed: look at it there, and name that address or \
+         its `id`",
+        stands.key
+    );
+    let more = json!({"id": stands.id, "key": stands.key});
+    Err(Refused::with(StatusCode::CONFLICT, "moved", &message, more))
+}
+
+/// How an action names the page that it wrote or was about.
+///
+/// It is written by then. If the `id` cannot be read now, the answer has none, and does not look like a refusal.
+pub(crate) fn told(caller: &Caller, key: Key, version: Version) -> PageAt {
+    let found = block_on(caller.workspace.store.get_many(std::slice::from_ref(&key), At::Latest));
+    let found = found.unwrap_or_else(|error| {
+        eprintln!("factkeep: the id of a page could not be read after a change: {error}");
+        Vec::new()
+    });
+    let id = found.into_iter().flatten().next().and_then(|record| record.id);
+    PageAt { id, key, version }
 }

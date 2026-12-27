@@ -1,6 +1,6 @@
 //! Questions under a page, the members of a team, and what happened there.
 
-use factkeep_contract::{Dependency, Key, PageAnswer, Seat, Stands, Timestamp, Version};
+use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -333,9 +333,12 @@ pub struct SeenBy {
 pub struct SeenAsk {
     /// Everything up to here, as [`Today::upto`] says.
     pub upto: factkeep_contract::CommitId,
-    /// Only this page. Without it, all.
+    /// Only this page. Without it and without `id`, all.
     #[serde(default)]
     pub page: Option<Key>,
+    /// The same, by what the page is, wherever it stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
 }
 
 /// How far a new space is. It is worked out from what is stored. What each agent needs stands in its own line.

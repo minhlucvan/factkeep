@@ -391,11 +391,20 @@ struct Decided {
 }
 
 /// Whoever said yes to a version has seen its values, so nobody asks them a second time. What came after it stays new.
-pub(crate) fn agreed(server: &Server, caller: &Caller, sent: &[u8]) -> Result<(), Refused> {
-    match serde_json::from_slice(sent) {
-        Ok(Decided { act: Act::Approve, key, version }) => read_until(server, caller, &key, version),
-        _ => Ok(()),
+pub(crate) fn agreed(server: &Server, caller: &Caller, sent: &[u8]) {
+    if let Ok(Decided { act: Act::Approve, key, version }) = serde_json::from_slice(sent) {
+        take_marks(server, caller, &key, version);
     }
+}
+
+/// Takes the marks away after a yes. The yes is written by then, so what goes wrong here must not look like a refusal
+/// of it. It gives the words for that.
+pub(crate) fn take_marks(server: &Server, caller: &Caller, key: &Key, version: Version) -> Option<String> {
+    let refused = read_until(server, caller, key, version).err()?;
+    eprintln!("factkeep: the marks of a page stay after a yes: {}", refused.json());
+    let help = "your yes counts. Only the marks of the values that you have seen could not be taken away, so they are \
+                still there: do not say yes again";
+    Some(help.into())
 }
 
 fn read_until(server: &Server, caller: &Caller, key: &Key, version: Version) -> Result<(), Refused> {
@@ -450,10 +459,23 @@ pub(crate) fn still(
     desk: &Desk<Guarded>,
     StillAsk { key, saw, moved: read }: &StillAsk,
 ) -> Result<Opened, Refused> {
+    let version = confirmed(caller, desk, key, *saw, read)?;
+    take_marks(server, caller, key, version);
+    opened(server, caller, key, None)
+}
+
+/// The same, and says only which version is approved now.
+pub(crate) fn confirmed(
+    caller: &Caller,
+    desk: &Desk<Guarded>,
+    key: &Key,
+    saw: Version,
+    read: &[Dependency],
+) -> Result<Version, Refused> {
     app::may_review(caller)?;
     let history = history(caller, key)?;
     let newest = history.last().ok_or_else(|| gone(key))?;
-    if newest.version != *saw {
+    if newest.version != saw {
         return Err(faster(key));
     }
     let (artifact, text) = page(newest)?;
@@ -471,7 +493,7 @@ pub(crate) fn still(
         .map(|one| Some(Dependency { key: one.key.clone(), version: one.newest.as_ref()?.version }))
         .collect();
     let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
-    if now != *read {
+    if now != read {
         return Err(faster(key));
     }
     let version = if moved.is_empty() {
@@ -480,8 +502,7 @@ pub(crate) fn still(
         renew_page(caller, newest, artifact, &text, &moved, &now)?
     };
     approve(caller, desk, key, version)?;
-    read_until(server, caller, key, version)?;
-    opened(server, caller, key, None)
+    Ok(version)
 }
 
 fn cannot(why: &str) -> Refused {

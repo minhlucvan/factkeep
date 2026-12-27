@@ -187,7 +187,7 @@ fn a_rename_changes_the_collection_and_no_page() {
     Person(&server, sign_in(&server, &bo)).post("/v1/do/collection.change", &tried).refused(403, "forbidden");
     ana.change(None, &rename).refused(409, "conflict");
     let odd = json!({"rename": {"property": "field:stokc", "name": "Stock left"}});
-    ana.change(Some(1), &odd).refused(404, "not_found");
+    ana.change(Some(1), &odd).refused(404, "unknown_name");
     assert_eq!(ana.change(Some(1), &rename).is(200).json()["saw"], 2);
     assert_eq!(ana.look(&json!({"in": "teas"}))["saw"], 2, "one new version");
 
@@ -267,7 +267,7 @@ fn a_choice_is_renamed_and_no_page_changes() {
     push(&server, &key, &[("ash", "status: Done"), ("elm", "status: Open"), ("fir", "status: Done")]);
     let ana = Person(&server, sign_in(&server, &key));
     let choice = |choice: &str, word: &str| json!({"choice": {"property": "field:status", "choice": choice, "word": word}});
-    ana.change(None, &choice("Lost", "Finished")).refused(404, "not_found");
+    ana.change(None, &choice("Lost", "Finished")).refused(404, "unknown_name");
     ana.change(None, &choice("Done", "Open")).refused(400, "invalid");
     ana.change(None, &choice("Done", "a\nb")).refused(400, "invalid");
     ana.change(None, &choice("Done", "Finished")).is(200);

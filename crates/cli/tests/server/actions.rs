@@ -200,14 +200,17 @@ fn a_collection_is_changed() {
     assert_eq!(set["collection"]["properties"][0]["type"], "number");
     act(&server, &agent, "collection.change", &json!({"in": "teas", "what": what})).refused(409, "conflict");
     // Exactly one change at a time, and nothing that nobody knows.
-    for odd in [
-        json!({"in": "teas", "saw": 1}),
-        json!({"in": "teas", "saw": 1, "what": {}}),
-        json!({"in": "teas", "saw": 1, "what": {"remove": {"property": "stock"}, "type": {"property": "stock"}}}),
-        json!({"in": "teas", "saw": 1, "what": {"eat": {"property": "stock"}}}),
-        json!({"in": "teas", "saw": 1, "colour": 1, "what": what}),
+    for (odd, code) in [
+        (json!({"in": "teas", "saw": 1}), "invalid"),
+        (json!({"in": "teas", "saw": 1, "what": {}}), "invalid"),
+        (
+            json!({"in": "teas", "saw": 1, "what": {"remove": {"property": "stock"}, "type": {"property": "stock"}}}),
+            "invalid",
+        ),
+        (json!({"in": "teas", "saw": 1, "what": {"eat": {"property": "stock"}}}), "unknown_name"),
+        (json!({"in": "teas", "saw": 1, "colour": 1, "what": what}), "unknown_name"),
     ] {
-        act(&server, &agent, "collection.change", &odd).refused(400, "invalid");
+        act(&server, &agent, "collection.change", &odd).refused(400, code);
     }
 }
 
@@ -216,9 +219,11 @@ fn an_action_that_does_not_exist() {
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
     let server = folder.serve();
-    server.post(&agent, "/v1/do/task.eat", &json!({})).refused(404, "not_found");
+    server.post(&agent, "/v1/do/task.eat", &json!({})).refused(404, "unknown_name");
     server.with(&agent, "GET", "/v1/do/task.assign", b"").is(405);
-    server.post(&agent, "/v1/do/task.assign", &json!({"tasks": [], "colour": 1})).refused(400, "invalid");
+    server
+        .post(&agent, "/v1/do/task.assign", &json!({"tasks": [], "colour": 1}))
+        .refused(400, "unknown_name");
 }
 
 /// Scenario: team-day: Two people

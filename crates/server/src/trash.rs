@@ -161,6 +161,10 @@ pub(crate) struct Back {
 
 /// Takes anything out of the trash as a new version, also what the editor cannot open.
 pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, Refused> {
+    Ok(json!({"key": key, "version": restored(caller, key, *saw)?}))
+}
+
+pub(crate) fn restored(caller: &Caller, key: &Key, saw: Version) -> Result<Version, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let faster = || {
@@ -169,7 +173,7 @@ pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, R
     };
     let history = history(caller, key)?;
     let newest = history.last().ok_or_else(|| gone(key))?;
-    if newest.version != *saw {
+    if newest.version != saw {
         return Err(faster());
     }
     let artifact = Artifact::read(&newest.fact).ok_or_else(|| gone(key))?;
@@ -178,6 +182,5 @@ pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, R
     if !artifact.trashed {
         return Err(Refused::invalid(format!("`{key}` is not in the trash")));
     }
-    let version = write(caller, key, Some(*saw), &Artifact { trashed: false, ..artifact })?;
-    Ok(json!({"key": key, "version": version.ok_or_else(faster)?}))
+    write(caller, key, Some(saw), &Artifact { trashed: false, ..artifact })?.ok_or_else(faster)
 }

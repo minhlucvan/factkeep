@@ -15,6 +15,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::api::unknown::unknown;
 use crate::caller::Caller;
 use crate::editor::{history, write};
 use crate::keys::random;
@@ -403,9 +404,8 @@ fn find(all: &mut Collection, named: &str, seen: &[Seen]) -> Result<usize, Refus
     }
     // A slip must not make a property that no page has.
     if !seen.iter().any(|one| one.property.field == word) {
-        return Err(Refused::not_found(format!(
-            "no page here has the field `{word}`: look for its name in a page"
-        )));
+        let known = seen.iter().map(|one| &*one.property.field);
+        return Err(unknown(StatusCode::NOT_FOUND, "property", word, known, "look for its name in a page"));
     }
     all.properties.push(Property::by_word(word));
     Ok(all.properties.len() - 1)
@@ -430,10 +430,15 @@ fn describe_choices(property: &mut Property, seen: &[Seen], ids: &mut Ids) {
 }
 
 fn choice_of<'a>(property: &'a mut Property, named: &str) -> Result<&'a mut Choice, Refused> {
-    let mut used = property.choices.iter_mut().filter(|one| !one.removed);
-    used.find(|one| one.id == named || one.word == named).ok_or_else(|| {
-        Refused::not_found("this property has no such choice, or it was removed: look at it again")
-    })
+    let used = || property.choices.iter().filter(|one| !one.removed);
+    let is_it = |one: &Choice| !one.removed && (one.id == named || one.word == named);
+    if !used().any(is_it) {
+        let known = used().map(|one| &*one.word);
+        let help = "look at the property again, because it may have been removed";
+        return Err(unknown(StatusCode::NOT_FOUND, "choice", named, known, help));
+    }
+    let found = property.choices.iter_mut().find(|one| is_it(one));
+    found.ok_or_else(|| Refused::broken("a choice was there and is not"))
 }
 
 /// One line that a person can read.

@@ -15,10 +15,12 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed};
 use factkeep_review::FileShown;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, Beginning, ChangeCollection, ChangedCollection, ClaimAsk, GiveUp, Inbox,
-    Line, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine,
-    RunList, RunStory, RunsAsk, SeenAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk,
-    Triggered, Under,
+    AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning, ChangeCollection,
+    ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
+    DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList,
+    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetMember, SetProperty, SettleComment, ShowPage, Skip,
+    Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage, Under,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -27,13 +29,17 @@ use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
-use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown, StartAsk, StartText};
+use crate::app::{
+    EndKey, EndedKey, KeyList, MadeBy, MadeKey, MemberList, NamesAsk, NamesShown, NewKey, NewRole, StartAsk,
+    StartText,
+};
 use crate::caller::Caller;
 use crate::collection::{AskRows, Rows, RowsAsk};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
+use crate::join::Typed;
 use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
-use crate::login::Logins;
+use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
 use crate::news::line;
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
@@ -83,6 +89,12 @@ pub(crate) const BODY: &[Refusal] = &[(408, "slow"), (413, "too_large")];
 pub(crate) const LOGIN: &[Refusal] = &[(400, "which_space"), (401, "no_key"), (404, "no_space")];
 /// Any address that works in a space.
 pub(crate) const SPACE: &[Refusal] = &[(403, "forbidden"), (503, "busy")];
+
+/// Whatever reads a request strictly.
+const NAMES: &[Refusal] = &[(400, "unknown_name")];
+
+/// Where the actions stand.
+pub(crate) const ACTIONS: &str = "/v1/do/";
 
 pub(crate) struct Route {
     pub method: &'static str,
@@ -155,6 +167,11 @@ impl Route {
         Self { refuses: ACTION, ..Self::new("POST", path, name, says, open) }
     }
 
+    /// Whether it refuses a field that it does not have by its name. The older addresses only say that something is wrong.
+    fn names_what_is_wrong(&self) -> bool {
+        self.is_marked() || self.path.starts_with(ACTIONS) || self.path.starts_with("/v1/ask/")
+    }
+
     /// Whether it is one of the pages and doors that have rules of their own.
     pub(crate) fn is_described(&self) -> bool {
         self.path.starts_with("/v1/") || self.path == "/healthz"
@@ -165,7 +182,8 @@ impl Route {
         let body: &[Refusal] = if matches!(self.takes, Holds::Nothing) { &[] } else { BODY };
         let login: &[Refusal] = if self.needs == Needs::Nothing { &[] } else { LOGIN };
         let space: &[Refusal] = if matches!(self.needs, Needs::Role(_)) { SPACE } else { &[] };
-        let mut all = [ALWAYS, body, login, space, self.refuses].concat();
+        let names: &[Refusal] = if self.names_what_is_wrong() { NAMES } else { &[] };
+        let mut all = [ALWAYS, body, login, space, names, self.refuses].concat();
         all.sort_unstable();
         all.dedup();
         all
@@ -440,7 +458,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::PageAsk>),
         gives: json::<pages::PageRead>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page",
             "page",
@@ -451,7 +469,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::FileOfPage>),
         gives: json::<FileShown>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/file",
             "page_file",
@@ -489,7 +507,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<RowsAsk>),
         gives: json::<Part<Rows>>(),
-        refuses: &[(400, "wrong_cursor"), (404, "not_found")],
+        refuses: &[(400, "wrong_cursor"), (404, "not_found"), (404, "unknown_name")],
         ..Route::read("/v1/rows", "rows", "Gives the pages of a collection in a saved view.", || {
             get(read_lists::rows)
         })
@@ -497,7 +515,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         takes: json::<AskRows>(),
         gives: json::<Part<Rows>>(),
-        refuses: CURSOR,
+        refuses: &[(400, "wrong_cursor"), (404, "unknown_name")],
         ..Route::new(
             "POST",
             "/v1/ask/rows",
@@ -559,7 +577,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
         gives: json::<Part<pages::Of<Versions>>>(),
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/versions",
             "page_versions",
@@ -570,6 +588,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
         gives: json::<Part<pages::Of<MadeBy>>>(),
+        refuses: &[(404, "unknown_name")],
         ..Route::read(
             "/v1/page/made",
             "page_made",
@@ -581,7 +600,7 @@ pub(crate) const ROUTES: &[Route] = &[
         asks: Some(SchemaGenerator::subschema_for::<pages::ContentAsk>),
         gives: Holds::Bytes,
         good: &[200, ELSEWHERE, UNCHANGED],
-        refuses: &[(404, "not_found")],
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/content",
             "page_content",
@@ -645,13 +664,316 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         takes: json::<SeenAsk>(),
-        gives: json::<Did<actions::pages::Seen>>(),
-        refuses: &[(404, "unknown_commit")],
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_commit")],
         ..Route::action(
             "/v1/do/page.seen",
             "page_seen",
             "Remembers that a person has seen a page, or everything. Only for a person is this kept, and nobody else sees it.",
             || post(actions::pages::seen),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SavePage>(),
+        gives: json::<Did<SavedPage>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.save",
+            "page_save",
+            "Writes a page: the whole text, its parts, or old words and new words.",
+            || post(actions::pages::save),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<DecidePage>(),
+        gives: json::<Did<DecidedPage>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.decide",
+            "page_decide",
+            "Says yes or no to one version of a page. A yes to a draft puts it in its place.",
+            || post(actions::pages::decide),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<CommentPage>(),
+        gives: json::<Did<CommentedPage>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.comment",
+            "page_comment",
+            "Says something about one version of a page.",
+            || post(actions::pages::comment),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<SettleComment>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: PAGE,
+        ..Route::action("/v1/do/page.settle", "page_settle", "Closes a comment.", || {
+            post(actions::pages::settle)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<StillRight>(),
+        gives: json::<Did<ConfirmedPage>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.still_right",
+            "page_still_right",
+            "Says that an approved page is still right, though something under it moved.",
+            || post(actions::pages::still_right),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TurnPage>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.trash",
+            "page_trash",
+            "Moves a page to the trash, as a new version.",
+            || post(actions::pages::trash),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TurnPage>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.restore",
+            "page_restore",
+            "Takes a page out of the trash, as a new version.",
+            || post(actions::pages::restore),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SetProperty>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.set",
+            "page_set",
+            "Puts another value in one property of a page.",
+            || post(actions::pages::set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<ShowPage>(),
+        gives: json::<Did<Framed>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::action(
+            "/v1/do/page.show",
+            "page_show",
+            "Gives an address that shows a page of HTML or an image in a closed frame.",
+            || post(actions::pages::show),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        takes: json::<NewKey>(),
+        gives: json::<Did<MadeKey>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/key.add",
+            "key_add",
+            "Makes a key by hand. Its secret is only in this answer.",
+            || post(actions::people::add_key),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        takes: json::<EndKey>(),
+        gives: json::<Did<EndedKey>>(),
+        refuses: &[(404, "not_found"), (409, "last_one")],
+        ..Route::action("/v1/do/key.end", "key_end", "Ends a key of the space, but not your own.", || {
+            post(actions::people::end_key)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<EndLogin>(),
+        gives: json::<Did<EndedLogins>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/login.end",
+            "login_end",
+            "Ends one of your logins, with all that came from it.",
+            || post(actions::people::end_login),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<ComputerAsk>(),
+        gives: json::<Did<NewLogin>>(),
+        refuses: &[],
+        ..Route::action(
+            "/v1/do/login.computer",
+            "login_computer",
+            "Gives a computer a login. Only the own key of a person does.",
+            || post(actions::people::log_computer_in),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<AgentAsk>(),
+        gives: json::<Did<NewLogin>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/login.agent",
+            "login_agent",
+            "Gives an agent a login, because a person who may work vouches for it.",
+            || post(actions::people::log_agent_in),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<Typed>(),
+        gives: json::<Did<join::AtTheDoor>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/join.look",
+            "join_look",
+            "Shows which computer waits with this code. Only the own key of a person sees it.",
+            || post(actions::people::look),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<Typed>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/join.allow",
+            "join_allow",
+            "Lets the computer in that waits with this code.",
+            || post(actions::people::allow),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<Typed>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/join.refuse",
+            "join_refuse",
+            "Says no to the computer that waits with this code.",
+            || post(actions::people::refuse),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<SetMember>(),
+        gives: json::<Did<AgentLine>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/member.place",
+            "member_place",
+            "Says how an agent stands: in the team, on trial, or out.",
+            || post(actions::people::place),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        takes: json::<NewRole>(),
+        gives: json::<Did<NewRole>>(),
+        refuses: &[(404, "not_found"), (409, "last_one")],
+        ..Route::action("/v1/do/member.role", "member_role", "Says what a person may do from now on.", || {
+            post(actions::people::set_role)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<KeepAtHand>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found"), (409, "moved"), (404, "unknown_name")],
+        ..Route::action(
+            "/v1/do/favourite.keep",
+            "favourite_keep",
+            "Keeps a page or a folder at hand, or lets it go.",
+            || post(actions::people::keep_at_hand),
+        )
+    },
+    Route {
+        needs: Needs::AnyLogin,
+        takes: json::<space::NewSpace>(),
+        gives: json::<space::MadeSpace>(),
+        refuses: &[(403, "forbidden")],
+        ..Route::action(
+            "/v1/do/space.add",
+            "space_add",
+            "Makes one more space, for a person who looks after one. It needs no space in front.",
+            || post(space::add),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<AskPage>(),
+        gives: json::<Did<AskedPage>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/question.ask",
+            "question_ask",
+            "Asks an agent something under a page. Only a person asks.",
+            || post(actions::questions::ask),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Reply>(),
+        gives: json::<Did<Line>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/question.reply",
+            "question_reply",
+            "Answers a question under a page, and ends its task.",
+            || post(actions::questions::reply),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<KeepAnswer>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/question.keep",
+            "question_keep",
+            "Puts an answer into its page, as a version by this person.",
+            || post(actions::questions::keep),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<MakeWork>(),
+        gives: json::<Did<Line>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/question.make_work",
+            "question_make_work",
+            "Makes a task of an answer. Only a person does.",
+            || post(actions::questions::make_work),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<CloseQuestion>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/question.close",
+            "question_close",
+            "Takes a question away from under its page. It stays in the history.",
+            || post(actions::questions::close),
         )
     },
     Route {
@@ -801,6 +1123,7 @@ const ACTION: &[Refusal] = &[
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
+    (404, "unknown_name"),
     (409, "conflict"),
     (409, "exists"),
     (409, "locked"),
@@ -818,9 +1141,32 @@ const COLLECTION: &[Refusal] = &[
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
+    (404, "unknown_name"),
     (409, "conflict"),
     (409, "moved"),
     (409, "unreadable"),
+];
+/// What someone does with one page.
+const PAGE: &[Refusal] = &[
+    (400, "no_room"),
+    (400, "no_text"),
+    (400, "not_approved"),
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "out"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (404, "unknown_name"),
+    (409, "both"),
+    (409, "conflict"),
+    (409, "exists"),
+    (409, "locked"),
+    (409, "moved"),
+    (409, "not_right"),
+    (409, "place_taken"),
+    (409, "taken"),
+    (409, "trashed"),
 ];
 const STORE: &[Refusal] = &[(400, "unreadable"), (404, "unknown_commit")];
 

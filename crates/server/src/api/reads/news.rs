@@ -6,9 +6,10 @@ use axum::extract::{Request, State};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::api::unknown;
 use crate::news::{Event, line};
 use crate::routes::{Answered, Json};
-use crate::{Server, body, caller};
+use crate::{Server, caller};
 
 /// After which mark to tell what changed.
 #[derive(Deserialize, JsonSchema)]
@@ -34,7 +35,7 @@ pub(crate) async fn news(State(server): State<Arc<Server>>, request: Request) ->
     let (parts, body) = request.into_parts();
     // Whoever has no login is refused before anything of the question is read.
     let who = caller::listening(&server, &parts).await?;
-    let NewsAsk { from, wait } = body::json(body).await?;
+    let NewsAsk { from, wait } = unknown::content(body).await?;
     let (events, mark) = line::wait(&server, who, from.as_deref(), wait).await?;
     Ok(Json(NewsTold { events, mark }))
 }

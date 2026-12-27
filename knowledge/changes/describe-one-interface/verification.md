@@ -260,13 +260,117 @@ With `page.seen` and `looks` after that: the same numbers, but factkeep 559 pass
 
 The walks in a real browser, with the released build: `a_collection_of_five_thousand_pages_is_quick` and `a_person_works_in_a_collection` passed, and so did all other walks through the app of today. 11 tests of the new parts and of the trial of an editor failed at once with "is not built", because the tools of `web` are not installed here.
 
+3.5, on 27 December 2026. First the tests, without the actions. All 15 failed because there was no such address:
+
+```text
+test page_actions::a_page_is_saved_in_four_ways_with_one_result ... FAILED
+test page_actions::a_page_is_approved_refused_and_spoken_about ... FAILED
+test page_actions::a_draft_is_put_in_its_place ... FAILED
+...
+test result: FAILED. 0 passed; 8 failed
+test people_actions::a_key_is_made_and_ended ... FAILED
+test people_actions::a_person_lets_a_computer_in ... FAILED
+...
+test result: FAILED. 0 passed; 7 failed
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+A page is saved by the app of today, by the command line, by a tool over MCP and by `page.save`. The value, the kind, the status and the author are the same, and so is the word of the refusal for a key that nobody may write. One thing differs: whoever may only read is not offered the tool over MCP at all, so they hear "no tool" and not `forbidden`.
+
+The whole set after it:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 213 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 99 passed 0 failed
+factkeep-server 41 passed 0 failed
+factkeep 574 passed 1 failed
+xtask 42 passed 0 failed
+```
+
+The one that failed is `shapes::the_shapes_that_the_browser_knows_are_those_of_real_answers`. The join 004f6f1 brought samples for the browser that do not have the `id` of a page yet. The branch of the past views has them already (a549ee3). With that change put in for one run, it passed. It is not in this commit, so that it is not made twice.
+
+3.4, on 27 December 2026. First the tests, without the code:
+
+```text
+test names::a_property_a_view_and_a_choice ... FAILED
+test names::a_page ... FAILED
+test names::an_action_a_field_and_a_word ... FAILED
+test names::a_tool ... FAILED
+test names::nothing_is_said_of_another_space ... FAILED
+test result: FAILED. 0 passed; 5 failed
+  left: (400, "invalid")
+ right: (404, "unknown_name")
+```
+
+Four of the five stopped at first because the test itself wanted a page at `reports/café`. `a_tool` failed for the right reason. After that was corrected, the first run with the code still found a mistake in a view of the test.
+
+Tests of before expected `invalid` for an unknown field or choice, and `not_found` for an unknown page, property, choice, view or action. They expect `unknown_name` now, with the same status. A version, a task, a member, an `id` and a file that are not there are still `not_found`.
+
+One test of before changed more. `lists::nothing_is_lost_from_the_rows_of_a_collection` sorts by a property that no page has, and this is refused now. The property is described first there, so the test still proves that no page is lost when nobody has a value.
+
+The whole set after it:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 213 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 99 passed 0 failed
+factkeep-server 42 passed 0 failed
+factkeep 579 passed 1 failed
+xtask 42 passed 0 failed
+```
+
+The one that failed is the same sample of the shapes as in 3.5.
+
+After the review of 3.5, on 27 December 2026:
+
+- **"Accents and capitals"** has other words, by the decision of the lead: an address has no accents, so no page could be at `reports/café`. It is about a property now. The case the other way round is new, "An address that no page can have".
+- **A decision with a cookie** needs `shown`.
+- **A yes that is written** is never answered with an error, if only the marks or the `id` could not be read or written after it. A test makes the file of the keys refuse the marks. The app of before had the same fault, and is tested too. For that, a test of `factkeep` may use `rusqlite`: see `xtask/src/boundaries.rs`.
+- **Every action, with a cookie and a foreign origin or none**, is refused before its content is read. The test goes over the description, so a new action is in it.
+- **The four answers with a secret** say `Cache-Control: no-store`. No log line, refusal or list of the test had a secret in it.
+
+First the tests, without the code:
+
+```text
+test names::a_page_with_an_address_that_cannot_be ... FAILED
+test page_actions::a_browser_says_what_was_on_the_screen ... FAILED
+test page_actions::a_yes_that_counts_is_told_also_if_its_marks_stay ... FAILED
+```
+
+The last two in the list passed from the start. With the check of the origin taken out for one run, the first of them failed:
+
+```text
+test people_actions::no_action_is_taken_for_a_foreign_page ... FAILED
+  left: (400, "invalid")
+ right: (403, "forbidden")
+```
+
+The whole set after it, on the join with a549ee3:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 213 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 99 passed 0 failed
+factkeep-server 42 passed 0 failed
+factkeep 584 passed 1 failed
+xtask 42 passed 0 failed
+```
+
+The one that failed expected `invalid` for a page at `/`. No page can have that address, so it is `unknown_name` now, by the new scenario. In the next run of the server's tests, only `page_actions::a_change_by_an_older_address_is_refused_and_by_the_id_it_is_done` failed. It started a second server before the first had ended, so the fault was in the test. Both tests that do this wait now, and they passed in 5 runs one after another. The sample of the shapes passes since a549ee3.
+
 ## Not run
 
 - The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.
 
-- A change by the `id` of a page, which the scenario "Someone uses the older address" also names: it comes with 3.5.
 - `inbox` and `waiting` say how many there are, and have no `complete`.
-- From 3.4 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
+- Parts 4, 5, 6.3 and 7: they are not built.
 - The 11 browser tests in `walk::parts` and `walk::trial` that need the built parts of `web`.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

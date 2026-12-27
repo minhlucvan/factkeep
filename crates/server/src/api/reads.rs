@@ -43,7 +43,7 @@ async fn on<A: DeserializeOwned + Send + 'static, T: Send + 'static>(
     RawQuery(query): RawQuery,
     work: impl FnOnce(&Server, &Caller, &A) -> Result<T, Refused> + Send + 'static,
 ) -> Answered<T> {
-    let ask = asked(query.as_deref().unwrap_or_default())?;
+    let ask = named::near(&server, caller, asked(query.as_deref().unwrap_or_default())).await?;
     let own = Arc::clone(&server);
     Ok(Json(caller.run(&server, move |caller| work(&own, caller, &ask)).await?))
 }

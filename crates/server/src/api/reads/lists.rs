@@ -16,13 +16,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::lists::{Part, Question, cut, few};
 use crate::api::reads::on;
+use crate::api::unknown;
 use crate::caller::Caller;
 use crate::collection::{self, AskRows, Rows, RowsAsk};
 use crate::listing::{self, FindAsk, FoundPages, PageLook, Places, PlacesAsk, called, looks};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, is_here};
 use crate::trash::{self, ThrownPages, TrashAsk};
-use crate::{Server, body, members};
+use crate::{Server, members};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -123,7 +124,7 @@ pub(crate) async fn ask_rows(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Part<Rows>> {
-    let ask: AskRows = body::json(request.into_body()).await?;
+    let ask: AskRows = unknown::content(request.into_body()).await?;
     Ok(Json(caller.run(&server, move |caller| collection::part(caller, &ask)).await?))
 }
 

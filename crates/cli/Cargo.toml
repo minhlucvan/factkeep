@@ -35,3 +35,4 @@ rustix.workspace = true
 [dev-dependencies]
 factkeep-conformance.workspace = true
 factkeep-example.workspace = true
+rusqlite.workspace = true

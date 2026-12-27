@@ -3,7 +3,7 @@
 //! The team keeps the questions. Here is only what a browser cannot do by itself, because it never has the text.
 
 use axum::http::StatusCode;
-use factkeep_contract::{Key, Version};
+use factkeep_contract::{Dependency, Key, Version};
 use factkeep_review::{below, to_editor};
 use factkeep_team::Error;
 use factkeep_team::shapes::{Keep, UnderAsk};
@@ -60,7 +60,18 @@ pub(crate) struct KeepAsk {
 
 /// Puts an answer at the end of its page. All that stands there stays as it is, byte for byte.
 pub(crate) fn keep(server: &Server, caller: &Caller, ask: &KeepAsk) -> Result<Value, Refused> {
-    let KeepAsk { key, page: read, question, saw } = ask;
+    let KeepAsk { key, page, question, saw } = ask;
+    Ok(json!(at_the_end(server, caller, key, *page, question, *saw)?))
+}
+
+pub(crate) fn at_the_end(
+    server: &Server,
+    caller: &Caller,
+    key: &Key,
+    read: Version,
+    question: &Key,
+    saw: Version,
+) -> Result<Dependency, Refused> {
     let asked = questions(server, caller, &UnderAsk { page: key.clone() })?.questions;
     let answer = asked.into_iter().find(|one| one.question == *question).and_then(|one| one.answer);
     let answer = answer.ok_or_else(|| {
@@ -69,11 +80,11 @@ pub(crate) fn keep(server: &Server, caller: &Caller, ask: &KeepAsk) -> Result<Va
     let history = history(caller, key)?;
     let newest = history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(key))?;
     stands(key, &page(newest)?.0)?;
-    let text = below(&page(at(&history, *read)?)?.1, &answer.text).ok_or_else(|| {
+    let text = below(&page(at(&history, read)?)?.1, &answer.text).ok_or_else(|| {
         let help = "the answer cannot stand at the end of this page without changing what the page says there: make work of it instead";
         Refused::invalid_as("no_room", help)
     })?;
-    let keep = Keep { question: question.clone(), saw: *saw, page: *read, text };
+    let keep = Keep { question: question.clone(), saw, page: read, text };
     match block_on(caller.workspace.team.keep(&caller.who, &keep)) {
         Err(Error::Conflict(_)) => {
             let help = format!(
@@ -81,6 +92,6 @@ pub(crate) fn keep(server: &Server, caller: &Caller, ask: &KeepAsk) -> Result<Va
             );
             Err(Refused::new(StatusCode::CONFLICT, "conflict", help))
         }
-        kept => Ok(json!(kept?)),
+        kept => Ok(kept?),
     }
 }

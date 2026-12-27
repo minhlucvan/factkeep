@@ -11,7 +11,7 @@ use axum::body::Body;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE};
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderValue, StatusCode, Uri};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, post};
@@ -33,7 +33,8 @@ use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
 use crate::api::actions::work;
-use crate::api::table;
+use crate::api::table::{self, ACTIONS, ROUTES};
+use crate::api::unknown::unknown;
 use crate::caller::{Caller, enter};
 use crate::load::Place;
 use crate::refused::Refused;
@@ -116,7 +117,11 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .with_state(Arc::clone(server))
 }
 
-async fn nothing() -> Refused {
+async fn nothing(uri: Uri) -> Refused {
+    if let Some((_, action)) = uri.path().split_once(ACTIONS) {
+        let known = ROUTES.iter().filter_map(|route| route.path.strip_prefix(ACTIONS));
+        return unknown(StatusCode::NOT_FOUND, "action", action, known, "docs/openapi.json has all of them");
+    }
     Refused::not_found("there is no such route: see docs/server.md")
 }
 
@@ -202,7 +207,7 @@ async fn set_role(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Value> {
+) -> Answered<app::NewRole> {
     let new = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
     Ok(Json(caller.run(&server, move |caller| app::set_role(&own, caller, &new)).await?))

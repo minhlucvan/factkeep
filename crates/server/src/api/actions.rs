@@ -11,14 +11,18 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::Server;
+use crate::api::reads::named;
+use crate::api::unknown;
 use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
-use crate::{Server, body};
 
 pub(crate) mod collections;
 pub(crate) mod pages;
+pub(crate) mod people;
+pub(crate) mod questions;
 pub(crate) mod work;
 
 /// What an action did.
@@ -30,6 +34,10 @@ pub(crate) struct Did<T> {
     #[serde(flatten)]
     did: T,
 }
+
+/// Nothing more to say.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct It {}
 
 /// Reads the content, does the work on a thread that may block, and answers.
 async fn act<A, T>(
@@ -56,7 +64,7 @@ where
     A: DeserializeOwned + Send + 'static,
     T: Send + 'static,
 {
-    let ask = body::json(request.into_body()).await?;
+    let ask = named::near(server, caller, unknown::content(request.into_body()).await).await?;
     let work = move |caller: &Caller| {
         let did = work(caller, ask)?;
         Ok(Did { commit: caller.workspace.store.last(), did })

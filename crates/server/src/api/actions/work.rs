@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_contract::{Dependency, Key, State as TaskState, StoreError, Timestamp};
+use axum::http::StatusCode;
+use factkeep_contract::{At, Dependency, Key, State as TaskState, Store, StoreError, Timestamp};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Line, Push, Pushed, Queried, Query, Role,
-    RunLine, Skip, Stage, Start, Started, Stop, TriggerAsk, Triggered, Who,
+    RunLine, Skip, Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered, Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -16,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Server;
-use crate::api::actions::{Did, act};
+use crate::api::actions::{Did, act, act_as};
+use crate::api::unknown::unknown;
 use crate::caller::Caller;
 use crate::own::Own;
 use crate::refused::Refused;
@@ -211,11 +213,40 @@ pub(crate) async fn query(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Did<Questioned>> {
-    act(&server, &caller, request, |space, who, ask: Query| {
-        let Queried { task, tool, bundle, stage, .. } = block_on(space.team.query(who, &ask))?;
+    act_as(&server, &caller, request, |caller, ask: Query| {
+        let asked = block_on(caller.workspace.team.query(&caller.who, &ask));
+        let Queried { task, tool, bundle, stage, .. } = asked.map_err(|no| no_tool(caller, &ask.tool, no))?;
         Ok(Questioned { task, tool, bundle, stage })
     })
     .await
+}
+
+/// Says it, if there is no such tool. One that waits for a yes, or that cannot be read, is there.
+fn no_tool(caller: &Caller, tool: &Key, no: Error) -> Refused {
+    let is_about_it = matches!(no, Error::Invalid(_) | Error::NotFound(_));
+    let refused = Refused::from(no);
+    if !is_about_it {
+        return refused;
+    }
+    let team = &caller.workspace.team;
+    let ToolList { tools } = match block_on(team.tools(&caller.who)) {
+        Ok(list) => list,
+        Err(error) => return error.into(),
+    };
+    let bundle = tool.as_str().rsplit_once('/').and_then(|(bundle, _)| Key::parse(bundle).ok());
+    let is_there = tools.iter().any(|one| one.tool == *tool)
+        || bundle.is_some_and(|bundle| {
+            // Of a bundle that answers, all tools are in the list.
+            let waits =
+                || block_on(caller.workspace.store.get_many(std::slice::from_ref(&bundle), At::Latest));
+            tools.iter().all(|one| one.bundle.key != bundle)
+                && waits().map_or(true, |found| found.iter().any(Option::is_some))
+        });
+    if is_there {
+        return refused;
+    }
+    let known = tools.iter().map(|one| one.tool.as_str());
+    unknown(StatusCode::NOT_FOUND, "tool", tool.as_str(), known, "ask for the list of tools")
 }
 
 pub(crate) async fn trigger(

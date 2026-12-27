@@ -18,20 +18,21 @@ const OUR_FAULT: &str = "the server could not do this: try again, and if it last
 pub struct Refused {
     status: StatusCode,
     body: Value,
+    seeks: Option<String>,
 }
 
 impl Refused {
     /// A refusal with a word that does not change, and what to do.
     pub fn new(status: StatusCode, code: &str, message: impl Into<String>) -> Self {
         let message = message.into();
-        Self { status, body: json!({"code": code, "message": message}) }
+        Self { status, body: json!({"code": code, "message": message}), seeks: None }
     }
 
     /// A refusal that also says something for a program.
     pub(crate) fn with(status: StatusCode, code: &str, message: &str, mut more: Value) -> Self {
         more["code"] = code.into();
         more["message"] = message.into();
-        Self { status, body: more }
+        Self { status, body: more, seeks: None }
     }
 
     /// The request makes no sense.
@@ -69,6 +70,17 @@ impl Refused {
         self.body["code"] == code
     }
 
+    /// The same for a request that names a page by an address that none can have. Who asks is not known yet, and so
+    /// neither is what may be named as near.
+    pub(crate) fn seeking(self, page: &str) -> Self {
+        Self { seeks: Some(page.to_owned()), ..self }
+    }
+
+    /// That address.
+    pub(crate) fn seeks(&self) -> Option<&str> {
+        self.seeks.as_deref()
+    }
+
     pub(crate) fn busy(message: &str) -> Self {
         Self::new(StatusCode::TOO_MANY_REQUESTS, "busy", message)
     }
@@ -98,7 +110,7 @@ impl Refused {
             }
             _ => StatusCode::BAD_REQUEST,
         };
-        Self { status, body }
+        Self { status, body, seeks: None }
     }
 
     pub(crate) fn long_answer() -> Self {
@@ -157,7 +169,7 @@ impl From<StoreError> for Refused {
             );
             let refusal =
                 Refusal { code: "unknown_commit".into(), message, current: None, store: Some(error) };
-            return Self { status: StatusCode::NOT_FOUND, body: json!(refusal) };
+            return Self { status: StatusCode::NOT_FOUND, body: json!(refusal), seeks: None };
         }
         let report = factkeep_app::Error::from(error.clone()).report();
         let store = match error {

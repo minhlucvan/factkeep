@@ -272,7 +272,7 @@ fn data(
         (true, "/api/decide" | "/api/comment") => {
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
             if path == "/api/decide" && answer.status < 400 {
-                holds::agreed(server, caller, sent)?;
+                holds::agreed(server, caller, sent);
             }
             return whole(answer);
         }
@@ -302,14 +302,14 @@ fn data(
         (false, "/api/made") => Ok(json!(app::made(caller, &queried_key(query)?)?)),
         (false, "/api/activity") => app::activity(caller, since(query)?),
         (false, "/api/logins") => login::logins(server, caller),
-        (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
+        (true, "/api/logins/end") => Ok(json!(login::end(server, caller, &read(sent)?)?)),
         (false, "/api/start") => Ok(json!(start::ways())),
-        (true, "/api/join") => join::look(server, caller, &read(sent)?),
+        (true, "/api/join") => Ok(json!(join::look(server, caller, &read(sent)?)?)),
         (true, "/api/join/allow") => join::allow(server, caller, read(sent)?),
         (true, "/api/join/refuse") => join::refuse(server, caller, &read(sent)?),
         (false, "/api/keys") => app::keys(server, caller),
-        (true, "/api/keys/add") => app::add_key(server, caller, &read(sent)?),
-        (true, "/api/keys/end") => app::end_key(server, caller, &read(sent)?),
+        (true, "/api/keys/add") => Ok(json!(app::add_key(server, caller, &read(sent)?)?)),
+        (true, "/api/keys/end") => Ok(json!(app::end_key(server, caller, &read(sent)?)?)),
         _ => {
             return whole(block_on(desk.answer(Asked { post, path, query, body: sent })));
         }

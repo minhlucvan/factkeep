@@ -312,9 +312,11 @@ pub(crate) async fn wait(
     Ok(Json(server.blocking(make).await?))
 }
 
-#[derive(Deserialize)]
+/// The code that a person read on the other computer.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Typed {
+    /// Capitals, spaces and lines in it do not matter.
     code: String,
     /// What the person calls the computer, if it gave no name or another one.
     #[serde(default)]
@@ -332,13 +334,18 @@ fn person(caller: &Caller) -> Result<&KeyLine, Refused> {
 }
 
 /// Shows which computer waits with this code. It lets nobody in.
-pub(crate) fn look(server: &Server, caller: &Caller, typed: &Typed) -> Result<Value, Refused> {
-    server.joins.find(
-        person(caller)?,
-        &typed.code,
-        server.clock(),
-        |computer| json!({"computer": computer.name, "ends_at": computer.ends}),
-    )
+pub(crate) fn look(server: &Server, caller: &Caller, typed: &Typed) -> Result<AtTheDoor, Refused> {
+    let shown = |one: &mut Computer| AtTheDoor { computer: one.name.clone(), ends_at: one.ends };
+    server.joins.find(person(caller)?, &typed.code, server.clock(), shown)
+}
+
+/// A computer that waits for a person.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AtTheDoor {
+    /// What it calls itself, if it said so.
+    computer: Option<String>,
+    /// When its code ends.
+    ends_at: Timestamp,
 }
 
 pub(crate) fn allow(server: &Server, caller: &Caller, typed: Typed) -> Result<Value, Refused> {
