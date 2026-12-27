@@ -9,6 +9,7 @@ mod folder;
 mod gates;
 mod hints;
 mod nearest;
+mod numbers;
 mod past;
 mod plain;
 mod playbooks;
@@ -42,15 +43,18 @@ pub use editing::{
     Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
     joined, links, parts, saved,
 };
-pub use fields::{Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, said_of, with_field};
+pub use fields::{
+    Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
+};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
     twins,
 };
 pub use gates::{Unmet, description_for, rule_problem, rule_that_counts, unmet};
-pub use hints::{Hint, Hints, MOST_HINTS, Why, hints};
+pub use hints::{Around, Hint, Hints, MOST_HINTS, Why, hint_of_word, hints};
 pub use nearest::{near, nearest};
+pub use numbers::Judged;
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
