@@ -828,7 +828,15 @@ low window was added.
 
 Two walks play it, both also at 375 pixels: `yes` with keys only, and `agent` for a handbook, the rule of a folder and its second version.
 
-@@FULL@@
+```text
+$ cargo xtask verify
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+$ cargo test -p factkeep --test server -- --ignored walk:: --test-threads 3
+test result: ok. 29 passed; 0 failed
+```
+
+1,946 tests passed, 0 failed, 340 were ignored. A first run failed five tests in `review.rs`, "the app went on after its terminal closed". It had been started with `nohup`, which makes every program ignore a closed terminal. Without `nohup` they passed, and no code was changed.
 
 ### Shared shapes, 0.1
 
